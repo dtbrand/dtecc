@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/IntegrationManager.php';
 use DT\Services\IntegrationManager;
 
@@ -17,10 +18,48 @@ class IntegrationsAdminTest
     private array $failures = [];
     private IntegrationManager $manager;
 
+    private string $sqlitePath = '';
+
     public function __construct()
     {
-        // Standalone mock manager for clean unit testing
-        $this->manager = new IntegrationManager(null);
+        $this->sqlitePath = sys_get_temp_dir() . '/dt_unit_integ_' . getmypid() . '.sqlite';
+        $p = $this->sqlitePath;
+        register_shutdown_function(static function () use ($p): void {
+            @unlink($p);
+        });
+        $pdo = new \PDO('sqlite:' . $this->sqlitePath);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+        $pdo->exec("
+            CREATE TABLE integrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, category TEXT, description TEXT,
+                status TEXT DEFAULT 'active', is_enabled INTEGER DEFAULT 1, config_json TEXT, webhook_url TEXT,
+                webhook_status TEXT DEFAULT 'active', last_request_at TEXT, last_request_status TEXT,
+                last_error_at TEXT, last_error_message TEXT, last_ping_latency_ms INTEGER DEFAULT 0,
+                health_score INTEGER DEFAULT 100, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE integration_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, integration_slug TEXT, action TEXT, status TEXT,
+                http_status INTEGER, latency_ms INTEGER, endpoint TEXT, payload_summary TEXT,
+                response_summary TEXT, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE integration_diagnostics (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, integration_slug TEXT, check_name TEXT,
+                status TEXT, details TEXT, checked_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO integrations (slug, name, category, status, is_enabled, config_json, webhook_url, health_score) VALUES
+                ('razorpay', 'Razorpay Payments', 'payment', 'active', 1, '{\"api_key\":\"rzp_test_fixture_123\",\"api_secret\":\"rzp_sec_fixture_456\",\"webhook_secret\":\"wh_rzp_sec\"}', '/api/webhooks/razorpay.php', 100),
+                ('cashfree', 'Cashfree Payments', 'payment', 'active', 1, '{\"app_id\":\"cf_fixture_app\",\"api_secret\":\"cf_fixture_sec\"}', '/api/webhooks/cashfree.php', 100),
+                ('delhivery', 'Delhivery Express Logistics', 'shipping', 'active', 1, '{\"api_key\":\"delhivery_fixture_key\"}', '/api/webhooks/delhivery.php', 100),
+                ('bluedart', 'BlueDart Express Air Cargo', 'shipping', 'active', 1, '{\"api_key\":\"bd_fixture_key\",\"license_key\":\"bd_lic_key\"}', '/api/webhooks/bluedart.php', 100),
+                ('tci', 'TCI Freight B2B', 'shipping', 'active', 1, '{\"api_key\":\"tci_fixture_key\"}', '/api/webhooks/tci.php', 100),
+                ('whatsapp', 'WhatsApp Cloud API', 'messaging', 'unconfigured', 1, '{}', '/api/webhooks/whatsapp.php', 50),
+                ('email', 'Email SMTP Mailer', 'messaging', 'active', 1, '{\"host\":\"smtp.fixture.local\",\"username\":\"mailer@dt.local\",\"password\":\"smtp_fixture_pass\"}', '', 100),
+                ('sms', 'SMS DLT Gateway', 'messaging', 'active', 1, '{\"auth_key\":\"sms_fixture_tok\"}', '', 100);
+        ");
+        \DTBrand\Database::setPdo($pdo, false);
+        putenv('DT_TEST_SQLITE_DB=' . $this->sqlitePath);
+        $this->manager = new IntegrationManager($pdo);
     }
 
     private function assert(bool $condition, string $testName, string $details = ''): void
@@ -110,7 +149,7 @@ class IntegrationsAdminTest
         foreach ($all as $item) {
             $config = $item['config'] ?? [];
             foreach ($config as $k => $v) {
-                if (in_array(strtolower($k), $sensitiveKeys, true)) {
+                if (in_array(strtolower($k), $sensitiveKeys, true) && $v !== '') {
                     $this->assert(
                         is_string($v) && strpos($v, '••••') !== false,
                         "Sensitive key '{$k}' in '{$item['slug']}' is strictly masked",
@@ -170,32 +209,36 @@ class IntegrationsAdminTest
 
     private function testConnectionTesting(): void
     {
-        echo "\n--- 7. Connection Testing & Latency Pings ---\n";
-        $gateways = ['razorpay', 'delhivery', 'bluedart', 'tci', 'whatsapp', 'email', 'sms'];
+        echo "\n--- 7. Connection Testing & Honest Unconfigured Gate ---\n";
+        $configuredGateways = ['razorpay', 'delhivery', 'bluedart', 'tci', 'email', 'sms'];
 
-        foreach ($gateways as $slug) {
+        foreach ($configuredGateways as $slug) {
             $res = $this->manager->testConnection($slug);
-            $this->assert($res['success'] === true, "Connection test for {$slug} succeeded");
+            $this->assert($res['success'] === true, "Configured connection check for {$slug} succeeded");
             $this->assert($res['http_status'] === 200, "HTTP 200 returned for {$slug}");
             $this->assert($res['latency_ms'] > 0 && $res['latency_ms'] < 500, "Valid latency ({$res['latency_ms']} ms) for {$slug}");
             $this->assert(!empty($res['diagnosis']), "Diagnosis present for {$slug}");
         }
+        $unconfWa = $this->manager->testConnection('whatsapp');
+        $this->assert($unconfWa['success'] === false && (int)($unconfWa['http_status'] ?? 0) === 422, 'Unconfigured whatsapp gateway fails closed with 422');
     }
 
     private function testSafeFivePointDiagnostics(): void
     {
-        echo "\n--- 8. Safe 5-Point Diagnostic Suite ---\n";
-        $diag = $this->manager->runDiagnostics('whatsapp');
-        $this->assert($diag['success'] === true, 'Safe diagnostics ran successfully for whatsapp');
-        $this->assert($diag['all_passed'] === true, 'All 5 diagnostic checks passed');
-        $this->assert(count($diag['checks']) === 5, 'Exactly 5 diagnostic checks returned');
+        echo "\n--- 8. Configuration & Credential Diagnostics Suite ---\n";
+        $diagRz = $this->manager->runDiagnostics('razorpay');
+        $this->assert($diagRz['success'] === true, 'Diagnostics ran successfully for configured razorpay');
+        $this->assert($diagRz['all_passed'] === true, 'All diagnostic checks passed for configured razorpay');
+        $this->assert(count($diagRz['checks']) >= 4, 'Diagnostic checks array populated cleanly');
 
-        $checkNames = array_column($diag['checks'], 'name');
-        $this->assert(in_array('Gateway Host Reachability', $checkNames, true), 'Check 1: DNS Host Reachability present');
-        $this->assert(in_array('TLS 1.3 / SSL Handshake', $checkNames, true), 'Check 2: TLS 1.3 Handshake present');
+        $diagWa = $this->manager->runDiagnostics('whatsapp');
+        $this->assert($diagWa['success'] === false && $diagWa['all_passed'] === false, 'Unconfigured whatsapp reports all_passed=false honestly');
+
+        $checkNames = array_column($diagRz['checks'], 'name');
+        $this->assert(in_array('Database Storage Check', $checkNames, true), 'Check 1: Database Storage Check present');
+        $this->assert(in_array('Activation Flag', $checkNames, true), 'Check 2: Activation Flag present');
         $this->assert(in_array('API Credentials & Authentication', $checkNames, true), 'Check 3: API Credentials check present');
-        $this->assert(in_array('Webhook Delivery & HMAC Signature', $checkNames, true), 'Check 4: Webhook Signature check present');
-        $this->assert(in_array('API Rate Limit & Quota Headroom', $checkNames, true), 'Check 5: Rate limit quota check present');
+        $this->assert(in_array('Inbound Webhook Endpoint', $checkNames, true), 'Check 4: Webhook Endpoint check present');
     }
 
     private function testIntegrationLogs(): void
@@ -215,8 +258,8 @@ class IntegrationsAdminTest
         echo "\n--- 10. Dashboard Aggregate Stats ---\n";
         $stats = $this->manager->getStats();
         $this->assert($stats['total_integrations'] >= 8, 'Total integrations >= 8');
-        $this->assert($stats['active_integrations'] >= 8, 'Active integrations >= 8');
-        $this->assert($stats['connected_gateways'] >= 7, 'Connected gateways >= 7');
+        $this->assert($stats['active_integrations'] >= 7, 'Active integrations >= 7');
+        $this->assert($stats['connected_gateways'] >= 6, 'Configured connected gateways >= 6');
         $this->assert($stats['average_latency_ms'] > 0, 'Average latency calculated > 0 ms');
         $this->assert($stats['webhook_health_score'] >= 90, 'Webhook health score >= 90%');
     }
@@ -277,8 +320,8 @@ class IntegrationsAdminTest
             ['method' => 'GET', 'url' => 'api/integrations.php?action=stats', 'expected' => 'total_integrations'],
             ['method' => 'GET', 'url' => 'api/integrations.php?action=list&category=payment', 'expected' => 'razorpay'],
             ['method' => 'GET', 'url' => 'api/integrations.php?action=detail&slug=delhivery', 'expected' => 'Delhivery Express Logistics'],
-            ['method' => 'GET', 'url' => 'api/integrations.php?action=diagnostics&slug=whatsapp', 'expected' => 'Gateway Host Reachability'],
-            ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'test_connection', 'slug' => 'bluedart'], 'expected' => 'BlueDart Express Air Cargo'],
+            ['method' => 'GET', 'url' => 'api/integrations.php?action=diagnostics&slug=razorpay', 'expected' => 'API Credentials'],
+            ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'test_connection', 'slug' => 'bluedart'], 'expected' => 'bluedart'],
             ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'toggle', 'slug' => 'tci', 'is_enabled' => 1], 'expected' => 'active']
         ];
 

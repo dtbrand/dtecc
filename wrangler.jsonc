@@ -29,32 +29,32 @@
         {
             "binding": "DB",
             "database_name": "dt-brands-db",
-            "database_id": "25266380-d311-4005-a1e1-a6e328382b8f",
+            "database_id": "ed11de8d-e8bc-466d-84a4-06beb3d2e279",
         },
     ],
     "kv_namespaces": [
         {
             "binding": "KV",
-            "id": "3d2fa0e121c04433a5d161bef239addd",
+            "id": "54a6152fd12f47cb957ac5eea40cddca",
         },
     ],
     "vars": {
-        "ORIGIN_URL": "https://dt.arniya-in.workers.dev",
+        "ORIGIN_URL": "https://dt.dt-brands.workers.dev",
     },
     "previews": {
         "vars": {
-            "ORIGIN_URL": "https://dt.arniya-in.workers.dev",
+            "ORIGIN_URL": "https://dt.dt-brands.workers.dev",
         },
         "d1_databases": [
             {
                 "binding": "DB",
-                "database_id": "25266380-d311-4005-a1e1-a6e328382b8f",
+                "database_id": "ed11de8d-e8bc-466d-84a4-06beb3d2e279",
             },
         ],
         "kv_namespaces": [
             {
                 "binding": "KV",
-                "id": "3d2fa0e121c04433a5d161bef239addd",
+                "id": "54a6152fd12f47cb957ac5eea40cddca",
             },
         ],
     },

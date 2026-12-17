@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
-    <link rel="stylesheet" href="/assets/css/home.css?v=1796591469">
-    <link rel="stylesheet" href="/assets/css/policies.css?v=1796591469">
+    <link rel="stylesheet" href="/assets/css/home.css?v=1797510361">
+    <link rel="stylesheet" href="/assets/css/policies.css?v=1797510361">
 </head>
 <body>
 
@@ -1470,7 +1470,7 @@ body.mobile-search-open #mobileBottomBar {
                         <span>Forgot Password</span>
                     </a>
                     <div class="ac-drop-divider" id="acDropDivider" style="display:none;"></div>
-                    <a href="/logout.php" class="ac-drop-item" id="acDropLogout" style="display:none; color:#D32F2F;" onclick="localStorage.removeItem('dtbrands_user');">
+                    <a href="/logout.php" class="ac-drop-item" id="acDropLogout" style="display:none; color:#D32F2F;" onclick="try{localStorage.removeItem('dtbrands_user');localStorage.removeItem('dtbrands_recently_viewed');localStorage.removeItem('dtbrands_compare');}catch(e){}">
                         <svg viewBox="0 0 24 24" style="stroke:#D32F2F;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                         <span>Log Out</span>
                     </a>
@@ -1898,19 +1898,31 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     /* ══════════════════════════════════════════════════════════
        PREDICTIVE SEARCH & SUGGESTIONS ENGINE (DESKTOP & MOBILE)
        ══════════════════════════════════════════════════════════ */
+    function escHeaderHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    var activeSuggController = null;
+    var activeSuggSeq = 0;
 
     function highlightKeywords(text, q) {
-        if (!q || !text) return text;
-        var rawQ = q.toLowerCase().trim();
+        var safeText = escHeaderHtml(text);
+        if (!q || !safeText) return safeText;
+        var rawQ = String(q).toLowerCase().trim();
         rawQ = rawQ.replace(/\b(sarees|lehengas|gowns|kurtis)\b/g, function(m){ return m.slice(0,-1); });
         var words = rawQ.split(/[\s,\-\+]+/).filter(function(w){ return w.length > 1; });
-        if (words.length === 0) return text;
+        if (words.length === 0) return safeText;
 
         var regex = new RegExp('(' + words.map(function(w){
-            return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return escHeaderHtml(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         }).join('|') + ')', 'gi');
 
-        return text.replace(regex, '<mark class="dt-search-highlight">$1</mark>');
+        return safeText.replace(regex, '<mark class="dt-search-highlight">$1</mark>');
     }
 
     function renderSuggestionsHTML(data, query, isMobile) {
@@ -1922,9 +1934,10 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             html += '<div class="dt-sugg-section-header"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:5px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"></path></svg>Trending in Ethnic Wear</div>';
             html += '<div class="dt-sugg-trending-wrap">';
             data.trending.forEach(function (tag) {
-                html += '<a href="javascript:void(0)" class="dt-sugg-tag" data-tag="' + tag + '">' +
+                var safeTag = escHeaderHtml(tag);
+                html += '<a href="javascript:void(0)" class="dt-sugg-tag" data-tag="' + safeTag + '">' +
                         '<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:#8A681F;fill:none;stroke-width:2.2;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
-                        tag + '</a>';
+                        safeTag + '</a>';
             });
             html += '</div>';
         }
@@ -1953,12 +1966,13 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 data.products.forEach(function (p) {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
-                    html += '<a href="' + p.url + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + p.image + '" class="mobile-sugg-thumb" alt="' + pTitle + '" loading="lazy" onerror="this.src=\'/assets/images/product1.png\';" />' +
+                    var pCatSafe = escHeaderHtml(p.category || '');
+                    html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
                             '<div class="mobile-sugg-details">' +
                             '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
                             '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
-                            '<span style="font-size:0.68rem;color:#8A681F;font-weight:700;background:#FAF5E8;padding:1px 5px;border-radius:3px;border:0.5px solid #D4AF37;">' + p.category + '</span>' +
+                            '<span style="font-size:0.68rem;color:#8A681F;font-weight:700;background:#FAF5E8;padding:1px 5px;border-radius:3px;border:0.5px solid #D4AF37;">' + pCatSafe + '</span>' +
                             (p.fabric ? '<span style="font-size:0.68rem;color:#6B7280;">• ' + p.fabric + '</span>' : '') +
                             '</div>' +
                             '<div class="mobile-sugg-pricing">' +
@@ -1974,14 +1988,14 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 data.products.forEach(function (p) {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
-                    html += '<a href="' + p.url + '" class="dt-sugg-product-item">' +
-                            '<img src="' + p.image + '" class="dt-sugg-thumb" alt="' + pTitle + '" loading="lazy" onerror="this.src=\'/assets/images/product1.png\';" />' +
+                    html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
                             '<div class="dt-sugg-info">' +
                             '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
-                            '<span class="dt-sugg-badge">' + p.category + '</span>' +
-                            (p.fabric ? '<span>' + p.fabric + '</span>' : '') +
-                            (p.sku ? '<span style="font-family:monospace;font-size:0.68rem;color:#9CA3AF;">' + p.sku + '</span>' : '') +
+                            '<span class="dt-sugg-badge">' + escHeaderHtml(p.category || '') + '</span>' +
+                            (p.fabric ? '<span>' + escHeaderHtml(p.fabric) + '</span>' : '') +
+                            (p.sku ? '<span style="font-family:monospace;font-size:0.68rem;color:#9CA3AF;">' + escHeaderHtml(p.sku) + '</span>' : '') +
                             '</div>' +
                             '<div class="dt-sugg-pricing">' +
                             '<span class="dt-sugg-price">₹' + Number(p.price).toLocaleString('en-IN') + '</span>' +
@@ -1996,13 +2010,13 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 
             // Master Bottom View All Button
             html += '<a href="javascript:void(0)" class="dt-sugg-footer-btn" onclick="if(typeof performSearch===\'function\'){performSearch(\'' + (isMobile ? 'mobile' : 'desktop') + '\', true);}" style="display:flex;align-items:center;justify-content:center;gap:6px;">' +
-                    '<span>Explore All ' + (data.total || data.products.length) + ' Results ' + (query ? 'for &ldquo;' + query + '&rdquo;' : '') + '</span>' +
+                    '<span>Explore All ' + (data.total || data.products.length) + ' Results ' + (query ? 'for &ldquo;' + escHeaderHtml(query) + '&rdquo;' : '') + '</span>' +
                     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline-block;vertical-align:middle;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>' +
                     '</a>';
         } else if (q) {
             html += '<div style="padding:24px 16px;text-align:center;color:#6B7280;font-size:0.82rem;">' +
                     '<div style="display:flex;align-items:center;justify-content:center;margin-bottom:8px;color:#8A681F;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></div>' +
-                    '<div style="font-weight:700;color:#111827;margin-bottom:4px;">No matching ethnic wear found for &ldquo;' + query + '&rdquo;</div>' +
+                    '<div style="font-weight:700;color:#111827;margin-bottom:4px;">No matching ethnic wear found for &ldquo;' + escHeaderHtml(query) + '&rdquo;</div>' +
                     '<div>Try searching for <strong>Silk Sarees</strong>, <strong>Bridal Lehengas</strong>, or <strong>Kurtis</strong></div>' +
                     '</div>';
         }
@@ -2014,10 +2028,18 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         var targetContainer = isMobile ? mobileSuggContent : suggDropdown;
         if (!targetContainer) return;
 
+        var reqSeq = ++activeSuggSeq;
+        if (activeSuggController && typeof activeSuggController.abort === 'function') {
+            try { activeSuggController.abort(); } catch (e) {}
+        }
+        activeSuggController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
         var url = '/api/search.php?q=' + encodeURIComponent(query || '') + '&cat=' + encodeURIComponent(cat || 'All');
-        fetch(url)
+        var fetchOpts = activeSuggController ? { signal: activeSuggController.signal, credentials: 'same-origin' } : { credentials: 'same-origin' };
+        fetch(url, fetchOpts)
             .then(function (r) { return r.json(); })
             .then(function (res) {
+                if (reqSeq !== activeSuggSeq) return; // Discard stale earlier response (T13-057)
                 var data = (res.data || res.results || {});
                 var html = renderSuggestionsHTML(data, query, isMobile);
                 targetContainer.innerHTML = html;
@@ -2045,6 +2067,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 });
             })
             .catch(function (err) {
+                if (err && err.name === 'AbortError') return;
                 console.error('Search suggestions error:', err);
             });
     }
@@ -2313,7 +2336,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     </div>
 </main>
 
-<link rel="stylesheet" href="/assets/css/footer.css?v=1796591467">
+<link rel="stylesheet" href="/assets/css/footer.css?v=1797510361">
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -2798,7 +2821,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         <button type="submit" id="dtAiHelpSendBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:12px; font-weight:800;">Send</button>
     </form>
 </div>
-<script src="/assets/js/ai-help.js?v=1797441380"></script>
+<script src="/assets/js/ai-help.js?v=1797510362"></script>
 
 </body>
 </html>

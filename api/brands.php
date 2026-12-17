@@ -85,8 +85,8 @@ function handle_brand_logo_upload(string $slugPrefix = 'brand'): array {
     if (function_exists('finfo_open')) {
         $finfo = @finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo !== false) {
-            $mimeType = @finfo_file($finfo, $uploadedFile['tmp_name']);
-            @finfo_close($finfo);
+            $mimeType = $finfo ? @finfo_file($finfo, $uploadedFile['tmp_name']) : null;
+            unset($finfo);
         }
     }
 

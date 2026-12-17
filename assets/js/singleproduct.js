@@ -395,6 +395,43 @@
         );
     }
 
+    function syncPdpVariantDisplay() {
+        if (!currentProduct || !currentProduct.id) return;
+        if ((currentProduct.selling_type || '') === 'full_set' || window.isWholesaleUser) return;
+        var sel = pdpSelection();
+        var skuEl = document.querySelector('.pdp-sku-badge');
+        if (skuEl && sel.sku) {
+            skuEl.textContent = 'SKU: ' + sel.sku;
+        }
+        var priceEl = document.querySelector('.pdp-price-card .pdp-price-val');
+        if (priceEl && Number(sel.price) > 0) {
+            priceEl.textContent = '₹' + Math.round(Number(sel.price)).toLocaleString('en-IN');
+        }
+        var taxLine = document.querySelector('.pdp-price-card .pdp-tax-line');
+        var hasVariants = Array.isArray(currentProduct.variants) && currentProduct.variants.length > 0;
+        var stk = Number(sel.stock !== undefined ? sel.stock : currentProduct.stock_qty || 0);
+        var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
+        if (taxLine) {
+            var stockSpan = variantMissing
+                ? '<span style="color:#DC2626;font-weight:700;">Combination Unavailable</span>'
+                : stk > 0
+                  ? '<span class="green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>In Stock (' +
+                    stk +
+                    ' pcs)</span>'
+                  : '<span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
+            var rolePart = currentProduct.price_label
+                ? ' • <span style="color:#8A681F;font-weight:700;">' +
+                  String(currentProduct.price_label).replace(/</g, '&lt;') +
+                  '</span>'
+                : '';
+            taxLine.innerHTML = '<span>Inclusive of all taxes</span>' + rolePart + ' • ' + stockSpan;
+        }
+        var blocked = variantMissing || stk <= 0;
+        document.querySelectorAll('.pdp-atc-btn, .pdp-buy-btn').forEach(function (b) {
+            b.disabled = blocked;
+        });
+    }
+
     function syncAvailableSizesForColor(selectedColor) {
         if (!currentProduct || !Array.isArray(currentProduct.variants) || !currentProduct.variants.length) {
             return;
@@ -403,8 +440,12 @@
             .toLowerCase()
             .trim();
         var matchingVariants = currentProduct.variants.filter(function (v) {
+            var vStatus = String(v.status || 'active')
+                .toLowerCase()
+                .trim();
+            if (vStatus !== 'active') return false;
             return (
-                String(v.color || '')
+                String(v.color || v.color_name || '')
                     .toLowerCase()
                     .trim() === normColor
             );
@@ -412,21 +453,27 @@
 
         if (!matchingVariants.length) {
             document.querySelectorAll('.pdp-size-btn').forEach(function (btn) {
-                btn.style.display = '';
-                btn.style.opacity = '1';
-                btn.removeAttribute('disabled');
+                btn.style.display = 'none';
+                btn.classList.remove('active');
+                btn.setAttribute('disabled', 'disabled');
+                btn.setAttribute('aria-disabled', 'true');
             });
+            syncPdpVariantDisplay();
             return;
         }
 
         var availableSizes = {};
         matchingVariants.forEach(function (v) {
-            if (v.size) {
-                availableSizes[String(v.size).toLowerCase().trim()] = v;
+            var sz = String(v.size || v.size_name || '')
+                .toLowerCase()
+                .trim();
+            if (sz) {
+                availableSizes[sz] = v;
             }
         });
 
         var sizeButtons = document.querySelectorAll('.pdp-size-btn');
+        var firstInStockBtn = null;
         var firstValidBtn = null;
         var currentlyActiveValid = false;
 
@@ -434,22 +481,37 @@
             var sVal = String(btn.getAttribute('data-size') || '')
                 .toLowerCase()
                 .trim();
-            if (availableSizes[sVal]) {
+            var mv = availableSizes[sVal];
+            if (mv) {
+                var mvStock = Number(mv.stock_qty !== undefined ? mv.stock_qty : currentProduct.stock_qty || 0);
                 btn.style.display = '';
-                btn.style.opacity = '1';
-                btn.removeAttribute('disabled');
+                btn.style.opacity = mvStock > 0 ? '1' : '0.45';
+                if (mvStock > 0) {
+                    btn.removeAttribute('disabled');
+                    btn.setAttribute('aria-disabled', 'false');
+                    btn.removeAttribute('title');
+                    if (!firstInStockBtn) firstInStockBtn = btn;
+                } else {
+                    btn.setAttribute('disabled', 'disabled');
+                    btn.setAttribute('aria-disabled', 'true');
+                    btn.setAttribute('title', 'Out of stock in ' + selectedColor);
+                }
                 if (!firstValidBtn) firstValidBtn = btn;
-                if (btn.classList.contains('active')) currentlyActiveValid = true;
+                if (btn.classList.contains('active') && mvStock > 0) currentlyActiveValid = true;
+                else if (mvStock <= 0) btn.classList.remove('active');
             } else {
                 btn.classList.remove('active');
                 btn.style.display = 'none';
                 btn.setAttribute('disabled', 'disabled');
+                btn.setAttribute('aria-disabled', 'true');
             }
         });
 
-        if (!currentlyActiveValid && firstValidBtn) {
-            firstValidBtn.classList.add('active');
+        if (!currentlyActiveValid) {
+            if (firstInStockBtn) firstInStockBtn.classList.add('active');
+            else if (firstValidBtn) firstValidBtn.classList.add('active');
         }
+        syncPdpVariantDisplay();
     }
 
     // Colour Selector
@@ -466,10 +528,12 @@
 
     // Size Selector
     window.selectPdpSize = function (btn) {
+        if (btn.disabled) return;
         document.querySelectorAll('.pdp-size-btn').forEach(function (b) {
             b.classList.remove('active');
         });
         btn.classList.add('active');
+        syncPdpVariantDisplay();
     };
 
     // Quantity Counter
@@ -595,10 +659,23 @@
 
         var variants = Array.isArray(currentProduct.variants) ? currentProduct.variants : [];
         var matched = variants.find(function (v) {
-            return (
-                String(v.color || '').toLowerCase() === chosenColor.toLowerCase() &&
-                String(v.size || '').toLowerCase() === chosenSize.toLowerCase()
-            );
+            if (
+                String(v.status || 'active')
+                    .toLowerCase()
+                    .trim() !== 'active'
+            )
+                return false;
+            var vc = String(v.color || v.color_name || '')
+                .toLowerCase()
+                .trim();
+            var vs = String(v.size || v.size_name || '')
+                .toLowerCase()
+                .trim();
+            if (chosenColor && chosenSize)
+                return vc === chosenColor.toLowerCase().trim() && vs === chosenSize.toLowerCase().trim();
+            if (chosenColor) return vc === chosenColor.toLowerCase().trim();
+            if (chosenSize) return vs === chosenSize.toLowerCase().trim();
+            return true;
         });
 
         return {
@@ -606,8 +683,13 @@
             sku: matched && matched.sku ? matched.sku : currentProduct.sku || '',
             color: chosenColor,
             size: chosenSize,
-            price: matched && matched.price ? matched.price : activeUnitPrice,
-            stock: matched && matched.stock_qty !== undefined ? matched.stock_qty : currentProduct.stock_qty || 0,
+            price: matched && Number(matched.price) > 0 ? Number(matched.price) : activeUnitPrice,
+            stock:
+                matched && matched.stock_qty !== undefined
+                    ? Number(matched.stock_qty)
+                    : variants.length
+                      ? 0
+                      : currentProduct.stock_qty || 0,
             selling_type: currentProduct.selling_type || 'single_piece',
             mcq: 1,
         };
@@ -2690,6 +2772,7 @@
                         .map(function (wsv) {
                             var cNm = wsv.color || wsv.color_name || 'Standard';
                             var sNm = wsv.size || wsv.size_name || 'Standard';
+                            var rCnt = Math.max(1, Number(wsv.mcq_ratio || 1));
                             return (
                                 '<div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(212,175,55,0.25);border-radius:4px;padding:6px 8px;font-size:11px;">' +
                                 '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
@@ -2700,6 +2783,7 @@
                                 escPdpHtml(cNm) +
                                 '</strong><span style="color:#D4AF37;">/</span><span style="color:#D6D3D1;">' +
                                 escPdpHtml(sNm) +
+                                (rCnt > 1 ? ' (' + rCnt + 'x)' : '') +
                                 '</span>' +
                                 (wsv.sku
                                     ? '<small style="color:#A8A29E;font-size:9.5px;margin-left:auto;">' +
@@ -2785,8 +2869,19 @@
                     '"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Request Trade Access on WhatsApp</span></a>';
             } else if (!inStock) {
                 actionsEl.innerHTML =
-                    '<div class="pdp-oos-note" style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:12px 14px;font-size:0.82rem;font-weight:600;line-height:1.5;">This product is out of stock. Message us on WhatsApp and we will tell you when it is back, or suggest the closest piece we have.</div>' +
-                    '<a class="pdp-wa-order-btn dt-btn dt-btn-emerald" style="text-decoration:none;" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=' +
+                    '<div class="pdp-oos-note" style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:12px 14px;font-size:0.82rem;font-weight:600;line-height:1.5;">This product is out of stock. Subscribe for an instant restock alert or message us on WhatsApp.</div>' +
+                    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+                    '<input type="text" id="pdpStockAlertContact" placeholder="10-digit WhatsApp or Email" style="flex:1;min-width:190px;height:40px;padding:0 12px;border:1.5px solid #D4AF37;border-radius:8px;font-size:0.84rem;" />' +
+                    '<button type="button" id="pdpStockAlertBtn" class="dt-btn dt-btn-gold" style="height:40px;padding:0 16px;font-size:0.82rem;font-weight:800;border-radius:8px;cursor:pointer;" onclick="window.dtSubmitStockAlert(' +
+                    Number(prod.id) +
+                    ')">Notify Me</button>' +
+                    '<button type="button" class="dt-btn dt-btn-pale dt-compare-btn" data-id="' +
+                    Number(prod.id) +
+                    '" aria-pressed="false" style="height:40px;padding:0 14px;font-size:0.8rem;font-weight:700;border-radius:8px;cursor:pointer;" onclick="if(typeof window.dtToggleCompare===\'function\'){window.dtToggleCompare(' +
+                    Number(prod.id) +
+                    ');}">Compare</button></div>' +
+                    '<div id="pdpStockAlertStatus" style="font-size:0.78rem;margin-top:6px;"></div>' +
+                    '<a class="pdp-wa-order-btn dt-btn dt-btn-emerald" style="text-decoration:none;margin-top:8px;" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=' +
                     encodeURIComponent(waNum) +
                     '&text=' +
                     encodeURIComponent(
@@ -2841,6 +2936,11 @@
                     ');}" title="Save to Wishlist">' +
                     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="pdp-wish-svg"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>' +
                     '<span class="pdp-wish-text">Save to Wishlist</span></button>' +
+                    '<button type="button" class="dt-btn dt-btn-pale dt-compare-btn" data-id="' +
+                    Number(prod.id) +
+                    '" aria-pressed="false" style="padding:0 14px; font-size:0.8rem; font-weight:700; border-radius:10px; cursor:pointer;" onclick="if(typeof window.dtToggleCompare===\'function\'){window.dtToggleCompare(' +
+                    Number(prod.id) +
+                    ');}">Compare</button>' +
                     '</div>' +
                     '<button type="button" class="pdp-wa-order-btn dt-btn dt-btn-emerald" onclick="openPdpWhatsAppOrderModal()" aria-label="Instant Order via WhatsApp">' +
                     '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>' +
@@ -3003,6 +3103,7 @@
         }
 
         if (typeof window.syncPdpWishlistButton === 'function') window.syncPdpWishlistButton();
+        syncAvailableSizesForColor((Array.isArray(prod.colors) && prod.colors[0]) || '');
     }
     window.hydratePdpDomFromProduct = hydratePdpDomFromProduct;
 
@@ -3034,6 +3135,53 @@
             })
             .catch(function () {});
     }
+
+    window.dtSubmitStockAlert = function (productId) {
+        var contactEl = document.getElementById('pdpStockAlertContact');
+        var statusEl = document.getElementById('pdpStockAlertStatus');
+        var btnEl = document.getElementById('pdpStockAlertBtn');
+        var rawContact = contactEl ? contactEl.value.trim() : '';
+        var isEmail = rawContact.indexOf('@') !== -1;
+        var payload = {
+            action: 'subscribe',
+            product_id: Number(productId) || 0,
+            email: isEmail ? rawContact : '',
+            phone: isEmail ? '' : rawContact,
+            csrf_token: window.DT_CSRF_TOKEN || '',
+        };
+        var sel = pdpSelection();
+        if (sel && sel.variant_id) payload.variant_id = Number(sel.variant_id);
+        if (btnEl) btnEl.disabled = true;
+        fetch('/api/stock_alerts.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': window.DT_CSRF_TOKEN || '',
+            },
+            body: JSON.stringify(payload),
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { success: false, message: 'Server returned invalid response.' };
+                });
+            })
+            .then(function (res) {
+                if (statusEl) {
+                    statusEl.style.color = res && res.success ? '#15803D' : '#991B1B';
+                    statusEl.textContent = (res && res.message) || 'Unable to save stock alert.';
+                }
+            })
+            .catch(function () {
+                if (statusEl) {
+                    statusEl.style.color = '#991B1B';
+                    statusEl.textContent = 'Network error saving restock alert.';
+                }
+            })
+            .finally(function () {
+                if (btnEl) btnEl.disabled = false;
+            });
+    };
 
     window.addEventListener('dt:order-completed', refreshLivePdpProduct);
     if (typeof BroadcastChannel !== 'undefined') {

@@ -40,15 +40,29 @@ try {
     } elseif ($authUserId > 0) {
         $db = Database::getConnection();
         $verifiedType = 'customer';
-        if ($db) {
+        if ($db !== null && !Database::isMockMode()) {
             try {
                 $uStmt = $db->prepare("SELECT type, status FROM customers WHERE id = ? LIMIT 1");
                 $uStmt->execute([$authUserId]);
                 $uRow = $uStmt->fetch(\PDO::FETCH_ASSOC);
-                if ($uRow && ($uRow['status'] ?? '') === 'active') {
-                    $verifiedType = strtolower(trim((string)$uRow['type']));
+                if (!$uRow || strtolower(trim((string)($uRow['status'] ?? ''))) !== 'active') {
+                    unset($_SESSION['user'], $_SESSION['user_type']);
+                    http_response_code(403);
+                    echo json_encode([
+                        'success' => false,
+                        'error'   => 'account_inactive',
+                        'message' => 'Your account is not active. Please await admin approval or contact support.'
+                    ], JSON_PRETTY_PRINT);
+                    exit;
                 }
-            } catch (\Throwable $e) {}
+                $verifiedType = strtolower(trim((string)$uRow['type']));
+                $_SESSION['user']['type'] = $verifiedType;
+                $_SESSION['user_type'] = $verifiedType;
+            } catch (\Throwable $e) {
+                http_response_code(503);
+                echo json_encode(['success' => false, 'message' => 'Account verification temporarily unavailable.'], JSON_PRETTY_PRINT);
+                exit;
+            }
         }
         if ($verifiedType === 'wholesaler') { $verifiedType = 'wholesale'; }
         if ($verifiedType === 'retail') { $verifiedType = 'customer'; }

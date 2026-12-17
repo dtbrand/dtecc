@@ -24,7 +24,7 @@ if (empty($rawBody)) {
 
 $rzpGate = PaymentManager::getGateway('razorpay');
 $cfg = $rzpGate['config'] ?? [];
-$webhookSecret = trim((string)($cfg['webhook_secret'] ?? (getenv('RAZORPAY_WEBHOOK_SECRET') ?: '')));
+$webhookSecret = trim((string)($cfg['webhook_secret'] ?? '')) ?: trim((string)(getenv('RAZORPAY_WEBHOOK_SECRET') ?: ''));
 
 if ($webhookSecret === '') {
     http_response_code(503);

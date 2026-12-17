@@ -373,8 +373,23 @@ class OrderManagerTest extends TestCase
         $this->assertFalse($guestOrder['success']);
         $this->assertStringContainsString('Full Set products are exclusively available to verified Retailers & Wholesalers', $guestOrder['message']);
 
-        // B. Verified trade channel order
+        // B. Anonymous client-supplied wholesale channel without verified customer session is rejected
+        $anonTradeBlocked = OrderManager::createOrder([
+            'customer_name' => 'Spoofed Wholesale Visitor',
+            'customer_phone' => '9898000099',
+            'channel' => 'wholesale',
+            'is_trade_order' => true,
+            'items' => [['id' => 301, 'quantity' => 1]]
+        ]);
+        $this->assertFalse($anonTradeBlocked['success']);
+
+        // C. Verified active wholesale customer trade channel order
+        Database::getConnection()->exec("
+            INSERT OR REPLACE INTO customers (id, name, phone, email, type, status, total_orders, lifetime_spend, created_at)
+            VALUES (102, 'Surat B2B Emporium', '9898000000', 'b2b@surat.test', 'wholesale', 'active', 0, 0.0, datetime('now'))
+        ");
         $tradeOrder = OrderManager::createOrder([
+            'customer_id' => 102,
             'customer_name' => 'Surat B2B Emporium',
             'customer_phone' => '9898000000',
             'channel' => 'wholesale',
@@ -478,14 +493,22 @@ class OrderManagerTest extends TestCase
         $this->assertEquals(8000.00, $order2['pricing']['subtotal']);
         $this->assertEquals(500.00, $order2['pricing']['discount']);
 
-        // C. Inactive coupon EXPIRED20 yields 0.00 discount
+        // C. Inactive coupon EXPIRED20 is explicitly rejected (fail-closed per T13-024)
         $order3 = OrderManager::createOrder([
             'customer_name' => 'Inactive Coupon User',
             'coupon_code' => 'EXPIRED20',
             'items' => [['id' => 501, 'quantity' => 1]]
         ]);
-        $this->assertTrue($order3['success']);
-        $this->assertEquals(0.00, $order3['pricing']['discount']);
+        $this->assertFalse($order3['success']);
+        $this->assertStringContainsString('expired', strtolower($order3['message'] ?? ''));
+
+        // Without the expired coupon, order succeeds with 0.00 discount
+        $order4 = OrderManager::createOrder([
+            'customer_name' => 'Inactive Coupon User',
+            'items' => [['id' => 501, 'quantity' => 1]]
+        ]);
+        $this->assertTrue($order4['success']);
+        $this->assertEquals(0.00, $order4['pricing']['discount']);
     }
 
     public function testInMemorySqliteGetOrderDetailsAndLineItems(): void

@@ -12,15 +12,9 @@ use DTBrand\ProductCatalog;
 use DTBrand\Auth;
 
 Auth::initSession();
-$cartCurrentUser = Auth::getCurrentUser();
-$cartRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $cartRole = 'admin';
-} elseif ($cartCurrentUser) {
-    $cartRole = strtolower(trim((string)($cartCurrentUser['type'] ?? ($cartCurrentUser['role'] ?? 'customer'))));
-}
-if ($cartRole === 'wholesaler') { $cartRole = 'wholesale'; }
-if ($cartRole === '' || $cartRole === 'retail') { $cartRole = 'customer'; }
+$cartAuthContext = Auth::resolveVerifiedUserRole();
+$cartCurrentUser = $cartAuthContext['user'];
+$cartRole = $cartAuthContext['role'];
 
 if (empty($GLOBALS['dt_all_products_bootstrapped'])) {
     $dbProductsForCart = ProductCatalog::getForRole($cartRole);
@@ -627,7 +621,13 @@ if (!window.allProducts || !window.allProducts.length) {
                     '</div>' +
                 '</div>';
             });
-            wrap.innerHTML = html;
+            var srvWarnHtml = '';
+            if (window.DT_CART_SERVER_VALIDATION && Array.isArray(window.DT_CART_SERVER_VALIDATION.warnings) && window.DT_CART_SERVER_VALIDATION.warnings.length > 0) {
+                srvWarnHtml = '<div style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:600;">' +
+                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return String(w).replace(/</g, '&lt;'); }).join('<br>') +
+                    '</div>';
+            }
+            wrap.innerHTML = srvWarnHtml + html;
         }
 
         if (totalValEl) totalValEl.textContent = '₹' + Number(totalPrice).toLocaleString('en-IN');

@@ -524,9 +524,18 @@
             body: JSON.stringify(payload),
         })
             .then(function (r) {
-                return r.json().then(function (j) {
-                    return { ok: r.ok, data: j };
-                });
+                return r
+                    .json()
+                    .catch(function () {
+                        return {};
+                    })
+                    .then(function (j) {
+                        if (r.status === 409) {
+                            window.dtActiveIdempotencyKey = null;
+                            window.dtActiveOrderNumber = null;
+                        }
+                        return { ok: r.ok, status: r.status, data: j };
+                    });
             })
             .then(function (resWrap) {
                 var res = resWrap && resWrap.data ? resWrap.data : {};

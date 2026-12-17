@@ -1377,23 +1377,66 @@ body.qv-modal-open #dtMobileBottomNav {
         var activeStock = stockNum;
         var activeImage = imagesList[0];
 
+        function syncQvSizesForColor(col) {
+            if (!Array.isArray(p.variants) || p.variants.length === 0) return;
+            var normCol = String(col || '').toLowerCase().trim();
+            var activeList = p.variants.filter(function(v) {
+                return String(v.status || 'active').toLowerCase().trim() === 'active' &&
+                       String(v.color_name || v.color || '').toLowerCase().trim() === normCol;
+            });
+            var availMap = {};
+            activeList.forEach(function(v) {
+                var sKey = String(v.size_name || v.size || '').toLowerCase().trim();
+                if (sKey) availMap[sKey] = v;
+            });
+            var sizeBtns = content.querySelectorAll('#qvSizeWrap .pdp-size-btn');
+            var firstInStock = null;
+            var firstValid = null;
+            var curValid = false;
+            sizeBtns.forEach(function(b) {
+                var sKey = String(b.dataset.sz || '').toLowerCase().trim();
+                var mv = availMap[sKey];
+                if (mv) {
+                    var mvStk = typeof mv.stock_qty === 'number' ? mv.stock_qty : stockNum;
+                    b.style.display = '';
+                    b.style.opacity = mvStk > 0 ? '1' : '0.45';
+                    b.disabled = mvStk <= 0;
+                    if (!firstValid) firstValid = b;
+                    if (mvStk > 0 && !firstInStock) firstInStock = b;
+                    if (b.classList.contains('active') && mvStk > 0) curValid = true;
+                    else if (mvStk <= 0) b.classList.remove('active');
+                } else {
+                    b.classList.remove('active');
+                    b.style.display = 'none';
+                    b.disabled = true;
+                }
+            });
+            if (!curValid) {
+                var pick = firstInStock || firstValid;
+                if (pick) {
+                    pick.classList.add('active');
+                    activeSize = pick.dataset.sz || defaultSize;
+                }
+            }
+        }
+
         function refreshSelectionState() {
             var matched = null;
-            if (Array.isArray(p.variants) && p.variants.length > 0) {
+            var hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+            if (hasVariants) {
                 matched = p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase() &&
-                           String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
+                    if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                    return String(v.color_name || v.color || '').toLowerCase().trim() === activeColor.toLowerCase().trim() &&
+                           String(v.size_name || v.size || '').toLowerCase().trim() === activeSize.toLowerCase().trim();
                 });
             }
 
             activePrice = (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice;
             var curMrp = (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal;
             var curDisc = curMrp > activePrice ? Math.round(((curMrp - activePrice) / curMrp) * 100) : discPct;
-            activeStock = (matched && typeof matched.stock_qty === 'number') ? matched.stock_qty : stockNum;
+            activeStock = matched
+                ? (typeof matched.stock_qty === 'number' ? matched.stock_qty : stockNum)
+                : (hasVariants ? 0 : stockNum);
             activeImage = (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]);
 
             var priceEl = document.getElementById('qvPriceVal');
@@ -1447,12 +1490,14 @@ body.qv-modal-open #dtMobileBottomNav {
                 activeColor = btn.dataset.color || defaultColor;
                 var colorNameEl = document.getElementById('qvSelectedColorName');
                 if (colorNameEl) colorNameEl.textContent = activeColor;
+                syncQvSizesForColor(activeColor);
                 refreshSelectionState();
             });
         });
 
         content.querySelectorAll('.pdp-size-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
+                if (btn.disabled) return;
                 content.querySelectorAll('.pdp-size-btn').forEach(function(b) { b.classList.remove('active'); });
                 btn.classList.add('active');
                 activeSize = btn.dataset.sz || defaultSize;
@@ -1461,6 +1506,9 @@ body.qv-modal-open #dtMobileBottomNav {
                 refreshSelectionState();
             });
         });
+
+        syncQvSizesForColor(activeColor);
+        refreshSelectionState();
 
         var decBtn = document.getElementById('qvQtyDec');
         var incBtn = document.getElementById('qvQtyInc');

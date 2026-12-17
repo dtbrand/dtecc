@@ -110,6 +110,7 @@ $pdo->exec("
         status TEXT DEFAULT 'active',
         city TEXT NULL,
         state TEXT NULL,
+        gstin TEXT NULL,
         address TEXT NULL,
         pincode TEXT NULL,
         orders_count INTEGER DEFAULT 0,
@@ -208,6 +209,8 @@ $pdo->exec("
 ");
 
 $pdo->exec("
+    INSERT INTO customers (id, name, phone, email, type, status, gstin) VALUES
+        (9, 'Wholesale Buyer', '9876543209', 'ws@test.local', 'wholesale', 'active', '24AAACV1234F1Z5');
     INSERT INTO settings (key_name, value) VALUES
         ('whatsapp_number', '+91 99999 88888'),
         ('razorpay_key_secret', 'rzp_live_supersecretvalue');

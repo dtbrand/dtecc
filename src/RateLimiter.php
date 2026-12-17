@@ -70,7 +70,7 @@ class RateLimiter
                     'limit' => $maxAttempts,
                     'window' => $windowMinutes
                 ];
-            } catch (Throwable $e) {
+            } catch (\Throwable $e) {
                 // Fall through to file-based
                 error_log("RateLimiter Redis error: " . $e->getMessage());
             }

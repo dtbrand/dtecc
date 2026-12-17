@@ -43,7 +43,7 @@ if ($requiresPin) {
 }
 
 try {
-    $pdo->prepare("UPDATE `personal_links` SET clicks_count = clicks_count + 1, last_visited_at = NOW() WHERE id = ?")->execute([(int)$row['id']]);
+    $pdo->prepare("UPDATE `personal_links` SET clicks_count = clicks_count + 1, last_visited_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$row['id']]);
 } catch (\Throwable $e) {}
 setcookie('dt_ref', (string)$row['code'], time() + 86400 * 30, '/', '', false, true);
 $dest = strtolower((string)($_GET['mode'] ?? '')) === 'invite'

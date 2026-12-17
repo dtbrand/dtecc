@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS products (
     selling_type TEXT DEFAULT 'single_piece',
     status TEXT DEFAULT 'in_stock',
     description TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -178,7 +179,9 @@ CREATE TABLE IF NOT EXISTS product_variants (
     full_set_wholesale_sale_price REAL DEFAULT NULL,
     selling_type TEXT DEFAULT 'single_piece',
     status TEXT DEFAULT 'active',
-    image TEXT DEFAULT NULL
+    image TEXT DEFAULT NULL,
+    mcq_ratio INTEGER DEFAULT 1,
+    version INTEGER DEFAULT 1
 );
 
 -- 3. CMS, Marketing, Banners & SEO
@@ -427,6 +430,8 @@ CREATE TABLE IF NOT EXISTS reviews (
 CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_number TEXT NOT NULL UNIQUE,
+    idempotency_key TEXT DEFAULT NULL,
+    idempotency_hash TEXT DEFAULT NULL,
     session_id TEXT DEFAULT '',
     customer_id INTEGER DEFAULT 0,
     customer_name TEXT NOT NULL,
@@ -442,13 +447,21 @@ CREATE TABLE IF NOT EXISTS orders (
     channel TEXT DEFAULT 'retail',
     subtotal REAL NOT NULL,
     discount REAL DEFAULT 0,
+    gst_rate REAL DEFAULT 5.0,
     gst_amount REAL DEFAULT 0,
     shipping_fee REAL DEFAULT 0,
     total_amount REAL NOT NULL,
     coupon_code TEXT DEFAULT '',
     payment_method TEXT DEFAULT 'upi',
     payment_status TEXT DEFAULT 'pending',
+    stock_decremented INTEGER DEFAULT 0,
     fulfillment_status TEXT DEFAULT 'processing',
+    order_state TEXT DEFAULT 'awaiting_payment',
+    version INTEGER DEFAULT 1,
+    expires_at TEXT DEFAULT NULL,
+    refunded_amount REAL DEFAULT 0.0,
+    cancelled_at TEXT DEFAULT NULL,
+    cancelled_reason TEXT DEFAULT NULL,
     tracking_number TEXT DEFAULT '',
     courier_name TEXT DEFAULT 'Delhivery Express',
     utr_reference TEXT DEFAULT '',
@@ -460,8 +473,12 @@ CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL,
     product_id INTEGER NOT NULL,
+    variant_id INTEGER DEFAULT NULL,
     product_title TEXT NOT NULL,
     sku TEXT NOT NULL,
+    selling_type TEXT DEFAULT 'single_piece',
+    variant_color TEXT DEFAULT '',
+    variant_size TEXT DEFAULT '',
     unit_price REAL NOT NULL,
     quantity INTEGER NOT NULL DEFAULT 1,
     total_price REAL NOT NULL,
@@ -487,11 +504,17 @@ CREATE TABLE IF NOT EXISTS inventory_ledger (
 CREATE TABLE IF NOT EXISTS returns (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_number TEXT NOT NULL,
+    order_item_id INTEGER DEFAULT NULL,
+    return_qty INTEGER DEFAULT 1,
     customer_phone TEXT DEFAULT '',
     reason TEXT NOT NULL,
     refund_amount REAL DEFAULT 0,
     status TEXT DEFAULT 'requested',
     qc_status TEXT DEFAULT 'pending',
+    inspection_disposition TEXT DEFAULT NULL,
+    inspected_by TEXT DEFAULT NULL,
+    inspected_at TEXT DEFAULT NULL,
+    restocked_at TEXT DEFAULT NULL,
     notes TEXT DEFAULT '',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -786,6 +809,64 @@ CREATE TABLE IF NOT EXISTS api_telemetry_logs (
     latency_ms INTEGER NOT NULL DEFAULT 0,
     ip_address TEXT NULL,
     user_agent TEXT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS order_idempotency (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL DEFAULT 'checkout',
+    actor_key TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    order_id INTEGER DEFAULT NULL,
+    order_number TEXT DEFAULT NULL,
+    response_json TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'committed',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(scope, actor_key, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS stock_reservations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    order_number TEXT NOT NULL,
+    product_id INTEGER NOT NULL,
+    variant_id INTEGER DEFAULT NULL,
+    sku TEXT NOT NULL DEFAULT '',
+    qty_pieces INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'held',
+    expires_at TEXT DEFAULT NULL,
+    consumed_at TEXT DEFAULT NULL,
+    released_at TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_res_order ON stock_reservations(order_number, status);
+CREATE INDEX IF NOT EXISTS idx_res_prod_var ON stock_reservations(product_id, variant_id, status);
+
+CREATE TABLE IF NOT EXISTS payment_refunds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER DEFAULT NULL,
+    order_number TEXT NOT NULL,
+    transaction_id INTEGER DEFAULT NULL,
+    gateway TEXT NOT NULL DEFAULT 'manual',
+    refund_reference TEXT NOT NULL UNIQUE,
+    amount REAL NOT NULL,
+    amount_paise INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    reason TEXT DEFAULT '',
+    initiated_by TEXT DEFAULT 'Admin',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_refund_order ON payment_refunds(order_number, status);
+
+CREATE TABLE IF NOT EXISTS order_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    previous_status TEXT NOT NULL,
+    new_status TEXT NOT NULL,
+    comment TEXT DEFAULT '',
+    updated_by TEXT DEFAULT 'Admin',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -1106,6 +1187,42 @@ CREATE TABLE IF NOT EXISTS automation_rules (
     created_by INTEGER DEFAULT NULL,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS stock_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER DEFAULT NULL,
+    product_id INTEGER NOT NULL,
+    variant_id INTEGER DEFAULT NULL,
+    sku TEXT NOT NULL DEFAULT '',
+    contact_email TEXT NOT NULL DEFAULT '',
+    contact_phone TEXT NOT NULL DEFAULT '',
+    user_role TEXT NOT NULL DEFAULT 'guest',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    notified_at TEXT DEFAULT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sa_prod_status ON stock_alerts(product_id, status);
+CREATE INDEX IF NOT EXISTS idx_sa_customer ON stock_alerts(customer_id);
+
+CREATE TABLE IF NOT EXISTS quotations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quote_number TEXT NOT NULL UNIQUE,
+    customer_id INTEGER DEFAULT NULL,
+    company_name TEXT NOT NULL,
+    contact_person TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT DEFAULT '',
+    gst_number TEXT DEFAULT '',
+    total_pieces INTEGER NOT NULL DEFAULT 0,
+    estimated_total REAL NOT NULL DEFAULT 0,
+    discount_offered REAL DEFAULT 0,
+    final_quoted_amount REAL NOT NULL DEFAULT 0,
+    delivery_location TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_quot_customer ON quotations(customer_id);
 
 INSERT OR IGNORE INTO theme_versions (version_code, name, status, tokens_json, sections_json, shell_config_json, custom_css, published_at) VALUES
 ('v1.0-heritage-gold', 'Heritage Gold Sovereign (Default)', 'published',

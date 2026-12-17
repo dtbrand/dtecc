@@ -27,7 +27,8 @@ if (empty($rawBody)) {
 
 $cfGate = PaymentManager::getGateway('cashfree');
 $cfg = $cfGate['config'] ?? [];
-$webhookSecret = trim((string)($cfg['webhook_secret'] ?? ($cfg['secret_key'] ?? (getenv('CASHFREE_WEBHOOK_SECRET') ?: getenv('CASHFREE_SECRET_KEY') ?: ''))));
+$webhookSecret = trim((string)($cfg['webhook_secret'] ?? ''))
+    ?: (trim((string)($cfg['secret_key'] ?? '')) ?: trim((string)(getenv('CASHFREE_WEBHOOK_SECRET') ?: (getenv('CASHFREE_SECRET_KEY') ?: ''))));
 
 if (empty($webhookSecret)) {
     http_response_code(503);

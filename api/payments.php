@@ -456,14 +456,43 @@ try {
             exit;
         }
 
-        $nextStatus = $action === 'reconcile' ? 'captured' : 'refunded';
+        if ($action === 'refund' || $action === 'issue_refund') {
+            if ($orderNumber === '') {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'order_number is required for refund']);
+                exit;
+            }
+            $refundAmt = isset($data['amount']) ? (float)$data['amount'] : 0.0;
+            if ($refundAmt <= 0) {
+                $oAmtStmt = $pdo->prepare('SELECT total_amount, COALESCE(refunded_amount, 0) AS refunded_amount FROM orders WHERE UPPER(order_number) = ? LIMIT 1');
+                $oAmtStmt->execute([$orderNumber]);
+                $oAmtRow = $oAmtStmt->fetch(\PDO::FETCH_ASSOC);
+                if ($oAmtRow) {
+                    $refundAmt = max(0.0, round((float)$oAmtRow['total_amount'] - (float)$oAmtRow['refunded_amount'], 2));
+                }
+            }
+            $refundRef = trim((string)($data['refund_reference'] ?? ($utrRef !== '' ? $utrRef : ('REF-' . $orderNumber . '-' . ($txId > 0 ? $txId : 'MANUAL')))));
+            $gateway = trim((string)($data['gateway'] ?? 'manual'));
+            $actor = (string)($_SESSION['admin_user']['email'] ?? $_SESSION['admin_email'] ?? 'Admin');
+            $refRes = PaymentManager::recordRefund($orderNumber, $refundAmt, $refundRef, $gateway, $reason, $actor);
+            if (empty($refRes['success'])) {
+                http_response_code((int)($refRes['http_status'] ?? 400));
+                echo json_encode($refRes);
+                exit;
+            }
+            if ($txId > 0) {
+                $pdo->prepare("UPDATE payment_transactions SET status = ? WHERE id = ?")->execute([$refRes['payment_status'] ?? 'refunded', $txId]);
+            }
+            echo json_encode($refRes);
+            exit;
+        }
+
+        $nextStatus = 'captured';
         if ($txId > 0) {
             $pdo->prepare('UPDATE payment_transactions SET status = ? WHERE id = ?')->execute([$nextStatus, $txId]);
         }
         if ($orderNumber !== '') {
-            if ($nextStatus === 'refunded') {
-                $pdo->prepare("UPDATE orders SET payment_status = 'refunded' WHERE UPPER(order_number) = ?")->execute([$orderNumber]);
-            } elseif ($ordExists) {
+            if ($ordExists) {
                 PaymentManager::markOrderPaidAndAdjustStock($orderNumber, 'manual_reconcile', $utrRef !== '' ? $utrRef : ('REC-' . time()), $data);
             }
             $pdo->prepare('UPDATE payment_transactions SET status = ? WHERE UPPER(order_number) = ?')->execute([$nextStatus, $orderNumber]);

@@ -230,7 +230,7 @@ class Auth
         require_once __DIR__ . '/RateLimiter.php';
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $rateKey = $ip . ':' . strtolower($identity);
-        $rateCheck = \RateLimiter::check('login', $rateKey, 10, 5);
+        $rateCheck = RateLimiter::check('login', $rateKey, 10, 5);
         if (!$rateCheck['allowed']) {
             return [
                 'success' => false,
@@ -303,7 +303,7 @@ class Auth
                         $_SESSION['user'] = $user;
                         $_SESSION['user_type'] = $user['type'];
 
-                        \RateLimiter::clear('login', $rateKey);
+                        RateLimiter::clear('login', $rateKey);
 
                         try {
                             $pdo->prepare("UPDATE customers SET last_login = CURRENT_TIMESTAMP WHERE id = ?")->execute([$user['id']]);
@@ -343,7 +343,7 @@ class Auth
         require_once __DIR__ . '/RateLimiter.php';
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $adminRateKey = $ip . ':' . strtolower($email);
-        $rateCheck = \RateLimiter::check('admin_login', $adminRateKey, 10, 15);
+        $rateCheck = RateLimiter::check('admin_login', $adminRateKey, 10, 15);
         if (!$rateCheck['allowed']) {
             return [
                 'success' => false,
@@ -413,7 +413,7 @@ class Auth
     private static function startAdminSession(\PDO $pdo, int $id, string $name, string $email, string $role): array
     {
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        \RateLimiter::clear('admin_login', $ip . ':' . strtolower($email));
+        RateLimiter::clear('admin_login', $ip . ':' . strtolower($email));
 
         $admin = [
             'id' => $id,
@@ -498,6 +498,94 @@ class Auth
     {
         self::initSession();
         return $_SESSION['user'] ?? null;
+    }
+
+    /**
+     * Resolve authoritative logged-in user and canonical storefront role from DB when online.
+     * Purges stale/suspended/pending customer sessions so suspended or downgraded users cannot
+     * retain stale role prices or B2B access across server-rendered storefront pages or APIs.
+     *
+     * @return array{user: ?array, role: string, raw_role: string, is_admin: bool}
+     */
+    public static function resolveVerifiedUserRole(): array
+    {
+        self::initSession();
+        $isAdmin = self::isAdminLoggedIn();
+        if ($isAdmin) {
+            return [
+                'user' => $_SESSION['user'] ?? null,
+                'role' => 'admin',
+                'raw_role' => 'admin',
+                'is_admin' => true,
+            ];
+        }
+
+        $currentUser = $_SESSION['user'] ?? null;
+        if (!is_array($currentUser) || empty($currentUser['id'])) {
+            return [
+                'user' => null,
+                'role' => 'guest',
+                'raw_role' => 'guest',
+                'is_admin' => false,
+            ];
+        }
+
+        $uid = (int)$currentUser['id'];
+        $pdo = Database::getConnection();
+        if ($pdo !== null && !Database::isMockMode()) {
+            try {
+                $stmt = $pdo->prepare("SELECT id, name, phone, email, type, status, city, state, gstin FROM customers WHERE id = ? LIMIT 1");
+                $stmt->execute([$uid]);
+                $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+                if (!$row || strtolower(trim((string)($row['status'] ?? ''))) !== 'active') {
+                    unset($_SESSION['user'], $_SESSION['user_type']);
+                    return [
+                        'user' => null,
+                        'role' => 'guest',
+                        'raw_role' => 'guest',
+                        'is_admin' => false,
+                    ];
+                }
+                $rawType = strtolower(trim((string)($row['type'] ?? 'customer')));
+                $_SESSION['user'] = array_merge($currentUser, [
+                    'id' => (int)$row['id'],
+                    'name' => (string)($row['name'] ?? ($currentUser['name'] ?? '')),
+                    'phone' => (string)($row['phone'] ?? ($currentUser['phone'] ?? '')),
+                    'email' => (string)($row['email'] ?? ($currentUser['email'] ?? '')),
+                    'type' => $rawType,
+                    'status' => 'active',
+                ]);
+                $_SESSION['user_type'] = $rawType;
+                $currentUser = $_SESSION['user'];
+            } catch (\Throwable $e) {
+                unset($_SESSION['user'], $_SESSION['user_type']);
+                return [
+                    'user' => null,
+                    'role' => 'guest',
+                    'raw_role' => 'guest',
+                    'is_admin' => false,
+                ];
+            }
+        }
+
+        $rawRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? 'customer'))));
+        $canonicalRole = $rawRole;
+        if ($canonicalRole === 'wholesaler') {
+            $canonicalRole = 'wholesale';
+        }
+        if ($canonicalRole === '' || $canonicalRole === 'retail') {
+            $canonicalRole = 'customer';
+        }
+        if (!in_array($canonicalRole, ['wholesale', 'retailer', 'reseller', 'customer'], true)) {
+            $canonicalRole = 'customer';
+        }
+
+        return [
+            'user' => $currentUser,
+            'role' => $canonicalRole,
+            'raw_role' => $rawRole !== '' ? $rawRole : $canonicalRole,
+            'is_admin' => false,
+        ];
     }
 
     /**
@@ -1034,7 +1122,7 @@ class Auth
 
         require_once __DIR__ . '/RateLimiter.php';
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        $rateCheck = \RateLimiter::check('forgot_password', $ip . ':' . strtolower($identity), 5, 15);
+        $rateCheck = RateLimiter::check('forgot_password', $ip . ':' . strtolower($identity), 5, 15);
         if (!$rateCheck['allowed']) {
             return [
                 'success' => false,
@@ -1116,7 +1204,7 @@ class Auth
         require_once __DIR__ . '/RateLimiter.php';
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $rateKey = $ip . ':' . strtolower($identity);
-        $rateCheck = \RateLimiter::check('reset_password', $rateKey, 5, 15);
+        $rateCheck = RateLimiter::check('reset_password', $rateKey, 5, 15);
         if (!$rateCheck['allowed']) {
             return [
                 'success' => false,
@@ -1166,7 +1254,7 @@ class Auth
                     return ['success' => false, 'message' => 'Reset token was already used or expired. Please request a new one.'];
                 }
 
-                \RateLimiter::clear('reset_password', $rateKey);
+                RateLimiter::clear('reset_password', $rateKey);
                 unset($_SESSION['user'], $_SESSION['user_type']);
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     try { @session_regenerate_id(true); } catch (\Throwable $ex) {}

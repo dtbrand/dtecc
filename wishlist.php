@@ -9,7 +9,8 @@ require_once __DIR__ . '/src/Database.php';
 require_once __DIR__ . '/src/Auth.php';
 
 \DTBrand\Auth::initSession();
-$wishUser = \DTBrand\Auth::getCurrentUser();
+$wishAuthContext = \DTBrand\Auth::resolveVerifiedUserRole();
+$wishUser = $wishAuthContext['user'];
 $wishCsrf = \DTBrand\Auth::generateCsrfToken();
 ?>
 <!DOCTYPE html>
@@ -65,6 +66,14 @@ $wishCsrf = \DTBrand\Auth::generateCsrfToken();
 <script>
 /* Render the dedicated /wishlist page from the shopper's real saved items. */
 (function() {
+    function escHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     function readWishlist() {
         try { return JSON.parse(localStorage.getItem('dtbrands_wishlist') || '[]') || []; } catch (e) { return []; }
     }
@@ -89,32 +98,37 @@ $wishCsrf = \DTBrand\Auth::generateCsrfToken();
             var name = p.name || p.title || 'Saved product';
             var img = p.image || '/assets/images/no-image.svg';
             var cat = p.category || '';
-            var saleDisc = Number(p.sale_discount || p.sale_price) || 0;
-            var custBase = Number(p.customer_price) || Number(p.retail_price) || Number(p.price) || 0;
-            var price = Number(p.effective_customer_price || p.price) || (custBase > 0 ? Math.max(0, custBase - saleDisc) : 0);
-            var oldPrice = saleDisc > 0 ? custBase : (Number(p.old_price || p.mrp) || 0);
-            // "In Stock" status badge
-            var stockNote = (p.in_stock === true) ? 'In Stock' : (p.in_stock === false ? 'Out of stock' : '');
+            var liveMatch = Array.isArray(window.allProducts) ? window.allProducts.find(function(x) { return String(x.id) === String(p.id); }) : null;
+            var src = liveMatch || p;
+            var saleDisc = Number(src.sale_discount || src.sale_price) || 0;
+            var price = Number(src.effective_price || src.price || src.effective_customer_price || 0);
+            if (!price) {
+                var custBase = Number(src.customer_price || src.retail_price || 0);
+                price = custBase > 0 ? Math.max(0, custBase - saleDisc) : 0;
+            }
+            var oldPrice = Number(src.old_price || src.mrp || 0);
+            var pidNum = Number(p.id) || 0;
+            var stockNote = (src.in_stock === true) ? 'In Stock' : (src.in_stock === false ? 'Out of stock' : '');
             return '' +
-              '<div class="dt-wsh-card" data-wid="' + p.id + '">' +
+              '<div class="dt-wsh-card" data-wid="' + pidNum + '">' +
                 '<div style="position:relative;">' +
-                  '<img src="' + img + '" alt="' + name + '" style="width:100%; height:280px; object-fit:cover;">' +
-                  '<button data-remove-wish="' + p.id + '" title="Remove from wishlist" aria-label="Remove from wishlist" class="dt-btn dt-btn-pale dt-wsh-remove-btn" style="position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; border:1px solid #E2E8F0; background:rgba(255,255,255,0.95); color:#DC2626; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.12);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
+                  '<img src="' + escHtml(img) + '" alt="' + escHtml(name) + '" style="width:100%; height:280px; object-fit:cover;">' +
+                  '<button data-remove-wish="' + pidNum + '" title="Remove from wishlist" aria-label="Remove from wishlist" class="dt-btn dt-btn-pale dt-wsh-remove-btn" style="position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; border:1px solid #E2E8F0; background:rgba(255,255,255,0.95); color:#DC2626; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.12);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                 '</div>' +
                 '<div style="padding:14px;">' +
-                  (cat ? '<div style="font-size:0.75rem; font-weight:700; color:#8A681F; text-transform:uppercase;">' + cat + '</div>' : '') +
-                  '<h3 style="font-size:1rem; font-weight:800; color:#181512; margin:4px 0 8px 0;">' + name + '</h3>' +
+                  (cat ? '<div style="font-size:0.75rem; font-weight:700; color:#8A681F; text-transform:uppercase;">' + escHtml(cat) + '</div>' : '') +
+                  '<h3 style="font-size:1rem; font-weight:800; color:#181512; margin:4px 0 8px 0;">' + escHtml(name) + '</h3>' +
                   '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
                     '<div>' +
                       '<strong style="font-size:1.15rem; color:#8A681F;">' + (price > 0 ? money(price) : 'Price on request') + '</strong>' +
                       (oldPrice > price && price > 0 ? ' <span style="font-size:0.85rem; color:#94A3B8; text-decoration:line-through; margin-left:4px;">' + money(oldPrice) + '</span>' : '') +
-                      (saleDisc > 0 ? ' <span style="font-size:0.75rem; background:#FEF3C7; color:#B45309; font-weight:800; padding:1px 5px; border-radius:3px; margin-left:4px;">SAVE ₹' + saleDisc + '</span>' : '') +
+                      (saleDisc > 0 && src.show_sale ? ' <span style="font-size:0.75rem; background:#FEF3C7; color:#B45309; font-weight:800; padding:1px 5px; border-radius:3px; margin-left:4px;">SAVE ₹' + saleDisc + '</span>' : '') +
                     '</div>' +
-                    (stockNote ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; color:#15803D; font-weight:700;"><span style="width:6px; height:6px; border-radius:50%; background:#15803D; display:inline-block;"></span>' + stockNote + '</span>' : '') +
+                    (stockNote ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; color:#15803D; font-weight:700;"><span style="width:6px; height:6px; border-radius:50%; background:#15803D; display:inline-block;"></span>' + escHtml(stockNote) + '</span>' : '') +
                   '</div>' +
                   '<div style="display:flex; gap:8px;">' +
-                    '<button data-add-wish="' + p.id + '" class="dt-btn dt-btn-gold" style="flex:1; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;"><span>Add to Bag</span></button>' +
-                    '<a href="/product.php?id=' + p.id + '" class="dt-btn dt-btn-dark" style="flex:1; text-align:center; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">View</a>' +
+                    '<button data-add-wish="' + pidNum + '" class="dt-btn dt-btn-gold" style="flex:1; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;"><span>Add to Bag</span></button>' +
+                    '<a href="/product.php?id=' + pidNum + '" class="dt-btn dt-btn-dark" style="flex:1; text-align:center; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">View</a>' +
                   '</div>' +
                 '</div>' +
               '</div>';

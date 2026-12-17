@@ -89,19 +89,23 @@
         var effFs = fsRetSale > 0 ? fsRetSale : Math.max(0, baseFsRet - saleDisc);
         var effFsRet = effFs;
 
-        // Auto-sync hidden input fields for 100% legacy/DOM compatibility
-        var elResP = document.getElementById('pFormResellerPrice');
-        if (elResP) elResP.value = retail > 0 ? retail : '';
-        var elWhsP = document.getElementById('pFormWholesalePrice');
-        if (elWhsP) elWhsP.value = retail > 0 ? retail : '';
-        var elResS = document.getElementById('pFormResellerSalePrice');
-        if (elResS) elResS.value = retSale > 0 ? retSale : '';
-        var elWhsS = document.getElementById('pFormWholesaleSalePrice');
-        if (elWhsS) elWhsS.value = retSale > 0 ? retSale : '';
-        var elFsWhsP = document.getElementById('pFormFullSetWholesalePrice');
-        if (elFsWhsP) elFsWhsP.value = fsRet > 0 ? fsRet : '';
-        var elFsWhsS = document.getElementById('pFormFullSetWholesaleSalePrice');
-        if (elFsWhsS) elFsWhsS.value = fsRetSale > 0 ? fsRetSale : '';
+        // Read explicit per-tier overrides without overwriting admin inputs
+        var wsSingleP = num('pFormWholesalePrice');
+        var resSingleP = num('pFormResellerPrice');
+        var fsWhsP = num('pFormFullSetWholesalePrice');
+        var fsWhsSale = num('pFormFullSetWholesaleSalePrice');
+        var effWhsOverride =
+            num('pFormWholesaleSalePrice') > 0
+                ? num('pFormWholesaleSalePrice')
+                : Math.max(0, (wsSingleP > 0 ? wsSingleP : baseRetail) - saleDisc);
+        var effResOverride =
+            num('pFormResellerSalePrice') > 0
+                ? num('pFormResellerSalePrice')
+                : Math.max(0, (resSingleP > 0 ? resSingleP : baseRetail) - saleDisc);
+        var effFsWhs = fsWhsSale > 0 ? fsWhsSale : Math.max(0, (fsWhsP > 0 ? fsWhsP : baseFsRet) - saleDisc);
+        void effWhsOverride;
+        void effResOverride;
+        void effFsWhs;
 
         // Active role
         var activeRole = window.dtCurrentPreviewRole || 'guest';
@@ -599,19 +603,27 @@
         }
         if (isUpdate) {
             payload.id = productId;
+            var verEl = document.getElementById('pFormVersion');
+            if (verEl && verEl.value !== '') {
+                payload.expected_version = parseInt(verEl.value, 10) || 1;
+            }
         }
 
-        // Full price matrix mapping for single piece and full set
+        // Full price matrix mapping for single piece and full set (preserving optional per-tier overrides)
         if (payload.selling_type === 'single_piece') {
             var tradePrice = num('pFormRetail');
             var tradeSale = val('pFormRetailerSalePrice') ? num('pFormRetailerSalePrice') : null;
+            var resPrice = val('pFormResellerPrice') ? num('pFormResellerPrice') : tradePrice;
+            var resSale = val('pFormResellerSalePrice') ? num('pFormResellerSalePrice') : tradeSale;
+            var whsPrice = val('pFormWholesalePrice') ? num('pFormWholesalePrice') : tradePrice;
+            var whsSale = val('pFormWholesaleSalePrice') ? num('pFormWholesaleSalePrice') : tradeSale;
             payload.retail_price = tradePrice;
             payload.price = tradePrice;
             payload.retailer_sale_price = tradeSale;
-            payload.reseller_price = tradePrice;
-            payload.reseller_sale_price = tradeSale;
-            payload.wholesale_price = tradePrice;
-            payload.wholesale_sale_price = tradeSale;
+            payload.reseller_price = resPrice;
+            payload.reseller_sale_price = resSale;
+            payload.wholesale_price = whsPrice;
+            payload.wholesale_sale_price = whsSale;
             payload.customer_price = val('pFormCustomerPrice') ? num('pFormCustomerPrice') : null;
             payload.customer_sale_price = val('pFormCustomerSalePrice') ? num('pFormCustomerSalePrice') : null;
             payload.full_set_retailer_price = null;
@@ -621,12 +633,14 @@
         } else {
             var fsPrice = num('pFormFullSetRetailerPrice') || retail;
             var fsSale = val('pFormFullSetRetailerSalePrice') ? num('pFormFullSetRetailerSalePrice') : null;
+            var fsWhsPrice = val('pFormFullSetWholesalePrice') ? num('pFormFullSetWholesalePrice') : fsPrice;
+            var fsWhsSaleVal = val('pFormFullSetWholesaleSalePrice') ? num('pFormFullSetWholesaleSalePrice') : fsSale;
             payload.retail_price = fsPrice;
             payload.price = fsPrice;
             payload.full_set_retailer_price = fsPrice;
             payload.full_set_retailer_sale_price = fsSale;
-            payload.full_set_wholesale_price = fsPrice;
-            payload.full_set_wholesale_sale_price = fsSale;
+            payload.full_set_wholesale_price = fsWhsPrice;
+            payload.full_set_wholesale_sale_price = fsWhsSaleVal;
             payload.customer_price = null;
             payload.customer_sale_price = null;
             payload.retailer_sale_price = null;
@@ -681,6 +695,10 @@
         dtPostProduct(payload)
             .then(function (res) {
                 release();
+                if (res && res.version) {
+                    var verField = document.getElementById('pFormVersion');
+                    if (verField) verField.value = String(res.version);
+                }
                 toast(res.message || (isUpdate ? 'Product updated.' : 'Product created.'));
                 var goId = isUpdate ? productId : res.id || res.product_id || 0;
                 if (!isUpdate && goId > 0) {
@@ -702,7 +720,11 @@
         return fetch('/api/products.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': window.DT_CSRF_TOKEN || '',
+            },
             body: JSON.stringify(payload),
         })
             .then(function (r) {

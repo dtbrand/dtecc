@@ -758,14 +758,19 @@ export function normalizeProduct(row, userRole = 'guest') {
         .map((s) => String(s || '').trim())
         .filter(Boolean);
 
+    const activeVariantsList = Array.isArray(row.variants)
+        ? row.variants.filter((v) => String(v.status || 'active').toLowerCase() === 'active')
+        : [];
     const wholesalerMcq =
-        colors.length > 0 && sizes.length > 0
-            ? colors.length * sizes.length
-            : colors.length > 0
-              ? colors.length
-              : sizes.length > 0
-                ? sizes.length
-                : Math.max(1, Number(row.moq_full_set || 1));
+        activeVariantsList.length > 0
+            ? activeVariantsList.reduce((acc, v) => acc + Math.max(1, Number(v.mcq_ratio || 1)), 0)
+            : colors.length > 0 && sizes.length > 0
+              ? colors.length * sizes.length
+              : colors.length > 0
+                ? colors.length
+                : sizes.length > 0
+                  ? sizes.length
+                  : Math.max(1, Number(row.moq_full_set || 1));
 
     const tradePrice =
         sellingType === 'full_set' && !['retailer', 'wholesale', 'admin'].includes(role)
@@ -774,7 +779,9 @@ export function normalizeProduct(row, userRole = 'guest') {
               ? effWholesale
               : role === 'reseller'
                 ? effReseller
-                : effRetailer;
+                : role === 'retailer' || role === 'admin'
+                  ? effRetailer
+                  : 0;
     const lotParts = [];
     const lotDefs = [
         ['single', 'Single', Number(row.moq_single || 1)],
@@ -904,6 +911,7 @@ export function normalizeProduct(row, userRole = 'guest') {
         delete out.effective_full_set_retailer_price;
         delete out.effective_full_set_wholesale_price;
         delete out.trade_price;
+        delete out.tier_prices;
         delete out.boutique_margin;
         delete out.reseller_margin;
         delete out.raw_customer_price;
@@ -931,6 +939,7 @@ export function normalizeProduct(row, userRole = 'guest') {
         delete out.effective_full_set_wholesale_price;
         delete out.boutique_margin;
         delete out.reseller_margin;
+        delete out.tier_prices;
         delete out.trade_price;
         if (sellingType === 'full_set') {
             delete out.reseller_price;
@@ -976,6 +985,279 @@ export function normalizeProduct(row, userRole = 'guest') {
     }
 
     return out;
+}
+
+export function resolveVariantPrice(variant, product, userRole = 'guest') {
+    let role = String(userRole || 'guest')
+        .trim()
+        .toLowerCase();
+    if (role === 'wholesaler') role = 'wholesale';
+    if (role === 'retail' || role === '') role = 'customer';
+
+    const saleDisc = Math.max(0, Number(product?.sale_price ?? product?.sale_discount ?? 0));
+    const normProduct = normalizeProduct(product || {}, role);
+    const parentPrice = Number(normProduct.effective_price || 0);
+
+    if (!variant || typeof variant !== 'object') {
+        return Math.round(parentPrice * 100) / 100;
+    }
+
+    const sellingType =
+        String(product?.selling_type || 'single_piece').trim() === 'full_set' ? 'full_set' : 'single_piece';
+    const vRetail = Number(variant.retail_price || 0) > 0 ? Number(variant.retail_price) : Number(variant.price || 0);
+    const pRetail = Number(product?.retail_price || 0);
+
+    if (sellingType === 'full_set') {
+        if (role === 'wholesale') {
+            if (Number(variant.wholesale_sale_price || 0) > 0)
+                return Math.round(Number(variant.wholesale_sale_price) * 100) / 100;
+            if (
+                Number(variant.wholesale_price || 0) > 0 &&
+                Number(variant.wholesale_price) !== Number(product?.wholesale_price || 0)
+            ) {
+                return Math.round(Math.max(0, Number(variant.wholesale_price) - saleDisc) * 100) / 100;
+            }
+        } else if (role === 'retailer' || role === 'admin') {
+            if (Number(variant.retailer_sale_price || 0) > 0)
+                return Math.round(Number(variant.retailer_sale_price) * 100) / 100;
+            if (vRetail > 0 && vRetail !== pRetail) {
+                return Math.round(Math.max(0, vRetail - saleDisc) * 100) / 100;
+            }
+        }
+        return Math.round(parentPrice * 100) / 100;
+    }
+
+    if (role === 'wholesale') {
+        if (Number(variant.wholesale_sale_price || 0) > 0)
+            return Math.round(Number(variant.wholesale_sale_price) * 100) / 100;
+        if (
+            Number(variant.wholesale_price || 0) > 0 &&
+            Number(variant.wholesale_price) !== Number(product?.wholesale_price || 0)
+        ) {
+            return Math.round(Math.max(0, Number(variant.wholesale_price) - saleDisc) * 100) / 100;
+        }
+        if (Number(product?.wholesale_price || 0) <= 0 && vRetail > 0 && vRetail !== pRetail) {
+            return Math.round(Math.max(0, vRetail - saleDisc) * 100) / 100;
+        }
+        return Math.round(parentPrice * 100) / 100;
+    }
+    if (role === 'reseller') {
+        if (Number(variant.reseller_sale_price || 0) > 0)
+            return Math.round(Number(variant.reseller_sale_price) * 100) / 100;
+        if (
+            Number(variant.reseller_price || 0) > 0 &&
+            Number(variant.reseller_price) !== Number(product?.reseller_price || 0)
+        ) {
+            return Math.round(Math.max(0, Number(variant.reseller_price) - saleDisc) * 100) / 100;
+        }
+        if (Number(product?.reseller_price || 0) <= 0 && vRetail > 0 && vRetail !== pRetail) {
+            return Math.round(Math.max(0, vRetail - saleDisc) * 100) / 100;
+        }
+        return Math.round(parentPrice * 100) / 100;
+    }
+    if (role === 'retailer' || role === 'admin') {
+        if (Number(variant.retailer_sale_price || 0) > 0)
+            return Math.round(Number(variant.retailer_sale_price) * 100) / 100;
+        if (vRetail > 0 && vRetail !== pRetail) {
+            return Math.round(Math.max(0, vRetail - saleDisc) * 100) / 100;
+        }
+        return Math.round(parentPrice * 100) / 100;
+    }
+    if (Number(variant.customer_sale_price || 0) > 0) {
+        return Math.round(Number(variant.customer_sale_price) * 100) / 100;
+    }
+    if (
+        Number(variant.customer_price || 0) > 0 &&
+        Number(variant.customer_price) !== Number(product?.customer_price || 0)
+    ) {
+        return Math.round(Math.max(0, Number(variant.customer_price) - saleDisc) * 100) / 100;
+    }
+    if (Number(product?.customer_price || 0) <= 0 && vRetail > 0 && vRetail !== pRetail) {
+        return Math.round(Math.max(0, vRetail - saleDisc) * 100) / 100;
+    }
+    return Math.round(parentPrice * 100) / 100;
+}
+
+export function findMatchingVariant(variants, variantId = null, color = '', size = '') {
+    const list = Array.isArray(variants) ? variants : [];
+    const reqVid = Number(variantId || 0);
+    if (reqVid > 0) {
+        return list.find((v) => Number(v.id || 0) === reqVid) || null;
+    }
+    const cClean = String(color || '')
+        .trim()
+        .toLowerCase();
+    const sClean = String(size || '')
+        .trim()
+        .toLowerCase();
+    if (!cClean && !sClean) {
+        return list.length === 1 ? list[0] : null;
+    }
+    for (const v of list) {
+        const vc = String(v.color_name || v.color || '')
+            .trim()
+            .toLowerCase();
+        const vs = String(v.size_name || v.size || '')
+            .trim()
+            .toLowerCase();
+        if (cClean && sClean) {
+            if (vc === cClean && vs === sClean) return v;
+        } else if (cClean) {
+            if (vc === cClean && (vs === '' || vs === 'free size' || vs === 'free_size')) return v;
+        } else if (sClean) {
+            if (vs === sClean && vc === '') return v;
+        }
+    }
+    if (cClean && !sClean) {
+        const colorMatches = list.filter(
+            (v) =>
+                String(v.color_name || v.color || '')
+                    .trim()
+                    .toLowerCase() === cClean
+        );
+        if (colorMatches.length === 1) return colorMatches[0];
+    }
+    return null;
+}
+
+export function calculateAssortmentQuote(product, role = 'guest', setCount = 1, requireStock = true) {
+    const norm = normalizeProduct(product || {}, role);
+    const qtySets = Math.max(1, Number(setCount || 1));
+    const variants = Array.isArray(product?.variants) ? product.variants : [];
+    const sellingTypeQuote =
+        String(product?.selling_type || 'single_piece').trim() === 'full_set' ? 'full_set' : 'single_piece';
+    if (sellingTypeQuote === 'full_set') {
+        const inactiveFull = variants.find(
+            (v) =>
+                String(v.status || 'active')
+                    .trim()
+                    .toLowerCase() !== 'active'
+        );
+        if (inactiveFull) {
+            const lbl = [
+                inactiveFull.color_name || inactiveFull.color || '',
+                inactiveFull.size_name || inactiveFull.size || '',
+            ]
+                .filter(Boolean)
+                .join(' / ');
+            return {
+                ok: false,
+                error: `Full Set "${norm.title}" is incomplete: variant${lbl ? ` (${lbl})` : ''} is inactive.`,
+                pieces_per_set: 0,
+                total_pieces: 0,
+                total_paise: 0,
+                total_price: 0,
+                average_unit_price: 0,
+                components: [],
+            };
+        }
+    }
+    const activeVariants = variants.filter(
+        (v) =>
+            String(v.status || 'active')
+                .trim()
+                .toLowerCase() === 'active'
+    );
+
+    if (variants.length > 0 && activeVariants.length === 0) {
+        return {
+            ok: false,
+            error: `Assortment for "${norm.title}" has no active stocked variants.`,
+            pieces_per_set: 0,
+            total_pieces: 0,
+            total_paise: 0,
+            total_price: 0,
+            average_unit_price: 0,
+            components: [],
+        };
+    }
+
+    if (activeVariants.length === 0) {
+        const perSet = Math.max(1, Number(norm.moq_full_set || norm.wholesaler_mcq || 1));
+        const unitP = Number(norm.effective_price || 0);
+        const unitPaise = Math.round(unitP * 100);
+        const totalPieces = perSet * qtySets;
+        const totalPaise = unitPaise * totalPieces;
+        const prodStock = Number(product?.stock_qty ?? 0);
+        if (requireStock && prodStock < totalPieces) {
+            return {
+                ok: false,
+                error: `Insufficient stock for "${norm.title}": requires ${totalPieces} pcs, only ${prodStock} available.`,
+                pieces_per_set: perSet,
+                total_pieces: totalPieces,
+                total_paise: 0,
+                total_price: 0,
+                average_unit_price: unitP,
+                components: [],
+            };
+        }
+        return {
+            ok: true,
+            error: '',
+            pieces_per_set: perSet,
+            total_pieces: totalPieces,
+            total_paise: totalPaise,
+            total_price: Math.round(totalPaise) / 100,
+            average_unit_price: Math.round(unitPaise) / 100,
+            components: [],
+        };
+    }
+
+    const components = [];
+    let perSetPieces = 0;
+    let perSetPaise = 0;
+    for (const v of activeVariants) {
+        const ratio = Math.max(1, Number(v.mcq_ratio || 1));
+        const reqPcs = ratio * qtySets;
+        const vStock =
+            v.stock_qty !== null && v.stock_qty !== undefined ? Number(v.stock_qty) : Number(product?.stock_qty || 0);
+        const lbl = [v.color_name || v.color || '', v.size_name || v.size || ''].filter(Boolean).join(' / ');
+        if (requireStock && vStock < reqPcs) {
+            return {
+                ok: false,
+                error: `Assortment for "${norm.title}" cannot fulfill ${qtySets} set(s): variant${lbl ? ` (${lbl})` : ''} has only ${vStock} pcs (needs ${reqPcs}).`,
+                pieces_per_set: 0,
+                total_pieces: 0,
+                total_paise: 0,
+                total_price: 0,
+                average_unit_price: 0,
+                components: [],
+            };
+        }
+        const vUnit = resolveVariantPrice(v, product, role);
+        const vUnitPaise = Math.round(vUnit * 100);
+        perSetPieces += ratio;
+        perSetPaise += vUnitPaise * ratio;
+        components.push({
+            variant_id: Number(v.id || 0),
+            sku: v.sku || norm.sku,
+            color: v.color_name || v.color || '',
+            size: v.size_name || v.size || '',
+            ratio,
+            qty_pieces: reqPcs,
+            unit_price: Math.round(vUnitPaise) / 100,
+            line_paise: vUnitPaise * reqPcs,
+            stock_qty: vStock,
+        });
+    }
+    const totalPieces = perSetPieces * qtySets;
+    const totalPaise = perSetPaise * qtySets;
+    const avgUnit = totalPieces > 0 ? Math.round(totalPaise / totalPieces) / 100 : Number(norm.effective_price || 0);
+    return {
+        ok: true,
+        error: '',
+        pieces_per_set: perSetPieces,
+        total_pieces: totalPieces,
+        total_paise: totalPaise,
+        total_price: Math.round(totalPaise) / 100,
+        average_unit_price: avgUnit,
+        components,
+    };
+}
+
+export async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '')));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export async function getSessionContext(request, env) {

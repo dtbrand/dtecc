@@ -14,13 +14,11 @@ use DTBrand\Auth;
 
 Auth::initSession();
 
-$pdpUser = Auth::getCurrentUser();
+$authContext = Auth::resolveVerifiedUserRole();
+$pdpUser = $authContext['user'];
 $pdpCsrf = Auth::generateCsrfToken();
-$isAdmin = Auth::isAdminLoggedIn();
-$pdpUserRole = strtolower(trim((string)($pdpUser['type'] ?? 'guest')));
-if ($pdpUserRole === 'wholesaler') { $pdpUserRole = 'wholesale'; }
-if ($pdpUserRole === '' || $pdpUserRole === 'retail') { $pdpUserRole = 'customer'; }
-if ($isAdmin) { $pdpUserRole = 'admin'; }
+$isAdmin = $authContext['is_admin'];
+$pdpUserRole = $authContext['role'];
 
 $isWholesale = ($pdpUserRole === 'wholesale');
 $isRetailer = ($pdpUserRole === 'retailer');
@@ -351,6 +349,8 @@ function pdp_relative_date(string $ts): string
         }, array_values($catalogProducts));
     ?>
     <script>
+        window.DT_CSRF_TOKEN = <?php echo json_encode($pdpCsrf, JSON_UNESCAPED_SLASHES); ?>;
+        window.DT_CURRENT_USER = <?php echo json_encode($pdpUser ? ['id' => (int)$pdpUser['id'], 'name' => (string)($pdpUser['name'] ?? ''), 'type' => $pdpUserRole] : null, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
         window.currentProductData = <?php echo json_encode($product, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
         window.currentPdpProduct = window.currentProductData;
         window.allProducts = <?php echo json_encode($lightCatalogProducts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
@@ -609,13 +609,14 @@ function pdp_relative_date(string $ts): string
                             }
                         }
                         foreach ($pVariants as $wsv):
+                            $wRatio = max(1, (int)($wsv['mcq_ratio'] ?? 1));
                         ?>
                         <div style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(212,175,55,0.25); border-radius:4px; padding:6px 8px; font-size:11px;">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                             <span style="width:8px; height:8px; border-radius:50%; background:<?= htmlspecialchars($pdpSwatch($wsv['color'] ?? '')) ?>; display:inline-block; border:1px solid #fff;"></span>
                             <strong style="color:#FAF5E8;"><?= htmlspecialchars($wsv['color'] ?? 'Standard') ?></strong>
                             <span style="color:#D4AF37;">/</span>
-                            <span style="color:#D6D3D1;"><?= htmlspecialchars($wsv['size'] ?? 'Standard') ?></span>
+                            <span style="color:#D6D3D1;"><?= htmlspecialchars($wsv['size'] ?? 'Standard') ?><?= $wRatio > 1 ? ' (' . $wRatio . 'x)' : '' ?></span>
                             <?php if (!empty($wsv['sku'])): ?>
                             <small style="color:#A8A29E; font-size:9.5px; margin-left:auto;"><?= htmlspecialchars($wsv['sku']) ?></small>
                             <?php endif; ?>
@@ -1477,6 +1478,9 @@ function pdp_relative_date(string $ts): string
 
 <!-- ════════════ SMART WHATSAPP SHARE MODAL (Meesho-Grade Flow) ════════════ -->
 <?php include_once __DIR__ . '/Shared/smartshare.php'; ?>
+
+<!-- ════════════ COMPARE PARTIAL ════════════ -->
+<?php include_once __DIR__ . '/Shared/compare.php'; ?>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <?php include_once __DIR__ . '/Shared/reels.php'; ?>

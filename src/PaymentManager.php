@@ -281,7 +281,7 @@ class PaymentManager
     {
         $rzpGate = self::getGateway('razorpay');
         $cfg = $rzpGate['config'] ?? [];
-        $webhookSecret = trim((string)($cfg['webhook_secret'] ?? (getenv('RAZORPAY_WEBHOOK_SECRET') ?: '')));
+        $webhookSecret = trim((string)($cfg['webhook_secret'] ?? '')) ?: trim((string)(getenv('RAZORPAY_WEBHOOK_SECRET') ?: ''));
 
         if (empty($webhookSecret) || empty($signature)) {
             return false;
@@ -298,7 +298,8 @@ class PaymentManager
     {
         $cfGate = self::getGateway('cashfree');
         $cfg = $cfGate['config'] ?? [];
-        $webhookSecret = trim((string)($cfg['webhook_secret'] ?? ($cfg['secret_key'] ?? (getenv('CASHFREE_WEBHOOK_SECRET') ?: getenv('CASHFREE_SECRET_KEY') ?: ''))));
+        $webhookSecret = trim((string)($cfg['webhook_secret'] ?? ''))
+            ?: (trim((string)($cfg['secret_key'] ?? '')) ?: trim((string)(getenv('CASHFREE_WEBHOOK_SECRET') ?: (getenv('CASHFREE_SECRET_KEY') ?: ''))));
 
         if (empty($webhookSecret) || empty($signature) || empty($timestamp)) {
             return false;
@@ -636,25 +637,38 @@ class PaymentManager
                 return ($curSt === 'paid');
             }
 
-            // 2. Atomically claim stock_decremented ONCE across concurrent callers
-            $alreadyDecremented = true;
+            // 2. Consume held reservations if present and atomically claim stock_decremented ONCE
             try {
-                $claimStmt = $db->prepare("
-                    UPDATE `orders`
-                    SET `stock_decremented` = 1,
-                        `notes` = CASE
-                            WHEN `notes` IS NULL OR `notes` = '' THEN '[stock_reserved]'
-                            WHEN INSTR(`notes`, '[stock_reserved]') > 0 THEN `notes`
-                            ELSE " . ($isSqlite ? "`notes` || ' [stock_reserved]'" : "CONCAT(`notes`, ' [stock_reserved]')") . "
-                        END
-                    WHERE `order_number` = :ord
-                      AND COALESCE(`stock_decremented`, 0) = 0
-                      AND COALESCE(`notes`, '') NOT LIKE '%[stock_reserved]%'
-                ");
-                $claimStmt->execute([':ord' => $orderNumber]);
-                $alreadyDecremented = ($claimStmt->rowCount() < 1);
-            } catch (\Throwable $ne) {
-                // Fallback claim when stock_decremented column does not yet exist
+                if (self::tableExists($db, 'stock_reservations')) {
+                    $db->prepare("
+                        UPDATE `stock_reservations`
+                        SET `status` = 'consumed', `consumed_at` = {$nowSql}
+                        WHERE `order_number` = :ord AND `status` = 'held'
+                    ")->execute([':ord' => $orderNumber]);
+                }
+            } catch (\Throwable $re) {}
+
+            $hasDecCol = empty($ordCols) || in_array('stock_decremented', $ordCols, true);
+            $hasNotesCol = empty($ordCols) || in_array('notes', $ordCols, true);
+            $alreadyDecremented = true;
+            if ($hasDecCol) {
+                try {
+                    $noteSetSql = $hasNotesCol
+                        ? ", `notes` = CASE WHEN `notes` IS NULL OR `notes` = '' THEN '[stock_reserved]' WHEN INSTR(`notes`, '[stock_reserved]') > 0 THEN `notes` ELSE " . ($isSqlite ? "`notes` || ' [stock_reserved]'" : "CONCAT(`notes`, ' [stock_reserved]')") . " END"
+                        : "";
+                    $claimStmt = $db->prepare("
+                        UPDATE `orders`
+                        SET `stock_decremented` = 1{$noteSetSql}
+                        WHERE `order_number` = :ord
+                          AND COALESCE(`stock_decremented`, 0) = 0
+                          " . ($hasNotesCol ? "AND COALESCE(`notes`, '') NOT LIKE '%[stock_reserved]%'" : "") . "
+                    ");
+                    $claimStmt->execute([':ord' => $orderNumber]);
+                    $alreadyDecremented = ($claimStmt->rowCount() < 1);
+                } catch (\Throwable $ne) {
+                    $alreadyDecremented = true;
+                }
+            } elseif ($hasNotesCol) {
                 try {
                     $claimFallback = $db->prepare("
                         UPDATE `orders`
@@ -670,6 +684,10 @@ class PaymentManager
                 } catch (\Throwable $fe) {
                     $alreadyDecremented = true;
                 }
+            } else {
+                // Minimal schema without stock_decremented/notes columns:
+                // Step 1's atomic payment_status transition guarantees single execution.
+                $alreadyDecremented = false;
             }
 
             if (!$alreadyDecremented) {
@@ -1223,6 +1241,225 @@ class PaymentManager
                 ],
                 'records' => []
             ];
+        }
+    }
+
+    private static function tableExists(PDO $db, string $table): bool
+    {
+        try {
+            if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+                $st = $db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ? LIMIT 1");
+                $st->execute([$table]);
+                return (bool)$st->fetchColumn();
+            }
+            $st = $db->prepare("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1");
+            $st->execute([$table]);
+            return (bool)$st->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Bounded Refund Ledger Recording (C12 / T13-033 & T13-034)
+     * Enforces cumulative refund limit <= verified captured paise and deduplicates refund_reference.
+     */
+    public static function recordRefund(
+        string $orderNumber,
+        float $amount,
+        string $refundReference,
+        string $gateway = 'manual',
+        string $reason = '',
+        string $actor = 'Admin',
+        string $status = 'completed'
+    ): array {
+        $orderNumber = trim($orderNumber);
+        $refundReference = trim($refundReference);
+        if ($orderNumber === '' || $refundReference === '') {
+            return ['success' => false, 'http_status' => 400, 'message' => 'Order number and refund reference are required.'];
+        }
+        $reqPaise = (int)round($amount * 100);
+        if ($reqPaise <= 0) {
+            return ['success' => false, 'http_status' => 400, 'message' => 'Refund amount must be positive.'];
+        }
+
+        $db = Database::getConnection();
+        if ($db === null || Database::isMockMode()) {
+            return ['success' => false, 'http_status' => 503, 'message' => 'Payment database is unavailable.'];
+        }
+
+        $allowedStatus = in_array($status, ['pending', 'completed', 'failed', 'unknown'], true) ? $status : 'completed';
+
+        try {
+            $isSqlite = ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite');
+            $startedTx = false;
+            if (!$db->inTransaction()) {
+                $db->beginTransaction();
+                $startedTx = true;
+            }
+
+            if (self::tableExists($db, 'payment_refunds')) {
+                $dupStmt = $db->prepare("SELECT * FROM `payment_refunds` WHERE `refund_reference` = ? LIMIT 1");
+                $dupStmt->execute([$refundReference]);
+                $dupRow = $dupStmt->fetch(PDO::FETCH_ASSOC);
+                if ($dupRow) {
+                    if ($startedTx && $db->inTransaction()) {
+                        $db->commit();
+                    }
+                    return [
+                        'success'           => true,
+                        'idempotent_replay' => true,
+                        'refund_id'         => (int)$dupRow['id'],
+                        'refund_reference'  => $refundReference,
+                        'amount'            => (float)$dupRow['amount'],
+                        'amount_paise'      => (int)$dupRow['amount_paise'],
+                        'status'            => (string)$dupRow['status'],
+                        'message'           => 'Duplicate refund reference safely deduplicated.'
+                    ];
+                }
+            }
+
+            $ordStmt = $db->prepare("SELECT * FROM `orders` WHERE `order_number` = ? LIMIT 1");
+            $ordStmt->execute([$orderNumber]);
+            $orderRow = $ordStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$orderRow) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                return ['success' => false, 'http_status' => 404, 'message' => 'Order not found.'];
+            }
+
+            // Compute total verified captured paise from payment_transactions (fallback orders if marked paid)
+            $capStmt = $db->prepare("
+                SELECT `id`, `amount`, `status`
+                FROM `payment_transactions`
+                WHERE `order_number` = ? AND LOWER(`status`) IN ('captured', 'paid')
+                ORDER BY `id` ASC
+            ");
+            $capStmt->execute([$orderNumber]);
+            $capRows = $capStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $capturedPaise = 0;
+            $lastTxId = null;
+            foreach ($capRows as $cr) {
+                $capturedPaise += (int)round((float)($cr['amount'] ?? 0) * 100);
+                $lastTxId = (int)$cr['id'];
+            }
+            if ($capturedPaise <= 0 && in_array(strtolower((string)($orderRow['payment_status'] ?? '')), ['paid', 'refunded'], true)) {
+                $capturedPaise = (int)round((float)($orderRow['total_amount'] ?? 0) * 100);
+            }
+            if ($capturedPaise <= 0) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                return ['success' => false, 'http_status' => 409, 'message' => 'Order has no verified captured payment to refund.'];
+            }
+
+            $refundedPaise = 0;
+            if (self::tableExists($db, 'payment_refunds')) {
+                $rfStmt = $db->prepare("
+                    SELECT COALESCE(SUM(`amount_paise`), 0)
+                    FROM `payment_refunds`
+                    WHERE `order_number` = ? AND LOWER(`status`) IN ('completed', 'pending')
+                ");
+                $rfStmt->execute([$orderNumber]);
+                $refundedPaise = (int)$rfStmt->fetchColumn();
+            } elseif (isset($orderRow['refunded_amount'])) {
+                $refundedPaise = (int)round((float)$orderRow['refunded_amount'] * 100);
+            }
+
+            if ($refundedPaise + $reqPaise > $capturedPaise) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $remainingRs = number_format(max(0, ($capturedPaise - $refundedPaise)) / 100, 2);
+                return [
+                    'success'            => false,
+                    'http_status'        => 400,
+                    'captured_paise'     => $capturedPaise,
+                    'refunded_paise'     => $refundedPaise,
+                    'remaining_paise'    => max(0, $capturedPaise - $refundedPaise),
+                    'message'            => "Refund exceeds remaining captured balance (₹{$remainingRs})."
+                ];
+            }
+
+            $nowTs = date('Y-m-d H:i:s');
+            $refundId = 0;
+            if (self::tableExists($db, 'payment_refunds')) {
+                $ins = $db->prepare("
+                    INSERT INTO `payment_refunds`
+                    (`order_id`, `order_number`, `transaction_id`, `gateway`, `refund_reference`, `amount`, `amount_paise`, `status`, `reason`, `initiated_by`, `created_at`, `updated_at`)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $ins->execute([
+                    (int)$orderRow['id'],
+                    $orderNumber,
+                    $lastTxId,
+                    $gateway,
+                    $refundReference,
+                    round($reqPaise / 100, 2),
+                    $reqPaise,
+                    $allowedStatus,
+                    $reason,
+                    $actor,
+                    $nowTs,
+                    $nowTs
+                ]);
+                $refundId = (int)$db->lastInsertId();
+            }
+
+            $newRefundedPaise = $allowedStatus === 'failed' ? $refundedPaise : ($refundedPaise + $reqPaise);
+            $newPayStatus = ($newPayStatus = $orderRow['payment_status'] ?? 'paid');
+            if ($allowedStatus === 'completed' && $newRefundedPaise >= $capturedPaise) {
+                $newPayStatus = 'refunded';
+            }
+
+            $ordCols = [];
+            if ($isSqlite) {
+                foreach ($db->query("PRAGMA table_info(`orders`)")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $ci) {
+                    $ordCols[] = (string)($ci['name'] ?? '');
+                }
+            } else {
+                foreach ($db->query("SHOW COLUMNS FROM `orders`")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $ci) {
+                    $ordCols[] = (string)($ci['Field'] ?? '');
+                }
+            }
+
+            $sets = ['`payment_status` = ?'];
+            $updParams = [$newPayStatus];
+            if (in_array('refunded_amount', $ordCols, true)) {
+                $sets[] = '`refunded_amount` = ?';
+                $updParams[] = round($newRefundedPaise / 100, 2);
+            }
+            if (in_array('updated_at', $ordCols, true)) {
+                $sets[] = '`updated_at` = ?';
+                $updParams[] = $nowTs;
+            }
+            $updParams[] = $orderNumber;
+            $db->prepare("UPDATE `orders` SET " . implode(', ', $sets) . " WHERE `order_number` = ?")->execute($updParams);
+
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+
+            return [
+                'success'           => true,
+                'idempotent_replay' => false,
+                'refund_id'         => $refundId,
+                'refund_reference'  => $refundReference,
+                'amount'            => round($reqPaise / 100, 2),
+                'amount_paise'      => $reqPaise,
+                'captured_paise'    => $capturedPaise,
+                'total_refunded_paise' => $newRefundedPaise,
+                'remaining_paise'   => max(0, $capturedPaise - $newRefundedPaise),
+                'payment_status'    => $newPayStatus,
+                'status'            => $allowedStatus,
+                'message'           => 'Refund recorded against verified capture.'
+            ];
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            return ['success' => false, 'http_status' => 500, 'message' => 'Refund failed: ' . $e->getMessage()];
         }
     }
 }

@@ -16,15 +16,9 @@ use DTBrand\ProductCatalog;
 use DTBrand\Auth;
 
 Auth::initSession();
-$currentUser = Auth::getCurrentUser();
-$userRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $userRole = 'admin';
-} elseif ($currentUser) {
-    $userRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? 'customer'))));
-}
-if ($userRole === 'wholesaler') { $userRole = 'wholesale'; }
-if ($userRole === '' || $userRole === 'retail') { $userRole = 'customer'; }
+$authContext = Auth::resolveVerifiedUserRole();
+$currentUser = $authContext['user'];
+$userRole = $authContext['role'];
 
 $q = trim($_GET['q'] ?? ($_GET['query'] ?? ($_GET['search'] ?? '')));
 $category = trim($_GET['category'] ?? ($_GET['cat'] ?? ''));

@@ -79,22 +79,9 @@ try {
     require_once __DIR__ . '/_guard.php';
 
     \DTBrand\Auth::initSession();
-    $currentUser = \DTBrand\Auth::getCurrentUser() ?? ($_SESSION['user'] ?? null);
-    $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
-    $userRole = 'guest';
-    if ($isAdmin) {
-        $userRole = 'admin';
-    } elseif (is_array($currentUser)) {
-        $custStatus = strtolower(trim((string)($currentUser['status'] ?? 'active')));
-        if ($custStatus === 'active') {
-            $rawRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? 'customer'))));
-            if ($rawRole === 'wholesaler') $rawRole = 'wholesale';
-            if ($rawRole === 'retail') $rawRole = 'customer';
-            if (in_array($rawRole, ['customer', 'retailer', 'reseller', 'wholesale', 'vip'], true)) {
-                $userRole = ($rawRole === 'vip') ? 'wholesale' : $rawRole;
-            }
-        }
-    }
+    $verifiedAuth = \DTBrand\Auth::resolveVerifiedUserRole();
+    $isAdmin = !empty($verifiedAuth['is_admin']);
+    $userRole = (string)($verifiedAuth['role'] ?? 'guest');
 
     $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
     $sku = isset($_GET['sku']) ? trim($_GET['sku']) : '';

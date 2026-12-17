@@ -300,6 +300,7 @@
                         qty: parseInt(x.qty || x.quantity, 10) || 1,
                         size: x.size || '',
                         color: x.color || '',
+                        quoted_unit_price: parsePriceNum(x.price),
                         lot_type:
                             x.selling_type === 'full_set' || x.product_type === 'full_set' ? 'full_set' : 'single',
                     };

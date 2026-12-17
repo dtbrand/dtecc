@@ -28,6 +28,10 @@ import {
     logAudit,
     normalizePhone10,
     normalizeProduct,
+    resolveVariantPrice,
+    findMatchingVariant,
+    calculateAssortmentQuote,
+    sha256Hex,
     parseCookies,
     readRequestBody,
     safeParseJsonArray,
@@ -473,13 +477,24 @@ async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, 
         const colorHexMap = {};
         const variantColors = [];
         const variantSizes = [];
+        let activeMcqSum = 0;
+        let activeVariantsCount = 0;
         const normalizedVariants = (varsByPid.get(pid) || []).map((v) => {
+            const vStatus = String(v.status || 'active')
+                .trim()
+                .toLowerCase();
+            const isActiveVar = vStatus === 'active';
+            const mcqRatio = Math.max(1, Number(v.mcq_ratio || 1));
             const cName = String(v.color_name || v.joined_color_name || '').trim();
             const sName = String(v.size_name || v.joined_size_name || '').trim();
             const cHex = String(v.color_hex || v.joined_color_hex || '').trim();
-            if (cName && cHex) colorHexMap[cName] = cHex;
-            if (cName && !variantColors.includes(cName)) variantColors.push(cName);
-            if (sName && !variantSizes.includes(sName)) variantSizes.push(sName);
+            if (isActiveVar) {
+                activeVariantsCount++;
+                activeMcqSum += mcqRatio;
+                if (cName && cHex) colorHexMap[cName] = cHex;
+                if (cName && !variantColors.includes(cName)) variantColors.push(cName);
+                if (sName && !variantSizes.includes(sName)) variantSizes.push(sName);
+            }
             if (v.image) pushImg(v.image);
             let vPrice = Number(v.retail_price || v.price || product.effective_price || 0);
             if (product.selling_type === 'full_set') {
@@ -505,6 +520,8 @@ async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, 
                 stock_qty: Number(v.stock_qty ?? product.stock_qty ?? 0),
                 mrp: Number(v.mrp || product.mrp || 0),
                 price: vPrice,
+                mcq_ratio: mcqRatio,
+                status: vStatus,
                 image: v.image || '',
             };
             if (isAdminView || effectiveRole === 'admin') {
@@ -542,10 +559,7 @@ async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, 
             product.size = product.sizes;
         }
         if (normalizedVariants.length > 0) {
-            const cCnt = variantColors.length || (Array.isArray(product.colors) ? product.colors.length : 0);
-            const sCnt = variantSizes.length || (Array.isArray(product.sizes) ? product.sizes.length : 0);
-            product.wholesaler_mcq =
-                cCnt > 0 && sCnt > 0 ? cCnt * sCnt : cCnt > 0 ? cCnt : sCnt > 0 ? sCnt : normalizedVariants.length;
+            product.wholesaler_mcq = activeVariantsCount > 0 ? activeMcqSum : 0;
         }
     }
     return products;
@@ -737,7 +751,15 @@ async function handleProducts(request, url, env, session, path) {
                             r.is_featured || 0,
                             r.is_bestseller || 0,
                         ];
-            return vals.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+            return vals
+                .map((v) => {
+                    let s = String(v ?? '');
+                    if (s.length > 0 && ['=', '+', '-', '@', '\t', '\r'].includes(s[0])) {
+                        s = `'${s}`;
+                    }
+                    return `"${s.replace(/"/g, '""')}"`;
+                })
+                .join(',');
         });
         const safeScope = scope.replace(/[^a-z0-9_-]/g, '') || 'all';
         return new Response([header, ...lines].join('\n'), {
@@ -1015,6 +1037,21 @@ async function handleProducts(request, url, env, session, path) {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
             const cur = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            const expProdVer =
+                body.expected_version !== undefined && body.expected_version !== '' && body.expected_version !== null
+                    ? Number(body.expected_version)
+                    : null;
+            if (expProdVer !== null && Number(cur.version || 1) !== expProdVer) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'conflict',
+                        current_version: Number(cur.version || 1),
+                        message: 'Concurrent product edit conflict. Reload and try again.',
+                    },
+                    409
+                );
+            }
             const nextFeatured =
                 body.is_featured !== undefined
                     ? Number(body.is_featured) === 1 || String(body.is_featured) === 'true'
@@ -1173,7 +1210,7 @@ async function handleProducts(request, url, env, session, path) {
                     ? String(body.primary_image ?? body.image ?? '').trim()
                     : String(cur.primary_image || '');
             await env.DB.prepare(
-                `UPDATE products SET title = ?, sku = ?, slug = ?, category_id = ?, category_name = ?, subcategory_id = ?, subcategory = ?, fabric = ?, weave = ?, zari_type = ?, pallu_style = ?, blouse_piece = ?, occasion = ?, brand = ?, badge = ?, selling_type = ?, mrp = ?, retail_price = ?, retailer_sale_price = ?, wholesale_price = ?, reseller_price = ?, customer_price = ?, customer_sale_price = ?, sale_price = ?, reseller_sale_price = ?, wholesale_sale_price = ?, full_set_retailer_price = ?, full_set_retailer_sale_price = ?, full_set_wholesale_price = ?, full_set_wholesale_sale_price = ?, moq_single = ?, moq_half_set = ?, moq_full_set = ?, moq_master_bale = ?, stock_qty = ?, status = ?, primary_image = ?, description = ?, is_featured = ?, is_bestseller = ?, is_new_arrival = ?, meta_title = ?, meta_description = ? WHERE id = ?`
+                `UPDATE products SET title = ?, sku = ?, slug = ?, category_id = ?, category_name = ?, subcategory_id = ?, subcategory = ?, fabric = ?, weave = ?, zari_type = ?, pallu_style = ?, blouse_piece = ?, occasion = ?, brand = ?, badge = ?, selling_type = ?, mrp = ?, retail_price = ?, retailer_sale_price = ?, wholesale_price = ?, reseller_price = ?, customer_price = ?, customer_sale_price = ?, sale_price = ?, reseller_sale_price = ?, wholesale_sale_price = ?, full_set_retailer_price = ?, full_set_retailer_sale_price = ?, full_set_wholesale_price = ?, full_set_wholesale_sale_price = ?, moq_single = ?, moq_half_set = ?, moq_full_set = ?, moq_master_bale = ?, stock_qty = ?, status = ?, primary_image = ?, description = ?, is_featured = ?, is_bestseller = ?, is_new_arrival = ?, meta_title = ?, meta_description = ?, version = COALESCE(version, 1) + 1 WHERE id = ?`
             )
                 .bind(
                     String(body.title || body.name || cur.title),
@@ -1243,6 +1280,7 @@ async function handleProducts(request, url, env, session, path) {
                 id: targetId,
                 sku: nextSku,
                 slug: nextSlug,
+                version: Number(cur.version || 1) + 1,
                 is_featured: nextFeatured === 1,
                 is_bestseller: nextBestseller === 1,
                 message: 'Product updated in D1.',
@@ -1325,6 +1363,21 @@ async function handleProducts(request, url, env, session, path) {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
             const cur = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            const expProdVer =
+                body.expected_version !== undefined && body.expected_version !== '' && body.expected_version !== null
+                    ? Number(body.expected_version)
+                    : null;
+            if (expProdVer !== null && Number(cur.version || 1) !== expProdVer) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'conflict',
+                        current_version: Number(cur.version || 1),
+                        message: 'Concurrent product edit conflict. Reload and try again.',
+                    },
+                    409
+                );
+            }
             const suffix = Date.now().toString().slice(-4);
             const copySku = `${cur.sku}-C${suffix}`;
             const copySlug = await ensureUniqueProductSlug(env, `${cur.slug || cur.title}-copy-${suffix}`);
@@ -2686,6 +2739,8 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
     const validItems = [];
     const errors = [];
     const warnings = [];
+    const variantDemand = new Map();
+    const productDemand = new Map();
     let subtotal = 0;
     let totalQty = 0;
 
@@ -2727,62 +2782,54 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
         const qty = Math.max(1, Math.min(999, Number(reqItem.qty || reqItem.quantity || 1)));
         const pVariants = varsByPid.get(pid) || [];
         const unitPrice = Number(prod.effective_price || 0);
+        const prodWithVariants = { ...rawProd, variants: pVariants };
 
         if (isFullSet) {
             const availStock = Number(prod.stock_qty || 0);
-            let fullSetPieces = Math.max(
-                1,
-                Number(prod.full_set_pieces || prod.wholesaler_mcq || prod.moq_full_set || 1)
-            );
-            if (pVariants.length > 0) {
-                let incompleteReason = null;
-                let activeAssortmentCount = 0;
-                for (const av of pVariants) {
-                    const avStatus = String(av.status || 'active')
-                        .trim()
-                        .toLowerCase();
-                    const avStock =
-                        av.stock_qty !== null && av.stock_qty !== undefined ? Number(av.stock_qty) : availStock;
-                    const avLabel = [av.color_name || av.color || '', av.size_name || av.size || '']
-                        .filter(Boolean)
-                        .join(' / ');
-                    if (avStatus !== 'active') {
-                        incompleteReason = `variant${avLabel ? ` (${avLabel})` : ''} is inactive`;
-                        break;
-                    }
-                    if (avStock < qty) {
-                        incompleteReason = `variant${avLabel ? ` (${avLabel})` : ''} has only ${avStock} pcs (needs ${qty})`;
-                        break;
-                    }
-                    activeAssortmentCount++;
-                }
-                const expectedMatrix =
-                    prod.colors.length > 0 && prod.sizes.length > 0
-                        ? prod.colors.length * prod.sizes.length
-                        : pVariants.length;
-                if (!incompleteReason && activeAssortmentCount < expectedMatrix) {
-                    incompleteReason = `assortment covers ${activeAssortmentCount} of ${expectedMatrix} required colour/size combinations`;
-                }
-                if (incompleteReason) {
-                    errors.push(`Full Set "${prod.title}" is incomplete and cannot be ordered (${incompleteReason}).`);
-                    continue;
-                }
-                fullSetPieces = Math.max(1, activeAssortmentCount);
+            const quote = calculateAssortmentQuote(prodWithVariants, role, qty, true);
+            if (!quote.ok) {
+                errors.push(quote.error || `Full Set "${prod.title}" cannot be ordered.`);
+                continue;
             }
-            const physicalQty = fullSetPieces * qty;
+            const fullSetPieces = Math.max(1, Number(quote.pieces_per_set || 1));
+            const physicalQty = Number(quote.total_pieces || fullSetPieces * qty);
             if (availStock <= 0) {
                 errors.push(`"${prod.title}" is out of stock.`);
                 continue;
             }
-            if (physicalQty > availStock) {
+            productDemand.set(pid, (productDemand.get(pid) || 0) + physicalQty);
+            if (productDemand.get(pid) > availStock) {
                 errors.push(
-                    `Requested ${qty} Full Set(s) (${physicalQty} pieces) for "${prod.title}", but only ${availStock} pieces are available in stock.`
+                    `Combined cart quantity (${productDemand.get(pid)} pieces) for "${prod.title}" exceeds available stock (${availStock}).`
                 );
                 continue;
             }
+            let varOverlapErr = false;
+            for (const comp of quote.components || []) {
+                const cvId = Number(comp.variant_id || 0);
+                if (cvId > 0) {
+                    const nextDemand = (variantDemand.get(cvId) || 0) + Number(comp.qty_pieces || qty);
+                    variantDemand.set(cvId, nextDemand);
+                    if (nextDemand > Number(comp.stock_qty || 0)) {
+                        errors.push(
+                            `Combined cart assortment demand (${nextDemand} pcs) for variant ${comp.color} ${comp.size} exceeds stock (${comp.stock_qty}).`
+                        );
+                        varOverlapErr = true;
+                        break;
+                    }
+                }
+            }
+            if (varOverlapErr) continue;
 
-            const setPrice = Math.round(unitPrice * fullSetPieces * 100) / 100;
-            const lineTotal = Math.round(setPrice * qty * 100) / 100;
+            const lineTotal = Number(quote.total_price || Math.round(unitPrice * physicalQty * 100) / 100);
+            const avgUnit = Number(quote.average_unit_price || unitPrice);
+            const setPrice = Math.round((lineTotal / qty) * 100) / 100;
+            const clientQuoted = reqItem.quoted_unit_price !== undefined ? Number(reqItem.quoted_unit_price) : null;
+            if (clientQuoted !== null && Math.abs(clientQuoted - avgUnit) > 0.01) {
+                warnings.push(
+                    `Price for "${prod.title}" updated from ₹${clientQuoted.toFixed(2)} to ₹${avgUnit.toFixed(2)}.`
+                );
+            }
             subtotal += lineTotal;
             totalQty += qty;
             validItems.push({
@@ -2802,9 +2849,10 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
                 full_set_pieces: fullSetPieces,
                 pieces_count: physicalQty,
                 set_price: setPrice,
+                assortment_components: quote.components || [],
                 qty,
                 quantity: qty,
-                unit_price: unitPrice,
+                unit_price: avgUnit,
                 line_total: lineTotal,
                 total_price: lineTotal,
                 stock_qty: availStock,
@@ -2823,63 +2871,97 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
         let mcqColorsCount = Array.isArray(prod.colors) ? prod.colors.length : 0;
         let mcqSizesCount = Array.isArray(prod.sizes) ? prod.sizes.length : 0;
         if (role === 'wholesale') {
+            const activeVariants = pVariants.filter(
+                (v) =>
+                    String(v.status || 'active')
+                        .trim()
+                        .toLowerCase() === 'active'
+            );
             let liveMcq = Math.max(1, Number(prod.wholesaler_mcq || prod.moq_single || 1));
-            if (pVariants.length > 0) {
+            if (activeVariants.length > 0) {
                 const uniqColors = [
-                    ...new Set(pVariants.map((v) => String(v.color_name || '').trim()).filter(Boolean)),
+                    ...new Set(activeVariants.map((v) => String(v.color_name || '').trim()).filter(Boolean)),
                 ];
-                const uniqSizes = [...new Set(pVariants.map((v) => String(v.size_name || '').trim()).filter(Boolean))];
+                const uniqSizes = [
+                    ...new Set(activeVariants.map((v) => String(v.size_name || '').trim()).filter(Boolean)),
+                ];
                 mcqColorsCount = uniqColors.length;
                 mcqSizesCount = uniqSizes.length;
-                if (mcqColorsCount > 0 && mcqSizesCount > 0) {
-                    liveMcq = mcqColorsCount * mcqSizesCount;
-                } else if (mcqColorsCount > 0) {
-                    liveMcq = mcqColorsCount;
-                } else if (mcqSizesCount > 0) {
-                    liveMcq = mcqSizesCount;
-                } else {
-                    liveMcq = pVariants.length;
-                }
+                liveMcq = activeVariants.reduce((s, v) => s + Math.max(1, Number(v.mcq_ratio || 1)), 0);
             }
             const minQty = Math.max(1, liveMcq);
             if (qty < minQty || qty % minQty !== 0) {
                 errors.push(
-                    `Wholesale MCQ for "${prod.title}" requires ordering in full lot multiples of ${minQty} pieces (${mcqColorsCount} Colours × ${mcqSizesCount} Sizes), but ${qty} requested.`
+                    `Wholesale MCQ for "${prod.title}" requires ordering in full lot multiples of ${minQty} pieces, but ${qty} requested.`
                 );
                 continue;
             }
-            if (pVariants.length > 0) {
+            if (isWholesaleAssortmentLot && pVariants.length > 0) {
                 const setsRequested = Math.floor(qty / minQty);
-                let mcqErr = null;
-                let activeMcqCount = 0;
-                for (const mv of pVariants) {
-                    const mvStatus = String(mv.status || 'active')
-                        .trim()
-                        .toLowerCase();
-                    const mvStock =
-                        mv.stock_qty !== null && mv.stock_qty !== undefined
-                            ? Number(mv.stock_qty)
-                            : Number(prod.stock_qty || 0);
-                    const mvLabel = [mv.color_name || mv.color || '', mv.size_name || mv.size || '']
-                        .filter(Boolean)
-                        .join(' / ');
-                    if (mvStatus !== 'active') {
-                        mcqErr = `variant${mvLabel ? ` (${mvLabel})` : ''} is inactive`;
-                        break;
-                    }
-                    if (mvStock < setsRequested) {
-                        mcqErr = `variant${mvLabel ? ` (${mvLabel})` : ''} has only ${mvStock} pcs (needs ${setsRequested})`;
-                        break;
-                    }
-                    activeMcqCount++;
-                }
-                if (!mcqErr && activeMcqCount < minQty) {
-                    mcqErr = `only ${activeMcqCount} of ${minQty} MCQ assortment combinations are active`;
-                }
-                if (mcqErr) {
-                    errors.push(`Wholesale MCQ assortment for "${prod.title}" is incomplete (${mcqErr}).`);
+                const quote = calculateAssortmentQuote(prodWithVariants, role, setsRequested, true);
+                if (!quote.ok) {
+                    errors.push(quote.error || `Wholesale MCQ assortment for "${prod.title}" is unavailable.`);
                     continue;
                 }
+                const prodAvail = Number(prod.stock_qty || 0);
+                productDemand.set(pid, (productDemand.get(pid) || 0) + qty);
+                if (productDemand.get(pid) > prodAvail) {
+                    errors.push(
+                        `Combined cart quantity (${productDemand.get(pid)} pcs) for "${prod.title}" exceeds stock (${prodAvail}).`
+                    );
+                    continue;
+                }
+                let varOverlapErr = false;
+                for (const comp of quote.components || []) {
+                    const cvId = Number(comp.variant_id || 0);
+                    if (cvId > 0) {
+                        const nextDemand = (variantDemand.get(cvId) || 0) + Number(comp.qty_pieces || setsRequested);
+                        variantDemand.set(cvId, nextDemand);
+                        if (nextDemand > Number(comp.stock_qty || 0)) {
+                            errors.push(
+                                `Combined cart demand (${nextDemand} pcs) for variant ${comp.color} ${comp.size} exceeds stock (${comp.stock_qty}).`
+                            );
+                            varOverlapErr = true;
+                            break;
+                        }
+                    }
+                }
+                if (varOverlapErr) continue;
+                const lineTotal = Number(quote.total_price || Math.round(unitPrice * qty * 100) / 100);
+                const avgUnit = Number(quote.average_unit_price || unitPrice);
+                const clientQuoted = reqItem.quoted_unit_price !== undefined ? Number(reqItem.quoted_unit_price) : null;
+                if (clientQuoted !== null && Math.abs(clientQuoted - avgUnit) > 0.01) {
+                    warnings.push(
+                        `Price for "${prod.title}" updated from ₹${clientQuoted.toFixed(2)} to ₹${avgUnit.toFixed(2)}.`
+                    );
+                }
+                subtotal += lineTotal;
+                totalQty += qty;
+                validItems.push({
+                    id: prod.id,
+                    product_id: prod.id,
+                    variant_id:
+                        quote.components.length === 1 ? Number(quote.components[0].variant_id || 0) || null : null,
+                    product_title: prod.title,
+                    title: prod.title,
+                    name: prod.title,
+                    sku: prod.sku,
+                    image: prod.image,
+                    color: `All Colors (${Math.max(1, mcqColorsCount)})`,
+                    size: `All Sizes (${Math.max(1, mcqSizesCount)})`,
+                    lot_type: 'single',
+                    selling_type: prod.selling_type,
+                    full_set_pieces: 1,
+                    pieces_count: qty,
+                    assortment_components: quote.components || [],
+                    qty,
+                    quantity: qty,
+                    unit_price: avgUnit,
+                    line_total: lineTotal,
+                    total_price: lineTotal,
+                    stock_qty: prodAvail,
+                });
+                continue;
             }
         } else {
             const minQty = Math.max(1, Number(prod.moq_single || 1));
@@ -2890,32 +2972,8 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
         }
 
         let matchedVariant = null;
-        if (isWholesaleAssortmentLot && pVariants.length > 0) {
-            if (pVariants.length === 1) {
-                matchedVariant = pVariants[0];
-            }
-        } else if (pVariants.length > 0) {
-            if (reqVarId > 0) {
-                matchedVariant = pVariants.find((v) => Number(v.id) === reqVarId) || null;
-            } else if (reqColor || reqSize) {
-                const cTarget = reqColor || String(prod.colors[0] || '');
-                const sTarget = reqSize || String(prod.sizes[0] || '');
-                matchedVariant =
-                    pVariants.find(
-                        (v) =>
-                            (!cTarget ||
-                                String(v.color_name || v.color || '')
-                                    .trim()
-                                    .toLowerCase() === cTarget.toLowerCase()) &&
-                            (!sTarget ||
-                                String(v.size_name || v.size || '')
-                                    .trim()
-                                    .toLowerCase() === sTarget.toLowerCase())
-                    ) || null;
-            } else if (pVariants.length === 1) {
-                matchedVariant = pVariants[0];
-            }
-
+        if (pVariants.length > 0) {
+            matchedVariant = findMatchingVariant(pVariants, reqVarId > 0 ? reqVarId : null, reqColor, reqSize);
             if (!matchedVariant) {
                 errors.push(
                     `Requested variant (${reqColor || 'Unspecified'} / ${reqSize || 'Unspecified'}) for "${prod.title}" does not exist.`
@@ -2934,27 +2992,14 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
             }
         }
 
-        let resolvedUnitPrice = unitPrice;
-        if (matchedVariant) {
-            if (
-                role === 'wholesale' &&
-                Number(matchedVariant.wholesale_price) > 0 &&
-                Number(matchedVariant.wholesale_price) !== Number(rawProd.wholesale_price)
-            ) {
-                resolvedUnitPrice = Number(matchedVariant.wholesale_price);
-            } else if (
-                role === 'reseller' &&
-                Number(matchedVariant.reseller_price) > 0 &&
-                Number(matchedVariant.reseller_price) !== Number(rawProd.reseller_price)
-            ) {
-                resolvedUnitPrice = Number(matchedVariant.reseller_price);
-            } else if (
-                (role === 'retailer' || role === 'admin') &&
-                Number(matchedVariant.retail_price || matchedVariant.price) > 0 &&
-                Number(matchedVariant.retail_price || matchedVariant.price) !== Number(rawProd.retail_price)
-            ) {
-                resolvedUnitPrice = Number(matchedVariant.retail_price || matchedVariant.price);
-            }
+        const resolvedUnitPrice = matchedVariant
+            ? resolveVariantPrice(matchedVariant, prodWithVariants, role)
+            : unitPrice;
+        const clientQuoted = reqItem.quoted_unit_price !== undefined ? Number(reqItem.quoted_unit_price) : null;
+        if (clientQuoted !== null && Math.abs(clientQuoted - resolvedUnitPrice) > 0.01) {
+            warnings.push(
+                `Price for "${prod.title}" updated from ₹${clientQuoted.toFixed(2)} to ₹${resolvedUnitPrice.toFixed(2)}.`
+            );
         }
 
         const availStock =
@@ -2965,8 +3010,22 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
             errors.push(`"${prod.title}"${reqColor || reqSize ? ` (${reqColor} ${reqSize})` : ''} is out of stock.`);
             continue;
         }
-        if (qty > availStock) {
-            errors.push(`Requested ${qty} of "${prod.title}", but only ${availStock} available in stock.`);
+        if (matchedVariant) {
+            const mVid = Number(matchedVariant.id);
+            variantDemand.set(mVid, (variantDemand.get(mVid) || 0) + qty);
+            if (variantDemand.get(mVid) > availStock) {
+                errors.push(
+                    `Combined cart quantity (${variantDemand.get(mVid)}) for "${prod.title}" (${matchedVariant.color_name || reqColor} ${matchedVariant.size_name || reqSize}) exceeds stock (${availStock}).`
+                );
+                continue;
+            }
+        }
+        const prodAvail = Number(prod.stock_qty || 0);
+        productDemand.set(pid, (productDemand.get(pid) || 0) + qty);
+        if (productDemand.get(pid) > prodAvail) {
+            errors.push(
+                `Combined cart quantity (${productDemand.get(pid)} pcs) for "${prod.title}" exceeds stock (${prodAvail}).`
+            );
             continue;
         }
 
@@ -3458,6 +3517,89 @@ async function handleOrders(request, url, env, session) {
             );
         }
 
+        if (action === 'cancel') {
+            if (!session.isAdmin) {
+                const csrfErr = verifyAdminCsrf(request, session);
+                if (csrfErr) return csrfErr;
+                if (!session.user) {
+                    return jsonResponse({ success: false, message: 'Sign in required to cancel order.' }, 401);
+                }
+            }
+            const key = String(body.order_id || body.id || body.order_number || '').trim();
+            if (!key) return jsonResponse({ success: false, message: 'Order ID required.' }, 400);
+            const ord = await env.DB.prepare(
+                'SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+            )
+                .bind(Number(key) || -1, key)
+                .first();
+            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (!session.isAdmin) {
+                const ownerMatch =
+                    Number(ord.customer_id) === Number(session.user.id) ||
+                    normalizePhone10(ord.customer_phone) === normalizePhone10(session.user.phone);
+                if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            const curFul = String(ord.fulfillment_status || 'processing').toLowerCase();
+            if (curFul === 'cancelled') {
+                return jsonResponse({
+                    success: true,
+                    idempotent: true,
+                    order_number: ord.order_number,
+                    status: 'cancelled',
+                    message: 'Order already cancelled.',
+                });
+            }
+            if (!session.isAdmin && !['pending', 'processing', 'unfulfilled'].includes(curFul)) {
+                return jsonResponse({ success: false, message: 'Dispatched orders cannot be self-cancelled.' }, 409);
+            }
+            const resRows = await env.DB.prepare(
+                "SELECT * FROM stock_reservations WHERE order_id = ? AND status IN ('held', 'consumed') ORDER BY variant_id ASC, product_id ASC"
+            )
+                .bind(ord.id)
+                .all()
+                .catch(() => ({ results: [] }));
+            const restockedProducts = new Map();
+            const restoredList = [];
+            for (const rr of resRows.results || []) {
+                const claimed = await env.DB.prepare(
+                    "UPDATE stock_reservations SET status = 'released', released_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('held', 'consumed')"
+                )
+                    .bind(rr.id)
+                    .run();
+                if ((claimed.meta?.changes || 0) < 1) continue;
+                const qtyPcs = Math.max(1, Number(rr.qty_pieces || 1));
+                const rVid = Number(rr.variant_id || 0);
+                const rPid = Number(rr.product_id || 0);
+                if (rVid > 0) {
+                    await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?')
+                        .bind(qtyPcs, rVid)
+                        .run();
+                }
+                if (rPid > 0) {
+                    restockedProducts.set(rPid, (restockedProducts.get(rPid) || 0) + qtyPcs);
+                }
+                restoredList.push({ product_id: rPid, variant_id: rVid, qty_pieces: qtyPcs });
+            }
+            for (const [rPid, pQty] of restockedProducts.entries()) {
+                await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?')
+                    .bind(pQty, rPid)
+                    .run();
+            }
+            const reason = String(body.reason || 'Cancelled');
+            await env.DB.prepare(
+                "UPDATE orders SET fulfillment_status = 'cancelled', order_state = 'cancelled', cancelled_at = CURRENT_TIMESTAMP, cancelled_reason = ? WHERE id = ?"
+            )
+                .bind(reason, ord.id)
+                .run();
+            return jsonResponse({
+                success: true,
+                order_number: ord.order_number,
+                status: 'cancelled',
+                restored_items: restoredList,
+                message: 'Order cancelled and reserved stock restored.',
+            });
+        }
+
         if (action === 'return_update') {
             const deny = requireAdmin(session, 'update return status');
             if (deny) return deny;
@@ -3479,12 +3621,74 @@ async function handleOrders(request, url, env, session) {
                 setSql.push('notes = ?');
                 binds.push(String(body.notes));
             }
-            binds.push(id);
-            await env.DB.prepare(`UPDATE returns SET ${setSql.join(', ')} WHERE id = ?`)
-                .bind(...binds)
-                .run();
+            const disp = String(
+                body.disposition || (status === 'restocked' ? 'restock' : status === 'rejected' ? 'rejected' : '')
+            )
+                .trim()
+                .toLowerCase();
+            let restockedQty = 0;
+            if (disp === 'restock' || Boolean(body.restock)) {
+                if (retCols.has('restocked_at') && existing.restocked_at) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            conflict: true,
+                            message: 'Return already restocked; duplicate restock blocked.',
+                        },
+                        409
+                    );
+                }
+                const oiId = Number(body.order_item_id || existing.order_item_id || 0);
+                const oItem = oiId
+                    ? await env.DB.prepare('SELECT * FROM order_items WHERE id = ? LIMIT 1').bind(oiId).first()
+                    : null;
+                const reqQty = Math.max(1, Number(body.qty || existing.qty_returned || oItem?.quantity || 1));
+                if (oItem && Number(oItem.quantity || 0) > 0 && reqQty > Number(oItem.quantity)) {
+                    return jsonResponse(
+                        { success: false, message: 'Restock quantity exceeds purchased item quantity.' },
+                        400
+                    );
+                }
+                if (retCols.has('restocked_at')) {
+                    const claim = await env.DB.prepare(
+                        "UPDATE returns SET status = 'restocked', qc_status = 'passed_restock', restocked_at = CURRENT_TIMESTAMP, inspected_by = COALESCE(?, inspected_by) WHERE id = ? AND restocked_at IS NULL"
+                    )
+                        .bind(session.admin?.email || 'Admin', id)
+                        .run();
+                    if ((claim.meta?.changes || 0) < 1) {
+                        return jsonResponse(
+                            { success: false, conflict: true, message: 'Return already restocked.' },
+                            409
+                        );
+                    }
+                }
+                if (oItem) {
+                    if (Number(oItem.variant_id || 0) > 0) {
+                        await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?')
+                            .bind(reqQty, Number(oItem.variant_id))
+                            .run();
+                    }
+                    if (Number(oItem.product_id || 0) > 0) {
+                        await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?')
+                            .bind(reqQty, Number(oItem.product_id))
+                            .run();
+                    }
+                    restockedQty = reqQty;
+                }
+            } else {
+                binds.push(id);
+                await env.DB.prepare(`UPDATE returns SET ${setSql.join(', ')} WHERE id = ?`)
+                    .bind(...binds)
+                    .run();
+            }
             await logAudit(env, session.admin.email, 'return_update', 'return', id, `Status -> ${status}`, request);
-            return jsonResponse({ success: true, id, status, message: `Return status updated to ${status}.` });
+            return jsonResponse({
+                success: true,
+                id,
+                status: restockedQty > 0 ? 'restocked' : status,
+                restocked_qty: restockedQty,
+                message: `Return status updated to ${status}.`,
+            });
         }
 
         if (action === 'bulk_delete' && Array.isArray(body.order_ids)) {
@@ -3606,6 +3810,75 @@ async function handleOrders(request, url, env, session) {
             }
         }
 
+        const couponCode = String(body.coupon_code || body.coupon || '').trim();
+        const idempotencyKey = String(
+            body.idempotency_key ||
+                request.headers.get('idempotency-key') ||
+                request.headers.get('x-idempotency-key') ||
+                ''
+        )
+            .trim()
+            .slice(0, 96);
+        const actorKey = String(session.user?.id ? `cust:${session.user.id}` : `sid:${session.sid || 'anon'}`).slice(
+            0,
+            120
+        );
+        const canonicalReqItems = rawItems
+            .map(
+                (it) =>
+                    `${Number(it.product_id || it.id || 0)}:${Number(it.variant_id || 0)}:${String(
+                        it.color || it.variant_color || ''
+                    )
+                        .trim()
+                        .toLowerCase()}:${String(it.size || it.variant_size || '')
+                        .trim()
+                        .toLowerCase()}:${String(it.lot_type || 'single')
+                        .trim()
+                        .toLowerCase()}:${Math.max(1, Number(it.qty || it.quantity || 1))}`
+            )
+            .sort()
+            .join('|');
+        const payloadHash = await sha256Hex(
+            `${session.user?.id || 0}|${normalizePhone10(customerPhone)}|${couponCode.toUpperCase()}|${paymentMethod}|${canonicalReqItems}`
+        );
+        if (idempotencyKey) {
+            const idemRow = await env.DB.prepare(
+                "SELECT * FROM order_idempotency WHERE scope = 'checkout' AND actor_key = ? AND idempotency_key = ? LIMIT 1"
+            )
+                .bind(actorKey, idempotencyKey)
+                .first()
+                .catch(() => null);
+            if (idemRow) {
+                if (idemRow.payload_hash && String(idemRow.payload_hash) !== payloadHash) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            conflict: true,
+                            message: 'Idempotency key conflict: payload differs from original checkout attempt.',
+                        },
+                        409
+                    );
+                }
+                if (idemRow.order_number) {
+                    const prevOrd = await env.DB.prepare(
+                        'SELECT * FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
+                    )
+                        .bind(idemRow.order_number)
+                        .first()
+                        .catch(() => null);
+                    if (prevOrd) {
+                        return jsonResponse({
+                            success: true,
+                            idempotent: true,
+                            order_number: prevOrd.order_number,
+                            order: prevOrd,
+                            message: 'Idempotent replay returned existing order.',
+                        });
+                    }
+                }
+            }
+        }
+
         const auditRes = await validateAndPriceCartOrOrderItems(env, rawItems, session);
         if (auditRes.forbidden) {
             return jsonResponse(
@@ -3632,11 +3905,16 @@ async function handleOrders(request, url, env, session) {
 
         const orderItems = auditRes.validItems;
         const subtotal = auditRes.subtotal;
-        const couponCode = String(body.coupon_code || body.coupon || '').trim();
         let discount = 0;
         if (couponCode) {
             const cRes = await evaluateCoupon(env, couponCode, subtotal, session.userRole);
-            if (cRes.valid) discount = cRes.discount;
+            if (!cRes.valid) {
+                return jsonResponse(
+                    { success: false, message: cRes.message || `Invalid or expired coupon: ${couponCode}` },
+                    400
+                );
+            }
+            discount = cRes.discount;
         }
         const afterDisc = Math.max(0, subtotal - discount);
         const shippingFee = afterDisc >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_RATE;
@@ -3683,13 +3961,17 @@ async function handleOrders(request, url, env, session) {
         let stockFailMsg = '';
         for (const item of orderItems) {
             await env.DB.prepare(
-                'INSERT INTO order_items (order_id, product_id, product_title, sku, unit_price, quantity, total_price, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, variant_id, product_title, sku, selling_type, variant_color, variant_size, unit_price, quantity, total_price, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )
                 .bind(
                     orderId,
                     item.product_id,
+                    item.variant_id || null,
                     item.product_title,
                     item.sku,
+                    item.selling_type || 'single_piece',
+                    item.color || '',
+                    item.size || '',
                     item.unit_price,
                     item.quantity,
                     item.total_price,
@@ -3706,31 +3988,60 @@ async function handleOrders(request, url, env, session) {
                 stockFailMsg = `Insufficient stock for ${item.product_title}.`;
                 break;
             }
-            let varDeducted = false;
-            if (item.lot_type !== 'full_set' && item.selling_type !== 'full_set' && item.variant_id) {
+            const comps = Array.isArray(item.assortment_components) ? [...item.assortment_components] : [];
+            const varMoves = [];
+            let compFail = false;
+            if (comps.length > 0) {
+                comps.sort((a, b) => Number(a.variant_id || 0) - Number(b.variant_id || 0));
+                for (const c of comps) {
+                    const cvId = Number(c.variant_id || 0);
+                    const cNeed = Math.max(1, Number(c.qty_pieces || 1));
+                    if (cvId > 0) {
+                        const vUpd = await env.DB.prepare(
+                            "UPDATE product_variants SET stock_qty = stock_qty - ? WHERE id = ? AND COALESCE(LOWER(status), 'active') = 'active' AND stock_qty >= ?"
+                        )
+                            .bind(cNeed, cvId, cNeed)
+                            .run()
+                            .catch(() => ({ meta: { changes: 0 } }));
+                        if ((vUpd.meta?.changes || 0) < 1) {
+                            for (const mv of varMoves) {
+                                await env.DB.prepare(
+                                    'UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?'
+                                )
+                                    .bind(mv.qty, mv.variant_id)
+                                    .run()
+                                    .catch(() => null);
+                            }
+                            await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?')
+                                .bind(stockDeductQty, item.product_id)
+                                .run()
+                                .catch(() => null);
+                            stockFailMsg = `Assortment variant ${c.color || ''} ${c.size || ''} for ${item.product_title} ran out of stock.`;
+                            compFail = true;
+                            break;
+                        }
+                        varMoves.push({ variant_id: cvId, qty: cNeed });
+                    }
+                }
+                if (compFail) break;
+            } else if (item.variant_id) {
                 const vUpd = await env.DB.prepare(
-                    'UPDATE product_variants SET stock_qty = stock_qty - ? WHERE id = ? AND stock_qty >= ?'
+                    "UPDATE product_variants SET stock_qty = stock_qty - ? WHERE id = ? AND COALESCE(LOWER(status), 'active') = 'active' AND stock_qty >= ?"
                 )
-                    .bind(item.quantity, item.variant_id, item.quantity)
+                    .bind(stockDeductQty, item.variant_id, stockDeductQty)
                     .run()
                     .catch(() => ({ meta: { changes: 0 } }));
                 if ((vUpd.meta?.changes || 0) < 1) {
                     await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?')
                         .bind(stockDeductQty, item.product_id)
-                        .run();
+                        .run()
+                        .catch(() => null);
                     stockFailMsg = `Selected variant of ${item.product_title} is out of stock.`;
                     break;
                 }
-                varDeducted = true;
-            } else if (item.lot_type === 'full_set' || item.selling_type === 'full_set') {
-                await env.DB.prepare(
-                    'UPDATE product_variants SET stock_qty = MAX(0, stock_qty - ?) WHERE product_id = ?'
-                )
-                    .bind(item.quantity, item.product_id)
-                    .run()
-                    .catch(() => null);
+                varMoves.push({ variant_id: Number(item.variant_id), qty: stockDeductQty });
             }
-            deductedItems.push({ item, stockDeductQty, varDeducted });
+            deductedItems.push({ item, stockDeductQty, varMoves });
         }
 
         const rollbackCreatedOrder = async () => {
@@ -3739,14 +4050,9 @@ async function handleOrders(request, url, env, session) {
                     .bind(d.stockDeductQty, d.item.product_id)
                     .run()
                     .catch(() => null);
-                if (d.varDeducted && d.item.variant_id) {
+                for (const mv of d.varMoves || []) {
                     await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?')
-                        .bind(d.item.quantity, d.item.variant_id)
-                        .run()
-                        .catch(() => null);
-                } else if (d.item.lot_type === 'full_set' || d.item.selling_type === 'full_set') {
-                    await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE product_id = ?')
-                        .bind(d.item.quantity, d.item.product_id)
+                        .bind(mv.qty, mv.variant_id)
                         .run()
                         .catch(() => null);
                 }
@@ -3808,6 +4114,32 @@ async function handleOrders(request, url, env, session) {
                     customerName
                 )
                 .run();
+            const resState = paymentMethod === 'cod' ? 'consumed' : 'held';
+            if ((d.varMoves || []).length > 0) {
+                for (const mv of d.varMoves) {
+                    await env.DB.prepare(
+                        'INSERT INTO stock_reservations (order_id, order_number, product_id, variant_id, sku, qty_pieces, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+                    )
+                        .bind(orderId, orderNumber, item.product_id, mv.variant_id, item.sku, mv.qty, resState)
+                        .run()
+                        .catch(() => null);
+                }
+            } else {
+                await env.DB.prepare(
+                    'INSERT INTO stock_reservations (order_id, order_number, product_id, variant_id, sku, qty_pieces, status) VALUES (?, ?, ?, NULL, ?, ?, ?)'
+                )
+                    .bind(orderId, orderNumber, item.product_id, item.sku, stockDeductQty, resState)
+                    .run()
+                    .catch(() => null);
+            }
+        }
+        if (idempotencyKey) {
+            await env.DB.prepare(
+                "INSERT OR REPLACE INTO order_idempotency (scope, actor_key, idempotency_key, payload_hash, order_id, order_number, status) VALUES ('checkout', ?, ?, ?, ?, ?, 'committed')"
+            )
+                .bind(actorKey, idempotencyKey, payloadHash, orderId, orderNumber)
+                .run()
+                .catch(() => null);
         }
 
         await env.DB.prepare(
@@ -4520,6 +4852,12 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             .bind(rzpPayment, txBind.id)
             .run()
             .catch(() => null);
+        await env.DB.prepare(
+            "UPDATE stock_reservations SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP WHERE order_id = ? AND status = 'held'"
+        )
+            .bind(ordRow.id)
+            .run()
+            .catch(() => null);
         return jsonResponse({ success: true, verified: true, order_number: orderNumber });
     }
 
@@ -4643,6 +4981,12 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?")
                 .bind(orderNumber)
                 .run();
+            await env.DB.prepare(
+                "UPDATE stock_reservations SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP WHERE UPPER(order_number) = ? AND status = 'held'"
+            )
+                .bind(orderNumber)
+                .run()
+                .catch(() => null);
         }
         await logAudit(
             env,
@@ -4692,65 +5036,124 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             .trim()
             .toUpperCase();
         const nextStatus = action === 'reconcile' ? 'captured' : 'refunded';
-        const amount = Math.max(0, Number(body.amount || 0));
+        const reqAmount = Math.max(0, Number(body.amount || 0));
         const method = String(body.method || body.gateway || 'Bank Transfer').trim();
-        const utrRef = String(body.utr_ref || `REF-${Date.now().toString().slice(-6)}`).trim();
-        let updatedRows = 0;
+        const utrRef = String(
+            body.refund_reference || body.utr_ref || `REF-${orderNumber || txId || 'TX'}-${txId || 'MANUAL'}`
+        ).trim();
+
+        if (nextStatus === 'refunded') {
+            if (!orderNumber) {
+                return jsonResponse({ success: false, message: 'order_number is required for refund.' }, 400);
+            }
+            const existingRef = await env.DB.prepare('SELECT * FROM payment_refunds WHERE refund_reference = ? LIMIT 1')
+                .bind(utrRef)
+                .first()
+                .catch(() => null);
+            if (existingRef) {
+                return jsonResponse({
+                    success: true,
+                    idempotent: true,
+                    status: 'refunded',
+                    utr: utrRef,
+                    order_number: orderNumber,
+                    amount: Number(existingRef.amount || 0),
+                    message: 'Idempotent replay returned existing refund record.',
+                });
+            }
+            const ordInfo = await env.DB.prepare(
+                'SELECT id, customer_name, customer_phone, total_amount, payment_status, COALESCE(refunded_amount, 0) AS refunded_amount FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+            )
+                .bind(orderNumber)
+                .first();
+            if (!ordInfo) {
+                return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            }
+            const paySt = String(ordInfo.payment_status || 'pending').toLowerCase();
+            if (!['paid', 'partially_refunded', 'refunded'].includes(paySt)) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        conflict: true,
+                        message: 'Cannot refund an order that has not been paid/captured.',
+                    },
+                    409
+                );
+            }
+            const capPaise = Math.round(Number(ordInfo.total_amount || 0) * 100);
+            const alreadyPaise = Math.round(Number(ordInfo.refunded_amount || 0) * 100);
+            const remainingPaise = Math.max(0, capPaise - alreadyPaise);
+            const refundAmt = reqAmount > 0 ? reqAmount : Math.round(remainingPaise) / 100;
+            const refPaise = Math.round(refundAmt * 100);
+            if (refPaise <= 0) {
+                return jsonResponse({ success: false, message: 'Refund amount must be positive.' }, 400);
+            }
+            if (refPaise > remainingPaise) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        conflict: true,
+                        message: `Refund amount (₹${refundAmt.toFixed(2)}) exceeds remaining refundable cap (₹${(remainingPaise / 100).toFixed(2)}).`,
+                    },
+                    409
+                );
+            }
+            const newRefunded = Math.round(alreadyPaise + refPaise) / 100;
+            const newPayStatus = alreadyPaise + refPaise >= capPaise ? 'refunded' : 'partially_refunded';
+            await env.DB.prepare(
+                'INSERT INTO payment_refunds (order_id, order_number, refund_reference, gateway, amount, amount_paise, status, reason, initiated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )
+                .bind(
+                    ordInfo.id,
+                    orderNumber,
+                    utrRef,
+                    method.toLowerCase(),
+                    refundAmt,
+                    refPaise,
+                    'completed',
+                    String(body.reason || 'Admin refund'),
+                    session.admin.email
+                )
+                .run();
+            await env.DB.prepare('UPDATE orders SET refunded_amount = ?, payment_status = ? WHERE id = ?')
+                .bind(newRefunded, newPayStatus, ordInfo.id)
+                .run();
+            await env.DB.prepare(
+                "UPDATE payment_transactions SET status = ? WHERE UPPER(order_number) = ? AND status IN ('captured', 'paid')"
+            )
+                .bind(newPayStatus === 'refunded' ? 'refunded' : 'partially_refunded', orderNumber)
+                .run()
+                .catch(() => null);
+            await logAudit(
+                env,
+                session.admin.email,
+                `payment_${action}`,
+                'payment',
+                orderNumber,
+                `Refunded ₹${refundAmt.toFixed(2)} (${utrRef})`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                status: newPayStatus,
+                payment_status: newPayStatus,
+                refunded_amount: newRefunded,
+                remaining_refundable: Math.round(Math.max(0, capPaise - (alreadyPaise + refPaise))) / 100,
+                utr: utrRef,
+                order_number: orderNumber,
+                message: `Refund ₹${refundAmt.toFixed(2)} recorded (${newPayStatus}).`,
+            });
+        }
 
         if (txId > 0) {
-            const res = await env.DB.prepare('UPDATE payment_transactions SET status = ? WHERE id = ?')
+            await env.DB.prepare('UPDATE payment_transactions SET status = ? WHERE id = ?')
                 .bind(nextStatus, txId)
                 .run();
-            updatedRows += Number(res?.meta?.changes || 0);
         }
         if (orderNumber) {
-            if (nextStatus === 'refunded') {
-                await env.DB.prepare("UPDATE orders SET payment_status = 'refunded' WHERE UPPER(order_number) = ?")
-                    .bind(orderNumber)
-                    .run();
-                if (updatedRows === 0) {
-                    const existingTx = await env.DB.prepare(
-                        'SELECT id FROM payment_transactions WHERE UPPER(order_number) = ? LIMIT 1'
-                    )
-                        .bind(orderNumber)
-                        .first();
-                    if (existingTx) {
-                        await env.DB.prepare(
-                            "UPDATE payment_transactions SET status = 'refunded', utr_reference = ? WHERE id = ?"
-                        )
-                            .bind(utrRef, existingTx.id)
-                            .run();
-                    } else {
-                        const ordInfo = await env.DB.prepare(
-                            'SELECT id, customer_name, customer_phone, total_amount FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
-                        )
-                            .bind(orderNumber)
-                            .first();
-                        await env.DB.prepare(
-                            'INSERT INTO payment_transactions (order_id, order_number, customer_name, customer_phone, gateway, payment_method, amount, currency, status, utr_reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                        )
-                            .bind(
-                                ordInfo?.id || null,
-                                orderNumber,
-                                ordInfo?.customer_name || 'Customer',
-                                ordInfo?.customer_phone || '',
-                                method.toLowerCase(),
-                                method,
-                                amount > 0 ? amount : Number(ordInfo?.total_amount || 0),
-                                'INR',
-                                'refunded',
-                                utrRef
-                            )
-                            .run();
-                    }
-                }
-            } else {
-                await env.DB.prepare(
-                    "UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?"
-                )
-                    .bind(orderNumber)
-                    .run();
-            }
+            await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?")
+                .bind(orderNumber)
+                .run();
         }
         await logAudit(
             env,
@@ -7027,6 +7430,7 @@ const CSRF_EXEMPT_PATHS = new Set([
     '/api/wishlist.php',
     '/api/wishlist',
     '/api/wishlist/index.php',
+    '/api/stock_alerts.php',
     '/api/payments/upi_verify.php',
     '/api/payment/create_order.php',
     '/api/payment/verify.php',
@@ -7132,6 +7536,10 @@ async function verifyAdminCsrf(request, url, env, session) {
     if (p === '/api/reviews.php' || p === '/api/reviews') {
         const act = await resolveAction();
         if (act === '' || act === 'submit' || act === 'create') return null;
+    }
+    if (p === '/api/stock_alerts.php' || p === '/api/stock_alerts') {
+        const act = await resolveAction();
+        if (!session.user && !session.admin && (act === '' || act === 'subscribe')) return null;
     }
     if (p === '/api/coupons.php' || p === '/api/coupons') {
         const act = await resolveAction();
@@ -7895,12 +8303,23 @@ export async function routeApiRequest(request, url, env, session) {
                     .bind(vid)
                     .first();
                 if (!cur) return jsonResponse({ success: false, message: 'Variant not found.' }, 404);
+                const expVer =
+                    body.expected_version !== undefined && body.expected_version !== ''
+                        ? Number(body.expected_version)
+                        : null;
+                if (expVer !== null && Number(cur.version || 1) !== expVer) {
+                    return jsonResponse(
+                        { success: false, error: 'conflict', message: 'Concurrent variant update detected.' },
+                        409
+                    );
+                }
                 const nextQty =
                     action === 'adjust_stock' && body.delta !== undefined
                         ? Math.max(0, Number(cur.stock_qty || 0) + Number(body.delta || 0))
                         : Math.max(0, Number(body.stock_qty ?? cur.stock_qty ?? 0));
+                const nextMcq = Math.max(1, Number(body.mcq_ratio ?? cur.mcq_ratio ?? 1));
                 await env.DB.prepare(
-                    'UPDATE product_variants SET color_name = ?, size_name = ?, sku = ?, stock_qty = ?, retail_price = ?, wholesale_price = ?, reseller_price = ? WHERE id = ?'
+                    'UPDATE product_variants SET color_name = ?, size_name = ?, sku = ?, stock_qty = ?, retail_price = ?, wholesale_price = ?, reseller_price = ?, mcq_ratio = ?, version = COALESCE(version, 1) + 1 WHERE id = ?'
                 )
                     .bind(
                         String(body.color_name ?? cur.color_name ?? ''),
@@ -7910,6 +8329,7 @@ export async function routeApiRequest(request, url, env, session) {
                         Number(body.retail_price ?? cur.retail_price ?? 0),
                         Number(body.wholesale_price ?? cur.wholesale_price ?? 0),
                         Number(body.reseller_price ?? cur.reseller_price ?? 0),
+                        nextMcq,
                         vid
                     )
                     .run();
@@ -7917,6 +8337,7 @@ export async function routeApiRequest(request, url, env, session) {
                     success: true,
                     id: vid,
                     stock_qty: nextQty,
+                    mcq_ratio: nextMcq,
                     message: 'Variant stock updated in D1.',
                 });
             }
@@ -7938,7 +8359,7 @@ export async function routeApiRequest(request, url, env, session) {
                 });
             }
             const ins = await env.DB.prepare(
-                'INSERT INTO product_variants (product_id, color_name, size_name, sku, stock_qty, retail_price, wholesale_price, reseller_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO product_variants (product_id, color_name, size_name, sku, stock_qty, retail_price, wholesale_price, reseller_price, mcq_ratio) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )
                 .bind(
                     Number(body.product_id || 1),
@@ -7948,7 +8369,8 @@ export async function routeApiRequest(request, url, env, session) {
                     Number(body.stock_qty || 10),
                     Number(body.retail_price || 2999),
                     Number(body.wholesale_price || 1199),
-                    Number(body.reseller_price || 1699)
+                    Number(body.reseller_price || 1699),
+                    Math.max(1, Number(body.mcq_ratio || 1))
                 )
                 .run();
             return jsonResponse(
@@ -9071,6 +9493,67 @@ export async function routeApiRequest(request, url, env, session) {
         return jsonResponse({ success: true, status, count: items.length, items });
     }
 
+    if (path === '/api/stock_alerts.php' || path === '/api/stock_alerts') {
+        const body = await readRequestBody(request);
+        const action = String(
+            body.action || url.searchParams.get('action') || (request.method === 'GET' ? 'list' : 'subscribe')
+        ).trim();
+        if (action === 'list') {
+            if (!session.admin && !session.user) {
+                return jsonResponse({ success: false, message: 'Sign in to view your stock alerts.' }, 401);
+            }
+            const rows = session.admin
+                ? (await env.DB.prepare('SELECT * FROM stock_alerts ORDER BY id DESC LIMIT 100').all()).results || []
+                : (
+                      await env.DB.prepare(
+                          'SELECT * FROM stock_alerts WHERE customer_id = ? ORDER BY id DESC LIMIT 100'
+                      )
+                          .bind(session.user.id)
+                          .all()
+                  ).results || [];
+            return jsonResponse({ success: true, alerts: rows, count: rows.length });
+        }
+        if (action === 'subscribe' && request.method === 'POST') {
+            const productId = Number(body.product_id || 0);
+            if (productId <= 0) return jsonResponse({ success: false, message: 'Invalid product ID.' }, 400);
+            const pRow = await env.DB.prepare('SELECT id, sku, selling_type FROM products WHERE id = ? LIMIT 1')
+                .bind(productId)
+                .first();
+            if (!pRow) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            if (['guest', 'customer', 'reseller'].includes(session.userRole) && pRow.selling_type === 'full_set') {
+                return jsonResponse({ success: false, message: 'Trade access required for Full Set items.' }, 403);
+            }
+            const email = String(body.email || session.user?.email || '').trim();
+            const phoneRaw = String(body.phone || session.user?.phone || '').replace(/\D+/g, '');
+            const phone = phoneRaw.length >= 10 ? phoneRaw.slice(-10) : '';
+            if (!email && !phone) {
+                return jsonResponse(
+                    { success: false, message: 'Enter an email address or 10-digit WhatsApp/mobile number.' },
+                    422
+                );
+            }
+            const ins = await env.DB.prepare(
+                "INSERT INTO stock_alerts (customer_id, product_id, variant_id, sku, contact_email, contact_phone, user_role, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')"
+            )
+                .bind(
+                    session.user?.id || null,
+                    productId,
+                    body.variant_id ? Number(body.variant_id) : null,
+                    pRow.sku || '',
+                    email,
+                    phone,
+                    session.userRole
+                )
+                .run();
+            return jsonResponse({
+                success: true,
+                alert_id: Number(ins.meta?.last_row_id || 0),
+                message: 'Restock alert saved.',
+            });
+        }
+        return jsonResponse({ success: false, message: 'Unsupported stock alert action.' }, 400);
+    }
+
     if (path === '/api/auth.php' || path === '/api/auth' || path === '/api/auth/index.php') {
         return handleAuth(request, url, env, session);
     }
@@ -10027,6 +10510,96 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 kind === 'topup'
                     ? `Wallet top-up request ₹${amount.toLocaleString('en-IN')} recorded for verification.`
                     : `Payout withdrawal request ₹${amount.toLocaleString('en-IN')} submitted cleanly.`,
+        });
+    }
+
+    if (action === 'get_rfqs' && channel === 'wholesale') {
+        const sql = session.isAdmin
+            ? 'SELECT * FROM quotations ORDER BY id DESC LIMIT 100'
+            : 'SELECT * FROM quotations WHERE customer_id = ? ORDER BY id DESC LIMIT 50';
+        const res = session.isAdmin ? await env.DB.prepare(sql).all() : await env.DB.prepare(sql).bind(userId).all();
+        return jsonResponse({ success: true, quotations: res.results || [] });
+    }
+
+    if (action === 'submit_rfq' && channel === 'wholesale') {
+        const rawItems = Array.isArray(body.items)
+            ? body.items
+            : Number(body.product_id || 0) > 0
+              ? [
+                    {
+                        product_id: Number(body.product_id),
+                        lot_type: String(body.lot_type || 'full_set'),
+                        lots: Math.max(1, Number(body.lots || body.qty || 1)),
+                    },
+                ]
+              : [];
+        if (rawItems.length === 0) {
+            return jsonResponse(
+                { success: false, message: 'At least one SKU / lot is required for an RFQ quote.' },
+                400
+            );
+        }
+        let totalPieces = 0;
+        let estSubtotal = 0;
+        const notesList = [];
+        for (const it of rawItems) {
+            const pid = Number(it.product_id || 0);
+            const lt = String(it.lot_type || 'full_set');
+            const lots = Math.max(1, Math.min(500, Number(it.lots || 1)));
+            const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(pid).first();
+            if (!row) return jsonResponse({ success: false, message: 'Product not found' }, 404);
+            const prod = normalizeProduct(row, 'wholesale');
+            const qtyMap = {
+                single: Number(row.moq_single || 1),
+                half_set: Number(row.moq_half_set || 4),
+                full_set: Number(row.moq_full_set || 8),
+                master_bale: Number(row.moq_master_bale || 24),
+            };
+            const pcs = Math.max(1, qtyMap[lt] || 4) * lots;
+            const unit =
+                lt === 'full_set' && Number(prod.full_set_wholesale_price || 0) > 0
+                    ? Number(prod.full_set_wholesale_price)
+                    : Number(prod.wholesale_price || prod.effective_price || 0);
+            if (unit <= 0) return jsonResponse({ success: false, message: 'Product lacks wholesale rate' }, 400);
+            totalPieces += pcs;
+            estSubtotal += Math.round(unit * pcs * 100) / 100;
+            notesList.push(`${prod.title} (${lt} x${lots} = ${pcs} pcs)`);
+        }
+        const gstAmt = Math.round(estSubtotal * 0.05 * 100) / 100;
+        const grandTotal = Math.round((estSubtotal + gstAmt) * 100) / 100;
+        const quoteNo = `DT-RFQ-${Date.now().toString(36).toUpperCase()}`;
+        const notes = notesList.join('; ') + (body.notes ? ` | ${String(body.notes).trim()}` : '');
+        const ins = await env.DB.prepare(
+            'INSERT INTO quotations (quote_number, customer_id, company_name, contact_person, phone, email, gst_number, total_pieces, estimated_total, discount_offered, final_quoted_amount, delivery_location, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)'
+        )
+            .bind(
+                quoteNo,
+                userId > 0 ? userId : null,
+                String(body.company_name || session.user?.business_name || session.user?.name || 'Wholesale Partner'),
+                String(body.contact_person || session.user?.name || 'Partner'),
+                String(body.phone || session.user?.phone || ''),
+                String(body.email || session.user?.email || ''),
+                String(body.gst_number || session.user?.gstin || ''),
+                totalPieces,
+                Math.round(estSubtotal * 100) / 100,
+                grandTotal,
+                String(body.delivery_location || session.user?.city || 'India'),
+                'pending',
+                notes
+            )
+            .run();
+        return jsonResponse({
+            success: true,
+            quotation: {
+                id: Number(ins.meta?.last_row_id || 0),
+                quote_number: quoteNo,
+                total_pieces: totalPieces,
+                estimated_total: Math.round(estSubtotal * 100) / 100,
+                gst_amount: gstAmt,
+                final_quoted_amount: grandTotal,
+                status: 'pending',
+                notes,
+            },
         });
     }
 

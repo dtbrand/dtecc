@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <!-- Master Brand Theme CSS -->
-    <link rel="stylesheet" href="/assets/css/home.css?v=1796591469">
+    <link rel="stylesheet" href="/assets/css/home.css?v=1797510361">
 
     <style>
         :root {
@@ -3614,7 +3614,7 @@ body.mobile-search-open #mobileBottomBar {
                         <span>Forgot Password</span>
                     </a>
                     <div class="ac-drop-divider" id="acDropDivider" style="display:none;"></div>
-                    <a href="/logout.php" class="ac-drop-item" id="acDropLogout" style="display:none; color:#D32F2F;" onclick="localStorage.removeItem('dtbrands_user');">
+                    <a href="/logout.php" class="ac-drop-item" id="acDropLogout" style="display:none; color:#D32F2F;" onclick="try{localStorage.removeItem('dtbrands_user');localStorage.removeItem('dtbrands_recently_viewed');localStorage.removeItem('dtbrands_compare');}catch(e){}">
                         <svg viewBox="0 0 24 24" style="stroke:#D32F2F;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                         <span>Log Out</span>
                     </a>
@@ -4042,19 +4042,31 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     /* ══════════════════════════════════════════════════════════
        PREDICTIVE SEARCH & SUGGESTIONS ENGINE (DESKTOP & MOBILE)
        ══════════════════════════════════════════════════════════ */
+    function escHeaderHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    var activeSuggController = null;
+    var activeSuggSeq = 0;
 
     function highlightKeywords(text, q) {
-        if (!q || !text) return text;
-        var rawQ = q.toLowerCase().trim();
+        var safeText = escHeaderHtml(text);
+        if (!q || !safeText) return safeText;
+        var rawQ = String(q).toLowerCase().trim();
         rawQ = rawQ.replace(/\b(sarees|lehengas|gowns|kurtis)\b/g, function(m){ return m.slice(0,-1); });
         var words = rawQ.split(/[\s,\-\+]+/).filter(function(w){ return w.length > 1; });
-        if (words.length === 0) return text;
+        if (words.length === 0) return safeText;
 
         var regex = new RegExp('(' + words.map(function(w){
-            return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return escHeaderHtml(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         }).join('|') + ')', 'gi');
 
-        return text.replace(regex, '<mark class="dt-search-highlight">$1</mark>');
+        return safeText.replace(regex, '<mark class="dt-search-highlight">$1</mark>');
     }
 
     function renderSuggestionsHTML(data, query, isMobile) {
@@ -4066,9 +4078,10 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             html += '<div class="dt-sugg-section-header"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:5px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"></path></svg>Trending in Ethnic Wear</div>';
             html += '<div class="dt-sugg-trending-wrap">';
             data.trending.forEach(function (tag) {
-                html += '<a href="javascript:void(0)" class="dt-sugg-tag" data-tag="' + tag + '">' +
+                var safeTag = escHeaderHtml(tag);
+                html += '<a href="javascript:void(0)" class="dt-sugg-tag" data-tag="' + safeTag + '">' +
                         '<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:#8A681F;fill:none;stroke-width:2.2;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
-                        tag + '</a>';
+                        safeTag + '</a>';
             });
             html += '</div>';
         }
@@ -4097,12 +4110,13 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 data.products.forEach(function (p) {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
-                    html += '<a href="' + p.url + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + p.image + '" class="mobile-sugg-thumb" alt="' + pTitle + '" loading="lazy" onerror="this.src=\'/assets/images/product1.png\';" />' +
+                    var pCatSafe = escHeaderHtml(p.category || '');
+                    html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
                             '<div class="mobile-sugg-details">' +
                             '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
                             '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
-                            '<span style="font-size:0.68rem;color:#8A681F;font-weight:700;background:#FAF5E8;padding:1px 5px;border-radius:3px;border:0.5px solid #D4AF37;">' + p.category + '</span>' +
+                            '<span style="font-size:0.68rem;color:#8A681F;font-weight:700;background:#FAF5E8;padding:1px 5px;border-radius:3px;border:0.5px solid #D4AF37;">' + pCatSafe + '</span>' +
                             (p.fabric ? '<span style="font-size:0.68rem;color:#6B7280;">• ' + p.fabric + '</span>' : '') +
                             '</div>' +
                             '<div class="mobile-sugg-pricing">' +
@@ -4118,14 +4132,14 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 data.products.forEach(function (p) {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
-                    html += '<a href="' + p.url + '" class="dt-sugg-product-item">' +
-                            '<img src="' + p.image + '" class="dt-sugg-thumb" alt="' + pTitle + '" loading="lazy" onerror="this.src=\'/assets/images/product1.png\';" />' +
+                    html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
                             '<div class="dt-sugg-info">' +
                             '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
-                            '<span class="dt-sugg-badge">' + p.category + '</span>' +
-                            (p.fabric ? '<span>' + p.fabric + '</span>' : '') +
-                            (p.sku ? '<span style="font-family:monospace;font-size:0.68rem;color:#9CA3AF;">' + p.sku + '</span>' : '') +
+                            '<span class="dt-sugg-badge">' + escHeaderHtml(p.category || '') + '</span>' +
+                            (p.fabric ? '<span>' + escHeaderHtml(p.fabric) + '</span>' : '') +
+                            (p.sku ? '<span style="font-family:monospace;font-size:0.68rem;color:#9CA3AF;">' + escHeaderHtml(p.sku) + '</span>' : '') +
                             '</div>' +
                             '<div class="dt-sugg-pricing">' +
                             '<span class="dt-sugg-price">₹' + Number(p.price).toLocaleString('en-IN') + '</span>' +
@@ -4140,13 +4154,13 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 
             // Master Bottom View All Button
             html += '<a href="javascript:void(0)" class="dt-sugg-footer-btn" onclick="if(typeof performSearch===\'function\'){performSearch(\'' + (isMobile ? 'mobile' : 'desktop') + '\', true);}" style="display:flex;align-items:center;justify-content:center;gap:6px;">' +
-                    '<span>Explore All ' + (data.total || data.products.length) + ' Results ' + (query ? 'for &ldquo;' + query + '&rdquo;' : '') + '</span>' +
+                    '<span>Explore All ' + (data.total || data.products.length) + ' Results ' + (query ? 'for &ldquo;' + escHeaderHtml(query) + '&rdquo;' : '') + '</span>' +
                     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline-block;vertical-align:middle;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>' +
                     '</a>';
         } else if (q) {
             html += '<div style="padding:24px 16px;text-align:center;color:#6B7280;font-size:0.82rem;">' +
                     '<div style="display:flex;align-items:center;justify-content:center;margin-bottom:8px;color:#8A681F;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></div>' +
-                    '<div style="font-weight:700;color:#111827;margin-bottom:4px;">No matching ethnic wear found for &ldquo;' + query + '&rdquo;</div>' +
+                    '<div style="font-weight:700;color:#111827;margin-bottom:4px;">No matching ethnic wear found for &ldquo;' + escHeaderHtml(query) + '&rdquo;</div>' +
                     '<div>Try searching for <strong>Silk Sarees</strong>, <strong>Bridal Lehengas</strong>, or <strong>Kurtis</strong></div>' +
                     '</div>';
         }
@@ -4158,10 +4172,18 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         var targetContainer = isMobile ? mobileSuggContent : suggDropdown;
         if (!targetContainer) return;
 
+        var reqSeq = ++activeSuggSeq;
+        if (activeSuggController && typeof activeSuggController.abort === 'function') {
+            try { activeSuggController.abort(); } catch (e) {}
+        }
+        activeSuggController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
         var url = '/api/search.php?q=' + encodeURIComponent(query || '') + '&cat=' + encodeURIComponent(cat || 'All');
-        fetch(url)
+        var fetchOpts = activeSuggController ? { signal: activeSuggController.signal, credentials: 'same-origin' } : { credentials: 'same-origin' };
+        fetch(url, fetchOpts)
             .then(function (r) { return r.json(); })
             .then(function (res) {
+                if (reqSeq !== activeSuggSeq) return; // Discard stale earlier response (T13-057)
                 var data = (res.data || res.results || {});
                 var html = renderSuggestionsHTML(data, query, isMobile);
                 targetContainer.innerHTML = html;
@@ -4189,6 +4211,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 });
             })
             .catch(function (err) {
+                if (err && err.name === 'AbortError') return;
                 console.error('Search suggestions error:', err);
             });
     }
@@ -6569,7 +6592,7 @@ input[type=range].mf-range::-moz-range-thumb {
         <button type="submit" id="dtAiHelpSendBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:12px; font-weight:800;">Send</button>
     </form>
 </div>
-<script src="/assets/js/ai-help.js?v=1797441380"></script>
+<script src="/assets/js/ai-help.js?v=1797510362"></script>
 
     <!-- ════════════ JAVASCRIPT CONTROLLER ════════════ -->
     <script>
@@ -7141,6 +7164,12 @@ input[type=range].mf-range::-moz-range-thumb {
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>' +
                                         '<span>WhatsApp</span>' +
                                     '</a>' +
+                                    ((['pending', 'processing', 'unfulfilled'].indexOf(st) !== -1) ? (
+                                        '<button type="button" onclick="window.cancelCustomerOrder(\'' + String(ordNum).replace(/'/g, '') + '\', this)" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer; color:#B91C1C; border-color:#FECACA; background:#FEF2F2;">' +
+                                            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>' +
+                                            '<span>Cancel</span>' +
+                                        '</button>'
+                                    ) : '') +
                                 '</div>' +
                             '</div>' +
                         '</div>';
@@ -7155,6 +7184,41 @@ input[type=range].mf-range::-moz-range-thumb {
                         listEl.innerHTML = '<div style="padding:20px; text-align:center; color:#DC2626; font-size:0.85rem;">Could not load live order history. Please check your network connection.</div>';
                     }
                 });
+        };
+
+        window.cancelCustomerOrder = function(orderNum, btnEl) {
+            if (!orderNum) return;
+            var proceed = function() {
+                if (btnEl) { btnEl.disabled = true; }
+                var csrf = (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').getAttribute('content')) || window.DT_CSRF_TOKEN || '';
+                fetch('/api/orders.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ action: 'cancel', order_number: orderNum, reason: 'Cancelled by buyer in My Orders', csrf_token: csrf })
+                })
+                .then(function(r) { return r.json().catch(function() { return {}; }).then(function(d) { return { ok: r.ok, d: d }; }); })
+                .then(function(wrap) {
+                    if (wrap.ok && wrap.d && wrap.d.success) {
+                        showAccountNotice('Order #' + orderNum + ' cancelled cleanly and reserved stock released.', 'success');
+                        if (typeof window.loadCustomerOrders === 'function') window.loadCustomerOrders();
+                    } else {
+                        if (btnEl) btnEl.disabled = false;
+                        showAccountNotice((wrap.d && wrap.d.message) || 'Could not cancel order.', 'error');
+                    }
+                })
+                .catch(function() {
+                    if (btnEl) btnEl.disabled = false;
+                    showAccountNotice('Network error while cancelling order. Please try again.', 'error');
+                });
+            };
+            if (typeof window.dtConfirm === 'function') {
+                window.dtConfirm('Cancel order #' + orderNum + '? Reserved items will be released immediately.', { title: 'Cancel Order' }).then(function(yes) {
+                    if (yes) proceed();
+                });
+            } else {
+                proceed();
+            }
         };
 
         function showAccountNotice(msg, type) {
@@ -7690,7 +7754,11 @@ input[type=range].mf-range::-moz-range-thumb {
         };
 
         window.handleLogoutClick = function() {
-            try { localStorage.removeItem('dtbrands_user'); } catch(e) {}
+            try {
+                localStorage.removeItem('dtbrands_user');
+                localStorage.removeItem('dtbrands_recently_viewed');
+                localStorage.removeItem('dtbrands_compare');
+            } catch(e) {}
             window.location.href = '/logout.php?redirect=' + encodeURIComponent('/account.php?tab=login&logged_out=1');
         };
 
@@ -9238,23 +9306,66 @@ body.qv-modal-open #dtMobileBottomNav {
         var activeStock = stockNum;
         var activeImage = imagesList[0];
 
+        function syncQvSizesForColor(col) {
+            if (!Array.isArray(p.variants) || p.variants.length === 0) return;
+            var normCol = String(col || '').toLowerCase().trim();
+            var activeList = p.variants.filter(function(v) {
+                return String(v.status || 'active').toLowerCase().trim() === 'active' &&
+                       String(v.color_name || v.color || '').toLowerCase().trim() === normCol;
+            });
+            var availMap = {};
+            activeList.forEach(function(v) {
+                var sKey = String(v.size_name || v.size || '').toLowerCase().trim();
+                if (sKey) availMap[sKey] = v;
+            });
+            var sizeBtns = content.querySelectorAll('#qvSizeWrap .pdp-size-btn');
+            var firstInStock = null;
+            var firstValid = null;
+            var curValid = false;
+            sizeBtns.forEach(function(b) {
+                var sKey = String(b.dataset.sz || '').toLowerCase().trim();
+                var mv = availMap[sKey];
+                if (mv) {
+                    var mvStk = typeof mv.stock_qty === 'number' ? mv.stock_qty : stockNum;
+                    b.style.display = '';
+                    b.style.opacity = mvStk > 0 ? '1' : '0.45';
+                    b.disabled = mvStk <= 0;
+                    if (!firstValid) firstValid = b;
+                    if (mvStk > 0 && !firstInStock) firstInStock = b;
+                    if (b.classList.contains('active') && mvStk > 0) curValid = true;
+                    else if (mvStk <= 0) b.classList.remove('active');
+                } else {
+                    b.classList.remove('active');
+                    b.style.display = 'none';
+                    b.disabled = true;
+                }
+            });
+            if (!curValid) {
+                var pick = firstInStock || firstValid;
+                if (pick) {
+                    pick.classList.add('active');
+                    activeSize = pick.dataset.sz || defaultSize;
+                }
+            }
+        }
+
         function refreshSelectionState() {
             var matched = null;
-            if (Array.isArray(p.variants) && p.variants.length > 0) {
+            var hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+            if (hasVariants) {
                 matched = p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase() &&
-                           String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
+                    if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                    return String(v.color_name || v.color || '').toLowerCase().trim() === activeColor.toLowerCase().trim() &&
+                           String(v.size_name || v.size || '').toLowerCase().trim() === activeSize.toLowerCase().trim();
                 });
             }
 
             activePrice = (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice;
             var curMrp = (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal;
             var curDisc = curMrp > activePrice ? Math.round(((curMrp - activePrice) / curMrp) * 100) : discPct;
-            activeStock = (matched && typeof matched.stock_qty === 'number') ? matched.stock_qty : stockNum;
+            activeStock = matched
+                ? (typeof matched.stock_qty === 'number' ? matched.stock_qty : stockNum)
+                : (hasVariants ? 0 : stockNum);
             activeImage = (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]);
 
             var priceEl = document.getElementById('qvPriceVal');
@@ -9308,12 +9419,14 @@ body.qv-modal-open #dtMobileBottomNav {
                 activeColor = btn.dataset.color || defaultColor;
                 var colorNameEl = document.getElementById('qvSelectedColorName');
                 if (colorNameEl) colorNameEl.textContent = activeColor;
+                syncQvSizesForColor(activeColor);
                 refreshSelectionState();
             });
         });
 
         content.querySelectorAll('.pdp-size-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
+                if (btn.disabled) return;
                 content.querySelectorAll('.pdp-size-btn').forEach(function(b) { b.classList.remove('active'); });
                 btn.classList.add('active');
                 activeSize = btn.dataset.sz || defaultSize;
@@ -9322,6 +9435,9 @@ body.qv-modal-open #dtMobileBottomNav {
                 refreshSelectionState();
             });
         });
+
+        syncQvSizesForColor(activeColor);
+        refreshSelectionState();
 
         var decBtn = document.getElementById('qvQtyDec');
         var incBtn = document.getElementById('qvQtyInc');
@@ -12236,7 +12352,13 @@ if (!window.allProducts || !window.allProducts.length) {
                     '</div>' +
                 '</div>';
             });
-            wrap.innerHTML = html;
+            var srvWarnHtml = '';
+            if (window.DT_CART_SERVER_VALIDATION && Array.isArray(window.DT_CART_SERVER_VALIDATION.warnings) && window.DT_CART_SERVER_VALIDATION.warnings.length > 0) {
+                srvWarnHtml = '<div style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:600;">' +
+                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return String(w).replace(/</g, '&lt;'); }).join('<br>') +
+                    '</div>';
+            }
+            wrap.innerHTML = srvWarnHtml + html;
         }
 
         if (totalValEl) totalValEl.textContent = '₹' + Number(totalPrice).toLocaleString('en-IN');
@@ -14699,6 +14821,8 @@ window.DT_SAVED_ADDRESSES = [];
     var upiTimerInterval = null;
     var coIsPlacingOrder = false;
     var coActiveOrderNumber = null;
+    var coActiveIdempotencyKey = null;
+    var coSelectedAddressId = null;
     window.coActiveOrderNumber = null;
 
     var BRAND_WHATSAPP_NUMBER = '917046363528';
@@ -15019,6 +15143,7 @@ window.DT_SAVED_ADDRESSES = [];
         var addresses = window.DT_SAVED_ADDRESSES || [];
         var addr = addresses[idx];
         if (!addr) return;
+        coSelectedAddressId = addr.id ? parseInt(addr.id, 10) : null;
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (grid) {
@@ -15083,6 +15208,7 @@ window.DT_SAVED_ADDRESSES = [];
             }
         } else {
             // User wants to enter a new delivery address
+            coSelectedAddressId = null;
             var grid = document.getElementById('coSavedAddressesGrid');
             if (grid) {
                 grid.querySelectorAll('.co-address-card').forEach(function(c) {
@@ -15370,10 +15496,15 @@ window.DT_SAVED_ADDRESSES = [];
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
-        // Reuse active session order number if user switches gateways, otherwise generate fresh
+        // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
             var randomHex = Math.floor(100000 + Math.random() * 900000);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
+        }
+        if (!coActiveIdempotencyKey) {
+            coActiveIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : ('dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
         }
         var orderNum = coActiveOrderNumber;
         window.coActiveOrderNumber = orderNum;
@@ -15453,10 +15584,14 @@ window.DT_SAVED_ADDRESSES = [];
         var orderFormData = new URLSearchParams();
         orderFormData.append('action', 'create');
         orderFormData.append('csrf_token', coCsrfTok);
+        orderFormData.append('idempotency_key', coActiveIdempotencyKey);
         orderFormData.append('order_number', orderNum);
         orderFormData.append('customer_name', fullName);
         orderFormData.append('customer_phone', whatsApp);
         orderFormData.append('channel', resolvedChannel);
+        if (coSelectedAddressId) {
+            orderFormData.append('shipping_address_id', String(coSelectedAddressId));
+        }
         if (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id) {
             orderFormData.append('customer_id', window.DT_LOGGED_USER.id);
         }
@@ -15483,11 +15618,15 @@ window.DT_SAVED_ADDRESSES = [];
         fetch('/api/orders.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'X-CSRF-Token': coCsrfTok },
+            headers: { 'X-CSRF-Token': coCsrfTok, 'X-Idempotency-Key': coActiveIdempotencyKey },
             body: orderFormData
         })
         .then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(res) {
+                if (r.status === 409) {
+                    coActiveIdempotencyKey = null;
+                    coActiveOrderNumber = null;
+                }
                 if (!r.ok || !res || !res.success) {
                     throw new Error((res && res.message) || 'Could not create order in database. Please verify your items and address.');
                 }
@@ -15914,7 +16053,7 @@ window.DT_SAVED_ADDRESSES = [];
 })();
 </script>
     <!-- ════════════ MASTER LUXURY FOOTER ════════════ -->
-    <link rel="stylesheet" href="/assets/css/footer.css?v=1796591467">
+    <link rel="stylesheet" href="/assets/css/footer.css?v=1797510361">
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -16334,7 +16473,7 @@ window.DT_SAVED_ADDRESSES = [];
     }
     </script>
 </footer>
-    <script src="/assets/js/dt-pdf-invoice.js?v=1796591476"></script>
+    <script src="/assets/js/dt-pdf-invoice.js?v=1797510362"></script>
     <script>
     window.openCustomerOrderInvoice = function(idx, directPdf) {
         var list = Array.isArray(window.DT_CUSTOMER_ORDERS) ? window.DT_CUSTOMER_ORDERS : [];
@@ -16348,7 +16487,7 @@ window.DT_SAVED_ADDRESSES = [];
         }
     };
     </script>
-    <script src="/assets/js/dt-cart-sync.js?v=1797357241"></script>
-    <script src="/assets/js/dt-personal-link.js?v=1796591477"></script>
+    <script src="/assets/js/dt-cart-sync.js?v=1797518935"></script>
+    <script src="/assets/js/dt-personal-link.js?v=1797510362"></script>
 </body>
 </html>

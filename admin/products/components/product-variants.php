@@ -112,6 +112,9 @@ $vZari   = trim((string)($prod['zari_type'] ?? ''));
                             <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">Size</th>
                             <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">Variant SKU</th>
                             <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">Stock (Units)</th>
+                            <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">MCQ Ratio</th>
+                            <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">Rate Override (&#8377;)</th>
+                            <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #c3c4c7;">Status</th>
                             <th style="border-bottom:1px solid #c3c4c7;"></th>
                         </tr>
                     </thead>

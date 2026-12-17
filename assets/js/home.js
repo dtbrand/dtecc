@@ -170,8 +170,6 @@
         sortBy: 'recommended',
     };
 
-    var cardElems = document.querySelectorAll('.product-card');
-
     /* ── Sub-Category Data (100% Live SQL Categories & Sub-Categories — Zero Hardcoded Taxonomies) ── */
     var subCategoryData = {
         All: [{ label: 'All Items', icon: '', gradient: 'gradient-1', type: 'all' }],
@@ -586,8 +584,9 @@
     window.applyMasterFilters = function () {
         var st = window.masterFilterState;
         var total = 0;
+        var activeCards = document.querySelectorAll('#productsGrid .product-card');
 
-        cardElems.forEach(function (card) {
+        activeCards.forEach(function (card) {
             var cardCat = String(card.dataset.category || '')
                 .trim()
                 .toLowerCase();
@@ -602,20 +601,67 @@
                 (targetCat === 'All' || targetCat === 'New Arrivals' || cardCat === targetCat.toLowerCase()) &&
                 (!targetSub || cardSub === targetSub);
 
-            var price = parseInt(card.dataset.price);
+            var price = parseInt(card.dataset.price) || 0;
             var priceMatch = price >= st.minPrice && price <= st.maxPrice;
 
+            var wantColors = Array.isArray(st.colors) ? st.colors : [];
+            var wantSizes = Array.isArray(st.sizes) ? st.sizes : [];
             var colorMatch = true;
-            if (st.colors.length > 0) {
-                colorMatch = st.colors.indexOf(card.dataset.color) !== -1;
-            }
-
             var sizeMatch = true;
-            if (st.sizes.length > 0) {
-                var cardSizes = card.dataset.size ? card.dataset.size.split(',') : [];
-                sizeMatch = st.sizes.some(function (s) {
-                    return cardSizes.indexOf(s) !== -1;
+            if (wantColors.length > 0 || wantSizes.length > 0) {
+                var prodObj = (Array.isArray(window.allProducts) ? window.allProducts : []).find(function (it) {
+                    return it && String(it.id) === String(card.dataset.productId || '');
                 });
+                var variants = prodObj && Array.isArray(prodObj.variants) ? prodObj.variants : [];
+                if (variants.length > 0) {
+                    var pairedOk = variants.some(function (v) {
+                        var vStatus = String(v.status || 'active')
+                            .toLowerCase()
+                            .trim();
+                        if (['inactive', 'disabled', 'draft', 'archived', 'deleted'].indexOf(vStatus) !== -1) {
+                            return false;
+                        }
+                        if (v.stock_qty !== undefined && v.stock_qty !== null && Number(v.stock_qty) <= 0) {
+                            return false;
+                        }
+                        var vc = String(v.color || v.color_name || '')
+                            .toLowerCase()
+                            .trim();
+                        var vs = String(v.size || v.size_name || '')
+                            .toLowerCase()
+                            .trim();
+                        var cOk =
+                            wantColors.length === 0 ||
+                            wantColors.some(function (c) {
+                                return vc === String(c).toLowerCase().trim();
+                            });
+                        var sOk =
+                            wantSizes.length === 0 ||
+                            wantSizes.some(function (s) {
+                                return vs === String(s).toLowerCase().trim();
+                            });
+                        return cOk && sOk;
+                    });
+                    colorMatch = pairedOk;
+                    sizeMatch = pairedOk;
+                } else {
+                    if (wantColors.length > 0) {
+                        var cardColLower = String(card.dataset.color || '').toLowerCase();
+                        colorMatch = wantColors.some(function (c) {
+                            return cardColLower.indexOf(String(c).toLowerCase()) !== -1;
+                        });
+                    }
+                    if (wantSizes.length > 0) {
+                        var cardSizes = card.dataset.size
+                            ? card.dataset.size.split(',').map(function (s) {
+                                  return s.trim().toLowerCase();
+                              })
+                            : [];
+                        sizeMatch = wantSizes.some(function (s) {
+                            return cardSizes.indexOf(String(s).trim().toLowerCase()) !== -1;
+                        });
+                    }
+                }
             }
 
             var fabricMatch = true;
@@ -634,9 +680,8 @@
             var searchMatch = true;
             if (st.searchQuery && st.searchQuery.length > 0) {
                 var q = st.searchQuery.toLowerCase();
-                var cardName = (
-                    card.querySelector('.card-title') ? card.querySelector('.card-title').textContent : ''
-                ).toLowerCase();
+                var titleNode = card.querySelector('.card-name') || card.querySelector('.card-title');
+                var cardName = (titleNode ? titleNode.textContent : '').toLowerCase();
                 var searchCardCat = (card.dataset.category || '').toLowerCase();
                 var cardFabric = (card.dataset.fabric || '').toLowerCase();
                 var cardColor = (card.dataset.color || '').toLowerCase();
@@ -668,20 +713,22 @@
         // Handle sorting if cards are visible
         if (st.sortBy) {
             var grid = document.getElementById('productsGrid');
-            var sortedCards = Array.from(cardElems);
-            sortedCards.sort(function (a, b) {
-                var pA = parseInt(a.dataset.price),
-                    pB = parseInt(b.dataset.price);
-                var dA = parseInt(a.dataset.discount || '0'),
-                    dB = parseInt(b.dataset.discount || '0');
-                if (st.sortBy === 'price_asc') return pA - pB;
-                if (st.sortBy === 'price_desc') return pB - pA;
-                if (st.sortBy === 'discount') return dB - dA;
-                return parseInt(a.dataset.productId) - parseInt(b.dataset.productId);
-            });
-            sortedCards.forEach(function (c) {
-                grid.appendChild(c);
-            });
+            if (grid) {
+                var sortedCards = Array.from(activeCards);
+                sortedCards.sort(function (a, b) {
+                    var pA = parseInt(a.dataset.price) || 0,
+                        pB = parseInt(b.dataset.price) || 0;
+                    var dA = parseInt(a.dataset.discount || '0'),
+                        dB = parseInt(b.dataset.discount || '0');
+                    if (st.sortBy === 'price_asc') return pA - pB;
+                    if (st.sortBy === 'price_desc') return pB - pA;
+                    if (st.sortBy === 'discount') return dB - dA;
+                    return parseInt(a.dataset.productId) - parseInt(b.dataset.productId);
+                });
+                sortedCards.forEach(function (c) {
+                    grid.appendChild(c);
+                });
+            }
         }
 
         // Show/Hide Empty State
@@ -1309,90 +1356,10 @@
             .replace(/'/g, '&#39;');
     }
 
-    var DEFAULT_RECENT_PRODUCTS = [
-        {
-            id: 1,
-            name: 'Nilambari Pure Silk Paithani Saree',
-            price: 3499,
-            old_price: 5999,
-            discount: '42% OFF',
-            image: '/assets/images/product1.png',
-            category: 'PAITHANI SAREE',
-        },
-        {
-            id: 2,
-            name: 'Banarasi Zari Royal Heritage Saree',
-            price: 4299,
-            old_price: 6999,
-            discount: '38% OFF',
-            image: '/assets/images/product2.png',
-            category: 'BANARASI SILK',
-        },
-        {
-            id: 3,
-            name: 'Surat Designer Embroidered Anarkali',
-            price: 2899,
-            old_price: 4999,
-            discount: '42% OFF',
-            image: '/assets/images/product3.png',
-            category: 'KURTIS & SUITS',
-        },
-        {
-            id: 4,
-            name: 'Bridal Velvet Heavy Zardozi Lehenga',
-            price: 7999,
-            old_price: 13999,
-            discount: '43% OFF',
-            image: '/assets/images/product4.png',
-            category: 'BRIDAL LEHENGA',
-        },
-        {
-            id: 5,
-            name: 'Kanjeevaram Gold Zari Temple Saree',
-            price: 4899,
-            old_price: 8499,
-            discount: '42% OFF',
-            image: '/assets/images/product5.png',
-            category: 'KANJEEVARAM',
-        },
-        {
-            id: 6,
-            name: 'Chanderi Handloom Floral Festive Saree',
-            price: 2199,
-            old_price: 3799,
-            discount: '42% OFF',
-            image: '/assets/images/product6.png',
-            category: 'CHANDERI SILK',
-        },
-        {
-            id: 7,
-            name: 'Organza Pastel Mirror Work Saree',
-            price: 2599,
-            old_price: 4499,
-            discount: '42% OFF',
-            image: '/assets/images/product7.png',
-            category: 'ORGANZA SILK',
-        },
-        {
-            id: 8,
-            name: 'Georgette Sequence Partywear Saree',
-            price: 1999,
-            old_price: 3499,
-            discount: '43% OFF',
-            image: '/assets/images/product8.png',
-            category: 'GEORGETTE',
-        },
-    ];
-
     window.trackRecentlyViewed = function (productId) {
         var p = (window.allProducts || window.catalogProducts || window.products || []).find(function (x) {
             return Number(x.id) === Number(productId);
         });
-        if (!p) {
-            p = DEFAULT_RECENT_PRODUCTS.find(function (x) {
-                return Number(x.id) === Number(productId);
-            });
-        }
         if (!p) return;
 
         try {
@@ -1402,7 +1369,7 @@
                 return x && Number(x.id) !== Number(p.id);
             });
             var pImg = p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg';
-            var pPrice = Number(p.price || p.effective_customer_price || p.customer_price) || 0;
+            var pPrice = Number(p.effective_price || p.price || p.effective_customer_price || p.customer_price) || 0;
             var pOldPrice = Number(p.old_price || p.mrp) || 0;
             var pDiscount =
                 p.discount ||
@@ -1436,6 +1403,20 @@
 
         try {
             var items = JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || 'null');
+            if (Array.isArray(items) && Array.isArray(window.allProducts) && window.allProducts.length > 0) {
+                items = items
+                    .map(function (it) {
+                        var live = window.allProducts.find(function (ap) {
+                            return ap && Number(ap.id) === Number(it && it.id);
+                        });
+                        if (!live) return null; // Drop restricted/Full Set items on role downgrade (T13-056)
+                        return Object.assign({}, it, {
+                            price: Number(live.effective_price || live.price || it.price) || 0,
+                            old_price: Number(live.old_price || live.mrp || it.old_price) || 0,
+                        });
+                    })
+                    .filter(Boolean);
+            }
 
             // ── REAL RECENTLY VIEWED ONLY: hide section if user has no actual history ──
             if (!Array.isArray(items) || items.length === 0) {
@@ -2487,7 +2468,7 @@
                 var price = Number(prod.effective_price ?? prod.price ?? 0);
                 var oldP = Number(prod.old_price || prod.mrp || 0);
                 var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
-                var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+                var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
                 var cols = Array.isArray(prod.colors) && prod.colors.length ? prod.colors : ['Signature Gold'];
                 var szs =
                     Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
@@ -2504,8 +2485,15 @@
                 art.dataset.isBestseller = prod.is_bestseller ? '1' : '0';
                 art.dataset.isNewArrival = prod.is_new_arrival ? '1' : '0';
                 art.dataset.category = cat;
+                art.dataset.subcategory = prod.sub_category || prod.subcategory || '';
                 art.dataset.price = String(price);
                 art.dataset.color = prod.color || '';
+                art.dataset.size = szs.join(',');
+                art.dataset.fabric = prod.fabric || '';
+                art.dataset.stock =
+                    prod.in_stock !== false && Number(prod.stock_qty ?? 1) > 0 && prod.status !== 'out_of_stock'
+                        ? 'In Stock'
+                        : 'Pre-Order';
                 art.dataset.discount = String(disc);
                 art.innerHTML =
                     '<div class="card-image-wrap">' +
@@ -2516,7 +2504,7 @@
                     escHomeAttr(img) +
                     '" alt="' +
                     escHomeAttr(title) +
-                    '" class="card-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/product1.png\';" />' +
+                    '" class="card-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
                     '</a>' +
                     (prod.badge ? '<span class="card-badge">' + escHomeAttr(prod.badge) + '</span>' : '') +
                     '<button type="button" class="card-wishlist-btn" data-id="' +

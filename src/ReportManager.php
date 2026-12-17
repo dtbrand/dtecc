@@ -12,6 +12,66 @@ require_once __DIR__ . '/Database.php';
 class ReportManager
 {
     /**
+     * Probe table column names portably on both MySQL/MariaDB and SQLite.
+     *
+     * @return array<string, bool>
+     */
+    private static function tableColumns(\PDO $pdo, string $table): array
+    {
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+            return [];
+        }
+        try {
+            $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+            $cols = [];
+            if ($driver === 'sqlite') {
+                $st = $pdo->query("PRAGMA table_info(`{$table}`)");
+                foreach (($st ? $st->fetchAll(\PDO::FETCH_ASSOC) : []) as $row) {
+                    if (!empty($row['name'])) {
+                        $cols[strtolower((string)$row['name'])] = true;
+                    }
+                }
+            } else {
+                $st = $pdo->query("SHOW COLUMNS FROM `{$table}`");
+                foreach (($st ? $st->fetchAll(\PDO::FETCH_ASSOC) : []) as $row) {
+                    if (!empty($row['Field'])) {
+                        $cols[strtolower((string)$row['Field'])] = true;
+                    }
+                }
+            }
+            return $cols;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    private static function orderStatusExpr(\PDO $pdo, string $alias = ''): string
+    {
+        $prefix = $alias !== '' ? $alias . '.' : '';
+        $cols = self::tableColumns($pdo, 'orders');
+        $parts = [];
+        if (isset($cols['fulfillment_status'])) {
+            $parts[] = $prefix . 'fulfillment_status';
+        }
+        if (isset($cols['order_status'])) {
+            $parts[] = $prefix . 'order_status';
+        }
+        $parts[] = "'processing'";
+        return count($parts) === 1 ? $parts[0] : 'COALESCE(' . implode(', ', $parts) . ')';
+    }
+
+    private static function returnsTableName(\PDO $pdo): ?string
+    {
+        if (!empty(self::tableColumns($pdo, 'order_returns'))) {
+            return 'order_returns';
+        }
+        if (!empty(self::tableColumns($pdo, 'returns'))) {
+            return 'returns';
+        }
+        return null;
+    }
+
+    /**
      * Check if user/admin has permission to export data.
      */
     public static function checkExportPermission(): bool
@@ -109,14 +169,15 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $ordStExpr = self::orderStatusExpr($pdo);
                 // Orders & Revenue
                 $stmt = $pdo->prepare("
                     SELECT
                         COALESCE(SUM(total_amount), 0) as gross_rev,
                         COUNT(*) as order_count,
-                        SUM(CASE WHEN order_status = 'delivered' OR fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as deliv_cnt,
-                        SUM(CASE WHEN order_status IN ('new', 'processing', 'packed') OR fulfillment_status IN ('new', 'processing', 'packed') THEN 1 ELSE 0 END) as pend_cnt,
-                        SUM(CASE WHEN order_status = 'cancelled' OR fulfillment_status = 'cancelled' THEN 1 ELSE 0 END) as canc_cnt,
+                        SUM(CASE WHEN LOWER({$ordStExpr}) = 'delivered' THEN 1 ELSE 0 END) as deliv_cnt,
+                        SUM(CASE WHEN LOWER({$ordStExpr}) IN ('new', 'pending', 'unfulfilled', 'processing', 'packed') THEN 1 ELSE 0 END) as pend_cnt,
+                        SUM(CASE WHEN LOWER({$ordStExpr}) = 'cancelled' THEN 1 ELSE 0 END) as canc_cnt,
                         COALESCE(SUM(gst_amount), 0) as total_gst
                     FROM orders
                     WHERE created_at BETWEEN :start_date AND :end_date
@@ -137,7 +198,9 @@ class ReportManager
                 $totalCustomers = (int)$stmtCust->fetchColumn();
 
                 // Products count and low stock
-                $stmtProd = $pdo->query("SELECT COUNT(*), SUM(CASE WHEN stock_quantity <= 5 THEN 1 ELSE 0 END) FROM products");
+                $pCols = self::tableColumns($pdo, 'products');
+                $stkCol = isset($pCols['stock_qty']) ? 'stock_qty' : (isset($pCols['stock_quantity']) ? 'stock_quantity' : '0');
+                $stmtProd = $pdo->query("SELECT COUNT(*), COALESCE(SUM(CASE WHEN {$stkCol} <= 5 THEN 1 ELSE 0 END), 0) FROM products");
                 $pRow = $stmtProd->fetch(\PDO::FETCH_NUM);
                 if ($pRow) {
                     $totalProducts = (int)$pRow[0];
@@ -145,11 +208,14 @@ class ReportManager
                 }
 
                 // Returns
-                $stmtRet = $pdo->query("SELECT COUNT(*), COALESCE(SUM(refund_amount), 0) FROM order_returns");
-                $rRow = $stmtRet->fetch(\PDO::FETCH_NUM);
-                if ($rRow) {
-                    $totalReturns = (int)$rRow[0];
-                    $refundAmount = (float)$rRow[1];
+                $retTbl = self::returnsTableName($pdo);
+                if ($retTbl !== null) {
+                    $stmtRet = $pdo->query("SELECT COUNT(*), COALESCE(SUM(refund_amount), 0) FROM {$retTbl}");
+                    $rRow = $stmtRet->fetch(\PDO::FETCH_NUM);
+                    if ($rRow) {
+                        $totalReturns = (int)$rRow[0];
+                        $refundAmount = (float)$rRow[1];
+                    }
                 }
             } catch (\Throwable $e) {
                 error_log("ReportManager::getSummaryKpis SQL fallback: " . $e->getMessage());
@@ -206,7 +272,8 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
-                $where = "WHERE created_at BETWEEN :start_date AND :end_date AND COALESCE(fulfillment_status, order_status, 'processing') != 'cancelled'";
+                $ordStExpr = self::orderStatusExpr($pdo);
+                $where = "WHERE created_at BETWEEN :start_date AND :end_date AND LOWER({$ordStExpr}) != 'cancelled'";
                 $params = [':start_date' => $startDate, ':end_date' => $endDate];
 
                 if ($channel !== 'all') {
@@ -302,9 +369,10 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $ordStExpr = self::orderStatusExpr($pdo);
                 $stmt = $pdo->prepare("
                     SELECT
-                        COALESCE(fulfillment_status, order_status, 'new') as st,
+                        {$ordStExpr} as st,
                         COALESCE(payment_status, 'paid') as pay_st,
                         COUNT(*) as cnt,
                         COALESCE(SUM(total_amount), 0) as tot
@@ -385,10 +453,10 @@ class ReportManager
             'total_cogs' => $totalCogs,
             'cogs_items' => $cogsItems,
             'gross_profit' => $grossProfit,
-            'gross_margin_pct' => $grossRevenue > 0 ? round(($grossProfit / $grossRevenue) * 100, 1) : 35.0,
+            'gross_margin_pct' => $grossRevenue > 0 ? round(($grossProfit / $grossRevenue) * 100, 1) : 0.0,
             'operating_expenses' => $operatingExpenses,
             'net_profit' => $netProfit,
-            'net_margin_pct' => $grossRevenue > 0 ? round(($netProfit / $grossRevenue) * 100, 1) : 27.0,
+            'net_margin_pct' => $grossRevenue > 0 ? round(($netProfit / $grossRevenue) * 100, 1) : 0.0,
             'gst_provision' => $kpis['gst_collected'],
         ];
     }
@@ -403,17 +471,24 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $pCols = self::tableColumns($pdo, 'products');
+                $oiCols = self::tableColumns($pdo, 'order_items');
+                $catExpr = isset($pCols['category_name']) ? 'p.category_name' : (isset($pCols['category']) ? 'p.category' : "'Ethnic Wear'");
+                $priceExpr = isset($pCols['retail_price']) ? 'p.retail_price' : (isset($pCols['single_piece_price']) ? 'p.single_piece_price' : '0');
+                $stkCol = isset($pCols['stock_qty']) ? 'p.stock_qty' : (isset($pCols['stock_quantity']) ? 'p.stock_quantity' : '0');
+                $oiTotalExpr = isset($oiCols['total_price']) ? 'oi.total_price' : (isset($oiCols['subtotal']) ? 'oi.subtotal' : '0');
+
                 $stmt = $pdo->prepare("
                     SELECT
                         p.id,
                         p.title,
                         p.sku,
-                        COALESCE(p.category, 'Ethnic Wear') as category,
-                        p.single_piece_price as price,
-                        COALESCE(p.wholesale_price, p.single_piece_price * 0.70) as cost_price,
-                        p.stock_quantity as stock,
+                        COALESCE({$catExpr}, 'Ethnic Wear') as category,
+                        COALESCE({$priceExpr}, 0) as price,
+                        COALESCE(NULLIF(p.wholesale_price, 0), COALESCE({$priceExpr}, 0) * 0.70) as cost_price,
+                        COALESCE({$stkCol}, 0) as stock,
                         COALESCE(SUM(oi.quantity), 0) as units_sold,
-                        COALESCE(SUM(oi.subtotal), 0) as total_gmv
+                        COALESCE(SUM({$oiTotalExpr}), 0) as total_gmv
                     FROM products p
                     LEFT JOIN order_items oi ON p.id = oi.product_id
                     GROUP BY p.id
@@ -468,13 +543,19 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $pCols = self::tableColumns($pdo, 'products');
+                $oiCols = self::tableColumns($pdo, 'order_items');
+                $catExpr = isset($pCols['category_name']) ? 'p.category_name' : (isset($pCols['category']) ? 'p.category' : "'Uncategorized'");
+                $priceExpr = isset($pCols['retail_price']) ? 'p.retail_price' : (isset($pCols['single_piece_price']) ? 'p.single_piece_price' : '0');
+                $oiTotalExpr = isset($oiCols['total_price']) ? 'oi.total_price' : (isset($oiCols['subtotal']) ? 'oi.subtotal' : '0');
+
                 $stmt = $pdo->query("
                     SELECT
-                        COALESCE(p.category, 'Uncategorized') as category_name,
+                        COALESCE({$catExpr}, 'Uncategorized') as category_name,
                         COUNT(DISTINCT p.id) as product_count,
                         COALESCE(SUM(oi.quantity), 0) as units_sold,
-                        COALESCE(SUM(oi.subtotal), 0) as gmv,
-                        COALESCE(AVG(p.single_piece_price), 0) as avg_price
+                        COALESCE(SUM({$oiTotalExpr}), 0) as gmv,
+                        COALESCE(AVG({$priceExpr}), 0) as avg_price
                     FROM products p
                     LEFT JOIN order_items oi ON p.id = oi.product_id
                     GROUP BY category_name
@@ -526,13 +607,17 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $pCols = self::tableColumns($pdo, 'products');
+                $catCol = isset($pCols['category_name']) ? 'category_name' : (isset($pCols['category']) ? 'category' : "'Silk Sarees'");
+                $stkCol = isset($pCols['stock_qty']) ? 'stock_qty' : (isset($pCols['stock_quantity']) ? 'stock_quantity' : '0');
+                $priceCol = isset($pCols['retail_price']) ? 'retail_price' : (isset($pCols['single_piece_price']) ? 'single_piece_price' : '0');
                 $stmt = $pdo->query("
                     SELECT
                         id, title, sku,
-                        COALESCE(category, 'Silk Sarees') as category,
-                        stock_quantity,
-                        single_piece_price,
-                        COALESCE(wholesale_price, single_piece_price * 0.70) as cost_price
+                        COALESCE({$catCol}, 'Silk Sarees') as category,
+                        COALESCE({$stkCol}, 0) as stock_quantity,
+                        COALESCE({$priceCol}, 0) as single_piece_price,
+                        COALESCE(NULLIF(wholesale_price, 0), COALESCE({$priceCol}, 0) * 0.70) as cost_price
                     FROM products
                     ORDER BY stock_quantity ASC
                 ");
@@ -604,18 +689,26 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $cCols = self::tableColumns($pdo, 'customers');
+                $compExpr = isset($cCols['business_name']) ? 'c.business_name' : (isset($cCols['company_name']) ? 'c.company_name' : "'Direct Buyer'");
+                $roleExpr = isset($cCols['type']) && isset($cCols['tier']) ? 'COALESCE(NULLIF(c.type, \'\'), c.tier, \'customer\')' : (isset($cCols['type']) ? 'COALESCE(c.type, \'customer\')' : "'customer'");
                 $where = "1=1";
                 $params = [];
                 if ($roleFilter !== 'all') {
-                    $where .= " AND (LOWER(c.type) = :role OR LOWER(c.tier) = :role)";
-                    $params[':role'] = strtolower($roleFilter);
+                    $normRF = strtolower($roleFilter);
+                    if ($normRF === 'wholesaler') {
+                        $where .= isset($cCols['tier']) ? " AND (LOWER(c.type) IN ('wholesale', 'wholesaler') OR LOWER(c.tier) IN ('wholesale', 'wholesaler'))" : " AND LOWER(c.type) IN ('wholesale', 'wholesaler')";
+                    } else {
+                        $where .= isset($cCols['tier']) ? " AND (LOWER(c.type) = :role OR LOWER(c.tier) = :role)" : " AND LOWER(c.type) = :role";
+                        $params[':role'] = $normRF;
+                    }
                 }
 
                 $stmt = $pdo->prepare("
                     SELECT
                         c.id, c.name, c.email, c.phone,
-                        COALESCE(c.company_name, 'Direct Buyer') as company_name,
-                        COALESCE(c.type, c.tier, 'customer') as role,
+                        COALESCE(NULLIF({$compExpr}, ''), 'Direct Buyer') as company_name,
+                        {$roleExpr} as role,
                         COALESCE(c.city, 'Surat') as city,
                         COALESCE(c.state, 'Gujarat') as state,
                         COUNT(o.id) as order_count,
@@ -671,32 +764,38 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $cCols = self::tableColumns($pdo, 'customers');
+                $cTypeExpr = isset($cCols['type']) && isset($cCols['tier']) ? "LOWER(COALESCE(NULLIF(type, ''), tier, 'customer'))" : "LOWER(COALESCE(type, 'customer'))";
+                $cJoinExpr = isset($cCols['type']) && isset($cCols['tier']) ? "LOWER(COALESCE(NULLIF(c.type, ''), c.tier, o.channel, 'customer'))" : "LOWER(COALESCE(NULLIF(c.type, ''), o.channel, 'customer'))";
+                $ordStExpr = self::orderStatusExpr($pdo, 'o');
+                $normRoleKey = static function (string $raw): string {
+                    if ($raw === 'wholesale') return 'wholesaler';
+                    if ($raw === 'retail') return 'customer';
+                    return $raw;
+                };
+
                 // Customer role counts
-                $stmt = $pdo->query("
-                    SELECT LOWER(COALESCE(type, tier, 'customer')) as r, COUNT(*) as cnt
-                    FROM customers
-                    GROUP BY r
-                ");
+                $stmt = $pdo->query("SELECT {$cTypeExpr} as r, COUNT(*) as cnt FROM customers GROUP BY r");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-                    $rKey = $row['r'];
+                    $rKey = $normRoleKey((string)$row['r']);
                     if (isset($roles[$rKey])) {
-                        $roles[$rKey]['users_count'] = (int)$row['cnt'];
+                        $roles[$rKey]['users_count'] += (int)$row['cnt'];
                     }
                 }
 
                 // Orders by role
                 $stmtOrd = $pdo->query("
                     SELECT
-                        LOWER(COALESCE(c.type, c.tier, o.channel, 'customer')) as r,
+                        {$cJoinExpr} as r,
                         COUNT(o.id) as cnt,
                         COALESCE(SUM(o.total_amount), 0) as rev
                     FROM orders o
                     LEFT JOIN customers c ON o.customer_id = c.id
-                    WHERE COALESCE(o.fulfillment_status, o.order_status, 'processing') != 'cancelled'
+                    WHERE LOWER({$ordStExpr}) != 'cancelled'
                     GROUP BY r
                 ");
                 while ($row = $stmtOrd->fetch(\PDO::FETCH_ASSOC)) {
-                    $rKey = $row['r'];
+                    $rKey = $normRoleKey((string)$row['r']);
                     if (isset($roles[$rKey])) {
                         $roles[$rKey]['orders_count'] += (int)$row['cnt'];
                         $roles[$rKey]['revenue'] += (float)$row['rev'];
@@ -735,20 +834,30 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $cCols = self::tableColumns($pdo, 'customers');
+                $compSel = isset($cCols['business_name']) ? 'c.business_name AS company_name' : (isset($cCols['company_name']) ? 'c.company_name' : "'' AS company_name");
+                $ordStExpr = self::orderStatusExpr($pdo, 'o');
+                if ($role === 'wholesaler') {
+                    $roleWhere = isset($cCols['tier']) ? "(LOWER(c.type) IN ('wholesale', 'wholesaler') OR LOWER(c.tier) IN ('wholesale', 'wholesaler'))" : "LOWER(c.type) IN ('wholesale', 'wholesaler')";
+                    $execParams = [];
+                } else {
+                    $roleWhere = isset($cCols['tier']) ? "(LOWER(c.type) = :role OR LOWER(c.tier) = :role)" : "LOWER(c.type) = :role";
+                    $execParams = [':role' => $role];
+                }
                 $stmt = $pdo->prepare("
                     SELECT
-                        c.id, c.name, c.company_name, c.phone, c.city, c.state,
+                        c.id, c.name, {$compSel}, c.phone, c.city, c.state,
                         COUNT(o.id) as order_count,
                         COALESCE(SUM(o.total_amount), 0) as total_revenue,
                         MAX(o.created_at) as last_order_date
                     FROM customers c
                     JOIN orders o ON c.id = o.customer_id
-                    WHERE (LOWER(c.type) = :role OR LOWER(c.tier) = :role)
-                      AND COALESCE(o.fulfillment_status, o.order_status, 'processing') != 'cancelled'
+                    WHERE {$roleWhere}
+                      AND LOWER({$ordStExpr}) != 'cancelled'
                     GROUP BY c.id
                     ORDER BY total_revenue DESC
                 ");
-                $stmt->execute([':role' => $role]);
+                $stmt->execute($execParams);
                 $buyers = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
                 foreach ($buyers as $b) {
@@ -858,16 +967,19 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
+                $oCols = self::tableColumns($pdo, 'orders');
+                $cpCol = isset($oCols['courier_name']) ? 'courier_name' : (isset($oCols['courier_partner']) ? 'courier_partner' : "''");
+                $ordStExpr = self::orderStatusExpr($pdo);
                 $stmt = $pdo->prepare("
                     SELECT
-                        LOWER(COALESCE(courier_partner, 'delhivery')) as cp,
+                        LOWER(COALESCE(NULLIF({$cpCol}, ''), 'delhivery')) as cp,
                         COUNT(*) as total_orders,
-                        SUM(CASE WHEN order_status = 'delivered' OR fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as deliv_orders,
-                        SUM(CASE WHEN order_status = 'returned' OR fulfillment_status = 'returned' THEN 1 ELSE 0 END) as rto_orders,
+                        SUM(CASE WHEN LOWER({$ordStExpr}) = 'delivered' THEN 1 ELSE 0 END) as deliv_orders,
+                        SUM(CASE WHEN LOWER({$ordStExpr}) = 'returned' THEN 1 ELSE 0 END) as rto_orders,
                         COALESCE(SUM(shipping_fee), 0) as total_cost
                     FROM orders
                     WHERE created_at BETWEEN :start_date AND :end_date
-                      AND courier_partner IS NOT NULL AND courier_partner != ''
+                      AND {$cpCol} IS NOT NULL AND {$cpCol} != ''
                     GROUP BY cp
                 ");
                 $stmt->execute([':start_date' => $startDate, ':end_date' => $endDate]);
@@ -915,17 +1027,35 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
-                $stmt = $pdo->query("
-                    SELECT
-                        c.code, c.title, c.discount_type, c.discount_value,
-                        c.used_count, c.status,
-                        COALESCE(SUM(o.discount), c.used_count * 250) as total_discount,
-                        COALESCE(SUM(o.total_amount), c.used_count * 3500) as gmv_generated
-                    FROM coupons c
-                    LEFT JOIN orders o ON o.discount > 0 AND (o.notes LIKE CONCAT('%', c.code, '%') OR o.notes IS NULL)
-                    GROUP BY c.id
-                    ORDER BY c.used_count DESC
-                ");
+                $cpCols = self::tableColumns($pdo, 'coupons');
+                $cuCols = self::tableColumns($pdo, 'coupon_usages');
+                $usedExpr = isset($cpCols['used_count']) ? 'c.used_count' : (isset($cpCols['times_used']) ? 'c.times_used' : '0');
+                if (!empty($cuCols)) {
+                    $joinCond = isset($cuCols['coupon_id'])
+                        ? "(cu.coupon_id = c.id OR UPPER(cu.coupon_code) = UPPER(c.code))"
+                        : "UPPER(cu.coupon_code) = UPPER(c.code)";
+                    $stmt = $pdo->query("
+                        SELECT
+                            c.code, c.title, c.discount_type, c.discount_value,
+                            {$usedExpr} AS used_count, c.status,
+                            COALESCE(SUM(cu.discount_amount), 0) as total_discount,
+                            COALESCE(SUM(cu.order_subtotal), 0) as gmv_generated
+                        FROM coupons c
+                        LEFT JOIN coupon_usages cu ON {$joinCond}
+                        GROUP BY c.id
+                        ORDER BY {$usedExpr} DESC
+                    ");
+                } else {
+                    $stmt = $pdo->query("
+                        SELECT
+                            c.code, c.title, c.discount_type, c.discount_value,
+                            {$usedExpr} AS used_count, c.status,
+                            0 as total_discount,
+                            0 as gmv_generated
+                        FROM coupons c
+                        ORDER BY {$usedExpr} DESC
+                    ");
+                }
                 $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
                 foreach ($rows as $r) {
@@ -995,23 +1125,30 @@ class ReportManager
 
         if ($pdo !== null && !Database::isMockMode()) {
             try {
-                $stmt = $pdo->query("SELECT * FROM order_returns ORDER BY id DESC LIMIT 50");
-                $returns = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+                $retTbl = self::returnsTableName($pdo);
+                if ($retTbl !== null) {
+                    $stmt = $pdo->query("SELECT * FROM {$retTbl} ORDER BY id DESC LIMIT 50");
+                    $returns = $stmt ? ($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: []) : [];
+                }
 
-                foreach ($returns as $r) {
+                foreach ($returns as &$r) {
+                    if (empty($r['return_number'])) {
+                        $r['return_number'] = 'RMA-' . (1000 + (int)($r['id'] ?? 0));
+                    }
                     $totalReturns++;
-                    $totalRefundAmount += (float)$r['refund_amount'];
+                    $totalRefundAmount += (float)($r['refund_amount'] ?? 0);
 
-                    $reason = $r['reason'];
+                    $reason = (string)($r['reason'] ?? '');
                     if (isset($reasons[$reason])) {
                         $reasons[$reason]['count']++;
                     }
 
-                    $st = $r['status'];
+                    $st = (string)($r['status'] ?? '');
                     if (isset($statusCounts[$st])) {
                         $statusCounts[$st]++;
                     }
                 }
+                unset($r);
             } catch (\Throwable $e) {
                 error_log("ReportManager::getReturnsReport SQL fallback: " . $e->getMessage());
             }

@@ -396,8 +396,9 @@ $workerSrc = (string)file_get_contents(__DIR__ . '/../cloudflare/worker.js');
 $utilsSrc = str_replace(["\r\n", "\r"], "\n", (string)file_get_contents(__DIR__ . '/../cloudflare/lib/utils.js'));
 p11_assert(
     strpos($apiHandlersSrc, 'sold as Single Piece only') !== false
-    && strpos($apiHandlersSrc, 'is incomplete and cannot be ordered') !== false
-    && strpos($apiHandlersSrc, 'isWholesaleAssortmentLot') !== false,
+    && strpos($apiHandlersSrc, 'calculateAssortmentQuote') !== false
+    && strpos($apiHandlersSrc, 'isWholesaleAssortmentLot') !== false
+    && strpos($utilsSrc, 'is incomplete') !== false,
     'DT-012: Worker validateAndPriceCartOrOrderItems enforces Full Set & MCQ assortment integrity'
 );
 p11_assert(

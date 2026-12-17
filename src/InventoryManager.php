@@ -54,7 +54,7 @@ class InventoryManager
             $stmt = $db->prepare("
                 SELECT l.*,
                        COALESCE(p.title, 'Deleted Product') as product_title,
-                       COALESCE(p.category, 'Ethnic Sarees') as category,
+                       COALESCE(p.category_name, 'Ethnic Sarees') as category,
                        COALESCE(p.wholesale_price, 0) as wholesale_price
                 FROM inventory_ledger l
                 LEFT JOIN products p ON l.product_id = p.id

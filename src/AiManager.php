@@ -662,7 +662,7 @@ class AiManager
         $facts = [];
 
         // 1. Order tracking intent (strict ownership gate via Auth::canAccessOrder)
-        if (preg_match('/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i', $cleanMsg, $ordMatch)
+        if (preg_match('/\b(?:[a-z0-9]+-ord-[a-z0-9_-]+|dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i', $cleanMsg, $ordMatch)
             || preg_match('/\b(track|status|order|mera order|dispatch|awb|parcel|shipment)\b/i', $lower)) {
             $toolCalled = 'order_tracking';
             $ordNo = isset($ordMatch[0]) ? strtoupper(trim($ordMatch[0])) : '';
@@ -672,7 +672,7 @@ class AiManager
                 $handoffSuggested = true;
             } elseif ($ordNo === '' && $customerId > 0) {
                 $recentOrders = $this->dbReady()
-                    ? Database::query('SELECT order_number, order_status, payment_status, fulfillment_status, total_amount, courier_name, tracking_number FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 3', [$customerId])
+                    ? Database::query('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 3', [$customerId])
                     : [];
                 if (empty($recentOrders)) {
                     $facts[] = 'No recent orders found for this signed-in account.';
@@ -680,7 +680,8 @@ class AiManager
                 } else {
                     $lines = [];
                     foreach ($recentOrders as $ro) {
-                        $line = sprintf('%s: %s (Payment: %s, Dispatch: %s, Total: ₹%s)', $ro['order_number'], $ro['order_status'], $ro['payment_status'], $ro['fulfillment_status'], number_format((float)$ro['total_amount'], 0));
+                        $ordState = (string)($ro['order_state'] ?? ($ro['order_status'] ?? ($ro['fulfillment_status'] ?? 'pending')));
+                        $line = sprintf('%s: %s (Payment: %s, Dispatch: %s, Total: ₹%s)', $ro['order_number'], $ordState, $ro['payment_status'], $ro['fulfillment_status'], number_format((float)$ro['total_amount'], 0));
                         if (!empty($ro['tracking_number'])) {
                             $line .= ' | AWB: ' . $ro['tracking_number'];
                         }
@@ -699,9 +700,10 @@ class AiManager
                     $replyText = 'We could not find an accessible order matching that reference on your account. Please verify the order number or reach our support team.';
                     $handoffSuggested = true;
                 } else {
+                    $ordState = (string)($row['order_state'] ?? ($row['order_status'] ?? ($row['fulfillment_status'] ?? 'pending')));
                     $orderInfo = [
                         'order_number' => $row['order_number'],
-                        'order_status' => $row['order_status'],
+                        'order_status' => $ordState,
                         'payment_status' => $row['payment_status'],
                         'fulfillment_status' => $row['fulfillment_status'],
                         'courier_name' => $row['courier_name'] ?? '',
@@ -709,7 +711,7 @@ class AiManager
                         'total_amount' => (float)$row['total_amount'],
                     ];
                     $facts[] = json_encode($orderInfo, JSON_UNESCAPED_UNICODE);
-                    $replyText = "Order {$row['order_number']} is currently '{$row['order_status']}' (Payment: {$row['payment_status']}, Fulfillment: {$row['fulfillment_status']}, Total: ₹" . number_format((float)$row['total_amount'], 0) . ').'
+                    $replyText = "Order {$row['order_number']} is currently '{$ordState}' (Payment: {$row['payment_status']}, Fulfillment: {$row['fulfillment_status']}, Total: ₹" . number_format((float)$row['total_amount'], 0) . ').'
                         . (!empty($row['tracking_number']) ? " Courier: {$row['courier_name']} (AWB: {$row['tracking_number']})." : '');
                 }
             }
@@ -963,15 +965,14 @@ class AiManager
             ];
         } else {
             $toolCalled = 'sales_executive_summary';
-            $summary = ReportManager::getInstance($this->pdo)->getExecutiveSummary('30d');
+            $summary = ReportManager::getSummaryKpis('30d');
             $data = $summary;
             $reply = sprintf(
-                'Last 30d DB Summary (%s): Gross Sale ₹%s across %d orders, Net Revenue ₹%s, Paid ₹%s.',
-                (string)($summary['source_state'] ?? 'REAL_DATA'),
+                'Last 30d DB Summary: Gross Sale ₹%s across %d orders, Net Profit ₹%s, GST ₹%s.',
                 number_format((float)($summary['gross_revenue'] ?? 0), 2),
                 (int)($summary['total_orders'] ?? 0),
-                number_format((float)($summary['net_revenue'] ?? 0), 2),
-                number_format((float)($summary['paid_revenue'] ?? 0), 2)
+                number_format((float)($summary['net_profit'] ?? 0), 2),
+                number_format((float)($summary['gst_collected'] ?? 0), 2)
             );
         }
 
@@ -1019,16 +1020,17 @@ class AiManager
             return ['success' => false, 'status_code' => 403, 'message' => 'Action is not allowlisted for automated confirmation.'];
         }
 
-        if ($this->tableExists('cms_seo') && !empty($payload['meta_title'])) {
+        $seoTable = $this->tableExists('seo_metadata') ? 'seo_metadata' : ($this->tableExists('cms_seo') ? 'cms_seo' : null);
+        if ($seoTable !== null && !empty($payload['meta_title'])) {
             $route = trim((string)($payload['page_route'] ?? '/shop')) ?: '/shop';
-            $chk = $this->pdo->prepare('SELECT id FROM cms_seo WHERE page_route = ? LIMIT 1');
+            $chk = $this->pdo->prepare("SELECT id FROM {$seoTable} WHERE page_route = ? LIMIT 1");
             $chk->execute([$route]);
             $exId = $chk->fetchColumn();
             if ($exId) {
-                $this->pdo->prepare('UPDATE cms_seo SET meta_title = ?, meta_description = ?, meta_keywords = ? WHERE id = ?')
+                $this->pdo->prepare("UPDATE {$seoTable} SET meta_title = ?, meta_description = ?, meta_keywords = ? WHERE id = ?")
                     ->execute([(string)$payload['meta_title'], (string)($payload['meta_description'] ?? ''), (string)($payload['meta_keywords'] ?? ''), (int)$exId]);
             } else {
-                $this->pdo->prepare('INSERT INTO cms_seo (page_route, meta_title, meta_description, meta_keywords) VALUES (?, ?, ?, ?)')
+                $this->pdo->prepare("INSERT INTO {$seoTable} (page_route, meta_title, meta_description, meta_keywords) VALUES (?, ?, ?, ?)")
                     ->execute([$route, (string)$payload['meta_title'], (string)($payload['meta_description'] ?? ''), (string)($payload['meta_keywords'] ?? '')]);
             }
         }
@@ -1050,7 +1052,10 @@ class AiManager
         $skuCount = 0;
         if ($this->dbReady() && $this->tableExists('products')) {
             try {
-                $st = $this->pdo->prepare("SELECT COUNT(*) FROM products WHERE status != 'draft' AND (LOWER(COALESCE(category,'')) LIKE ? OR LOWER(COALESCE(title,'')) LIKE ?)");
+                $catCol = ($this->pdo && strtolower((string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) === 'mysql')
+                    ? "COALESCE(category_name, '')"
+                    : "COALESCE(category_name, '')";
+                $st = $this->pdo->prepare("SELECT COUNT(*) FROM products WHERE status != 'draft' AND (LOWER({$catCol}) LIKE ? OR LOWER(COALESCE(title,'')) LIKE ?)");
                 $pat = '%' . strtolower($cleanName) . '%';
                 $st->execute([$pat, $pat]);
                 $skuCount = (int)$st->fetchColumn();

@@ -117,11 +117,37 @@ $isFullSetMode = ($pfSellingType ?? 'single_piece') === 'full_set';
                     </div>
                 </div>
 
-                <!-- Hidden inputs to maintain 100% backward compatibility with legacy scripts / API calls -->
-                <input type="hidden" id="pFormResellerPrice" value="<?php echo htmlspecialchars($fmt($prod['reseller_price'] ?? null)); ?>">
-                <input type="hidden" id="pFormResellerSalePrice" value="<?php echo htmlspecialchars($fmt($prod['reseller_sale_price'] ?? null)); ?>">
-                <input type="hidden" id="pFormWholesalePrice" value="<?php echo htmlspecialchars($fmt($prod['wholesale_price'] ?? null)); ?>">
-                <input type="hidden" id="pFormWholesaleSalePrice" value="<?php echo htmlspecialchars($fmt($prod['wholesale_sale_price'] ?? null)); ?>">
+                <!-- Explicit Optional Per-Tier Trade Overrides (Blank inherits Unified Trade Rate) -->
+                <div class="adm-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:12px; padding-top:10px; border-top:1px dashed #E5DEC9;">
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormResellerPrice" style="font-size:11px; color:#5A4210; font-weight:700;">Reseller Price (&#8377;)</label>
+                        <input type="number" min="0" step="1" id="pFormResellerPrice" class="adm-form-input" style="font-size:12.5px;"
+                               placeholder="Inherits Trade Price"
+                               value="<?php echo htmlspecialchars($fmt($prod['reseller_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormResellerSalePrice" style="font-size:11px; color:#B45309; font-weight:700;">Reseller Sale Offer (&#8377;)</label>
+                        <input type="number" min="0" step="1" id="pFormResellerSalePrice" class="adm-form-input" style="font-size:12.5px;"
+                               placeholder="Optional sale offer"
+                               value="<?php echo htmlspecialchars($fmt($prod['reseller_sale_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormWholesalePrice" style="font-size:11px; color:#5A4210; font-weight:700;">Wholesale Price (&#8377;)</label>
+                        <input type="number" min="0" step="1" id="pFormWholesalePrice" class="adm-form-input" style="font-size:12.5px;"
+                               placeholder="Inherits Trade Price"
+                               value="<?php echo htmlspecialchars($fmt($prod['wholesale_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormWholesaleSalePrice" style="font-size:11px; color:#B45309; font-weight:700;">Wholesale Sale Offer (&#8377;)</label>
+                        <input type="number" min="0" step="1" id="pFormWholesaleSalePrice" class="adm-form-input" style="font-size:12.5px;"
+                               placeholder="Optional sale offer"
+                               value="<?php echo htmlspecialchars($fmt($prod['wholesale_sale_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -193,9 +219,29 @@ $isFullSetMode = ($pfSellingType ?? 'single_piece') === 'full_set';
                     </div>
                 </div>
 
-                <!-- Hidden inputs for full set wholesale prices to keep 100% compatibility -->
-                <input type="hidden" id="pFormFullSetWholesalePrice" value="<?php echo htmlspecialchars($fmt($prod['full_set_wholesale_price'] ?? null)); ?>">
-                <input type="hidden" id="pFormFullSetWholesaleSalePrice" value="<?php echo htmlspecialchars($fmt($prod['full_set_wholesale_sale_price'] ?? null)); ?>">
+                <!-- Separate Optional Full Set Wholesale Override Fields (V14-013) -->
+                <div class="adm-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top:10px; padding-top:10px; border-top:1px dashed #E5DEC9;">
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormFullSetWholesalePrice" style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:4px;">
+                            <span style="font-weight:700; color:#5A4210;">Full Set Wholesale Price (&#8377;)</span>
+                            <span style="font-size:9px; font-weight:800; color:#5A4210; background:#FAF5E8; border:1px solid #D4AF37; padding:1px 6px; border-radius:3px;">Optional Override</span>
+                        </label>
+                        <input type="number" min="0" step="1" id="pFormFullSetWholesalePrice" class="adm-form-input" style="font-weight:700; color:#181512; font-size:13px;"
+                               placeholder="Blank = inherits Full Set Price"
+                               value="<?php echo htmlspecialchars($fmt($prod['full_set_wholesale_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label" for="pFormFullSetWholesaleSalePrice" style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:4px;">
+                            <span style="font-weight:700; color:#B45309;">Full Set Wholesale Sale Rate (&#8377;)</span>
+                            <span style="font-size:9px; font-weight:800; color:#B45309; background:#FEF3C7; padding:1px 6px; border-radius:3px;">Sale Offer</span>
+                        </label>
+                        <input type="number" min="0" step="1" id="pFormFullSetWholesaleSalePrice" class="adm-form-input" style="font-weight:700; color:#B45309; font-size:13px;"
+                               placeholder="Optional wholesale sale offer"
+                               value="<?php echo htmlspecialchars($fmt($prod['full_set_wholesale_sale_price'] ?? null)); ?>"
+                               oninput="if (window.calcPricePreview) window.calcPricePreview();">
+                    </div>
+                </div>
             </div>
         </div>
 

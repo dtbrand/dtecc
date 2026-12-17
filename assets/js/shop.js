@@ -782,7 +782,7 @@
             var price = Number(prod.effective_price || prod.price || 0);
             var oldP = Number(prod.old_price || prod.mrp || 0);
             var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
-            var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+            var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
             var cols = Array.isArray(prod.colors) ? prod.colors : [];
             var szs = Array.isArray(prod.sizes || prod.size) ? prod.sizes || prod.size : ['Free Size'];
 
@@ -843,7 +843,7 @@
             var price = Number(prod.effective_price || prod.price || 0);
             var oldP = Number(prod.old_price || prod.mrp || 0);
             var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
-            var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+            var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
             var cols = Array.isArray(prod.colors) && prod.colors.length ? prod.colors : ['Signature Gold'];
             var szs =
                 Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
@@ -881,7 +881,7 @@
                 escShopAttr(img) +
                 '" alt="' +
                 escShopAttr(title) +
-                '" class="card-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/product1.png\';" />' +
+                '" class="card-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
                 '</a>' +
                 (prod.badge ? '<span class="card-badge">' + escShopAttr(prod.badge) + '</span>' : '') +
                 '<button type="button" class="card-wishlist-btn" data-id="' +
@@ -935,12 +935,17 @@
                     : '') +
                 (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
                 '</div>' +
-                '<div class="card-btn-row"><button type="button" class="card-add-cart-btn" data-id="' +
+                '<div class="card-btn-row" style="display:flex;gap:6px;"><button type="button" class="card-add-cart-btn" data-id="' +
                 escShopAttr(pid) +
                 '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtAddToCart===\'function\'){window.dtAddToCart(' +
                 Number(pid) +
                 ');}">' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button></div></div>';
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button>' +
+                '<button type="button" class="dt-btn dt-btn-pale dt-compare-btn" data-id="' +
+                escShopAttr(pid) +
+                '" aria-pressed="false" style="padding:6px 10px;font-size:0.74rem;font-weight:700;border-radius:8px;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleCompare===\'function\'){window.dtToggleCompare(' +
+                Number(pid) +
+                ');}">Compare</button></div></div>';
             pGrid.appendChild(art);
         });
     }
@@ -980,24 +985,64 @@
             var price = parseInt(card.dataset.price) || 0;
             var priceMatch = price >= st.minPrice && price <= st.maxPrice;
 
+            var wantColors = Array.isArray(st.colors) ? st.colors : [];
+            var wantSizes = Array.isArray(st.sizes) ? st.sizes : [];
             var colorMatch = true;
-            if (st.colors && st.colors.length > 0) {
-                var cardColor = (card.dataset.color || '').toLowerCase();
-                colorMatch = st.colors.some(function (c) {
-                    return cardColor.indexOf(c.toLowerCase()) !== -1;
-                });
-            }
-
             var sizeMatch = true;
-            if (st.sizes && st.sizes.length > 0) {
-                var cardSizes = card.dataset.size
-                    ? card.dataset.size.split(',').map(function (s) {
-                          return s.trim().toLowerCase();
-                      })
-                    : [];
-                sizeMatch = st.sizes.some(function (s) {
-                    return cardSizes.indexOf(s) !== -1;
+            if (wantColors.length > 0 || wantSizes.length > 0) {
+                var prodObj = (Array.isArray(window.allProducts) ? window.allProducts : []).find(function (it) {
+                    return it && String(it.id) === String(card.dataset.productId || '');
                 });
+                var variants = prodObj && Array.isArray(prodObj.variants) ? prodObj.variants : [];
+                if (variants.length > 0) {
+                    var pairedOk = variants.some(function (v) {
+                        var vStatus = String(v.status || 'active')
+                            .toLowerCase()
+                            .trim();
+                        if (['inactive', 'disabled', 'draft', 'archived', 'deleted'].indexOf(vStatus) !== -1) {
+                            return false;
+                        }
+                        if (v.stock_qty !== undefined && v.stock_qty !== null && Number(v.stock_qty) <= 0) {
+                            return false;
+                        }
+                        var vc = String(v.color || v.color_name || '')
+                            .toLowerCase()
+                            .trim();
+                        var vs = String(v.size || v.size_name || '')
+                            .toLowerCase()
+                            .trim();
+                        var cOk =
+                            wantColors.length === 0 ||
+                            wantColors.some(function (c) {
+                                return vc === String(c).toLowerCase().trim();
+                            });
+                        var sOk =
+                            wantSizes.length === 0 ||
+                            wantSizes.some(function (s) {
+                                return vs === String(s).toLowerCase().trim();
+                            });
+                        return cOk && sOk;
+                    });
+                    colorMatch = pairedOk;
+                    sizeMatch = pairedOk;
+                } else {
+                    if (wantColors.length > 0) {
+                        var cardColor = (card.dataset.color || '').toLowerCase();
+                        colorMatch = wantColors.some(function (c) {
+                            return cardColor.indexOf(String(c).toLowerCase()) !== -1;
+                        });
+                    }
+                    if (wantSizes.length > 0) {
+                        var cardSizes = card.dataset.size
+                            ? card.dataset.size.split(',').map(function (s) {
+                                  return s.trim().toLowerCase();
+                              })
+                            : [];
+                        sizeMatch = wantSizes.some(function (s) {
+                            return cardSizes.indexOf(String(s).trim().toLowerCase()) !== -1;
+                        });
+                    }
+                }
             }
 
             var fabricMatch = true;

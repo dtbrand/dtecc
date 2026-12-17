@@ -11,7 +11,8 @@ require_once __DIR__ . '/src/Auth.php';
 require_once __DIR__ . '/src/ProductCatalog.php';
 
 \DTBrand\Auth::initSession();
-$acUser = \DTBrand\Auth::getCurrentUser();
+$acAuthContext = \DTBrand\Auth::resolveVerifiedUserRole();
+$acUser = $acAuthContext['user'];
 $acCsrf = \DTBrand\Auth::generateCsrfToken();
 
 $page_title = "My Account — DT Brand's | Ethnic Luxury";
@@ -3561,6 +3562,12 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>' +
                                         '<span>WhatsApp</span>' +
                                     '</a>' +
+                                    ((['pending', 'processing', 'unfulfilled'].indexOf(st) !== -1) ? (
+                                        '<button type="button" onclick="window.cancelCustomerOrder(\'' + String(ordNum).replace(/'/g, '') + '\', this)" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer; color:#B91C1C; border-color:#FECACA; background:#FEF2F2;">' +
+                                            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>' +
+                                            '<span>Cancel</span>' +
+                                        '</button>'
+                                    ) : '') +
                                 '</div>' +
                             '</div>' +
                         '</div>';
@@ -3575,6 +3582,41 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                         listEl.innerHTML = '<div style="padding:20px; text-align:center; color:#DC2626; font-size:0.85rem;">Could not load live order history. Please check your network connection.</div>';
                     }
                 });
+        };
+
+        window.cancelCustomerOrder = function(orderNum, btnEl) {
+            if (!orderNum) return;
+            var proceed = function() {
+                if (btnEl) { btnEl.disabled = true; }
+                var csrf = (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').getAttribute('content')) || window.DT_CSRF_TOKEN || '';
+                fetch('/api/orders.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ action: 'cancel', order_number: orderNum, reason: 'Cancelled by buyer in My Orders', csrf_token: csrf })
+                })
+                .then(function(r) { return r.json().catch(function() { return {}; }).then(function(d) { return { ok: r.ok, d: d }; }); })
+                .then(function(wrap) {
+                    if (wrap.ok && wrap.d && wrap.d.success) {
+                        showAccountNotice('Order #' + orderNum + ' cancelled cleanly and reserved stock released.', 'success');
+                        if (typeof window.loadCustomerOrders === 'function') window.loadCustomerOrders();
+                    } else {
+                        if (btnEl) btnEl.disabled = false;
+                        showAccountNotice((wrap.d && wrap.d.message) || 'Could not cancel order.', 'error');
+                    }
+                })
+                .catch(function() {
+                    if (btnEl) btnEl.disabled = false;
+                    showAccountNotice('Network error while cancelling order. Please try again.', 'error');
+                });
+            };
+            if (typeof window.dtConfirm === 'function') {
+                window.dtConfirm('Cancel order #' + orderNum + '? Reserved items will be released immediately.', { title: 'Cancel Order' }).then(function(yes) {
+                    if (yes) proceed();
+                });
+            } else {
+                proceed();
+            }
         };
 
         function showAccountNotice(msg, type) {
@@ -4110,7 +4152,11 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
         };
 
         window.handleLogoutClick = function() {
-            try { localStorage.removeItem('dtbrands_user'); } catch(e) {}
+            try {
+                localStorage.removeItem('dtbrands_user');
+                localStorage.removeItem('dtbrands_recently_viewed');
+                localStorage.removeItem('dtbrands_compare');
+            } catch(e) {}
             window.location.href = '/logout.php?redirect=' + encodeURIComponent('/account.php?tab=login&logged_out=1');
         };
 

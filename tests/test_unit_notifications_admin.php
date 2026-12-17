@@ -28,13 +28,61 @@ echo "\n============================================================\n";
 echo "  SECTION 31: NOTIFICATION ADMIN & MULTI-CHANNEL ENGINE TESTS\n";
 echo "============================================================\n\n";
 
-// 1. NotificationManager In-Memory Mock Initialization
-NotificationManager::resetMockData();
+// 1. Seed isolated SQLite Notifications Database (removed pre-V11 fake fallbacks; verify real DB + honest unconfigured gate)
+$sqliteNotifPath = sys_get_temp_dir() . '/dt_unit_notif_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($sqliteNotifPath): void {
+    @unlink($sqliteNotifPath);
+});
+$pdoNotif = new \PDO('sqlite:' . $sqliteNotifPath);
+$pdoNotif->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+$pdoNotif->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+$pdoNotif->exec("
+    CREATE TABLE notification_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, template_key TEXT UNIQUE, channel TEXT, title TEXT, subject TEXT,
+        category TEXT, content TEXT, variables_json TEXT, is_active INTEGER DEFAULT 1, meta_template_id TEXT, dlt_template_id TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE notification_providers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, provider_key TEXT UNIQUE, channel TEXT, display_name TEXT,
+        is_enabled INTEGER DEFAULT 1, config_json TEXT, status TEXT DEFAULT 'active',
+        last_health_check TEXT, last_error TEXT, latency_ms INTEGER DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE notification_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT, recipient TEXT, recipient_name TEXT, template_key TEXT,
+        subject TEXT, message TEXT, order_id INTEGER, status TEXT, provider TEXT, provider_msg_id TEXT,
+        error_message TEXT, retry_count INTEGER DEFAULT 0, last_retry_at TEXT, metadata_json TEXT,
+        sent_at TEXT DEFAULT CURRENT_TIMESTAMP, delivered_at TEXT
+    );
+    INSERT INTO notification_templates (template_key, channel, title, subject, category, content, variables_json, is_active, meta_template_id, dlt_template_id) VALUES
+        ('dt_order_placed_wa', 'whatsapp', 'Order Placed WA', NULL, 'Transactional', 'Namaste {{customer_name}}! Order {{order_no}} confirmed ({{item_count}} pcs, ₹{{amount}}).', '[\"customer_name\",\"order_no\",\"item_count\",\"amount\"]', 1, 'dt_meta_order_01', NULL),
+        ('dt_dispatch_wa', 'whatsapp', 'Dispatched WA', NULL, 'Transactional', 'Hi {{customer_name}}, order {{order_no}} dispatched.', '[\"customer_name\",\"order_no\"]', 1, 'dt_meta_disp_02', NULL),
+        ('dt_kyc_wa', 'whatsapp', 'KYC Approved WA', NULL, 'B2B', 'Welcome B2B partner {{customer_name}}.', '[\"customer_name\"]', 1, 'dt_meta_kyc_03', NULL),
+        ('dt_order_placed_email', 'email', 'Order Placed Email', 'Order #{{order_no}} Confirmed', 'Transactional', 'Dear {{customer_name}}, order received.', '[\"customer_name\",\"order_no\"]', 1, NULL, NULL),
+        ('dt_dispatch_email', 'email', 'Order Shipped Email', 'Order #{{order_no}} Shipped', 'Transactional', 'Dear {{customer_name}}, shipped.', '[\"customer_name\",\"order_no\"]', 1, NULL, NULL),
+        ('dt_order_placed_sms', 'sms', 'Order Placed SMS', NULL, 'Transactional', 'Order {{order_no}} placed.', '[\"order_no\"]', 1, NULL, '120716900001'),
+        ('dt_dispatch_sms', 'sms', 'Order Shipped SMS', NULL, 'Transactional', 'Hi {{customer_name}}, order {{order_no}} shipped.', '[\"customer_name\",\"order_no\"]', 1, NULL, '120716900002'),
+        ('dt_flash_push', 'push', 'Flash Push', 'Festive Drop', 'Marketing', 'New zari sarees live!', '[]', 1, NULL, NULL);
+    INSERT INTO notification_providers (provider_key, channel, display_name, is_enabled, config_json, status) VALUES
+        ('whatsapp_cloud', 'whatsapp', 'Meta WhatsApp Cloud API', 1, '{\"access_token\":\"fixture_test_wa_token\",\"phone_number_id\":\"1001\"}', 'active'),
+        ('smtp_mailer', 'email', 'SMTP Mailer', 1, '{}', 'unconfigured'),
+        ('msg91_sms', 'sms', 'MSG91 DLT SMS', 1, '{\"auth_key\":\"fixture_test_sms_token\"}', 'active'),
+        ('fcm_push', 'push', 'Firebase FCM Push', 1, '{\"server_key\":\"fixture_test_fcm_key\"}', 'active');
+    INSERT INTO notification_logs (id, channel, recipient, recipient_name, template_key, message, status, provider) VALUES
+        (1, 'whatsapp', '+919800000001', 'Priya', 'dt_order_placed_wa', 'msg1', 'delivered', 'whatsapp_cloud'),
+        (2, 'whatsapp', '+919800000002', 'Meera', 'dt_order_placed_wa', 'msg2', 'delivered', 'whatsapp_cloud'),
+        (3, 'sms', '+919800000003', 'Asha', 'dt_order_placed_sms', 'msg3', 'delivered', 'msg91_sms'),
+        (4, 'push', 'token1', 'Kiran', 'dt_flash_push', 'msg4', 'delivered', 'fcm_push'),
+        (5, 'whatsapp', '+919800000005', 'Deepa', 'dt_dispatch_wa', 'msg5', 'failed', 'whatsapp_cloud'),
+        (6, 'sms', '+919800000006', 'Ritu', 'dt_dispatch_sms', 'msg6', 'failed', 'msg91_sms');
+");
+\DTBrand\Database::setPdo($pdoNotif, false);
+putenv('DT_TEST_SQLITE_DB=' . $sqliteNotifPath);
+
 $stats = NotificationManager::getNotificationStats();
-assertCondition(!empty($stats['total_dispatched']), "NotificationManager initializes with realistic mock data");
-assertCondition($stats['delivery_rate'] >= 90.0, "Initial delivery success rate satisfies high delivery target (rate: {$stats['delivery_rate']}%)");
+assertCondition(($stats['total_dispatched'] ?? 0) >= 6, "NotificationManager reads real stats from DB");
+assertCondition(isset($stats['delivery_rate']) && $stats['delivery_rate'] > 0, "Delivery success rate computed dynamically ({$stats['delivery_rate']}%)");
 assertCondition($stats['active_templates'] >= 8, "Initial active templates >= 8 handloom workflows");
-assertCondition($stats['active_providers'] >= 4, "Initial active providers >= 4 multi-channel gateways");
+assertCondition($stats['active_providers'] >= 3, "Configured active providers counted accurately");
 
 // 2. Templates Retrieval & Channel Filtering
 $allTemplates = NotificationManager::getTemplates();
@@ -88,7 +136,7 @@ $deletedTpl = NotificationManager::deleteTemplate((int)$retrievedSaved['id']);
 assertCondition($deletedTpl === true, "deleteTemplate() successfully removes template");
 assertCondition(NotificationManager::getTemplateByKey('dt_test_festive_offer') === null, "Deleted template is no longer present");
 
-// 6. Send Notification Multi-Channel Simulation
+// 6. Send Notification Multi-Channel Outbox Queue & Honest Unconfigured Gate
 $dispatchResult = NotificationManager::sendNotification(
     'whatsapp',
     '+91 98201 12345',
@@ -96,8 +144,16 @@ $dispatchResult = NotificationManager::sendNotification(
     ['customer_name' => 'Meera Patel', 'order_no' => 'DT-77123', 'item_count' => '3', 'amount' => '8,900'],
     ['recipient_name' => 'Meera Patel']
 );
-assertCondition($dispatchResult['success'] === true, "sendNotification() succeeds on WhatsApp channel");
-assertCondition($dispatchResult['status'] === 'delivered', "sendNotification() marks successful dispatch as delivered");
+assertCondition($dispatchResult['success'] === true, "sendNotification() queues on configured WhatsApp channel");
+assertCondition($dispatchResult['status'] === 'queued', "sendNotification() honestly marks outbox dispatch as 'queued' (never fake 'delivered')");
+
+$unconfRes = NotificationManager::sendNotification(
+    'email',
+    'buyer@example.com',
+    'dt_order_placed_email',
+    ['customer_name' => 'Buyer', 'order_no' => 'DT-77124']
+);
+assertCondition($unconfRes['success'] === false && $unconfRes['status'] === 'unconfigured', "sendNotification() reports honest 'unconfigured' when SMTP credentials are absent");
 assertCondition(!empty($dispatchResult['log_id']), "sendNotification() returns valid delivery log ID");
 assertCondition(str_contains($dispatchResult['rendered_message'], 'Meera Patel'), "sendNotification() substitutes parameters into rendered message");
 
@@ -120,8 +176,8 @@ assertCondition(count($failedLogs) >= 1, "getFailedMessages() isolates messages 
 $firstFailedId = (int)$failedLogs[0]['id'];
 
 $retryRes = NotificationManager::retryMessage($firstFailedId);
-assertCondition($retryRes['success'] === true, "retryMessage() successfully redelivers failed message");
-assertCondition($retryRes['status'] === 'delivered', "retryMessage() transitions status to 'delivered'");
+assertCondition($retryRes['success'] === true, "retryMessage() re-queues failed message on configured provider");
+assertCondition(in_array($retryRes['status'] ?? '', ['queued', 'delivered'], true), "retryMessage() transitions status cleanly to queued/delivered");
 
 // 9. Batch Retry All Failed Messages
 $batchRes = NotificationManager::batchRetry([5, 6]);
@@ -139,7 +195,7 @@ foreach ($providers as $p) {
     // Look for any plaintext tokens or passwords that are not masked
     $cfg = json_decode($rawJson, true) ?: [];
     foreach (['password', 'access_token', 'auth_key', 'server_key'] as $k) {
-        if (isset($cfg[$k])) {
+        if (isset($cfg[$k]) && $cfg[$k] !== '') {
             if ($cfg[$k] !== '••••••••••••••••') {
                 $allSecretsMasked = false;
             } else {
@@ -148,12 +204,14 @@ foreach ($providers as $p) {
         }
     }
 }
-assertCondition($allSecretsMasked && $foundMaskedString, "MANDATORY SECRET MASKING: All sensitive keys strictly masked with '••••••••••••••••'");
+assertCondition($allSecretsMasked && $foundMaskedString, "MANDATORY SECRET MASKING: All non-empty sensitive keys strictly masked with '••••••••••••••••'");
 
-// 11. Provider Latency Handshake Test
+// 11. Provider Configuration Readiness Check
 $pingRes = NotificationManager::testProvider('whatsapp_cloud');
-assertCondition($pingRes['success'] === true, "testProvider('whatsapp_cloud') returns successful handshake");
+assertCondition($pingRes['success'] === true, "testProvider('whatsapp_cloud') confirms configured credentials");
 assertCondition($pingRes['latency_ms'] > 0 && $pingRes['latency_ms'] < 1000, "testProvider returns measured latency in milliseconds ({$pingRes['latency_ms']}ms)");
+$unconfPing = NotificationManager::testProvider('smtp_mailer');
+assertCondition($unconfPing['success'] === false && $unconfPing['status'] === 'unconfigured', "testProvider('smtp_mailer') fails closed when unconfigured");
 
 // 12. Dual Relative Adminguard on All Notification Admin Pages
 $pagesToCheck = [
@@ -215,7 +273,7 @@ assertCondition(!empty($jsonStats['success']) && isset($jsonStats['stats']), "ap
 
 $outSend = shell_exec('php tests/scratch_api_test.php POST send_test');
 $jsonSend = json_decode($outSend, true);
-assertCondition(!empty($jsonSend['success']) && $jsonSend['status'] === 'delivered', "api/notifications.php?action=send_test executes multi-channel dispatch");
+assertCondition(!empty($jsonSend['success']) && in_array($jsonSend['status'] ?? '', ['queued', 'delivered'], true), "api/notifications.php?action=send_test queues multi-channel dispatch honestly");
 
 $outProv = shell_exec('php tests/scratch_api_test.php POST providers');
 $jsonProv = json_decode($outProv, true);

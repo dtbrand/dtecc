@@ -18,6 +18,34 @@ require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/ProductCatalog.php';
 require_once __DIR__ . '/_guard.php';
 
+function dt_variants_columns(\PDO $pdo): array
+{
+    static $cache = [];
+    $key = spl_object_id($pdo);
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+    $cols = [];
+    try {
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $rows = $pdo->query("PRAGMA table_info('product_variants')")->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                if (!empty($r['name'])) {
+                    $cols[] = strtolower((string)$r['name']);
+                }
+            }
+        } else {
+            $rows = $pdo->query("SHOW COLUMNS FROM `product_variants`")->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                if (!empty($r['Field'])) {
+                    $cols[] = strtolower((string)$r['Field']);
+                }
+            }
+        }
+    } catch (\Throwable $e) {}
+    return $cache[$key] = $cols;
+}
+
 use DTBrand\Database;
 
 try {
@@ -75,33 +103,58 @@ try {
                 $pRow = $pdo->query("SELECT sku FROM products WHERE id = " . (int)$productId)->fetch();
                 $baseSku = $pRow['sku'] ?? 'PROD' . $productId;
 
-                $stmt = $pdo->prepare("
-                    INSERT INTO product_variants
-                    (product_id, color_id, color_name, size_id, size_name, sku, stock_qty, mrp, price, wholesale_price, reseller_price, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
-                    ON DUPLICATE KEY UPDATE
-                    stock_qty = VALUES(stock_qty), price = VALUES(price), mrp = VALUES(mrp)
-                ");
+                $pvCols = dt_variants_columns($pdo);
+                $isSqlite = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite';
+                $mcqRatio = max(1, (int)($data['mcq_ratio'] ?? 1));
+                $hasMcqCol = in_array('mcq_ratio', $pvCols, true);
+                $hasMrpCol = in_array('mrp', $pvCols, true);
+
+                $baseColDefs = [
+                    'product_id', 'color_id', 'color_name', 'size_id', 'size_name',
+                    'sku', 'stock_qty', 'mrp', 'price', 'wholesale_price', 'reseller_price', 'status'
+                ];
+                $insCols = array_values(array_filter($baseColDefs, static fn(string $c): bool => empty($pvCols) || in_array($c, $pvCols, true)));
+                if ($hasMcqCol && !in_array('mcq_ratio', $insCols, true)) {
+                    $insCols[] = 'mcq_ratio';
+                }
+                $phList = implode(', ', array_fill(0, count($insCols), '?'));
+                $colList = implode(', ', $insCols);
+                $dupSet = $isSqlite
+                    ? ['stock_qty = excluded.stock_qty', 'price = excluded.price']
+                    : ['stock_qty = VALUES(stock_qty)', 'price = VALUES(price)'];
+                if ($hasMrpCol) {
+                    $dupSet[] = $isSqlite ? 'mrp = excluded.mrp' : 'mrp = VALUES(mrp)';
+                }
+                if ($hasMcqCol) {
+                    $dupSet[] = $isSqlite ? 'mcq_ratio = excluded.mcq_ratio' : 'mcq_ratio = VALUES(mcq_ratio)';
+                }
+                $upsertSql = $isSqlite
+                    ? "INSERT INTO product_variants ({$colList}) VALUES ({$phList}) ON CONFLICT(sku) DO UPDATE SET " . implode(', ', $dupSet)
+                    : "INSERT INTO product_variants ({$colList}) VALUES ({$phList}) ON DUPLICATE KEY UPDATE " . implode(', ', $dupSet);
+                $stmt = $pdo->prepare($upsertSql);
 
                 foreach ($colorIds as $cId) {
                     foreach ($sizeIds as $sId) {
                         $cName = $cId ? ($colorsLookup[$cId] ?? null) : null;
                         $sName = $sId ? ($sizesLookup[$sId] ?? null) : null;
                         $vSku = $baseSku . ($cId ? '-' . ($cName ? strtoupper(substr($cName, 0, 3)) : $cId) : '') . ($sId ? '-' . ($sName ? strtoupper(substr($sName, 0, 2)) : $sId) : '-' . uniqid());
-
-                        $stmt->execute([
-                            $productId,
-                            $cId ?: null,
-                            $cName,
-                            $sId ?: null,
-                            $sName,
-                            $vSku,
-                            $baseStock,
-                            $baseMrp,
-                            $basePrice,
-                            $baseWholesale,
-                            $baseReseller
-                        ]);
+                        $rowMap = [
+                            'product_id' => $productId,
+                            'color_id' => $cId ?: null,
+                            'color_name' => $cName,
+                            'size_id' => $sId ?: null,
+                            'size_name' => $sName,
+                            'sku' => $vSku,
+                            'stock_qty' => $baseStock,
+                            'mrp' => $baseMrp,
+                            'price' => $basePrice,
+                            'wholesale_price' => $baseWholesale,
+                            'reseller_price' => $baseReseller,
+                            'status' => 'active',
+                            'mcq_ratio' => $mcqRatio,
+                        ];
+                        $params = array_map(static fn(string $c) => $rowMap[$c], $insCols);
+                        $stmt->execute($params);
                         $createdCount++;
                     }
                 }
@@ -130,7 +183,12 @@ try {
             $wholesalePrice = (float)($data['wholesale_price'] ?? 0);
             $resellerPrice = (float)($data['reseller_price'] ?? 0);
             $image = trim($data['image'] ?? '');
-            $status = in_array($data['status'] ?? 'active', ['active', 'inactive']) ? $data['status'] : 'active';
+            $statusRaw = strtolower(trim((string)($data['status'] ?? 'active')));
+            $status = in_array($statusRaw, ['active', 'inactive'], true) ? $statusRaw : 'active';
+            $mcqRatio = max(1, (int)($data['mcq_ratio'] ?? 1));
+            $expectedVersion = isset($data['expected_version']) && $data['expected_version'] !== ''
+                ? (int)$data['expected_version']
+                : (isset($data['version']) && $data['version'] !== '' ? (int)$data['version'] : null);
 
             if ($productId <= 0) {
                 http_response_code(400);
@@ -139,31 +197,124 @@ try {
             }
 
             if ($id > 0 && $pdo !== null) {
-                $stmt = $pdo->prepare("
-                    UPDATE product_variants
-                    SET color_id = ?, color_name = ?, size_id = ?, size_name = ?, sku = ?,
-                        stock_qty = ?, mrp = ?, price = ?, wholesale_price = ?, reseller_price = ?,
-                        image = ?, status = ?
-                    WHERE id = ? AND product_id = ?
-                ");
-                $stmt->execute([
-                    $colorId, $colorName, $sizeId, $sizeName, $sku,
-                    $stockQty, $mrp, $price, $wholesalePrice, $resellerPrice,
-                    $image, $status, $id, $productId
-                ]);
+                $pvCols = dt_variants_columns($pdo);
+                $hasVersion = in_array('version', $pvCols, true);
+                if ($hasVersion && $expectedVersion !== null) {
+                    $verStmt = $pdo->prepare("SELECT version FROM product_variants WHERE id = ? AND product_id = ? LIMIT 1");
+                    $verStmt->execute([$id, $productId]);
+                    $curVer = $verStmt->fetchColumn();
+                    if ($curVer === false) {
+                        http_response_code(404);
+                        echo json_encode(['success' => false, 'error' => 'Variant not found']);
+                        exit;
+                    }
+                    if ((int)$curVer !== $expectedVersion) {
+                        http_response_code(409);
+                        echo json_encode(['success' => false, 'error' => 'conflict', 'message' => 'Variant was modified concurrently. Refresh and retry.', 'current_version' => (int)$curVer]);
+                        exit;
+                    }
+                }
+                $baseFields = [
+                    'color_id' => $colorId,
+                    'color_name' => $colorName,
+                    'size_id' => $sizeId,
+                    'size_name' => $sizeName,
+                    'sku' => $sku,
+                    'stock_qty' => $stockQty,
+                    'mrp' => $mrp,
+                    'price' => $price,
+                    'wholesale_price' => $wholesalePrice,
+                    'reseller_price' => $resellerPrice,
+                    'image' => $image,
+                    'status' => $status,
+                ];
+                $setPairs = [];
+                $params = [];
+                foreach ($baseFields as $colName => $colVal) {
+                    if (empty($pvCols) || in_array($colName, $pvCols, true)) {
+                        $setPairs[] = "{$colName} = ?";
+                        $params[] = $colVal;
+                    }
+                }
+                $optPriceCols = [
+                    'retail_price', 'customer_price', 'customer_sale_price',
+                    'retailer_sale_price', 'wholesale_sale_price', 'reseller_sale_price'
+                ];
+                foreach ($optPriceCols as $oc) {
+                    if (array_key_exists($oc, $data) && in_array($oc, $pvCols, true)) {
+                        $setPairs[] = "{$oc} = ?";
+                        $params[] = ($data[$oc] === null || $data[$oc] === '') ? null : (float)$data[$oc];
+                    }
+                }
+                if (in_array('mcq_ratio', $pvCols, true)) {
+                    $setPairs[] = 'mcq_ratio = ?';
+                    $params[] = $mcqRatio;
+                }
+                if ($hasVersion) {
+                    $setPairs[] = 'version = COALESCE(version, 1) + 1';
+                }
+                $whereSql = ($hasVersion && $expectedVersion !== null)
+                    ? 'WHERE id = ? AND product_id = ? AND COALESCE(version, 1) = ?'
+                    : 'WHERE id = ? AND product_id = ?';
+                $params[] = $id;
+                $params[] = $productId;
+                if ($hasVersion && $expectedVersion !== null) {
+                    $params[] = $expectedVersion;
+                }
+                $stmt = $pdo->prepare("UPDATE product_variants SET " . implode(', ', $setPairs) . " {$whereSql}");
+                $stmt->execute($params);
+                if ($hasVersion && $expectedVersion !== null && $stmt->rowCount() < 1) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'error' => 'conflict', 'message' => 'Concurrent update detected.']);
+                    exit;
+                }
             } elseif ($pdo !== null) {
+                $pvCols = dt_variants_columns($pdo);
                 if (empty($sku)) {
                     $sku = 'VAR-' . $productId . '-' . time();
                 }
+                $baseInsMap = [
+                    'product_id' => $productId,
+                    'color_id' => $colorId,
+                    'color_name' => $colorName,
+                    'size_id' => $sizeId,
+                    'size_name' => $sizeName,
+                    'sku' => $sku,
+                    'stock_qty' => $stockQty,
+                    'mrp' => $mrp,
+                    'price' => $price,
+                    'wholesale_price' => $wholesalePrice,
+                    'reseller_price' => $resellerPrice,
+                    'image' => $image,
+                    'status' => $status,
+                ];
+                $insCols = [];
+                $params = [];
+                foreach ($baseInsMap as $colName => $colVal) {
+                    if (empty($pvCols) || in_array($colName, $pvCols, true)) {
+                        $insCols[] = $colName;
+                        $params[] = $colVal;
+                    }
+                }
+                $optPriceCols = [
+                    'retail_price', 'customer_price', 'customer_sale_price',
+                    'retailer_sale_price', 'wholesale_sale_price', 'reseller_sale_price'
+                ];
+                foreach ($optPriceCols as $oc) {
+                    if (array_key_exists($oc, $data) && in_array($oc, $pvCols, true)) {
+                        $insCols[] = $oc;
+                        $params[] = ($data[$oc] === null || $data[$oc] === '') ? null : (float)$data[$oc];
+                    }
+                }
+                if (in_array('mcq_ratio', $pvCols, true)) {
+                    $insCols[] = 'mcq_ratio';
+                    $params[] = $mcqRatio;
+                }
                 $stmt = $pdo->prepare("
-                    INSERT INTO product_variants
-                    (product_id, color_id, color_name, size_id, size_name, sku, stock_qty, mrp, price, wholesale_price, reseller_price, image, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO product_variants (" . implode(', ', $insCols) . ")
+                    VALUES (" . implode(', ', array_fill(0, count($insCols), '?')) . ")
                 ");
-                $stmt->execute([
-                    $productId, $colorId, $colorName, $sizeId, $sizeName, $sku,
-                    $stockQty, $mrp, $price, $wholesalePrice, $resellerPrice, $image, $status
-                ]);
+                $stmt->execute($params);
                 $id = (int)$pdo->lastInsertId();
             }
 
@@ -194,20 +345,21 @@ try {
             $updates = is_array($data['variants'] ?? null) ? $data['variants'] : [];
             $updated = 0;
             if ($pdo !== null && !empty($updates)) {
-                $stmt = $pdo->prepare("
-                    UPDATE product_variants
-                    SET price = ?, mrp = ?, stock_qty = ?
-                    WHERE id = ?
-                ");
+                $pvCols = dt_variants_columns($pdo);
+                $hasMrp = in_array('mrp', $pvCols, true);
+                $stmt = $pdo->prepare(
+                    $hasMrp
+                        ? 'UPDATE product_variants SET price = ?, mrp = ?, stock_qty = ? WHERE id = ?'
+                        : 'UPDATE product_variants SET price = ?, stock_qty = ? WHERE id = ?'
+                );
                 foreach ($updates as $u) {
                     $vId = (int)($u['id'] ?? 0);
                     if ($vId > 0) {
-                        $stmt->execute([
-                            (float)($u['price'] ?? 0),
-                            (float)($u['mrp'] ?? 0),
-                            (int)($u['stock_qty'] ?? 0),
-                            $vId
-                        ]);
+                        $stmt->execute(
+                            $hasMrp
+                                ? [(float)($u['price'] ?? 0), (float)($u['mrp'] ?? 0), (int)($u['stock_qty'] ?? 0), $vId]
+                                : [(float)($u['price'] ?? 0), (int)($u['stock_qty'] ?? 0), $vId]
+                        );
                         $updated++;
                     }
                 }

@@ -16,7 +16,8 @@ use DTBrand\Auth;
 use DTBrand\CustomerManager;
 
 Auth::initSession();
-$coCurrentUser = Auth::getCurrentUser();
+$coAuthContext = Auth::resolveVerifiedUserRole();
+$coCurrentUser = $coAuthContext['user'];
 $coCustomerProfile = null;
 $coSavedAddresses = [];
 
@@ -26,14 +27,7 @@ if ($coCurrentUser && !empty($coCurrentUser['id'])) {
     $coSavedAddresses = Auth::getCustomerAddresses($coCustomerId);
 }
 
-$coRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $coRole = 'admin';
-} elseif ($coCurrentUser) {
-    $coRole = strtolower(trim((string)($coCurrentUser['type'] ?? ($coCurrentUser['role'] ?? 'customer'))));
-}
-if ($coRole === 'wholesaler') { $coRole = 'wholesale'; }
-if ($coRole === '' || $coRole === 'retail') { $coRole = 'customer'; }
+$coRole = $coAuthContext['role'];
 
 $dbProductsForCheckout = empty($GLOBALS['dt_all_products_bootstrapped']) ? ProductCatalog::getForRole($coRole) : null;
 $paymentGateways = PaymentManager::getPublicConfig();
@@ -1516,6 +1510,8 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
     var upiTimerInterval = null;
     var coIsPlacingOrder = false;
     var coActiveOrderNumber = null;
+    var coActiveIdempotencyKey = null;
+    var coSelectedAddressId = null;
     window.coActiveOrderNumber = null;
 
     var BRAND_WHATSAPP_NUMBER = '917046363528';
@@ -1836,6 +1832,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
         var addresses = window.DT_SAVED_ADDRESSES || [];
         var addr = addresses[idx];
         if (!addr) return;
+        coSelectedAddressId = addr.id ? parseInt(addr.id, 10) : null;
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (grid) {
@@ -1900,6 +1897,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
             }
         } else {
             // User wants to enter a new delivery address
+            coSelectedAddressId = null;
             var grid = document.getElementById('coSavedAddressesGrid');
             if (grid) {
                 grid.querySelectorAll('.co-address-card').forEach(function(c) {
@@ -2187,10 +2185,15 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
-        // Reuse active session order number if user switches gateways, otherwise generate fresh
+        // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
             var randomHex = Math.floor(100000 + Math.random() * 900000);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
+        }
+        if (!coActiveIdempotencyKey) {
+            coActiveIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : ('dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
         }
         var orderNum = coActiveOrderNumber;
         window.coActiveOrderNumber = orderNum;
@@ -2270,10 +2273,14 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
         var orderFormData = new URLSearchParams();
         orderFormData.append('action', 'create');
         orderFormData.append('csrf_token', coCsrfTok);
+        orderFormData.append('idempotency_key', coActiveIdempotencyKey);
         orderFormData.append('order_number', orderNum);
         orderFormData.append('customer_name', fullName);
         orderFormData.append('customer_phone', whatsApp);
         orderFormData.append('channel', resolvedChannel);
+        if (coSelectedAddressId) {
+            orderFormData.append('shipping_address_id', String(coSelectedAddressId));
+        }
         if (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id) {
             orderFormData.append('customer_id', window.DT_LOGGED_USER.id);
         }
@@ -2300,11 +2307,15 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
         fetch('/api/orders.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'X-CSRF-Token': coCsrfTok },
+            headers: { 'X-CSRF-Token': coCsrfTok, 'X-Idempotency-Key': coActiveIdempotencyKey },
             body: orderFormData
         })
         .then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(res) {
+                if (r.status === 409) {
+                    coActiveIdempotencyKey = null;
+                    coActiveOrderNumber = null;
+                }
                 if (!r.ok || !res || !res.success) {
                     throw new Error((res && res.message) || 'Could not create order in database. Please verify your items and address.');
                 }

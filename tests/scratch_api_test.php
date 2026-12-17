@@ -4,6 +4,13 @@
  */
 $_SERVER['REQUEST_METHOD'] = $argv[1] ?? 'POST';
 $action = $argv[2] ?? 'stats';
+if ($sqliteEnv = getenv('DT_TEST_SQLITE_DB')) {
+    require_once __DIR__ . '/../src/Database.php';
+    $pdoTest = new PDO('sqlite:' . $sqliteEnv);
+    $pdoTest->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdoTest->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    \DTBrand\Database::setPdo($pdoTest, false);
+}
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }

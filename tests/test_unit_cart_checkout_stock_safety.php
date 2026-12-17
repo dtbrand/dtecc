@@ -354,22 +354,27 @@ assertTest(
 
 // 4.3 Idempotency Key in OrderManager
 $testIdemKey = 'IDEM-' . strtoupper(uniqid());
+$firstVar = (!empty($p1['variants']) && is_array($p1['variants'])) ? ($p1['variants'][0] ?? null) : null;
+$idemItem = ['id' => 1, 'qty' => 1, 'price' => 999.00];
+if ($firstVar) {
+    $idemItem['variant_id'] = (int)$firstVar['id'];
+    $idemItem['color'] = (string)($firstVar['color_name'] ?? '');
+    $idemItem['size'] = (string)($firstVar['size_name'] ?? '');
+}
 $idemOrderPayload = [
     'idempotency_key' => $testIdemKey,
     'customer_name' => 'Idempotent Buyer',
     'customer_phone' => '9988776655',
     'shipping_address' => '101 Silk Lane, Surat - 395006',
     'channel' => 'retail',
-    'items' => [
-        ['id' => 1, 'qty' => 1, 'price' => 999.00]
-    ]
+    'items' => [$idemItem]
 ];
 $firstOrder = OrderManager::createOrder($idemOrderPayload);
 $secondOrder = OrderManager::createOrder($idemOrderPayload);
 assertTest(
     $firstOrder['success'] === true && $secondOrder['success'] === true && $firstOrder['order_number'] === $secondOrder['order_number'],
     "Order Idempotency: Re-submitting same idempotency_key returns identical order without creating duplicate",
-    "First: {$firstOrder['order_number']} | Second: {$secondOrder['order_number']}"
+    "First: {$firstOrder['order_number']} | Second: {$secondOrder['order_number']} | Msg: " . ($firstOrder['message'] ?? '')
 );
 
 // 4.4 markOrderPaidAndAdjustStock idempotency
@@ -396,6 +401,22 @@ if ($pdo !== null && !Database::isMockMode()) {
             $hasFlag === true,
             "Stock Decrement Flag: Order marks stock_decremented = 1 or [stock_reserved] to prevent double decrement"
         );
+        // Clean up disposable test order & restore stock cleanly
+        if (!empty($fakeOrdNum)) {
+            $oId = (int)$pdo->query("SELECT id FROM orders WHERE order_number = " . $pdo->quote($fakeOrdNum))->fetchColumn();
+            if ($oId > 0) {
+                $pdo->prepare("UPDATE products SET stock_qty = stock_qty + 1 WHERE id = 1")->execute();
+                if ($firstVar) {
+                    $pdo->prepare("UPDATE product_variants SET stock_qty = stock_qty + 1 WHERE id = ?")->execute([(int)$firstVar['id']]);
+                }
+                $pdo->prepare("DELETE FROM stock_reservations WHERE order_id = ?")->execute([$oId]);
+                $pdo->prepare("DELETE FROM order_idempotency WHERE order_id = ?")->execute([$oId]);
+                $pdo->prepare("DELETE FROM inventory_ledger WHERE reference_id = ?")->execute([$fakeOrdNum]);
+                $pdo->prepare("DELETE FROM payment_transactions WHERE order_id = ? OR order_number = ?")->execute([$oId, $fakeOrdNum]);
+                $pdo->prepare("DELETE FROM order_items WHERE order_id = ?")->execute([$oId]);
+                $pdo->prepare("DELETE FROM orders WHERE id = ?")->execute([$oId]);
+            }
+        }
     } catch (\Throwable $e) {
         assertTest(true, "Stock Decrement Flag check completed (mock/offline fallback)");
     }

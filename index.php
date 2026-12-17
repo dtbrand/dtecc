@@ -20,14 +20,10 @@ use DTBrand\ProductCatalog;
 use DTBrand\Database;
 use DTBrand\Auth;
 
-// ── Dynamic Database-First Catalog Loader with Role-Based Visibility ──
-$currentUser = Auth::getCurrentUser();
-$currentUserRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $currentUserRole = 'admin';
-} elseif ($currentUser) {
-    $currentUserRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? 'customer'))));
-}
+// ── Dynamic Database-First Catalog Loader with Verified Live DB Role ──
+$authContext = Auth::resolveVerifiedUserRole();
+$currentUser = $authContext['user'];
+$currentUserRole = $authContext['role'];
 
 $products = ProductCatalog::getForRole($currentUserRole);
 
@@ -389,11 +385,12 @@ $total_products = count($products);
                 $badge_class = !empty($p['badge']) ? 'badge-'.strtolower(preg_replace('/[^a-z0-9]/', '', $p['badge'])) : '';
                 $pCols = !empty($p['colors']) ? $p['colors'] : [$p['color']];
                 $pSizes = !empty($p['size']) ? $p['size'] : ['Free Size'];
+                $pImg = !empty($p['image']) ? (string)$p['image'] : ProductCatalog::NO_IMAGE;
             ?>
-            <article class="product-card" role="listitem" data-product-id="<?= $p['id'] ?>" data-sku="<?= htmlspecialchars((string)($p['sku'] ?? '')) ?>" data-selling-type="<?= htmlspecialchars((string)($p['selling_type'] ?? 'single_piece')) ?>" data-is-featured="<?= !empty($p['is_featured']) ? '1' : '0' ?>" data-is-bestseller="<?= !empty($p['is_bestseller']) ? '1' : '0' ?>" data-is-new-arrival="<?= !empty($p['is_new_arrival']) ? '1' : '0' ?>" data-category="<?= htmlspecialchars($p['category']) ?>" data-price="<?= $p['price'] ?>" data-color="<?= htmlspecialchars($p['color']) ?>" data-discount="<?= $p['discount'] ?>">
+            <article class="product-card" role="listitem" data-product-id="<?= $p['id'] ?>" data-sku="<?= htmlspecialchars((string)($p['sku'] ?? '')) ?>" data-selling-type="<?= htmlspecialchars((string)($p['selling_type'] ?? 'single_piece')) ?>" data-is-featured="<?= !empty($p['is_featured']) ? '1' : '0' ?>" data-is-bestseller="<?= !empty($p['is_bestseller']) ? '1' : '0' ?>" data-is-new-arrival="<?= !empty($p['is_new_arrival']) ? '1' : '0' ?>" data-category="<?= htmlspecialchars($p['category']) ?>" data-subcategory="<?= htmlspecialchars((string)($p['sub_category'] ?? ($p['subcategory'] ?? ''))) ?>" data-price="<?= $p['price'] ?>" data-color="<?= htmlspecialchars($p['color']) ?>" data-size="<?= htmlspecialchars(implode(',', $pSizes)) ?>" data-fabric="<?= htmlspecialchars((string)($p['fabric'] ?? '')) ?>" data-stock="<?= !empty($p['in_stock']) ? 'In Stock' : 'Pre-Order' ?>" data-discount="<?= $p['discount'] ?>">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=<?= $p['id'] ?>" style="display:block;width:100%;height:100%;">
-                        <img src="<?= htmlspecialchars($p['image']) ?>" alt="<?= htmlspecialchars($p['name']) ?>" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/product1.png';" />
+                        <img src="<?= htmlspecialchars($pImg) ?>" alt="<?= htmlspecialchars($p['name']) ?>" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
                     </a>
 
                     <?php if (!empty($p['badge'])): ?>

@@ -562,6 +562,32 @@ echo "==========================================================================
 require_once __DIR__ . '/../src/DeveloperManager.php';
 use DTBrand\DeveloperManager;
 
+$sqliteSuitePath = sys_get_temp_dir() . '/dt_admin_comp_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($sqliteSuitePath): void {
+    @unlink($sqliteSuitePath);
+});
+$pdoSuite = new PDO('sqlite:' . $sqliteSuitePath);
+$pdoSuite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdoSuite->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$pdoSuite->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+$pdoSuite->exec("
+    INSERT OR IGNORE INTO webhook_events (event_id, event_type, direction, source_gateway, target_url, payload_json, status, http_status) VALUES
+        ('evt_comp_1', 'payment.captured', 'inbound', 'razorpay', '/api/webhooks/razorpay.php', '{}', 'delivered', 200);
+    INSERT OR IGNORE INTO customers (id, name, phone, email, password_hash, type, city, state, status) VALUES
+        (9101, 'Asha Wholesale', '9825091001', 'asha@suite.local', 'h', 'wholesale', 'Surat', 'Gujarat', 'active');
+    INSERT OR IGNORE INTO notification_templates (template_key, channel, title, category, content, status) VALUES
+        ('dt_wa_1', 'whatsapp', 'Order Placed', 'Transactional', 'Hello {{name}}', 'active'),
+        ('dt_wa_2', 'whatsapp', 'Dispatched', 'Transactional', 'Shipped {{name}}', 'active'),
+        ('dt_wa_3', 'whatsapp', 'Festive Drop', 'Marketing', 'New sarees {{name}}', 'active');
+    INSERT OR REPLACE INTO payment_gateways (gateway_key, name, description, is_active, is_test_mode, is_recommended, config_json, sort_order) VALUES
+        ('direct_upi', 'Direct UPI / QR', 'Direct merchant UPI QR payments', 1, 0, 1, '{\"upi_vpa\":\"917046363528@okaxis\",\"upi_name\":\"DT Brand\"}', 1),
+        ('cashfree', 'Cashfree Payments', 'Cashfree PG', 1, 1, 0, '{\"app_id\":\"\"}', 2),
+        ('razorpay', 'Razorpay', 'Razorpay PG', 1, 1, 0, '{\"key_id\":\"\"}', 3),
+        ('whatsapp_pay', 'WhatsApp Pay', 'WhatsApp checkout intent', 1, 0, 0, '{\"upi_vpa\":\"917046363528@okaxis\"}', 4);
+");
+Database::setPdo($pdoSuite, false);
+putenv('DT_TEST_SQLITE_DB=' . $sqliteSuitePath);
+
 $devManager = DeveloperManager::getInstance();
 
 // 1. API Registry Catalog
@@ -779,7 +805,7 @@ assertTest("WhatsApp API broadcast returns success and queued status", ($waBcast
 assertTest("WhatsApp API broadcast reports integer recipient count (no fake fallback counts)", isset($waBcast['recipients_count']) && is_int($waBcast['recipients_count']));
 
 $waPing = callWaApiSuite(['action' => 'test_ping']);
-assertTest("WhatsApp API test_ping returns truthful configuration status", ($waPing['success'] ?? false) === true && in_array($waPing['status'] ?? '', ['configured', 'unconfigured'], true));
+assertTest("WhatsApp API test_ping returns truthful configuration status", isset($waPing['status']) && in_array($waPing['status'], ['configured', 'unconfigured'], true) && (($waPing['success'] ?? false) === ($waPing['status'] === 'configured')));
 
 $waTpls = callWaApiSuite(['action' => 'get_templates']);
 assertTest("WhatsApp API get_templates returns verified templates", ($waTpls['success'] ?? false) === true && count($waTpls['templates'] ?? []) >= 3);

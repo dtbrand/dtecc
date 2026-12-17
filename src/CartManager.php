@@ -51,6 +51,8 @@ class CartManager
         $subtotalMoney = Money::zero();
         $totalPhysicalPieces = 0;
         $allValid = true;
+        $variantDemand = [];
+        $productDemand = [];
 
         foreach ($rawItems as $index => $item) {
             $pid = (int)($item['id'] ?? ($item['product_id'] ?? 0));
@@ -103,56 +105,58 @@ class CartManager
                     continue;
                 }
 
-                // Authoritative Unit Price for Full Set & Strict Full-Assortment Matrix Verification (A2)
-                $unitPrice = ProductCatalog::resolvePrice($p, $role);
-                $allVariants = (array)($p['variants'] ?? []);
-                $activeVariants = (array)($p['full_set_variants'] ?? []);
-                if (!empty($allVariants)) {
-                    $incompleteReason = null;
-                    $activeAssortmentCount = 0;
-                    foreach ($allVariants as $av) {
-                        $avStatus = strtolower(trim((string)($av['status'] ?? 'active')));
-                        $avStock = isset($av['stock_qty']) ? (int)$av['stock_qty'] : $productStock;
-                        $avLabel = trim((string)($av['color'] ?? ($av['color_name'] ?? '')) . ' / ' . (string)($av['size'] ?? ($av['size_name'] ?? '')), ' /');
-                        if ($avStatus !== 'active') {
-                            $incompleteReason = "variant" . ($avLabel !== '' ? " ({$avLabel})" : '') . " is inactive";
-                            break;
-                        }
-                        if ($avStock < $requestedQty) {
-                            $incompleteReason = "variant" . ($avLabel !== '' ? " ({$avLabel})" : '') . " has only {$avStock} pcs (needs {$requestedQty})";
-                            break;
-                        }
-                        $activeAssortmentCount++;
-                    }
-                    $expectedMatrix = (count((array)($p['colors'] ?? [])) > 0 && count((array)($p['sizes'] ?? [])) > 0)
-                        ? count((array)$p['colors']) * count((array)$p['sizes'])
-                        : count($allVariants);
-                    if ($incompleteReason === null && $activeAssortmentCount < $expectedMatrix) {
-                        $incompleteReason = "assortment covers {$activeAssortmentCount} of {$expectedMatrix} required colour/size combinations";
-                    }
-                    if ($incompleteReason !== null) {
-                        $errors[] = "Full Set '{$p['name']}' is incomplete and cannot be ordered ({$incompleteReason}).";
-                        $allValid = false;
-                        continue;
-                    }
-                    $fullSetPieces = max(1, $activeAssortmentCount);
-                } else {
-                    $fullSetPieces = max(1, count($activeVariants), (int)($p['moq'] ?? 1));
-                }
-
-                $physicalQty = $fullSetPieces * $requestedQty;
-
-                // Check physical stock for full set
-                if ($physicalQty > $productStock) {
-                    $errors[] = "Requested {$requestedQty} Full Set(s) ({$physicalQty} pieces) for '{$p['name']}', but only {$productStock} pieces are available in stock.";
+                // Authoritative Assortment Quote & Strict Sparse-Matrix Verification (A2 / V14)
+                $quote = ProductCatalog::calculateAssortmentQuote($p, $role, $requestedQty, true);
+                if (empty($quote['valid'])) {
+                    $errors[] = "Full Set '{$p['name']}' is incomplete and cannot be ordered (" . ($quote['reason'] ?? 'assortment unavailable') . ").";
                     $allValid = false;
                     continue;
                 }
+                $fullSetPieces = max(1, (int)$quote['pieces_per_set']);
+                $physicalQty = $fullSetPieces * $requestedQty;
+                $unitPrice = (float)$quote['unit_avg'];
 
-                $setPriceMoney = Money::fromFloat($unitPrice)->multiply($fullSetPieces);
-                $lineTotalMoney = $setPriceMoney->multiply($requestedQty);
+                // Check physical stock & cross-line demand aggregation
+                $nextProdDemand = ($productDemand[$pid] ?? 0) + $physicalQty;
+                if ($nextProdDemand > $productStock) {
+                    $errors[] = "Requested {$nextProdDemand} pieces ({$requestedQty} Full Set(s)) for '{$p['name']}', but only {$productStock} pieces are available in stock.";
+                    $allValid = false;
+                    continue;
+                }
+                $varExceeded = null;
+                foreach ((array)($quote['components'] ?? []) as $comp) {
+                    $cvId = (int)($comp['variant_id'] ?? 0);
+                    if ($cvId <= 0) {
+                        continue;
+                    }
+                    $needVar = (int)($comp['qty_pieces'] ?? 0);
+                    $nextVarDemand = ($variantDemand[$cvId] ?? 0) + $needVar;
+                    if ($nextVarDemand > (int)($comp['stock_qty'] ?? 0)) {
+                        $varExceeded = trim(($comp['color'] ?? '') . ' / ' . ($comp['size'] ?? ''), ' /') . " (needs {$nextVarDemand}, available " . (int)($comp['stock_qty'] ?? 0) . ")";
+                        break;
+                    }
+                }
+                if ($varExceeded !== null) {
+                    $errors[] = "Combined cart demand exceeds available stock for Full Set '{$p['name']}' variant {$varExceeded}.";
+                    $allValid = false;
+                    continue;
+                }
+                $productDemand[$pid] = $nextProdDemand;
+                foreach ((array)($quote['components'] ?? []) as $comp) {
+                    $cvId = (int)($comp['variant_id'] ?? 0);
+                    if ($cvId > 0) {
+                        $variantDemand[$cvId] = ($variantDemand[$cvId] ?? 0) + (int)($comp['qty_pieces'] ?? 0);
+                    }
+                }
+
+                $setPriceMoney = Money::fromFloat((float)$quote['set_price']);
+                $lineTotalMoney = Money::fromFloat((float)$quote['total_price']);
                 $subtotalMoney = $subtotalMoney->add($lineTotalMoney);
                 $totalPhysicalPieces += $physicalQty;
+
+                if (isset($item['quoted_unit_price']) && abs($unitPrice - (float)$item['quoted_unit_price']) > 0.01) {
+                    $warnings[] = "Price for '{$p['name']}' has changed and needs review before checkout.";
+                }
 
                 $validatedItems[] = [
                     'id'                  => $p['id'],
@@ -180,8 +184,10 @@ class CartManager
                     'error'               => null
                 ];
             } else {
-                // 5. Single Piece Role Pricing
+                // 5. Single Piece Role Pricing (variant-aware)
                 $unitPrice = ProductCatalog::resolvePrice($p, $role);
+                $lineTotalMoney = null;
+                $assortmentQuote = null;
 
                 // 6. Wholesaler MCQ Validation for Single Piece (including component assortment check A2)
                 if ($role === 'wholesale') {
@@ -190,44 +196,31 @@ class CartManager
                     $colorsCount = (int)($mcqResult['color_count'] ?? 0);
                     $sizesCount = (int)($mcqResult['size_count'] ?? 0);
 
+                    if ($requiredMcq <= 0 && !empty($p['variants'])) {
+                        $errors[] = "Wholesale MCQ assortment for '{$p['name']}' has no active variants available.";
+                        $allValid = false;
+                        continue;
+                    }
+
                     if ($requiredMcq > 0) {
                         if ($requestedQty < $requiredMcq || ($requestedQty % $requiredMcq !== 0)) {
-                            $errors[] = "Wholesale MCQ for '{$p['name']}' requires ordering in full lot multiples of {$requiredMcq} pieces ({$colorsCount} Colours × {$sizesCount} Sizes), but {$requestedQty} requested.";
+                            $errors[] = "Wholesale MCQ for '{$p['name']}' requires ordering in full lot multiples of {$requiredMcq} pieces ({$colorsCount} Colours, {$sizesCount} Sizes), but {$requestedQty} requested.";
                             $allValid = false;
                             continue;
                         }
-                        $allVariantsMcq = (array)($p['variants'] ?? []);
-                        if (!empty($allVariantsMcq)) {
-                            $setsRequested = intdiv($requestedQty, $requiredMcq);
-                            $mcqAssortmentErr = null;
-                            $activeMcqCount = 0;
-                            foreach ($allVariantsMcq as $mv) {
-                                $mvStatus = strtolower(trim((string)($mv['status'] ?? 'active')));
-                                $mvStock = isset($mv['stock_qty']) ? (int)$mv['stock_qty'] : $productStock;
-                                $mvLabel = trim((string)($mv['color'] ?? ($mv['color_name'] ?? '')) . ' / ' . (string)($mv['size'] ?? ($mv['size_name'] ?? '')), ' /');
-                                if ($mvStatus !== 'active') {
-                                    $mcqAssortmentErr = "variant" . ($mvLabel !== '' ? " ({$mvLabel})" : '') . " is inactive";
-                                    break;
-                                }
-                                if ($mvStock < $setsRequested) {
-                                    $mcqAssortmentErr = "variant" . ($mvLabel !== '' ? " ({$mvLabel})" : '') . " has only {$mvStock} pcs (needs {$setsRequested})";
-                                    break;
-                                }
-                                $activeMcqCount++;
-                            }
-                            if ($mcqAssortmentErr === null && $activeMcqCount < $requiredMcq) {
-                                $mcqAssortmentErr = "only {$activeMcqCount} of {$requiredMcq} MCQ assortment combinations are active";
-                            }
-                            if ($mcqAssortmentErr !== null) {
-                                $errors[] = "Wholesale MCQ assortment for '{$p['name']}' is incomplete ({$mcqAssortmentErr}).";
-                                $allValid = false;
-                                continue;
-                            }
+                        $setsRequested = intdiv($requestedQty, $requiredMcq);
+                        $assortmentQuote = ProductCatalog::calculateAssortmentQuote($p, 'wholesale', $setsRequested, true);
+                        if (empty($assortmentQuote['valid'])) {
+                            $errors[] = "Wholesale MCQ assortment for '{$p['name']}' is incomplete (" . ($assortmentQuote['reason'] ?? 'unavailable') . ").";
+                            $allValid = false;
+                            continue;
                         }
+                        $unitPrice = (float)$assortmentQuote['unit_avg'];
+                        $lineTotalMoney = Money::fromFloat((float)$assortmentQuote['total_price']);
                     }
                 }
 
-                // 7. Strict Variant Validation & Stock Check (no unverified variant fallback to aggregate stock)
+                // 7. Strict Sparse Variant Validation & Stock Check (with cross-line aggregation)
                 $chosenColor = trim((string)($item['color'] ?? ''));
                 $chosenSize  = trim((string)($item['size'] ?? ''));
                 $reqVarId    = !empty($item['variant_id']) ? (int)$item['variant_id'] : 0;
@@ -241,41 +234,51 @@ class CartManager
                 $matchedVariant = null;
                 $variants = $p['variants'] ?? [];
 
-                if ($isWholesaleAssortmentLot && !empty($variants)) {
-                    // Step 6 already verified that every active assortment variant has stock >= intdiv($requestedQty, $requiredMcq).
+                if ($isWholesaleAssortmentLot && !empty($variants) && $assortmentQuote !== null) {
                     if (count($variants) === 1) {
                         $matchedVariant = $variants[0];
                     }
-                    if ($requestedQty > $productStock) {
-                        $errors[] = "Requested {$requestedQty} of '{$p['name']}', but only {$productStock} available in stock.";
+                    $nextProdDemand = ($productDemand[$pid] ?? 0) + $requestedQty;
+                    if ($nextProdDemand > $productStock) {
+                        $errors[] = "Requested {$nextProdDemand} of '{$p['name']}', but only {$productStock} available in stock.";
                         $allValid = false;
                         continue;
+                    }
+                    $varExceeded = null;
+                    foreach ((array)($assortmentQuote['components'] ?? []) as $comp) {
+                        $cvId = (int)($comp['variant_id'] ?? 0);
+                        if ($cvId <= 0) {
+                            continue;
+                        }
+                        $needVar = (int)($comp['qty_pieces'] ?? 0);
+                        $nextVarDemand = ($variantDemand[$cvId] ?? 0) + $needVar;
+                        if ($nextVarDemand > (int)($comp['stock_qty'] ?? 0)) {
+                            $varExceeded = trim(($comp['color'] ?? '') . ' / ' . ($comp['size'] ?? ''), ' /') . " (needs {$nextVarDemand}, available " . (int)($comp['stock_qty'] ?? 0) . ")";
+                            break;
+                        }
+                    }
+                    if ($varExceeded !== null) {
+                        $errors[] = "Combined cart demand exceeds available stock for Wholesale MCQ '{$p['name']}' variant {$varExceeded}.";
+                        $allValid = false;
+                        continue;
+                    }
+                    $productDemand[$pid] = $nextProdDemand;
+                    foreach ((array)($assortmentQuote['components'] ?? []) as $comp) {
+                        $cvId = (int)($comp['variant_id'] ?? 0);
+                        if ($cvId > 0) {
+                            $variantDemand[$cvId] = ($variantDemand[$cvId] ?? 0) + (int)($comp['qty_pieces'] ?? 0);
+                        }
                     }
                     $mcqMeta = ProductCatalog::calculateWholesalerMcq($p);
                     $chosenColor = 'All Colors (' . max(1, (int)($mcqMeta['color_count'] ?? count((array)($p['colors'] ?? [])))) . ')';
                     $chosenSize = 'All Sizes (' . max(1, (int)($mcqMeta['size_count'] ?? count((array)($p['sizes'] ?? [])))) . ')';
                 } elseif (!empty($variants)) {
-                    if ($reqVarId > 0) {
-                        foreach ($variants as $v) {
-                            if ((int)($v['id'] ?? 0) === $reqVarId) {
-                                $matchedVariant = $v;
-                                break;
-                            }
-                        }
-                    } elseif ($chosenColor !== '' || $chosenSize !== '') {
-                        $cTarget = $chosenColor !== '' ? $chosenColor : trim((string)($p['colors'][0] ?? $p['color'] ?? ''));
-                        $sTarget = $chosenSize !== '' ? $chosenSize : trim((string)($p['sizes'][0] ?? ($p['size'][0] ?? 'Free Size')));
-                        foreach ($variants as $v) {
-                            $vCol = trim((string)($v['color'] ?? ($v['color_name'] ?? '')));
-                            $vSz  = trim((string)($v['size'] ?? ($v['size_name'] ?? '')));
-                            if (($cTarget === '' || strcasecmp($vCol, $cTarget) === 0) && ($sTarget === '' || strcasecmp($vSz, $sTarget) === 0)) {
-                                $matchedVariant = $v;
-                                break;
-                            }
-                        }
-                    } elseif (count($variants) === 1) {
-                        $matchedVariant = $variants[0];
-                    }
+                    $matchedVariant = ProductCatalog::findMatchingVariant(
+                        $variants,
+                        $reqVarId > 0 ? $reqVarId : null,
+                        $chosenColor,
+                        $chosenSize
+                    );
 
                     if (!$matchedVariant) {
                         $reqDesc = trim(($chosenColor ?: 'Unspecified Color') . ' / ' . ($chosenSize ?: 'Unspecified Size'));
@@ -290,16 +293,29 @@ class CartManager
                         continue;
                     }
                     $vStock = isset($matchedVariant['stock_qty']) ? (int)$matchedVariant['stock_qty'] : $productStock;
+                    $mVarId = (int)($matchedVariant['id'] ?? 0);
+                    $nextVarDemand = $mVarId > 0 ? (($variantDemand[$mVarId] ?? 0) + $requestedQty) : $requestedQty;
+                    $nextProdDemand = ($productDemand[$pid] ?? 0) + $requestedQty;
                     if ($vStock <= 0) {
                         $errors[] = "Selected variant ({$chosenColor} / {$chosenSize}) for '{$p['name']}' is out of stock.";
                         $allValid = false;
                         continue;
                     }
-                    if ($requestedQty > $vStock) {
-                        $errors[] = "Requested {$requestedQty} of '{$p['name']}' ({$chosenColor} / {$chosenSize}), but only {$vStock} available.";
+                    if ($nextVarDemand > $vStock) {
+                        $errors[] = "Requested {$nextVarDemand} of '{$p['name']}' ({$chosenColor} / {$chosenSize}), but only {$vStock} available.";
                         $allValid = false;
                         continue;
                     }
+                    if ($nextProdDemand > $productStock) {
+                        $errors[] = "Requested {$nextProdDemand} pieces of '{$p['name']}', but only {$productStock} available in total stock.";
+                        $allValid = false;
+                        continue;
+                    }
+                    if ($mVarId > 0) {
+                        $variantDemand[$mVarId] = $nextVarDemand;
+                    }
+                    $productDemand[$pid] = $nextProdDemand;
+                    $unitPrice = ProductCatalog::resolveVariantPrice($matchedVariant, $p, $role);
                 } else {
                     if ($chosenColor === '') {
                         $chosenColor = (string)($p['colors'][0] ?? $p['color'] ?? '');
@@ -307,11 +323,13 @@ class CartManager
                     if ($chosenSize === '') {
                         $chosenSize = (string)($p['size'][0] ?? 'Free Size');
                     }
-                    if ($requestedQty > $productStock) {
-                        $errors[] = "Requested {$requestedQty} of '{$p['name']}', but only {$productStock} available in stock.";
+                    $nextProdDemand = ($productDemand[$pid] ?? 0) + $requestedQty;
+                    if ($nextProdDemand > $productStock) {
+                        $errors[] = "Requested {$nextProdDemand} of '{$p['name']}', but only {$productStock} available in stock.";
                         $allValid = false;
                         continue;
                     }
+                    $productDemand[$pid] = $nextProdDemand;
                 }
 
                 $varId = $matchedVariant ? (int)($matchedVariant['id'] ?? 0) : ($reqVarId > 0 ? $reqVarId : null);
@@ -319,7 +337,12 @@ class CartManager
                 $itemColor = $matchedVariant ? ($matchedVariant['color'] ?? $chosenColor) : $chosenColor;
                 $itemSize = $matchedVariant ? ($matchedVariant['size'] ?? $chosenSize) : $chosenSize;
 
-                $lineTotalMoney = Money::fromFloat($unitPrice)->multiply($requestedQty);
+                if ($lineTotalMoney === null) {
+                    $lineTotalMoney = Money::fromFloat($unitPrice)->multiply($requestedQty);
+                }
+                if (isset($item['quoted_unit_price']) && abs($unitPrice - (float)$item['quoted_unit_price']) > 0.01) {
+                    $warnings[] = "Price for '{$p['name']}' has changed and needs review before checkout.";
+                }
                 $subtotalMoney = $subtotalMoney->add($lineTotalMoney);
                 $totalPhysicalPieces += $requestedQty;
 

@@ -212,7 +212,28 @@
             ' value="' +
             esc(v.stock_qty == null ? 0 : v.stock_qty) +
             '"' +
+            ' style="height:26px; font-size:11px; width:72px;"></td>' +
+            '<td style="padding:6px 8px; border-bottom:1px solid #e5e5e5;">' +
+            '<input type="number" min="1" step="1" data-vfield="mcq_ratio" class="adm-form-input"' +
+            ' value="' +
+            esc(Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1)) +
+            '"' +
+            ' style="height:26px; font-size:11px; width:58px;"></td>' +
+            '<td style="padding:6px 8px; border-bottom:1px solid #e5e5e5;">' +
+            '<input type="number" min="0" step="1" data-vfield="price" class="adm-form-input"' +
+            ' placeholder="inherit" value="' +
+            esc(v.price != null && v.price !== '' && Number(v.price) > 0 ? v.price : '') +
+            '"' +
             ' style="height:26px; font-size:11px; width:78px;"></td>' +
+            '<td style="padding:6px 8px; border-bottom:1px solid #e5e5e5;">' +
+            '<select data-vfield="status" class="adm-form-input" style="height:26px; font-size:11px; width:82px; padding:0 4px;">' +
+            '<option value="active"' +
+            (String(v.status || 'active').toLowerCase() !== 'inactive' ? ' selected' : '') +
+            '>Active</option>' +
+            '<option value="inactive"' +
+            (String(v.status || 'active').toLowerCase() === 'inactive' ? ' selected' : '') +
+            '>Inactive</option>' +
+            '</select></td>' +
             '<td style="padding:6px 8px; border-bottom:1px solid #e5e5e5;">' +
             '<button type="button" data-vdrop class="dt-btn-action-sm danger"' +
             ' style="padding:2px 7px; font-size:10.5px;">Remove</button></td>';
@@ -244,6 +265,9 @@
                 image: r.getAttribute('data-vimage') || '',
                 sku: fieldVal(r, 'sku'),
                 stock_qty: fieldVal(r, 'stock'),
+                mcq_ratio: fieldVal(r, 'mcq_ratio'),
+                price: fieldVal(r, 'price'),
+                status: fieldVal(r, 'status') || 'active',
             };
         }
         return out;
@@ -297,6 +321,9 @@
                     image: prev.image || '',
                     sku: prev.sku || '',
                     stock_qty: prev.stock_qty || 0,
+                    mcq_ratio: prev.mcq_ratio || 1,
+                    price: prev.price || '',
+                    status: prev.status || 'active',
                 })
             );
         });
@@ -394,14 +421,17 @@
             if (colour === '' && size === '') {
                 continue;
             }
+            var rateRaw = fieldVal(r, 'price');
+            var rateVal = rateRaw !== '' && Number(rateRaw) > 0 ? Number(rateRaw) : null;
             out.push({
                 color: colour,
                 hex: r.getAttribute('data-vhex') || '',
                 size: size,
                 sku: fieldVal(r, 'sku'),
-                // Price auto-inherits the product's rule-based pricing studio
-                price: null,
+                price: rateVal,
                 stock_qty: Math.max(0, parseInt(fieldVal(r, 'stock'), 10) || 0),
+                mcq_ratio: Math.max(1, parseInt(fieldVal(r, 'mcq_ratio'), 10) || 1),
+                status: (fieldVal(r, 'status') || 'active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
                 image: r.getAttribute('data-vimage') || '',
             });
         }
@@ -452,6 +482,8 @@
                     sku: v.sku || '',
                     price: v.price === null || v.price === undefined || v.price === '' ? '' : v.price,
                     stock_qty: v.stock_qty == null ? 0 : v.stock_qty,
+                    mcq_ratio: Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1),
+                    status: String(v.status || 'active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
                 })
             );
         });

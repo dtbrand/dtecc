@@ -67,6 +67,7 @@ class CheckoutManager
         $rawRole = strtolower(trim((string)($payload['channel'] ?? ($payload['user_type'] ?? ''))));
 
         $resolvedRole = 'guest';
+        $db = null;
         if ($isAdmin) {
             $resolvedRole = in_array($rawRole, ['wholesale', 'retailer', 'reseller', 'customer'], true) ? $rawRole : 'wholesale';
         } elseif (!empty($currentUser['id'])) {
@@ -77,14 +78,53 @@ class CheckoutManager
                     $uStmt = $db->prepare("SELECT type, status FROM customers WHERE id = ? LIMIT 1");
                     $uStmt->execute([(int)$currentUser['id']]);
                     $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
-                    if ($uRow && ($uRow['status'] ?? '') === 'active') {
-                        $dbRole = strtolower(trim((string)$uRow['type']));
+                    if (!$uRow || strtolower(trim((string)($uRow['status'] ?? ''))) !== 'active') {
+                        return [
+                            'success'     => false,
+                            'step'        => 2,
+                            'http_status' => 403,
+                            'error'       => 'Your account is inactive or pending approval and cannot complete checkout.'
+                        ];
                     }
+                    $dbRole = strtolower(trim((string)$uRow['type']));
                 } catch (\Throwable $e) {}
             }
             if ($dbRole === 'wholesaler') { $dbRole = 'wholesale'; }
             if ($dbRole === 'retail' || $dbRole === '') { $dbRole = 'customer'; }
             $resolvedRole = in_array($dbRole, ['wholesale', 'retailer', 'reseller'], true) ? $dbRole : 'customer';
+        }
+
+        // Enforce shipping_address_id ownership when an explicit saved address ID is referenced
+        $shipAddrId = (int)($payload['shipping_address_id'] ?? ($payload['address_id'] ?? 0));
+        if ($shipAddrId > 0) {
+            $uid = !empty($currentUser['id']) ? (int)$currentUser['id'] : 0;
+            if ($uid <= 0) {
+                return [
+                    'success'     => false,
+                    'step'        => 3,
+                    'http_status' => 403,
+                    'error'       => 'Authentication required to use a saved address.'
+                ];
+            }
+            if ($db && !Database::isMockMode()) {
+                $aStmt = $db->prepare("SELECT * FROM addresses WHERE id = ? AND customer_id = ? LIMIT 1");
+                $aStmt->execute([$shipAddrId, $uid]);
+                $ownedAddr = $aStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$ownedAddr) {
+                    return [
+                        'success'     => false,
+                        'step'        => 3,
+                        'http_status' => 403,
+                        'error'       => 'Saved shipping address not found or unauthorized.'
+                    ];
+                }
+                if (empty($payload['customer_name'])) { $payload['customer_name'] = $ownedAddr['recipient_name'] ?? ''; }
+                if (empty($payload['customer_phone'])) { $payload['customer_phone'] = $ownedAddr['phone'] ?? ''; }
+                if (empty($payload['shipping_address'])) { $payload['shipping_address'] = trim(($ownedAddr['address_line1'] ?? '') . ' ' . ($ownedAddr['address_line2'] ?? '')); }
+                if (empty($payload['shipping_city'])) { $payload['shipping_city'] = $ownedAddr['city'] ?? ''; }
+                if (empty($payload['shipping_state'])) { $payload['shipping_state'] = $ownedAddr['state'] ?? ''; }
+                if (empty($payload['shipping_pincode'])) { $payload['shipping_pincode'] = $ownedAddr['pincode'] ?? ''; }
+            }
         }
 
         $isTradeUser = in_array($resolvedRole, ['wholesale', 'retailer'], true);
@@ -101,18 +141,72 @@ class CheckoutManager
         }
         $validAddress = $addressValidation['data'];
 
-        // ── STEP 4 to 8: CART VALIDATION, PRODUCT/VARIANT CHECKS & PRICE RECALCULATION ──
+        // ── STEP 3b: EARLY IDEMPOTENCY REPLAY / CONFLICT GUARD (BEFORE STOCK LOCKS) ──
+        $cleanIdempotencyKey = !empty($idempotencyKey) ? trim((string)$idempotencyKey) : trim((string)($payload['idempotency_key'] ?? ''));
+        if (empty($cleanIdempotencyKey)) {
+            $hdrKey = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ($_SERVER['HTTP_X_IDEMPOTENCY_KEY'] ?? '');
+            $cleanIdempotencyKey = trim((string)$hdrKey);
+        }
+        $paymentMethod = trim((string)($payload['payment_method'] ?? 'direct_upi'));
+        $paymentStatus = in_array($paymentMethod, ['cod']) ? 'pending' : 'pending';
         $couponCode = trim((string)($payload['coupon'] ?? ($payload['coupon_code'] ?? '')));
+        $uidForIdem = !empty($currentUser['id']) ? (int)$currentUser['id'] : 0;
+        $preOrderShape = [
+            'items'            => $rawItems,
+            'customer_phone'   => $validAddress['customer_phone'],
+            'shipping_address' => $validAddress['full_address'],
+            'payment_method'   => $paymentMethod,
+            'coupon_code'      => $couponCode,
+        ];
+        $idemMeta = OrderManager::buildIdempotencyMeta($preOrderShape, $resolvedRole, $uidForIdem);
+        $idemDb = $db ?: Database::getConnection();
+        if ($cleanIdempotencyKey !== '' && $idemDb && !Database::isMockMode()) {
+            $idemHit = OrderManager::lookupIdempotency($idemDb, $idemMeta['actor_key'], $cleanIdempotencyKey, $idemMeta['payload_hash']);
+            if ($idemHit !== null) {
+                if (empty($idemHit['success'])) {
+                    return [
+                        'success'     => false,
+                        'step'        => 3,
+                        'http_status' => (int)($idemHit['http_status'] ?? 409),
+                        'conflict'    => !empty($idemHit['conflict']),
+                        'error_code'  => $idemHit['error_code'] ?? 'IDEMPOTENCY_CONFLICT',
+                        'error'       => $idemHit['message'] ?? 'Idempotency conflict.',
+                    ];
+                }
+                return [
+                    'success'         => true,
+                    'step'            => 14,
+                    'order_id'        => (int)($idemHit['id'] ?? ($idemHit['order_id'] ?? 0)),
+                    'order_number'    => (string)($idemHit['order_number'] ?? ''),
+                    'customer_name'   => (string)($idemHit['customer_name'] ?? $validAddress['customer_name']),
+                    'customer_phone'  => (string)($idemHit['customer_phone'] ?? $validAddress['customer_phone']),
+                    'subtotal'        => (float)($idemHit['pricing']['subtotal'] ?? ($idemHit['subtotal'] ?? 0)),
+                    'grand_total'     => (float)($idemHit['total_amount'] ?? ($idemHit['pricing']['grand_total'] ?? 0)),
+                    'payment_method'  => (string)($idemHit['payment_method'] ?? $paymentMethod),
+                    'payment_status'  => (string)($idemHit['payment_status'] ?? $paymentStatus),
+                    'pricing'         => $idemHit['pricing'] ?? [],
+                    'idempotency_key' => $cleanIdempotencyKey,
+                    'reused_session'  => true,
+                    'idempotent'      => true,
+                    'message'         => 'Idempotent replay returned existing committed order.',
+                ];
+            }
+        }
+
+        // ── STEP 4 to 8: CART VALIDATION, PRODUCT/VARIANT CHECKS & PRICE RECALCULATION ──
         $gstRate = isset($payload['gst_rate']) ? (float)$payload['gst_rate'] : 5.0;
 
         $cartAudit = CartManager::validateAndRecalculateCart($rawItems, $resolvedRole, $couponCode, $gstRate);
 
         if (!$cartAudit['success'] || !empty($cartAudit['errors'])) {
+            $errStr = implode(' ', $cartAudit['errors']);
+            $isForbidden = !empty($cartAudit['forbidden']) || stripos($errStr, 'exclusively available to verified') !== false;
             return [
-                'success' => false,
-                'step'    => 4,
-                'error'   => implode(' ', $cartAudit['errors']),
-                'errors'  => $cartAudit['errors']
+                'success'     => false,
+                'step'        => 4,
+                'http_status' => $isForbidden ? 403 : 400,
+                'error'       => $errStr,
+                'errors'      => $cartAudit['errors']
             ];
         }
 
@@ -133,17 +227,10 @@ class CheckoutManager
         $gstAmount = $cartAudit['gst_amount'];
 
         // ── STEP 12: TRANSACTIONAL ORDER CREATION & IDEMPOTENCY ──
-        $cleanIdempotencyKey = !empty($idempotencyKey) ? trim((string)$idempotencyKey) : trim((string)($payload['idempotency_key'] ?? ''));
-        if (empty($cleanIdempotencyKey)) {
-            $hdrKey = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ($_SERVER['HTTP_X_IDEMPOTENCY_KEY'] ?? '');
-            $cleanIdempotencyKey = trim((string)$hdrKey);
-        }
-
-        $paymentMethod = trim((string)($payload['payment_method'] ?? 'direct_upi'));
-        $paymentStatus = in_array($paymentMethod, ['cod']) ? 'pending' : 'pending';
-
         $orderPayload = [
-            'idempotency_key'    => $cleanIdempotencyKey ?: null,
+            'idempotency_key'          => $cleanIdempotencyKey ?: null,
+            'idempotency_actor_key'    => $idemMeta['actor_key'],
+            'idempotency_payload_hash' => $idemMeta['payload_hash'],
             'customer_id'        => !empty($currentUser['id']) ? (int)$currentUser['id'] : 0,
             'customer_name'      => $validAddress['customer_name'],
             'customer_phone'     => $validAddress['customer_phone'],
@@ -170,10 +257,13 @@ class CheckoutManager
         $orderResult = OrderManager::createOrder($orderPayload);
         if (empty($orderResult['success'])) {
             return [
-                'success' => false,
-                'step'    => 12,
-                'error'   => $orderResult['message'] ?? 'Failed to record order transaction in database.',
-                'db_error'=> $orderResult['db_error'] ?? null
+                'success'     => false,
+                'step'        => 12,
+                'http_status' => $orderResult['http_status'] ?? (!empty($orderResult['conflict']) ? 409 : 400),
+                'conflict'    => !empty($orderResult['conflict']),
+                'error_code'  => $orderResult['error_code'] ?? null,
+                'error'       => $orderResult['message'] ?? 'Failed to record order transaction in database.',
+                'db_error'    => $orderResult['db_error'] ?? null
             ];
         }
 

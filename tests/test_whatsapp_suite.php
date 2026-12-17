@@ -13,7 +13,25 @@ require_once __DIR__ . '/../src/AuditManager.php';
 
 use DTBrand\Database;
 
-Database::setPdo(null, true);
+$sqliteWaPath = sys_get_temp_dir() . '/dt_wa_suite_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($sqliteWaPath): void {
+    @unlink($sqliteWaPath);
+});
+$pdoWa = new PDO('sqlite:' . $sqliteWaPath);
+$pdoWa->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdoWa->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$pdoWa->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+$pdoWa->exec("
+    INSERT INTO customers (id, name, phone, email, password_hash, type, city, state, status) VALUES
+        (9201, 'Wholesale Buyer WA', '9825092001', 'ws@wa.local', 'h', 'wholesale', 'Surat', 'Gujarat', 'active'),
+        (9202, 'Lead Buyer WA', '9825092002', 'lead@wa.local', 'h', 'retail', 'Surat', 'Gujarat', 'active');
+    INSERT INTO notification_templates (template_key, channel, title, category, content, status) VALUES
+        ('dt_wa_t1', 'whatsapp', 'Order Placed', 'Transactional', 'Hello {{name}}', 'active'),
+        ('dt_wa_t2', 'whatsapp', 'Dispatch Alert', 'Transactional', 'Dispatched {{name}}', 'active'),
+        ('dt_wa_t3', 'whatsapp', 'Festive Drop', 'Marketing', 'New arrival {{name}}', 'active');
+");
+Database::setPdo($pdoWa, false);
+putenv('DT_TEST_SQLITE_DB=' . $sqliteWaPath);
 
 $passed = 0;
 $failed = 0;
@@ -101,11 +119,11 @@ assertWaTest("API broadcast returns success", ($bcastRes['success'] ?? false) ==
 assertWaTest("API broadcast returns queued status", ($bcastRes['status'] ?? '') === 'queued');
 assertWaTest("API broadcast returns recipients count", ($bcastRes['recipients_count'] ?? 0) > 0);
 
-// Test Action: test_ping
+// Test Action: test_ping (honest unconfigured or configured state, never fake operational)
 $pingRes = callWaApi(['action' => 'test_ping']);
-assertWaTest("API test_ping returns success", ($pingRes['success'] ?? false) === true);
-assertWaTest("API test_ping returns operational status", ($pingRes['status'] ?? '') === 'operational');
-assertWaTest("API test_ping returns latency_ms", ($pingRes['latency_ms'] ?? 0) > 0);
+assertWaTest("API test_ping returns honest success boolean matching configured state", isset($pingRes['status']) && (($pingRes['success'] ?? false) === ($pingRes['status'] === 'configured')));
+assertWaTest("API test_ping reports honest status (configured|unconfigured)", in_array($pingRes['status'] ?? '', ['configured', 'unconfigured'], true));
+assertWaTest("API test_ping includes latency_ms metric", isset($pingRes['latency_ms']) && is_numeric($pingRes['latency_ms']));
 
 // Test Action: get_templates
 $tplRes = callWaApi(['action' => 'get_templates']);

@@ -58,6 +58,7 @@ class AuthTest extends TestCase
             CREATE TABLE customers (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
+                business_name TEXT DEFAULT '',
                 phone TEXT NOT NULL,
                 email TEXT DEFAULT '',
                 password_hash TEXT NOT NULL,
@@ -66,7 +67,9 @@ class AuthTest extends TestCase
                 city TEXT DEFAULT '',
                 state TEXT DEFAULT '',
                 gstin TEXT DEFAULT NULL,
+                gst_verified INTEGER DEFAULT 0,
                 pan TEXT DEFAULT NULL,
+                kyc_status TEXT DEFAULT 'unverified',
                 credit_limit REAL DEFAULT 0,
                 outstanding_balance REAL DEFAULT 0,
                 status TEXT DEFAULT 'active',
@@ -202,6 +205,29 @@ class AuthTest extends TestCase
         $pdo = $this->createSqliteAuthDb();
         Database::setPdo($pdo, false);
 
+        // 1. Retail customer signup activates immediately and signs in
+        $retailPayload = [
+            'name' => 'Priya Mehendi',
+            'phone' => '9876501111',
+            'email' => 'priya@retail.in',
+            'password' => 'Retail@2026',
+            'type' => 'customer',
+            'city' => 'Surat',
+            'state' => 'Gujarat'
+        ];
+        $retailRes = Auth::register($retailPayload);
+        $this->assertTrue($retailRes['success']);
+        $this->assertGreaterThan(0, $retailRes['user']['id']);
+        $this->assertEquals('retail', $retailRes['user']['type']);
+        $this->assertEquals('active', $retailRes['user']['status']);
+        $this->assertTrue(Auth::isLoggedIn());
+        $this->assertEquals($retailRes['user']['id'], Auth::getCurrentUser()['id']);
+
+        $retailStored = $pdo->query("SELECT * FROM customers WHERE id = " . (int)$retailRes['user']['id'])->fetch();
+        $this->assertTrue(password_verify('Retail@2026', $retailStored['password_hash']));
+        Auth::logout();
+
+        // 2. Wholesale partner signup enters pending KYC approval (Owner Decision A2)
         $payload = [
             'name' => 'Radhika Textiles',
             'phone' => '9876543210',
@@ -215,14 +241,11 @@ class AuthTest extends TestCase
 
         $res = Auth::register($payload);
         $this->assertTrue($res['success']);
+        $this->assertTrue(!empty($res['pending_approval']));
+        $this->assertEquals('pending', $res['status']);
         $this->assertGreaterThan(0, $res['user']['id']);
-        $this->assertEquals('Radhika Textiles', $res['user']['name']);
         $this->assertEquals('wholesale', $res['user']['type']);
-        $this->assertEquals('Surat', $res['user']['city']);
-
-        // Assert session was set
-        $this->assertTrue(Auth::isLoggedIn());
-        $this->assertEquals($res['user']['id'], Auth::getCurrentUser()['id']);
+        $this->assertFalse(Auth::isLoggedIn(), 'Pending B2B registration must not auto-login before KYC approval.');
 
         // Verify password hash in database is valid bcrypt
         $stored = $pdo->query("SELECT * FROM customers WHERE id = " . (int)$res['user']['id'])->fetch();

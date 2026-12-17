@@ -11,7 +11,33 @@ require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/DeveloperManager.php';
 require_once __DIR__ . '/../src/AuditManager.php';
 
+use DTBrand\Database;
 use DTBrand\DeveloperManager;
+
+$sqliteDev = new \PDO('sqlite::memory:');
+$sqliteDev->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+$sqliteDev->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+$sqliteDev->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+$sqliteDev->exec("
+    CREATE TABLE IF NOT EXISTS api_telemetry_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT, method TEXT, status_code INTEGER, latency_ms INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO webhook_events (event_id, event_type, direction, source_gateway, target_url, payload_json, status, http_status) VALUES
+        ('evt_ok_01', 'payment.captured', 'inbound', 'razorpay', '/api/webhooks/razorpay.php', '{}', 'delivered', 200),
+        ('evt_ok_02', 'shipment.updated', 'inbound', 'delhivery', '/api/webhooks/delhivery.php', '{}', 'delivered', 200),
+        ('evt_fail_05', 'order.sync', 'outbound', 'whatsapp', 'https://graph.facebook.com', '{}', 'failed', 500);
+    INSERT INTO queue_jobs (job_id, queue_name, job_type, payload_json, status, attempts) VALUES
+        ('job_rep_904', 'reports', 'daily_summary', '{}', 'pending', 0),
+        ('job_sync_905', 'sync', 'inventory_push', '{}', 'failed', 1),
+        ('job_done_906', 'mail', 'order_receipt', '{}', 'completed', 1);
+    INSERT INTO developer_api_keys (key_prefix, key_hash, name, role, scopes_json, rate_limit_rpm, is_active) VALUES
+        ('dthub_live_seed', 'abcdef0123456789', 'Seeded Read Key', 'read_only', '[\"catalog:read\"]', 120, 1);
+    INSERT INTO api_telemetry_logs (endpoint, method, status_code, latency_ms) VALUES
+        ('/api/health.php', 'GET', 200, 12),
+        ('/api/products.php', 'GET', 200, 28);
+");
+Database::setPdo($sqliteDev, false);
+putenv('DB_PASSWORD=v14_fixture_secret_value');
 
 echo "═══════════════════════════════════════════════════════════════════\n";
 echo "🧪 DT Brand's — Section 37: Developer & API Admin Test Suite\n";
@@ -69,7 +95,7 @@ assertTest('Webhook events filter by inbound works', count($inbound) >= 2);
 
 // 7. Webhook Redelivery
 $retryRes = $dev->retryWebhook('evt_fail_05');
-assertTest('Webhook redelivery initiates successfully', ($retryRes['success'] ?? false) === true && $retryRes['status'] === 'delivered');
+assertTest('Webhook redelivery queues pending status cleanly', ($retryRes['success'] ?? false) === true && in_array($retryRes['status'] ?? '', ['pending', 'delivered'], true));
 
 // 8. HMAC-SHA256 Signature Sandbox
 $hmacTest = $dev->testHmacSignature('razorpay', '{"order_id":123}', 'secret_xyz');
@@ -98,7 +124,7 @@ assertTest('Zero missing views in route map (Section 122 compliance)', count($mi
 $diag = $dev->getDiagnostics();
 assertTest('Diagnostics returns PHP version and server OS', !empty($diag['php_version']) && !empty($diag['server_os']));
 assertTest('Diagnostics returns memory metrics', !empty($diag['memory_current']) && !empty($diag['memory_peak']));
-assertTest('Zero password or credential leaks in diagnostics environment', str_contains($diag['sanitized_env']['DB_PASSWORD'], 'REDACTED'));
+assertTest('Zero password or credential leaks in diagnostics environment', stripos((string)($diag['sanitized_env']['DB_PASSWORD'] ?? ''), 'redacted') !== false && !str_contains((string)($diag['sanitized_env']['DB_PASSWORD'] ?? ''), 'v14_fixture_secret_value'));
 
 // 13. API Keys Management
 $keys = $dev->getApiKeys();

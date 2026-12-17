@@ -4,8 +4,53 @@
  * DT Brand's & Jai Hanuman Tex — Master Wholesale Architecture
  */
 
+require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/ReportManager.php';
+use DTBrand\Database;
 use DTBrand\ReportManager;
+
+$sqliteRepPath = sys_get_temp_dir() . '/dt_unit_reports_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($sqliteRepPath): void {
+    @unlink($sqliteRepPath);
+});
+$pdoRep = new \PDO('sqlite:' . $sqliteRepPath);
+$pdoRep->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+$pdoRep->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+$pdoRep->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+$nowTs = date('Y-m-d H:i:s');
+$pdoRep->exec("
+    INSERT INTO products (id, sku, title, slug, category_id, category_name, mrp, retail_price, wholesale_price, reseller_price, customer_price, stock_qty, primary_image, status) VALUES
+        (501, 'REP-SAR-1', 'Banarasi Silk Masterpiece', 'rep-sar-1', 1, 'Sarees', 4999, 3200, 2100, 2600, 3999, 25, '/assets/images/no-image.svg', 'in_stock'),
+        (502, 'REP-LEH-2', 'Bridal Velvet Lehenga', 'rep-leh-2', 2, 'Lehengas', 9999, 6500, 4200, 5200, 7999, 3, '/assets/images/no-image.svg', 'in_stock');
+    INSERT INTO customers (id, name, business_name, phone, email, password_hash, type, city, state, status) VALUES
+        (601, 'Radha Boutique', 'Radha Silks', '9811111111', 'radha@test.local', 'h', 'retailer', 'Surat', 'Gujarat', 'active'),
+        (602, 'Meera Wholesaler', 'Meera Textiles', '9822222222', 'meera@test.local', 'h', 'wholesale', 'Surat', 'Gujarat', 'active'),
+        (603, 'Priya Reseller', 'Priya Hub', '9833333333', 'priya@test.local', 'h', 'reseller', 'Mumbai', 'Maharashtra', 'active'),
+        (604, 'Asha Buyer', '', '9844444444', 'asha@test.local', 'h', 'retail', 'Pune', 'Maharashtra', 'active');
+    INSERT INTO orders (id, order_number, customer_id, customer_name, customer_phone, channel, subtotal, discount, gst_amount, shipping_fee, total_amount, payment_method, payment_status, fulfillment_status, courier_name, created_at) VALUES
+        (701, 'DT-REP-01', 602, 'Meera Wholesaler', '9822222222', 'wholesale', 21000, 1000, 1000, 250, 21250, 'bank_transfer', 'paid', 'delivered', 'TCI Freight', '{$nowTs}'),
+        (702, 'DT-REP-02', 601, 'Radha Boutique', '9811111111', 'retailer', 12800, 0, 640, 150, 13590, 'razorpay', 'paid', 'shipped', 'BlueDart Air', '{$nowTs}'),
+        (703, 'DT-REP-03', 603, 'Priya Reseller', '9833333333', 'reseller', 5200, 0, 260, 80, 5540, 'cashfree', 'paid', 'packed', 'Delhivery Express', '{$nowTs}'),
+        (704, 'DT-REP-04', 604, 'Asha Buyer', '9844444444', 'retail', 3999, 200, 190, 0, 3989, 'upi', 'paid', 'delivered', 'Delhivery Express', '{$nowTs}'),
+        (705, 'DT-REP-05', 604, 'Asha Buyer', '9844444444', 'retail', 3200, 0, 160, 80, 3440, 'cod', 'pending', 'new', 'Delhivery Express', '{$nowTs}'),
+        (706, 'DT-REP-06', 604, 'Asha Buyer', '9844444444', 'retail', 2000, 0, 100, 0, 2100, 'upi', 'refunded', 'returned', 'Delhivery Express', '{$nowTs}');
+    INSERT INTO order_items (order_id, product_id, product_title, sku, unit_price, quantity, total_price) VALUES
+        (701, 501, 'Banarasi Silk Masterpiece', 'REP-SAR-1', 2100, 10, 21000),
+        (702, 502, 'Bridal Velvet Lehenga', 'REP-LEH-2', 6400, 2, 12800),
+        (703, 501, 'Banarasi Silk Masterpiece', 'REP-SAR-1', 2600, 2, 5200),
+        (704, 501, 'Banarasi Silk Masterpiece', 'REP-SAR-1', 3999, 1, 3999);
+    INSERT INTO coupons (id, code, title, discount_type, discount_value, usage_limit, used_count, status) VALUES
+        (801, 'FEST10', 'Festive 10%', 'percentage', 10, 100, 2, 'active');
+    INSERT INTO coupon_usages (coupon_code, order_number, customer_name, customer_phone, order_subtotal, discount_amount) VALUES
+        ('FEST10', 'DT-REP-01', 'Meera Wholesaler', '9822222222', 21000, 1000),
+        ('FEST10', 'DT-REP-04', 'Asha Buyer', '9844444444', 3999, 200);
+    INSERT INTO returns (id, order_number, customer_phone, reason, refund_amount, status) VALUES
+        (901, 'DT-REP-06', '9844444444', 'fabric_defect', 2100, 'refunded'),
+        (902, 'DT-REP-04', '9844444444', 'size_misfit', 0, 'requested'),
+        (903, 'DT-REP-03', '9833333333', 'color_variation', 0, 'approved');
+");
+Database::setPdo($pdoRep, false);
+putenv('DT_TEST_SQLITE_DB=' . $sqliteRepPath);
 
 $passed = 0;
 $failed = 0;

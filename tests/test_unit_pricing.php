@@ -324,23 +324,36 @@ assertEqual($resWholesale, 330.0, 'Explicit wholesale_sale_price is 330');
 $resCustomer = ProductCatalog::resolvePrice($prodWithRoleSale, 'customer');
 assertEqual($resCustomer, 650.0, 'Explicit customer_sale_price is 650');
 
-// Full Set with explicit lot sale discounts
+// Full Set with explicit per-piece promotional offer rates (per product-pricing.php)
 $prodFullSetExplicit = [
     'id' => 402,
     'selling_type' => 'full_set',
     'retail_price' => 600,
     'full_set_retailer_price' => 550,
-    'full_set_retailer_sale_price' => 50,
+    'full_set_retailer_sale_price' => 500,
     'full_set_wholesale_price' => 480,
-    'full_set_wholesale_sale_price' => 60,
+    'full_set_wholesale_sale_price' => 420,
     'variants' => []
 ];
 
 $resFsRetailer = ProductCatalog::resolvePrice($prodFullSetExplicit, 'retailer');
-assertEqual($resFsRetailer, 500.0, 'Explicit full_set_retailer_price - sale (550 - 50 = 500)');
+assertEqual($resFsRetailer, 500.0, 'Explicit full_set_retailer_sale_price offer rate is 500');
 
 $resFsWholesale = ProductCatalog::resolvePrice($prodFullSetExplicit, 'wholesale');
-assertEqual($resFsWholesale, 420.0, 'Explicit full_set_wholesale_price - sale (480 - 60 = 420)');
+assertEqual($resFsWholesale, 420.0, 'Explicit full_set_wholesale_sale_price offer rate is 420');
+
+// Full Set fallback to flat sale_price deduction when explicit sale offer rate is blank
+$prodFullSetFlatDeduction = [
+    'id' => 403,
+    'selling_type' => 'full_set',
+    'retail_price' => 600,
+    'full_set_retailer_price' => 550,
+    'full_set_wholesale_price' => 480,
+    'sale_price' => 50,
+    'variants' => []
+];
+assertEqual(ProductCatalog::resolvePrice($prodFullSetFlatDeduction, 'retailer'), 500.0, 'Full Set flat sale_price deduction fallback for retailer (550 - 50 = 500)');
+assertEqual(ProductCatalog::resolvePrice($prodFullSetFlatDeduction, 'wholesale'), 430.0, 'Full Set flat sale_price deduction fallback for wholesale (480 - 50 = 430)');
 
 // Test masking on specific role sale prices
 $maskedCust = $prodWithRoleSale;

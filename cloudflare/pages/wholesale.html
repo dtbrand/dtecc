@@ -8,21 +8,21 @@
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#8A681F">
-    <meta name="csrf-token" content="3aaa172cd3993be7b01243c47e08fc25f8511956d2e6bf49e8f4eeb6b688b138">
+    <meta name="csrf-token" content="03e184a5ad10130c09f7967e3c7ca094bdb565e3154950e9aa8e01642adfc7f6">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
-    <link rel="stylesheet" href="/assets/css/wholesale.css?v=1796591475">
+    <link rel="stylesheet" href="/assets/css/wholesale.css?v=1797510361">
     <style>
         body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
     </style>
 
     <!-- ════════════ GLOBAL PRODUCTS & REAL USER BOOTSTRAP ════════════ -->
     <script>
-        window.DT_CSRF_TOKEN = "3aaa172cd3993be7b01243c47e08fc25f8511956d2e6bf49e8f4eeb6b688b138";
+        window.DT_CSRF_TOKEN = "03e184a5ad10130c09f7967e3c7ca094bdb565e3154950e9aa8e01642adfc7f6";
         window.b2bRoleMismatch = false;
         window.b2bWallet = {"balance":0,"pending_payout":0,"lifetime_earned":0,"transactions":[]};
         window.allProducts = [];
@@ -1823,7 +1823,7 @@
                             <div class="ws-ti-cell-header">Invoice Details:</div>
                             <div style="line-height:1.5;">
                                 No: <strong id="invNum">-</strong><br>
-                                Date: <strong id="invDate">16-12-2026</strong><br>
+                                Date: <strong id="invDate">17-12-2026</strong><br>
                                 Place of Supply: <strong id="invPlaceOfSupply">Gujarat</strong>
                             </div>
                         </div>
@@ -2334,11 +2334,11 @@
                 <div style="display: flex; flex-direction: column; gap: 8px;" id="datePresetButtons">
                     <button class="ws-btn ws-btn-secondary" style="justify-content: space-between; padding: 10px 14px; font-size: 0.84rem;" onclick="applyDatePreset('today', 'Today')">
                         <span><svg class="ws-ico gold ws-ico-sm" style="margin-right:5px;" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> <strong>Today</strong></span>
-                        <span style="font-size:0.74rem; color:var(--ws-text-muted);">16 Dec 2026</span>
+                        <span style="font-size:0.74rem; color:var(--ws-text-muted);">17 Dec 2026</span>
                     </button>
                     <button class="ws-btn ws-btn-secondary" style="justify-content: space-between; padding: 10px 14px; font-size: 0.84rem;" onclick="applyDatePreset('week', 'Last 7 Days')">
                         <span><svg class="ws-ico gold ws-ico-sm" style="margin-right:5px;" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> <strong>This Week</strong></span>
-                        <span style="font-size:0.74rem; color:var(--ws-text-muted);">10 Dec – 16 Dec 2026</span>
+                        <span style="font-size:0.74rem; color:var(--ws-text-muted);">11 Dec – 17 Dec 2026</span>
                     </button>
                     <button class="ws-btn ws-btn-secondary" style="justify-content: space-between; padding: 10px 14px; font-size: 0.84rem;" onclick="applyDatePreset('month', 'This Month')">
                         <span><svg class="ws-ico gold ws-ico-sm" style="margin-right:5px;" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg> <strong>This Month</strong></span>
@@ -2362,11 +2362,11 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                         <div>
                             <label style="font-size: 0.70rem; font-weight:600; color: var(--ws-text-muted); display: block; margin-bottom: 3px;">Start Date</label>
-                            <input type="date" id="customStartDate" value="2026-11-16" class="ws-input" style="height: 38px; font-size: 0.80rem;">
+                            <input type="date" id="customStartDate" value="2026-11-17" class="ws-input" style="height: 38px; font-size: 0.80rem;">
                         </div>
                         <div>
                             <label style="font-size: 0.70rem; font-weight:600; color: var(--ws-text-muted); display: block; margin-bottom: 3px;">End Date</label>
-                            <input type="date" id="customEndDate" value="2026-12-16" class="ws-input" style="height: 38px; font-size: 0.80rem;">
+                            <input type="date" id="customEndDate" value="2026-12-17" class="ws-input" style="height: 38px; font-size: 0.80rem;">
                         </div>
                     </div>
                     <button class="ws-btn ws-btn-primary" style="width: 100%; margin-top: 10px; height: 38px; font-size: 0.82rem;" onclick="applyCustomDateRange()">
@@ -2404,11 +2404,11 @@
     <!-- ═══════════════════════════════════════════
          JAVASCRIPT CONTROLLER & STATE ENGINE
     ═══════════════════════════════════════════ -->
-    <script src="/assets/js/dt-pdf-invoice.js?v=1796591476"></script>
-    <script src="/assets/js/dt-b2b-core.js?v=1797360955"></script>
-    <script src="/assets/js/wholesale.js?v=1797357347"></script>
-    <script src="/assets/js/profile-save.js?v=1796591479"></script>
-    <script src="/assets/js/dt-personal-link.js?v=1796591477"></script>
+    <script src="/assets/js/dt-pdf-invoice.js?v=1797510362"></script>
+    <script src="/assets/js/dt-b2b-core.js?v=1797510362"></script>
+    <script src="/assets/js/wholesale.js?v=1797510362"></script>
+    <script src="/assets/js/profile-save.js?v=1797510362"></script>
+    <script src="/assets/js/dt-personal-link.js?v=1797510362"></script>
 
     <!-- ════════════ CART DRAWER PARTIAL ════════════ -->
     <script>
@@ -3011,7 +3011,13 @@ if (!window.allProducts || !window.allProducts.length) {
                     '</div>' +
                 '</div>';
             });
-            wrap.innerHTML = html;
+            var srvWarnHtml = '';
+            if (window.DT_CART_SERVER_VALIDATION && Array.isArray(window.DT_CART_SERVER_VALIDATION.warnings) && window.DT_CART_SERVER_VALIDATION.warnings.length > 0) {
+                srvWarnHtml = '<div style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:600;">' +
+                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return String(w).replace(/</g, '&lt;'); }).join('<br>') +
+                    '</div>';
+            }
+            wrap.innerHTML = srvWarnHtml + html;
         }
 
         if (totalValEl) totalValEl.textContent = '₹' + Number(totalPrice).toLocaleString('en-IN');
@@ -4781,6 +4787,8 @@ window.DT_SAVED_ADDRESSES = [];
     var upiTimerInterval = null;
     var coIsPlacingOrder = false;
     var coActiveOrderNumber = null;
+    var coActiveIdempotencyKey = null;
+    var coSelectedAddressId = null;
     window.coActiveOrderNumber = null;
 
     var BRAND_WHATSAPP_NUMBER = '917046363528';
@@ -5101,6 +5109,7 @@ window.DT_SAVED_ADDRESSES = [];
         var addresses = window.DT_SAVED_ADDRESSES || [];
         var addr = addresses[idx];
         if (!addr) return;
+        coSelectedAddressId = addr.id ? parseInt(addr.id, 10) : null;
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (grid) {
@@ -5165,6 +5174,7 @@ window.DT_SAVED_ADDRESSES = [];
             }
         } else {
             // User wants to enter a new delivery address
+            coSelectedAddressId = null;
             var grid = document.getElementById('coSavedAddressesGrid');
             if (grid) {
                 grid.querySelectorAll('.co-address-card').forEach(function(c) {
@@ -5452,10 +5462,15 @@ window.DT_SAVED_ADDRESSES = [];
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
-        // Reuse active session order number if user switches gateways, otherwise generate fresh
+        // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
             var randomHex = Math.floor(100000 + Math.random() * 900000);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
+        }
+        if (!coActiveIdempotencyKey) {
+            coActiveIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : ('dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
         }
         var orderNum = coActiveOrderNumber;
         window.coActiveOrderNumber = orderNum;
@@ -5535,10 +5550,14 @@ window.DT_SAVED_ADDRESSES = [];
         var orderFormData = new URLSearchParams();
         orderFormData.append('action', 'create');
         orderFormData.append('csrf_token', coCsrfTok);
+        orderFormData.append('idempotency_key', coActiveIdempotencyKey);
         orderFormData.append('order_number', orderNum);
         orderFormData.append('customer_name', fullName);
         orderFormData.append('customer_phone', whatsApp);
         orderFormData.append('channel', resolvedChannel);
+        if (coSelectedAddressId) {
+            orderFormData.append('shipping_address_id', String(coSelectedAddressId));
+        }
         if (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id) {
             orderFormData.append('customer_id', window.DT_LOGGED_USER.id);
         }
@@ -5565,11 +5584,15 @@ window.DT_SAVED_ADDRESSES = [];
         fetch('/api/orders.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'X-CSRF-Token': coCsrfTok },
+            headers: { 'X-CSRF-Token': coCsrfTok, 'X-Idempotency-Key': coActiveIdempotencyKey },
             body: orderFormData
         })
         .then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(res) {
+                if (r.status === 409) {
+                    coActiveIdempotencyKey = null;
+                    coActiveOrderNumber = null;
+                }
                 if (!r.ok || !res || !res.success) {
                     throw new Error((res && res.message) || 'Could not create order in database. Please verify your items and address.');
                 }
@@ -7369,23 +7392,66 @@ body.qv-modal-open #dtMobileBottomNav {
         var activeStock = stockNum;
         var activeImage = imagesList[0];
 
+        function syncQvSizesForColor(col) {
+            if (!Array.isArray(p.variants) || p.variants.length === 0) return;
+            var normCol = String(col || '').toLowerCase().trim();
+            var activeList = p.variants.filter(function(v) {
+                return String(v.status || 'active').toLowerCase().trim() === 'active' &&
+                       String(v.color_name || v.color || '').toLowerCase().trim() === normCol;
+            });
+            var availMap = {};
+            activeList.forEach(function(v) {
+                var sKey = String(v.size_name || v.size || '').toLowerCase().trim();
+                if (sKey) availMap[sKey] = v;
+            });
+            var sizeBtns = content.querySelectorAll('#qvSizeWrap .pdp-size-btn');
+            var firstInStock = null;
+            var firstValid = null;
+            var curValid = false;
+            sizeBtns.forEach(function(b) {
+                var sKey = String(b.dataset.sz || '').toLowerCase().trim();
+                var mv = availMap[sKey];
+                if (mv) {
+                    var mvStk = typeof mv.stock_qty === 'number' ? mv.stock_qty : stockNum;
+                    b.style.display = '';
+                    b.style.opacity = mvStk > 0 ? '1' : '0.45';
+                    b.disabled = mvStk <= 0;
+                    if (!firstValid) firstValid = b;
+                    if (mvStk > 0 && !firstInStock) firstInStock = b;
+                    if (b.classList.contains('active') && mvStk > 0) curValid = true;
+                    else if (mvStk <= 0) b.classList.remove('active');
+                } else {
+                    b.classList.remove('active');
+                    b.style.display = 'none';
+                    b.disabled = true;
+                }
+            });
+            if (!curValid) {
+                var pick = firstInStock || firstValid;
+                if (pick) {
+                    pick.classList.add('active');
+                    activeSize = pick.dataset.sz || defaultSize;
+                }
+            }
+        }
+
         function refreshSelectionState() {
             var matched = null;
-            if (Array.isArray(p.variants) && p.variants.length > 0) {
+            var hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+            if (hasVariants) {
                 matched = p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase() &&
-                           String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.color_name || '').toLowerCase() === activeColor.toLowerCase();
-                }) || p.variants.find(function(v) {
-                    return String(v.size_name || '').toLowerCase() === activeSize.toLowerCase();
+                    if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                    return String(v.color_name || v.color || '').toLowerCase().trim() === activeColor.toLowerCase().trim() &&
+                           String(v.size_name || v.size || '').toLowerCase().trim() === activeSize.toLowerCase().trim();
                 });
             }
 
             activePrice = (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice;
             var curMrp = (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal;
             var curDisc = curMrp > activePrice ? Math.round(((curMrp - activePrice) / curMrp) * 100) : discPct;
-            activeStock = (matched && typeof matched.stock_qty === 'number') ? matched.stock_qty : stockNum;
+            activeStock = matched
+                ? (typeof matched.stock_qty === 'number' ? matched.stock_qty : stockNum)
+                : (hasVariants ? 0 : stockNum);
             activeImage = (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]);
 
             var priceEl = document.getElementById('qvPriceVal');
@@ -7439,12 +7505,14 @@ body.qv-modal-open #dtMobileBottomNav {
                 activeColor = btn.dataset.color || defaultColor;
                 var colorNameEl = document.getElementById('qvSelectedColorName');
                 if (colorNameEl) colorNameEl.textContent = activeColor;
+                syncQvSizesForColor(activeColor);
                 refreshSelectionState();
             });
         });
 
         content.querySelectorAll('.pdp-size-btn').forEach(function(btn) {
             btn.addEventListener('click', function() {
+                if (btn.disabled) return;
                 content.querySelectorAll('.pdp-size-btn').forEach(function(b) { b.classList.remove('active'); });
                 btn.classList.add('active');
                 activeSize = btn.dataset.sz || defaultSize;
@@ -7453,6 +7521,9 @@ body.qv-modal-open #dtMobileBottomNav {
                 refreshSelectionState();
             });
         });
+
+        syncQvSizesForColor(activeColor);
+        refreshSelectionState();
 
         var decBtn = document.getElementById('qvQtyDec');
         var incBtn = document.getElementById('qvQtyInc');
@@ -10522,6 +10593,6 @@ body.reels-open #dtMobileBottomNav {
     });
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=1797357241"></script>
+<script src="/assets/js/dt-cart-sync.js?v=1797518935"></script>
 </body>
 </html>

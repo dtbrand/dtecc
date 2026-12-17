@@ -257,6 +257,7 @@ class ProductCatalog
                 'full_set_wholesale_sale_price' => isset($v['full_set_wholesale_sale_price']) && $v['full_set_wholesale_sale_price'] !== null ? (float)$v['full_set_wholesale_sale_price'] : null,
 
                 'selling_type' => trim((string)($v['selling_type'] ?? 'single_piece')),
+                'mcq_ratio' => max(1, (int)($v['mcq_ratio'] ?? 1)),
                 'image' => self::mediaPath($v['image'] ?? '')
             ];
         }
@@ -346,14 +347,13 @@ class ProductCatalog
         $activeVariants = array_values(array_filter($variants, static function ($v) {
             return !empty($v['color']) || !empty($v['size']);
         }));
-        $fullSetPieces = max(1, count($activeVariants));
-
-        // Wholesaler MCQ = Available Colors × Available Sizes (Unified with calculateWholesalerMcq)
+        // Wholesaler MCQ = Weighted active combinations sum (Unified with calculateWholesalerMcq)
         $mcqData = self::calculateWholesalerMcq(['variants' => $variants]);
         $wholesalerMcq = $mcqData['mcq'];
         $availableColors = $mcqData['colors'];
         $availableSizes = $mcqData['sizes'];
         $wholesalerMcqVariants = $mcqData['variants'];
+        $fullSetPieces = max(1, (int)$wholesalerMcq);
 
         $saleDisc = (float)($r['sale_price'] ?? 0);
 
@@ -896,18 +896,47 @@ class ProductCatalog
             if (!empty($criteria['category']) && !self::categoryMatches($product, (string)$criteria['category'])) {
                 return false;
             }
-            if (!empty($criteria['color'])) {
-                $wantColor = strtolower(trim((string)$criteria['color']));
-                $pCols = array_map(static fn($c) => strtolower(trim((string)$c)), (array)($product['colors'] ?? []));
-                if (!in_array($wantColor, $pCols, true)) {
-                    return false;
-                }
-            }
-            if (!empty($criteria['size'])) {
-                $wantSize = strtolower(trim((string)$criteria['size']));
-                $pSizes = array_map(static fn($s) => strtolower(trim((string)$s)), (array)($product['size'] ?? []));
-                if (!in_array($wantSize, $pSizes, true)) {
-                    return false;
+            if (!empty($criteria['color']) || !empty($criteria['size'])) {
+                $wantColor = !empty($criteria['color']) ? strtolower(trim((string)$criteria['color'])) : '';
+                $wantSize  = !empty($criteria['size']) ? strtolower(trim((string)$criteria['size'])) : '';
+                $variantsList = (array)($product['variants'] ?? []);
+                if (!empty($variantsList)) {
+                    $hasPairedMatch = false;
+                    foreach ($variantsList as $vRow) {
+                        $vStatus = strtolower(trim((string)($vRow['status'] ?? 'active')));
+                        if (in_array($vStatus, ['inactive', 'disabled', 'draft', 'archived', 'deleted'], true)) {
+                            continue;
+                        }
+                        if (isset($vRow['stock_qty']) && (int)$vRow['stock_qty'] <= 0) {
+                            continue;
+                        }
+                        $vc = strtolower(trim((string)($vRow['color'] ?? ($vRow['color_name'] ?? ''))));
+                        $vs = strtolower(trim((string)($vRow['size'] ?? ($vRow['size_name'] ?? ''))));
+                        if ($wantColor !== '' && $vc !== $wantColor) {
+                            continue;
+                        }
+                        if ($wantSize !== '' && $vs !== $wantSize) {
+                            continue;
+                        }
+                        $hasPairedMatch = true;
+                        break;
+                    }
+                    if (!$hasPairedMatch) {
+                        return false;
+                    }
+                } else {
+                    if ($wantColor !== '') {
+                        $pCols = array_map(static fn($c) => strtolower(trim((string)$c)), (array)($product['colors'] ?? []));
+                        if (!in_array($wantColor, $pCols, true)) {
+                            return false;
+                        }
+                    }
+                    if ($wantSize !== '') {
+                        $pSizes = array_map(static fn($s) => strtolower(trim((string)$s)), (array)($product['size'] ?? []));
+                        if (!in_array($wantSize, $pSizes, true)) {
+                            return false;
+                        }
+                    }
                 }
             }
             if (!empty($criteria['brand']) && strcasecmp((string)($product['brand'] ?? ''), $criteria['brand']) !== 0) {
@@ -916,10 +945,12 @@ class ProductCatalog
             if (!empty($criteria['fabric']) && strcasecmp($product['fabric'], $criteria['fabric']) !== 0) {
                 return false;
             }
-            if (!empty($criteria['max_price']) && $product['retail_price'] > (float)$criteria['max_price']) {
+            $filterPriceRole = $role !== '' ? $role : 'retailer';
+            $roleFilterPrice = self::resolvePrice($product, $filterPriceRole);
+            if (!empty($criteria['max_price']) && $roleFilterPrice > (float)$criteria['max_price']) {
                 return false;
             }
-            if (!empty($criteria['min_price']) && $product['retail_price'] < (float)$criteria['min_price']) {
+            if (!empty($criteria['min_price']) && $roleFilterPrice < (float)$criteria['min_price']) {
                 return false;
             }
             if (!empty($criteria['search'])) {
@@ -1155,9 +1186,8 @@ class ProductCatalog
         $saleDisc = (float)($product['sale_price'] ?? $product['sale_discount'] ?? 0);
 
         if ($sellingType === 'full_set') {
-            // Full Set: Retailer, Wholesaler, and Admin inspection
             if (!in_array($role, ['retailer', 'wholesale', 'admin'], true)) {
-                return 0; // Not purchasable
+                return 0;
             }
             if ($role === 'wholesale') {
                 if (isset($product['full_set_wholesale_sale_price']) && $product['full_set_wholesale_sale_price'] !== null && (float)$product['full_set_wholesale_sale_price'] > 0) {
@@ -1180,7 +1210,6 @@ class ProductCatalog
             switch ($role) {
                 case 'guest':
                 case 'customer':
-                    // Customer Price > Customer Sale Price > Retail - Sale Discount
                     if (isset($product['customer_sale_price']) && $product['customer_sale_price'] !== null && (float)$product['customer_sale_price'] > 0) {
                         return max(0, (float)$product['customer_sale_price']);
                     }
@@ -1216,6 +1245,259 @@ class ProductCatalog
                     return max(0, (float)($product['retail_price'] ?? 0) - $saleDisc);
             }
         }
+    }
+
+    /**
+     * Resolve effective price for a specific variant SKU with safe parent fallback.
+     */
+    public static function resolveVariantPrice(array $variant, array $product, string $role = 'guest'): float
+    {
+        $role = strtolower(trim($role));
+        if ($role === 'wholesaler') { $role = 'wholesale'; }
+        if ($role === '' || $role === 'retail') { $role = 'customer'; }
+
+        $sellingType = $product['selling_type'] ?? ($variant['selling_type'] ?? 'single_piece');
+        if ($sellingType === 'full_set' && !in_array($role, ['retailer', 'wholesale', 'admin'], true)) {
+            return 0.0;
+        }
+        $saleDisc = (float)($product['sale_price'] ?? $product['sale_discount'] ?? 0);
+
+        $firstPositive = static function (array $src, array $keys): ?float {
+            foreach ($keys as $k) {
+                if (isset($src[$k]) && $src[$k] !== null && $src[$k] !== '' && (float)$src[$k] > 0) {
+                    return (float)$src[$k];
+                }
+            }
+            return null;
+        };
+
+        if ($sellingType === 'full_set') {
+            if ($role === 'wholesale') {
+                if (($sp = $firstPositive($variant, ['full_set_wholesale_sale_price', 'wholesale_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['full_set_wholesale_price', 'wholesale_price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+            } else {
+                if (($sp = $firstPositive($variant, ['full_set_retailer_sale_price', 'retailer_sale_price', 'retail_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['full_set_retailer_price', 'retailer_price', 'retail_price', 'price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+            }
+            return self::resolvePrice($product, $role);
+        }
+
+        switch ($role) {
+            case 'guest':
+            case 'customer':
+                if (($sp = $firstPositive($variant, ['customer_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['customer_price', 'retailer_price', 'retail_price', 'price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+                return self::resolvePrice($product, $role);
+
+            case 'retailer':
+            case 'admin':
+                if (($sp = $firstPositive($variant, ['retailer_sale_price', 'retail_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['retailer_price', 'retail_price', 'price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+                return self::resolvePrice($product, $role);
+
+            case 'reseller':
+                if (($sp = $firstPositive($variant, ['reseller_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['reseller_price', 'retailer_price', 'retail_price', 'price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+                return self::resolvePrice($product, $role);
+
+            case 'wholesale':
+                if (($sp = $firstPositive($variant, ['wholesale_sale_price'])) !== null) {
+                    return max(0.0, $sp);
+                }
+                if (($bp = $firstPositive($variant, ['wholesale_price'])) !== null) {
+                    return max(0.0, $bp - $saleDisc);
+                }
+                return self::resolvePrice($product, $role);
+
+            default:
+                return self::resolvePrice($product, $role);
+        }
+    }
+
+    /**
+     * Match an explicit variant strictly against configured active variant rows.
+     * Color-only variants (empty size) match without injecting a phantom 'Free Size'.
+     */
+    public static function findMatchingVariant(array $variants, ?int $variantId = null, string $color = '', string $size = ''): ?array
+    {
+        $reqId = (int)($variantId ?? 0);
+        $cTarget = strtolower(trim($color));
+        $sTarget = strtolower(trim($size));
+
+        foreach ($variants as $v) {
+            if ($reqId > 0 && (int)($v['id'] ?? 0) === $reqId) {
+                if ($cTarget !== '' && strtolower(trim((string)($v['color'] ?? ($v['color_name'] ?? '')))) !== $cTarget) {
+                    return null;
+                }
+                if ($sTarget !== '' && strtolower(trim((string)($v['size'] ?? ($v['size_name'] ?? '')))) !== $sTarget) {
+                    return null;
+                }
+                return $v;
+            }
+        }
+        if ($reqId > 0) {
+            return null;
+        }
+        if ($cTarget === '' && $sTarget === '') {
+            return count($variants) === 1 ? $variants[0] : null;
+        }
+        foreach ($variants as $v) {
+            $vc = strtolower(trim((string)($v['color'] ?? ($v['color_name'] ?? ''))));
+            $vs = strtolower(trim((string)($v['size'] ?? ($v['size_name'] ?? ''))));
+            $colorOk = ($cTarget === '' && $vc === '') || ($cTarget !== '' && $vc === $cTarget);
+            $sizeOk = ($sTarget === '' && ($vs === '' || $vs === 'free size' || count($variants) === 1))
+                || ($sTarget !== '' && $vs === $sTarget);
+            if ($cTarget !== '' && $sTarget === '' && $vs !== '') {
+                // Allow color-only lookup only if there is a unique variant for this color or size is explicitly empty
+                $sameColorCount = 0;
+                foreach ($variants as $cand) {
+                    if (strtolower(trim((string)($cand['color'] ?? ($cand['color_name'] ?? '')))) === $cTarget) {
+                        $sameColorCount++;
+                    }
+                }
+                $sizeOk = ($sameColorCount === 1);
+            }
+            if ($colorOk && $sizeOk) {
+                return $v;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Authoritative assortment pricing & stock calculation for Full Set or Wholesaler MCQ.
+     * Enforces exact sparse configured variant components with Money arithmetic.
+     */
+    public static function calculateAssortmentQuote(array $product, string $role, int $setCount = 1, bool $requireStock = true): array
+    {
+        $setCount = max(1, $setCount);
+        $allVariants = (array)($product['variants'] ?? []);
+        $productStock = (int)($product['stock_qty'] ?? ($product['stock'] ?? 0));
+
+        if (!empty($allVariants)) {
+            $setPriceMoney = Money::zero();
+            $piecesPerSet = 0;
+            $components = [];
+            foreach ($allVariants as $av) {
+                if (isset($av['is_deleted']) && !empty($av['is_deleted'])) {
+                    continue;
+                }
+                if (!empty($av['deleted_at'])) {
+                    continue;
+                }
+                $avStatus = strtolower(trim((string)($av['status'] ?? 'active')));
+                $avColor = trim((string)($av['color'] ?? ($av['color_name'] ?? '')));
+                $avSize  = trim((string)($av['size'] ?? ($av['size_name'] ?? '')));
+                $avLabel = trim($avColor . ($avSize !== '' ? ' / ' . $avSize : ''), ' /');
+                $sellingTypeQuote = strtolower(trim((string)($product['selling_type'] ?? 'single_piece')));
+                if ($avStatus !== 'active') {
+                    if ($sellingTypeQuote === 'full_set') {
+                        return [
+                            'valid'         => false,
+                            'reason'        => 'variant' . ($avLabel !== '' ? " ({$avLabel})" : '') . ' is inactive',
+                            'pieces_per_set'=> 0,
+                            'total_pieces'  => 0,
+                            'set_price'     => 0.0,
+                            'total_price'   => 0.0,
+                            'unit_avg'      => 0.0,
+                            'components'    => [],
+                        ];
+                    }
+                    continue;
+                }
+                $ratio = max(1, (int)($av['mcq_ratio'] ?? 1));
+                $needed = $ratio * $setCount;
+                $avStock = isset($av['stock_qty']) ? (int)$av['stock_qty'] : $productStock;
+                if ($requireStock && $avStock < $needed) {
+                    return [
+                        'valid'         => false,
+                        'reason'        => 'variant' . ($avLabel !== '' ? " ({$avLabel})" : '') . " has only {$avStock} pcs (needs {$needed})",
+                        'pieces_per_set'=> 0,
+                        'total_pieces'  => 0,
+                        'set_price'     => 0.0,
+                        'total_price'   => 0.0,
+                        'unit_avg'      => 0.0,
+                        'components'    => [],
+                    ];
+                }
+                $vPrice = self::resolveVariantPrice($av, $product, $role);
+                $lineMoney = Money::fromFloat($vPrice)->multiply($ratio);
+                $setPriceMoney = $setPriceMoney->add($lineMoney);
+                $piecesPerSet += $ratio;
+                $components[] = [
+                    'variant_id'    => (int)($av['id'] ?? 0),
+                    'sku'           => (string)($av['sku'] ?? ($product['sku'] ?? '')),
+                    'color'         => $avColor,
+                    'size'          => $avSize,
+                    'ratio'         => $ratio,
+                    'qty_pieces'    => $needed,
+                    'unit_price'    => $vPrice,
+                    'stock_qty'     => $avStock,
+                ];
+            }
+            if ($piecesPerSet === 0) {
+                return [
+                    'valid'         => false,
+                    'reason'        => 'no active variant components configured',
+                    'pieces_per_set'=> 0,
+                    'total_pieces'  => 0,
+                    'set_price'     => 0.0,
+                    'total_price'   => 0.0,
+                    'unit_avg'      => 0.0,
+                    'components'    => [],
+                ];
+            }
+            $totalPieces = $piecesPerSet * $setCount;
+            $totalMoney = $setPriceMoney->multiply($setCount);
+            return [
+                'valid'         => true,
+                'reason'        => null,
+                'pieces_per_set'=> $piecesPerSet,
+                'total_pieces'  => $totalPieces,
+                'set_price'     => $setPriceMoney->toFloat(),
+                'total_price'   => $totalMoney->toFloat(),
+                'unit_avg'      => round($setPriceMoney->toFloat() / max(1, $piecesPerSet), 2),
+                'components'    => $components,
+            ];
+        }
+
+        // Parent-only product without variant rows
+        $mcqMeta = self::calculateWholesalerMcq($product);
+        $fallbackPieces = max(1, (int)($product['full_set_pieces'] ?? 0), (int)($mcqMeta['mcq'] ?? 1), (int)($product['moq'] ?? 1));
+        $unitPrice = self::resolvePrice($product, $role);
+        $setPriceMoney = Money::fromFloat($unitPrice)->multiply($fallbackPieces);
+        $totalPieces = $fallbackPieces * $setCount;
+        $totalMoney = $setPriceMoney->multiply($setCount);
+        return [
+            'valid'         => (!$requireStock || $productStock >= $totalPieces),
+            'reason'        => ($requireStock && $productStock < $totalPieces) ? "only {$productStock} pcs available (needs {$totalPieces})" : null,
+            'pieces_per_set'=> $fallbackPieces,
+            'total_pieces'  => $totalPieces,
+            'set_price'     => $setPriceMoney->toFloat(),
+            'total_price'   => $totalMoney->toFloat(),
+            'unit_avg'      => $unitPrice,
+            'components'    => [],
+        ];
     }
 
     /**
@@ -1413,14 +1695,21 @@ class ProductCatalog
         $colorCount = count($colors);
         $sizeCount = count($sizes);
 
-        if ($colorCount > 0 && $sizeCount > 0) {
+        if (!empty($variants)) {
+            // Explicit configured sparse assortment: sum ratio across active valid variants only.
+            // Never assume full cartesian colors * sizes when sparse variants exist, or allow disabled assortment.
+            $mcq = 0;
+            foreach ($validVariants as $vv) {
+                $mcq += max(1, (int)($vv['mcq_ratio'] ?? 1));
+            }
+        } elseif ($colorCount > 0 && $sizeCount > 0) {
             $mcq = $colorCount * $sizeCount;
         } elseif ($colorCount > 0) {
             $mcq = $colorCount;
         } elseif ($sizeCount > 0) {
             $mcq = $sizeCount;
         } else {
-            $mcq = max(1, count($validVariants));
+            $mcq = 1;
         }
 
         return [
@@ -1775,7 +2064,8 @@ class ProductCatalog
                 'full_set_retailer_sale_price' => $fullSetRetailerSalePrice,
                 'full_set_wholesale_sale_price' => $fullSetWholesaleSalePrice,
                 'selling_type' => $sellingType,
-                'status' => 'active',
+                'mcq_ratio' => max(1, (int)($v['mcq_ratio'] ?? 1)),
+                'status' => strtolower(trim((string)($v['status'] ?? 'active'))) === 'inactive' ? 'inactive' : 'active',
             ];
             $existingVarCols = self::getVariantTableColumns();
             foreach ($optVariantCols as $colName => $colVal) {
@@ -2246,12 +2536,33 @@ class ProductCatalog
 
         $variants = self::readVariantsPayload($data);
 
+        $expectedVersion = isset($data['expected_version']) && is_numeric($data['expected_version']) ? (int)$data['expected_version'] : null;
+        if ($expectedVersion !== null && isset($tableCols['version'])) {
+            $curRow = Database::fetchOne("SELECT version FROM products WHERE id = ? LIMIT 1", [$id]);
+            if (empty($curRow)) {
+                return ['success' => false, 'http_status' => 404, 'message' => 'Product #' . $id . ' does not exist.'];
+            }
+            $curVer = (int)($curRow['version'] ?? 1);
+            if ($curVer !== $expectedVersion) {
+                return [
+                    'success' => false,
+                    'http_status' => 409,
+                    'conflict' => true,
+                    'current_version' => $curVer,
+                    'message' => 'Product #' . $id . ' was modified by another session (version ' . $curVer . ' vs ' . $expectedVersion . '). Reload before saving.',
+                ];
+            }
+        }
+
         if (empty($fields) && !$hasMediaKey && $variants === null) {
             return ['success' => true, 'id' => $id, 'message' => 'No changes to update.'];
         }
 
         try {
             if (!empty($fields)) {
+                if (isset($tableCols['version'])) {
+                    $fields[] = 'version = COALESCE(version, 1) + 1';
+                }
                 $params[] = $id;
                 $stmt = $pdo->prepare("UPDATE products SET " . implode(', ', $fields) . " WHERE id = ?");
                 $stmt->execute($params);
@@ -2261,6 +2572,8 @@ class ProductCatalog
                         return ['success' => false, 'message' => 'Product #' . $id . ' does not exist.'];
                     }
                 }
+            } elseif (($hasMediaKey || $variants !== null) && isset($tableCols['version'])) {
+                Database::execute("UPDATE products SET version = COALESCE(version, 1) + 1 WHERE id = ?", [$id]);
             }
             $notes = [];
             if ($hasMediaKey) {
@@ -2283,10 +2596,12 @@ class ProductCatalog
                 $notes[] = self::syncVariants($id, $variants, (string)($row['sku'] ?? '')) . ' variant(s)';
             }
             self::invalidateCache();
+            $updatedVer = isset($tableCols['version']) ? (int)((Database::fetchOne("SELECT version FROM products WHERE id = ? LIMIT 1", [$id])['version'] ?? 1)) : 1;
 
             return [
                 'success' => true,
                 'id' => $id,
+                'version' => $updatedVer,
                 'message' => 'Product #' . $id . ' updated'
                     . ($notes ? ' (' . implode(', ', $notes) . ' saved).' : '.')
             ];

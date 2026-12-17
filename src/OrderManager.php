@@ -63,7 +63,9 @@ class OrderManager
             return in_array($requested, $allowed, true) ? $requested : 'retail';
         }
 
-        $customerId = (int)($_SESSION['user']['id'] ?? ($orderData['customer_id'] ?? 0));
+        $sessionUserId = !empty($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] : 0;
+        $allowCliCustomer = (PHP_SAPI === 'cli' && !empty($orderData['customer_id']));
+        $customerId = $sessionUserId > 0 ? $sessionUserId : ($allowCliCustomer ? (int)$orderData['customer_id'] : 0);
         if ($customerId > 0) {
             $db = Database::getConnection();
             if ($db !== null && !Database::isMockMode()) {
@@ -241,6 +243,97 @@ class OrderManager
     }
 
     /**
+     * Build canonical request hash + actor key for checkout idempotency.
+     */
+    public static function buildIdempotencyMeta(array $orderData, string $channel, int $customerId): array
+    {
+        $items = is_array($orderData['items'] ?? null) ? $orderData['items'] : [];
+        $couponCodeRaw = strtoupper(trim((string)($orderData['coupon_code'] ?? ($orderData['coupon'] ?? ''))));
+        $phoneRaw = (string)($orderData['customer_phone'] ?? ($orderData['phone'] ?? ''));
+        $phoneDigits = preg_replace('/[^\d]/', '', $phoneRaw);
+        $phone10 = strlen($phoneDigits) >= 10 ? substr($phoneDigits, -10) : $phoneDigits;
+        $actorKey = $customerId > 0 ? ('cust:' . $customerId) : ($phone10 !== '' ? ('phone:' . $phone10) : ('anon:' . (session_id() ?: 'cli')));
+
+        $normItems = array_map(static fn($it) => [
+            'pid'   => (int)($it['product_id'] ?? ($it['id'] ?? 0)),
+            'vid'   => !empty($it['variant_id']) ? (int)$it['variant_id'] : null,
+            'color' => strtolower(trim((string)($it['color'] ?? ($it['variant_color'] ?? '')))),
+            'size'  => strtolower(trim((string)($it['size'] ?? ($it['variant_size'] ?? '')))),
+            'qty'   => max(1, (int)($it['quantity'] ?? ($it['qty'] ?? 1))),
+        ], $items);
+
+        $hash = hash('sha256', json_encode([
+            'channel'        => $channel,
+            'customer_id'    => $customerId,
+            'phone'          => $phone10,
+            'shipping_addr'  => trim((string)($orderData['shipping_address'] ?? '')),
+            'payment_method' => strtolower(trim((string)($orderData['payment_method'] ?? 'direct_upi'))),
+            'coupon_code'    => $couponCodeRaw,
+            'items'          => $normItems,
+        ]));
+
+        return ['actor_key' => $actorKey, 'payload_hash' => $hash, 'phone10' => $phone10];
+    }
+
+    /**
+     * Check order_idempotency / orders before inventory locks (returns replay or 409 conflict or null).
+     */
+    public static function lookupIdempotency(\PDO $pdo, string $actorKey, string $idempotencyKey, string $payloadHash): ?array
+    {
+        if ($idempotencyKey === '') {
+            return null;
+        }
+        try {
+            if (self::tableHasColumn($pdo, 'order_idempotency', 'idempotency_key')) {
+                $recStmt = $pdo->prepare("SELECT * FROM `order_idempotency` WHERE `scope` = 'checkout' AND `actor_key` = ? AND `idempotency_key` = ? LIMIT 1");
+                $recStmt->execute([$actorKey, $idempotencyKey]);
+                $recRow = $recStmt->fetch(\PDO::FETCH_ASSOC);
+                if ($recRow) {
+                    if (!empty($recRow['payload_hash']) && !hash_equals((string)$recRow['payload_hash'], $payloadHash)) {
+                        return [
+                            'success'     => false,
+                            'conflict'    => true,
+                            'http_status' => 409,
+                            'error_code'  => 'IDEMPOTENCY_CONFLICT',
+                            'message'     => 'Idempotency key already used with a different order payload.'
+                        ];
+                    }
+                    if (!empty($recRow['response_json'])) {
+                        $decoded = json_decode((string)$recRow['response_json'], true);
+                        if (is_array($decoded) && !empty($decoded['order_number'])) {
+                            $decoded['idempotent_replay'] = true;
+                            $decoded['reused'] = true;
+                            return $decoded;
+                        }
+                    }
+                }
+            }
+            if (self::ordersHasColumn($pdo, 'idempotency_key')) {
+                $idemStmt = $pdo->prepare("SELECT * FROM orders WHERE idempotency_key = ? LIMIT 1");
+                $idemStmt->execute([$idempotencyKey]);
+                $foundIdem = $idemStmt->fetch(\PDO::FETCH_ASSOC);
+                if ($foundIdem) {
+                    if (self::ordersHasColumn($pdo, 'idempotency_hash') && !empty($foundIdem['idempotency_hash']) && !hash_equals((string)$foundIdem['idempotency_hash'], $payloadHash)) {
+                        return [
+                            'success'     => false,
+                            'conflict'    => true,
+                            'http_status' => 409,
+                            'error_code'  => 'IDEMPOTENCY_CONFLICT',
+                            'message'     => 'Idempotency key already used with a different order payload.'
+                        ];
+                    }
+                    $replayOrd = self::getByOrderNumber((string)$foundIdem['order_number']) ?: $foundIdem;
+                    $replayOrd['success'] = true;
+                    $replayOrd['idempotent_replay'] = true;
+                    $replayOrd['reused'] = true;
+                    return $replayOrd;
+                }
+            }
+        } catch (\Throwable $e) {}
+        return null;
+    }
+
+    /**
      * Create order record with real MySQL transaction & stock decrement
      */
     public static function createOrder(array $orderData): array
@@ -248,11 +341,6 @@ class OrderManager
         $orderNumber = !empty($orderData['order_number']) ? trim((string)$orderData['order_number']) : ('DT-ORD-' . strtoupper(substr(uniqid(), -6)));
         $items = $orderData['items'] ?? [];
         $idempotencyKey = trim((string)($orderData['idempotency_key'] ?? ''));
-
-        // Fast-path idempotency check from in-memory cache
-        if ($idempotencyKey !== '' && isset(self::$mockIdempotencyCache[$idempotencyKey])) {
-            return self::$mockIdempotencyCache[$idempotencyKey];
-        }
 
         $pdo = Database::getConnection();
         $liveDb = ($pdo !== null && !Database::isMockMode());
@@ -262,6 +350,41 @@ class OrderManager
         $channel = self::resolveChannel($orderData);
         $isTradeChannel = in_array($channel, ['wholesale', 'retailer'], true);
 
+        $couponCodeRaw = strtoupper(trim((string)($orderData['coupon_code'] ?? ($orderData['coupon'] ?? ''))));
+        $idemCustomerId = (int)($_SESSION['user']['id'] ?? (PHP_SAPI === 'cli' || !empty($_SESSION['admin_logged_in']) ? ($orderData['customer_id'] ?? 0) : 0));
+        $idemMeta = self::buildIdempotencyMeta($orderData, $channel, $idemCustomerId);
+        $idemActorKey = (string)($orderData['idempotency_actor_key'] ?? $idemMeta['actor_key']);
+        $payloadHash = !empty($orderData['idempotency_payload_hash']) ? (string)$orderData['idempotency_payload_hash'] : $idemMeta['payload_hash'];
+
+        // Live DB idempotency check MUST run before stock validation so network
+        // retries after the last unit was consumed still return the committed order.
+        if ($liveDb && $idempotencyKey !== '') {
+            $idemHit = self::lookupIdempotency($pdo, $idemActorKey, $idempotencyKey, $payloadHash);
+            if ($idemHit !== null) {
+                return $idemHit;
+            }
+        }
+
+        // Offline/mock idempotency check with payload-conflict protection
+        if (!$liveDb && $idempotencyKey !== '') {
+            $cacheSlot = $idemActorKey . '|' . $idempotencyKey;
+            if (isset(self::$mockIdempotencyCache[$cacheSlot])) {
+                $cached = self::$mockIdempotencyCache[$cacheSlot];
+                if (($cached['_payload_hash'] ?? '') !== '' && !hash_equals((string)$cached['_payload_hash'], $payloadHash)) {
+                    return [
+                        'success'     => false,
+                        'conflict'    => true,
+                        'http_status' => 409,
+                        'error_code'  => 'IDEMPOTENCY_CONFLICT',
+                        'message'     => 'Idempotency key already used with a different order payload.'
+                    ];
+                }
+                unset($cached['_payload_hash']);
+                $cached['idempotent_replay'] = true;
+                return $cached;
+            }
+        }
+
         // Unit prices are read from the products table, never from the request.
         // A tampered "price" (or "mrp"/"total") in the payload is now ignored.
         $catalog = $liveDb ? self::resolveItemPrices($pdo, $items, $channel) : [];
@@ -270,6 +393,8 @@ class OrderManager
         $pricedItems = [];
         $missing = [];
         $unavailable = [];
+        $variantDemand = [];
+        $productDemand = [];
 
         foreach ($items as $item) {
             $prodId = (int)($item['id'] ?? $item['product_id'] ?? 0);
@@ -290,40 +415,172 @@ class OrderManager
                     continue;
                 }
 
-                // Wholesaler MCQ Validation for Single Piece
-                // Wholesaler must purchase the full MCQ (Available Colors × Available Sizes) or valid multiples
-                if ($sellingType === 'single_piece' && $channel === 'wholesale') {
-                    $mcqCalc = ProductCatalog::calculateWholesalerMcq(['variants' => $row['variants'] ?? []]);
-                    $requiredMcq = (int)($mcqCalc['mcq'] ?? 0);
-                    $colorsCount = (int)($mcqCalc['color_count'] ?? 0);
-                    $sizesCount = (int)($mcqCalc['size_count'] ?? 0);
-
-                    if ($requiredMcq > 0) {
-                        if ($qty < $requiredMcq || ($qty % $requiredMcq !== 0)) {
-                            $unavailable[] = $row['title'] . " (Wholesale MCQ requires full lot multiples of {$requiredMcq} pieces [{$colorsCount} Colours × {$sizesCount} Sizes], but {$qty} requested)";
-                            continue;
-                        }
-                    }
-                }
-
-                // Don't sell drafts, discontinued lines, or more than is on hand
+                // Don't sell drafts or discontinued lines
                 if ($row['status'] === 'draft' || $row['status'] === 'out_of_stock') {
                     $unavailable[] = $row['title'] . ' (not available)';
                     continue;
                 }
 
-                $price = $row['price'];
-                $item['price'] = $price;
-                $item['sku'] = !empty($item['sku']) ? $item['sku'] : $row['sku'];
-                $item['title'] = $row['title'];
-                $item['selling_type'] = $sellingType;
-                $item['variants'] = $row['variants'];
-                $item['full_set_pieces'] = $row['full_set_pieces'];
+                $prodForQuote = [
+                    'id'                          => $prodId,
+                    'sku'                         => $row['sku'],
+                    'retail_price'                => $row['price'],
+                    'wholesale_price'             => $row['price'],
+                    'reseller_price'              => $row['price'],
+                    'customer_price'              => $row['price'],
+                    'full_set_retailer_price'     => $row['price'],
+                    'full_set_wholesale_price'    => $row['price'],
+                    'selling_type'                => $sellingType,
+                    'stock_qty'                   => $row['stock'],
+                    'variants'                    => $row['variants'] ?? [],
+                    'full_set_pieces'             => $row['full_set_pieces'] ?? 1,
+                ];
 
                 if ($sellingType === 'full_set') {
-                    $fullSetPieces = $row['full_set_pieces'];
-                    $lineTotal = round($price * $fullSetPieces * $qty, 2);
+                    $quote = ProductCatalog::calculateAssortmentQuote($prodForQuote, $channel, $qty, true);
+                    if (empty($quote['valid'])) {
+                        $unavailable[] = $row['title'] . ' (' . ($quote['reason'] ?? 'Full Set assortment unavailable') . ')';
+                        continue;
+                    }
+                    $fullSetPieces = max(1, (int)$quote['pieces_per_set']);
+                    $physQty = $fullSetPieces * $qty;
+                    if ((($productDemand[$prodId] ?? 0) + $physQty) > $row['stock']) {
+                        $unavailable[] = $row['title'] . " (Insufficient total stock for {$qty} Full Set(s))";
+                        continue;
+                    }
+                    foreach ((array)($quote['components'] ?? []) as $comp) {
+                        $cvId = (int)($comp['variant_id'] ?? 0);
+                        if ($cvId > 0) {
+                            $need = ($variantDemand[$cvId] ?? 0) + (int)($comp['qty_pieces'] ?? 0);
+                            if ($need > (int)($comp['stock_qty'] ?? 0)) {
+                                $unavailable[] = $row['title'] . ' (Insufficient variant stock for ' . trim(($comp['color'] ?? '') . ' ' . ($comp['size'] ?? '')) . ')';
+                                continue 2;
+                            }
+                            $variantDemand[$cvId] = $need;
+                        }
+                    }
+                    $productDemand[$prodId] = ($productDemand[$prodId] ?? 0) + $physQty;
+
+                    $price = (float)$quote['unit_avg'];
+                    $lineTotal = (float)$quote['total_price'];
+                    $item['assortment_quote'] = $quote;
+                    $item['full_set_pieces'] = $fullSetPieces;
+                    $item['price'] = $price;
+                    $item['sku'] = !empty($item['sku']) ? $item['sku'] : $row['sku'];
+                    $item['title'] = $row['title'];
+                    $item['selling_type'] = $sellingType;
+                    $item['variants'] = $row['variants'];
+                } elseif ($sellingType === 'single_piece' && $channel === 'wholesale') {
+                    $mcqCalc = ProductCatalog::calculateWholesalerMcq(['variants' => $row['variants'] ?? []]);
+                    $requiredMcq = (int)($mcqCalc['mcq'] ?? 0);
+                    $colorsCount = (int)($mcqCalc['color_count'] ?? 0);
+                    $sizesCount = (int)($mcqCalc['size_count'] ?? 0);
+
+                    if ($requiredMcq <= 0 && !empty($row['variants'])) {
+                        $unavailable[] = $row['title'] . ' (Wholesale MCQ assortment has no active variants)';
+                        continue;
+                    }
+                    if ($requiredMcq > 0 && ($qty < $requiredMcq || ($qty % $requiredMcq !== 0))) {
+                        $unavailable[] = $row['title'] . " (Wholesale MCQ requires full lot multiples of {$requiredMcq} pieces [{$colorsCount} Colours, {$sizesCount} Sizes], but {$qty} requested)";
+                        continue;
+                    }
+                    $setsReq = $requiredMcq > 0 ? intdiv($qty, $requiredMcq) : $qty;
+                    $reqVarId = !empty($item['variant_id']) ? (int)$item['variant_id'] : 0;
+                    $reqCol = trim((string)($item['color'] ?? ($item['variant_color'] ?? '')));
+                    $reqSz  = trim((string)($item['size'] ?? ($item['variant_size'] ?? '')));
+                    $isAssortmentLabel = (
+                        ($reqCol === '' || stripos($reqCol, 'All Color') === 0 || stripos($reqCol, 'All Configured') === 0)
+                        && ($reqSz === '' || stripos($reqSz, 'All Size') === 0 || stripos($reqSz, 'All Configured') === 0)
+                    );
+                    if (!empty($row['variants']) && ($reqVarId > 0 || !$isAssortmentLabel)) {
+                        $explicitVar = ProductCatalog::findMatchingVariant($row['variants'], $reqVarId > 0 ? $reqVarId : null, $reqCol, $reqSz);
+                        if (!$explicitVar || strtolower(trim((string)($explicitVar['status'] ?? 'active'))) !== 'active') {
+                            $unavailable[] = $row['title'] . ' (Requested colour/size combination does not exist or is inactive)';
+                            continue;
+                        }
+                    }
+                    $quote = ProductCatalog::calculateAssortmentQuote($prodForQuote, 'wholesale', $setsReq, true);
+                    if (!empty($row['variants']) && empty($quote['valid'])) {
+                        $unavailable[] = $row['title'] . ' (' . ($quote['reason'] ?? 'Wholesale MCQ assortment unavailable') . ')';
+                        continue;
+                    }
+                    if ((($productDemand[$prodId] ?? 0) + $qty) > $row['stock']) {
+                        $unavailable[] = $row['title'] . " (Insufficient stock for {$qty} pieces)";
+                        continue;
+                    }
+                    foreach ((array)($quote['components'] ?? []) as $comp) {
+                        $cvId = (int)($comp['variant_id'] ?? 0);
+                        if ($cvId > 0) {
+                            $need = ($variantDemand[$cvId] ?? 0) + (int)($comp['qty_pieces'] ?? 0);
+                            if ($need > (int)($comp['stock_qty'] ?? 0)) {
+                                $unavailable[] = $row['title'] . ' (Insufficient variant stock for ' . trim(($comp['color'] ?? '') . ' ' . ($comp['size'] ?? '')) . ')';
+                                continue 2;
+                            }
+                            $variantDemand[$cvId] = $need;
+                        }
+                    }
+                    $productDemand[$prodId] = ($productDemand[$prodId] ?? 0) + $qty;
+
+                    $price = !empty($row['variants']) ? (float)$quote['unit_avg'] : (float)$row['price'];
+                    $lineTotal = !empty($row['variants']) ? (float)$quote['total_price'] : round($price * $qty, 2);
+                    if (!empty($row['variants'])) {
+                        $item['assortment_quote'] = $quote;
+                    }
+                    $item['price'] = $price;
+                    $item['sku'] = !empty($item['sku']) ? $item['sku'] : $row['sku'];
+                    $item['title'] = $row['title'];
+                    $item['selling_type'] = $sellingType;
+                    $item['variants'] = $row['variants'];
+                    $item['full_set_pieces'] = $row['full_set_pieces'];
                 } else {
+                    // Single Piece (guest, customer, reseller, retailer)
+                    $matchedVar = null;
+                    if (!empty($row['variants'])) {
+                        $reqVarId = !empty($item['variant_id']) ? (int)$item['variant_id'] : null;
+                        $reqCol = trim((string)($item['color'] ?? ($item['variant_color'] ?? '')));
+                        $reqSz  = trim((string)($item['size'] ?? ($item['variant_size'] ?? '')));
+                        $matchedVar = ProductCatalog::findMatchingVariant($row['variants'], $reqVarId, $reqCol, $reqSz);
+                        if (!$matchedVar) {
+                            $unavailable[] = $row['title'] . ' (Requested colour/size combination does not exist)';
+                            continue;
+                        }
+                        if (strtolower(trim((string)($matchedVar['status'] ?? 'active'))) !== 'active') {
+                            $unavailable[] = $row['title'] . ' (Selected variant is inactive)';
+                            continue;
+                        }
+                        $mvId = (int)($matchedVar['id'] ?? 0);
+                        $mvStock = isset($matchedVar['stock_qty']) ? (int)$matchedVar['stock_qty'] : (int)$row['stock'];
+                        $needVar = ($variantDemand[$mvId] ?? 0) + $qty;
+                        if ($needVar > $mvStock) {
+                            $unavailable[] = $row['title'] . ' (Insufficient stock for selected variant)';
+                            continue;
+                        }
+                        if ($mvId > 0) {
+                            $variantDemand[$mvId] = $needVar;
+                        }
+                        $item['variant_id'] = $mvId ?: null;
+                        $item['color'] = (string)($matchedVar['color_name'] ?? ($matchedVar['color'] ?? $reqCol));
+                        $item['size'] = (string)($matchedVar['size_name'] ?? ($matchedVar['size'] ?? $reqSz));
+                        if (!empty($matchedVar['sku'])) {
+                            $item['sku'] = (string)$matchedVar['sku'];
+                        }
+                        $price = ProductCatalog::resolveVariantPrice($matchedVar, $prodForQuote, $channel);
+                    } else {
+                        $price = $row['price'];
+                        $item['sku'] = !empty($item['sku']) ? $item['sku'] : $row['sku'];
+                    }
+
+                    if ((($productDemand[$prodId] ?? 0) + $qty) > $row['stock']) {
+                        $unavailable[] = $row['title'] . ' (Insufficient stock)';
+                        continue;
+                    }
+                    $productDemand[$prodId] = ($productDemand[$prodId] ?? 0) + $qty;
+
+                    $item['price'] = $price;
+                    $item['title'] = $row['title'];
+                    $item['selling_type'] = $sellingType;
+                    $item['variants'] = $row['variants'];
+                    $item['full_set_pieces'] = $row['full_set_pieces'];
                     $lineTotal = round($price * $qty, 2);
                 }
             } else {
@@ -343,6 +600,7 @@ class OrderManager
         if (!empty($missing)) {
             return [
                 'success' => false,
+                'id' => 0,
                 'order_number' => $orderNumber,
                 'message' => 'These products are no longer available: ' . implode(', ', $missing) . '. Please refresh your bag and try again.',
                 'items' => $items,
@@ -354,6 +612,7 @@ class OrderManager
         if (!empty($unavailable)) {
             return [
                 'success' => false,
+                'id' => 0,
                 'order_number' => $orderNumber,
                 'message' => 'Sorry, we cannot fulfil this order: ' . implode('; ', $unavailable) . '.',
                 'items' => $items,
@@ -365,6 +624,7 @@ class OrderManager
         if (empty($pricedItems)) {
             return [
                 'success' => false,
+                'id' => 0,
                 'order_number' => $orderNumber,
                 'message' => 'This order has no valid items.',
                 'items' => [],
@@ -392,6 +652,7 @@ class OrderManager
             if (empty($couponRes['valid'])) {
                 return [
                     'success' => false,
+                    'id' => 0,
                     'order_number' => $orderNumber,
                     'message' => (string)($couponRes['message'] ?? "Coupon {$couponCode} is invalid or expired."),
                     'items' => $items,
@@ -432,14 +693,47 @@ class OrderManager
 
             $existing = null;
 
-            // Step 0: Check by idempotency_key if provided
+            // Step 0: Check by idempotency_key + payloadHash (conflict on altered payload)
             if ($idempotencyKey !== '') {
                 try {
+                    if (self::tableHasColumn($pdo, 'order_idempotency', 'idempotency_key')) {
+                        $recStmt = $pdo->prepare("SELECT * FROM `order_idempotency` WHERE `scope` = 'checkout' AND `actor_key` = ? AND `idempotency_key` = ? LIMIT 1");
+                        $recStmt->execute([$idemActorKey, $idempotencyKey]);
+                        $recRow = $recStmt->fetch(\PDO::FETCH_ASSOC);
+                        if ($recRow) {
+                            if (!empty($recRow['payload_hash']) && !hash_equals((string)$recRow['payload_hash'], $payloadHash)) {
+                                return [
+                                    'success'     => false,
+                                    'conflict'    => true,
+                                    'http_status' => 409,
+                                    'error_code'  => 'IDEMPOTENCY_CONFLICT',
+                                    'message'     => 'Idempotency key already used with a different order payload.'
+                                ];
+                            }
+                            if (!empty($recRow['response_json'])) {
+                                $decoded = json_decode((string)$recRow['response_json'], true);
+                                if (is_array($decoded) && !empty($decoded['order_number'])) {
+                                    $decoded['idempotent_replay'] = true;
+                                    $decoded['reused'] = true;
+                                    return $decoded;
+                                }
+                            }
+                        }
+                    }
                     if (self::ordersHasColumn($pdo, 'idempotency_key')) {
                         $idemStmt = $pdo->prepare("SELECT * FROM orders WHERE idempotency_key = ? LIMIT 1");
                         $idemStmt->execute([$idempotencyKey]);
                         $foundIdem = $idemStmt->fetch(\PDO::FETCH_ASSOC);
                         if ($foundIdem) {
+                            if (self::ordersHasColumn($pdo, 'idempotency_hash') && !empty($foundIdem['idempotency_hash']) && !hash_equals((string)$foundIdem['idempotency_hash'], $payloadHash)) {
+                                return [
+                                    'success'     => false,
+                                    'conflict'    => true,
+                                    'http_status' => 409,
+                                    'error_code'  => 'IDEMPOTENCY_CONFLICT',
+                                    'message'     => 'Idempotency key already used with a different order payload.'
+                                ];
+                            }
                             $existing = $foundIdem;
                         }
                     }
@@ -592,11 +886,12 @@ class OrderManager
                 $validPayment = in_array($paymentStatus, ['pending','paid','credit','refunded']) ? $paymentStatus : 'pending';
 
                 // Never fabricate fake tracking numbers or carrier names before dispatch booking.
-                $trackingNum = trim((string)($data['tracking_number'] ?? ($data['awb_number'] ?? '')));
-                $courierName = trim((string)($data['courier_name'] ?? ($data['courier'] ?? '')));
+                $isAdminOrder = !empty($_SESSION['admin_logged_in']);
+                $trackingNum = $isAdminOrder ? trim((string)($orderData['tracking_number'] ?? ($orderData['awb_number'] ?? ''))) : '';
+                $courierName = $isAdminOrder ? trim((string)($orderData['courier_name'] ?? ($orderData['courier'] ?? ''))) : '';
 
-                $cols = "order_number, customer_id, customer_name, customer_phone, channel, subtotal, discount, gst_rate, gst_amount, shipping_fee, total_amount, payment_method, payment_status, fulfillment_status, tracking_number, courier_name";
-                $vals = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?";
+                $cols = "order_number, customer_id, customer_name, customer_phone, channel, subtotal, discount, gst_amount, shipping_fee, total_amount, payment_method, payment_status, fulfillment_status, tracking_number, courier_name";
+                $vals = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?";
                 $orderParams = [
                     $orderNumber,
                     $customerId,
@@ -605,7 +900,6 @@ class OrderManager
                     $channel,
                     $subtotal,
                     $discount,
-                    $gstRate,
                     $gstAmount,
                     $shipping,
                     $grandTotal,
@@ -615,6 +909,11 @@ class OrderManager
                     $trackingNum !== '' ? $trackingNum : null,
                     $courierName !== '' ? $courierName : null
                 ];
+                if (self::ordersHasColumn($pdo, 'gst_rate')) {
+                    $cols .= ", gst_rate";
+                    $vals .= ", ?";
+                    $orderParams[] = $gstRate;
+                }
 
                 if ($shippingAddress !== '' && self::ordersHasColumn($pdo, 'shipping_address')) {
                     $cols .= ", shipping_address";
@@ -632,6 +931,24 @@ class OrderManager
                     $cols .= ", idempotency_key";
                     $vals .= ", ?";
                     $orderParams[] = $idempotencyKey;
+                }
+
+                if ($idempotencyKey !== '' && self::ordersHasColumn($pdo, 'idempotency_hash')) {
+                    $cols .= ", idempotency_hash";
+                    $vals .= ", ?";
+                    $orderParams[] = $payloadHash;
+                }
+
+                if (self::ordersHasColumn($pdo, 'order_state')) {
+                    $cols .= ", order_state";
+                    $vals .= ", ?";
+                    $orderParams[] = ($validPayment === 'paid' || $paymentMethod === 'cod') ? 'confirmed' : 'awaiting_payment';
+                }
+
+                if (self::ordersHasColumn($pdo, 'expires_at') && $validPayment === 'pending' && $paymentMethod !== 'cod') {
+                    $cols .= ", expires_at";
+                    $vals .= ", ?";
+                    $orderParams[] = date('Y-m-d H:i:s', time() + 1800);
                 }
 
                 if (self::ordersHasColumn($pdo, 'stock_decremented')) {
@@ -690,21 +1007,24 @@ class OrderManager
                     WHERE id = ? AND stock_qty >= ?
                 ");
 
-                $variantStockStmt = $pdo->prepare("
-                    UPDATE product_variants
-                    SET stock_qty = {$safeStockExpr}
-                    WHERE product_id = ? AND LOWER(color_name) = LOWER(?) AND LOWER(size_name) = LOWER(?) AND stock_qty >= ?
-                ");
+                $hasPvStatusCol = self::tableHasColumn($pdo, 'product_variants', 'status');
+                $variantByIdActiveStockStmt = $hasPvStatusCol
+                    ? $pdo->prepare("
+                        UPDATE product_variants
+                        SET stock_qty = {$safeStockExpr}
+                        WHERE id = ? AND COALESCE(LOWER(status), 'active') = 'active' AND stock_qty >= ?
+                    ")
+                    : $variantByIdStockStmt;
 
-                $variantAllStockStmt = $pdo->prepare("
-                    UPDATE product_variants
-                    SET stock_qty = {$safeStockExpr}
-                    WHERE product_id = ? AND stock_qty >= ?
-                ");
+                $hasReservationsTable = self::tableHasColumn($pdo, 'stock_reservations', 'order_id');
+                $resStatusVal = ($validPayment === 'paid' || $paymentMethod === 'cod') ? 'consumed' : 'held';
+                $resExpiryVal = ($resStatusVal === 'held') ? date('Y-m-d H:i:s', time() + 1800) : null;
+                $resStmt = $hasReservationsTable ? $pdo->prepare("
+                    INSERT INTO stock_reservations (order_id, order_number, product_id, variant_id, sku, qty_pieces, status, expires_at, consumed_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ") : null;
 
                 foreach ($items as $it) {
-                    // $items has already been rewritten with catalogue prices,
-                    // titles and SKUs, so nothing here comes from the request.
                     $prodId = (int)($it['product_id'] ?? $it['id'] ?? 0);
                     $prodTitle = $it['title'] ?? $it['name'] ?? 'Silk Saree';
                     $prodSku = $it['sku'] ?? 'DT-SKU';
@@ -713,9 +1033,10 @@ class OrderManager
                     $sellingType = $it['selling_type'] ?? 'single_piece';
 
                     if ($sellingType === 'full_set') {
+                        $quote = is_array($it['assortment_quote'] ?? null) ? $it['assortment_quote'] : null;
                         $fullSetPieces = max(1, (int)($it['full_set_pieces'] ?? 1));
                         $totalPhysicalQty = $qty * $fullSetPieces;
-                        $totalItemPrice = round($unitPrice * $fullSetPieces * $qty, 2);
+                        $totalItemPrice = $quote ? (float)$quote['total_price'] : round($unitPrice * $fullSetPieces * $qty, 2);
                         $vColor = 'All Configured Colors';
                         $vSize  = 'All Configured Sizes';
 
@@ -734,44 +1055,33 @@ class OrderManager
                         if ($stockStmt->rowCount() < 1) {
                             throw new \RuntimeException("Insufficient stock for {$prodTitle} (Full Set requires {$totalPhysicalQty} pieces).");
                         }
-                        // Decrement each variant in product_variants when present
-                        $variantAllStockStmt->execute([$qty, $prodId, $qty]);
+
+                        // Atomic sorted all-or-none variant assortment deduction
+                        $components = $quote['components'] ?? [];
+                        if (!empty($components)) {
+                            usort($components, static fn($a, $b) => (int)($a['variant_id'] ?? 0) <=> (int)($b['variant_id'] ?? 0));
+                            foreach ($components as $comp) {
+                                $cvId = (int)($comp['variant_id'] ?? 0);
+                                $cNeed = max(1, (int)($comp['qty_pieces'] ?? $qty));
+                                if ($cvId > 0) {
+                                    $variantByIdActiveStockStmt->execute([$cNeed, $cvId, $cNeed]);
+                                    if ($variantByIdActiveStockStmt->rowCount() < 1) {
+                                        throw new \RuntimeException("Insufficient stock or inactive variant in Full Set {$prodTitle}.");
+                                    }
+                                    if ($resStmt !== null) {
+                                        $resStmt->execute([$dbOrderId, $orderNumber, $prodId, $cvId, (string)($comp['sku'] ?? $prodSku), $cNeed, $resStatusVal, $resExpiryVal, ($resStatusVal === 'consumed' ? $nowTs : null), $nowTs]);
+                                    }
+                                }
+                            }
+                        } elseif ($resStmt !== null) {
+                            $resStmt->execute([$dbOrderId, $orderNumber, $prodId, null, $prodSku, $totalPhysicalQty, $resStatusVal, $resExpiryVal, ($resStatusVal === 'consumed' ? $nowTs : null), $nowTs]);
+                        }
                     } else {
-                        $totalItemPrice = round($unitPrice * $qty, 2);
-                        $vColor = self::variantValue($it['color'] ?? $it['variant_color'] ?? '', ['standard']);
-                        $vSize  = self::variantValue($it['size'] ?? $it['variant_size'] ?? '', ['standard']);
-                        $varId  = !empty($it['variant_id']) ? (int)$it['variant_id'] : null;
-
-                        // If variant_id is provided, populate variant color, size, and SKU from product variants if empty
-                        if ($varId > 0 && !empty($it['variants']) && is_array($it['variants'])) {
-                            foreach ($it['variants'] as $vCandidate) {
-                                if ((int)$vCandidate['id'] === $varId) {
-                                    if (empty($vColor) && !empty($vCandidate['color_name'])) {
-                                        $vColor = $vCandidate['color_name'];
-                                    }
-                                    if (empty($vSize) && !empty($vCandidate['size_name'])) {
-                                        $vSize = $vCandidate['size_name'];
-                                    }
-                                    if (!empty($vCandidate['sku'])) {
-                                        $prodSku = $vCandidate['sku'];
-                                    }
-                                    break;
-                                }
-                            }
-                        }
-
-                        // If varId is not provided, try to match by color & size
-                        if (!$varId && !empty($it['variants']) && is_array($it['variants'])) {
-                            foreach ($it['variants'] as $vCandidate) {
-                                if (strcasecmp((string)($vCandidate['color_name'] ?? ''), (string)$vColor) === 0 && strcasecmp((string)($vCandidate['size_name'] ?? ''), (string)$vSize) === 0) {
-                                    $varId = (int)$vCandidate['id'];
-                                    if (!empty($vCandidate['sku'])) {
-                                        $prodSku = $vCandidate['sku'];
-                                    }
-                                    break;
-                                }
-                            }
-                        }
+                        $quote = ($channel === 'wholesale' && is_array($it['assortment_quote'] ?? null)) ? $it['assortment_quote'] : null;
+                        $totalItemPrice = $quote ? (float)$quote['total_price'] : round($unitPrice * $qty, 2);
+                        $vColor = $quote ? 'All Configured Colors' : self::variantValue($it['color'] ?? $it['variant_color'] ?? '', ['standard']);
+                        $vSize  = $quote ? 'All Configured Sizes' : self::variantValue($it['size'] ?? $it['variant_size'] ?? '', ['standard']);
+                        $varId  = (!$quote && !empty($it['variant_id'])) ? (int)$it['variant_id'] : null;
 
                         if ($hasVariantCols && $hasSellingTypeCol && $hasVariantIdCol) {
                             $itemStmt->execute([$dbOrderId, $prodId, $varId, $prodTitle, $prodSku, 'single_piece', $vColor, $vSize, $unitPrice, $qty, $totalItemPrice]);
@@ -789,14 +1099,38 @@ class OrderManager
                             throw new \RuntimeException("Insufficient stock for {$prodTitle}.");
                         }
 
-                        // Decrement specific variant stock atomically when a real variant row is matched
-                        if ($varId && $varId > 0) {
-                            $variantByIdStockStmt->execute([$qty, $varId, $qty]);
-                            if ($variantByIdStockStmt->rowCount() < 1) {
-                                throw new \RuntimeException("Selected variant of {$prodTitle} is out of stock.");
+                        if ($quote && !empty($quote['components'])) {
+                            // Wholesale Single Piece MCQ: deduct every required active variant atomically
+                            $components = $quote['components'];
+                            usort($components, static fn($a, $b) => (int)($a['variant_id'] ?? 0) <=> (int)($b['variant_id'] ?? 0));
+                            foreach ($components as $comp) {
+                                $cvId = (int)($comp['variant_id'] ?? 0);
+                                $cNeed = max(1, (int)($comp['qty_pieces'] ?? 1));
+                                if ($cvId > 0) {
+                                    $variantByIdActiveStockStmt->execute([$cNeed, $cvId, $cNeed]);
+                                    if ($variantByIdActiveStockStmt->rowCount() < 1) {
+                                        throw new \RuntimeException("Insufficient variant stock for Wholesale MCQ {$prodTitle}.");
+                                    }
+                                    if ($resStmt !== null) {
+                                        $resStmt->execute([$dbOrderId, $orderNumber, $prodId, $cvId, (string)($comp['sku'] ?? $prodSku), $cNeed, $resStatusVal, $resExpiryVal, ($resStatusVal === 'consumed' ? $nowTs : null), $nowTs]);
+                                    }
+                                }
                             }
-                        } elseif ($vColor !== '' && $vSize !== '' && !empty($it['variants'])) {
-                            $variantStockStmt->execute([$qty, $prodId, $vColor, $vSize, $qty]);
+                        } elseif ($varId && $varId > 0) {
+                            $variantByIdActiveStockStmt->execute([$qty, $varId, $qty]);
+                            if ($variantByIdActiveStockStmt->rowCount() < 1) {
+                                throw new \RuntimeException("Selected variant of {$prodTitle} is out of stock or inactive.");
+                            }
+                            if ($resStmt !== null) {
+                                $resStmt->execute([$dbOrderId, $orderNumber, $prodId, $varId, $prodSku, $qty, $resStatusVal, $resExpiryVal, ($resStatusVal === 'consumed' ? $nowTs : null), $nowTs]);
+                            }
+                        } else {
+                            if (!empty($it['variants'])) {
+                                throw new \RuntimeException("Valid variant selection required for {$prodTitle}.");
+                            }
+                            if ($resStmt !== null) {
+                                $resStmt->execute([$dbOrderId, $orderNumber, $prodId, null, $prodSku, $qty, $resStatusVal, $resExpiryVal, ($resStatusVal === 'consumed' ? $nowTs : null), $nowTs]);
+                            }
                         }
                     }
                 }
@@ -870,8 +1204,28 @@ class OrderManager
             'whatsapp_notice' => self::generateWhatsAppNotice($orderNumber, $grandTotal, $customerName)
         ];
 
-        if ($idempotencyKey !== '' && $isSuccess) {
-            self::$mockIdempotencyCache[$idempotencyKey] = $orderResultPayload;
+        if (!$liveDb && $idempotencyKey !== '' && $isSuccess) {
+            $storedPayload = $orderResultPayload;
+            $storedPayload['_payload_hash'] = $payloadHash;
+            self::$mockIdempotencyCache[$idemActorKey . '|' . $idempotencyKey] = $storedPayload;
+        }
+        if ($liveDb && $idempotencyKey !== '' && $isSuccess && self::tableHasColumn($pdo, 'order_idempotency', 'idempotency_key')) {
+            try {
+                $pdo->prepare("
+                    INSERT INTO `order_idempotency` (`scope`, `actor_key`, `idempotency_key`, `payload_hash`, `order_id`, `order_number`, `response_json`, `status`, `created_at`)
+                    VALUES ('checkout', ?, ?, ?, ?, ?, ?, 'committed', ?)
+                ")->execute([
+                    $idemActorKey,
+                    $idempotencyKey,
+                    $payloadHash,
+                    $dbOrderId,
+                    $orderNumber,
+                    json_encode($orderResultPayload),
+                    date('Y-m-d H:i:s'),
+                ]);
+            } catch (\Throwable $e) {
+                error_log('[order_idempotency persist warning] ' . $e->getMessage());
+            }
         }
 
         return $orderResultPayload;
@@ -1231,7 +1585,8 @@ class OrderManager
                     $params[] = $courier;
                 }
                 if (self::ordersHasColumn($db, 'updated_at')) {
-                    $setCols[] = "updated_at = NOW()";
+                    $setCols[] = "updated_at = ?";
+                    $params[] = date('Y-m-d H:i:s');
                 }
 
                 if (empty($setCols)) {
@@ -1286,7 +1641,8 @@ class OrderManager
                             }
 
                             $hCols[] = 'created_at';
-                            $hVals[] = 'NOW()';
+                            $hVals[] = '?';
+                            $hParams[] = date('Y-m-d H:i:s');
 
                             $hSql = "INSERT INTO order_status_history (" . implode(', ', $hCols) . ") VALUES (" . implode(', ', $hVals) . ")";
                             $hStmt = $db->prepare($hSql);
@@ -1513,6 +1869,284 @@ class OrderManager
             'updated_ids' => $updatedIds,
             'status' => $status
         ];
+    }
+
+    /**
+     * Cancel an eligible order and atomically release held reservations exactly once (C11 / T13-035, T13-036).
+     */
+    public static function cancelOrder($orderIdentifier, string $reason = '', string $actor = 'Admin', bool $fromExpiry = false): array
+    {
+        $db = Database::getConnection();
+        if ($db === null || Database::isMockMode()) {
+            return ['success' => false, 'http_status' => 503, 'message' => 'Database unavailable'];
+        }
+
+        $nowTs = date('Y-m-d H:i:s');
+        $targetResState = $fromExpiry ? 'expired' : 'released';
+        $targetOrderState = $fromExpiry ? 'expired' : 'cancelled';
+
+        try {
+            $startedTx = !$db->inTransaction();
+            if ($startedTx) {
+                $db->beginTransaction();
+            }
+
+            $stmt = $db->prepare("SELECT * FROM orders WHERE id = ? OR order_number = ? LIMIT 1");
+            $stmt->execute([is_numeric($orderIdentifier) ? (int)$orderIdentifier : 0, (string)$orderIdentifier]);
+            $order = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$order) {
+                if ($startedTx && $db->inTransaction()) $db->rollBack();
+                return ['success' => false, 'http_status' => 404, 'message' => 'Order not found'];
+            }
+
+            $orderId = (int)$order['id'];
+            $orderNum = (string)$order['order_number'];
+            $fulf = strtolower(trim((string)($order['fulfillment_status'] ?? ($order['order_state'] ?? ''))));
+            $paySt = strtolower(trim((string)($order['payment_status'] ?? 'pending')));
+
+            if (in_array($fulf, ['delivered', 'shipped', 'dispatched', 'out_for_delivery'], true)) {
+                if ($startedTx && $db->inTransaction()) $db->rollBack();
+                return ['success' => false, 'http_status' => 409, 'message' => "Cannot cancel order {$orderNum} in '{$fulf}' state."];
+            }
+            if ($fromExpiry && $paySt === 'paid') {
+                if ($startedTx && $db->inTransaction()) $db->rollBack();
+                return ['success' => false, 'http_status' => 409, 'message' => "Cannot expire already-paid order {$orderNum}."];
+            }
+            if ($fulf === 'cancelled' || $fulf === 'expired') {
+                if ($startedTx && $db->inTransaction()) $db->commit();
+                return [
+                    'success'            => true,
+                    'already_cancelled'  => true,
+                    'released_pieces'    => 0,
+                    'order_number'       => $orderNum,
+                    'message'            => "Order {$orderNum} was already cancelled/expired; no double restock."
+                ];
+            }
+
+            $releasedPieces = 0;
+            $hasResTable = self::tableHasColumn($db, 'stock_reservations', 'order_id');
+            if ($hasResTable) {
+                $statusFilter = $fromExpiry ? "status = 'held'" : "status IN ('held', 'consumed')";
+                $rStmt = $db->prepare("SELECT * FROM stock_reservations WHERE (order_id = ? OR order_number = ?) AND {$statusFilter} ORDER BY id ASC");
+                $rStmt->execute([$orderId, $orderNum]);
+                $heldRows = $rStmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+                if (!empty($heldRows)) {
+                    $claimRes = $db->prepare("UPDATE stock_reservations SET status = ?, released_at = ? WHERE id = ? AND {$statusFilter}");
+                    $addVar = $db->prepare("UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?");
+                    $addProd = $db->prepare("UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?");
+                    foreach ($heldRows as $hr) {
+                        $claimRes->execute([$targetResState, $nowTs, (int)$hr['id']]);
+                        if ($claimRes->rowCount() < 1) {
+                            continue;
+                        }
+                        $qtyPcs = max(0, (int)($hr['qty_pieces'] ?? 0));
+                        $vId = !empty($hr['variant_id']) ? (int)$hr['variant_id'] : 0;
+                        $pId = (int)$hr['product_id'];
+                        if ($qtyPcs > 0) {
+                            $addProd->execute([$qtyPcs, $pId]);
+                            if ($vId > 0) {
+                                $addVar->execute([$qtyPcs, $vId]);
+                            }
+                            $releasedPieces += $qtyPcs;
+                        }
+                    }
+                }
+            }
+
+            // Transition order state atomically to cancelled
+            $sets = ["fulfillment_status = 'cancelled'"];
+            $uParams = [];
+            if (self::ordersHasColumn($db, 'order_status')) {
+                $sets[] = "order_status = 'cancelled'";
+            }
+            if (self::ordersHasColumn($db, 'order_state')) {
+                $sets[] = "order_state = ?";
+                $uParams[] = $targetOrderState;
+            }
+            if (self::ordersHasColumn($db, 'cancelled_at')) {
+                $sets[] = "cancelled_at = ?";
+                $uParams[] = $nowTs;
+            }
+            if (self::ordersHasColumn($db, 'cancelled_reason') && $reason !== '') {
+                $sets[] = "cancelled_reason = ?";
+                $uParams[] = $reason;
+            }
+            if (self::ordersHasColumn($db, 'updated_at')) {
+                $sets[] = "updated_at = ?";
+                $uParams[] = $nowTs;
+            }
+            $uParams[] = $orderId;
+            $updOrd = $db->prepare("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND LOWER(COALESCE(fulfillment_status, 'processing')) != 'cancelled'");
+            $updOrd->execute($uParams);
+
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+            return [
+                'success'           => true,
+                'already_cancelled' => false,
+                'released_pieces'   => $releasedPieces,
+                'order_number'      => $orderNum,
+                'state'             => $targetOrderState,
+                'message'           => "Order {$orderNum} cancelled cleanly; {$releasedPieces} held piece(s) released."
+            ];
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            return ['success' => false, 'http_status' => 500, 'message' => 'Cancel failed: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Expire pending unpaid holds past expires_at and release stock once (C11).
+     */
+    public static function expirePendingReservations(?string $nowIso = null): array
+    {
+        $db = Database::getConnection();
+        if ($db === null || Database::isMockMode()) {
+            return ['expired_orders' => 0, 'released_pieces' => 0];
+        }
+        $cutoff = $nowIso ?: date('Y-m-d H:i:s');
+        $hasOrdExp = self::ordersHasColumn($db, 'expires_at');
+        $hasResTable = self::tableHasColumn($db, 'stock_reservations', 'expires_at');
+        if (!$hasOrdExp && !$hasResTable) {
+            return ['success' => true, 'expired_orders' => 0, 'released_pieces' => 0];
+        }
+        $expConds = [];
+        $expParams = [];
+        if ($hasOrdExp) {
+            $expConds[] = "(expires_at IS NOT NULL AND expires_at <= ?)";
+            $expParams[] = $cutoff;
+        }
+        if ($hasResTable) {
+            $expConds[] = "EXISTS (SELECT 1 FROM stock_reservations sr WHERE sr.order_id = orders.id AND sr.status = 'held' AND sr.expires_at IS NOT NULL AND sr.expires_at <= ?)";
+            $expParams[] = $cutoff;
+        }
+        $st = $db->prepare("
+            SELECT id, order_number FROM orders
+            WHERE (" . implode(' OR ', $expConds) . ")
+              AND LOWER(COALESCE(payment_status, 'pending')) = 'pending'
+              AND LOWER(COALESCE(fulfillment_status, 'processing')) NOT IN ('cancelled', 'delivered', 'shipped')
+            ORDER BY id ASC
+        ");
+        $st->execute($expParams);
+        $due = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        $expCount = 0;
+        $relPcs = 0;
+        foreach ($due as $row) {
+            $res = self::cancelOrder((int)$row['id'], 'Payment reservation expired', 'Scheduler', true);
+            if (!empty($res['success']) && empty($res['already_cancelled'])) {
+                $expCount++;
+                $relPcs += (int)($res['released_pieces'] ?? 0);
+            }
+        }
+        return ['success' => true, 'expired_orders' => $expCount, 'released_pieces' => $relPcs];
+    }
+
+    /**
+     * Return inspection disposition + exact-once stock restock (C13 / T13-037, T13-038).
+     */
+    public static function processReturnInspection(int $returnId, string $disposition, string $inspector = 'Admin', string $notes = '', ?int $overrideOrderItemId = null, ?int $overrideQty = null): array
+    {
+        $db = Database::getConnection();
+        if ($db === null || Database::isMockMode()) {
+            return ['success' => false, 'http_status' => 503, 'message' => 'Database unavailable'];
+        }
+        $disp = strtolower(trim($disposition));
+        if ($disp === 'restock' || $disp === 'restock_good') {
+            $disp = 'restockable';
+        }
+        if (!in_array($disp, ['restockable', 'damaged', 'rejected'], true)) {
+            return ['success' => false, 'http_status' => 400, 'message' => 'Invalid inspection disposition.'];
+        }
+        $nowTs = date('Y-m-d H:i:s');
+
+        try {
+            $table = self::tableHasColumn($db, 'order_returns', 'id') ? 'order_returns'
+                : (self::tableHasColumn($db, 'returns', 'id') ? 'returns' : null);
+            if ($table === null) {
+                return ['success' => false, 'http_status' => 500, 'message' => 'Returns table unavailable'];
+            }
+
+            $startedTx = !$db->inTransaction();
+            if ($startedTx) $db->beginTransaction();
+
+            $rStmt = $db->prepare("SELECT * FROM {$table} WHERE id = ? LIMIT 1");
+            $rStmt->execute([$returnId]);
+            $ret = $rStmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$ret) {
+                if ($startedTx && $db->inTransaction()) $db->rollBack();
+                return ['success' => false, 'http_status' => 404, 'message' => 'Return record not found'];
+            }
+
+            $orderNum = (string)($ret['order_number'] ?? '');
+            $ordStmt = $db->prepare("SELECT id FROM orders WHERE order_number = ? LIMIT 1");
+            $ordStmt->execute([$orderNum]);
+            $orderId = (int)$ordStmt->fetchColumn();
+            $itemId = $overrideOrderItemId ?? (int)($ret['order_item_id'] ?? 0);
+            $retQty = $overrideQty ?? max(1, (int)($ret['return_qty'] ?? 1));
+
+            // Validate item ownership and maximum ordered quantity (T13-037)
+            $orderItem = null;
+            if ($orderId > 0) {
+                if ($itemId > 0) {
+                    $oiStmt = $db->prepare("SELECT * FROM order_items WHERE id = ? AND order_id = ? LIMIT 1");
+                    $oiStmt->execute([$itemId, $orderId]);
+                    $orderItem = $oiStmt->fetch(\PDO::FETCH_ASSOC) ?: null;
+                    if (!$orderItem) {
+                        if ($startedTx && $db->inTransaction()) $db->rollBack();
+                        return ['success' => false, 'http_status' => 400, 'message' => 'Return item does not belong to order ' . $orderNum];
+                    }
+                    $maxQty = (int)($orderItem['quantity'] ?? 1);
+                    if ($retQty > $maxQty) {
+                        if ($startedTx && $db->inTransaction()) $db->rollBack();
+                        return ['success' => false, 'http_status' => 400, 'message' => "Return quantity ({$retQty}) exceeds ordered quantity ({$maxQty})."];
+                    }
+                }
+            }
+
+            $restockedQty = 0;
+            $newStatus = $disp === 'rejected' ? 'rejected' : ($disp === 'restockable' ? 'restocked' : 'inspected');
+            $qcVal = $disp === 'rejected' ? 'failed' : ($disp === 'damaged' ? 'damaged' : 'passed');
+
+            if ($disp === 'restockable') {
+                if (!empty($ret['restocked_at'])) {
+                    if ($startedTx && $db->inTransaction()) $db->rollBack();
+                    return ['success' => false, 'http_status' => 409, 'conflict' => true, 'message' => 'Return already restocked; duplicate restock blocked.'];
+                }
+                $claimSql = "UPDATE {$table} SET status = ?, qc_status = ?, inspection_disposition = ?, inspected_by = ?, inspected_at = ?, restocked_at = ? WHERE id = ? AND restocked_at IS NULL";
+                $claim = $db->prepare($claimSql);
+                $claim->execute([$newStatus, $qcVal, $disp, $inspector, $nowTs, $nowTs, $returnId]);
+                if ($claim->rowCount() < 1) {
+                    if ($startedTx && $db->inTransaction()) $db->rollBack();
+                    return ['success' => false, 'http_status' => 409, 'conflict' => true, 'message' => 'Return already restocked concurrently.'];
+                }
+                if ($orderItem) {
+                    $prodId = (int)$orderItem['product_id'];
+                    $varId = !empty($orderItem['variant_id']) ? (int)$orderItem['variant_id'] : 0;
+                    $db->prepare("UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?")->execute([$retQty, $prodId]);
+                    if ($varId > 0) {
+                        $db->prepare("UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?")->execute([$retQty, $varId]);
+                    }
+                    $restockedQty = $retQty;
+                }
+            } else {
+                $updSql = "UPDATE {$table} SET status = ?, qc_status = ?, inspection_disposition = ?, inspected_by = ?, inspected_at = ? WHERE id = ?";
+                $db->prepare($updSql)->execute([$newStatus, $qcVal, $disp, $inspector, $nowTs, $returnId]);
+            }
+
+            if ($startedTx && $db->inTransaction()) $db->commit();
+            return [
+                'success'       => true,
+                'return_id'     => $returnId,
+                'disposition'   => $disp,
+                'status'        => $newStatus,
+                'restocked_qty' => $restockedQty,
+                'message'       => $restockedQty > 0 ? "QC passed; restocked {$restockedQty} pc(s) once." : "Inspection recorded ({$disp})."
+            ];
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            return ['success' => false, 'http_status' => 500, 'message' => 'Return inspection failed: ' . $e->getMessage()];
+        }
     }
 }
 

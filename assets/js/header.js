@@ -45,15 +45,39 @@
         if (!searchInput) return;
 
         var debounceTimeout = null;
+        var activeSearchController = null;
+        var activeSearchSeq = 0;
+
+        function escHdrHtml(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function performSearch(q) {
             var cat = catSelect ? catSelect.value : 'All';
+            var seq = ++activeSearchSeq;
+            if (activeSearchController && typeof activeSearchController.abort === 'function') {
+                try {
+                    activeSearchController.abort();
+                } catch {
+                    // AbortError or unsupported AbortController ignored
+                }
+            }
+            activeSearchController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            var opts = activeSearchController
+                ? { signal: activeSearchController.signal, credentials: 'same-origin' }
+                : { credentials: 'same-origin' };
 
-            fetch('/api/search.php?q=' + encodeURIComponent(q || '') + '&cat=' + encodeURIComponent(cat || 'All'))
+            fetch('/api/search.php?q=' + encodeURIComponent(q || '') + '&cat=' + encodeURIComponent(cat || 'All'), opts)
                 .then(function (r) {
                     return r.json();
                 })
                 .then(function (res) {
+                    if (seq !== activeSearchSeq) return;
                     var data = res.data || res.results || {};
                     if (!data || (!data.products.length && !data.categories.length && !data.trending.length)) {
                         suggestionsBox.innerHTML =
@@ -72,7 +96,7 @@
                                 '<a href="/shop.php?search=' +
                                 encodeURIComponent(t) +
                                 '" style="font-size:0.75rem; background:#FAF5E8; border:1px solid #D4AF37; padding:3px 8px; border-radius:12px; color:#705114; text-decoration:none; font-weight:600;">' +
-                                t +
+                                escHdrHtml(t) +
                                 '</a>';
                         });
                         html += '</div>';
@@ -88,7 +112,7 @@
                                 '" class="dt-suggestion-item">' +
                                 '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#8A681F;fill:none;stroke-width:2;"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
                                 '<span>' +
-                                c.name +
+                                escHdrHtml(c.name) +
                                 '</span>' +
                                 '</a>';
                         });
@@ -102,16 +126,16 @@
                         data.products.forEach(function (p) {
                             html +=
                                 '<a href="' +
-                                p.url +
+                                escHdrHtml(p.url) +
                                 '" class="dt-suggestion-item">' +
                                 '<img src="' +
-                                p.image +
+                                escHdrHtml(p.image || '/assets/images/no-image.svg') +
                                 '" class="dt-suggestion-thumb" alt="' +
-                                p.name +
+                                escHdrHtml(p.name) +
                                 '" />' +
                                 '<div style="flex:1; overflow:hidden;">' +
                                 '<div style="font-weight:700; font-size:0.82rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">' +
-                                p.name +
+                                escHdrHtml(p.name) +
                                 '</div>' +
                                 '<div style="font-size:0.75rem; color:#8A681F; font-weight:800;">₹' +
                                 Number(p.price).toLocaleString('en-IN') +
@@ -124,7 +148,8 @@
                     suggestionsBox.innerHTML = html;
                     suggestionsBox.style.display = 'block';
                 })
-                .catch(function () {
+                .catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
                     suggestionsBox.style.display = 'none';
                 });
         }

@@ -235,13 +235,24 @@ run_test("Sec57.2: dt_api_error_response Returns Safe Generic Message in Product
 // ============================================================================
 echo "--- Section 58: Safe Public Diagnostics ---\n";
 
-run_test("Sec58.1: api/health.php Returns 200 with Subsystem Statuses", function() {
-    $res = invoke_endpoint('api/health.php', null);
-    if ($res['status'] !== 200 || !is_array($res['json'])) {
+run_test("Sec58.1: api/health.php Returns 200 Safe Public Probe & Admin Subsystem Statuses", function() {
+    $pub = invoke_endpoint('api/health.php', null);
+    if ($pub['status'] !== 200 || !is_array($pub['json']) || ($pub['json']['status'] ?? '') !== 'healthy') {
+        return false;
+    }
+    if (isset($pub['json']['subsystems'])) {
         return false;
     }
 
-    $json = $res['json'];
+    $adm = invoke_endpoint('api/health.php', [
+        'admin_logged_in' => true,
+        'admin_user' => ['id' => 1, 'role' => 'super_admin'],
+    ]);
+    if ($adm['status'] !== 200 || !is_array($adm['json'])) {
+        return false;
+    }
+
+    $json = $adm['json'];
     return ($json['status'] ?? '') === 'healthy'
         && isset($json['subsystems']['api_router'])
         && isset($json['subsystems']['cart_session']);

@@ -16,7 +16,8 @@ require_once __DIR__ . '/src/Auth.php';
 use DTBrand\OrderManager;
 use DTBrand\Auth;
 
-$currentUser = Auth::getCurrentUser();
+$trackAuthContext = Auth::resolveVerifiedUserRole();
+$currentUser = $trackAuthContext['user'];
 
 $orderNoInput = trim($_GET['order_number'] ?? ($_POST['order_number'] ?? ''));
 $phoneInput   = trim($_GET['phone'] ?? ($_POST['phone'] ?? ''));

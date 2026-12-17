@@ -13,16 +13,10 @@ use DTBrand\ProductCatalog;
 use DTBrand\Auth;
 
 Auth::initSession();
-$currentUser = Auth::getCurrentUser();
+$authContext = Auth::resolveVerifiedUserRole();
+$currentUser = $authContext['user'];
 $csrfToken = Auth::generateCsrfToken();
-$userRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $userRole = 'admin';
-} elseif ($currentUser) {
-    $userRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? 'customer'))));
-}
-if ($userRole === 'wholesaler') { $userRole = 'wholesale'; }
-if ($userRole === '' || $userRole === 'retail') { $userRole = 'customer'; }
+$userRole = $authContext['role'];
 
 $dbProductsForCheckout = ProductCatalog::getForRole($userRole);
 ?>

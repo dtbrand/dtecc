@@ -43,20 +43,28 @@ fputcsv($out, [
     'reseller_price', 'stock_qty', 'fabric', 'occasion', 'description', 'status',
 ]);
 
+$sanitizeCsv = static function ($value): string {
+    $str = (string)$value;
+    if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        return "'" . $str;
+    }
+    return $str;
+};
+
 foreach ($products as $p) {
     fputcsv($out, [
-        (string)($p['title'] ?? ''),
-        (string)($p['sku'] ?? ''),
-        (string)($p['category'] ?? ''),
+        $sanitizeCsv($p['title'] ?? ''),
+        $sanitizeCsv($p['sku'] ?? ''),
+        $sanitizeCsv($p['category'] ?? ($p['category_name'] ?? '')),
         (string)($p['retail_price'] ?? ''),
         (string)($p['mrp'] ?? ''),
         (string)($p['wholesale_price'] ?? ''),
         (string)($p['reseller_price'] ?? ''),
         (string)($p['stock_qty'] ?? ''),
-        (string)($p['fabric'] ?? ''),
-        (string)($p['occasion'] ?? ''),
-        (string)($p['description'] ?? ''),
-        (string)($p['status'] ?? ''),
+        $sanitizeCsv($p['fabric'] ?? ''),
+        $sanitizeCsv($p['occasion'] ?? ''),
+        $sanitizeCsv($p['description'] ?? ''),
+        $sanitizeCsv($p['status'] ?? ''),
     ]);
 }
 fclose($out);

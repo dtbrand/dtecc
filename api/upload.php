@@ -44,8 +44,8 @@ try {
         'video/mp4'  => 'mp4',
     ];
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mimeType = finfo_file($finfo, $uploadedFile['tmp_name']);
-    finfo_close($finfo);
+    $mimeType = $finfo ? finfo_file($finfo, $uploadedFile['tmp_name']) : '';
+    unset($finfo);
 
     if (!isset($allowedMimes[$mimeType])) {
         http_response_code(400);

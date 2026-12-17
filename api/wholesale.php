@@ -186,80 +186,17 @@ try {
     // ── 2. CALCULATE BULK LOT VOLUME (GET/POST) ──
     if ($action === 'calculate_lot') {
         $productId = (int)($data['product_id'] ?? ($_GET['product_id'] ?? 0));
-        $lotType = $data['lot_type'] ?? ($_GET['lot_type'] ?? 'half_set');
+        $lotType = (string)($data['lot_type'] ?? ($_GET['lot_type'] ?? 'half_set'));
 
-        if ($productId <= 0) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'Product ID is required']);
+        $lotCalc = dt_wholesale_compute_lot($productId, $lotType);
+        if (empty($lotCalc['success'])) {
+            http_response_code((int)($lotCalc['http_status'] ?? 200));
+            unset($lotCalc['http_status']);
+            echo json_encode($lotCalc);
             exit;
         }
-
-        $product = ProductCatalog::getById($productId);
-        if (!$product) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => 'Product not found']);
-            exit;
-        }
-
-        $lotKeys = ['single' => 'single', 'half_set' => 'half_set', 'full_set' => 'full_set', 'master_bale' => 'master_bale'];
-        if (!isset($lotKeys[$lotType])) {
-            $lotType = 'half_set';
-        }
-        $qty = (int)($product['moq_lots'][$lotType] ?? 0);
-        if ($qty <= 0) {
-            if ($lotType === 'full_set') {
-                $qty = max(1, (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 1)));
-            } elseif ($lotType === 'half_set') {
-                $fsPieces = (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 2));
-                $qty = max(1, (int)ceil($fsPieces / 2));
-            } elseif ($lotType === 'single') {
-                $qty = 1;
-            } elseif ($lotType === 'master_bale') {
-                $fsPieces = (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 10));
-                $qty = max(10, $fsPieces * 4);
-            }
-        }
-        if ($qty <= 0) {
-            echo json_encode([
-                'success' => false,
-                'lot_type' => $lotType,
-                'message' => 'No lot size recorded for this product MOQ.'
-            ]);
-            exit;
-        }
-
-        $unitWholesalePrice = ($lotType === 'full_set' && !empty($product['full_set_wholesale_price']) && (float)$product['full_set_wholesale_price'] > 0)
-            ? (float)$product['full_set_wholesale_price']
-            : (float)($product['wholesale_price'] ?? ($product['effective_wholesale_price'] ?? 0));
-        if ($unitWholesalePrice <= 0) {
-            echo json_encode([
-                'success' => false,
-                'lot_type' => $lotType,
-                'pieces' => $qty,
-                'message' => 'This product has no wholesale rate set yet.'
-            ]);
-            exit;
-        }
-
-        $mrp = (float)($product['mrp'] ?? ($product['retail_price'] ?? 0));
-        $subtotal = $unitWholesalePrice * $qty;
-        $orderCalc = PricingCalculator::calculateOrderTotal($subtotal, 0.0, 0.0, 5.0);
-
-        echo json_encode([
-            'success' => true,
-            'lot_type' => $lotType,
-            'pieces' => $qty,
-            'product' => [
-                'id' => $product['id'],
-                'name' => $product['name'] ?? ($product['title'] ?? ''),
-                'mrp' => $mrp,
-                'lot_discount_percent' => $mrp > 0 ? round((($mrp - $unitWholesalePrice) / $mrp) * 100, 2) : 0,
-                'unit_wholesale_price' => $unitWholesalePrice,
-                'lot_subtotal' => $orderCalc['subtotal'],
-                'gst_amount' => $orderCalc['gst'],
-                'lot_grand_total' => $orderCalc['grand_total']
-            ]
-        ]);
+        unset($lotCalc['http_status']);
+        echo json_encode($lotCalc);
         exit;
     }
 
@@ -660,6 +597,116 @@ try {
         exit;
     }
 
+    if ($action === 'get_rfqs') {
+        $roleUser = dt_api_require_role($allowedPortalRoles, 'view wholesale RFQ quotes');
+        $userId = (int)($roleUser['id'] ?? 0);
+        if ($pdo === null || Database::isMockMode()) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'message' => 'Quotations database unavailable.']);
+            exit;
+        }
+        if (dt_api_is_admin()) {
+            $rows = $pdo->query('SELECT * FROM quotations ORDER BY id DESC LIMIT 100')->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        } else {
+            $st = $pdo->prepare('SELECT * FROM quotations WHERE customer_id = ? ORDER BY id DESC LIMIT 50');
+            $st->execute([$userId]);
+            $rows = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        }
+        echo json_encode(['success' => true, 'quotations' => $rows]);
+        exit;
+    }
+
+    if ($action === 'submit_rfq') {
+        $roleUser = dt_api_require_role($allowedPortalRoles, 'submit wholesale RFQ quote');
+        dt_api_require_csrf(null, $data);
+        if ($pdo === null || Database::isMockMode()) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'message' => 'Quotations database unavailable.']);
+            exit;
+        }
+        $userId = (int)($roleUser['id'] ?? 0);
+        $rawItems = is_array($data['items'] ?? null) ? $data['items'] : [];
+        if (empty($rawItems) && !empty($data['product_id'])) {
+            $rawItems = [[
+                'product_id' => (int)$data['product_id'],
+                'lot_type' => (string)($data['lot_type'] ?? 'full_set'),
+                'lots' => max(1, (int)($data['lots'] ?? ($data['qty'] ?? 1))),
+            ]];
+        }
+        if (empty($rawItems)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'At least one SKU / lot is required for an RFQ quote.']);
+            exit;
+        }
+
+        $totalPieces = 0;
+        $estimatedSubtotal = 0.0;
+        $summaryLines = [];
+        foreach ($rawItems as $it) {
+            $pid = (int)($it['product_id'] ?? 0);
+            $lotType = (string)($it['lot_type'] ?? 'full_set');
+            $lots = max(1, min(500, (int)($it['lots'] ?? 1)));
+            $calc = dt_wholesale_compute_lot($pid, $lotType);
+            if (empty($calc['success'])) {
+                http_response_code((int)($calc['http_status'] ?? 400));
+                echo json_encode(['success' => false, 'message' => $calc['message'] ?? 'Invalid RFQ item']);
+                exit;
+            }
+            $linePieces = (int)$calc['pieces'] * $lots;
+            $lineSubtotal = round((float)$calc['product']['lot_subtotal'] * $lots, 2);
+            $totalPieces += $linePieces;
+            $estimatedSubtotal += $lineSubtotal;
+            $summaryLines[] = sprintf('%s (%s x%d = %d pcs)', $calc['product']['name'], $lotType, $lots, $linePieces);
+        }
+
+        $totals = PricingCalculator::calculateOrderTotal($estimatedSubtotal, 0.0, 0.0, 5.0);
+        $quoteNo = 'DT-RFQ-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $custRow = $userId > 0 ? CustomerManager::getById($userId) : null;
+        $companyName = trim((string)($data['company_name'] ?? ($custRow['business_name'] ?? ($custRow['name'] ?? ($roleUser['name'] ?? 'Wholesale Partner'))))) ?: 'Wholesale Partner';
+        $contactPerson = trim((string)($data['contact_person'] ?? ($custRow['name'] ?? ($roleUser['name'] ?? 'Partner')))) ?: 'Partner';
+        $phone = trim((string)($data['phone'] ?? ($custRow['phone'] ?? ($roleUser['phone'] ?? ''))));
+        $email = trim((string)($data['email'] ?? ($custRow['email'] ?? ($roleUser['email'] ?? ''))));
+        $gst = trim((string)($data['gst_number'] ?? ($custRow['gstin'] ?? '')));
+        $loc = trim((string)($data['delivery_location'] ?? ($custRow['city'] ?? 'India')));
+        $notes = implode('; ', $summaryLines) . (!empty($data['notes']) ? ' | ' . trim((string)$data['notes']) : '');
+
+        $ins = $pdo->prepare(
+            'INSERT INTO quotations (quote_number, customer_id, company_name, contact_person, phone, email, gst_number, total_pieces, estimated_total, discount_offered, final_quoted_amount, delivery_location, status, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?)'
+        );
+        $ins->execute([
+            $quoteNo,
+            $userId > 0 ? $userId : null,
+            $companyName,
+            $contactPerson,
+            $phone,
+            $email,
+            $gst,
+            $totalPieces,
+            round($estimatedSubtotal, 2),
+            round((float)$totals['grand_total'], 2),
+            $loc,
+            'pending',
+            $notes,
+        ]);
+        $qid = (int)$pdo->lastInsertId();
+        echo json_encode([
+            'success' => true,
+            'quotation' => [
+                'id' => $qid,
+                'quote_number' => $quoteNo,
+                'total_pieces' => $totalPieces,
+                'estimated_total' => round($estimatedSubtotal, 2),
+                'gst_amount' => round((float)$totals['gst'], 2),
+                'final_quoted_amount' => round((float)$totals['grand_total'], 2),
+                'status' => 'pending',
+                'notes' => $notes,
+            ],
+            'message' => "Wholesale RFQ {$quoteNo} logged for pricing desk review.",
+        ], JSON_PRETTY_PRINT);
+        exit;
+    }
+
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid wholesale action specified']);
     exit;
@@ -668,4 +715,61 @@ try {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Wholesale API error: ' . $e->getMessage()]);
     exit;
+}
+
+function dt_wholesale_compute_lot(int $productId, string $lotType): array
+{
+    if ($productId <= 0) {
+        return ['success' => false, 'http_status' => 400, 'message' => 'Product ID is required'];
+    }
+    $product = ProductCatalog::getById($productId);
+    if (!$product) {
+        return ['success' => false, 'http_status' => 404, 'message' => 'Product not found'];
+    }
+    $lotKeys = ['single' => 'single', 'half_set' => 'half_set', 'full_set' => 'full_set', 'master_bale' => 'master_bale'];
+    if (!isset($lotKeys[$lotType])) {
+        $lotType = 'half_set';
+    }
+    $qty = (int)($product['moq_lots'][$lotType] ?? 0);
+    if ($qty <= 0) {
+        if ($lotType === 'full_set') {
+            $qty = max(1, (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 1)));
+        } elseif ($lotType === 'half_set') {
+            $fsPieces = (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 2));
+            $qty = max(1, (int)ceil($fsPieces / 2));
+        } elseif ($lotType === 'single') {
+            $qty = 1;
+        } elseif ($lotType === 'master_bale') {
+            $fsPieces = (int)($product['full_set_pieces'] ?? ($product['moq'] ?? 10));
+            $qty = max(10, $fsPieces * 4);
+        }
+    }
+    if ($qty <= 0) {
+        return ['success' => false, 'http_status' => 200, 'lot_type' => $lotType, 'message' => 'No lot size recorded for this product MOQ.'];
+    }
+    $unitWholesalePrice = ($lotType === 'full_set' && !empty($product['full_set_wholesale_price']) && (float)$product['full_set_wholesale_price'] > 0)
+        ? (float)$product['full_set_wholesale_price']
+        : (float)($product['wholesale_price'] ?? ($product['effective_wholesale_price'] ?? 0));
+    if ($unitWholesalePrice <= 0) {
+        return ['success' => false, 'http_status' => 200, 'lot_type' => $lotType, 'pieces' => $qty, 'message' => 'This product has no wholesale rate set yet.'];
+    }
+    $mrp = (float)($product['mrp'] ?? ($product['retail_price'] ?? 0));
+    $subtotal = $unitWholesalePrice * $qty;
+    $orderCalc = PricingCalculator::calculateOrderTotal($subtotal, 0.0, 0.0, 5.0);
+    return [
+        'success' => true,
+        'http_status' => 200,
+        'lot_type' => $lotType,
+        'pieces' => $qty,
+        'product' => [
+            'id' => $product['id'],
+            'name' => $product['name'] ?? ($product['title'] ?? ''),
+            'mrp' => $mrp,
+            'lot_discount_percent' => $mrp > 0 ? round((($mrp - $unitWholesalePrice) / $mrp) * 100, 2) : 0,
+            'unit_wholesale_price' => $unitWholesalePrice,
+            'lot_subtotal' => $orderCalc['subtotal'],
+            'gst_amount' => $orderCalc['gst'],
+            'lot_grand_total' => $orderCalc['grand_total'],
+        ],
+    ];
 }

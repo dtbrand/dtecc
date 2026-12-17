@@ -30,6 +30,34 @@ try {
     $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
     if ($isAdmin) {
         $userRole = in_array($requestedRole, ['wholesale', 'retailer', 'reseller', 'customer', 'guest'], true) ? $requestedRole : 'admin';
+    } elseif (!empty($currentUser['id'])) {
+        $uid = (int)$currentUser['id'];
+        $db = \DTBrand\Database::getConnection();
+        $verified = null;
+        if ($db !== null && !\DTBrand\Database::isMockMode()) {
+            try {
+                $uStmt = $db->prepare("SELECT type, status FROM customers WHERE id = ? LIMIT 1");
+                $uStmt->execute([$uid]);
+                $uRow = $uStmt->fetch(\PDO::FETCH_ASSOC);
+                if (!$uRow || strtolower(trim((string)($uRow['status'] ?? ''))) !== 'active') {
+                    unset($_SESSION['user'], $_SESSION['user_type']);
+                    $verified = 'guest';
+                } else {
+                    $dbType = strtolower(trim((string)($uRow['type'] ?? '')));
+                    $verified = ($dbType === 'wholesale' || $dbType === 'wholesaler')
+                        ? 'wholesale'
+                        : (($dbType === 'retailer' || $dbType === 'reseller') ? $dbType : 'customer');
+                    $_SESSION['user']['type'] = $dbType;
+                    $_SESSION['user_type'] = $dbType;
+                }
+            } catch (\Throwable $e) {
+                $verified = 'guest';
+            }
+        }
+        if ($verified === null) {
+            $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
+        }
+        $userRole = $verified;
     } elseif ($sessionRole !== '') {
         $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
         $userRole = $verified;
@@ -83,6 +111,9 @@ try {
                 exit;
             }
             $res = ProductCatalog::update($targetId, $data);
+            if (empty($res['success'])) {
+                http_response_code((int)($res['http_status'] ?? 400));
+            }
             echo json_encode($res, JSON_PRETTY_PRINT);
             exit;
         }
@@ -179,6 +210,9 @@ try {
     $sku = isset($_GET['sku']) ? trim($_GET['sku']) : '';
     $category = isset($_GET['category']) ? trim($_GET['category']) : '';
     $fabric = isset($_GET['fabric']) ? trim($_GET['fabric']) : '';
+    $colorParam = isset($_GET['color']) ? trim((string)$_GET['color']) : '';
+    $sizeParam = isset($_GET['size']) ? trim((string)$_GET['size']) : '';
+    $sellingTypeParam = isset($_GET['selling_type']) ? trim((string)$_GET['selling_type']) : '';
     $search = isset($_GET['search']) ? trim($_GET['search']) : '';
     $minPrice = isset($_GET['min_price']) ? (float)$_GET['min_price'] : 0;
     $maxPrice = isset($_GET['max_price']) ? (float)$_GET['max_price'] : 0;
@@ -281,6 +315,15 @@ try {
     }
     if (!empty($fabric)) {
         $criteria['fabric'] = $fabric;
+    }
+    if ($colorParam !== '') {
+        $criteria['color'] = $colorParam;
+    }
+    if ($sizeParam !== '') {
+        $criteria['size'] = $sizeParam;
+    }
+    if ($sellingTypeParam !== '') {
+        $criteria['selling_type'] = $sellingTypeParam;
     }
     if (!empty($search)) {
         $criteria['search'] = $search;

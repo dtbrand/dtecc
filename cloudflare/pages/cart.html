@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="365bc3291fc4207a88a8c19e1e5b74d2215e8b0b884a78563edabb06bb4fbceb">
+    <meta name="csrf-token" content="f03f5548a0460414e3d19a246aea4f141ad3acb743abfa7e08eb81185d592755">
     <script>
-        window.DT_CSRF_TOKEN = "365bc3291fc4207a88a8c19e1e5b74d2215e8b0b884a78563edabb06bb4fbceb";
+        window.DT_CSRF_TOKEN = "f03f5548a0460414e3d19a246aea4f141ad3acb743abfa7e08eb81185d592755";
         window.DT_CURRENT_USER = null;
     </script>
     <title>My Shopping Bag — DT Brand's Pure Handloom Luxury</title>
@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/assets/css/shop.css?v=1796591472">
+    <link rel="stylesheet" href="/assets/css/shop.css?v=1797510361">
     <style>
         .dt-cart-page { max-width: 1200px; margin: 30px auto; padding: 0 20px; font-family: 'Plus Jakarta Sans', sans-serif; }
         .dt-cart-hero { background: linear-gradient(135deg, #181512 0%, #2A241E 100%); border: 2px solid #D4AF37; border-radius: 12px; padding: 24px; color: #FAF5E8; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
@@ -267,7 +267,7 @@ window.showPdpMobileBar = function() {
         <button type="submit" id="dtAiHelpSendBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:12px; font-weight:800;">Send</button>
     </form>
 </div>
-<script src="/assets/js/ai-help.js?v=1797441380"></script>
+<script src="/assets/js/ai-help.js?v=1797510362"></script>
 
 <div class="dt-cart-page">
     <div class="dt-cart-hero">
@@ -922,7 +922,13 @@ if (!window.allProducts || !window.allProducts.length) {
                     '</div>' +
                 '</div>';
             });
-            wrap.innerHTML = html;
+            var srvWarnHtml = '';
+            if (window.DT_CART_SERVER_VALIDATION && Array.isArray(window.DT_CART_SERVER_VALIDATION.warnings) && window.DT_CART_SERVER_VALIDATION.warnings.length > 0) {
+                srvWarnHtml = '<div style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:600;">' +
+                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return String(w).replace(/</g, '&lt;'); }).join('<br>') +
+                    '</div>';
+            }
+            wrap.innerHTML = srvWarnHtml + html;
         }
 
         if (totalValEl) totalValEl.textContent = '₹' + Number(totalPrice).toLocaleString('en-IN');
@@ -3385,6 +3391,8 @@ window.DT_SAVED_ADDRESSES = [];
     var upiTimerInterval = null;
     var coIsPlacingOrder = false;
     var coActiveOrderNumber = null;
+    var coActiveIdempotencyKey = null;
+    var coSelectedAddressId = null;
     window.coActiveOrderNumber = null;
 
     var BRAND_WHATSAPP_NUMBER = '917046363528';
@@ -3705,6 +3713,7 @@ window.DT_SAVED_ADDRESSES = [];
         var addresses = window.DT_SAVED_ADDRESSES || [];
         var addr = addresses[idx];
         if (!addr) return;
+        coSelectedAddressId = addr.id ? parseInt(addr.id, 10) : null;
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (grid) {
@@ -3769,6 +3778,7 @@ window.DT_SAVED_ADDRESSES = [];
             }
         } else {
             // User wants to enter a new delivery address
+            coSelectedAddressId = null;
             var grid = document.getElementById('coSavedAddressesGrid');
             if (grid) {
                 grid.querySelectorAll('.co-address-card').forEach(function(c) {
@@ -4056,10 +4066,15 @@ window.DT_SAVED_ADDRESSES = [];
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
-        // Reuse active session order number if user switches gateways, otherwise generate fresh
+        // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
             var randomHex = Math.floor(100000 + Math.random() * 900000);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
+        }
+        if (!coActiveIdempotencyKey) {
+            coActiveIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : ('dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
         }
         var orderNum = coActiveOrderNumber;
         window.coActiveOrderNumber = orderNum;
@@ -4139,10 +4154,14 @@ window.DT_SAVED_ADDRESSES = [];
         var orderFormData = new URLSearchParams();
         orderFormData.append('action', 'create');
         orderFormData.append('csrf_token', coCsrfTok);
+        orderFormData.append('idempotency_key', coActiveIdempotencyKey);
         orderFormData.append('order_number', orderNum);
         orderFormData.append('customer_name', fullName);
         orderFormData.append('customer_phone', whatsApp);
         orderFormData.append('channel', resolvedChannel);
+        if (coSelectedAddressId) {
+            orderFormData.append('shipping_address_id', String(coSelectedAddressId));
+        }
         if (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id) {
             orderFormData.append('customer_id', window.DT_LOGGED_USER.id);
         }
@@ -4169,11 +4188,15 @@ window.DT_SAVED_ADDRESSES = [];
         fetch('/api/orders.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'X-CSRF-Token': coCsrfTok },
+            headers: { 'X-CSRF-Token': coCsrfTok, 'X-Idempotency-Key': coActiveIdempotencyKey },
             body: orderFormData
         })
         .then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(res) {
+                if (r.status === 409) {
+                    coActiveIdempotencyKey = null;
+                    coActiveOrderNumber = null;
+                }
                 if (!r.ok || !res || !res.success) {
                     throw new Error((res && res.message) || 'Could not create order in database. Please verify your items and address.');
                 }
@@ -4615,6 +4638,14 @@ window.DT_SAVED_ADDRESSES = [];
         if (typeof window.renderCart === 'function') window.renderCart();
         if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
     }
+    function escHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     function money(n) { return '₹' + (Number(n) || 0).toLocaleString('en-IN'); }
     function priceNum(p) { return parseFloat(String(p || '0').replace(/[^0-9.]/g, '')) || 0; }
 
@@ -4650,14 +4681,14 @@ window.DT_SAVED_ADDRESSES = [];
             // items added without a size or colour.
             var itemImg = item.image || '/assets/images/no-image.svg';
             var variantBits = [];
-            if (item.size) variantBits.push('Size: <strong>' + item.size + '</strong>');
-            if (item.color) variantBits.push('Color: <strong>' + item.color + '</strong>');
+            if (item.size) variantBits.push('Size: <strong>' + escHtml(item.size) + '</strong>');
+            if (item.color) variantBits.push('Color: <strong>' + escHtml(item.color) + '</strong>');
             html +=
               '<div style="display:flex; gap:14px; border:1px solid #EAE5D9; border-radius:10px; padding:12px;">' +
-                '<img src="' + itemImg + '" alt="' + (item.name || '') + '" style="width:84px; height:100px; object-fit:cover; border-radius:8px;">' +
+                '<img src="' + escHtml(itemImg) + '" alt="' + escHtml(item.name || '') + '" style="width:84px; height:100px; object-fit:cover; border-radius:8px;">' +
                 '<div style="flex:1; display:flex; flex-direction:column;">' +
                   '<div style="display:flex; justify-content:space-between; gap:10px;">' +
-                    '<strong style="font-size:0.95rem;">' + (item.name || 'Product') + '</strong>' +
+                    '<strong style="font-size:0.95rem;">' + escHtml(item.name || 'Product') + '</strong>' +
                     '<button data-remove="' + idx + '" aria-label="Remove item" class="dt-btn dt-btn-pale dt-cart-remove-btn" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                   '</div>' +
                   '<div style="font-size:0.78rem; color:#78716C; margin:4px 0 auto;">' + variantBits.join(' &nbsp;|&nbsp; ') + '</div>' +
@@ -4710,7 +4741,7 @@ window.DT_SAVED_ADDRESSES = [];
     if (document.readyState !== 'loading') window.renderCartPage();
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=1797357241"></script>
+<script src="/assets/js/dt-cart-sync.js?v=1797518935"></script>
 
 </body>
 </html>

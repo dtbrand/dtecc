@@ -12,6 +12,8 @@ require_once __DIR__ . '/../../src/CustomerManager.php';
 use DTBrand\Database;
 use DTBrand\ProductCatalog;
 
+$current_nav = $current_nav ?? '';
+$current_subnav = $current_subnav ?? '';
 $sb_products_count = isset($totalProductsCount) ? (int)$totalProductsCount : count(ProductCatalog::getAll(true));
 $sb_categories_count = isset($totalCategoriesCount) ? (int)$totalCategoriesCount : count(ProductCatalog::getCategoriesWithDetails());
 
@@ -30,18 +32,18 @@ if ($pdo_sb !== null && !Database::isMockMode()) {
         $sb_notif_failed_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `notification_logs` WHERE `status` = 'failed'")->fetchColumn();
     } catch (\Exception $e) {
         $sb_orders_count = isset($totalOrdersCount) ? (int)$totalOrdersCount : 0;
-        $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 2;
-        $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 1;
-        $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 3;
+        $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 0;
+        $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 0;
+        $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 0;
         $sb_pending_trade_count = 0; // Unknown; never invent an approval backlog.
         $sb_reviews_pending_count = 0;
-        $sb_notif_failed_count = 2;
+        $sb_notif_failed_count = 0;
     }
 } else {
     $sb_orders_count = isset($totalOrdersCount) ? (int)$totalOrdersCount : 0;
-    $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 2;
-    $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 1;
-    $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 3;
+    $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 0;
+    $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 0;
+    $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 0;
     $sb_pending_trade_count = 0; // Unknown; never invent an approval backlog.
     $sb_reviews_pending_count = 0;
     $sb_notif_failed_count = 2;

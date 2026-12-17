@@ -160,16 +160,15 @@ run_test("Sec51.1: dt_install_direct.php is Permanently Locked with HTTP 403", f
     return $has403 && $hasForbidden && !$hasDbExec;
 });
 
-run_test("Sec52.1: install.php Has Production & Already Installed Lockdown Guard", function() {
+run_test("Sec52.1: install.php Has Permanent HTTP 403 Lockdown Guard", function() {
     $content = file_get_contents(__DIR__ . '/../install.php');
     if ($content === false) {
         return false;
     }
-    $hasInstalledGuard = strpos($content, '$installedFile') !== false;
-    $hasProdHostCheck = strpos($content, '$isProdHost') !== false && strpos($content, '$isProdEnv') !== false;
     $has403Lock = strpos($content, 'http_response_code(403)') !== false;
+    $hasLockedHeading = strpos($content, 'Installer Locked') !== false;
     $hasSvgIcon = strpos($content, '<svg width="18" height="18"') !== false;
-    return $hasInstalledGuard && $hasProdHostCheck && $has403Lock && $hasSvgIcon;
+    return $has403Lock && $hasLockedHeading && $hasSvgIcon;
 });
 
 // ============================================================================

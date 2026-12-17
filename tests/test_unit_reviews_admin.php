@@ -73,9 +73,40 @@ class ReviewsAdminUnitTest
 
     private function testMockDataInitialization(): void
     {
-        echo "1. Testing Mock Data & Review Retrieval...\n";
+        echo "1. Testing Real DB Seed & Review Retrieval (plus Offline Fail-Closed)...\n";
+        Database::setPdo(null, true);
+        $this->assert(ReviewManager::getReviews() === [], "Offline DB returns [] gracefully (no fake reviews)");
+
+        $sqlite = new \PDO('sqlite::memory:');
+        $sqlite->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $sqlite->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+        $sqlite->exec("
+            CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, sku TEXT, customer_price REAL, retail_price REAL);
+            CREATE TABLE reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, customer_id INTEGER, customer_name TEXT,
+                customer_email TEXT, customer_phone TEXT, city TEXT, rating INTEGER, review_title TEXT, review_text TEXT,
+                images_json TEXT, store_reply TEXT, store_replied_at TEXT, store_replied_by TEXT,
+                moderated_by TEXT, moderated_at TEXT, moderation_notes TEXT, flag_reason TEXT,
+                verified_buyer INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT
+            );
+            CREATE TABLE review_audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, review_id INTEGER, action TEXT, performed_by TEXT,
+                ip_address TEXT, user_agent TEXT, details TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO products (id, title, sku, customer_price, retail_price) VALUES (1, 'Kanchipuram Heritage Zari Saree', 'DT-SAR-01', 3999, 2500);
+            INSERT INTO reviews (id, product_id, customer_id, customer_name, city, rating, review_title, review_text, store_reply, verified_buyer, status) VALUES
+                (1, 1, 101, 'Priya Sharma', 'Mumbai', 5, 'Pure silk & rich zari glow', 'Authentic zari brocade and lustrous mulberry silk.', 'Thank you Priya!', 1, 'approved'),
+                (2, 1, 102, 'Deepak Verma', 'Delhi', 5, 'Superb quality saree', 'Bought for boutique display; great zari finish.', NULL, 1, 'approved'),
+                (3, 1, 103, 'Meera Joshi', 'Pune', 5, 'Lovely drape', 'Very comfortable pure zari weave.', NULL, 1, 'approved'),
+                (4, 1, 104, 'Ananya Rao', 'Bengaluru', 5, 'Awaiting approval', 'Gorgeous border weave and timely delivery.', NULL, 1, 'pending'),
+                (5, 1, 105, 'Kavita Patel', 'Surat', 4, 'Pending second review', 'Rich zari pallu.', NULL, 1, 'pending'),
+                (6, 1, 106, 'Rohan Mehta', 'Jaipur', 2, 'Delayed', 'Courier delayed by 1 day.', NULL, 0, 'rejected'),
+                (7, 1, 107, 'Neha Gupta', 'Ahmedabad', 3, 'Shade question', 'Requested exchange check.', NULL, 0, 'flagged');
+        ");
+        Database::setPdo($sqlite, false);
+
         $reviews = ReviewManager::getReviews();
-        $this->assert(!empty($reviews), "ReviewManager returns seeded reviews in fallback/mock mode");
+        $this->assert(!empty($reviews), "ReviewManager returns seeded reviews from live DB");
         $this->assert(count($reviews) >= 7, "Seed contains all review statuses (approved, pending, rejected, flagged)");
     }
 
@@ -200,7 +231,7 @@ class ReviewsAdminUnitTest
     private function testBatchModeration(): void
     {
         echo "\n9. Testing Batch Moderation...\n";
-        ReviewManager::resetMockData();
+        Database::getConnection()->exec("UPDATE reviews SET status = 'pending', moderated_by = NULL, moderated_at = NULL, moderation_notes = NULL WHERE id IN (4, 5)");
         $affected = ReviewManager::batchModerate([4, 5], 'approved', 'batch_admin', 'Bulk verified batch');
         $this->assert($affected === 2, "Batch moderate affected 2 reviews");
 

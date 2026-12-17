@@ -78,17 +78,26 @@ class CustomerManager
         }
 
         try {
-            // Targeted lookup. This used to filter getAll(), which read every
-            // row in the customers table to find one.
-            $stmt = $pdo->prepare("
-                SELECT `id`, `name`, `business_name`, `phone`, `email`, `type`, `city`, `state`, `tier`,
-                       `credit_limit`, `outstanding_balance`, `total_orders`,
-                       `lifetime_spend`, `commission_rate`, `gstin`, `gst_verified`, `pan`, `kyc_status`,
-                       `status`, `created_at`
-                FROM `customers`
-                WHERE `id` = ?
-                LIMIT 1
-            ");
+            $cols = ['`id`', '`name`', '`phone`', '`email`', '`type`', '`city`', '`state`', '`tier`',
+                     '`credit_limit`', '`outstanding_balance`', '`total_orders`', '`lifetime_spend`',
+                     '`commission_rate`', '`gstin`', '`pan`', '`status`', '`created_at`'];
+            $isSqlite = ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite');
+            $existingCols = [];
+            if ($isSqlite) {
+                foreach ($pdo->query("PRAGMA table_info(`customers`)")->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $ci) {
+                    $existingCols[strtolower((string)($ci['name'] ?? ''))] = true;
+                }
+            } else {
+                foreach ($pdo->query("SHOW COLUMNS FROM `customers`")->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $ci) {
+                    $existingCols[strtolower((string)($ci['Field'] ?? ''))] = true;
+                }
+            }
+            foreach (['business_name', 'gst_verified', 'kyc_status'] as $optCol) {
+                if (isset($existingCols[$optCol])) {
+                    $cols[] = "`{$optCol}`";
+                }
+            }
+            $stmt = $pdo->prepare("SELECT " . implode(', ', $cols) . " FROM `customers` WHERE `id` = ? LIMIT 1");
             $stmt->execute([$id]);
             $r = $stmt->fetch(\PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
@@ -109,8 +118,8 @@ class CustomerManager
         return [
             'id'                  => (int)$r['id'],
             'name'                => (string)($r['name'] ?? ''),
-            'company_name'        => (string)($r['business_name'] ?: ($r['name'] ?? '')),
-            'business_name'       => (string)($r['business_name'] ?: ($r['name'] ?? '')),
+            'company_name'        => (string)(($r['business_name'] ?? '') ?: ($r['name'] ?? '')),
+            'business_name'       => (string)(($r['business_name'] ?? '') ?: ($r['name'] ?? '')),
             'phone'               => (string)($r['phone'] ?? ''),
             'email'               => (string)($r['email'] ?? ''),
             'type'                => (string)($r['type'] ?? 'retail'),

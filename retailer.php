@@ -26,8 +26,9 @@ use DTBrand\Auth;
 
 Auth::initSession();
 $csrfToken = Auth::generateCsrfToken();
-$currentUser = Auth::getCurrentUser();
-$isAdminUser = Auth::isAdminLoggedIn();
+$retAuthContext = Auth::resolveVerifiedUserRole();
+$currentUser = $retAuthContext['user'];
+$isAdminUser = $retAuthContext['is_admin'];
 $b2bRoleMismatch = false;
 $dbUser = null;
 $realOrders = [];
@@ -44,7 +45,8 @@ $realKpis = [
 if ($currentUser && !empty($currentUser['id'])) {
     $dbUser = CustomerManager::getById((int)$currentUser['id']);
     $rawRole = strtolower(trim((string)($dbUser['type'] ?? ($currentUser['type'] ?? ''))));
-    if (!$isAdminUser && $rawRole !== 'retailer') {
+    $dbStatus = strtolower(trim((string)($dbUser['status'] ?? ($currentUser['status'] ?? 'active'))));
+    if (!$isAdminUser && ($rawRole !== 'retailer' || $dbStatus !== 'active')) {
         $b2bRoleMismatch = true;
         $dbUser = null;
         $currentUser = null;

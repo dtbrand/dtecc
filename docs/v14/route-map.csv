@@ -1,0 +1,423 @@
+kind,route,file,auth_scope,notes
+public_page,/.php-cs-fixer.php,.php-cs-fixer.php,guest_or_session,PHP page
+public_page,/about-us.php,about-us.php,guest_or_session,PHP page
+public_page,/account.php,account.php,guest_or_session,PHP page
+public_page,/admin.php,admin.php,guest_or_session,PHP page
+public_page,/adminlogin.php,adminlogin.php,guest_or_session,PHP page
+public_page,/cart.php,cart.php,guest_or_session,PHP page
+public_page,/checkout.php,checkout.php,guest_or_session,PHP page
+public_page,/contact.php,contact.php,guest_or_session,PHP page
+public_page,/db_reset_migrations.php,db_reset_migrations.php,guest_or_session,PHP page
+public_page,/dt_install_direct.php,dt_install_direct.php,guest_or_session,PHP page
+public_page,/health.php,health.php,guest_or_session,PHP page
+public_page,/index.php,index.php,guest_or_session,PHP page
+public_page,/install.php,install.php,guest_or_session,PHP page
+public_page,/logout.php,logout.php,guest_or_session,PHP page
+public_page,/privacy.php,privacy.php,guest_or_session,PHP page
+public_page,/product.php,product.php,guest_or_session,PHP page
+public_page,/reseller.php,reseller.php,guest_or_session,PHP page
+public_page,/retailer.php,retailer.php,guest_or_session,PHP page
+public_page,/s.php,s.php,guest_or_session,PHP page
+public_page,/shipping.php,shipping.php,guest_or_session,PHP page
+public_page,/shop.php,shop.php,guest_or_session,PHP page
+public_page,/sitemap.php,sitemap.php,guest_or_session,PHP page
+public_page,/terms.php,terms.php,guest_or_session,PHP page
+public_page,/test_master_spec.php,test_master_spec.php,guest_or_session,PHP page
+public_page,/track.php,track.php,guest_or_session,PHP page
+public_page,/wholesale.php,wholesale.php,guest_or_session,PHP page
+public_page,/wishlist.php,wishlist.php,guest_or_session,PHP page
+php_api,/api/_b2b_helpers.php,api/_b2b_helpers.php,public_or_internal,csrf=False
+php_api,/api/_guard.php,api/_guard.php,admin_only,csrf=True
+php_api,/api/admin_security.php,api/admin_security.php,admin_only,csrf=True
+php_api,/api/ai.php,api/ai.php,admin_only,csrf=True
+php_api,/api/attributes.php,api/attributes.php,admin_only,csrf=False
+php_api,/api/audit.php,api/audit.php,admin_only,csrf=True
+php_api,/api/auth/index.php,api/auth/index.php,session_role_or_public,csrf=True
+php_api,/api/auth.php,api/auth.php,session_role_or_public,csrf=True
+php_api,/api/auto_audit.php,api/auto_audit.php,admin_only,csrf=True
+php_api,/api/brands.php,api/brands.php,admin_only,csrf=False
+php_api,/api/cart/index.php,api/cart/index.php,public_or_internal,csrf=False
+php_api,/api/cart.php,api/cart.php,session_role_or_public,csrf=True
+php_api,/api/categories/index.php,api/categories/index.php,public_or_internal,csrf=False
+php_api,/api/categories.php,api/categories.php,admin_only,csrf=False
+php_api,/api/content.php,api/content.php,admin_only,csrf=False
+php_api,/api/cors.php,api/cors.php,public_or_internal,csrf=False
+php_api,/api/coupons.php,api/coupons.php,admin_only,csrf=True
+php_api,/api/customer_addresses.php,api/customer_addresses.php,admin_only,csrf=False
+php_api,/api/customer_notes.php,api/customer_notes.php,admin_only,csrf=False
+php_api,/api/customers/index.php,api/customers/index.php,public_or_internal,csrf=False
+php_api,/api/customers.php,api/customers.php,admin_only,csrf=True
+php_api,/api/customizer.php,api/customizer.php,admin_only,csrf=True
+php_api,/api/db_audit.php,api/db_audit.php,admin_only,csrf=False
+php_api,/api/db_health.php,api/db_health.php,admin_only,csrf=False
+php_api,/api/db_optimize.php,api/db_optimize.php,admin_only,csrf=False
+php_api,/api/db_sync.php,api/db_sync.php,public_or_internal,csrf=False
+php_api,/api/developer.php,api/developer.php,admin_only,csrf=True
+php_api,/api/download_product_media.php,api/download_product_media.php,session_role_or_public,csrf=False
+php_api,/api/health.php,api/health.php,public_or_internal,csrf=False
+php_api,/api/index.php,api/index.php,public_or_internal,csrf=False
+php_api,/api/integrations.php,api/integrations.php,admin_only,csrf=True
+php_api,/api/inventory_ledger.php,api/inventory_ledger.php,admin_only,csrf=False
+php_api,/api/media/delete.php,api/media/delete.php,admin_only,csrf=False
+php_api,/api/media/index.php,api/media/index.php,public_or_internal,csrf=False
+php_api,/api/notifications/index.php,api/notifications/index.php,public_or_internal,csrf=False
+php_api,/api/notifications.php,api/notifications.php,admin_only,csrf=True
+php_api,/api/orders/index.php,api/orders/index.php,public_or_internal,csrf=False
+php_api,/api/orders.php,api/orders.php,admin_only,csrf=True
+php_api,/api/payment/admin_save.php,api/payment/admin_save.php,admin_only,csrf=False
+php_api,/api/payment/config.php,api/payment/config.php,public_or_internal,csrf=False
+php_api,/api/payment/create_order.php,api/payment/create_order.php,session_role_or_public,csrf=False
+php_api,/api/payment/test_webhook.php,api/payment/test_webhook.php,admin_only,csrf=False
+php_api,/api/payment/verify.php,api/payment/verify.php,signed_webhook,csrf=False
+php_api,/api/payments/cashfree_webhook.php,api/payments/cashfree_webhook.php,public_or_internal,csrf=False
+php_api,/api/payments/index.php,api/payments/index.php,public_or_internal,csrf=False
+php_api,/api/payments/razorpay_webhook.php,api/payments/razorpay_webhook.php,signed_webhook,csrf=False
+php_api,/api/payments/upi_status.php,api/payments/upi_status.php,session_role_or_public,csrf=False
+php_api,/api/payments/upi_verify.php,api/payments/upi_verify.php,admin_only,csrf=False
+php_api,/api/payments.php,api/payments.php,admin_only,csrf=True
+php_api,/api/pricing.php,api/pricing.php,session_role_or_public,csrf=False
+php_api,/api/products/export.php,api/products/export.php,admin_only,csrf=False
+php_api,/api/products/import.php,api/products/import.php,admin_only,csrf=False
+php_api,/api/products/index.php,api/products/index.php,public_or_internal,csrf=False
+php_api,/api/products.php,api/products.php,admin_only,csrf=False
+php_api,/api/reports.php,api/reports.php,admin_only,csrf=False
+php_api,/api/reseller/index.php,api/reseller/index.php,public_or_internal,csrf=False
+php_api,/api/reseller.php,api/reseller.php,session_role_or_public,csrf=True
+php_api,/api/retailer/index.php,api/retailer/index.php,public_or_internal,csrf=False
+php_api,/api/retailer.php,api/retailer.php,session_role_or_public,csrf=True
+php_api,/api/reviews.php,api/reviews.php,admin_only,csrf=True
+php_api,/api/search.php,api/search.php,session_role_or_public,csrf=False
+php_api,/api/seed_demo_catalog.php,api/seed_demo_catalog.php,admin_only,csrf=False
+php_api,/api/settings.php,api/settings.php,admin_only,csrf=False
+php_api,/api/shipping/index.php,api/shipping/index.php,public_or_internal,csrf=False
+php_api,/api/shipping/test.php,api/shipping/test.php,admin_only,csrf=False
+php_api,/api/shipping.php,api/shipping.php,admin_only,csrf=True
+php_api,/api/support.php,api/support.php,admin_only,csrf=True
+php_api,/api/system/backup.php,api/system/backup.php,admin_only,csrf=False
+php_api,/api/system.php,api/system.php,admin_only,csrf=False
+php_api,/api/upload.php,api/upload.php,admin_only,csrf=False
+php_api,/api/users.php,api/users.php,admin_only,csrf=False
+php_api,/api/variants.php,api/variants.php,admin_only,csrf=False
+php_api,/api/webhooks/bluedart.php,api/webhooks/bluedart.php,signed_webhook,csrf=False
+php_api,/api/webhooks/cashfree.php,api/webhooks/cashfree.php,public_or_internal,csrf=False
+php_api,/api/webhooks/delhivery.php,api/webhooks/delhivery.php,signed_webhook,csrf=False
+php_api,/api/webhooks/index.php,api/webhooks/index.php,public_or_internal,csrf=False
+php_api,/api/webhooks/razorpay.php,api/webhooks/razorpay.php,signed_webhook,csrf=False
+php_api,/api/webhooks/tci.php,api/webhooks/tci.php,signed_webhook,csrf=False
+php_api,/api/webhooks/whatsapp.php,api/webhooks/whatsapp.php,signed_webhook,csrf=False
+php_api,/api/whatsapp/audience.php,api/whatsapp/audience.php,admin_only,csrf=False
+php_api,/api/whatsapp/index.php,api/whatsapp/index.php,public_or_internal,csrf=False
+php_api,/api/whatsapp.php,api/whatsapp.php,admin_only,csrf=True
+php_api,/api/wholesale/index.php,api/wholesale/index.php,public_or_internal,csrf=False
+php_api,/api/wholesale.php,api/wholesale.php,session_role_or_public,csrf=True
+php_api,/api/wishlist/index.php,api/wishlist/index.php,public_or_internal,csrf=False
+php_api,/api/wishlist.php,api/wishlist.php,session_role_or_public,csrf=True
+admin_page,/admin/admin.php,admin/admin.php,admin_guarded,admin console page
+admin_page,/admin/ai/index.php,admin/ai/index.php,admin_guarded,admin console page
+admin_page,/admin/audit/details.php,admin/audit/details.php,admin_guarded,admin console page
+admin_page,/admin/audit/index.php,admin/audit/index.php,admin_guarded,admin console page
+admin_page,/admin/audit/orders.php,admin/audit/orders.php,admin_guarded,admin console page
+admin_page,/admin/audit/products.php,admin/audit/products.php,admin_guarded,admin console page
+admin_page,/admin/audit/security.php,admin/audit/security.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/banners/add.php,admin/catalogue/banners/add.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/banners/edit.php,admin/catalogue/banners/edit.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/banners/index.php,admin/catalogue/banners/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/banners/reorder.php,admin/catalogue/banners/reorder.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/add.php,admin/catalogue/categories/add.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/bulk-actions.php,admin/catalogue/categories/bulk-actions.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/edit.php,admin/catalogue/categories/edit.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/index.php,admin/catalogue/categories/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/reorder.php,admin/catalogue/categories/reorder.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/categories/view.php,admin/catalogue/categories/view.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/collections/add.php,admin/catalogue/collections/add.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/collections/edit.php,admin/catalogue/collections/edit.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/collections/index.php,admin/catalogue/collections/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/collections/view.php,admin/catalogue/collections/view.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/collections.php,admin/catalogue/collections.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/featured.php,admin/catalogue/featured.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/hierarchy.php,admin/catalogue/hierarchy.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/index.php,admin/catalogue/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/merchandising.php,admin/catalogue/merchandising.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/navigation.php,admin/catalogue/navigation.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/seo/category.php,admin/catalogue/seo/category.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/seo/collections.php,admin/catalogue/seo/collections.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/seo/index.php,admin/catalogue/seo/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/subcategories/add.php,admin/catalogue/subcategories/add.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/subcategories/edit.php,admin/catalogue/subcategories/edit.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/subcategories/index.php,admin/catalogue/subcategories/index.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/subcategories/reorder.php,admin/catalogue/subcategories/reorder.php,admin_guarded,admin console page
+admin_page,/admin/catalogue/subcategories/view.php,admin/catalogue/subcategories/view.php,admin_guarded,admin console page
+admin_page,/admin/categories.php,admin/categories.php,admin_guarded,admin console page
+admin_page,/admin/cms/about.php,admin/cms/about.php,admin_guarded,admin console page
+admin_page,/admin/cms/contact.php,admin/cms/contact.php,admin_guarded,admin console page
+admin_page,/admin/cms/customizer.php,admin/cms/customizer.php,admin_guarded,admin console page
+admin_page,/admin/cms/homepage.php,admin/cms/homepage.php,admin_guarded,admin console page
+admin_page,/admin/cms/index.php,admin/cms/index.php,admin_guarded,admin console page
+admin_page,/admin/customers/_require-customer.php,admin/customers/_require-customer.php,admin_guarded,admin console page
+admin_page,/admin/customers/active.php,admin/customers/active.php,admin_guarded,admin console page
+admin_page,/admin/customers/activity.php,admin/customers/activity.php,admin_guarded,admin console page
+admin_page,/admin/customers/addresses.php,admin/customers/addresses.php,admin_guarded,admin console page
+admin_page,/admin/customers/analytics.php,admin/customers/analytics.php,admin_guarded,admin console page
+admin_page,/admin/customers/edit.php,admin/customers/edit.php,admin_guarded,admin console page
+admin_page,/admin/customers/export.php,admin/customers/export.php,admin_guarded,admin console page
+admin_page,/admin/customers/inactive.php,admin/customers/inactive.php,admin_guarded,admin console page
+admin_page,/admin/customers/index.php,admin/customers/index.php,admin_guarded,admin console page
+admin_page,/admin/customers/new.php,admin/customers/new.php,admin_guarded,admin console page
+admin_page,/admin/customers/notes.php,admin/customers/notes.php,admin_guarded,admin console page
+admin_page,/admin/customers/orders.php,admin/customers/orders.php,admin_guarded,admin console page
+admin_page,/admin/customers/pending.php,admin/customers/pending.php,admin_guarded,admin console page
+admin_page,/admin/customers/resellers.php,admin/customers/resellers.php,admin_guarded,admin console page
+admin_page,/admin/customers/retailers.php,admin/customers/retailers.php,admin_guarded,admin console page
+admin_page,/admin/customers/segments.php,admin/customers/segments.php,admin_guarded,admin console page
+admin_page,/admin/customers/support.php,admin/customers/support.php,admin_guarded,admin console page
+admin_page,/admin/customers/tags.php,admin/customers/tags.php,admin_guarded,admin console page
+admin_page,/admin/customers/view.php,admin/customers/view.php,admin_guarded,admin console page
+admin_page,/admin/customers/wholesalers.php,admin/customers/wholesalers.php,admin_guarded,admin console page
+admin_page,/admin/dashboard/index.php,admin/dashboard/index.php,admin_guarded,admin console page
+admin_page,/admin/developer/api-health.php,admin/developer/api-health.php,admin_guarded,admin console page
+admin_page,/admin/developer/api-registry.php,admin/developer/api-registry.php,admin_guarded,admin console page
+admin_page,/admin/developer/diagnostics.php,admin/developer/diagnostics.php,admin_guarded,admin console page
+admin_page,/admin/developer/index.php,admin/developer/index.php,admin_guarded,admin console page
+admin_page,/admin/developer/migrations.php,admin/developer/migrations.php,admin_guarded,admin console page
+admin_page,/admin/developer/queue.php,admin/developer/queue.php,admin_guarded,admin console page
+admin_page,/admin/developer/routes.php,admin/developer/routes.php,admin_guarded,admin console page
+admin_page,/admin/developer/webhooks.php,admin/developer/webhooks.php,admin_guarded,admin console page
+admin_page,/admin/index.php,admin/index.php,admin_guarded,admin console page
+admin_page,/admin/integrations/diagnostics.php,admin/integrations/diagnostics.php,admin_guarded,admin console page
+admin_page,/admin/integrations/index.php,admin/integrations/index.php,admin_guarded,admin console page
+admin_page,/admin/integrations/logs.php,admin/integrations/logs.php,admin_guarded,admin console page
+admin_page,/admin/integrations/messaging.php,admin/integrations/messaging.php,admin_guarded,admin console page
+admin_page,/admin/integrations/payment.php,admin/integrations/payment.php,admin_guarded,admin console page
+admin_page,/admin/integrations/shipping.php,admin/integrations/shipping.php,admin_guarded,admin console page
+admin_page,/admin/integrations/webhooks.php,admin/integrations/webhooks.php,admin_guarded,admin console page
+admin_page,/admin/inventory/adjustment.php,admin/inventory/adjustment.php,admin_guarded,admin console page
+admin_page,/admin/inventory/export.php,admin/inventory/export.php,admin_guarded,admin console page
+admin_page,/admin/inventory/index.php,admin/inventory/index.php,admin_guarded,admin console page
+admin_page,/admin/inventory/ledger.php,admin/inventory/ledger.php,admin_guarded,admin console page
+admin_page,/admin/inventory/low-stock.php,admin/inventory/low-stock.php,admin_guarded,admin console page
+admin_page,/admin/inventory/stock-in.php,admin/inventory/stock-in.php,admin_guarded,admin console page
+admin_page,/admin/inventory/stock-out.php,admin/inventory/stock-out.php,admin_guarded,admin console page
+admin_page,/admin/login/index.php,admin/login/index.php,public_auth_entry,admin console page
+admin_page,/admin/login.php,admin/login.php,public_auth_entry,admin console page
+admin_page,/admin/logout.php,admin/logout.php,public_auth_entry,admin console page
+admin_page,/admin/marketing/announcements.php,admin/marketing/announcements.php,admin_guarded,admin console page
+admin_page,/admin/marketing/audit.php,admin/marketing/audit.php,admin_guarded,admin console page
+admin_page,/admin/marketing/banners.php,admin/marketing/banners.php,admin_guarded,admin console page
+admin_page,/admin/marketing/campaigns.php,admin/marketing/campaigns.php,admin_guarded,admin console page
+admin_page,/admin/marketing/collections.php,admin/marketing/collections.php,admin_guarded,admin console page
+admin_page,/admin/marketing/coupons.php,admin/marketing/coupons.php,admin_guarded,admin console page
+admin_page,/admin/marketing/curation.php,admin/marketing/curation.php,admin_guarded,admin console page
+admin_page,/admin/marketing/discount-rules.php,admin/marketing/discount-rules.php,admin_guarded,admin console page
+admin_page,/admin/marketing/expired.php,admin/marketing/expired.php,admin_guarded,admin console page
+admin_page,/admin/marketing/homepage.php,admin/marketing/homepage.php,admin_guarded,admin console page
+admin_page,/admin/marketing/index.php,admin/marketing/index.php,admin_guarded,admin console page
+admin_page,/admin/marketing/seo.php,admin/marketing/seo.php,admin_guarded,admin console page
+admin_page,/admin/marketing/share-templates.php,admin/marketing/share-templates.php,admin_guarded,admin console page
+admin_page,/admin/marketing/sliders.php,admin/marketing/sliders.php,admin_guarded,admin console page
+admin_page,/admin/marketing/social.php,admin/marketing/social.php,admin_guarded,admin console page
+admin_page,/admin/marketing/usage.php,admin/marketing/usage.php,admin_guarded,admin console page
+admin_page,/admin/media/gallery.php,admin/media/gallery.php,admin_guarded,admin console page
+admin_page,/admin/media/index.php,admin/media/index.php,admin_guarded,admin console page
+admin_page,/admin/media/upload.php,admin/media/upload.php,admin_guarded,admin console page
+admin_page,/admin/notifications/email.php,admin/notifications/email.php,admin_guarded,admin console page
+admin_page,/admin/notifications/failed.php,admin/notifications/failed.php,admin_guarded,admin console page
+admin_page,/admin/notifications/index.php,admin/notifications/index.php,admin_guarded,admin console page
+admin_page,/admin/notifications/logs.php,admin/notifications/logs.php,admin_guarded,admin console page
+admin_page,/admin/notifications/providers.php,admin/notifications/providers.php,admin_guarded,admin console page
+admin_page,/admin/notifications/push.php,admin/notifications/push.php,admin_guarded,admin console page
+admin_page,/admin/notifications/sms.php,admin/notifications/sms.php,admin_guarded,admin console page
+admin_page,/admin/notifications/templates.php,admin/notifications/templates.php,admin_guarded,admin console page
+admin_page,/admin/notifications/whatsapp.php,admin/notifications/whatsapp.php,admin_guarded,admin console page
+admin_page,/admin/orders/cancelled.php,admin/orders/cancelled.php,admin_guarded,admin console page
+admin_page,/admin/orders/confirmed.php,admin/orders/confirmed.php,admin_guarded,admin console page
+admin_page,/admin/orders/create.php,admin/orders/create.php,admin_guarded,admin console page
+admin_page,/admin/orders/delivered.php,admin/orders/delivered.php,admin_guarded,admin console page
+admin_page,/admin/orders/export.php,admin/orders/export.php,admin_guarded,admin console page
+admin_page,/admin/orders/failed.php,admin/orders/failed.php,admin_guarded,admin console page
+admin_page,/admin/orders/index.php,admin/orders/index.php,admin_guarded,admin console page
+admin_page,/admin/orders/invoice.php,admin/orders/invoice.php,admin_guarded,admin console page
+admin_page,/admin/orders/ledger.php,admin/orders/ledger.php,admin_guarded,admin console page
+admin_page,/admin/orders/out-for-delivery.php,admin/orders/out-for-delivery.php,admin_guarded,admin console page
+admin_page,/admin/orders/packed.php,admin/orders/packed.php,admin_guarded,admin console page
+admin_page,/admin/orders/packing-slip.php,admin/orders/packing-slip.php,admin_guarded,admin console page
+admin_page,/admin/orders/pending.php,admin/orders/pending.php,admin_guarded,admin console page
+admin_page,/admin/orders/processing.php,admin/orders/processing.php,admin_guarded,admin console page
+admin_page,/admin/orders/refunded.php,admin/orders/refunded.php,admin_guarded,admin console page
+admin_page,/admin/orders/refunds.php,admin/orders/refunds.php,admin_guarded,admin console page
+admin_page,/admin/orders/returned.php,admin/orders/returned.php,admin_guarded,admin console page
+admin_page,/admin/orders/returns.php,admin/orders/returns.php,admin_guarded,admin console page
+admin_page,/admin/orders/shipped.php,admin/orders/shipped.php,admin_guarded,admin console page
+admin_page,/admin/orders/shipping-label.php,admin/orders/shipping-label.php,admin_guarded,admin console page
+admin_page,/admin/orders/view.php,admin/orders/view.php,admin_guarded,admin console page
+admin_page,/admin/orders.php,admin/orders.php,admin_guarded,admin console page
+admin_page,/admin/payments/audit.php,admin/payments/audit.php,admin_guarded,admin console page
+admin_page,/admin/payments/failed.php,admin/payments/failed.php,admin_guarded,admin console page
+admin_page,/admin/payments/index.php,admin/payments/index.php,admin_guarded,admin console page
+admin_page,/admin/payments/pending.php,admin/payments/pending.php,admin_guarded,admin console page
+admin_page,/admin/payments/razorpay.php,admin/payments/razorpay.php,admin_guarded,admin console page
+admin_page,/admin/payments/reconciliation.php,admin/payments/reconciliation.php,admin_guarded,admin console page
+admin_page,/admin/payments/refunds.php,admin/payments/refunds.php,admin_guarded,admin console page
+admin_page,/admin/payments/successful.php,admin/payments/successful.php,admin_guarded,admin console page
+admin_page,/admin/payments/view.php,admin/payments/view.php,admin_guarded,admin console page
+admin_page,/admin/payments/webhooks.php,admin/payments/webhooks.php,admin_guarded,admin console page
+admin_page,/admin/pricing/discounts.php,admin/pricing/discounts.php,admin_guarded,admin console page
+admin_page,/admin/pricing/history.php,admin/pricing/history.php,admin_guarded,admin console page
+admin_page,/admin/pricing/index.php,admin/pricing/index.php,admin_guarded,admin console page
+admin_page,/admin/pricing/reseller.php,admin/pricing/reseller.php,admin_guarded,admin console page
+admin_page,/admin/pricing/retail.php,admin/pricing/retail.php,admin_guarded,admin console page
+admin_page,/admin/pricing/wholesale.php,admin/pricing/wholesale.php,admin_guarded,admin console page
+admin_page,/admin/products/add.php,admin/products/add.php,admin_guarded,admin console page
+admin_page,/admin/products/attributes/add.php,admin/products/attributes/add.php,admin_guarded,admin console page
+admin_page,/admin/products/attributes/edit.php,admin/products/attributes/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/attributes/index.php,admin/products/attributes/index.php,admin_guarded,admin console page
+admin_page,/admin/products/attributes/values.php,admin/products/attributes/values.php,admin_guarded,admin console page
+admin_page,/admin/products/best-sellers/index.php,admin/products/best-sellers/index.php,admin_guarded,admin console page
+admin_page,/admin/products/brands/add.php,admin/products/brands/add.php,admin_guarded,admin console page
+admin_page,/admin/products/brands/edit.php,admin/products/brands/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/brands/index.php,admin/products/brands/index.php,admin_guarded,admin console page
+admin_page,/admin/products/categories/add.php,admin/products/categories/add.php,admin_guarded,admin console page
+admin_page,/admin/products/categories/edit.php,admin/products/categories/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/categories/index.php,admin/products/categories/index.php,admin_guarded,admin console page
+admin_page,/admin/products/categories/view.php,admin/products/categories/view.php,admin_guarded,admin console page
+admin_page,/admin/products/categories.php,admin/products/categories.php,admin_guarded,admin console page
+admin_page,/admin/products/duplicate.php,admin/products/duplicate.php,admin_guarded,admin console page
+admin_page,/admin/products/edit.php,admin/products/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/exports/history.php,admin/products/exports/history.php,admin_guarded,admin console page
+admin_page,/admin/products/exports/index.php,admin/products/exports/index.php,admin_guarded,admin console page
+admin_page,/admin/products/featured/index.php,admin/products/featured/index.php,admin_guarded,admin console page
+admin_page,/admin/products/imports/errors.php,admin/products/imports/errors.php,admin_guarded,admin console page
+admin_page,/admin/products/imports/history.php,admin/products/imports/history.php,admin_guarded,admin console page
+admin_page,/admin/products/imports/index.php,admin/products/imports/index.php,admin_guarded,admin console page
+admin_page,/admin/products/imports/preview.php,admin/products/imports/preview.php,admin_guarded,admin console page
+admin_page,/admin/products/imports/upload.php,admin/products/imports/upload.php,admin_guarded,admin console page
+admin_page,/admin/products/index.php,admin/products/index.php,admin_guarded,admin console page
+admin_page,/admin/products/media/gallery.php,admin/products/media/gallery.php,admin_guarded,admin console page
+admin_page,/admin/products/media/index.php,admin/products/media/index.php,admin_guarded,admin console page
+admin_page,/admin/products/media/upload.php,admin/products/media/upload.php,admin_guarded,admin console page
+admin_page,/admin/products/new-arrivals/index.php,admin/products/new-arrivals/index.php,admin_guarded,admin console page
+admin_page,/admin/products/reviews/approved.php,admin/products/reviews/approved.php,admin_guarded,admin console page
+admin_page,/admin/products/reviews/index.php,admin/products/reviews/index.php,admin_guarded,admin console page
+admin_page,/admin/products/reviews/pending.php,admin/products/reviews/pending.php,admin_guarded,admin console page
+admin_page,/admin/products/reviews/rejected.php,admin/products/reviews/rejected.php,admin_guarded,admin console page
+admin_page,/admin/products/reviews/reported.php,admin/products/reviews/reported.php,admin_guarded,admin console page
+admin_page,/admin/products/subcategories/add.php,admin/products/subcategories/add.php,admin_guarded,admin console page
+admin_page,/admin/products/subcategories/edit.php,admin/products/subcategories/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/subcategories/index.php,admin/products/subcategories/index.php,admin_guarded,admin console page
+admin_page,/admin/products/variants/add.php,admin/products/variants/add.php,admin_guarded,admin console page
+admin_page,/admin/products/variants/edit.php,admin/products/variants/edit.php,admin_guarded,admin console page
+admin_page,/admin/products/variants/index.php,admin/products/variants/index.php,admin_guarded,admin console page
+admin_page,/admin/products/variants/view.php,admin/products/variants/view.php,admin_guarded,admin console page
+admin_page,/admin/products/view.php,admin/products/view.php,admin_guarded,admin console page
+admin_page,/admin/products.php,admin/products.php,admin_guarded,admin console page
+admin_page,/admin/reports/categories.php,admin/reports/categories.php,admin_guarded,admin console page
+admin_page,/admin/reports/coupons.php,admin/reports/coupons.php,admin_guarded,admin console page
+admin_page,/admin/reports/customers.php,admin/reports/customers.php,admin_guarded,admin console page
+admin_page,/admin/reports/export.php,admin/reports/export.php,admin_guarded,admin console page
+admin_page,/admin/reports/gst.php,admin/reports/gst.php,admin_guarded,admin console page
+admin_page,/admin/reports/index.php,admin/reports/index.php,admin_guarded,admin console page
+admin_page,/admin/reports/inventory.php,admin/reports/inventory.php,admin_guarded,admin console page
+admin_page,/admin/reports/orders.php,admin/reports/orders.php,admin_guarded,admin console page
+admin_page,/admin/reports/payments.php,admin/reports/payments.php,admin_guarded,admin console page
+admin_page,/admin/reports/products.php,admin/reports/products.php,admin_guarded,admin console page
+admin_page,/admin/reports/returns.php,admin/reports/returns.php,admin_guarded,admin console page
+admin_page,/admin/reports/revenue.php,admin/reports/revenue.php,admin_guarded,admin console page
+admin_page,/admin/reports/roles.php,admin/reports/roles.php,admin_guarded,admin console page
+admin_page,/admin/reports/sales.php,admin/reports/sales.php,admin_guarded,admin console page
+admin_page,/admin/reports/shipping.php,admin/reports/shipping.php,admin_guarded,admin console page
+admin_page,/admin/reviews/approved.php,admin/reviews/approved.php,admin_guarded,admin console page
+admin_page,/admin/reviews/audit.php,admin/reviews/audit.php,admin_guarded,admin console page
+admin_page,/admin/reviews/index.php,admin/reviews/index.php,admin_guarded,admin console page
+admin_page,/admin/reviews/pending.php,admin/reviews/pending.php,admin_guarded,admin console page
+admin_page,/admin/reviews/rejected.php,admin/reviews/rejected.php,admin_guarded,admin console page
+admin_page,/admin/settings/_shared.php,admin/settings/_shared.php,admin_guarded,admin console page
+admin_page,/admin/settings/company.php,admin/settings/company.php,admin_guarded,admin console page
+admin_page,/admin/settings/general.php,admin/settings/general.php,admin_guarded,admin console page
+admin_page,/admin/settings/index.php,admin/settings/index.php,admin_guarded,admin console page
+admin_page,/admin/settings/payment.php,admin/settings/payment.php,admin_guarded,admin console page
+admin_page,/admin/settings/shipping.php,admin/settings/shipping.php,admin_guarded,admin console page
+admin_page,/admin/shipping/audit.php,admin/shipping/audit.php,admin_guarded,admin console page
+admin_page,/admin/shipping/exceptions.php,admin/shipping/exceptions.php,admin_guarded,admin console page
+admin_page,/admin/shipping/index.php,admin/shipping/index.php,admin_guarded,admin console page
+admin_page,/admin/shipping/labels.php,admin/shipping/labels.php,admin_guarded,admin console page
+admin_page,/admin/shipping/methods.php,admin/shipping/methods.php,admin_guarded,admin console page
+admin_page,/admin/shipping/rates.php,admin/shipping/rates.php,admin_guarded,admin console page
+admin_page,/admin/shipping/tracking.php,admin/shipping/tracking.php,admin_guarded,admin console page
+admin_page,/admin/shipping/zones.php,admin/shipping/zones.php,admin_guarded,admin console page
+admin_page,/admin/system/auto-audit.php,admin/system/auto-audit.php,admin_guarded,admin console page
+admin_page,/admin/system/backups.php,admin/system/backups.php,admin_guarded,admin console page
+admin_page,/admin/system/cache.php,admin/system/cache.php,admin_guarded,admin console page
+admin_page,/admin/system/cron.php,admin/system/cron.php,admin_guarded,admin console page
+admin_page,/admin/system/database.php,admin/system/database.php,admin_guarded,admin console page
+admin_page,/admin/system/environment.php,admin/system/environment.php,admin_guarded,admin console page
+admin_page,/admin/system/feature-flags.php,admin/system/feature-flags.php,admin_guarded,admin console page
+admin_page,/admin/system/health.php,admin/system/health.php,admin_guarded,admin console page
+admin_page,/admin/system/index.php,admin/system/index.php,admin_guarded,admin console page
+admin_page,/admin/system/logs.php,admin/system/logs.php,admin_guarded,admin console page
+admin_page,/admin/system/maintenance.php,admin/system/maintenance.php,admin_guarded,admin console page
+admin_page,/admin/system/migrations.php,admin/system/migrations.php,admin_guarded,admin console page
+admin_page,/admin/system/settings.php,admin/system/settings.php,admin_guarded,admin console page
+admin_page,/admin/system/storage.php,admin/system/storage.php,admin_guarded,admin console page
+admin_page,/admin/users/activity-logs.php,admin/users/activity-logs.php,admin_guarded,admin console page
+admin_page,/admin/users/admins.php,admin/users/admins.php,admin_guarded,admin console page
+admin_page,/admin/users/index.php,admin/users/index.php,admin_guarded,admin console page
+admin_page,/admin/users/login-audit.php,admin/users/login-audit.php,admin_guarded,admin console page
+admin_page,/admin/users/permissions.php,admin/users/permissions.php,admin_guarded,admin console page
+admin_page,/admin/users/roles.php,admin/users/roles.php,admin_guarded,admin console page
+admin_page,/admin/users/security-events.php,admin/users/security-events.php,admin_guarded,admin console page
+admin_page,/admin/users/sessions.php,admin/users/sessions.php,admin_guarded,admin console page
+admin_page,/admin/whatsapp/broadcast.php,admin/whatsapp/broadcast.php,admin_guarded,admin console page
+admin_page,/admin/whatsapp/inbox.php,admin/whatsapp/inbox.php,admin_guarded,admin console page
+admin_page,/admin/whatsapp/index.php,admin/whatsapp/index.php,admin_guarded,admin console page
+admin_page,/admin/whatsapp/leads.php,admin/whatsapp/leads.php,admin_guarded,admin console page
+admin_page,/admin/whatsapp/templates.php,admin/whatsapp/templates.php,admin_guarded,admin console page
+worker_route,/about-us,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/about-us.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/account,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/account.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/notifications/whatsapp.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/attributes/add.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/attributes/edit.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/categories.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/duplicate.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/exports/history.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/imports/errors.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/imports/history.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/imports/preview.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/imports/upload.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/media/gallery.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/reviews/approved.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/reviews/rejected.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/reviews/reported.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/variants/add.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/variants/edit.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/admin/products/variants/view.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/adminlogin.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/assets/js/retailer.js,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/cart,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/cart.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/checkout,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/checkout.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/contact,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/contact.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/index.html,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/index.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/privacy,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/privacy.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/reseller,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/reseller.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/retailer,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/retailer.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/shipping,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/shipping.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/shop,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/shop.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/terms,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/terms.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/track,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/track.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/wholesale,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/wholesale.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/wishlist,cloudflare/worker.js,edge_worker,Cloudflare Worker route
+worker_route,/wishlist.php,cloudflare/worker.js,edge_worker,Cloudflare Worker route

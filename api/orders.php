@@ -16,11 +16,13 @@ require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/PricingCalculator.php';
 require_once __DIR__ . '/../src/OrderManager.php';
 require_once __DIR__ . '/../src/CheckoutManager.php';
+require_once __DIR__ . '/../src/PaymentManager.php';
 require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/_guard.php';
 
 use DTBrand\OrderManager;
 use DTBrand\CheckoutManager;
+use DTBrand\PaymentManager;
 use DTBrand\Database;
 use DTBrand\Auth;
 
@@ -44,7 +46,7 @@ function dt_orders_table_columns(\PDO $pdo, string $table): array
 
 function dt_orders_returns_table(\PDO $pdo): ?string
 {
-    foreach (['returns', 'order_returns'] as $tbl) {
+    foreach (['order_returns', 'returns'] as $tbl) {
         if (!empty(dt_orders_table_columns($pdo, $tbl))) {
             return $tbl;
         }
@@ -383,6 +385,70 @@ try {
             exit;
         }
 
+        // Cancel Order & Atomic Reservation/Stock Restoration
+        if ($action === 'cancel') {
+            dt_api_require_csrf(null, $data);
+            $orderId = $data['order_id'] ?? ($data['id'] ?? ($data['order_number'] ?? ''));
+            if (empty($orderId)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Order ID or order number required.']);
+                exit;
+            }
+            $isAdmin = dt_api_is_admin();
+            $currentUser = Auth::getCurrentUser();
+            if (!$isAdmin) {
+                $uid = (int)($currentUser['id'] ?? 0);
+                if ($uid <= 0) {
+                    http_response_code(401);
+                    echo json_encode(['success' => false, 'error' => 'unauthorized', 'message' => 'Sign in required to cancel an order.']);
+                    exit;
+                }
+                $ord = OrderManager::getOrderDetails($orderId);
+                if (!$ord) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Order not found.']);
+                    exit;
+                }
+                $digits = static function ($v) {
+                    $d = preg_replace('/\D+/', '', (string)$v);
+                    return strlen($d) > 10 ? substr($d, -10) : $d;
+                };
+                $uPhone = (string)($currentUser['phone'] ?? '');
+                $isOwner = ((int)($ord['customer_id'] ?? 0) === $uid)
+                    || ($uPhone !== '' && $digits($ord['customer_phone'] ?? '') === $digits($uPhone));
+                if (!$isOwner) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Access denied.']);
+                    exit;
+                }
+                $curFul = strtolower(trim((string)($ord['fulfillment_status'] ?? 'processing')));
+                if (!in_array($curFul, ['pending', 'processing', 'unfulfilled'], true)) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => 'Order cannot be self-cancelled after dispatch. Contact support.']);
+                    exit;
+                }
+            }
+            $actor = $isAdmin
+                ? ((string)($_SESSION['admin_user']['email'] ?? $_SESSION['admin_email'] ?? 'Admin'))
+                : ((string)($currentUser['name'] ?? 'Customer'));
+            $reason = trim((string)($data['reason'] ?? 'Order cancelled'));
+            $cancelRes = OrderManager::cancelOrder($orderId, $reason, $actor);
+            if (empty($cancelRes['success'])) {
+                http_response_code((int)($cancelRes['http_status'] ?? 400));
+            }
+            echo json_encode($cancelRes);
+            exit;
+        }
+
+        // Expire Stale Unpaid Reservation Holds (Admin-only scheduled/manual sweep)
+        if ($action === 'expire_holds' || $action === 'expire_reservations') {
+            dt_api_require_admin('expire stale stock holds');
+            dt_api_require_csrf(null, $data);
+            $expRes = OrderManager::expirePendingReservations($data['now'] ?? null);
+            echo json_encode($expRes);
+            exit;
+        }
+
         // Delete Order (Single)
         if ($action === 'delete') {
             // Admin-only, and irreversible.
@@ -706,12 +772,33 @@ try {
             $upd = $pdo->prepare("UPDATE {$retTable} SET " . implode(', ', $setClauses) . ' WHERE id = ?');
             $upd->execute($params);
 
+            $inspectionRes = null;
+            $disposition = strtolower(trim((string)($data['disposition'] ?? ($status === 'restocked' ? 'restock' : ($status === 'rejected' ? 'rejected' : '')))));
+            if (in_array($disposition, ['restock', 'damaged', 'rejected'], true) || !empty($data['restock'])) {
+                $disp = !empty($data['restock']) ? 'restock' : $disposition;
+                $actor = (string)($_SESSION['admin_user']['email'] ?? $_SESSION['admin_email'] ?? 'Admin');
+                $inspectionRes = OrderManager::processReturnInspection(
+                    (int)$existing['id'],
+                    $disp,
+                    $actor,
+                    $notes,
+                    isset($data['order_item_id']) ? (int)$data['order_item_id'] : null,
+                    isset($data['qty']) ? (int)$data['qty'] : null
+                );
+                if (empty($inspectionRes['success'])) {
+                    http_response_code((int)($inspectionRes['http_status'] ?? 409));
+                    echo json_encode($inspectionRes);
+                    exit;
+                }
+            }
+
             $rmaOut = (string)($existing['rma_number'] ?? ($existing['return_number'] ?? ('RMA-' . (1000 + (int)$existing['id']))));
             echo json_encode([
                 'success' => true,
                 'id' => (int)$existing['id'],
                 'rma_number' => $rmaOut,
                 'status' => $status,
+                'inspection' => $inspectionRes,
                 'message' => "Return status updated to {$status}."
             ]);
             exit;
@@ -741,14 +828,14 @@ try {
                 echo json_encode([
                     'success' => true,
                     'order'   => [
-                        'id'             => $checkoutRes['order_id'],
-                        'order_number'   => $checkoutRes['order_number'],
-                        'customer_name'  => $checkoutRes['customer_name'],
-                        'customer_phone' => $checkoutRes['customer_phone'],
-                        'total_amount'   => $checkoutRes['grand_total'],
-                        'payment_method' => $checkoutRes['payment_method'],
-                        'payment_status' => $checkoutRes['payment_status'],
-                        'pricing'        => $checkoutRes['pricing'],
+                        'id'             => (int)($checkoutRes['order_id'] ?? 0),
+                        'order_number'   => (string)($checkoutRes['order_number'] ?? ''),
+                        'customer_name'  => (string)($checkoutRes['customer_name'] ?? ''),
+                        'customer_phone' => (string)($checkoutRes['customer_phone'] ?? ''),
+                        'total_amount'   => (float)($checkoutRes['grand_total'] ?? 0),
+                        'payment_method' => (string)($checkoutRes['payment_method'] ?? ($data['payment_method'] ?? 'direct_upi')),
+                        'payment_status' => (string)($checkoutRes['payment_status'] ?? 'pending'),
+                        'pricing'        => $checkoutRes['pricing'] ?? [],
                         'reused'         => $checkoutRes['reused_session'] ?? false
                     ],
                     'checkout' => $checkoutRes,
@@ -756,11 +843,12 @@ try {
                 ], JSON_PRETTY_PRINT);
             } else {
                 $errTxt = (string)($checkoutRes['error'] ?? 'Checkout validation failed.');
-                $httpErr = stripos($errTxt, 'exclusively available to verified') !== false ? 403 : 400;
+                $httpErr = (int)($checkoutRes['http_status'] ?? (stripos($errTxt, 'exclusively available to verified') !== false ? 403 : 400));
                 http_response_code($httpErr);
                 echo json_encode([
                     'success' => false,
                     'step'    => $checkoutRes['step'] ?? null,
+                    'conflict' => !empty($checkoutRes['conflict']) || $httpErr === 409,
                     'message' => $errTxt,
                     'errors'  => $checkoutRes['errors'] ?? [$errTxt]
                 ], JSON_PRETTY_PRINT);

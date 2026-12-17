@@ -1,0 +1,345 @@
+route,file,auth_scope,has_admin_guard,has_customer_guard,has_csrf,has_webhook_sig,notes
+/api/_b2b_helpers.php,api/_b2b_helpers.php,public_or_internal,False,False,False,False,
+/api/_guard.php,api/_guard.php,admin_only,True,True,True,False,
+/api/admin_security.php,api/admin_security.php,admin_only,True,False,True,False,
+/api/ai.php,api/ai.php,admin_only,True,False,True,False,
+/api/attributes.php,api/attributes.php,admin_only,True,False,False,False,
+/api/audit.php,api/audit.php,admin_only,True,False,True,False,
+/api/auth/index.php,api/auth/index.php,session_role_or_public,False,False,True,False,
+/api/auth.php,api/auth.php,session_role_or_public,False,False,True,False,
+/api/auto_audit.php,api/auto_audit.php,admin_only,True,False,True,False,
+/api/brands.php,api/brands.php,admin_only,True,False,False,False,
+/api/cart/index.php,api/cart/index.php,public_or_internal,False,False,False,False,
+/api/cart.php,api/cart.php,session_role_or_public,False,False,True,False,
+/api/categories/index.php,api/categories/index.php,public_or_internal,False,False,False,False,
+/api/categories.php,api/categories.php,admin_only,True,False,False,False,
+/api/content.php,api/content.php,admin_only,True,False,False,False,
+/api/cors.php,api/cors.php,public_or_internal,False,False,False,False,
+/api/coupons.php,api/coupons.php,admin_only,True,False,True,False,
+/api/customer_addresses.php,api/customer_addresses.php,admin_only,True,False,False,False,
+/api/customer_notes.php,api/customer_notes.php,admin_only,True,False,False,False,
+/api/customers/index.php,api/customers/index.php,public_or_internal,False,False,False,False,
+/api/customers.php,api/customers.php,admin_only,True,False,True,False,
+/api/customizer.php,api/customizer.php,admin_only,True,False,True,False,
+/api/db_audit.php,api/db_audit.php,admin_only,True,False,False,False,
+/api/db_health.php,api/db_health.php,admin_only,True,False,False,False,
+/api/db_optimize.php,api/db_optimize.php,admin_only,True,False,False,False,
+/api/db_sync.php,api/db_sync.php,public_or_internal,False,False,False,False,
+/api/developer.php,api/developer.php,admin_only,True,False,True,False,
+/api/download_product_media.php,api/download_product_media.php,session_role_or_public,False,False,False,False,
+/api/health.php,api/health.php,public_or_internal,False,False,False,False,
+/api/index.php,api/index.php,public_or_internal,False,False,False,False,
+/api/integrations.php,api/integrations.php,admin_only,True,False,True,False,
+/api/inventory_ledger.php,api/inventory_ledger.php,admin_only,True,False,False,False,
+/api/media/delete.php,api/media/delete.php,admin_only,True,False,False,False,
+/api/media/index.php,api/media/index.php,public_or_internal,False,False,False,False,
+/api/notifications/index.php,api/notifications/index.php,public_or_internal,False,False,False,False,
+/api/notifications.php,api/notifications.php,admin_only,True,False,True,False,
+/api/orders/index.php,api/orders/index.php,public_or_internal,False,False,False,False,
+/api/orders.php,api/orders.php,admin_only,True,False,True,False,
+/api/payment/admin_save.php,api/payment/admin_save.php,admin_only,True,False,False,False,
+/api/payment/config.php,api/payment/config.php,public_or_internal,False,False,False,False,
+/api/payment/create_order.php,api/payment/create_order.php,session_role_or_public,False,False,False,False,
+/api/payment/test_webhook.php,api/payment/test_webhook.php,admin_only,True,False,False,False,
+/api/payment/verify.php,api/payment/verify.php,signed_webhook,False,False,False,True,
+/api/payments/cashfree_webhook.php,api/payments/cashfree_webhook.php,public_or_internal,False,False,False,False,
+/api/payments/index.php,api/payments/index.php,public_or_internal,False,False,False,False,
+/api/payments/razorpay_webhook.php,api/payments/razorpay_webhook.php,signed_webhook,False,False,False,True,
+/api/payments/upi_status.php,api/payments/upi_status.php,session_role_or_public,False,False,False,False,
+/api/payments/upi_verify.php,api/payments/upi_verify.php,admin_only,True,False,False,False,
+/api/payments.php,api/payments.php,admin_only,True,False,True,True,
+/api/pricing.php,api/pricing.php,session_role_or_public,False,False,False,False,
+/api/products/export.php,api/products/export.php,admin_only,True,False,False,False,
+/api/products/import.php,api/products/import.php,admin_only,True,False,False,False,
+/api/products/index.php,api/products/index.php,public_or_internal,False,False,False,False,
+/api/products.php,api/products.php,admin_only,True,False,False,False,
+/api/reports.php,api/reports.php,admin_only,True,False,False,False,
+/api/reseller/index.php,api/reseller/index.php,public_or_internal,False,False,False,False,
+/api/reseller.php,api/reseller.php,session_role_or_public,False,False,True,False,
+/api/retailer/index.php,api/retailer/index.php,public_or_internal,False,False,False,False,
+/api/retailer.php,api/retailer.php,session_role_or_public,False,False,True,False,
+/api/reviews.php,api/reviews.php,admin_only,True,False,True,False,
+/api/search.php,api/search.php,session_role_or_public,False,False,False,False,
+/api/seed_demo_catalog.php,api/seed_demo_catalog.php,admin_only,True,False,False,False,
+/api/settings.php,api/settings.php,admin_only,True,False,False,False,
+/api/shipping/index.php,api/shipping/index.php,public_or_internal,False,False,False,False,
+/api/shipping/test.php,api/shipping/test.php,admin_only,True,False,False,False,
+/api/shipping.php,api/shipping.php,admin_only,True,False,True,False,
+/api/support.php,api/support.php,admin_only,True,False,True,False,
+/api/system/backup.php,api/system/backup.php,admin_only,True,False,False,False,
+/api/system.php,api/system.php,admin_only,True,False,False,False,
+/api/upload.php,api/upload.php,admin_only,True,False,False,False,
+/api/users.php,api/users.php,admin_only,True,False,False,False,
+/api/variants.php,api/variants.php,admin_only,True,False,False,False,
+/api/webhooks/bluedart.php,api/webhooks/bluedart.php,signed_webhook,False,False,False,True,
+/api/webhooks/cashfree.php,api/webhooks/cashfree.php,public_or_internal,False,False,False,False,
+/api/webhooks/delhivery.php,api/webhooks/delhivery.php,signed_webhook,False,False,False,True,
+/api/webhooks/index.php,api/webhooks/index.php,public_or_internal,False,False,False,False,
+/api/webhooks/razorpay.php,api/webhooks/razorpay.php,signed_webhook,False,False,False,True,
+/api/webhooks/tci.php,api/webhooks/tci.php,signed_webhook,False,False,False,True,
+/api/webhooks/whatsapp.php,api/webhooks/whatsapp.php,signed_webhook,False,False,False,True,
+/api/whatsapp/audience.php,api/whatsapp/audience.php,admin_only,True,False,False,False,
+/api/whatsapp/index.php,api/whatsapp/index.php,public_or_internal,False,False,False,False,
+/api/whatsapp.php,api/whatsapp.php,admin_only,True,False,True,False,
+/api/wholesale/index.php,api/wholesale/index.php,public_or_internal,False,False,False,False,
+/api/wholesale.php,api/wholesale.php,session_role_or_public,False,False,True,False,
+/api/wishlist/index.php,api/wishlist/index.php,public_or_internal,False,False,False,False,
+/api/wishlist.php,api/wishlist.php,session_role_or_public,False,False,True,False,
+/admin/admin.php,admin/admin.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/ai/index.php,admin/ai/index.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/audit/details.php,admin/audit/details.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/audit/index.php,admin/audit/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/audit/orders.php,admin/audit/orders.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/audit/products.php,admin/audit/products.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/audit/security.php,admin/audit/security.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/banners/add.php,admin/catalogue/banners/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/banners/edit.php,admin/catalogue/banners/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/banners/index.php,admin/catalogue/banners/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/banners/reorder.php,admin/catalogue/banners/reorder.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/add.php,admin/catalogue/categories/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/bulk-actions.php,admin/catalogue/categories/bulk-actions.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/edit.php,admin/catalogue/categories/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/index.php,admin/catalogue/categories/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/reorder.php,admin/catalogue/categories/reorder.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/catalogue/categories/view.php,admin/catalogue/categories/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/collections/add.php,admin/catalogue/collections/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/collections/edit.php,admin/catalogue/collections/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/collections/index.php,admin/catalogue/collections/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/collections/view.php,admin/catalogue/collections/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/collections.php,admin/catalogue/collections.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/featured.php,admin/catalogue/featured.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/hierarchy.php,admin/catalogue/hierarchy.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/index.php,admin/catalogue/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/merchandising.php,admin/catalogue/merchandising.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/navigation.php,admin/catalogue/navigation.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/seo/category.php,admin/catalogue/seo/category.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/seo/collections.php,admin/catalogue/seo/collections.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/seo/index.php,admin/catalogue/seo/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/subcategories/add.php,admin/catalogue/subcategories/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/subcategories/edit.php,admin/catalogue/subcategories/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/subcategories/index.php,admin/catalogue/subcategories/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/catalogue/subcategories/reorder.php,admin/catalogue/subcategories/reorder.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/catalogue/subcategories/view.php,admin/catalogue/subcategories/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/categories.php,admin/categories.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/cms/about.php,admin/cms/about.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/cms/contact.php,admin/cms/contact.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/cms/customizer.php,admin/cms/customizer.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/cms/homepage.php,admin/cms/homepage.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/cms/index.php,admin/cms/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/_require-customer.php,admin/customers/_require-customer.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/active.php,admin/customers/active.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/activity.php,admin/customers/activity.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/addresses.php,admin/customers/addresses.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/analytics.php,admin/customers/analytics.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/edit.php,admin/customers/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/export.php,admin/customers/export.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/inactive.php,admin/customers/inactive.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/index.php,admin/customers/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/new.php,admin/customers/new.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/notes.php,admin/customers/notes.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/orders.php,admin/customers/orders.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/pending.php,admin/customers/pending.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/resellers.php,admin/customers/resellers.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/retailers.php,admin/customers/retailers.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/segments.php,admin/customers/segments.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/support.php,admin/customers/support.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/customers/tags.php,admin/customers/tags.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/view.php,admin/customers/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/customers/wholesalers.php,admin/customers/wholesalers.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/dashboard/index.php,admin/dashboard/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/developer/api-health.php,admin/developer/api-health.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/api-registry.php,admin/developer/api-registry.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/diagnostics.php,admin/developer/diagnostics.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/index.php,admin/developer/index.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/migrations.php,admin/developer/migrations.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/queue.php,admin/developer/queue.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/routes.php,admin/developer/routes.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/developer/webhooks.php,admin/developer/webhooks.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/index.php,admin/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/diagnostics.php,admin/integrations/diagnostics.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/index.php,admin/integrations/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/logs.php,admin/integrations/logs.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/messaging.php,admin/integrations/messaging.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/payment.php,admin/integrations/payment.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/shipping.php,admin/integrations/shipping.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/integrations/webhooks.php,admin/integrations/webhooks.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/inventory/adjustment.php,admin/inventory/adjustment.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/inventory/export.php,admin/inventory/export.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/inventory/index.php,admin/inventory/index.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/inventory/ledger.php,admin/inventory/ledger.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/inventory/low-stock.php,admin/inventory/low-stock.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/inventory/stock-in.php,admin/inventory/stock-in.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/inventory/stock-out.php,admin/inventory/stock-out.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/login/index.php,admin/login/index.php,public_auth_entry,False,False,False,False,admin/.htaccess auto_prepend
+/admin/login.php,admin/login.php,public_auth_entry,True,False,False,False,admin/.htaccess auto_prepend
+/admin/logout.php,admin/logout.php,public_auth_entry,False,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/announcements.php,admin/marketing/announcements.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/audit.php,admin/marketing/audit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/banners.php,admin/marketing/banners.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/campaigns.php,admin/marketing/campaigns.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/collections.php,admin/marketing/collections.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/coupons.php,admin/marketing/coupons.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/curation.php,admin/marketing/curation.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/discount-rules.php,admin/marketing/discount-rules.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/expired.php,admin/marketing/expired.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/homepage.php,admin/marketing/homepage.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/index.php,admin/marketing/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/seo.php,admin/marketing/seo.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/share-templates.php,admin/marketing/share-templates.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/sliders.php,admin/marketing/sliders.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/social.php,admin/marketing/social.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/marketing/usage.php,admin/marketing/usage.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/media/gallery.php,admin/media/gallery.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/media/index.php,admin/media/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/media/upload.php,admin/media/upload.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/email.php,admin/notifications/email.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/failed.php,admin/notifications/failed.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/index.php,admin/notifications/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/logs.php,admin/notifications/logs.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/providers.php,admin/notifications/providers.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/push.php,admin/notifications/push.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/sms.php,admin/notifications/sms.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/templates.php,admin/notifications/templates.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/notifications/whatsapp.php,admin/notifications/whatsapp.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/cancelled.php,admin/orders/cancelled.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/confirmed.php,admin/orders/confirmed.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/create.php,admin/orders/create.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/orders/delivered.php,admin/orders/delivered.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/export.php,admin/orders/export.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/failed.php,admin/orders/failed.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/index.php,admin/orders/index.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/orders/invoice.php,admin/orders/invoice.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/ledger.php,admin/orders/ledger.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/out-for-delivery.php,admin/orders/out-for-delivery.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/packed.php,admin/orders/packed.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/packing-slip.php,admin/orders/packing-slip.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/pending.php,admin/orders/pending.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/processing.php,admin/orders/processing.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/refunded.php,admin/orders/refunded.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/refunds.php,admin/orders/refunds.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/returned.php,admin/orders/returned.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/returns.php,admin/orders/returns.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/shipped.php,admin/orders/shipped.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/shipping-label.php,admin/orders/shipping-label.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders/view.php,admin/orders/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/orders.php,admin/orders.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/audit.php,admin/payments/audit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/failed.php,admin/payments/failed.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/index.php,admin/payments/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/pending.php,admin/payments/pending.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/razorpay.php,admin/payments/razorpay.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/payments/reconciliation.php,admin/payments/reconciliation.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/refunds.php,admin/payments/refunds.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/successful.php,admin/payments/successful.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/view.php,admin/payments/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/payments/webhooks.php,admin/payments/webhooks.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/pricing/discounts.php,admin/pricing/discounts.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/pricing/history.php,admin/pricing/history.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/pricing/index.php,admin/pricing/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/pricing/reseller.php,admin/pricing/reseller.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/pricing/retail.php,admin/pricing/retail.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/pricing/wholesale.php,admin/pricing/wholesale.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/add.php,admin/products/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/attributes/add.php,admin/products/attributes/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/attributes/edit.php,admin/products/attributes/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/attributes/index.php,admin/products/attributes/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/attributes/values.php,admin/products/attributes/values.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/best-sellers/index.php,admin/products/best-sellers/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/brands/add.php,admin/products/brands/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/brands/edit.php,admin/products/brands/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/brands/index.php,admin/products/brands/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/categories/add.php,admin/products/categories/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/categories/edit.php,admin/products/categories/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/categories/index.php,admin/products/categories/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/categories/view.php,admin/products/categories/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/categories.php,admin/products/categories.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/duplicate.php,admin/products/duplicate.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/edit.php,admin/products/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/exports/history.php,admin/products/exports/history.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/exports/index.php,admin/products/exports/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/featured/index.php,admin/products/featured/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/imports/errors.php,admin/products/imports/errors.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/imports/history.php,admin/products/imports/history.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/imports/index.php,admin/products/imports/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/imports/preview.php,admin/products/imports/preview.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/imports/upload.php,admin/products/imports/upload.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/index.php,admin/products/index.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/products/media/gallery.php,admin/products/media/gallery.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/media/index.php,admin/products/media/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/media/upload.php,admin/products/media/upload.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/new-arrivals/index.php,admin/products/new-arrivals/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/reviews/approved.php,admin/products/reviews/approved.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/reviews/index.php,admin/products/reviews/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/reviews/pending.php,admin/products/reviews/pending.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/reviews/rejected.php,admin/products/reviews/rejected.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/reviews/reported.php,admin/products/reviews/reported.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/subcategories/add.php,admin/products/subcategories/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/subcategories/edit.php,admin/products/subcategories/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/subcategories/index.php,admin/products/subcategories/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/variants/add.php,admin/products/variants/add.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/variants/edit.php,admin/products/variants/edit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/variants/index.php,admin/products/variants/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/variants/view.php,admin/products/variants/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products/view.php,admin/products/view.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/products.php,admin/products.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/categories.php,admin/reports/categories.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/coupons.php,admin/reports/coupons.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/customers.php,admin/reports/customers.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/export.php,admin/reports/export.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/gst.php,admin/reports/gst.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/index.php,admin/reports/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/inventory.php,admin/reports/inventory.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/orders.php,admin/reports/orders.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/payments.php,admin/reports/payments.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/products.php,admin/reports/products.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/returns.php,admin/reports/returns.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/revenue.php,admin/reports/revenue.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/roles.php,admin/reports/roles.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/sales.php,admin/reports/sales.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reports/shipping.php,admin/reports/shipping.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reviews/approved.php,admin/reviews/approved.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reviews/audit.php,admin/reviews/audit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reviews/index.php,admin/reviews/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reviews/pending.php,admin/reviews/pending.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/reviews/rejected.php,admin/reviews/rejected.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/_shared.php,admin/settings/_shared.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/company.php,admin/settings/company.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/general.php,admin/settings/general.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/index.php,admin/settings/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/payment.php,admin/settings/payment.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/settings/shipping.php,admin/settings/shipping.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/audit.php,admin/shipping/audit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/exceptions.php,admin/shipping/exceptions.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/index.php,admin/shipping/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/labels.php,admin/shipping/labels.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/methods.php,admin/shipping/methods.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/rates.php,admin/shipping/rates.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/tracking.php,admin/shipping/tracking.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/shipping/zones.php,admin/shipping/zones.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/system/auto-audit.php,admin/system/auto-audit.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/backups.php,admin/system/backups.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/cache.php,admin/system/cache.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/cron.php,admin/system/cron.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/database.php,admin/system/database.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/environment.php,admin/system/environment.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/system/feature-flags.php,admin/system/feature-flags.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/health.php,admin/system/health.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/system/index.php,admin/system/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/system/logs.php,admin/system/logs.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/maintenance.php,admin/system/maintenance.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/migrations.php,admin/system/migrations.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/system/settings.php,admin/system/settings.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/system/storage.php,admin/system/storage.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/activity-logs.php,admin/users/activity-logs.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/admins.php,admin/users/admins.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/index.php,admin/users/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/login-audit.php,admin/users/login-audit.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/permissions.php,admin/users/permissions.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/roles.php,admin/users/roles.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/security-events.php,admin/users/security-events.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/users/sessions.php,admin/users/sessions.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/whatsapp/broadcast.php,admin/whatsapp/broadcast.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/whatsapp/inbox.php,admin/whatsapp/inbox.php,admin_guarded,True,False,True,False,admin/.htaccess auto_prepend
+/admin/whatsapp/index.php,admin/whatsapp/index.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/whatsapp/leads.php,admin/whatsapp/leads.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend
+/admin/whatsapp/templates.php,admin/whatsapp/templates.php,admin_guarded,True,False,False,False,admin/.htaccess auto_prepend

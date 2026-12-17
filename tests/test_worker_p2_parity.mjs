@@ -97,23 +97,26 @@ const adminCsrf = await signToken({ sid: 'adm-sid', aid: 1, exp: Date.now() + 36
 const custCsrf = await signToken({ sid: 'cust-sid', uid: 902, exp: Date.now() + 3600000 }, signingSecret);
 const wsCsrf = await signToken({ sid: 'ws-sid', uid: 901, exp: Date.now() + 3600000 }, signingSecret);
 
-const guestSession = { isAdmin: false, user: null, sid: 'guest-sid', admin: null };
+const guestSession = { isAdmin: false, user: null, sid: 'guest-sid', admin: null, userRole: 'guest' };
 const retailSession = {
     isAdmin: false,
     user: { id: 902, name: 'Riya Buyer', type: 'customer' },
     sid: 'cust-sid',
     admin: null,
+    userRole: 'customer',
 };
 const wsSession = {
     isAdmin: false,
     user: { id: 901, name: 'Aarav Boutique', type: 'wholesale' },
     sid: 'ws-sid',
     admin: null,
+    userRole: 'wholesale',
 };
 const adminSession = {
     isAdmin: true,
     user: null,
     sid: 'adm-sid',
+    userRole: 'admin',
     admin: { id: 1, name: 'DT Admin', email: 'admin@yourdomain.com', role: 'super_admin' },
 };
 
@@ -406,6 +409,253 @@ assert(
     mktAudit.status === 200 &&
         (mktAudit.json?.logs || []).some((l) => l.coupon_code === 'HERITAGE10' && l.action === 'policy_checked'),
     'Worker /api/coupons.php?action=audit reads coupon_audit_logs table cleanly'
+);
+
+// 6. V14 Commerce Parity: Sparse Matrix, Weighted MCQ, Assortment Paise Sum, Idempotency 409, Cancel Restore, Double-Restock 409 & Refund Cap
+console.log('\n6. Verifying Worker V14 Sparse Variant, MCQ, Idempotency, Cancel, Restock & Refund Parity...');
+sqlite.exec(`
+    INSERT INTO products (id, sku, title, slug, category_id, category_name, primary_image, mrp, retail_price, customer_price, wholesale_price, reseller_price, full_set_retailer_price, full_set_wholesale_price, stock_qty, selling_type, status)
+    VALUES
+        (951, 'DEMO-FS-951', 'Surat Zari Sparse Full Set', 'surat-zari-sparse-951', 1, 'Silk Sarees', '/assets/images/product1.png', 700, 369, 499, 349, 399, 369, 349, 22, 'full_set', 'in_stock'),
+        (952, 'DEMO-MCQ-952', 'Surat Weighted MCQ Single', 'surat-weighted-mcq-952', 1, 'Silk Sarees', '/assets/images/product2.png', 700, 369, 499, 349, 399, 369, 349, 30, 'single_piece', 'in_stock');
+    INSERT INTO product_variants (id, product_id, color_name, size_name, sku, stock_qty, retail_price, wholesale_price, reseller_price, customer_price, mcq_ratio, status)
+    VALUES
+        (9501, 951, 'Red', 'X', 'DEMO-R-X', 4, 369, 349, 399, 499, 1, 'active'),
+        (9502, 951, 'Red', 'XXL', 'DEMO-R-XXL', 3, 389, 369, 419, 519, 1, 'active'),
+        (9503, 951, 'Green', 'S', 'DEMO-G-S', 6, 359, 339, 389, 489, 1, 'active'),
+        (9504, 951, 'Green', 'X', 'DEMO-G-X', 1, 369, 349, 399, 499, 1, 'active'),
+        (9505, 951, 'Green', 'XXL', 'DEMO-G-XXL', 8, 379, 359, 409, 509, 1, 'active'),
+        (9511, 952, 'Maroon', 'S', 'W-M-S', 5, 360, 340, 390, 480, 1, 'active'),
+        (9512, 952, 'Maroon', 'M', 'W-M-M', 6, 380, 350, 400, 500, 2, 'active'),
+        (9513, 952, 'Maroon', 'L', 'W-M-L', 6, 400, 360, 410, 520, 2, 'active'),
+        (9514, 952, 'Maroon', 'XL', 'W-M-XL', 4, 420, 370, 420, 540, 1, 'active'),
+        (9515, 952, 'Maroon', 'XXL', 'W-M-XXL', 10, 440, 380, 430, 560, 1, 'inactive');
+`);
+
+// Guest Full Set blocked 403 & Guest product API masks tier_prices / wholesale prices
+const guestFullSetCart = await callWorkerApi('/api/cart.php', {
+    method: 'POST',
+    session: guestSession,
+    body: { action: 'recalculate', items: [{ id: 951, quantity: 1 }] },
+});
+const prodMaskedCheck = await callWorkerApi('/api/products.php?id=952', {
+    method: 'GET',
+    session: guestSession,
+});
+const prodObjGuest = prodMaskedCheck.json?.product || (prodMaskedCheck.json?.products || []).find((p) => p.id === 952);
+assert(
+    guestFullSetCart.status === 403 &&
+        prodObjGuest &&
+        prodObjGuest.tier_prices === undefined &&
+        prodObjGuest.wholesale_price === undefined &&
+        prodObjGuest.wholesaler_mcq === 6,
+    'Worker masks role prices/tier_prices for guests, computes weighted MCQ=6 (excluding inactive), and blocks guest Full Set (403)'
+);
+
+// Non-existent combination Red/S on 952 fails
+const missingVarCart = await callWorkerApi('/api/cart.php', {
+    method: 'POST',
+    session: retailSession,
+    body: { action: 'recalculate', items: [{ id: 952, color: 'Red', size: 'S', quantity: 1 }] },
+});
+assert(missingVarCart.status === 400, 'Worker rejects nonexistent Red/S sparse combination (400)');
+
+// Customer buys 2 x Maroon M (500 * 2 = 1000) and Wholesaler Full Set 951 x1 = 1765 (5 pcs) while 2 sets fails (Green X stock=1)
+const twoSetsBlocked = await callWorkerApi('/api/cart.php', {
+    method: 'POST',
+    session: wsSession,
+    body: { action: 'recalculate', items: [{ id: 951, quantity: 2 }] },
+});
+const oneSetCart = await callWorkerApi('/api/cart.php', {
+    method: 'POST',
+    session: wsSession,
+    body: { action: 'recalculate', items: [{ id: 951, quantity: 1 }] },
+});
+const wsOrder1 = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: wsSession,
+    csrf: wsCsrf,
+    body: {
+        idempotency_key: 'w-idem-951-a',
+        customer_name: 'Aarav Boutique',
+        customer_phone: '919800112233',
+        payment_method: 'bank_transfer',
+        items: [{ id: 951, quantity: 1 }],
+    },
+});
+const wsOrderReplay = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: wsSession,
+    csrf: wsCsrf,
+    body: {
+        idempotency_key: 'w-idem-951-a',
+        customer_name: 'Aarav Boutique',
+        customer_phone: '919800112233',
+        payment_method: 'bank_transfer',
+        items: [{ id: 951, quantity: 1 }],
+    },
+});
+const wsOrderConflict = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: wsSession,
+    csrf: wsCsrf,
+    body: {
+        idempotency_key: 'w-idem-951-a',
+        customer_name: 'Aarav Boutique',
+        customer_phone: '919800112233',
+        payment_method: 'bank_transfer',
+        items: [{ id: 952, quantity: 6 }],
+    },
+});
+assert(
+    twoSetsBlocked.status === 400 &&
+        oneSetCart.status === 200 &&
+        oneSetCart.json?.subtotal === 1765 &&
+        wsOrder1.status === 201 &&
+        wsOrder1.json?.order?.subtotal === 1765 &&
+        wsOrderReplay.json?.idempotent === true &&
+        wsOrderReplay.json?.order_number === wsOrder1.json?.order_number &&
+        wsOrderConflict.status === 409,
+    'Worker Full Set sparse quote (₹1765), short component block, idempotency replay, and 409 conflict pass'
+);
+
+// Verify Green X reached 0 after order 1, then cancel order 1 and confirm Green X restored to 1
+const greenXAfterOrder = sqlite.prepare('SELECT stock_qty FROM product_variants WHERE id = 9504').get();
+const wsCancel = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'cancel', order_number: wsOrder1.json?.order_number, reason: 'Buyer requested cancel' },
+});
+const greenXAfterCancel = sqlite.prepare('SELECT stock_qty FROM product_variants WHERE id = 9504').get();
+assert(
+    Number(greenXAfterOrder?.stock_qty) === 0 && wsCancel.status === 200 && Number(greenXAfterCancel?.stock_qty) === 1,
+    'Worker atomic Full Set deducts Green X to 0 and cancel restores stock_reservations back to 1'
+);
+
+// Return double-restock protection + Capture-capped refunds in Worker
+sqlite.exec(`
+    INSERT INTO orders (id, order_number, customer_id, customer_name, customer_phone, channel, subtotal, total_amount, payment_status, fulfillment_status)
+    VALUES (955, 'DT-ORD-REF955', 902, 'Riya Buyer', '919800445566', 'retail', 1000, 1000, 'paid', 'delivered');
+    INSERT INTO order_items (id, order_id, product_id, variant_id, product_title, sku, unit_price, quantity, total_price)
+    VALUES (9551, 955, 952, 9512, 'Surat Weighted MCQ Single', 'W-M-M', 500, 2, 1000);
+    INSERT INTO returns (id, order_number, order_item_id, return_qty, customer_phone, reason, refund_amount, status)
+    VALUES (955, 'DT-ORD-REF955', 9551, 2, '919800445566', 'Color exchange', 1000, 'received');
+`);
+const stockBeforeRestock = Number(
+    sqlite.prepare('SELECT stock_qty FROM product_variants WHERE id = 9512').get()?.stock_qty || 0
+);
+const rma1 = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'return_update',
+        id: 955,
+        status: 'restocked',
+        disposition: 'restock',
+        order_item_id: 9551,
+        qty: 2,
+    },
+});
+const rma2 = await callWorkerApi('/api/orders.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'return_update',
+        id: 955,
+        status: 'restocked',
+        disposition: 'restock',
+        order_item_id: 9551,
+        qty: 2,
+    },
+});
+const stockAfterRestock = Number(
+    sqlite.prepare('SELECT stock_qty FROM product_variants WHERE id = 9512').get()?.stock_qty || 0
+);
+
+const ref1 = await callWorkerApi('/api/payments.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'refund', order_number: 'DT-ORD-REF955', amount: 300, refund_reference: 'WREF-1' },
+});
+const refOver = await callWorkerApi('/api/payments.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'refund', order_number: 'DT-ORD-REF955', amount: 701, refund_reference: 'WREF-OVER' },
+});
+const ref2 = await callWorkerApi('/api/payments.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'refund', order_number: 'DT-ORD-REF955', amount: 700, refund_reference: 'WREF-2' },
+});
+assert(
+    rma1.status === 200 &&
+        rma2.status === 409 &&
+        stockAfterRestock === stockBeforeRestock + 2 &&
+        ref1.status === 200 &&
+        ref1.json?.payment_status === 'partially_refunded' &&
+        refOver.status === 409 &&
+        ref2.status === 200 &&
+        ref2.json?.payment_status === 'refunded',
+    'Worker return single-restock 409 guard & integer-paise capture-capped partial/full refunds pass'
+);
+
+// Worker V14 Product expected_version 409 Conflict, CWE-1236 CSV export & Wholesale RFQ Parity
+const prodUpd1 = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'update',
+        id: 951,
+        expected_version: 1,
+        title: '=CMD|calc',
+        full_set_retailer_price: 499,
+        full_set_wholesale_price: 399,
+    },
+});
+const prodUpdStale = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'update', id: 951, expected_version: 1, title: 'StaleOverwrite' },
+});
+const csvExport = await callWorkerApi('/api/products/export.php?scope=all', {
+    method: 'GET',
+    session: adminSession,
+});
+assert(
+    prodUpd1.status === 200 &&
+        Number(prodUpd1.json?.version) === 2 &&
+        prodUpdStale.status === 409 &&
+        csvExport.status === 200 &&
+        String(csvExport.text || '').includes('"\'=CMD|calc"') &&
+        !String(csvExport.text || '').includes('"=CMD|calc"'),
+    'Worker product optimistic concurrency (409), tier price preservation & CWE-1236 CSV export sanitization pass'
+);
+
+const wsRfq = await callWorkerApi('/api/wholesale.php', {
+    method: 'POST',
+    session: wsSession,
+    csrf: wsCsrf,
+    body: { action: 'submit_rfq', product_id: 951, lot_type: 'full_set', lots: 1, notes: 'Worker RFQ Parity' },
+});
+const wsRfqList = await callWorkerApi('/api/wholesale.php?action=get_rfqs', {
+    method: 'GET',
+    session: wsSession,
+});
+assert(
+    wsRfq.status === 200 &&
+        Boolean(wsRfq.json?.quotation?.quote_number) &&
+        Number(wsRfq.json?.quotation?.final_quoted_amount || 0) > 0 &&
+        wsRfqList.status === 200 &&
+        JSON.stringify(wsRfqList.json?.quotations || []).includes(String(wsRfq.json?.quotation?.quote_number || '')),
+    'Worker wholesale submit_rfq & get_rfqs parity with server-side quotations persistence passes'
 );
 
 console.log(`\nWorker P2 Parity Summary: ${passed} PASSED, ${failed} FAILED`);

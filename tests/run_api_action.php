@@ -11,6 +11,14 @@ $_SERVER['REQUEST_METHOD'] = strtoupper($method);
 $_SERVER['REQUEST_URI'] = '/' . ltrim($uri, '/');
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 
+if ($sqliteEnv = getenv('DT_TEST_SQLITE_DB')) {
+    require_once __DIR__ . '/../src/Database.php';
+    $pdoTest = new PDO('sqlite:' . $sqliteEnv);
+    $pdoTest->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdoTest->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    \DTBrand\Database::setPdo($pdoTest, false);
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }

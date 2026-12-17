@@ -12,15 +12,9 @@ use DTBrand\ProductCatalog;
 use DTBrand\Auth;
 
 Auth::initSession();
-$wishlistCurrentUser = Auth::getCurrentUser();
-$wishlistRole = 'guest';
-if (Auth::isAdminLoggedIn()) {
-    $wishlistRole = 'admin';
-} elseif ($wishlistCurrentUser) {
-    $wishlistRole = strtolower(trim((string)($wishlistCurrentUser['type'] ?? ($wishlistCurrentUser['role'] ?? 'customer'))));
-}
-if ($wishlistRole === 'wholesaler') { $wishlistRole = 'wholesale'; }
-if ($wishlistRole === '' || $wishlistRole === 'retail') { $wishlistRole = 'customer'; }
+$wishlistAuthContext = Auth::resolveVerifiedUserRole();
+$wishlistCurrentUser = $wishlistAuthContext['user'];
+$wishlistRole = $wishlistAuthContext['role'];
 
 if (empty($GLOBALS['dt_all_products_bootstrapped'])) {
     $dbProductsForWishlist = ProductCatalog::getForRole($wishlistRole);

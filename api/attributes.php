@@ -41,18 +41,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
     $db = Database::getConnection();
     if ($db !== null && !Database::isMockMode()) {
         try {
-            // Check or create table if not exists
-            $db->exec("CREATE TABLE IF NOT EXISTS product_attributes (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                name VARCHAR(150) NOT NULL,
-                slug VARCHAR(150) NOT NULL UNIQUE,
-                type VARCHAR(100) DEFAULT 'Text Badge / Pill',
-                values_json TEXT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-            $stmt = $db->prepare("INSERT INTO product_attributes (name, slug, type, values_json) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type), values_json = VALUES(values_json)");
+            $driver = strtolower((string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $db->exec("CREATE TABLE IF NOT EXISTS product_attributes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    slug TEXT NOT NULL UNIQUE,
+                    type TEXT DEFAULT 'Text Badge / Pill',
+                    values_json TEXT NULL,
+                    status TEXT DEFAULT 'active',
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )");
+                $stmt = $db->prepare("INSERT INTO product_attributes (name, slug, type, values_json) VALUES (?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET name = excluded.name, type = excluded.type, values_json = excluded.values_json");
+            } else {
+                $db->exec("CREATE TABLE IF NOT EXISTS product_attributes (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    name VARCHAR(150) NOT NULL,
+                    slug VARCHAR(150) NOT NULL UNIQUE,
+                    type VARCHAR(100) DEFAULT 'Text Badge / Pill',
+                    values_json TEXT NULL,
+                    status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+                try {
+                    $colChk = $db->query("SHOW COLUMNS FROM `product_attributes` LIKE 'values_json'")->fetch();
+                    if (!$colChk) {
+                        $db->exec("ALTER TABLE `product_attributes` ADD COLUMN `values_json` TEXT NULL AFTER `type`");
+                    }
+                    $db->exec("ALTER TABLE `product_attributes` MODIFY COLUMN `type` VARCHAR(100) NOT NULL DEFAULT 'Text Badge / Pill'");
+                } catch (\Throwable $ignoreAlt) {
+                }
+                $stmt = $db->prepare("INSERT INTO product_attributes (name, slug, type, values_json) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type), values_json = VALUES(values_json)");
+            }
             $stmt->execute([$name, $slug, $type, $values]);
             $newId = (int)$db->lastInsertId();
 

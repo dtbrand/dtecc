@@ -67,7 +67,7 @@ if ($handle === false) {
 }
 
 // ── Parse header row ──
-$header = fgetcsv($handle);
+$header = fgetcsv($handle, 0, ',', '"', '\\');
 if ($header === false || count($header) === 0) {
     fclose($handle);
     http_response_code(400);
@@ -102,7 +102,7 @@ $failed = 0;
 $errors = [];
 $seenSkus = [];
 
-while (($row = fgetcsv($handle)) !== false) {
+while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
     if ($row === [null] || (count($row) === 1 && trim((string)$row[0]) === '')) {
         continue; // blank line
     }

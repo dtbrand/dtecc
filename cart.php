@@ -9,7 +9,8 @@ require_once __DIR__ . '/src/Database.php';
 require_once __DIR__ . '/src/Auth.php';
 
 \DTBrand\Auth::initSession();
-$cartUser = \DTBrand\Auth::getCurrentUser();
+$cartAuthContext = \DTBrand\Auth::resolveVerifiedUserRole();
+$cartUser = $cartAuthContext['user'];
 $cartCsrf = \DTBrand\Auth::generateCsrfToken();
 ?>
 <!DOCTYPE html>
@@ -120,6 +121,14 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
         if (typeof window.renderCart === 'function') window.renderCart();
         if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
     }
+    function escHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     function money(n) { return '₹' + (Number(n) || 0).toLocaleString('en-IN'); }
     function priceNum(p) { return parseFloat(String(p || '0').replace(/[^0-9.]/g, '')) || 0; }
 
@@ -155,14 +164,14 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
             // items added without a size or colour.
             var itemImg = item.image || '/assets/images/no-image.svg';
             var variantBits = [];
-            if (item.size) variantBits.push('Size: <strong>' + item.size + '</strong>');
-            if (item.color) variantBits.push('Color: <strong>' + item.color + '</strong>');
+            if (item.size) variantBits.push('Size: <strong>' + escHtml(item.size) + '</strong>');
+            if (item.color) variantBits.push('Color: <strong>' + escHtml(item.color) + '</strong>');
             html +=
               '<div style="display:flex; gap:14px; border:1px solid #EAE5D9; border-radius:10px; padding:12px;">' +
-                '<img src="' + itemImg + '" alt="' + (item.name || '') + '" style="width:84px; height:100px; object-fit:cover; border-radius:8px;">' +
+                '<img src="' + escHtml(itemImg) + '" alt="' + escHtml(item.name || '') + '" style="width:84px; height:100px; object-fit:cover; border-radius:8px;">' +
                 '<div style="flex:1; display:flex; flex-direction:column;">' +
                   '<div style="display:flex; justify-content:space-between; gap:10px;">' +
-                    '<strong style="font-size:0.95rem;">' + (item.name || 'Product') + '</strong>' +
+                    '<strong style="font-size:0.95rem;">' + escHtml(item.name || 'Product') + '</strong>' +
                     '<button data-remove="' + idx + '" aria-label="Remove item" class="dt-btn dt-btn-pale dt-cart-remove-btn" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                   '</div>' +
                   '<div style="font-size:0.78rem; color:#78716C; margin:4px 0 auto;">' + variantBits.join(' &nbsp;|&nbsp; ') + '</div>' +
