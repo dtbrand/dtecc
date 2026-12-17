@@ -2558,7 +2558,26 @@ class ProductCatalog
             return ['success' => true, 'id' => $id, 'message' => 'No changes to update.'];
         }
 
+        if ($pdo->inTransaction()) {
+            return ['success' => false, 'message' => 'Product update requires its own transaction.'];
+        }
         try {
+            $pdo->beginTransaction();
+            $lockSql = 'SELECT * FROM products WHERE id = ?';
+            if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+                $lockSql .= ' FOR UPDATE';
+            }
+            $lock = $pdo->prepare($lockSql);
+            $lock->execute([$id]);
+            $before = $lock->fetch(\PDO::FETCH_ASSOC);
+            if (!$before) {
+                $pdo->rollBack();
+                return ['success' => false, 'http_status' => 404, 'message' => 'Product not found.'];
+            }
+            if ($expectedVersion !== null && isset($tableCols['version']) && (int)($before['version'] ?? 1) !== $expectedVersion) {
+                $pdo->rollBack();
+                return ['success' => false, 'http_status' => 409, 'conflict' => true, 'message' => 'Product changed concurrently. Reload before saving.'];
+            }
             if (!empty($fields)) {
                 if (isset($tableCols['version'])) {
                     $fields[] = 'version = COALESCE(version, 1) + 1';
@@ -2569,6 +2588,7 @@ class ProductCatalog
                 if ($stmt->rowCount() === 0) {
                     $exists = Database::fetchOne("SELECT id FROM products WHERE id = ? LIMIT 1", [$id]);
                     if (empty($exists)) {
+                        $pdo->rollBack();
                         return ['success' => false, 'message' => 'Product #' . $id . ' does not exist.'];
                     }
                 }
@@ -2595,6 +2615,42 @@ class ProductCatalog
                 $row = Database::fetchOne("SELECT sku FROM products WHERE id = ? LIMIT 1", [$id]);
                 $notes[] = self::syncVariants($id, $variants, (string)($row['sku'] ?? '')) . ' variant(s)';
             }
+            $read = $pdo->prepare('SELECT * FROM products WHERE id = ?');
+            $read->execute([$id]);
+            $after = $read->fetch(\PDO::FETCH_ASSOC);
+            require_once __DIR__ . '/PriceHistoryManager.php';
+            require_once __DIR__ . '/AdminIdentity.php';
+            $priceFields = [
+                'mrp' => 'all', 'price' => 'customer', 'retail_price' => 'retailer',
+                'retailer_price' => 'retailer', 'customer_price' => 'customer',
+                'customer_sale_price' => 'customer', 'sale_price' => 'customer',
+                'reseller_price' => 'reseller', 'reseller_sale_price' => 'reseller',
+                'retailer_sale_price' => 'retailer', 'wholesale_price' => 'wholesale',
+                'wholesale_sale_price' => 'wholesale', 'full_set_retailer_price' => 'retailer',
+                'full_set_retailer_sale_price' => 'retailer', 'full_set_wholesale_price' => 'wholesale',
+                'full_set_wholesale_sale_price' => 'wholesale',
+            ];
+            foreach ($priceFields as $field => $tier) {
+                if (!array_key_exists($field, $after) || !array_key_exists($field, $before) ||
+                    ($before[$field] === null && $after[$field] === null) ||
+                    ($before[$field] !== null && $after[$field] !== null && (float)$before[$field] === (float)$after[$field])) {
+                    continue;
+                }
+                $identity = AdminIdentity::current();
+                if ($identity === null && PHP_SAPI !== 'cli') {
+                    throw new \RuntimeException('Verified price editor required.');
+                }
+                $recorded = (new PriceHistoryManager($pdo))->recordChange(
+                    $id, str_starts_with($field, 'full_set_') ? 'full_set' : 'single_piece',
+                    $tier, $field, $before[$field] === null ? null : (float)$before[$field],
+                    (float)($after[$field] ?? 0), $identity['name'] ?? 'system:cli',
+                    isset($identity['id']) ? (int)$identity['id'] : null
+                );
+                if (!$recorded) {
+                    throw new \RuntimeException('Price history could not be recorded.');
+                }
+            }
+            $pdo->commit();
             self::invalidateCache();
             $updatedVer = isset($tableCols['version']) ? (int)((Database::fetchOne("SELECT version FROM products WHERE id = ? LIMIT 1", [$id])['version'] ?? 1)) : 1;
 
@@ -2605,7 +2661,10 @@ class ProductCatalog
                 'message' => 'Product #' . $id . ' updated'
                     . ($notes ? ' (' . implode(', ', $notes) . ' saved).' : '.')
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             return ['success' => false, 'message' => 'Database update error: ' . $e->getMessage()];
         }
     }
@@ -2733,84 +2792,90 @@ class ProductCatalog
         string $ref = '',
         string $movementType = ''
     ): array {
-        if ($id <= 0) {
-            return ['success' => false, 'message' => 'Invalid product ID.'];
+        if ($id <= 0 || $delta === 0 || abs($delta) > 1000000000 || trim($reason) === '' ||
+            trim($operator) === '' || ($variantId !== null && $variantId <= 0)) {
+            return ['success' => false, 'message' => 'A valid product, quantity, reason and operator are required.'];
         }
-
+        $movementType = $movementType !== '' ? $movementType : ($delta > 0 ? 'inward' : 'outward');
+        if (!in_array($movementType, ['inward', 'outward', 'adjustment', 'audit'], true) ||
+            ($movementType === 'inward' && $delta < 0) || ($movementType === 'outward' && $delta > 0)) {
+            return ['success' => false, 'message' => 'Invalid movement type.'];
+        }
         $pdo = Database::getConnection();
-        if ($pdo === null || Database::isMockMode()) {
-            return ['success' => false, 'message' => 'The database is not reachable, so stock was not changed.'];
+        if ($pdo === null || Database::isMockMode() || $pdo->inTransaction()) {
+            return ['success' => false, 'message' => 'Stock adjustment service is unavailable.'];
         }
-
         try {
-            $isSqlite = ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite');
-
-            // Fetch current stock and product details
-            $get = $pdo->prepare("SELECT id, stock_qty, title, sku FROM products WHERE id = ? LIMIT 1");
+            $pdo->beginTransaction();
+            $get = $pdo->prepare('SELECT id, stock_qty, sku FROM products WHERE id = ?');
             $get->execute([$id]);
-            $row = $get->fetch();
+            $row = $get->fetch(\PDO::FETCH_ASSOC);
             if (!$row) {
-                return ['success' => false, 'message' => 'Product #' . $id . ' does not exist.'];
+                throw new \DomainException('Product not found.');
             }
-
-            $prevQty = (int)($row['stock_qty'] ?? 0);
-            $newQty = max(0, $prevQty + $delta);
-
-            $safeStockExpr = $isSqlite ? "MAX(0, COALESCE(stock_qty, 0) + ?)" : "GREATEST(0, COALESCE(stock_qty, 0) + ?)";
-            $stmt = $pdo->prepare("UPDATE products SET stock_qty = {$safeStockExpr} WHERE id = ?");
-            $stmt->execute([$delta, $id]);
-
-            self::invalidateCache();
-
-            // Determine movement type
-            if ($movementType === '') {
-                $rLower = strtolower($reason);
-                if (strpos($rLower, 'inward') !== false || strpos($rLower, 'receive') !== false || strpos($rLower, 'consignment') !== false) {
-                    $movementType = 'inward';
-                } elseif (strpos($rLower, 'outward') !== false || strpos($rLower, 'dispatch') !== false) {
-                    $movementType = 'outward';
-                } elseif (strpos($rLower, 'audit') !== false || strpos($rLower, 'reconcil') !== false || strpos($rLower, 'physical count') !== false) {
-                    $movementType = 'adjustment';
-                } else {
-                    $movementType = $delta >= 0 ? 'inward' : 'outward';
+            $previous = (int)$row['stock_qty'];
+            $next = $previous + $delta;
+            if ($next < 0 || $next > 2147483647) {
+                throw new \DomainException('The requested stock balance is out of range.');
+            }
+            $variants = $pdo->prepare('SELECT id, sku, stock_qty FROM product_variants WHERE product_id = ?');
+            $variants->execute([$id]);
+            $rows = $variants->fetchAll(\PDO::FETCH_ASSOC);
+            $sku = (string)($row['sku'] ?? '');
+            if ($rows && $variantId === null) {
+                throw new \DomainException('Select a variant for this product.');
+            }
+            if ($variantId !== null) {
+                $variant = null;
+                foreach ($rows as $candidate) {
+                    if ((int)$candidate['id'] === $variantId) {
+                        $variant = $candidate;
+                        break;
+                    }
+                }
+                if (!$variant) {
+                    throw new \DomainException('Variant does not belong to this product.');
+                }
+                $previous = (int)$variant['stock_qty'];
+                $next = $previous + $delta;
+                if ($next < 0 || $next > 2147483647) {
+                    throw new \DomainException('The requested variant balance is out of range.');
+                }
+                $sku = (string)$variant['sku'];
+                $updateVariant = $pdo->prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ? AND product_id = ? AND stock_qty = ?');
+                $updateVariant->execute([$delta, $variantId, $id, $previous]);
+                if ($updateVariant->rowCount() !== 1) {
+                    throw new \DomainException('Stock changed concurrently. Reload and try again.');
                 }
             }
-
-            // Insert into inventory_ledger
-            try {
-                $sku = (string)($row['sku'] ?? ('SKU-' . $id));
-                $nowExpr = $isSqlite ? "datetime('now')" : "NOW()";
-                $insLedger = $pdo->prepare("
-                    INSERT INTO inventory_ledger
-                    (product_id, variant_id, sku, movement_type, previous_qty, adjustment_qty, new_qty, reason, reference_id, operator, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {$nowExpr})
-                ");
-                $insLedger->execute([
-                    $id,
-                    $variantId,
-                    $sku,
-                    $movementType,
-                    $prevQty,
-                    $delta,
-                    $newQty,
-                    $reason ?: ($delta >= 0 ? "Stock increment (+{$delta})" : "Stock decrement ({$delta})"),
-                    $ref ?: null,
-                    $operator ?: 'Admin'
-                ]);
-            } catch (\Throwable $le) {
-                error_log("Inventory ledger insert error: " . $le->getMessage());
+            $update = $pdo->prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty + ? BETWEEN 0 AND 2147483647');
+            $update->execute([$delta, $id, $delta]);
+            if ($update->rowCount() !== 1) {
+                throw new \DomainException('Product stock changed or is insufficient.');
             }
-
-            return [
-                'success' => true,
-                'id' => $id,
-                'previous_stock' => $prevQty,
-                'adjustment' => $delta,
-                'new_stock' => $newQty,
-                'message' => "Stock adjusted by {$delta} (new total: {$newQty} units)."
-            ];
-        } catch (\Exception $e) {
-            return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+            if ($variantId === null) {
+                $read = $pdo->prepare('SELECT stock_qty FROM products WHERE id = ?');
+                $read->execute([$id]);
+                $next = (int)$read->fetchColumn();
+                $previous = $next - $delta;
+            }
+            $ledger = $pdo->prepare(
+                'INSERT INTO inventory_ledger (product_id, variant_id, sku, movement_type, previous_qty, adjustment_qty, new_qty, reason, reference_id, operator, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+            );
+            $ledger->execute([$id, $variantId, $sku, $movementType, $previous, $delta, $next, $reason, $ref ?: null, $operator]);
+            $pdo->commit();
+            self::invalidateCache();
+            return ['success' => true, 'id' => $id, 'previous_stock' => $previous, 'adjustment' => $delta,
+                'new_stock' => $next, 'message' => "Stock adjusted by {$delta} (new total: {$next} units)."];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if (!$e instanceof \DomainException) {
+                error_log('Stock adjustment failed: ' . $e->getMessage());
+            }
+            return ['success' => false, 'message' => $e instanceof \DomainException ? $e->getMessage() : 'Stock adjustment could not be recorded.'];
         }
     }
 
@@ -2818,53 +2883,41 @@ class ProductCatalog
      * Delete product permanently from database.
      * product_media and product_variants are removed by their ON DELETE CASCADE.
      */
-    public static function delete(int $id, bool $permanent = true): bool
+    public static function delete(int $id, bool $permanent = false): bool
     {
-        if ($id <= 0) return false;
-
+        // Preserve order references and historical records by archiving products.
+        if ($permanent || $id <= 0) {
+            return false;
+        }
         $pdo = Database::getConnection();
         if ($pdo === null || Database::isMockMode()) {
-            return false; // used to return true, so the row vanished from the UI and stayed in the table
+            return false;
         }
         try {
-            $stmt = $pdo->prepare("DELETE FROM products WHERE id = ?");
-            $ok = $stmt->execute([$id]) && $stmt->rowCount() > 0;
-            if ($ok) {
-                self::invalidateCache();
+            $stmt = $pdo->prepare("UPDATE products SET status = 'draft' WHERE id = ? AND (status IS NULL OR status != 'draft')");
+            $stmt->execute([$id]);
+            if ($stmt->rowCount() !== 1) {
+                return false;
             }
-            return $ok;
-        } catch (\Exception $e) {
+            self::invalidateCache();
+            return true;
+        } catch (\Throwable $e) {
             return false;
         }
     }
 
-
-    /**
-     * Bulk delete products permanently.
-     * Returns rows actually deleted - 0 when there is no database, never the
-     * length of the requested list.
-     */
-    public static function bulkDelete(array $ids, bool $permanent = true): int
+    public static function bulkDelete(array $ids, bool $permanent = false): int
     {
-        $validIds = array_filter(array_map('intval', $ids));
-        if (empty($validIds)) return 0;
-
-        $pdo = Database::getConnection();
-        if ($pdo === null || Database::isMockMode()) {
+        if ($permanent) {
             return 0;
         }
-        try {
-            $placeholders = implode(',', array_fill(0, count($validIds), '?'));
-            $stmt = $pdo->prepare("DELETE FROM products WHERE id IN ($placeholders)");
-            $stmt->execute(array_values($validIds));
-            $n = $stmt->rowCount();
-            if ($n > 0) {
-                self::invalidateCache();
+        $count = 0;
+        foreach (array_unique(array_map('intval', $ids)) as $id) {
+            if (self::delete($id)) {
+                $count++;
             }
-            return $n;
-        } catch (\Exception $e) {
-            return 0;
         }
+        return $count;
     }
 
     /**

@@ -78,7 +78,7 @@ function invoke_api_isolated(string $relPath, array $opts = []): array
     $method = var_export($opts['method'] ?? (!empty($opts['post']) ? 'POST' : 'GET'), true);
     $serverExtra = var_export($opts['server'] ?? [], true);
     $mockMode = !empty($opts['mock_mode']) ? 'true' : 'false';
-    $withSqlite = !empty($opts['with_sqlite']) ? 'true' : 'false';
+    $withSqlite = (!empty($opts['with_sqlite']) || !empty($opts['session']['admin_logged_in'])) ? 'true' : 'false';
 
     $code = <<<PHP
 <?php
@@ -119,6 +119,7 @@ PHP;
         . "    \$db->exec('CREATE TABLE IF NOT EXISTS notifications_log (id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT, recipient TEXT, template_key TEXT, subject TEXT, content TEXT, provider TEXT, status TEXT, created_at TEXT)');\n"
         . "    \$db->exec('CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, correlation_id TEXT, user_id INTEGER, user_name TEXT, actor_role TEXT, category TEXT, action TEXT, entity_type TEXT, entity_id TEXT, details TEXT, old_values TEXT, new_values TEXT, status TEXT, metadata TEXT, ip_address TEXT, user_agent TEXT, created_at TEXT)');\n"
         . "    \\DTBrand\\Database::setPdo(\$db, false);\n"
+        . "    require_once '{$root}/tests/fixtures/admin_identity.php'; fixture_admin_identity(\$db);\n"
         . "} else {\n"
         . "    \\DTBrand\\Database::setPdo(null, {$mockMode});\n"
         . "}\n"

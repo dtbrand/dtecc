@@ -41,9 +41,10 @@ if (!headers_sent()) {
     header('Content-Type: application/json; charset=utf-8');
 }
 
-$sessionRole = strtolower((string)($_SESSION['admin_user']['role'] ?? $_SESSION['admin_role'] ?? 'admin'));
-$adminName = (string)($_SESSION['admin_user']['name'] ?? 'Super Admin');
-$currentAdminId = (int)($_SESSION['admin_user']['id'] ?? 1);
+$identity = \DTBrand\AdminIdentity::current();
+$sessionRole = (string)$identity['role'];
+$adminName = (string)$identity['name'];
+$currentAdminId = (int)$identity['id'];
 
 $mutatingSecurityActions = ['create_user', 'update_user', 'toggle_user_status', 'reset_password', 'delete_user', 'save_permissions', 'revoke_session', 'revoke_all_other_sessions'];
 if (in_array($action, $mutatingSecurityActions, true)) {
@@ -53,6 +54,7 @@ if (in_array($action, $mutatingSecurityActions, true)) {
         exit;
     }
     dt_api_require_csrf(null, $postData);
+    dt_api_require_permission('users', 'manage_users');
 }
 
 try {
@@ -69,7 +71,7 @@ try {
             break;
 
         case 'create_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may create new administrative staff accounts.']);
                 break;
@@ -79,7 +81,7 @@ try {
             break;
 
         case 'update_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may modify administrative accounts.']);
                 break;
@@ -90,7 +92,7 @@ try {
             break;
 
         case 'toggle_user_status':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may activate/deactivate accounts.']);
                 break;
@@ -101,7 +103,7 @@ try {
             break;
 
         case 'reset_password':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may reset staff passwords.']);
                 break;
@@ -113,7 +115,7 @@ try {
             break;
 
         case 'delete_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may delete staff accounts.']);
                 break;
@@ -139,7 +141,7 @@ try {
             break;
 
         case 'save_permissions':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
+            if ($sessionRole !== 'super_admin') {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Only Super Admin may modify the role permission matrix.']);
                 break;

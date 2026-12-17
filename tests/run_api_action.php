@@ -42,6 +42,10 @@ if ($authMode === 'admin') {
 } elseif ($authMode === 'none') {
     $_SESSION = [];
 }
+if ($authMode === 'admin' && isset($pdoTest) && $pdoTest instanceof PDO) {
+    require_once __DIR__ . '/fixtures/admin_identity.php';
+    fixture_admin_identity($pdoTest);
+}
 
 $parsed = parse_url($_SERVER['REQUEST_URI']);
 $path = ltrim($parsed['path'] ?? '', '/');

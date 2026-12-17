@@ -50,10 +50,8 @@ class PriceHistoryManager
      */
     public static function assertAdminAccess(?array $user = null): bool
     {
-        $adminLogged = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
-        $role = strtolower(trim((string)($user['role'] ?? ($user['type'] ?? ($_SESSION['user']['role'] ?? '')))));
-
-        if ($adminLogged || $role === 'admin' || $role === 'superadmin') {
+        require_once __DIR__ . '/AdminIdentity.php';
+        if (AdminIdentity::allows('products', 'view')) {
             return true;
         }
 
@@ -89,27 +87,13 @@ class PriceHistoryManager
         $newMoney = Money::fromDecimal($newPrice)->toDecimal();
 
         if ($this->isMockMode || $this->pdo === null) {
-            self::$mockLedger[] = [
-                'id' => count(self::$mockLedger) + 1,
-                'product_id' => $productId,
-                'product_type' => $cleanProductType,
-                'role_tier' => $cleanRoleTier,
-                'field_name' => $fieldName,
-                'old_price' => $oldMoney,
-                'new_price' => $newMoney,
-                'currency' => 'INR',
-                'changed_by' => $changedBy,
-                'changed_by_id' => $changedById,
-                'change_reason' => $reason,
-                'created_at' => date('Y-m-d H:i:s')
-            ];
-            return true;
+            return false;
         }
 
         try {
             $sql = "INSERT INTO `product_price_history`
                 (`product_id`, `product_type`, `role_tier`, `field_name`, `old_price`, `new_price`, `currency`, `changed_by`, `changed_by_id`, `change_reason`, `created_at`)
-                VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, NOW())";
+                VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, CURRENT_TIMESTAMP)";
             $stmt = $this->pdo->prepare($sql);
             return $stmt->execute([
                 $productId,

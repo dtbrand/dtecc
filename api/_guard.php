@@ -24,53 +24,10 @@ if (!function_exists('dt_api_is_admin')) {
      */
     function dt_api_is_admin(): bool
     {
-        // 1. Ensure centralized session configuration is loaded
-        $sessConfig = __DIR__ . '/../config/session.php';
-        if (file_exists($sessConfig)) {
-            require_once $sessConfig;
-        }
-
-        if (function_exists('dt_session_start')) {
-            dt_session_start();
-        } elseif (session_status() === PHP_SESSION_NONE) {
-            @session_start();
-        }
-
-        // 2. Check standard admin session indicators
-        if (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
-            return true;
-        }
-        if (!empty($_SESSION['admin_user']['id'])) {
-            return true;
-        }
-        if (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true)) {
-            return true;
-        }
-        if (!empty($_SESSION['admin']) && is_array($_SESSION['admin'])) {
-            return true;
-        }
-        if (!empty($_SESSION['admin_user_id']) || !empty($_SESSION['admin_id'])) {
-            return true;
-        }
-
-        // 3. Check if standard PHPSESSID has the session if different session_name was active
-        if (!empty($_COOKIE['PHPSESSID']) && session_name() !== 'PHPSESSID') {
-            $currName = session_name();
-            @session_write_close();
-            session_name('PHPSESSID');
-            @session_start();
-            $phOk = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-                 || (!empty($_SESSION['admin_user']['id']))
-                 || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true));
-            if ($phOk) {
-                return true;
-            }
-            @session_write_close();
-            session_name($currName);
-            @session_start();
-        }
-
-        return false;
+        require_once __DIR__ . '/../config/session.php';
+        require_once __DIR__ . '/../src/AdminIdentity.php';
+        dt_session_start();
+        return \DTBrand\AdminIdentity::current() !== null;
     }
 }
 
@@ -99,6 +56,18 @@ if (!function_exists('dt_api_require_admin')) {
             if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
                 dt_api_require_csrf();
             }
+        }
+    }
+}
+
+if (!function_exists('dt_api_require_permission')) {
+    function dt_api_require_permission(string $module, string $action): void
+    {
+        dt_api_require_admin();
+        if (!\DTBrand\AdminIdentity::allows($module, $action)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'permission_denied']);
+            exit;
         }
     }
 }

@@ -38,6 +38,7 @@ jobs:
 
       - name: Run Security & Parity Unit Suites
         run: |
+          php tests/test_audit_v7_repairs.php
           php tests/test_unit_p0_security.php
           php tests/test_unit_p0_commerce_payment.php
           php tests/test_unit_p0_uploads_ssrf_admin.php
@@ -57,10 +58,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
 
       - name: Install NPM Dependencies
@@ -89,7 +90,6 @@ jobs:
         run: npm run lint:css
 
       - name: Setup PHP 8.2 for Local E2E Router
-        if: ${{ !vars.PLAYWRIGHT_BASE_URL }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -102,39 +102,32 @@ jobs:
       - name: Run Playwright E2E & Accessibility Tests
         shell: bash
         run: |
-          if [ -n "${{ vars.PLAYWRIGHT_BASE_URL }}" ]; then
-            export BASE_URL="${{ vars.PLAYWRIGHT_BASE_URL }}"
-            export DT_ADMIN_EMAIL="${{ secrets.DT_ADMIN_EMAIL }}"
-            export DT_ADMIN_PASSWORD="${{ secrets.DT_ADMIN_PASSWORD }}"
-            npx playwright test
-          else
-            export DT_CI_E2E_ROUTER=1
-            export DT_CI_E2E_DB="/tmp/dt_ci_e2e_${{ github.run_id }}_${{ github.run_attempt }}.sqlite"
-            export DT_SESSION_SAVE_PATH="/tmp/dt_ci_e2e_sessions_${{ github.run_id }}"
-            export DT_ADMIN_EMAIL="ci-e2e@dtbrands.invalid"
-            export DT_ADMIN_PASSWORD="$(node -e "console.log('CiE2E!' + require('crypto').randomBytes(12).toString('hex'))")"
-            export BASE_URL="http://127.0.0.1:8787"
-            rm -f "$DT_CI_E2E_DB"
-            mkdir -p "$DT_SESSION_SAVE_PATH"
-            php -S 127.0.0.1:8787 tests/e2e/ci-router.php >/tmp/dt-ci-php.log 2>&1 &
-            SERVER_PID=$!
-            trap 'if kill -0 "$SERVER_PID" 2>/dev/null; then kill "$SERVER_PID" 2>/dev/null; fi; rm -f "$DT_CI_E2E_DB" /tmp/dt-ci-php.log; rm -rf "$DT_SESSION_SAVE_PATH"' EXIT
-            ready=0
-            for _ in $(seq 1 40); do
-              if curl -fsS "$BASE_URL/health.php" >/dev/null 2>&1; then
-                ready=1
-                break
-              fi
-              sleep 0.5
-            done
-            if [ "$ready" -ne 1 ]; then
-              if [ -f /tmp/dt-ci-php.log ]; then
-                cat /tmp/dt-ci-php.log
-              fi
-              exit 1
+          export DT_CI_E2E_ROUTER=1
+          export DT_CI_E2E_DB="/tmp/dt_ci_e2e_${{ github.run_id }}_${{ github.run_attempt }}.sqlite"
+          export DT_SESSION_SAVE_PATH="/tmp/dt_ci_e2e_sessions_${{ github.run_id }}"
+          export DT_ADMIN_EMAIL="ci-e2e@dtbrands.invalid"
+          export DT_ADMIN_PASSWORD="$(node -e "console.log('CiE2E!' + require('crypto').randomBytes(12).toString('hex'))")"
+          export BASE_URL="http://127.0.0.1:8787"
+          rm -f "$DT_CI_E2E_DB"
+          mkdir -p "$DT_SESSION_SAVE_PATH"
+          php -S 127.0.0.1:8787 tests/e2e/ci-router.php >/tmp/dt-ci-php.log 2>&1 &
+          SERVER_PID=$!
+          trap 'if kill -0 "$SERVER_PID" 2>/dev/null; then kill "$SERVER_PID" 2>/dev/null; fi; rm -f "$DT_CI_E2E_DB" /tmp/dt-ci-php.log; rm -rf "$DT_SESSION_SAVE_PATH"' EXIT
+          ready=0
+          for _ in $(seq 1 40); do
+            if curl -fsS "$BASE_URL/health.php" >/dev/null 2>&1; then
+              ready=1
+              break
             fi
-            npx playwright test
+            sleep 0.5
+          done
+          if [ "$ready" -ne 1 ]; then
+            if [ -f /tmp/dt-ci-php.log ]; then
+              cat /tmp/dt-ci-php.log
+            fi
+            exit 1
           fi
+          npx playwright test
 
       - name: Upload Playwright Failure Artifacts
         if: failure()
@@ -159,7 +152,7 @@ jobs:
           php-version: '8.2'
 
       - name: Composer Security Audit
-        run: composer audit
+        run: composer audit --locked
 
       - name: NPM Security Audit Gate
         run: npm audit --audit-level=high

@@ -869,11 +869,11 @@ async function handleProducts(request, url, env, session, path) {
         return jsonResponse({ success: true, products: Number(cnt?.c || 0), message: 'Catalog verified in D1.' });
     }
 
-    if (request.method === 'POST' || request.method === 'PUT' || request.method === 'DELETE') {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
         const deny = requireAdmin(session, 'modify product catalog');
         if (deny) return deny;
         const body = await readRequestBody(request);
-        const action = String(body.action || (request.method === 'DELETE' ? 'delete' : 'create')).trim();
+        const action = String(body.action || (request.method === 'DELETE' ? 'delete' : '')).trim();
         const targetId = Number(body.id || url.searchParams.get('id') || 0);
 
         if (action === 'create') {
@@ -1480,78 +1480,132 @@ async function handleProducts(request, url, env, session, path) {
 
         if (action === 'bulk_delete') {
             const rawIds = Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(',');
-            const ids = rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0);
-            if (ids.length === 0) return jsonResponse({ success: false, message: 'No product IDs selected.' }, 400);
+            const ids = [...new Set(rawIds.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
+            if (!ids.length || ids.length > 500)
+                return jsonResponse({ success: false, message: 'Select 1–500 products.' }, 400);
             const ph = ids.map(() => '?').join(',');
-            await env.DB.prepare(`DELETE FROM products WHERE id IN (${ph})`)
+            const result = await env.DB.prepare(
+                `UPDATE products SET status = 'draft' WHERE id IN (${ph}) AND status != 'draft'`
+            )
                 .bind(...ids)
                 .run();
-            await logAudit(
-                env,
-                session.admin.email,
-                'product_bulk_delete',
-                'product',
-                ids.join(','),
-                `Deleted ${ids.length} products`,
-                request
-            );
-            return jsonResponse({
-                success: true,
-                deleted_count: ids.length,
-                message: `Deleted ${ids.length} products from D1.`,
-            });
+            const count = Number(result.meta?.changes || 0);
+            return jsonResponse({ success: true, affected_count: count, message: `Archived ${count} products.` });
         }
 
         if (action === 'adjust_stock') {
-            if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
-            const cur = await env.DB.prepare('SELECT id, sku, stock_qty FROM products WHERE id = ? LIMIT 1')
+            const delta = Number(body.adjustment ?? body.delta);
+            const reason = String(body.reason || '').trim();
+            const movement = String(body.movement_type || (delta > 0 ? 'inward' : 'outward'));
+            const variantId = body.variant_id == null || body.variant_id === '' ? null : Number(body.variant_id);
+            if (
+                targetId <= 0 ||
+                !Number.isSafeInteger(delta) ||
+                !delta ||
+                Math.abs(delta) > 1000000000 ||
+                !reason ||
+                !['inward', 'outward', 'adjustment', 'audit'].includes(movement) ||
+                (movement === 'inward' && delta < 0) ||
+                (movement === 'outward' && delta > 0) ||
+                (variantId !== null && (!Number.isSafeInteger(variantId) || variantId <= 0))
+            ) {
+                return jsonResponse({ success: false, message: 'Invalid stock adjustment.' }, 400);
+            }
+            const cur = await env.DB.prepare('SELECT id, sku, stock_qty FROM products WHERE id = ?')
                 .bind(targetId)
                 .first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
-            const delta = Number(body.adjustment ?? body.delta ?? 0);
-            const nextQty = Math.max(0, Number(cur.stock_qty) + delta);
-            await env.DB.prepare('UPDATE products SET stock_qty = ? WHERE id = ?').bind(nextQty, targetId).run();
-            const moveType = String(body.movement_type || (delta >= 0 ? 'inward' : 'outward')).trim();
-            await env.DB.prepare(
-                'INSERT INTO inventory_ledger (product_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            const variants = await env.DB.prepare(
+                'SELECT id, sku, stock_qty FROM product_variants WHERE product_id = ?'
             )
-                .bind(
+                .bind(targetId)
+                .all();
+            const rows = variants.results || [];
+            const variant = variantId === null ? null : rows.find((v) => Number(v.id) === variantId);
+            if ((rows.length && !variant) || (variantId !== null && !variant)) {
+                return jsonResponse({ success: false, message: 'Select a valid product variant.' }, 400);
+            }
+            const previous = Number(variant ? variant.stock_qty : cur.stock_qty);
+            const next = previous + delta;
+            if (next < 0 || next > 2147483647)
+                return jsonResponse({ success: false, message: 'Stock balance out of range.' }, 400);
+            const statements = [];
+            if (variant) {
+                statements.push(
+                    env.DB.prepare(
+                        'UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ? AND product_id = ? AND stock_qty = ? AND EXISTS (SELECT 1 FROM products WHERE id = ? AND stock_qty + ? BETWEEN 0 AND 2147483647)'
+                    ).bind(delta, variantId, targetId, previous, targetId, delta)
+                );
+                statements.push(
+                    env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ? AND changes() = 1').bind(
+                        delta,
+                        targetId
+                    )
+                );
+            } else {
+                statements.push(
+                    env.DB.prepare(
+                        'UPDATE products SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty = ? AND NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = ?)'
+                    ).bind(delta, targetId, previous, targetId)
+                );
+            }
+            statements.push(
+                env.DB.prepare(
+                    'INSERT INTO inventory_ledger (product_id, variant_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1'
+                ).bind(
                     targetId,
-                    cur.sku,
+                    variantId,
+                    variant?.sku || cur.sku,
                     delta,
-                    moveType,
+                    movement,
                     delta,
-                    Number(cur.stock_qty),
-                    nextQty,
-                    String(body.reason || 'Admin adjustment'),
+                    previous,
+                    next,
+                    reason,
                     String(body.reference_id || ''),
                     session.admin.name
                 )
-                .run();
+            );
+            let results;
+            try {
+                results = await env.DB.batch(statements);
+            } catch (error) {
+                console.error('Stock adjustment failed', error);
+                return jsonResponse({ success: false, message: 'Stock adjustment could not be recorded.' }, 503);
+            }
+            if (Number(results[0].meta?.changes || 0) !== 1) {
+                return jsonResponse(
+                    { success: false, message: 'Stock changed concurrently. Reload and try again.' },
+                    409
+                );
+            }
             return jsonResponse({
                 success: true,
                 id: targetId,
-                stock_qty: nextQty,
-                new_stock: nextQty,
-                message: 'Stock adjusted cleanly in D1.',
+                previous_stock: previous,
+                new_stock: next,
+                stock_qty: next,
             });
         }
 
         if (action === 'delete' || action === 'trash') {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
-            await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(targetId).run();
+            const result = await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?")
+                .bind(targetId)
+                .run();
+            if (!Number(result.meta?.changes || 0))
+                return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             await logAudit(
                 env,
                 session.admin.email,
-                'product_delete',
+                'product_archive',
                 'product',
                 targetId,
-                `Deleted #${targetId}`,
+                `Archived #${targetId}`,
                 request
             );
-            return jsonResponse({ success: true, id: targetId, message: 'Product deleted from D1.' });
+            return jsonResponse({ success: true, id: targetId, message: 'Product archived.' });
         }
-
         if (action === 'toggle_status') {
             if (targetId <= 0 || !body.status)
                 return jsonResponse({ success: false, message: 'ID and status required.' }, 400);
@@ -1560,7 +1614,9 @@ async function handleProducts(request, url, env, session, path) {
                 .run();
             return jsonResponse({ success: true, id: targetId, status: body.status });
         }
+        return jsonResponse({ success: false, error: 'Unknown product action.' }, 400);
     }
+    if (request.method !== 'GET') return jsonResponse({ success: false, error: 'Method not allowed.' }, 405);
 
     const reqRoleRaw = String(url.searchParams.get('role') || url.searchParams.get('channel') || '')
         .trim()

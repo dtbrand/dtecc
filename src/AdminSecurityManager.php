@@ -237,40 +237,21 @@ class AdminSecurityManager
         $module = strtolower(trim($module));
         $action = strtolower(trim($action));
 
-        // 1. Super-Admin explicit bypass
-        if ($role === 'super_admin' || $role === 'owner') {
-            return true;
+        if ($this->pdo === null || Database::isMockMode()) {
+            return false;
         }
-
-        // 2. Query live database role permissions if table populated
-        if ($this->pdo !== null && !Database::isMockMode()) {
-            try {
-                $stmt = $this->pdo->prepare(
-                    "SELECT 1 FROM admin_role_permissions
-                     WHERE role_slug = ? AND module = ? AND action = ?
-                     LIMIT 1"
-                );
-                $stmt->execute([$role, $module, $action]);
-                if ($stmt->fetchColumn()) {
-                    return true;
-                }
-            } catch (\Throwable $e) {
-                // Fall through to in-memory matrix
-            }
-        }
-
-        // 3. In-memory baseline evaluation
-        if (isset(self::DEFAULT_MATRIX[$role])) {
-            $roleRules = self::DEFAULT_MATRIX[$role];
-            if (isset($roleRules['*']) && in_array('*', $roleRules['*'], true)) {
+        try {
+            if ($role === 'super_admin') {
                 return true;
             }
-            if (isset($roleRules[$module]) && in_array($action, $roleRules[$module], true)) {
-                return true;
-            }
+            $stmt = $this->pdo->prepare(
+                "SELECT 1 FROM admin_role_permissions WHERE role_slug = ? AND module = ? AND action = ? LIMIT 1"
+            );
+            $stmt->execute([$role, $module, $action]);
+            return (bool)$stmt->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
         }
-
-        return false;
     }
 
     /**
@@ -278,21 +259,9 @@ class AdminSecurityManager
      */
     public static function checkCurrentPermission(string $module, string $action): bool
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            @session_start();
-        }
-
-        // Allow all in CLI
-        if (php_sapi_name() === 'cli') {
-            return true;
-        }
-
-        $role = strtolower((string)($_SESSION['admin_user']['role'] ?? $_SESSION['admin_role'] ?? ''));
-        if ($role === '') {
-            return false;
-        }
-
-        return self::getInstance()->hasPermission($role, $module, $action);
+        require_once __DIR__ . '/AdminIdentity.php';
+        $identity = AdminIdentity::current();
+        return $identity !== null && self::getInstance()->hasPermission((string)$identity['role'], $module, $action);
     }
 
     /**

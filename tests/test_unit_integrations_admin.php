@@ -205,6 +205,9 @@ class IntegrationsAdminTest
         $updatedRaw = $this->manager->getRawConfig('razorpay');
         $this->assert($updatedRaw['mode'] === 'production_hardened', 'New setting was updated');
         $this->assert(!empty($updatedRaw['api_key']), 'Original secret was preserved and not blanked');
+        $this->assert(!$this->manager->saveConfig('razorpay', ['api_secret' => 'new-secret']), 'Raw secret changes rejected');
+        $this->assert(!$this->manager->saveConfig('razorpay', ['unexpected_field' => 'value']), 'Unknown configuration fields rejected');
+        $this->assert($this->manager->getRawConfig('razorpay')['api_secret'] === 'rzp_sec_fixture_456', 'Stored secret remains unchanged');
     }
 
     private function testConnectionTesting(): void
@@ -320,7 +323,7 @@ class IntegrationsAdminTest
             ['method' => 'GET', 'url' => 'api/integrations.php?action=stats', 'expected' => 'total_integrations'],
             ['method' => 'GET', 'url' => 'api/integrations.php?action=list&category=payment', 'expected' => 'razorpay'],
             ['method' => 'GET', 'url' => 'api/integrations.php?action=detail&slug=delhivery', 'expected' => 'Delhivery Express Logistics'],
-            ['method' => 'GET', 'url' => 'api/integrations.php?action=diagnostics&slug=razorpay', 'expected' => 'API Credentials'],
+            ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'diagnostics', 'slug' => 'razorpay'], 'expected' => 'API Credentials'],
             ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'test_connection', 'slug' => 'bluedart'], 'expected' => 'bluedart'],
             ['method' => 'POST', 'url' => 'api/integrations.php', 'post' => ['action' => 'toggle', 'slug' => 'tci', 'is_enabled' => 1], 'expected' => 'active']
         ];

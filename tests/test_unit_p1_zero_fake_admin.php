@@ -393,15 +393,17 @@ foreach ({$headersVar} as \$hk => \$hv) {
 \$_GET = {$getVar};
 \$_POST = {$postVar};
 \$_REQUEST = array_merge(\$_GET, \$_POST);
-\$_SESSION = {$sessionVar};
 
 require_once '{$root}/config/session.php';
 dt_session_start();
+\$_SESSION = {$sessionVar};
 
 require_once '{$root}/src/Database.php';
 \$sqlite = new PDO('sqlite:' . {$sqliteVar});
 \$sqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 \\DTBrand\\Database::setPdo(\$sqlite, {$mockMode});
+require_once '{$root}/tests/fixtures/admin_identity.php';
+if (!\DTBrand\Database::isMockMode()) fixture_admin_identity(\$sqlite);
 
 register_shutdown_function(function() {
     \$body = ob_get_clean();
@@ -632,7 +634,7 @@ $rIntSave = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 
 $rIntTestOk = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'test_connection', 'slug' => 'razorpay']]);
 $rIntList = invoke_p13_api('api/integrations.php', $tmpDb, ['get' => ['action' => 'list'], 'session' => $adminSession]);
 p13_assert(
-    $rIntFailMock['status'] === 503
+    $rIntFailMock['status'] === 401
     && $rIntTestUnconf['status'] === 422
     && ($rIntTestUnconf['json']['status'] ?? '') === 'unconfigured'
     && $rIntSave['status'] === 200
@@ -655,7 +657,7 @@ p13_assert(
     $rNotifUnauth['status'] === 401
     && $rNotifNoCsrf['status'] === 403
     && $rNotifGetMut['status'] === 405
-    && $rNotifMockFeed['status'] === 503
+    && $rNotifMockFeed['status'] === 401
     && !str_contains($rNotifMockFeed['body'], 'DT-88921')
     && $rNotifFeedEmpty['status'] === 200
     && count($rNotifFeedEmpty['json']['notifications'] ?? ['x']) === 0
@@ -671,7 +673,7 @@ p13_assert(
 $rWaMock = invoke_p13_api('api/whatsapp.php', $tmpDb, ['get' => ['action' => 'studio'], 'session' => $adminSession, 'mock_mode' => true]);
 $rWaTplsEmpty = invoke_p13_api('api/whatsapp.php', $tmpDb, ['get' => ['action' => 'get_templates'], 'session' => $adminSession]);
 p13_assert(
-    $rWaMock['status'] === 503
+    $rWaMock['status'] === 401
     && $rWaTplsEmpty['status'] === 200
     && ($rWaTplsEmpty['json']['count'] ?? 0) === 1
     && !str_contains($rWaTplsEmpty['body'], 'yourdomain.com/shop'),

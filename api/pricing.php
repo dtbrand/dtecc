@@ -28,22 +28,18 @@ header('Content-Type: application/json; charset=utf-8');
 try {
     Auth::initSession();
 
-    $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
-    $user = Auth::getCurrentUser() ?? ($_SESSION['user'] ?? null);
-    $role = strtolower(trim((string)($user['role'] ?? ($user['type'] ?? ''))));
-
-    if (!$isAdmin && $role !== 'admin' && $role !== 'superadmin') {
-        http_response_code(403);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Forbidden: Price history and internal audit records are restricted to administrators only.'
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        exit;
+    $action = trim((string)($_REQUEST['action'] ?? 'history'));
+    dt_api_require_permission('products', $action === 'record' ? 'edit' : 'view');
+    if ($action === 'record') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'error' => 'POST required.']);
+            exit;
+        }
+        dt_api_require_csrf();
     }
 
     $manager = PriceHistoryManager::getInstance();
-    $action = trim((string)($_REQUEST['action'] ?? 'history'));
-
     if ($action === 'matrix' || $action === 'tiers') {
         $pdo = \DTBrand\Database::getConnection();
         if ($pdo === null || \DTBrand\Database::isMockMode()) {
@@ -81,8 +77,8 @@ try {
                 'avg_retail' => $avgRetail,
                 'avg_reseller' => $avgReseller,
                 'avg_wholesale' => $avgWholesale,
-                'avg_full_set' => round($avgWholesale * 0.9),
-                'bulk_bale_price' => round($avgWholesale * 0.9),
+                'avg_full_set' => null,
+                'bulk_bale_price' => null,
                 'margin_pct' => $marginPct,
             ];
         }
@@ -142,50 +138,9 @@ try {
         exit;
     }
 
-    if ($action === 'record' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        // Enforce CSRF token
-        $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-        $sessionToken = $_SESSION['csrf_token'] ?? '';
-        if (empty($token) || !hash_equals($sessionToken, $token)) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'error' => 'Forbidden: Invalid or expired CSRF token.'], JSON_PRETTY_PRINT);
-            exit;
-        }
-
-        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-
-        $productId = (int)($input['product_id'] ?? 0);
-        $productType = (string)($input['product_type'] ?? 'single_piece');
-        $roleTier = (string)($input['role_tier'] ?? 'all');
-        $fieldName = (string)($input['field_name'] ?? '');
-        $oldPrice = isset($input['old_price']) && $input['old_price'] !== '' ? (float)$input['old_price'] : null;
-        $newPrice = (float)($input['new_price'] ?? 0.0);
-        $reason = (string)($input['change_reason'] ?? $input['reason'] ?? '');
-        $adminUser = (string)($_SESSION['admin_user']['name'] ?? ($_SESSION['admin_user']['username'] ?? 'admin'));
-        $adminId = !empty($_SESSION['admin_user']['id']) ? (int)$_SESSION['admin_user']['id'] : null;
-
-        if ($productId <= 0 || $fieldName === '') {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Missing product_id or field_name'], JSON_PRETTY_PRINT);
-            exit;
-        }
-
-        $ok = $manager->recordChange(
-            $productId,
-            $productType,
-            $roleTier,
-            $fieldName,
-            $oldPrice,
-            $newPrice,
-            $adminUser,
-            $adminId,
-            $reason
-        );
-
-        echo json_encode([
-            'success' => $ok,
-            'message' => $ok ? 'Price change successfully logged in audit ledger.' : 'No price change detected.'
-        ], JSON_PRETTY_PRINT);
+    if ($action === 'record') {
+        http_response_code(410);
+        echo json_encode(['success' => false, 'error' => 'Price history must be recorded by the product update service.']);
         exit;
     }
 

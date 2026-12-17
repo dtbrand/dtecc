@@ -274,6 +274,8 @@ require_once '{$root}/src/Database.php';
 \$sqlite = new PDO('sqlite:' . {$sqliteVar});
 \$sqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 \\DTBrand\\Database::setPdo(\$sqlite, {$mockMode});
+require_once '{$root}/tests/fixtures/admin_identity.php';
+if (!\DTBrand\Database::isMockMode()) fixture_admin_identity(\$sqlite);
 
 register_shutdown_function(function() {
     \$body = ob_get_clean();
@@ -447,7 +449,7 @@ $resSetNonSuper = invoke_p04_api('api/settings.php', $tmpDb, [
     'headers' => ['HTTP_X_CSRF_TOKEN' => 'tok-set'],
     'raw_body' => json_encode(['settings' => ['site_name' => 'Hacked']]),
 ]);
-p04_assert($resSetNonSuper['status'] === 403, 'DT-045: Non-super_admin POST to api/settings.php fails 403 even in mock mode');
+p04_assert($resSetNonSuper['status'] === 401, 'DT-045: Unverifiable admin sessions are denied in mock mode');
 
 $resSetUnknownKey = invoke_p04_api('api/settings.php', $tmpDb, [
     'method' => 'POST',

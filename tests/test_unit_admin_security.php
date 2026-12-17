@@ -47,23 +47,32 @@ foreach ($requiredActions as $act) {
 }
 
 // ── TEST GROUP 2: PERMISSION ENGINE & SUPER-ADMIN EXPLICIT BYPASS ──
+$permissionDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$permissionDb->exec("CREATE TABLE admin_role_permissions (role_slug TEXT, module TEXT, action TEXT);
+    INSERT INTO admin_role_permissions VALUES
+    ('admin', 'products', 'create'), ('admin', 'orders', 'refund'),
+    ('manager', 'inventory', 'adjust_stock'), ('catalog_staff', 'products', 'create'),
+    ('support_staff', 'reviews', 'approve')");
+\DTBrand\Database::setPdo($permissionDb);
+$permissionManager = new AdminSecurityManager($permissionDb);
 echo "\n--- 2. Permission Engine & Super-Admin Explicit Bypass ---\n";
-it("Super Admin has unrestricted bypass on products:delete", $manager->hasPermission('super_admin', 'products', 'delete') === true);
-it("Super Admin has unrestricted bypass on system:manage_settings", $manager->hasPermission('super_admin', 'system', 'manage_settings') === true);
-it("Super Admin has unrestricted bypass on users:manage_users", $manager->hasPermission('super_admin', 'users', 'manage_users') === true);
-it("Super Admin has unrestricted bypass on reports:export", $manager->hasPermission('super_admin', 'reports', 'export') === true);
+it("Super Admin has unrestricted bypass on products:delete", $permissionManager->hasPermission('super_admin', 'products', 'delete') === true);
+it("Super Admin has unrestricted bypass on system:manage_settings", $permissionManager->hasPermission('super_admin', 'system', 'manage_settings') === true);
+it("Super Admin has unrestricted bypass on users:manage_users", $permissionManager->hasPermission('super_admin', 'users', 'manage_users') === true);
+it("Super Admin has unrestricted bypass on reports:export", $permissionManager->hasPermission('super_admin', 'reports', 'export') === true);
 
 // Standard role permissions
-it("Admin role has permission products:create", $manager->hasPermission('admin', 'products', 'create') === true);
-it("Admin role has permission orders:refund", $manager->hasPermission('admin', 'orders', 'refund') === true);
-it("Admin role denied users:manage_users", $manager->hasPermission('admin', 'users', 'manage_users') === false);
-it("Operations Manager has permission inventory:adjust_stock", $manager->hasPermission('manager', 'inventory', 'adjust_stock') === true);
-it("Operations Manager denied products:delete", $manager->hasPermission('manager', 'products', 'delete') === false);
-it("Catalog Staff has permission products:create", $manager->hasPermission('catalog_staff', 'products', 'create') === true);
-it("Catalog Staff denied payments:refund", $manager->hasPermission('catalog_staff', 'payments', 'refund') === false);
-it("Support Staff has permission reviews:approve", $manager->hasPermission('support_staff', 'reviews', 'approve') === true);
-it("Support Staff denied system:manage_settings", $manager->hasPermission('support_staff', 'system', 'manage_settings') === false);
+it("Admin role has permission products:create", $permissionManager->hasPermission('admin', 'products', 'create') === true);
+it("Admin role has permission orders:refund", $permissionManager->hasPermission('admin', 'orders', 'refund') === true);
+it("Admin role denied users:manage_users", $permissionManager->hasPermission('admin', 'users', 'manage_users') === false);
+it("Operations Manager has permission inventory:adjust_stock", $permissionManager->hasPermission('manager', 'inventory', 'adjust_stock') === true);
+it("Operations Manager denied products:delete", $permissionManager->hasPermission('manager', 'products', 'delete') === false);
+it("Catalog Staff has permission products:create", $permissionManager->hasPermission('catalog_staff', 'products', 'create') === true);
+it("Catalog Staff denied payments:refund", $permissionManager->hasPermission('catalog_staff', 'payments', 'refund') === false);
+it("Support Staff has permission reviews:approve", $permissionManager->hasPermission('support_staff', 'reviews', 'approve') === true);
+it("Support Staff denied system:manage_settings", $permissionManager->hasPermission('support_staff', 'system', 'manage_settings') === false);
 
+\DTBrand\Database::setPdo(null, true);
 $adminPerms = $manager->getRolePermissions('admin');
 it("getRolePermissions('admin') returns array of module permissions", is_array($adminPerms) && !empty($adminPerms));
 it("getRolePermissions('admin') includes products module", isset($adminPerms['products']));

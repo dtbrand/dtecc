@@ -28,6 +28,18 @@ function assert(cond, label) {
 
 function createD1Adapter(sqliteDb) {
     return {
+        async batch(statements) {
+            sqliteDb.exec('BEGIN');
+            try {
+                const results = [];
+                for (const statement of statements) results.push(await statement.run());
+                sqliteDb.exec('COMMIT');
+                return results;
+            } catch (error) {
+                sqliteDb.exec('ROLLBACK');
+                throw error;
+            }
+        },
         prepare(sql) {
             let bound = [];
             const stmt = sqliteDb.prepare(sql);
@@ -656,6 +668,38 @@ assert(
         wsRfqList.status === 200 &&
         JSON.stringify(wsRfqList.json?.quotations || []).includes(String(wsRfq.json?.quotation?.quote_number || '')),
     'Worker wholesale submit_rfq & get_rfqs parity with server-side quotations persistence passes'
+);
+
+const stockBefore = Number(sqlite.prepare('SELECT stock_qty FROM products WHERE id = 901').get().stock_qty);
+const stockMove = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: 2, reason: 'Receipt' },
+});
+const stockInvalid = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: -100000, reason: 'Dispatch' },
+});
+sqlite.exec(
+    "CREATE TRIGGER reject_stock_ledger BEFORE INSERT ON inventory_ledger BEGIN SELECT RAISE(ABORT, 'test failure'); END"
+);
+const stockRollback = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: 1, reason: 'Receipt' },
+});
+sqlite.exec('DROP TRIGGER reject_stock_ledger');
+const stockAfter = Number(sqlite.prepare('SELECT stock_qty FROM products WHERE id = 901').get().stock_qty);
+assert(
+    stockMove.status === 200 &&
+        stockInvalid.status === 400 &&
+        stockRollback.status >= 400 &&
+        stockAfter === stockBefore + 2,
+    'Worker stock adjustment rejects invalid balances and rolls back ledger failures'
 );
 
 console.log(`\nWorker P2 Parity Summary: ${passed} PASSED, ${failed} FAILED`);

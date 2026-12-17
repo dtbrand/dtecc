@@ -88,6 +88,8 @@ dt_session_start();
 foreach ({$session} as \$k => \$v) {
     \$_SESSION[\$k] = \$v;
 }
+require_once '{$root}/tests/fixtures/admin_identity.php';
+if (!\DTBrand\Database::isMockMode()) fixture_admin_identity(\$pdo);
 \$_GET = {$get};
 \$_POST = {$post};
 \$_REQUEST = array_merge(\$_GET, \$_POST);
@@ -227,12 +229,13 @@ p2_assert(
     'U9: testProvider returns explicit 422 unconfigured when API key is missing'
 );
 
+putenv('OPENAI_API_KEY=sk-test-secret-key-9876');
 $saveProv = $ai->saveProvider([
     'provider_key' => 'openai',
     'display_name' => 'OpenAI Test',
     'base_url' => 'https://api.openai.com/v1',
     'model_id' => 'gpt-4o-mini',
-    'api_key' => 'sk-test-secret-key-9876',
+    'api_key_env_var' => 'OPENAI_API_KEY',
     'is_enabled' => 0,
 ], 1);
 $provs = $ai->getProviders(false);
@@ -242,7 +245,7 @@ p2_assert(
     && !empty($openaiRow['has_credentials'])
     && str_contains((string)($openaiRow['masked_key'] ?? ''), '••••9876')
     && ($openaiRow['config']['api_key'] ?? '') !== 'sk-test-secret-key-9876',
-    'U9: saveProvider stores secret cleanly and getProviders masks credentials in responses'
+    'U9: Provider credentials come from the environment and are masked in responses'
 );
 
 $badUrlSave = $ai->saveProvider(['provider_key' => 'local_ssrf', 'base_url' => 'http://127.0.0.1:8080'], 1);
@@ -283,6 +286,8 @@ p2_assert(
 
 $admRefund = $ai->handleAdminCommand('issue full refund and deploy live', 1);
 $admLowStock = $ai->handleAdminCommand('show low stock products', 1);
+$pdo->exec("CREATE TABLE ai_bound_proposals (token TEXT PRIMARY KEY, actor_id INTEGER, payload TEXT, expires_at INTEGER, status TEXT);
+    CREATE TABLE IF NOT EXISTS seo_metadata (id INTEGER PRIMARY KEY, page_route TEXT UNIQUE, meta_title TEXT, meta_description TEXT, meta_keywords TEXT)");
 $admSeoProp = $ai->handleAdminCommand('draft seo for Kanjivaram Silk', 1);
 $aprToken = (string)($admSeoProp['proposal']['approval_token'] ?? '');
 $admConfirm = $ai->confirmProposal($aprToken, 1, [

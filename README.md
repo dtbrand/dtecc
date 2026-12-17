@@ -137,3 +137,7 @@ npm install
 **Proprietary &mdash; DT Brand's &amp; Jai Hanuman Tex.** Surat Textile Market Hub &bull; All rights reserved.
 
 </div>
+
+## Source repository
+
+This checkout is hosted at https://github.com/dtbrand/dtecc.git.

@@ -17,7 +17,7 @@ use DTBrand\AutoAuditEngine;
 use DTBrand\Database;
 
 dt_api_require_admin('access AI Auto Audit & Repair Center', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
+$adminId = (int)\DTBrand\AdminIdentity::current()['id'];
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $raw = file_get_contents('php://input');
@@ -26,6 +26,7 @@ $data = is_array($jsonBody) ? $jsonBody : (!empty($_POST) ? $_POST : $_GET);
 $action = strtolower(trim((string)($data['action'] ?? ($_GET['action'] ?? 'overview'))));
 
 $writeActions = ['run_audit', 'apply_safe_repair', 'approve_proposal', 'reject_proposal', 'toggle_rule', 'dry_run_rule'];
+dt_api_require_permission('system', in_array($action, $writeActions, true) ? 'manage_settings' : 'view_logs');
 if (in_array($action, $writeActions, true)) {
     if ($method !== 'POST') {
         http_response_code(405);

@@ -39,10 +39,12 @@ if ($action === 'active_theme') {
 }
 
 dt_api_require_admin('manage Storefront & Admin Customizer', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
-$adminRole = (string)($_SESSION['admin_user']['role'] ?? 'super_admin');
+$identity = \DTBrand\AdminIdentity::current();
+$adminId = (int)$identity['id'];
+$adminRole = (string)$identity['role'];
 
 $writeActions = ['save_draft', 'issue_preview', 'publish', 'rollback', 'import_bundle', 'save_dashboard_config'];
+dt_api_require_permission('marketing', in_array($action, $writeActions, true) ? 'publish' : 'view');
 if (in_array($action, $writeActions, true)) {
     if ($method !== 'POST') {
         http_response_code(405);

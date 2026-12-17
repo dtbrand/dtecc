@@ -88,7 +88,12 @@ async function sha256Hex(input) {
 }
 
 function requireAdminJson(session, actionLabel) {
-    if (!session?.isAdmin) {
+    if (
+        !session?.isAdmin ||
+        !Number.isSafeInteger(Number(session.admin?.id)) ||
+        Number(session.admin.id) <= 0 ||
+        !session.admin.role
+    ) {
         return jsonResponse(
             { success: false, error: 'unauthorized', message: `Admin sign-in required to ${actionLabel}.` },
             401
@@ -303,9 +308,10 @@ export async function handleCustomizerApi(request, url, env, session) {
 
     const deny = requireAdminJson(session, 'manage Storefront & Admin Customizer');
     if (deny) return deny;
+    if (session.admin.role !== 'super_admin') return jsonResponse({ success: false, error: 'permission_denied' }, 403);
 
-    const adminId = Number(session.admin?.id || 1);
-    const adminRole = String(session.admin?.role || 'super_admin');
+    const adminId = Number(session.admin.id);
+    const adminRole = String(session.admin.role);
     const writeActions = new Set([
         'save_draft',
         'issue_preview',
@@ -656,20 +662,22 @@ export async function handleCustomizerApi(request, url, env, session) {
 // AI COMMAND CENTER & ROLE-SCOPED STOREFRONT HELP (/api/ai.php)
 // ============================================================================
 
+const approvedProviders = {
+    gemini: ['https://generativelanguage.googleapis.com/v1beta', 'GEMINI_API_KEY'],
+    openai: ['https://api.openai.com/v1', 'OPENAI_API_KEY'],
+    anthropic: ['https://api.anthropic.com/v1', 'ANTHROPIC_API_KEY'],
+    deepseek: ['https://api.deepseek.com/v1', 'DEEPSEEK_API_KEY'],
+};
+
 function resolveProviderKeyFromEnvOrRow(env, row) {
-    const envVar = String(row?.api_key_env_var || '').trim();
-    if (envVar && env?.[envVar]) {
-        const ev = String(env[envVar]).trim();
-        if (ev && !ev.includes('••••') && !ev.toLowerCase().includes('replace')) return ev;
-    }
-    try {
-        const cfg = JSON.parse(row?.config_json || '{}') || {};
-        const k = String(cfg.api_key || '').trim();
-        if (k && !k.includes('••••') && !k.toLowerCase().includes('replace')) return k;
-    } catch {
-        // ignore
-    }
-    return '';
+    const provider = approvedProviders[String(row?.provider_key || '').toLowerCase()];
+    if (!provider) return '';
+    const value = String(env?.[provider[1]] || '').trim();
+    return value && !value.includes('••••') && !value.toLowerCase().includes('replace') ? value : '';
+}
+
+function isApprovedProviderUrl(key, url) {
+    return Boolean(approvedProviders[key] && String(url).replace(/\/+$/, '') === approvedProviders[key][0]);
 }
 
 async function isAiKillSwitchActive(env) {
@@ -718,7 +726,7 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
         const baseUrl = String(p.base_url || '')
             .trim()
             .replace(/\/+$/, '');
-        if (!apiKey || !isSafeExternalUrl(baseUrl)) continue;
+        if (!apiKey || !isApprovedProviderUrl(String(p.provider_key || '').toLowerCase(), baseUrl)) continue;
         const pKey = String(p.provider_key || '').toLowerCase();
         const model = String(p.model_id || 'gpt-4o-mini');
         const maxTok = Math.max(128, Math.min(2048, Number(p.max_tokens_per_call || 512)));
@@ -1174,7 +1182,8 @@ export async function handleAiApi(request, url, env, session) {
 
     const deny = requireAdminJson(session, 'access AI Command Center');
     if (deny) return deny;
-    const adminId = Number(session.admin?.id || 1);
+    if (session.admin.role !== 'super_admin') return jsonResponse({ success: false, error: 'permission_denied' }, 403);
+    const adminId = Number(session.admin.id);
 
     const writeActions = new Set([
         'save_provider',
@@ -1248,13 +1257,18 @@ export async function handleAiApi(request, url, env, session) {
         const existing = await env.DB.prepare('SELECT * FROM ai_providers WHERE provider_key = ? LIMIT 1')
             .bind(key)
             .first();
+        if (!approvedProviders[key]) return jsonResponse({ success: false, message: 'Unsupported provider.' }, 400);
         const displayName = String(body.display_name || existing?.display_name || key.toUpperCase()).trim();
         const baseUrl = String(body.base_url ?? existing?.base_url ?? '').trim();
-        if (baseUrl && !isSafeExternalUrl(baseUrl)) {
+        if (
+            baseUrl.replace(/\/$/, '') !== approvedProviders[key][0] ||
+            (body.api_key_env_var && body.api_key_env_var !== approvedProviders[key][1]) ||
+            (body.api_key && !String(body.api_key).includes('••••'))
+        ) {
             return jsonResponse({ success: false, message: 'Base URL must be a valid public HTTPS endpoint.' }, 400);
         }
         const modelId = String(body.model_id ?? existing?.model_id ?? '').trim();
-        const envVar = String(body.api_key_env_var ?? existing?.api_key_env_var ?? '').trim();
+        const envVar = approvedProviders[key][1];
         const isEnabled = body.is_enabled ? 1 : 0;
         const isDefault = body.is_default ? 1 : 0;
         const dailyBudget = Math.max(0, Number(body.daily_budget_usd ?? existing?.daily_budget_usd ?? 5));
@@ -1268,9 +1282,7 @@ export async function handleAiApi(request, url, env, session) {
         } catch {
             cfg = {};
         }
-        const submittedKey = String(body.api_key || '').trim();
-        if (submittedKey && !submittedKey.includes('••••')) cfg.api_key = submittedKey;
-        else if (body.clear_api_key) delete cfg.api_key;
+        delete cfg.api_key;
         const hasKey = Boolean(cfg.api_key || (envVar && env?.[envVar]));
         const status = hasKey ? 'configured' : 'unconfigured';
         const now = nowSql();
@@ -1353,7 +1365,7 @@ export async function handleAiApi(request, url, env, session) {
         const baseUrl = String(row.base_url || '')
             .trim()
             .replace(/\/+$/, '');
-        if (!isSafeExternalUrl(baseUrl)) {
+        if (!isApprovedProviderUrl(key, baseUrl)) {
             return jsonResponse(
                 { success: false, status: 'invalid_url', message: 'Invalid HTTPS base URL configured.' },
                 400
@@ -2017,7 +2029,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
     if (action === 'inbox_reply') {
         const res = await sendInboxReplyD1(env, Number(body.conversation_id || 0), body.message || '', {
             sender_type: 'agent',
-            sender_id: Number(session.admin?.id || 1),
+            sender_id: Number(session.admin.id),
             is_ai_generated: Boolean(body.is_ai_generated),
             service_override: Boolean(body.service_override),
         });
@@ -2040,7 +2052,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         }
         if (body.claim_human) {
             sets.push('assigned_admin_id = ?', 'assigned_admin_name = ?', "status = 'assigned'", 'bot_enabled = 0');
-            vals.push(Number(session.admin?.id || 1), String(session.admin?.name || 'Admin Agent'));
+            vals.push(Number(session.admin.id), String(session.admin?.name || 'Admin Agent'));
         } else if (body.release_to_bot) {
             sets.push('assigned_admin_id = NULL', "assigned_admin_name = ''", "status = 'open'", 'bot_enabled = 1');
         }
@@ -2271,7 +2283,8 @@ async function executeSafeRepairD1(env, request, session, actionKey) {
 export async function handleAutoAuditApi(request, url, env, session) {
     const deny = requireAdminJson(session, 'access AI Auto Audit & Repair Center');
     if (deny) return deny;
-    const adminId = Number(session.admin?.id || 1);
+    if (session.admin.role !== 'super_admin') return jsonResponse({ success: false, error: 'permission_denied' }, 403);
+    const adminId = Number(session.admin.id);
     const body = await readRequestBody(request.clone()).catch(() => ({}));
     const action = String(body.action || url.searchParams.get('action') || 'overview')
         .trim()
@@ -2639,17 +2652,16 @@ export async function handleAutoAuditApi(request, url, env, session) {
             .bind(proposalId)
             .first();
         if (!row) return jsonResponse({ success: false, message: 'Proposal not found.' }, 404);
-        const nextStatus = action === 'approve_proposal' ? 'executed' : 'rejected';
-        const now = nowSql();
-        await env.DB.prepare(
-            'UPDATE audit_repair_proposals SET status = ?, approved_by = ?, executed_at = ? WHERE id = ?'
+        if (row.status !== 'pending')
+            return jsonResponse({ success: false, message: 'Proposal already reviewed.' }, 409);
+        const nextStatus = action === 'approve_proposal' ? 'approved' : 'rejected';
+        const result = await env.DB.prepare(
+            'UPDATE audit_repair_proposals SET status = ?, approved_by = ?, executed_at = NULL WHERE id = ? AND status = ?'
         )
-            .bind(nextStatus, adminId, now, proposalId)
+            .bind(nextStatus, adminId, proposalId, 'pending')
             .run();
-        if (row.finding_id) {
-            await env.DB.prepare('UPDATE audit_findings SET status = ?, resolved_at = ? WHERE id = ?')
-                .bind(action === 'approve_proposal' ? 'approved' : 'dismissed', now, Number(row.finding_id))
-                .run();
+        if (Number(result.meta?.changes || 0) !== 1) {
+            return jsonResponse({ success: false, message: 'Proposal changed concurrently.' }, 409);
         }
         return jsonResponse({
             success: true,

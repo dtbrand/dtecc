@@ -19,52 +19,16 @@ use DTBrand\Auth;
 
 try {
 
-    // ── Session init for role-based pricing (Section 12, 14, 32, 33) ──
     Auth::initSession();
-    $currentUser = Auth::getCurrentUser() ?? ($_SESSION['user'] ?? null);
-    $sessionRole = strtolower(trim((string)($currentUser['type'] ?? ($currentUser['role'] ?? ''))));
-    $requestedRole = strtolower(trim((string)($_REQUEST['role'] ?? ($_REQUEST['channel'] ?? ''))));
-    if ($requestedRole === 'wholesaler') { $requestedRole = 'wholesale'; }
-    if ($requestedRole === 'retail') { $requestedRole = 'customer'; }
-
-    $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
+    $isAdmin = dt_api_is_admin();
+    $resolved = Auth::resolveVerifiedUserRole();
+    $userRole = $resolved['role'];
     if ($isAdmin) {
+        $requestedRole = strtolower(trim((string)($_REQUEST['role'] ?? ($_REQUEST['channel'] ?? ''))));
+        $requestedRole = $requestedRole === 'wholesaler' ? 'wholesale' : $requestedRole;
+        $requestedRole = $requestedRole === 'retail' ? 'customer' : $requestedRole;
         $userRole = in_array($requestedRole, ['wholesale', 'retailer', 'reseller', 'customer', 'guest'], true) ? $requestedRole : 'admin';
-    } elseif (!empty($currentUser['id'])) {
-        $uid = (int)$currentUser['id'];
-        $db = \DTBrand\Database::getConnection();
-        $verified = null;
-        if ($db !== null && !\DTBrand\Database::isMockMode()) {
-            try {
-                $uStmt = $db->prepare("SELECT type, status FROM customers WHERE id = ? LIMIT 1");
-                $uStmt->execute([$uid]);
-                $uRow = $uStmt->fetch(\PDO::FETCH_ASSOC);
-                if (!$uRow || strtolower(trim((string)($uRow['status'] ?? ''))) !== 'active') {
-                    unset($_SESSION['user'], $_SESSION['user_type']);
-                    $verified = 'guest';
-                } else {
-                    $dbType = strtolower(trim((string)($uRow['type'] ?? '')));
-                    $verified = ($dbType === 'wholesale' || $dbType === 'wholesaler')
-                        ? 'wholesale'
-                        : (($dbType === 'retailer' || $dbType === 'reseller') ? $dbType : 'customer');
-                    $_SESSION['user']['type'] = $dbType;
-                    $_SESSION['user_type'] = $dbType;
-                }
-            } catch (\Throwable $e) {
-                $verified = 'guest';
-            }
-        }
-        if ($verified === null) {
-            $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
-        }
-        $userRole = $verified;
-    } elseif ($sessionRole !== '') {
-        $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
-        $userRole = $verified;
-    } else {
-        $userRole = 'guest';
     }
-    $isTradeRole = ($userRole === 'admin' || $userRole === 'wholesale' || $userRole === 'retailer');
 
     // Strict Role-Price Masking Helper (Section 7, 8, 12, 32: Zero Role-Price Leakage)
     $maskRolePrices = static function(array &$item, string $role, bool $isAdminUser) {
@@ -72,7 +36,7 @@ try {
     };
 
     // ── 1. WRITE ACTIONS (POST / PUT / DELETE) ──
-    if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
+    if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
         // Admin-only. GET reads stay public because the storefront quickview and
         // smart-share modals fetch /api/products.php?id=… (assets/js/modals.js),
         // but every write caller lives under /admin/ — the product form, the
@@ -87,8 +51,20 @@ try {
         $jsonData = json_decode($rawInput, true) ?: [];
         $data = array_merge($_POST, $jsonData);
 
-        $action = trim($data['action'] ?? ($method === 'DELETE' ? 'delete' : 'create'));
+        $action = trim($data['action'] ?? ($method === 'DELETE' ? 'delete' : ''));
         $targetId = (int)($data['id'] ?? ($_GET['id'] ?? 0));
+
+        $permissions = [
+            'create' => ['products', 'create'], 'update' => ['products', 'edit'],
+            'quick_edit' => ['products', 'edit'], 'duplicate' => ['products', 'create'],
+            'delete' => ['products', 'archive'], 'trash' => ['products', 'archive'],
+            'bulk_delete' => ['products', 'archive'], 'bulk_update' => ['products', 'edit'],
+            'toggle_status' => ['products', 'publish'], 'adjust_stock' => ['inventory', 'adjust_stock'],
+        ];
+        if (isset($permissions[$action])) {
+            dt_api_require_permission(...$permissions[$action]);
+        }
+
 
         // Create Product
         if ($action === 'create') {
@@ -125,13 +101,20 @@ try {
                 echo json_encode(['success' => false, 'message' => 'Product ID is required for stock adjustment.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $delta = (int)($data['adjustment'] ?? $data['delta'] ?? 0);
+            $rawDelta = $data['adjustment'] ?? $data['delta'] ?? null;
+            $delta = filter_var($rawDelta, FILTER_VALIDATE_INT);
+            if ($delta === false || $delta === 0 || abs($delta) > 1000000000) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'A nonzero integer adjustment is required.']);
+                exit;
+            }
             $reason = trim((string)($data['reason'] ?? ''));
-            $operator = trim((string)($currentUser['name'] ?? ($currentUser['username'] ?? ($data['operator'] ?? 'Admin'))));
+            $operator = (string)(\DTBrand\AdminIdentity::current()['name'] ?? '');
             $movementType = trim((string)($data['movement_type'] ?? ''));
             $ref = trim((string)($data['reference_id'] ?? ($data['ref'] ?? '')));
             $variantId = !empty($data['variant_id']) ? (int)$data['variant_id'] : null;
             $res = ProductCatalog::adjustStock($targetId, $delta, $reason, $operator, $variantId, $ref, $movementType);
+            if (empty($res['success'])) { http_response_code(400); }
             echo json_encode($res, JSON_PRETTY_PRINT);
             exit;
         }
@@ -155,8 +138,8 @@ try {
                 echo json_encode(['success' => false, 'message' => 'Product ID is required for deletion.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $ok = ProductCatalog::delete($targetId, true);
-            echo json_encode(['success' => $ok, 'id' => $targetId, 'message' => $ok ? 'Product permanently removed from database.' : 'Failed to remove product.'], JSON_PRETTY_PRINT);
+            $ok = ProductCatalog::delete($targetId, false);
+            echo json_encode(['success' => $ok, 'id' => $targetId, 'message' => $ok ? 'Product archived.' : 'Failed to archive product.'], JSON_PRETTY_PRINT);
             exit;
         }
 
@@ -171,8 +154,8 @@ try {
                 echo json_encode(['success' => false, 'message' => 'List of product IDs required.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $count = ProductCatalog::bulkDelete($ids, true);
-            echo json_encode(['success' => true, 'affected_count' => $count, 'message' => "Permanently deleted {$count} products from database."], JSON_PRETTY_PRINT);
+            $count = ProductCatalog::bulkDelete($ids, false);
+            echo json_encode(['success' => true, 'affected_count' => $count, 'message' => "Archived {$count} products."], JSON_PRETTY_PRINT);
             exit;
         }
 
@@ -203,6 +186,15 @@ try {
             echo json_encode(['success' => $ok, 'id' => $targetId, 'status' => $data['status']], JSON_PRETTY_PRINT);
             exit;
         }
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Unknown product action.']);
+        exit;
+    }
+    if ($method !== 'GET') {
+        http_response_code(405);
+        header('Allow: GET, POST, PUT, PATCH, DELETE');
+        echo json_encode(['success' => false, 'error' => 'Method not allowed.']);
+        exit;
     }
 
     // ── 2. READ ACTIONS (GET) ──

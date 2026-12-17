@@ -43,8 +43,17 @@ if ($pdo === null || Database::isMockMode()) {
     exit;
 }
 
-if ($method === 'POST' && in_array($action, ['toggle', 'save_config', 'test_connection', 'run_diagnostics'], true)) {
+$mutationActions = ['toggle', 'save_config', 'test_connection', 'diagnostics', 'run_diagnostics'];
+if (in_array($action, $mutationActions, true)) {
+    if ($method !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'message' => 'POST required.']);
+        exit;
+    }
+    dt_api_require_permission('system', 'manage_integrations');
     dt_api_require_csrf(null, $_POST);
+} else {
+    dt_api_require_permission('integrations', 'view');
 }
 
 try {
@@ -90,7 +99,7 @@ try {
 
         case 'diagnostics':
         case 'run_diagnostics':
-            $slug = $_GET['slug'] ?? ($_POST['slug'] ?? '');
+            $slug = $_POST['slug'] ?? '';
             if (empty($slug)) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Missing integration slug']);

@@ -78,7 +78,7 @@ class IntegrationManager
         $masked = [];
         foreach ($config as $k => $v) {
             $lowerKey = strtolower((string)$k);
-            $isSensitive = false;
+            $isSensitive = (bool)preg_match('/secret|password|token|private|api_key|license_key|salt|credential/i', $lowerKey);
             foreach (self::SENSITIVE_KEYS as $sensitive) {
                 if (strpos($lowerKey, $sensitive) !== false) {
                     $isSensitive = true;
@@ -86,7 +86,9 @@ class IntegrationManager
                 }
             }
 
-            if ($isSensitive && is_string($v) && !empty($v)) {
+            if ($isSensitive && !is_string($v)) {
+                $masked[$k] = '••••••••';
+            } elseif ($isSensitive && is_string($v) && !empty($v)) {
                 // If it already has bullets or is masked, preserve mask
                 if (strpos($v, '••••') !== false) {
                     $masked[$k] = $v;
@@ -221,11 +223,23 @@ class IntegrationManager
         }
         $existingRaw = $this->getRawConfig($slug);
         $merged = [];
+        $publicFields = [
+            'key_id', 'app_id', 'merchant_id', 'client_id', 'mode', 'environment',
+            'enabled', 'timeout', 'auto_capture',
+            'currency', 'region', 'warehouse_id', 'sender_id', 'account_id'
+        ];
 
         foreach ($incomingConfig as $k => $v) {
+            if (!is_string($k) || (!is_scalar($v) && $v !== null)) {
+                return false;
+            }
+            $key = strtolower($k);
+            $sensitive = preg_match('/secret|password|token|private|api_key|license_key|salt|credential/i', $key);
             $isMasked = is_string($v) && strpos($v, '••••') !== false;
-            if ($isMasked && isset($existingRaw[$k])) {
+            if ($sensitive && $isMasked && array_key_exists($k, $existingRaw)) {
                 $merged[$k] = $existingRaw[$k];
+            } elseif ($sensitive || !in_array($key, $publicFields, true)) {
+                return false;
             } else {
                 $merged[$k] = $v;
             }

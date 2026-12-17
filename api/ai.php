@@ -105,9 +105,19 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
             echo json_encode(['success' => false, 'message' => 'Support database is unavailable.']);
             exit;
         }
+        $orderNumber = trim((string)($data['order_number'] ?? ''));
+        if ($orderNumber !== '') {
+            $order = $pdo->prepare('SELECT 1 FROM orders WHERE order_number = ? AND customer_id = ? LIMIT 1');
+            $order->execute([$orderNumber, $customerId]);
+            if (!$order->fetchColumn()) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Accessible order not found.']);
+                exit;
+            }
+        }
         $code = 'TKT-' . strtoupper(bin2hex(random_bytes(4)));
         $st = $pdo->prepare('INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $st->execute([$code, $customerId, $role, trim((string)($data['order_number'] ?? '')), 'AI Concierge Handoff', $msg, 'Open']);
+        $st->execute([$code, $customerId, $role, $orderNumber, 'AI Concierge Handoff', $msg, 'Open']);
         echo json_encode([
             'success' => true,
             'created_ticket' => true,
@@ -121,9 +131,10 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
 
 // 2. All Other AI Endpoints Require Admin Session + CSRF on Writes
 dt_api_require_admin('access AI Command Center', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
+$adminId = (int)\DTBrand\AdminIdentity::current()['id'];
 
 $writeActions = ['save_provider', 'test_provider', 'toggle_kill_switch', 'save_knowledge', 'delete_knowledge', 'admin_chat', 'confirm_action', 'generate_copy'];
+dt_api_require_permission('system', 'manage_settings');
 if (in_array($action, $writeActions, true)) {
     if ($method !== 'POST') {
         http_response_code(405);

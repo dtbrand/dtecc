@@ -100,6 +100,7 @@ function invoke_p03_endpoint(string $relPath, array $opts = []): array
         . "    \$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n"
         . "    \$db->exec(\$initSql);\n"
         . "    \\DTBrand\\Database::setPdo(\$db, false);\n"
+        . "    require_once '{$root}/tests/fixtures/admin_identity.php'; fixture_admin_identity(\$db);\n"
         . "} else {\n"
         . "    \\DTBrand\\Database::setPdo(null, false);\n"
         . "}\n"

@@ -78,6 +78,8 @@ dt_session_start();
 foreach ({$session} as \$k => \$v) {
     \$_SESSION[\$k] = \$v;
 }
+require_once '{$root}/tests/fixtures/admin_identity.php';
+if (!\DTBrand\Database::isMockMode()) fixture_admin_identity(\$pdo);
 \$_GET = {$get};
 \$_POST = {$post};
 \$_REQUEST = array_merge(\$_GET, \$_POST);

@@ -402,6 +402,13 @@ class AutoAuditEngine
             return ['success' => false, 'status_code' => 403, 'message' => 'Action is not allowlisted for automated safe repair; human approval required.'];
         }
 
+        $requiredTable = [
+            'sync_product_stock_status' => 'products', 'purge_expired_resets' => 'password_resets',
+            'purge_expired_rate_limits' => 'rate_limits', 'requeue_eligible_webhook' => 'webhook_events',
+        ][$actionKey] ?? null;
+        if ($requiredTable === null || !$this->tableExists($requiredTable)) {
+            return ['success' => false, 'status_code' => 503, 'message' => 'Repair prerequisite is unavailable.'];
+        }
         $affected = 0;
         $before = [];
         $after = [];
@@ -422,7 +429,8 @@ class AutoAuditEngine
             $d = $this->pdo->prepare('DELETE FROM password_resets WHERE expires_at < ?');
             $d->execute([$now]);
             $affected = $d->rowCount();
-            $after['expired'] = 0;
+            $c->execute([$now]);
+            $after['expired'] = (int)$c->fetchColumn();
         } elseif ($actionKey === 'purge_expired_rate_limits' && $this->tableExists('rate_limits')) {
             $cutoff = time() - 3600;
             $c = $this->pdo->prepare('SELECT COUNT(*) FROM rate_limits WHERE window_start < ?');
@@ -431,7 +439,8 @@ class AutoAuditEngine
             $d = $this->pdo->prepare('DELETE FROM rate_limits WHERE window_start < ?');
             $d->execute([$cutoff]);
             $affected = $d->rowCount();
-            $after['stale'] = 0;
+            $c->execute([$cutoff]);
+            $after['stale'] = (int)$c->fetchColumn();
         } elseif ($actionKey === 'requeue_eligible_webhook' && $this->tableExists('webhook_events')) {
             $before['failed'] = (int)$this->pdo->query("SELECT COUNT(*) FROM webhook_events WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3")->fetchColumn();
             $u = $this->pdo->prepare("UPDATE webhook_events SET status = 'pending' WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3");
@@ -491,15 +500,17 @@ class AutoAuditEngine
         if (!$row) {
             return ['success' => false, 'status_code' => 404, 'message' => 'Proposal not found.'];
         }
-        $now = date('Y-m-d H:i:s');
-        $nextStatus = $decision === 'approved' ? 'executed' : 'rejected';
-        $this->pdo->prepare('UPDATE audit_repair_proposals SET status = ?, approved_by = ?, executed_at = ? WHERE id = ?')
-            ->execute([$nextStatus, $adminId, $now, $proposalId]);
-        if (!empty($row['finding_id']) && $this->tableExists('audit_findings')) {
-            $fStatus = $decision === 'approved' ? 'approved' : 'dismissed';
-            $this->pdo->prepare('UPDATE audit_findings SET status = ?, resolved_at = ? WHERE id = ?')->execute([$fStatus, $now, (int)$row['finding_id']]);
+        if ($row['status'] !== 'pending') {
+            return ['success' => false, 'status_code' => 409, 'message' => 'Proposal has already been reviewed.'];
         }
-        return ['success' => true, 'status' => $nextStatus, 'message' => "Proposal #{$proposalId} marked {$nextStatus}."];
+        // Approval records a decision. Execution and verification are separate operations.
+        $update = $this->pdo->prepare('UPDATE audit_repair_proposals SET status = ?, approved_by = ?, executed_at = NULL WHERE id = ? AND status = ?');
+        $update->execute([$decision, $adminId, $proposalId, 'pending']);
+        if ($update->rowCount() !== 1) {
+            return ['success' => false, 'status_code' => 409, 'message' => 'Proposal changed concurrently.'];
+        }
+        return ['success' => true, 'status' => $decision, 'message' => "Proposal #{$proposalId} marked {$decision}."];
+
     }
 
     public function toggleAutomationRule(int $ruleId, bool $enabled): array
@@ -532,6 +543,11 @@ class AutoAuditEngine
             $affectedEstimate = (int)$this->pdo->query("SELECT COUNT(*) FROM products WHERE stock_qty <= 25 AND status != 'draft'")->fetchColumn();
         } elseif ($key === 'b2b_pending_review_alert' && $this->tableExists('customers')) {
             $affectedEstimate = (int)$this->pdo->query("SELECT COUNT(*) FROM customers WHERE LOWER(COALESCE(status,'')) = 'pending'")->fetchColumn();
+        }
+        if (($key === 'low_stock_alert_digest' && !$this->tableExists('products')) ||
+            ($key === 'b2b_pending_review_alert' && !$this->tableExists('customers')) ||
+            !in_array($key, ['low_stock_alert_digest', 'b2b_pending_review_alert'], true)) {
+            return ['success' => false, 'status_code' => 422, 'message' => 'Rule or required data is unavailable.'];
         }
         return [
             'success' => true,

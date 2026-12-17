@@ -52,41 +52,19 @@ define('DT_ADMIN_GUARD_RAN', true);
         $isAuthRoute = (
             $path === '/admin/login.php' ||
             $path === '/admin/logout.php' ||
-            strpos($path, '/admin/login/') === 0 ||
-            strpos($path, '/admin/logout/') === 0 ||
+            $path === '/admin/login/' ||
+            $path === '/admin/login/index.php' ||
+            $path === '/admin/logout/' ||
             $script === '/admin/login.php' ||
             $script === '/admin/logout.php' ||
-            strpos($script, '/admin/login/') === 0
+            $script === '/admin/login/index.php'
         );
         if ($isAuthRoute) {
             return;
         }
 
-        $loggedIn = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-            || (!empty($_SESSION['admin_user']['id']))
-            || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true))
-            || (!empty($_SESSION['admin']) && is_array($_SESSION['admin']))
-            || (!empty($_SESSION['admin_user_id']))
-            || (!empty($_SESSION['admin_id']));
-
-        // Fallback: check standard PHPSESSID if custom session name active
-        if (!$loggedIn && !empty($_COOKIE['PHPSESSID']) && session_name() !== 'PHPSESSID') {
-            $currName = session_name();
-            @session_write_close();
-            session_name('PHPSESSID');
-            @session_start();
-            $loggedIn = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-                || (!empty($_SESSION['admin_user']['id']))
-                || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true))
-                || (!empty($_SESSION['admin']) && is_array($_SESSION['admin']))
-                || (!empty($_SESSION['admin_user_id']))
-                || (!empty($_SESSION['admin_id']));
-            if (!$loggedIn) {
-                @session_write_close();
-                session_name($currName);
-                @session_start();
-            }
-        }
+        require_once __DIR__ . '/../../src/AdminIdentity.php';
+        $loggedIn = \DTBrand\AdminIdentity::current() !== null;
 
         if ($loggedIn) {
             return;

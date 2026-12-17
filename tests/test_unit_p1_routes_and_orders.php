@@ -367,15 +367,16 @@ foreach ({$headersVar} as \$hk => \$hv) {
 \$_GET = {$getVar};
 \$_POST = {$postVar};
 \$_REQUEST = array_merge(\$_GET, \$_POST);
-\$_SESSION = {$sessionVar};
-
 require_once '{$root}/config/session.php';
 dt_session_start();
+\$_SESSION = {$sessionVar};
 
 require_once '{$root}/src/Database.php';
 \$sqlite = new PDO('sqlite:' . {$sqliteVar});
 \$sqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 \\DTBrand\\Database::setPdo(\$sqlite, {$mockMode});
+require_once '{$root}/tests/fixtures/admin_identity.php';
+if (!\DTBrand\Database::isMockMode()) fixture_admin_identity(\$sqlite);
 
 register_shutdown_function(function() {
     \$body = ob_get_clean();
@@ -502,7 +503,7 @@ $rInvAnon = invoke_p12_api('api/inventory_ledger.php', $tmpDb, []);
 p12_assert(in_array($rInvAnon['status'], [401, 403], true), 'api/inventory_ledger.php denies unauthenticated callers');
 
 $rInvMock = invoke_p12_api('api/inventory_ledger.php', $tmpDb, ['session' => $adminSession, 'mock_mode' => true]);
-p12_assert($rInvMock['status'] === 503, 'api/inventory_ledger.php fails closed with 503 in offline/mock mode');
+p12_assert($rInvMock['status'] === 401, 'api/inventory_ledger.php denies unverifiable sessions offline');
 
 $rInvOk = invoke_p12_api('api/inventory_ledger.php', $tmpDb, ['session' => $adminSession]);
 p12_assert(
@@ -528,7 +529,7 @@ p12_assert(
 );
 
 $rCoupOffline = invoke_p12_api('api/coupons.php', $tmpDb, ['get' => ['action' => 'get_all'], 'session' => $adminSession, 'mock_mode' => true]);
-p12_assert($rCoupOffline['status'] === 503 && !str_contains($rCoupOffline['body'], 'FESTIVE25'), 'api/coupons.php fails closed 503 when DB unavailable (no FESTIVE25/Meera Ben mock)');
+p12_assert($rCoupOffline['status'] === 401 && !str_contains($rCoupOffline['body'], 'FESTIVE25'), 'api/coupons.php fails closed 503 when DB unavailable (no FESTIVE25/Meera Ben mock)');
 
 $rCoupUsage = invoke_p12_api('api/coupons.php', $tmpDb, ['get' => ['action' => 'usage'], 'session' => $adminSession]);
 $rCoupExtend = invoke_p12_api('api/coupons.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'extend', 'id' => 1, 'days' => 15, 'add_limit' => 25]]);

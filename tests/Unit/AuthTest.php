@@ -157,7 +157,7 @@ class AuthTest extends TestCase
         $_SESSION['admin_user'] = ['id' => 1, 'name' => 'DT Staff', 'role' => 'super_admin'];
         $_SESSION['admin_role'] = 'super_admin';
 
-        $this->assertTrue(Auth::isAdminLoggedIn());
+        $this->assertFalse(Auth::isAdminLoggedIn());
 
         Auth::adminLogout();
 

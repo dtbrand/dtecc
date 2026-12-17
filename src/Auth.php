@@ -422,9 +422,27 @@ class Auth
             'role' => $role !== '' ? $role : 'admin'
         ];
         session_regenerate_id(true);
+        // A staff session is usable only after its ledger entry is persisted.
+        try {
+            $roleCheck = $pdo->prepare('SELECT 1 FROM admin_roles WHERE slug = ? LIMIT 1');
+            $roleCheck->execute([$role]);
+            if (!$roleCheck->fetchColumn()) {
+                throw new \RuntimeException('Unrecognized staff role.');
+            }
+            $session = $pdo->prepare(
+                "INSERT INTO admin_sessions
+                 (session_id, user_id, user_name, role, ip_address, user_agent, device_type, status, last_activity, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 'unknown', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            );
+            $session->execute([session_id(), $id, $admin['name'], $role, $ip, substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 1000)]);
+        } catch (\Throwable $e) {
+            error_log('Admin session creation failed: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Administrator session service is unavailable.'];
+        }
         $_SESSION['admin_logged_in'] = true;
         $_SESSION['admin_user'] = $admin;
         $_SESSION['admin_role'] = $admin['role'];
+        $_SESSION['admin_auth_at'] = time();
         try {
             $nowExpr = ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') ? "datetime('now')" : 'NOW()';
             $up = $pdo->prepare("UPDATE `users` SET `last_login` = {$nowExpr} WHERE `id` = ?");
@@ -486,9 +504,18 @@ class Auth
     public static function adminLogout(): void
     {
         self::initSession();
+        $pdo = Database::getConnection();
+        if ($pdo !== null && session_id() !== '') {
+            try {
+                $stmt = $pdo->prepare("UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ?");
+                $stmt->execute([session_id()]);
+            } catch (\Throwable $e) {
+                error_log('Admin session revocation failed: ' . $e->getMessage());
+            }
+        }
         unset($_SESSION['admin_logged_in']);
         unset($_SESSION['admin_user']);
-        unset($_SESSION['admin_role']);
+        unset($_SESSION['admin_role'], $_SESSION['admin_auth_at']);
     }
 
     /**
@@ -532,6 +559,9 @@ class Auth
 
         $uid = (int)$currentUser['id'];
         $pdo = Database::getConnection();
+        if ($pdo === null || Database::isMockMode()) {
+            return ['user' => null, 'role' => 'guest', 'raw_role' => 'guest', 'is_admin' => false];
+        }
         if ($pdo !== null && !Database::isMockMode()) {
             try {
                 $stmt = $pdo->prepare("SELECT id, name, phone, email, type, status, city, state, gstin FROM customers WHERE id = ? LIMIT 1");
@@ -603,7 +633,8 @@ class Auth
     public static function isAdminLoggedIn(): bool
     {
         self::initSession();
-        return isset($_SESSION['admin_user']) && !empty($_SESSION['admin_user']['id']);
+        require_once __DIR__ . '/AdminIdentity.php';
+        return AdminIdentity::current() !== null;
     }
 
     /**

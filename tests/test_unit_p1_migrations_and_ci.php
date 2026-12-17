@@ -207,7 +207,7 @@ p14_assert(
     && !str_contains($readme, 'DtBrand@Admin2026')
     && !str_contains($readme, 'dtbrand-storefront.git')
     && !str_contains($arch, 'yourdomain.com')
-    && str_contains($readme, 'https://github.com/dtbrand/dt.git'),
+    && str_contains($readme, 'https://github.com/dtbrand/dtecc.git'),
     'DT-026: composer.json, package.json, README.md, and ARCHITECTURE.md use current DT Brand metadata without stale Arniya/credential refs'
 );
 
