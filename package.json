@@ -17,7 +17,7 @@
     "@axe-core/playwright": "^4.10.1",
     "@commitlint/cli": "^19.7.1",
     "@commitlint/config-conventional": "^19.7.1",
-    "@eslint/js": "^9.21.0",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.50.1",
     "eslint": "^9.21.0",
     "globals": "^15.15.0",
