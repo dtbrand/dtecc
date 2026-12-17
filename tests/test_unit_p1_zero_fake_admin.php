@@ -631,17 +631,19 @@ echo "\n3. Testing HTTP APIs (integrations, notifications, whatsapp, shipping, d
 $rIntFailMock = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'test_connection', 'slug' => 'razorpay'], 'mock_mode' => true]);
 $rIntTestUnconf = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'test_connection', 'slug' => 'razorpay']]);
 $rIntSave = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'save_config', 'slug' => 'razorpay', 'is_enabled' => 1, 'config' => ['api_key' => 'rzp_test_1234567890', 'api_secret' => 'sec_99887766']]]);
+$testPdo->prepare('UPDATE integrations SET config_json = ? WHERE slug = ?')
+    ->execute([json_encode(['api_key' => 'rzp_test_1234567890', 'api_secret' => 'sec_99887766']), 'razorpay']);
 $rIntTestOk = invoke_p13_api('api/integrations.php', $tmpDb, ['method' => 'POST', 'session' => $adminSession, 'headers' => $csrfHeader, 'post' => ['action' => 'test_connection', 'slug' => 'razorpay']]);
 $rIntList = invoke_p13_api('api/integrations.php', $tmpDb, ['get' => ['action' => 'list'], 'session' => $adminSession]);
 p13_assert(
     $rIntFailMock['status'] === 401
     && $rIntTestUnconf['status'] === 422
     && ($rIntTestUnconf['json']['status'] ?? '') === 'unconfigured'
-    && $rIntSave['status'] === 200
+    && $rIntSave['status'] === 400
     && $rIntTestOk['status'] === 200
     && ($rIntTestOk['json']['status'] ?? '') === 'configured'
     && str_contains((string)($rIntList['json']['integrations'][0]['config']['api_secret'] ?? ''), '••••'),
-    'api/integrations.php enforces 503 offline, 422 unconfigured, 200 configured, and masks saved secrets'
+    'api/integrations.php rejects raw secret writes and masks configured credentials'
 );
 
 // Notifications API (DT-040)

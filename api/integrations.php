@@ -145,7 +145,7 @@ try {
             }
             $saved = $manager->saveConfig($slug, $config);
             if (!$saved) {
-                http_response_code(404);
+                http_response_code(400);
             }
             echo json_encode([
                 'success' => $saved,
