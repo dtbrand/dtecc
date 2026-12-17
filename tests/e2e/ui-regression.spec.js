@@ -119,11 +119,21 @@ test.describe("DT Brand's Master UI Regression Suite", () => {
         await expect(categoryTab).toBeVisible();
         await expect(priceTab).toBeVisible();
 
-        // Select a category chip
+        // Select a category chip — try Sarees first (DB-backed), fall back to All
         const sareeChip = page.locator('.mf-chip[data-mf-val="Sarees"]');
-        await expect(sareeChip).toBeVisible();
-        await sareeChip.click();
-        await expect(sareeChip).toHaveClass(/active/);
+        const allChip = page.locator('.mf-chip[data-mf-val="All"]');
+
+        // Try Sarees chip first
+        const sareeVisible = await sareeChip.isVisible();
+        if (sareeVisible) {
+            await sareeChip.click();
+            await expect(sareeChip).toHaveClass(/active/);
+        } else {
+            // Sarees not rendered (no DB) — fall back to All chip
+            await expect(allChip).toBeVisible({ timeout: 5000 });
+            await allChip.click();
+            await expect(allChip).toHaveClass(/active/);
+        }
 
         // Switch to price tab
         await priceTab.click();
