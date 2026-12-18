@@ -42,7 +42,33 @@ class IntegrationManager
     private array $mockIntegrations = [];
     private array $mockLogs = [];
 
+    /**
+     * Strict per-integration allowlisted configuration fields (DT-110).
+     */
+    private const ALLOWED_CONFIG_SCHEMAS = [
+        'razorpay' => ['api_key', 'api_secret', 'key_id', 'key_secret', 'webhook_secret', 'mode', 'auto_capture', 'currency', 'secret_ref'],
+        'cashfree' => ['app_id', 'api_key', 'api_secret', 'secret_key', 'webhook_secret', 'mode', 'currency', 'secret_ref'],
+        'delhivery' => ['api_key', 'token', 'client_name', 'pickup_location', 'mode', 'surface_mode', 'secret_ref'],
+        'bluedart' => ['api_key', 'license_key', 'login_id', 'customer_code', 'origin_area', 'mode', 'secret_ref'],
+        'tci' => ['api_key', 'token', 'account_id', 'customer_code', 'mode', 'secret_ref'],
+        'shiprocket' => ['email', 'api_key', 'token', 'pickup_location', 'channel_id', 'secret_ref'],
+        'whatsapp' => ['access_token', 'phone_number_id', 'waba_id', 'app_secret', 'webhook_verify_token', 'api_version', 'secret_ref'],
+        'whatsapp_cloud' => ['access_token', 'phone_number_id', 'waba_id', 'app_secret', 'webhook_verify_token', 'api_version', 'secret_ref'],
+        'email' => ['host', 'port', 'encryption', 'username', 'password', 'from_email', 'from_name', 'secret_ref'],
+        'sms' => ['api_key', 'auth_key', 'sender_id', 'dlt_entity_id', 'route', 'secret_ref'],
+        'sentry' => ['dsn_env_var', 'environment', 'traces_sample_rate'],
+        'cloudflare_d1' => ['database_name', 'mode'],
+        'cloudflare_kv' => ['namespace_binding', 'ttl_seconds'],
+    ];
+
+    private string $lastError = '';
+
     private bool $dbAvailable = false;
+
+    public function getLastError(): string
+    {
+        return $this->lastError;
+    }
 
     public function __construct(?PDO $db = null)
     {
@@ -211,33 +237,68 @@ class IntegrationManager
     }
 
     /**
-     * Save / update configuration for an integration.
+     * Save / update configuration for an integration using strict typed key allowlists (DT-110).
      * Preserves existing unmasked secrets if incoming payload contains masked bullets (`••••`).
      */
     public function saveConfig(string $slug, array $incomingConfig): bool
     {
+        $this->lastError = '';
+        $slug = strtolower(trim($slug));
         if (!$this->db || !$this->dbAvailable) {
+            $this->lastError = 'Integration database is unavailable.';
             return false;
         }
+        $allowedKeys = self::ALLOWED_CONFIG_SCHEMAS[$slug] ?? null;
+        if ($allowedKeys === null) {
+            $this->lastError = "Integration '{$slug}' does not allow arbitrary configuration writes.";
+            return false;
+        }
+
         $existingRaw = $this->getRawConfig($slug);
         $merged = [];
+        foreach ($existingRaw as $ek => $ev) {
+            if (in_array((string)$ek, $allowedKeys, true)) {
+                $merged[$ek] = $ev;
+            }
+        }
 
         foreach ($incomingConfig as $k => $v) {
+            $kStr = trim((string)$k);
+            if ($kStr === '' || !in_array($kStr, $allowedKeys, true)) {
+                $this->lastError = "Rejected unallowlisted configuration key '{$kStr}' for '{$slug}'.";
+                return false;
+            }
+            if (!is_scalar($v) && $v !== null) {
+                $this->lastError = "Invalid non-scalar value for '{$kStr}'.";
+                return false;
+            }
+            if ($kStr === 'port' && $v !== '' && ((int)$v < 1 || (int)$v > 65535)) {
+                $this->lastError = 'SMTP port must be between 1 and 65535.';
+                return false;
+            }
+            if ($kStr === 'mode' && !in_array(strtolower(trim((string)$v)), ['sandbox', 'test', 'live', 'production', 'production_hardened'], true)) {
+                $this->lastError = 'Invalid integration mode.';
+                return false;
+            }
+            if ($kStr === 'host' && is_string($v)) {
+                $cleanHost = strtolower(trim($v));
+                if ($cleanHost !== '' && (!preg_match('/^[a-z0-9.-]{3,128}$/', $cleanHost) || $cleanHost === 'localhost' || str_ends_with($cleanHost, '.internal'))) {
+                    $this->lastError = 'Invalid SMTP host.';
+                    return false;
+                }
+            }
+
             $isMasked = is_string($v) && strpos($v, '••••') !== false;
-            if ($isMasked && isset($existingRaw[$k])) {
-                $merged[$k] = $existingRaw[$k];
+            if ($isMasked) {
+                if (isset($existingRaw[$kStr])) {
+                    $merged[$kStr] = $existingRaw[$kStr];
+                }
             } else {
-                $merged[$k] = $v;
+                $merged[$kStr] = is_bool($v) || is_int($v) || is_float($v) ? $v : trim((string)$v);
             }
         }
 
-        foreach ($existingRaw as $k => $v) {
-            if (!array_key_exists($k, $merged)) {
-                $merged[$k] = $v;
-            }
-        }
-
-        $jsonStr = json_encode($merged);
+        $jsonStr = json_encode($merged, JSON_UNESCAPED_SLASHES);
 
         try {
             $stmt = $this->db->prepare("UPDATE `integrations` SET `config_json` = :config, `updated_at` = :upd WHERE `slug` = :slug");
@@ -247,11 +308,13 @@ class IntegrationManager
                 ':slug' => $slug
             ]);
             if ($stmt->rowCount() > 0) {
-                $this->logRequest($slug, 'update_config', 'success', 200, 0, null, 'Config updated', 'Saved');
+                $this->logRequest($slug, 'update_config', 'success', 200, 0, null, 'Config updated (' . count($merged) . ' allowlisted keys)', 'Saved');
                 return true;
             }
+            $this->lastError = 'Integration not found.';
         } catch (Exception $e) {
             error_log('IntegrationManager::saveConfig failed: ' . $e->getMessage());
+            $this->lastError = 'Failed to save configuration.';
         }
         return false;
     }
@@ -386,7 +449,64 @@ class IntegrationManager
     }
 
     /**
-     * Run real configuration & DB diagnostic checks for an integration.
+     * Read-only configuration & diagnostic snapshot (GET safe; performs zero DB/provider mutations).
+     */
+    public function getDiagnosticsSnapshot(string $slug): array
+    {
+        if (!$this->db || !$this->dbAvailable) {
+            return ['success' => false, 'message' => 'Integration database is unavailable'];
+        }
+        $integration = $this->getBySlug($slug);
+        if (!$integration) {
+            return ['success' => false, 'message' => 'Integration not found'];
+        }
+
+        $rawConfig = $this->getRawConfig($slug);
+        $hasCreds = $this->resolveConfiguredState($slug, $rawConfig);
+        $checks = [
+            [
+                'name' => 'Database Storage Check',
+                'status' => 'passed',
+                'details' => 'Integration record verified in live database table.'
+            ],
+            [
+                'name' => 'Activation Flag',
+                'status' => !empty($integration['is_enabled']) ? 'passed' : 'warning',
+                'details' => !empty($integration['is_enabled']) ? 'Integration toggle is currently ENABLED.' : 'Integration is currently DISABLED.'
+            ],
+            [
+                'name' => 'API Credentials & Authentication',
+                'status' => $hasCreds ? 'passed' : 'failed',
+                'details' => $hasCreds
+                    ? 'Credentials present and masked from API output.'
+                    : 'Missing API keys or secret tokens — configure gateway before going live.'
+            ],
+            !empty($integration['webhook_url']) ? [
+                'name' => 'Inbound Webhook Endpoint',
+                'status' => 'passed',
+                'details' => "Configured endpoint: {$integration['webhook_url']}."
+            ] : [
+                'name' => 'Inbound Webhook Endpoint',
+                'status' => 'warning',
+                'details' => 'No inbound webhook URL registered for this integration.'
+            ],
+        ];
+        $allPassed = count(array_filter($checks, static fn($c) => $c['status'] === 'failed')) === 0;
+
+        return [
+            'success' => $allPassed,
+            'read_only' => true,
+            'slug' => $slug,
+            'name' => $integration['name'],
+            'category' => $integration['category'],
+            'checks' => $checks,
+            'all_passed' => $allPassed,
+            'diagnosed_at' => (string)($integration['last_request_at'] ?? date('Y-m-d H:i:s'))
+        ];
+    }
+
+    /**
+     * Run real configuration & DB diagnostic checks for an integration (POST only).
      */
     public function runDiagnostics(string $slug): array
     {
@@ -437,8 +557,10 @@ class IntegrationManager
         }
 
         $now = date('Y-m-d H:i:s');
-        $elapsedMs = (int)max(1, round((microtime(true) - $t0) * 1000));
+        $runId = 'diag_' . bin2hex(random_bytes(8));
+        $elapsedMs = (int)max(0, round((microtime(true) - $t0) * 1000));
         try {
+            $inTx = !$this->db->inTransaction() && $this->db->beginTransaction();
             $del = $this->db->prepare("DELETE FROM `integration_diagnostics` WHERE `integration_slug` = :slug");
             $del->execute([':slug' => $slug]);
 
@@ -452,13 +574,22 @@ class IntegrationManager
                     ':dt' => $now
                 ]);
             }
-        } catch (Exception $e) {}
+            if ($inTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+        }
 
         $allPassed = count(array_filter($checks, static fn($c) => $c['status'] === 'failed')) === 0;
-        $this->logRequest($slug, 'run_diagnostics', $allPassed ? 'success' : 'warning', $allPassed ? 200 : 422, $elapsedMs, null, 'Diagnostics scan', $allPassed ? 'All checks passed' : 'Missing credentials');
+        $this->logRequest($slug, 'run_diagnostics', $allPassed ? 'success' : 'warning', $allPassed ? 200 : 422, $elapsedMs, null, 'Diagnostics run ' . $runId, $allPassed ? 'All checks passed' : 'Missing credentials');
 
         return [
             'success' => $allPassed,
+            'run_id' => $runId,
+            'elapsed_ms' => $elapsedMs,
             'slug' => $slug,
             'name' => $name,
             'category' => $category,

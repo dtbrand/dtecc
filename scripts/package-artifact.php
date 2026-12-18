@@ -154,10 +154,37 @@ if (extension_loaded('zip')) {
     }
 }
 
+if (!is_file($zipPath) || filesize($zipPath) === 0) {
+    fwrite(STDERR, "Packaged archive missing or empty: {$zipPath}\n");
+    exit(1);
+}
+
+$zipSha256 = hash_file('sha256', $zipPath);
+file_put_contents($zipPath . '.sha256', $zipSha256 . '  ' . basename($zipPath) . "\n");
+
+$commitSha = trim((string)(@shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null') ?: ''));
+$manifest = [
+    'package' => basename($zipPath),
+    'sha256' => $zipSha256,
+    'bytes' => filesize($zipPath),
+    'source_bytes' => $totalBytes,
+    'file_count' => count($files),
+    'git_commit' => $commitSha !== '' ? $commitSha : 'unknown',
+    'composer_lock_sha256' => is_file($root . '/composer.lock') ? hash_file('sha256', $root . '/composer.lock') : null,
+    'package_lock_sha256' => is_file($root . '/package-lock.json') ? hash_file('sha256', $root . '/package-lock.json') : null,
+    'generated_utc' => gmdate('c'),
+    'excluded_prefixes' => $excludeDirs,
+];
+file_put_contents(
+    $distDir . '/build-manifest.json',
+    json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+);
+
 printf(
-    "Packaged %d files (%.2f MB source) into %s (%.2f MB)\n",
+    "Packaged %d files (%.2f MB source) into %s (%.2f MB, sha256=%s)\n",
     count($files),
     $totalBytes / 1048576,
     $zipPath,
-    filesize($zipPath) / 1048576
+    filesize($zipPath) / 1048576,
+    $zipSha256
 );

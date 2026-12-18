@@ -748,7 +748,8 @@ try {
             exit;
         }
         $convId = (int)($data['conversation_id'] ?? 0);
-        $adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
+        $adminActor = dt_api_require_admin('send WhatsApp inbox reply', false);
+        $adminId = (int)$adminActor['id'];
         $res = WhatsAppInboxService::sendReply($pdo, $convId, (string)($data['message'] ?? ''), [
             'sender_type' => 'agent',
             'sender_id' => $adminId,
@@ -771,8 +772,9 @@ try {
             exit;
         }
         $convId = (int)($data['conversation_id'] ?? 0);
-        $adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
-        $adminName = (string)($_SESSION['admin_user']['name'] ?? 'Admin Agent');
+        $adminActor = dt_api_require_admin('update WhatsApp conversation', false);
+        $adminId = (int)$adminActor['id'];
+        $adminName = trim((string)($adminActor['name'] ?: $adminActor['email']));
         $res = WhatsAppInboxService::updateConversation($pdo, $convId, $data, $adminId, $adminName);
         if (!empty($res['status_code'])) {
             http_response_code((int)$res['status_code']);

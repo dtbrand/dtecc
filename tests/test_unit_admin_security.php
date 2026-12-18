@@ -30,7 +30,98 @@ echo "======================================================================\n\n
 
 // ── TEST GROUP 1: MANAGER INSTANTIATION & STRUCTURE ──
 echo "--- 1. Manager Instantiation & Architecture ---\n";
-$manager = AdminSecurityManager::getInstance();
+$offlineMgr = AdminSecurityManager::getInstance();
+it("Offline/unconfigured AdminSecurityManager fails closed without mock users (DT-108)", $offlineMgr->getAdminUsers() === []);
+it("Offline/unconfigured AdminSecurityManager reports UNAVAILABLE overview (DT-108)", ($offlineMgr->getSecurityOverview()['source_state'] ?? '') === 'UNAVAILABLE');
+
+$secSqlitePath = sys_get_temp_dir() . '/dt_unit_sec34_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($secSqlitePath): void {
+    @unlink($secSqlitePath);
+});
+$pdoSec = new \PDO('sqlite:' . $secSqlitePath);
+$pdoSec->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+$pdoSec->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+$pdoSec->exec("
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT DEFAULT '',
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin',
+        status TEXT NOT NULL DEFAULT 'active',
+        last_login TEXT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE admin_roles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        is_system INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE admin_role_permissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        role_slug TEXT NOT NULL,
+        module TEXT NOT NULL,
+        action TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(role_slug, module, action)
+    );
+    CREATE TABLE admin_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL UNIQUE,
+        user_id INTEGER NOT NULL,
+        user_name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+        user_agent TEXT DEFAULT '',
+        device_type TEXT DEFAULT 'desktop',
+        location TEXT DEFAULT 'Surat, Gujarat, IN',
+        status TEXT NOT NULL DEFAULT 'active',
+        last_activity TEXT DEFAULT CURRENT_TIMESTAMP,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE admin_login_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER DEFAULT NULL,
+        attempted_identity TEXT NOT NULL,
+        ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+        user_agent TEXT DEFAULT '',
+        status TEXT NOT NULL,
+        failure_reason TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE security_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'info',
+        actor_id INTEGER DEFAULT NULL,
+        actor_name TEXT DEFAULT 'system',
+        target_type TEXT DEFAULT NULL,
+        target_id TEXT DEFAULT NULL,
+        description TEXT NOT NULL,
+        metadata_json TEXT DEFAULT '{}',
+        ip_address TEXT DEFAULT NULL,
+        user_agent TEXT DEFAULT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO admin_roles (slug, name, description, is_system) VALUES
+        ('super_admin', 'Super Admin', 'Full access', 1),
+        ('admin', 'Administrator', 'Commercial operations', 1),
+        ('manager', 'Operations Manager', 'Operations oversight', 1),
+        ('catalog_staff', 'Catalog Staff', 'Catalog maintenance', 1),
+        ('support_staff', 'Support Staff', 'Customer support', 1);
+    INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'Rajesh Mehta', 'admin@dtbrand.in', '9825000001', 'h', 'super_admin', 'active'),
+        (2, 'Kavita Shah', 'staff@dtbrand.in', '9825000002', 'h', 'manager', 'active');
+");
+\DTBrand\Database::setPdo($pdoSec, false);
+$manager = AdminSecurityManager::getInstance($pdoSec);
+$manager->recordSession(1, 'Rajesh Mehta', 'super_admin', 'sess_desk_seed_' . getmypid(), '127.0.0.1', 'Mozilla/5.0 (X11; Linux x86_64)');
 it("AdminSecurityManager singleton instantiation", $manager instanceof AdminSecurityManager);
 it("AdminSecurityManager defined modules count is 14", count(AdminSecurityManager::MODULES) === 14);
 it("AdminSecurityManager defined actions count is 16", count(AdminSecurityManager::ACTIONS) === 16);

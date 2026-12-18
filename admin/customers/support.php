@@ -159,8 +159,12 @@ $current_subnav = "support";
             <option value="Resolved">Resolved</option>
             <option value="Closed">Closed</option>
         </select>
-        <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Admin Resolution Reply</label>
-        <textarea id="supEditReply" class="adm-form-input" rows="4" style="width:100%; margin-bottom:12px;" placeholder="Enter verified response for the buyer or B2B partner..."></textarea>
+        <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Admin Resolution Reply / Internal Note</label>
+        <textarea id="supEditReply" class="adm-form-input" rows="4" style="width:100%; margin-bottom:10px;" placeholder="Enter verified response for the buyer or B2B partner..."></textarea>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#475569; margin-bottom:12px; cursor:pointer;">
+            <input type="checkbox" id="supEditInternal">
+            <span>Internal staff note only (do not expose to customer reply field)</span>
+        </label>
         <div style="display:flex; justify-content:flex-end; gap:8px;">
             <button type="button" class="dt-btn dt-btn-pale" onclick="supCloseModal()">Cancel</button>
             <button type="button" class="dt-btn dt-btn-gold" onclick="supSaveReply()">Save Reply &amp; Update</button>
@@ -250,7 +254,8 @@ async function supLoadTickets() {
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button type="button" class="dt-btn dt-btn-gold" style="height:28px; font-size:11px; padding:0 10px;" onclick="supOpenReply(${Number(t.id)})">Reply</button>
                         ${waBtn}
-                        <button type="button" class="dt-btn dt-btn-pale" style="height:28px; font-size:11px; padding:0 9px;" onclick="supDeleteTicket(${Number(t.id)})">Delete</button>
+                        <button type="button" class="dt-btn dt-btn-pale" style="height:28px; font-size:11px; padding:0 9px;" onclick="supArchiveTicket(${Number(t.id)})">Archive</button>
+                        <button type="button" class="dt-btn dt-btn-pale" style="height:28px; font-size:11px; padding:0 9px;" onclick="supDeleteTicket(${Number(t.id)})">Remove</button>
                     </div>
                 </td>
             </tr>
@@ -267,7 +272,10 @@ function supOpenReply(id) {
         '<div><strong>Customer:</strong> ' + supEsc(t.customer_name) + ' (' + supEsc(t.channel) + ')</div>' +
         '<div style="margin-top:4px;"><strong>Query:</strong> ' + supEsc(t.message) + '</div>';
     document.getElementById('supEditStatus').value = t.status || 'Resolved';
-    document.getElementById('supEditReply').value = t.admin_reply || '';
+    document.getElementById('supEditReply').value = '';
+    const intEl = document.getElementById('supEditInternal');
+    if (intEl) intEl.checked = false;
+    document.getElementById('supReplyModal').dataset.expectedVersion = String(t.version || 1);
     document.getElementById('supReplyModal').classList.add('open');
 }
 
@@ -279,11 +287,14 @@ async function supSaveReply() {
     const id = Number(document.getElementById('supEditId').value || 0);
     const status = document.getElementById('supEditStatus').value;
     const admin_reply = document.getElementById('supEditReply').value.trim();
+    const is_internal = Boolean(document.getElementById('supEditInternal')?.checked);
+    const expected_version = Number(document.getElementById('supReplyModal').dataset.expectedVersion || 0) || undefined;
+    const csrf = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]')?.content || '');
     const res = await fetch('/api/support.php', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
-        body: JSON.stringify({ action: 'reply', id, status, admin_reply }),
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ action: 'reply', id, status, admin_reply, is_internal, expected_version, csrf_token: csrf }),
     });
     const data = await res.json().catch(() => ({}));
     supToast(data.message || 'Done', res.ok && data.success ? 'success' : 'error');
@@ -293,13 +304,30 @@ async function supSaveReply() {
     }
 }
 
-async function supDeleteTicket(id) {
-    if (!confirm('Delete this support ticket permanently?')) return;
+async function supArchiveTicket(id) {
+    if (!confirm('Archive this support ticket while keeping conversation history?')) return;
+    const csrf = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]')?.content || '');
     const res = await fetch('/api/support.php', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
-        body: JSON.stringify({ action: 'delete', id }),
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ action: 'archive', id, csrf_token: csrf }),
+    });
+    const data = await res.json().catch(() => ({}));
+    supToast(data.message || 'Archived', res.ok && data.success ? 'success' : 'error');
+    if (res.ok && data.success) {
+        await supLoadTickets();
+    }
+}
+
+async function supDeleteTicket(id) {
+    if (!confirm('Archive & remove this support ticket from active queue?')) return;
+    const csrf = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]')?.content || '');
+    const res = await fetch('/api/support.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ action: 'delete', id, csrf_token: csrf }),
     });
     const data = await res.json().catch(() => ({}));
     supToast(data.message || 'Deleted', res.ok && data.success ? 'success' : 'error');

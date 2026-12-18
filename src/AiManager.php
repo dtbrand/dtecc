@@ -20,6 +20,29 @@ class AiManager
     private static ?self $instance = null;
     private ?PDO $pdo = null;
 
+    private const PROVIDER_ALLOWLIST = [
+        'openai' => [
+            'base_url' => 'https://api.openai.com/v1',
+            'env_vars' => ['OPENAI_API_KEY'],
+        ],
+        'gemini' => [
+            'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
+            'env_vars' => ['GEMINI_API_KEY'],
+        ],
+        'anthropic' => [
+            'base_url' => 'https://api.anthropic.com/v1',
+            'env_vars' => ['ANTHROPIC_API_KEY'],
+        ],
+        'groq' => [
+            'base_url' => 'https://api.groq.com/openai/v1',
+            'env_vars' => ['GROQ_API_KEY'],
+        ],
+        'openrouter' => [
+            'base_url' => 'https://openrouter.ai/api/v1',
+            'env_vars' => ['OPENROUTER_API_KEY'],
+        ],
+    ];
+
     private function __construct(?PDO $pdo = null)
     {
         $this->pdo = $pdo ?? Database::getConnection();
@@ -188,22 +211,72 @@ class AiManager
     }
 
     /**
-     * Resolve effective API key (ENV first, then saved config_json) cleanly without exposing plaintext.
+     * Resolve effective API key (allowlisted ENV var first, then sealed config_json) without exposing plaintext.
      */
     private function resolveProviderApiKey(array $row): string
     {
+        $provKey = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($row['provider_key'] ?? ''))));
+        $allowedEnv = self::PROVIDER_ALLOWLIST[$provKey]['env_vars'] ?? [];
         $envName = trim((string)($row['api_key_env_var'] ?? ''));
-        if ($envName !== '') {
+        if ($envName !== '' && in_array($envName, $allowedEnv, true)) {
             $envVal = trim((string)(getenv($envName) ?: ($_ENV[$envName] ?? '')));
-            if ($envVal !== '') {
+            if ($envVal !== '' && stripos($envVal, 'replace') === false) {
                 return $envVal;
             }
         }
         $cfg = json_decode((string)($row['config_json'] ?? '{}'), true);
         if (is_array($cfg) && !empty($cfg['api_key']) && !str_contains((string)$cfg['api_key'], '••••')) {
-            return trim((string)$cfg['api_key']);
+            return $this->decryptStoredSecret(trim((string)$cfg['api_key']));
         }
         return '';
+    }
+
+    private function secretCipherKey(): ?string
+    {
+        $raw = (string)(getenv('DT_SECRET_KEY') ?: (getenv('APP_KEY') ?: (getenv('SESSION_SECRET') ?: '')));
+        if (strlen($raw) < 16) {
+            return null;
+        }
+        return hash('sha256', 'dt-ai-secret-v1:' . $raw, true);
+    }
+
+    private function encryptStoredSecret(string $plain): string
+    {
+        $plain = trim($plain);
+        if ($plain === '' || str_starts_with($plain, 'enc:v1:')) {
+            return $plain;
+        }
+        $key = $this->secretCipherKey();
+        if ($key === null || !function_exists('openssl_encrypt')) {
+            return $plain;
+        }
+        $iv = random_bytes(12);
+        $tag = '';
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, 'dt-ai-v1', 16);
+        if ($cipher === false || $tag === '') {
+            return $plain;
+        }
+        return 'enc:v1:' . base64_encode($iv . $tag . $cipher);
+    }
+
+    private function decryptStoredSecret(string $stored): string
+    {
+        if (!str_starts_with($stored, 'enc:v1:')) {
+            return $stored;
+        }
+        $key = $this->secretCipherKey();
+        if ($key === null || !function_exists('openssl_decrypt')) {
+            return '';
+        }
+        $blob = base64_decode(substr($stored, 7), true);
+        if (!is_string($blob) || strlen($blob) <= 28) {
+            return '';
+        }
+        $iv = substr($blob, 0, 12);
+        $tag = substr($blob, 12, 16);
+        $cipher = substr($blob, 28);
+        $plain = openssl_decrypt($cipher, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, 'dt-ai-v1');
+        return is_string($plain) ? $plain : '';
     }
 
     public function getProviders(bool $includeSecrets = false): array
@@ -218,8 +291,12 @@ class AiManager
             if (!is_array($cfg)) {
                 $cfg = [];
             }
-            if (!$includeSecrets && isset($cfg['api_key'])) {
-                $cfg['api_key'] = self::maskSecret((string)$cfg['api_key']);
+            if (!$includeSecrets) {
+                $cfg = isset($cfg['api_key']) && $resolvedKey !== ''
+                    ? ['api_key' => self::maskSecret($resolvedKey)]
+                    : [];
+            } elseif ($resolvedKey !== '') {
+                $cfg['api_key'] = $resolvedKey;
             }
             $r['config'] = $cfg;
             unset($r['config_json']);
@@ -227,28 +304,106 @@ class AiManager
             $r['masked_key'] = $resolvedKey !== '' ? self::maskSecret($resolvedKey) : '';
             $r['is_enabled'] = (int)($r['is_enabled'] ?? 0) === 1;
             $r['is_default'] = (int)($r['is_default'] ?? 0) === 1;
+            $r['budget_currency'] = 'USD';
         }
         return $rows;
     }
 
-    private function isSafeExternalUrl(string $url): bool
+    private function isPublicIpAddress(string $ip): bool
     {
-        $p = parse_url($url);
-        if (!$p || !isset($p['scheme'], $p['host'])) {
-            return false;
-        }
-        if (strtolower((string)$p['scheme']) !== 'https') {
-            return false;
-        }
-        $host = strtolower(trim((string)$p['host']));
-        if ($host === '' || $host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
-            return false;
-        }
-        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
             return false;
         }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $long = ip2long($ip);
+            if ($long === false) {
+                return false;
+            }
+            $unsigned = (int)sprintf('%u', $long);
+            // Block RFC6598 CGNAT (100.64.0.0/10), 0.0.0.0/8, loopback 127.0.0.0/8, link-local 169.254.0.0/16
+            if (
+                ($unsigned >= 1681915904 && $unsigned <= 1686110207) // 100.64.0.0/10
+                || ($unsigned >= 0 && $unsigned <= 16777215)        // 0.0.0.0/8
+                || ($unsigned >= 2130706432 && $unsigned <= 2147483647) // 127.0.0.0/8
+                || ($unsigned >= 2851995648 && $unsigned <= 2852061183) // 169.254.0.0/16
+            ) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    private function resolveAndValidateExternalUrl(string $url, string $providerKey = ''): ?array
+    {
+        $p = parse_url(trim($url));
+        if (!$p || !isset($p['scheme'], $p['host'])) {
+            return null;
+        }
+        if (strtolower((string)$p['scheme']) !== 'https') {
+            return null;
+        }
+        if (isset($p['user']) || isset($p['pass']) || isset($p['query']) || isset($p['fragment'])) {
+            return null;
+        }
+        if (isset($p['port']) && (int)$p['port'] !== 443) {
+            return null;
+        }
+        $host = strtolower(trim((string)$p['host']));
+        if ($host === '' || $host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal') || filter_var($host, FILTER_VALIDATE_IP)) {
+            return null;
+        }
+        if ($providerKey !== '') {
+            $spec = self::PROVIDER_ALLOWLIST[$providerKey] ?? null;
+            if (!$spec) {
+                return null;
+            }
+            $expected = rtrim((string)$spec['base_url'], '/');
+            if (rtrim(trim($url), '/') !== $expected) {
+                return null;
+            }
+        } else {
+            $allowedHosts = array_map(static fn ($s) => strtolower((string)parse_url($s['base_url'], PHP_URL_HOST)), self::PROVIDER_ALLOWLIST);
+            if (!in_array($host, $allowedHosts, true)) {
+                return null;
+            }
+        }
+
+        $ips = [];
+        if (function_exists('dns_get_record')) {
+            $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+            if (is_array($records)) {
+                foreach ($records as $rec) {
+                    $cand = $rec['ip'] ?? ($rec['ipv6'] ?? '');
+                    if ($cand !== '') {
+                        $ips[] = $cand;
+                    }
+                }
+            }
+        }
+        if (empty($ips)) {
+            $v4List = @gethostbynamel($host);
+            if (is_array($v4List)) {
+                $ips = $v4List;
+            }
+        }
+        $pinnedIp = '';
+        if (!empty($ips)) {
+            foreach ($ips as $ip) {
+                if (!$this->isPublicIpAddress((string)$ip)) {
+                    return null;
+                }
+                if ($pinnedIp === '') {
+                    $pinnedIp = (string)$ip;
+                }
+            }
+        }
+
+        return ['host' => $host, 'ip' => $pinnedIp];
+    }
+
+    private function isSafeExternalUrl(string $url, string $providerKey = ''): bool
+    {
+        return $this->resolveAndValidateExternalUrl($url, $providerKey) !== null;
     }
 
     public function saveProvider(array $input, ?int $adminId = null): array
@@ -257,50 +412,88 @@ class AiManager
             return ['success' => false, 'status_code' => 503, 'message' => 'AI providers table unavailable.'];
         }
         $key = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($input['provider_key'] ?? ''))));
-        if ($key === '') {
-            return ['success' => false, 'status_code' => 400, 'message' => 'Valid provider_key is required.'];
+        if ($key === '' || !isset(self::PROVIDER_ALLOWLIST[$key])) {
+            return ['success' => false, 'status_code' => 400, 'message' => 'Valid allowlisted provider_key is required (openai, gemini, anthropic, groq, openrouter).'];
         }
+        $spec = self::PROVIDER_ALLOWLIST[$key];
+
         $st = $this->pdo->prepare('SELECT * FROM ai_providers WHERE provider_key = ? LIMIT 1');
         $st->execute([$key]);
         $existing = $st->fetch(PDO::FETCH_ASSOC);
 
         $displayName = trim((string)($input['display_name'] ?? ($existing['display_name'] ?? strtoupper($key))));
-        $baseUrl = trim((string)($input['base_url'] ?? ($existing['base_url'] ?? '')));
-        if ($baseUrl !== '' && !$this->isSafeExternalUrl($baseUrl)) {
-            return ['success' => false, 'status_code' => 400, 'message' => 'Base URL must be a valid public HTTPS endpoint.'];
+        $expectedUpdatedAt = isset($input['expected_updated_at']) ? trim((string)$input['expected_updated_at']) : '';
+        if ($existing && $expectedUpdatedAt !== '' && (string)($existing['updated_at'] ?? '') !== $expectedUpdatedAt) {
+            return ['success' => false, 'status_code' => 409, 'error' => 'version_conflict', 'message' => 'Provider configuration changed since loaded.'];
         }
-        $modelId = trim((string)($input['model_id'] ?? ($existing['model_id'] ?? '')));
+        $baseUrl = rtrim(trim((string)($input['base_url'] ?? ($existing['base_url'] ?: $spec['base_url']))), '/');
+        if ($baseUrl === '') {
+            $baseUrl = $spec['base_url'];
+        }
+        if (!$this->isSafeExternalUrl($baseUrl, $key)) {
+            return ['success' => false, 'status_code' => 400, 'message' => 'Base URL must match the approved public HTTPS endpoint for ' . $key . '.'];
+        }
+        $modelId = preg_replace('/[^a-zA-Z0-9._:-]/', '', trim((string)($input['model_id'] ?? ($existing['model_id'] ?? ''))));
         $envVar = trim((string)($input['api_key_env_var'] ?? ($existing['api_key_env_var'] ?? '')));
-        $isEnabled = !empty($input['is_enabled']) ? 1 : 0;
-        $isDefault = !empty($input['is_default']) ? 1 : 0;
-        $dailyBudget = max(0.0, (float)($input['daily_budget_usd'] ?? ($existing['daily_budget_usd'] ?? 5.0)));
+        if ($envVar !== '' && !in_array($envVar, $spec['env_vars'], true)) {
+            return ['success' => false, 'status_code' => 400, 'message' => 'Unallowlisted api_key_env_var for ' . $key . '.'];
+        }
+        $isEnabled = array_key_exists('is_enabled', $input) ? (!empty($input['is_enabled']) ? 1 : 0) : (int)($existing['is_enabled'] ?? 1);
+        $isDefault = array_key_exists('is_default', $input) ? (!empty($input['is_default']) ? 1 : 0) : (int)($existing['is_default'] ?? 0);
+        if ($isEnabled === 0 && $isDefault === 1) {
+            $isDefault = 0;
+        }
+        if (isset($input['daily_budget_usd']) && !is_numeric($input['daily_budget_usd'])) {
+            return ['success' => false, 'status_code' => 400, 'message' => 'daily_budget_usd must be a numeric amount.'];
+        }
+        $rawBudget = (float)($input['daily_budget_usd'] ?? ($existing['daily_budget_usd'] ?? 5.0));
+        if ($rawBudget < 0.0 || $rawBudget > 1000.0) {
+            return ['success' => false, 'status_code' => 400, 'message' => 'daily_budget_usd must be between 0 and 1000 USD.'];
+        }
+        $dailyBudget = $rawBudget;
         $maxTokens = max(64, min(16384, (int)($input['max_tokens_per_call'] ?? ($existing['max_tokens_per_call'] ?? 1024))));
 
         $oldCfg = json_decode((string)($existing['config_json'] ?? '{}'), true);
         if (!is_array($oldCfg)) {
             $oldCfg = [];
         }
+        $cleanCfg = [];
+        if (!empty($oldCfg['api_key'])) {
+            $cleanCfg['api_key'] = (string)$oldCfg['api_key'];
+        }
         $submittedKey = trim((string)($input['api_key'] ?? ''));
         if ($submittedKey !== '' && !str_contains($submittedKey, '••••')) {
-            $oldCfg['api_key'] = $submittedKey;
-        } elseif (isset($input['clear_api_key']) && $input['clear_api_key']) {
-            unset($oldCfg['api_key']);
+            $cleanCfg['api_key'] = $this->encryptStoredSecret($submittedKey);
+        } elseif (!empty($input['clear_api_key'])) {
+            unset($cleanCfg['api_key']);
         }
-        $hasKey = (($oldCfg['api_key'] ?? '') !== '') || ($envVar !== '' && trim((string)getenv($envVar)) !== '');
-        $status = $hasKey ? ($isEnabled ? 'configured' : 'configured') : 'unconfigured';
+        $hasKey = !empty($cleanCfg['api_key']) || ($envVar !== '' && trim((string)getenv($envVar)) !== '');
+        $status = $hasKey ? 'configured' : 'unconfigured';
         $now = date('Y-m-d H:i:s');
 
-        if ($isDefault === 1) {
-            $this->pdo->exec('UPDATE ai_providers SET is_default = 0');
-        }
-
-        $cfgJson = json_encode($oldCfg, JSON_UNESCAPED_SLASHES);
-        if ($existing) {
-            $upd = $this->pdo->prepare('UPDATE ai_providers SET display_name=?, base_url=?, model_id=?, is_enabled=?, is_default=?, config_json=?, api_key_env_var=?, daily_budget_usd=?, max_tokens_per_call=?, last_status=?, updated_at=? WHERE provider_key=?');
-            $upd->execute([$displayName, $baseUrl, $modelId, $isEnabled, $isDefault, $cfgJson, $envVar, $dailyBudget, $maxTokens, $status, $now, $key]);
-        } else {
-            $ins = $this->pdo->prepare('INSERT INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-            $ins->execute([$key, $displayName, $baseUrl, $modelId, $isEnabled, $isDefault, $cfgJson, $envVar, $dailyBudget, $maxTokens, $status, $now]);
+        $cfgJson = json_encode($cleanCfg, JSON_UNESCAPED_SLASHES);
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+            }
+            if ($isDefault === 1) {
+                $this->pdo->exec('UPDATE ai_providers SET is_default = 0');
+            }
+            if ($existing) {
+                $upd = $this->pdo->prepare('UPDATE ai_providers SET display_name=?, base_url=?, model_id=?, is_enabled=?, is_default=?, config_json=?, api_key_env_var=?, daily_budget_usd=?, max_tokens_per_call=?, last_status=?, updated_at=? WHERE provider_key=?');
+                $upd->execute([$displayName, $baseUrl, $modelId, $isEnabled, $isDefault, $cfgJson, $envVar, $dailyBudget, $maxTokens, $status, $now, $key]);
+            } else {
+                $ins = $this->pdo->prepare('INSERT INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                $ins->execute([$key, $displayName, $baseUrl, $modelId, $isEnabled, $isDefault, $cfgJson, $envVar, $dailyBudget, $maxTokens, $status, $now]);
+            }
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            return ['success' => false, 'status_code' => 500, 'message' => 'Failed to save AI provider configuration atomically.'];
         }
 
         try {
@@ -316,7 +509,17 @@ class AiManager
         } catch (\Throwable $e) {
         }
 
-        return ['success' => true, 'provider_key' => $key, 'status' => $status, 'has_credentials' => $hasKey, 'message' => 'AI provider configuration saved cleanly.'];
+        return [
+            'success' => true,
+            'provider_key' => $key,
+            'status' => $status,
+            'is_enabled' => $isEnabled === 1,
+            'is_default' => $isDefault === 1,
+            'daily_budget_usd' => $dailyBudget,
+            'budget_currency' => 'USD',
+            'has_credentials' => $hasKey,
+            'message' => 'AI provider configuration saved cleanly.',
+        ];
     }
 
     public function testProvider(string $providerKey): array
@@ -341,7 +544,8 @@ class AiManager
         }
 
         $baseUrl = rtrim((string)($row['base_url'] ?? ''), '/');
-        if ($baseUrl === '' || !$this->isSafeExternalUrl($baseUrl)) {
+        $resolvedTarget = $baseUrl !== '' ? $this->resolveAndValidateExternalUrl($baseUrl, $key) : null;
+        if ($resolvedTarget === null) {
             return ['success' => false, 'status_code' => 400, 'status' => 'invalid_url', 'message' => 'Invalid HTTPS base URL configured.'];
         }
 
@@ -359,14 +563,23 @@ class AiManager
         }
 
         $ch = curl_init($probeUrl);
-        curl_setopt_array($ch, [
+        $curlOpts = [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_TIMEOUT => 8,
             CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER => $headers,
-        ]);
+        ];
+        if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+            $curlOpts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+            $curlOpts[CURLOPT_REDIR_PROTOCOLS] = 0;
+        }
+        if ($resolvedTarget['ip'] !== '') {
+            $curlOpts[CURLOPT_RESOLVE] = ["{$resolvedTarget['host']}:443:{$resolvedTarget['ip']}"];
+        }
+        curl_setopt_array($ch, $curlOpts);
         $resp = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErr = curl_error($ch);
@@ -390,14 +603,23 @@ class AiManager
         ];
     }
 
+    public function hasKnowledgeStorage(): bool
+    {
+        return $this->dbReady() && $this->tableExists('ai_knowledge_docs');
+    }
+
     public function getKnowledgeDocs(?string $roleScope = null): array
     {
-        if (!$this->dbReady() || !$this->tableExists('ai_knowledge_docs')) {
+        if (!$this->hasKnowledgeStorage()) {
             return [];
         }
         if ($roleScope !== null && $roleScope !== 'admin') {
-            $st = $this->pdo->prepare("SELECT * FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC");
-            $st->execute([$roleScope]);
+            $normScope = strtolower(trim($roleScope));
+            if ($normScope === '' || $normScope === 'customer') {
+                $normScope = 'retail';
+            }
+            $st = $this->pdo->prepare("SELECT id, doc_key, title, category, role_scope, content, updated_at FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC");
+            $st->execute([$normScope]);
             return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
         }
         return $this->pdo->query('SELECT * FROM ai_knowledge_docs ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -405,8 +627,8 @@ class AiManager
 
     public function saveKnowledgeDoc(array $input, ?int $adminId = null): array
     {
-        if (!$this->dbReady() || !$this->tableExists('ai_knowledge_docs')) {
-            return ['success' => false, 'status_code' => 503, 'message' => 'Knowledge docs table unavailable.'];
+        if (!$this->hasKnowledgeStorage()) {
+            return ['success' => false, 'status_code' => 503, 'source_state' => 'UNAVAILABLE', 'message' => 'Knowledge docs table unavailable.'];
         }
         $title = trim((string)($input['title'] ?? ''));
         $content = trim((string)($input['content'] ?? ''));
@@ -416,9 +638,17 @@ class AiManager
         $docKey = preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim((string)($input['doc_key'] ?? $title))));
         $docKey = trim($docKey, '-') ?: ('doc-' . time());
         $cat = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($input['category'] ?? 'faq')))) ?: 'faq';
-        $scope = strtolower(trim((string)($input['role_scope'] ?? 'all')));
-        if (!in_array($scope, ['all', 'retail', 'wholesale', 'reseller', 'retailer', 'admin'], true)) {
-            $scope = 'all';
+        $allowedScopes = ['all', 'retail', 'wholesale', 'reseller', 'retailer', 'admin'];
+        $rawScopePresent = array_key_exists('role_scope', $input) && trim((string)$input['role_scope']) !== '';
+        $scope = $rawScopePresent ? strtolower(trim((string)$input['role_scope'])) : 'admin';
+        if (!in_array($scope, $allowedScopes, true)) {
+            return [
+                'success' => false,
+                'status_code' => 400,
+                'error' => 'invalid_role_scope',
+                'allowed_scopes' => $allowedScopes,
+                'message' => "Invalid knowledge role_scope '{$scope}'.",
+            ];
         }
         $isActive = isset($input['is_active']) ? (!empty($input['is_active']) ? 1 : 0) : 1;
         $now = date('Y-m-d H:i:s');
@@ -433,7 +663,7 @@ class AiManager
             $this->pdo->prepare('INSERT INTO ai_knowledge_docs (doc_key, title, category, role_scope, content, is_active, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
                 ->execute([$docKey, $title, $cat, $scope, $content, $isActive, $adminId, $now]);
         }
-        return ['success' => true, 'doc_key' => $docKey, 'message' => 'Knowledge document saved.'];
+        return ['success' => true, 'doc_key' => $docKey, 'role_scope' => $scope, 'message' => 'Knowledge document saved.'];
     }
 
     public function deleteKnowledgeDoc(int $id): array
@@ -496,8 +726,29 @@ class AiManager
         $apiKey = $this->resolveProviderApiKey($provider);
         $baseUrl = rtrim((string)$provider['base_url'], '/');
         $model = trim((string)($provider['model_id'] ?? ''));
-        if ($apiKey === '' || $baseUrl === '' || $model === '' || !$this->isSafeExternalUrl($baseUrl)) {
+        $resolvedTarget = $baseUrl !== '' ? $this->resolveAndValidateExternalUrl($baseUrl, $key) : null;
+        if ($apiKey === '' || $model === '' || $resolvedTarget === null) {
             return null;
+        }
+        // Enforce daily budget reservation before external provider call (fail closed if exhausted or invalid)
+        $dailyBudgetUsd = (float)($provider['daily_budget_usd'] ?? 0);
+        if ($dailyBudgetUsd <= 0.0) {
+            return null;
+        }
+        if ($this->tableExists('ai_action_logs')) {
+            try {
+                $today = date('Y-m-d') . '%';
+                $tokStmt = $this->pdo->prepare('SELECT COALESCE(SUM(tokens_used), 0) FROM ai_action_logs WHERE provider_key = ? AND created_at LIKE ?');
+                $tokStmt->execute([$key, $today]);
+                $usedTokens = (int)$tokStmt->fetchColumn();
+                // Conservative $0.005 per 1k tokens ceiling so quota never silently overflows
+                $estSpendUsd = ($usedTokens / 1000.0) * 0.005;
+                if ($estSpendUsd >= $dailyBudgetUsd) {
+                    return null;
+                }
+            } catch (\Throwable $e) {
+                return null;
+            }
         }
 
         $maxTokens = max(128, min(2048, (int)($provider['max_tokens_per_call'] ?? 700)));
@@ -539,8 +790,9 @@ class AiManager
 
         $t0 = microtime(true);
         $ch = curl_init($url);
-        curl_setopt_array($ch, [
+        $curlOpts = [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             CURLOPT_HTTPHEADER => $headers,
@@ -548,7 +800,15 @@ class AiManager
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
+        ];
+        if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+            $curlOpts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+            $curlOpts[CURLOPT_REDIR_PROTOCOLS] = 0;
+        }
+        if ($resolvedTarget['ip'] !== '') {
+            $curlOpts[CURLOPT_RESOLVE] = ["{$resolvedTarget['host']}:443:{$resolvedTarget['ip']}"];
+        }
+        curl_setopt_array($ch, $curlOpts);
         $raw = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
@@ -937,15 +1197,34 @@ class AiManager
             $subjectName = trim(preg_replace('/^.*?(?:seo\s*for|draft\s*seo)\s*/i', '', $clean)) ?: 'Store Catalogue';
             $draft = $this->generateCopy('seo', $subjectName, '/shop');
             $token = 'apr_' . bin2hex(random_bytes(12));
-            $data = ['draft' => $draft, 'page_route' => '/shop'];
+            $expiresAt = gmdate('Y-m-d H:i:s', time() + 900);
+            $sealedSnapshot = [
+                'tool_called' => $toolCalled,
+                'action_type' => 'save_seo_meta',
+                'page_route' => '/shop',
+                'meta_title' => (string)($draft['title'] ?? ''),
+                'meta_description' => (string)($draft['description'] ?? ''),
+                'meta_keywords' => (string)($draft['keywords'] ?? ''),
+                'proposed_by' => $adminId,
+                'expires_at' => $expiresAt,
+            ];
+            $snapshotJson = (string)json_encode($sealedSnapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $snapshotHash = hash('sha256', $snapshotJson);
+            $sealedSnapshot['snapshot_hash'] = $snapshotHash;
+            $this->persistProposalSnapshot($token, $sealedSnapshot);
+
+            $data = ['draft' => $draft, 'page_route' => '/shop', 'snapshot_hash' => $snapshotHash, 'expires_at' => $expiresAt];
             $proposal = [
                 'approval_token' => $token,
                 'action_type' => 'save_seo_meta',
                 'risk' => 'low',
+                'page_route' => '/shop',
+                'snapshot_hash' => $snapshotHash,
+                'expires_at' => $expiresAt,
                 'preview' => $draft,
                 'requires_confirmation' => true,
             ];
-            $reply = 'Prepared SEO meta draft preview (Approval required before saving to `cms_seo`).';
+            $reply = 'Prepared sealed SEO meta draft preview (expires ' . $expiresAt . ' UTC; approval required before saving).';
             $this->logAction([
                 'channel' => 'admin',
                 'actor_role' => 'admin',
@@ -998,6 +1277,69 @@ class AiManager
         ];
     }
 
+    private function persistProposalSnapshot(string $token, array $snapshot): void
+    {
+        if (!$this->dbReady() || !$this->tableExists('settings')) {
+            return;
+        }
+        $keyName = 'ai_proposal_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $token);
+        $val = (string)json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        try {
+            $cols = [];
+            if ($this->isSqlite()) {
+                foreach ($this->pdo->query('PRAGMA table_info(settings)')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $cols[] = (string)($r['name'] ?? '');
+                }
+            } else {
+                foreach ($this->pdo->query('SHOW COLUMNS FROM settings')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $cols[] = (string)($r['Field'] ?? '');
+                }
+            }
+            $keyCol = in_array('key_name', $cols, true) ? 'key_name' : 'setting_key';
+            $valCol = in_array('value', $cols, true) ? 'value' : 'setting_value';
+            $insCols = [$keyCol, $valCol];
+            $insVals = [$keyName, $val];
+            if (in_array('value_text', $cols, true)) {
+                $insCols[] = 'value_text';
+                $insVals[] = $val;
+            }
+            $placeholders = implode(', ', array_fill(0, count($insCols), '?'));
+            $st = $this->pdo->prepare('INSERT INTO settings (' . implode(', ', $insCols) . ") VALUES ({$placeholders})");
+            $st->execute($insVals);
+        } catch (\Throwable $e) {
+            error_log('AiManager persistProposalSnapshot failed: ' . $e->getMessage());
+        }
+    }
+
+    private function loadProposalSnapshot(string $token): ?array
+    {
+        if (!$this->dbReady() || !$this->tableExists('settings')) {
+            return null;
+        }
+        $keyName = 'ai_proposal_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $token);
+        try {
+            $cols = [];
+            if ($this->isSqlite()) {
+                foreach ($this->pdo->query('PRAGMA table_info(settings)')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $cols[] = (string)($r['name'] ?? '');
+                }
+            } else {
+                foreach ($this->pdo->query('SHOW COLUMNS FROM settings')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $cols[] = (string)($r['Field'] ?? '');
+                }
+            }
+            $keyCol = in_array('key_name', $cols, true) ? 'key_name' : 'setting_key';
+            $valCol = in_array('value', $cols, true) ? 'value' : 'setting_value';
+            $st = $this->pdo->prepare("SELECT {$valCol} FROM settings WHERE {$keyCol} = ? LIMIT 1");
+            $st->execute([$keyName]);
+            $raw = $st->fetchColumn();
+            $dec = is_string($raw) ? json_decode($raw, true) : null;
+            return is_array($dec) ? $dec : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     public function confirmProposal(string $token, int $adminId, array $payload = []): array
     {
         if (!$this->dbReady() || !$this->tableExists('ai_action_logs')) {
@@ -1007,37 +1349,132 @@ class AiManager
         if ($cleanTok === '') {
             return ['success' => false, 'status_code' => 400, 'message' => 'approval_token is required.'];
         }
-        $st = $this->pdo->prepare("SELECT * FROM ai_action_logs WHERE approval_token = ? AND status = 'pending_approval' LIMIT 1");
-        $st->execute([$cleanTok]);
-        $row = $st->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            return ['success' => false, 'status_code' => 404, 'message' => 'No pending proposal found for token.'];
-        }
 
-        // Only allowlisted low-risk write tools may confirm
-        $tool = (string)$row['tool_called'];
-        if ($tool !== 'propose_seo_draft') {
-            return ['success' => false, 'status_code' => 403, 'message' => 'Action is not allowlisted for automated confirmation.'];
-        }
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+            }
 
-        $seoTable = $this->tableExists('seo_metadata') ? 'seo_metadata' : ($this->tableExists('cms_seo') ? 'cms_seo' : null);
-        if ($seoTable !== null && !empty($payload['meta_title'])) {
-            $route = trim((string)($payload['page_route'] ?? '/shop')) ?: '/shop';
+            $st = $this->pdo->prepare("SELECT * FROM ai_action_logs WHERE approval_token = ? AND status = 'pending_approval' LIMIT 1");
+            $st->execute([$cleanTok]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 404, 'message' => 'No pending proposal found for token.'];
+            }
+
+            // Only allowlisted low-risk write tools may confirm
+            $tool = (string)$row['tool_called'];
+            if ($tool !== 'propose_seo_draft') {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 403, 'message' => 'Action is not allowlisted for automated confirmation.'];
+            }
+
+            // Atomic conditional claim so concurrent double-confirms cannot succeed twice
+            $claim = $this->pdo->prepare("UPDATE ai_action_logs SET status = 'executing', approved_by = ? WHERE id = ? AND status = 'pending_approval'");
+            $claim->execute([$adminId, (int)$row['id']]);
+            if ($claim->rowCount() !== 1) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 409, 'message' => 'Proposal was already claimed or is no longer pending.'];
+            }
+
+            // Bind confirmation to immutable sealed snapshot created during proposal phase
+            $snapshot = $this->loadProposalSnapshot($cleanTok);
+            if ($snapshot === null) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 409, 'message' => 'Sealed proposal snapshot is missing or invalid; confirmation aborted.'];
+            }
+            $expiresAt = (string)($snapshot['expires_at'] ?? '');
+            if ($expiresAt === '' || strtotime($expiresAt . ' UTC') < time()) {
+                $this->pdo->prepare("UPDATE ai_action_logs SET status = 'expired' WHERE id = ?")->execute([(int)$row['id']]);
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->commit();
+                }
+                return ['success' => false, 'status_code' => 410, 'message' => 'Proposal approval token has expired.'];
+            }
+
+            // Verify caller did not attempt to swap route, title, description, or snapshot_hash
+            if (!empty($payload['snapshot_hash']) && !hash_equals((string)($snapshot['snapshot_hash'] ?? ''), (string)$payload['snapshot_hash'])) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 409, 'message' => 'Proposal snapshot_hash mismatch; refusing altered payload.'];
+            }
+            if (isset($payload['page_route']) && trim((string)$payload['page_route']) !== '' && trim((string)$payload['page_route']) !== (string)($snapshot['page_route'] ?? '')) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 409, 'message' => 'Proposal page_route mismatch against sealed draft.'];
+            }
+            if (isset($payload['meta_title']) && trim((string)$payload['meta_title']) !== '' && trim((string)$payload['meta_title']) !== (string)($snapshot['meta_title'] ?? '')) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 409, 'message' => 'Proposal meta_title mismatch against sealed draft.'];
+            }
+
+            $route = trim((string)($snapshot['page_route'] ?? ''));
+            $metaTitle = trim((string)($snapshot['meta_title'] ?? ''));
+            $metaDesc = trim((string)($snapshot['meta_description'] ?? ''));
+            $metaKw = trim((string)($snapshot['meta_keywords'] ?? ''));
+            if ($route === '' || $metaTitle === '') {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 422, 'message' => 'Sealed SEO proposal lacks required route or meta_title.'];
+            }
+
+            $seoTable = $this->tableExists('seo_metadata') ? 'seo_metadata' : ($this->tableExists('cms_seo') ? 'cms_seo' : null);
+            if ($seoTable === null) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 503, 'message' => 'SEO metadata table is unavailable; proposal not marked executed.'];
+            }
+
             $chk = $this->pdo->prepare("SELECT id FROM {$seoTable} WHERE page_route = ? LIMIT 1");
             $chk->execute([$route]);
             $exId = $chk->fetchColumn();
             if ($exId) {
                 $this->pdo->prepare("UPDATE {$seoTable} SET meta_title = ?, meta_description = ?, meta_keywords = ? WHERE id = ?")
-                    ->execute([(string)$payload['meta_title'], (string)($payload['meta_description'] ?? ''), (string)($payload['meta_keywords'] ?? ''), (int)$exId]);
+                    ->execute([$metaTitle, $metaDesc, $metaKw, (int)$exId]);
             } else {
                 $this->pdo->prepare("INSERT INTO {$seoTable} (page_route, meta_title, meta_description, meta_keywords) VALUES (?, ?, ?, ?)")
-                    ->execute([$route, (string)$payload['meta_title'], (string)($payload['meta_description'] ?? ''), (string)($payload['meta_keywords'] ?? '')]);
+                    ->execute([$route, $metaTitle, $metaDesc, $metaKw]);
             }
-        }
 
-        $this->pdo->prepare("UPDATE ai_action_logs SET status = 'executed', approved_by = ? WHERE id = ?")
-            ->execute([$adminId, (int)$row['id']]);
-        return ['success' => true, 'message' => 'Proposed action verified and executed cleanly.'];
+            $this->pdo->prepare("UPDATE ai_action_logs SET status = 'executed', approved_by = ? WHERE id = ?")
+                ->execute([$adminId, (int)$row['id']]);
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+            try {
+                AuditManager::getInstance()->log([
+                    'category' => 'ai',
+                    'action' => 'confirm_ai_proposal',
+                    'entity_type' => $seoTable,
+                    'entity_id' => $route,
+                    'new_value' => $metaTitle,
+                    'admin_id' => $adminId,
+                    'status' => 'success',
+                ]);
+            } catch (\Throwable $e) {
+            }
+            return ['success' => true, 'page_route' => $route, 'table' => $seoTable, 'message' => 'Proposed action verified and executed cleanly.'];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            return ['success' => false, 'status_code' => 500, 'message' => 'Failed to verify and execute AI proposal: ' . $e->getMessage()];
+        }
     }
 
     /**

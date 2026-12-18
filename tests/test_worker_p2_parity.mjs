@@ -10,7 +10,14 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { routeApiRequest } from '../cloudflare/lib/api-handlers.js';
-import { ensureRuntimeSchema, getSigningSecret, signToken } from '../cloudflare/lib/utils.js';
+import {
+    ADMIN_COOKIE,
+    ensureRuntimeSchema,
+    getSessionContext,
+    getSigningSecret,
+    signToken,
+} from '../cloudflare/lib/utils.js';
+import { runScheduledAudit } from '../cloudflare/lib/phase2-handlers.js';
 import { renderThemeHeadInjection } from '../cloudflare/lib/phase2-handlers.js';
 
 let passed = 0;
@@ -60,6 +67,24 @@ function createD1Adapter(sqliteDb) {
                 },
             };
             return api;
+        },
+        async batch(statements) {
+            sqliteDb.exec('BEGIN IMMEDIATE');
+            try {
+                const out = [];
+                for (const st of statements) {
+                    out.push(await st.run());
+                }
+                sqliteDb.exec('COMMIT');
+                return out;
+            } catch (err) {
+                try {
+                    sqliteDb.exec('ROLLBACK');
+                } catch {
+                    // ignore
+                }
+                throw err;
+            }
         },
     };
 }
@@ -122,7 +147,7 @@ const adminSession = {
 
 async function callWorkerApi(
     route,
-    { method = 'GET', body = null, session = guestSession, csrf = '', headers = {} } = {}
+    { method = 'GET', body = null, session = guestSession, csrf = '', headers = {}, customEnv = env } = {}
 ) {
     const fullUrl = new URL(`https://dt.gkv906128.workers.dev${route}`);
     const hdrs = new Headers({ origin: fullUrl.origin, ...headers });
@@ -133,7 +158,7 @@ async function callWorkerApi(
         if (!hdrs.has('content-type')) hdrs.set('content-type', 'application/json');
     }
     const req = new Request(fullUrl.toString(), { method, headers: hdrs, body: rawBody });
-    const res = await routeApiRequest(req, fullUrl, env, session);
+    const res = await routeApiRequest(req, fullUrl, customEnv, session);
     const text = await res.text();
     let json = null;
     try {
@@ -656,6 +681,710 @@ assert(
         wsRfqList.status === 200 &&
         JSON.stringify(wsRfqList.json?.quotations || []).includes(String(wsRfq.json?.quotation?.quote_number || '')),
     'Worker wholesale submit_rfq & get_rfqs parity with server-side quotations persistence passes'
+);
+
+// 7. V7 Wave 1 Security, RBAC, Session Revocation, SSRF, Proposal & Cron Lease Parity
+console.log('\n7. Verifying V7 Wave 1 Security, RBAC, Session, SSRF, Proposal & Cron Lease Parity...');
+sqlite.exec(`
+    INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'Worker Super Admin', 'super@dtbrand.in', '9999999901', 'h', 'super_admin', 'active'),
+        (2, 'Worker Limited Admin', 'limited@dtbrand.in', '9999999902', 'h', 'admin', 'active'),
+        (3, 'Worker Inactive Admin', 'inactive@dtbrand.in', '9999999903', 'h', 'super_admin', 'inactive');
+    INSERT OR IGNORE INTO admin_sessions (session_id, user_id, user_name, role, ip_address, status) VALUES
+        ('w1_sess_super', 1, 'Worker Super Admin', 'super_admin', '127.0.0.1', 'active'),
+        ('w1_sess_lim', 2, 'Worker Limited Admin', 'admin', '127.0.0.1', 'active'),
+        ('w1_sess_revoked', 1, 'Worker Super Admin', 'super_admin', '127.0.0.1', 'revoked');
+`);
+sqlite
+    .prepare("UPDATE integrations SET config_json = ? WHERE integration_key = 'razorpay'")
+    .run(JSON.stringify({ api_key: 'rzp_live_worker_1234', api_secret: 'sec_worker_9876', mode: 'sandbox' }));
+
+const tokInactive = await signToken({ aid: 3, sid: 'w1_sess_inact', exp: Date.now() + 3600000 }, signingSecret);
+const tokRevoked = await signToken({ aid: 1, sid: 'w1_sess_revoked', exp: Date.now() + 3600000 }, signingSecret);
+const tokDeleted = await signToken({ aid: 99999, sid: 'w1_sess_del', exp: Date.now() + 3600000 }, signingSecret);
+const ctxInactive = await getSessionContext(
+    new Request('https://dt.gkv906128.workers.dev/api/ai.php', {
+        headers: { cookie: `${ADMIN_COOKIE}=${tokInactive}` },
+    }),
+    env
+);
+const ctxRevoked = await getSessionContext(
+    new Request('https://dt.gkv906128.workers.dev/api/ai.php', {
+        headers: { cookie: `${ADMIN_COOKIE}=${tokRevoked}` },
+    }),
+    env
+);
+const ctxDeleted = await getSessionContext(
+    new Request('https://dt.gkv906128.workers.dev/api/ai.php', {
+        headers: { cookie: `${ADMIN_COOKIE}=${tokDeleted}` },
+    }),
+    env
+);
+assert(
+    !ctxInactive.isAdmin && !ctxRevoked.isAdmin && !ctxDeleted.isAdmin,
+    'Worker getSessionContext rejects inactive users, revoked admin_sessions rows & deleted user IDs'
+);
+
+const limitedAdminSession = {
+    isAdmin: true,
+    user: null,
+    sid: 'lim-sid',
+    userRole: 'admin',
+    admin: { id: 2, name: 'Worker Limited Admin', email: 'limited@dtbrand.in', role: 'admin', sid: 'w1_sess_lim' },
+};
+const limCsrf = await signToken({ sid: 'lim-sid', aid: 2, exp: Date.now() + 3600000 }, signingSecret);
+
+const w1LimSaveProv = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'save_provider', provider_key: 'openai', model_id: 'gpt-4o-mini' },
+});
+const w1LimPublish = await callWorkerApi('/api/customizer.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'publish', version_id: 1 },
+});
+const w1LimRepair = await callWorkerApi('/api/auto_audit.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'apply_safe_repair', action_key: 'sync_product_stock_status' },
+});
+const w1LimCreateUsr = await callWorkerApi('/api/admin_security.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: {
+        action: 'create_user',
+        name: 'Escalate',
+        email: 'esc@dt.in',
+        password: 'Passw0rd123!',
+        role: 'super_admin',
+    },
+});
+const w1LimRevokeOther = await callWorkerApi('/api/admin_security.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'revoke_session', session_id: 'w1_sess_super' },
+});
+const w1LimIntSave = await callWorkerApi('/api/integrations.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'save_config', slug: 'razorpay', mode: 'live' },
+});
+assert(
+    w1LimSaveProv.status === 403 &&
+        w1LimPublish.status === 403 &&
+        w1LimRepair.status === 403 &&
+        w1LimCreateUsr.status === 403 &&
+        w1LimRevokeOther.status === 403 &&
+        w1LimIntSave.status === 403,
+    'Worker enforces fine-grained RBAC 403 denials for limited admin across AI, customizer, auto_audit, users & integrations'
+);
+
+const w1BadProv = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_provider', provider_key: 'custom_evil', base_url: 'https://api.openai.com/v1' },
+});
+const w1SsrfProv = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_provider', provider_key: 'openai', base_url: 'https://169.254.169.254/latest' },
+});
+const w1BadEnv = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_provider', provider_key: 'openai', api_key_env_var: 'SESSION_SECRET' },
+});
+const w1NegBudget = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_provider', provider_key: 'openai', daily_budget_usd: -5 },
+});
+assert(
+    w1BadProv.status === 400 && w1SsrfProv.status === 400 && w1BadEnv.status === 400 && w1NegBudget.status === 400,
+    'Worker save_provider rejects unallowlisted providers, SSRF hosts, disallowed env vars & negative budgets (400)'
+);
+
+const w1Prop = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'admin_chat', message: 'draft seo for Banarasi Zari Silk' },
+});
+const w1Tok = String(w1Prop.json?.proposal?.approval_token || '');
+const w1Tamper = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'confirm_action', approval_token: w1Tok, meta_title: 'Hijacked Title' },
+});
+const w1LimConfirm = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: limitedAdminSession,
+    csrf: limCsrf,
+    body: { action: 'confirm_action', approval_token: w1Tok },
+});
+const w1ConfirmOk = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'confirm_action',
+        approval_token: w1Tok,
+        snapshot_hash: w1Prop.json?.proposal?.snapshot_hash,
+    },
+});
+const w1Replay = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'confirm_action', approval_token: w1Tok },
+});
+assert(
+    Boolean(w1Tok) &&
+        Boolean(w1Prop.json?.proposal?.snapshot_hash) &&
+        w1Tamper.status === 409 &&
+        w1LimConfirm.status === 403 &&
+        w1ConfirmOk.status === 200 &&
+        (w1Replay.status === 404 || w1Replay.status === 409),
+    'Worker SEO proposal confirmation enforces RBAC (403), sealed snapshot tamper rejection (409) & single-use replay protection'
+);
+
+const w1BadIntKey = await callWorkerApi('/api/integrations.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_config', slug: 'razorpay', evil_param: 'http://evil' },
+});
+const w1GetDiagMut = await callWorkerApi('/api/integrations.php?action=run_diagnostics&slug=razorpay', {
+    method: 'GET',
+    session: adminSession,
+});
+const w1IntMaskSave = await callWorkerApi('/api/integrations.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_config', slug: 'razorpay', api_key: 'rzp_••••1234', mode: 'live' },
+});
+const w1IntRow = sqlite.prepare("SELECT config_json FROM integrations WHERE integration_key = 'razorpay'").get();
+const w1DbSync = await callWorkerApi('/api/db_sync.php', { method: 'POST', session: adminSession, csrf: adminCsrf });
+const w1BadPing = await callWorkerApi('/api/developer.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'api_ping', endpoint: 'https://169.254.169.254/latest' },
+});
+const w1GoodPing = await callWorkerApi('/api/developer.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'api_ping', endpoint: '/api/health.php' },
+});
+assert(
+    w1BadIntKey.status === 400 &&
+        w1GetDiagMut.status === 405 &&
+        w1IntMaskSave.status === 200 &&
+        JSON.parse(w1IntRow.config_json).api_key === 'rzp_live_worker_1234' &&
+        JSON.parse(w1IntRow.config_json).mode === 'live' &&
+        w1DbSync.status === 403 &&
+        w1BadPing.status === 400 &&
+        w1GoodPing.status === 200 &&
+        Number.isFinite(w1GoodPing.json?.ping?.latency_ms),
+    'Worker integrations allowlists/masking (DT-109/110), GET 405, db_sync 403 & developer ping allowlist pass'
+);
+
+const leaseFuture = JSON.stringify({
+    owner_token: 'other_worker_holder',
+    source: 'cron',
+    expires_ts: Math.floor(Date.now() / 1000) + 300,
+});
+sqlite
+    .prepare(
+        "INSERT INTO settings (key_name, value, value_text, category) VALUES ('dt_cron_audit_lease', ?, ?, 'cron') ON CONFLICT(key_name) DO UPDATE SET value=excluded.value, value_text=excluded.value_text"
+    )
+    .run(leaseFuture, leaseFuture);
+const cronSkipped = await runScheduledAudit(env, 'cron');
+sqlite.prepare("DELETE FROM settings WHERE key_name = 'dt_cron_audit_lease'").run();
+const cronExecuted = await runScheduledAudit(env, 'cron');
+assert(
+    cronSkipped?.skipped === true &&
+        cronSkipped?.reason === 'lease_active' &&
+        cronExecuted?.success === true &&
+        Array.isArray(cronExecuted?.repairs_executed) &&
+        cronExecuted.repairs_executed.length === 0,
+    'Worker scheduled audit respects D1 lease lock (skips overlapping run) and defaults to read-only (DT-096)'
+);
+
+// 8. V7 Wave 2 Commerce, Stock Atomicity, Pricing Authority, Archive Lifecycle & Route Guards
+console.log('\n8. Verifying V7 Wave 2 Stock, Pricing, Duplicate, Archive & Dispatch Parity...');
+sqlite.exec(`
+    INSERT OR IGNORE INTO products (id, sku, title, slug, category_id, category_name, mrp, retail_price, wholesale_price, reseller_price, primary_image, stock_qty, selling_type, status, version) VALUES
+        (971, 'W2-D1-971', 'Worker Deletable SKU', 'w2-d1-971', 1, 'Silk Sarees', 2500, 1800, 1100, 1400, '/uploads/w2-d1-971.webp', 5, 'single_piece', 'in_stock', 1);
+`);
+
+const w2BadZero = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: 0 },
+});
+const w2BadFloat = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: 1.5 },
+});
+const w2BadMove = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: 2, movement_type: 'bad_move' },
+});
+const w2OverDec = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: -500 },
+});
+const w2SpoofOp = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'adjust_stock', id: 901, delta: -2, operator: 'EvilSpoofer', reason: 'Cycle count' },
+});
+const w2LedOp = sqlite
+    .prepare('SELECT operator, new_qty FROM inventory_ledger WHERE product_id = 901 ORDER BY id DESC LIMIT 1')
+    .get();
+assert(
+    w2BadZero.status === 400 &&
+        w2BadFloat.status === 400 &&
+        w2BadMove.status === 400 &&
+        w2OverDec.status === 409 &&
+        w2SpoofOp.status === 200 &&
+        Number(w2SpoofOp.json?.new_stock) === 10 &&
+        w2LedOp?.operator === 'DT Admin' &&
+        Number(w2LedOp?.new_qty) === 10,
+    'Worker adjust_stock rejects invalid delta/type (400), prevents clamping negative stock (409) & binds verified operator (DT-099/112)'
+);
+
+const w2PriceBad = await callWorkerApi('/api/pricing.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'record', product_id: 901, field_name: 'cost_price', new_price: 100 },
+});
+const w2PriceNeg = await callWorkerApi('/api/pricing.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'record', product_id: 901, field_name: 'wholesale_price', new_price: -5 },
+});
+const w2PriceOk = await callWorkerApi('/api/pricing.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'record',
+        product_id: 901,
+        field_name: 'wholesale_price',
+        old_price: 1,
+        new_price: 2550,
+        reason: 'B2B rate revision',
+    },
+});
+const w2Matrix = await callWorkerApi('/api/pricing.php?action=matrix', { session: adminSession });
+const w2Band0 = w2Matrix.json?.bands?.[0] || {};
+assert(
+    w2PriceBad.status === 400 &&
+        w2PriceNeg.status === 400 &&
+        w2PriceOk.status === 200 &&
+        Number(w2PriceOk.json?.old_price) === 2400 &&
+        Number(w2PriceOk.json?.new_price) === 2550 &&
+        w2Matrix.status === 200 &&
+        w2Band0.avg_full_set === null &&
+        w2Band0.bulk_bale_price === null,
+    'Worker /api/pricing.php validates fields/prices, persists authoritative old/new price history & removes 0.9x fallback (DT-100/102)'
+);
+
+const w2Dup = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'duplicate', id: 951 },
+});
+const w2ArchRef = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'archive', id: 951 },
+});
+const w2DelRef = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'delete', id: 951, permanent: true },
+});
+const w2DelMiss = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'delete', id: 999999 },
+});
+const w2Bulk = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'bulk_delete', ids: [951, 971, 999999] },
+});
+const w2UnkMut = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'unknown_mutation_xyz', id: 901 },
+});
+const w2GetMut = await callWorkerApi('/api/products.php?action=delete&id=901', {
+    method: 'GET',
+    session: adminSession,
+});
+assert(
+    w2Dup.status === 201 &&
+        Number(w2Dup.json?.stock_qty) === 0 &&
+        w2ArchRef.status === 200 &&
+        w2DelRef.status === 409 &&
+        w2DelMiss.status === 404 &&
+        Number(w2Bulk.json?.deleted_count) === 1 &&
+        w2UnkMut.status === 400 &&
+        w2UnkMut.json?.error === 'unknown_action' &&
+        w2GetMut.status === 405,
+    'Worker atomic duplicate (stock=0 draft), archive/409/404 delete guard & unknown action 400/405 parity pass (DT-103/104/115)'
+);
+
+// 9. V7 Wave 3 Notifications, DB Optimize & Stock Inward Idempotency Parity
+console.log('\n9. Verifying V7 Wave 3 Notifications, DB Optimize & Inventory Idempotency Parity...');
+sqlite.exec(`
+    INSERT OR IGNORE INTO notifications_log (id, channel, recipient, template_key, subject, content, provider, status, retry_count) VALUES
+        (951, 'whatsapp', '+919900001111', 'dt_ord', 'Active Buyer', 'Failed msg', 'whatsapp_cloud', 'failed', 0),
+        (952, 'whatsapp', '+919900001111', 'dt_ord', 'Active Buyer', 'Delivered msg', 'whatsapp_cloud', 'delivered', 0),
+        (953, 'whatsapp', '+919900001111', 'dt_ord', 'Active Buyer', 'Max retries', 'whatsapp_cloud', 'failed', 5);
+    INSERT OR IGNORE INTO notifications (id, user_id, customer_id, type, title, message, is_read) VALUES
+        (961, 1, NULL, 'info', 'Admin 1 Alert', 'Owned alert', 0),
+        (962, 2, NULL, 'info', 'Other Admin Alert', 'Cross-admin alert', 0),
+        (963, NULL, 99, 'order', 'Cust Alert', 'Customer alert', 0);
+`);
+
+const w3NotifUnconf = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'send_test', channel: 'whatsapp', recipient: '+919900001111', content: 'Test hello' },
+});
+const w3PingUnconf = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'test_provider', provider_key: 'whatsapp_cloud' },
+});
+const w3RetryDeliv = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'retry', log_id: 952 },
+});
+const w3RetryCap = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'retry', log_id: 953 },
+});
+const w3EnvConf = {
+    ...env,
+    WA_ACCESS_TOKEN: 'w3_worker_test_wa_token',
+    WA_PHONE_NUMBER_ID: '100988',
+};
+const w3NotifOk = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    customEnv: w3EnvConf,
+    body: {
+        action: 'send_test',
+        channel: 'whatsapp',
+        recipient: '+919900001111',
+        content: 'Configured test',
+        csrf_token: adminCsrf,
+    },
+});
+const w3BatchConf = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    customEnv: w3EnvConf,
+    body: {
+        action: 'batch_retry',
+        log_ids: [951, 951, 952, 953, 99999],
+        csrf_token: adminCsrf,
+    },
+});
+const w3MarkCross = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'mark_read', id: 962 },
+});
+const w3MarkOwn = await callWorkerApi('/api/notifications.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'mark_read', mode: 'all_own' },
+});
+const n962Left = sqlite.prepare('SELECT is_read FROM notifications WHERE id = 962').get();
+const w3Opt = await callWorkerApi('/api/db_optimize.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+});
+const w3Inw1 = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'adjust_stock',
+        id: 901,
+        adjustment: 4,
+        movement_type: 'inward',
+        depot: 'SURAT-RING-ROAD',
+        reason: 'Worker challan 77',
+        idempotency_key: 'W3-WKR-77',
+    },
+});
+const w3Inw2 = await callWorkerApi('/api/products.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'adjust_stock',
+        id: 901,
+        adjustment: 4,
+        movement_type: 'inward',
+        depot: 'SURAT-RING-ROAD',
+        reason: 'Worker challan 77',
+        idempotency_key: 'W3-WKR-77',
+    },
+});
+assert(
+    w3NotifUnconf.status === 422 &&
+        w3PingUnconf.status === 422 &&
+        w3PingUnconf.json?.db_ready === true &&
+        w3RetryDeliv.status === 409 &&
+        w3RetryCap.status === 409 &&
+        w3NotifOk.status === 200 &&
+        w3NotifOk.json?.mode === 'test' &&
+        w3NotifOk.json?.status === 'queued' &&
+        w3NotifOk.json?.sent_at === null &&
+        Number(w3BatchConf.json?.recovered_count) === 1 &&
+        Number(w3BatchConf.json?.skipped_count) === 3 &&
+        w3MarkCross.status === 403 &&
+        w3MarkOwn.status === 200 &&
+        Number(n962Left?.is_read) === 0 &&
+        w3Opt.status === 200 &&
+        w3Opt.json?.operation === 'd1_pragma_optimize' &&
+        Number(w3Opt.json?.optimized_count) === 0 &&
+        w3Inw1.status === 200 &&
+        w3Inw2.status === 200 &&
+        w3Inw2.json?.idempotent_replay === true &&
+        Number(w3Inw2.json?.new_stock) === Number(w3Inw1.json?.new_stock),
+    'Worker Wave 3 notifications lifecycle/retry/scope (DT-105/106/107/113), DB optimize (DT-111) & inward idempotency (DT-083) pass'
+);
+
+// 10. V7 Wave 4 Customizer Source State, CSS Hardening & Support Append-Only Thread Parity
+console.log('\n10. Verifying V7 Wave 4 Customizer CSS/State & Support Thread Parity...');
+const w4EvilCss =
+    "body{background:url('https://evil.example/a.png')} @font-face{src:url('http://bad')} -moz-binding:url('x'); .ok{background:url('/assets/images/logo.png');color:#8A681F;}";
+const w4CleanCss = await (async () => {
+    const { sanitizeCustomCss } = await import('../cloudflare/lib/phase2-handlers.js');
+    return sanitizeCustomCss(w4EvilCss);
+})();
+const w4BrokenEnv = {
+    ...env,
+    DB: {
+        prepare: () => ({
+            bind: () => ({ all: async () => { throw new Error('no such table: theme_versions'); }, first: async () => { throw new Error('no such table'); } }),
+            all: async () => { throw new Error('no such table: theme_versions'); },
+            first: async () => { throw new Error('no such table'); },
+        }),
+    },
+};
+const w4ListErr = await callWorkerApi('/api/customizer.php?action=list', {
+    session: adminSession,
+    customEnv: w4BrokenEnv,
+});
+const w4SupCreate = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: {
+        action: 'create',
+        customer_id: 901,
+        order_number: 'ORD-9001',
+        category: 'Dispute Refund',
+        message: 'Thread root inquiry',
+    },
+});
+const w4Tid = Number(w4SupCreate.json?.db_id || 0);
+const w4SupBadSt = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'reply', id: w4Tid, admin_reply: 'Hi', status: 'NotAStatus' },
+});
+const w4SupPub = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'reply', id: w4Tid, admin_reply: 'Public reply 1', expected_version: 1 },
+});
+const w4SupStale = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'reply', id: w4Tid, admin_reply: 'Stale', expected_version: 1 },
+});
+const w4SupInt = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'reply', id: w4Tid, admin_reply: 'Internal audit note', is_internal: true, status: 'Resolved' },
+});
+const w4SupHardDel = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'delete', id: w4Tid, hard_delete: true },
+});
+const w4SupSoftDel = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'delete', id: w4Tid },
+});
+const w4SupRestore = await callWorkerApi('/api/support.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'restore', id: w4Tid },
+});
+const w4SupMsgs = sqlite.prepare('SELECT COUNT(*) AS cnt FROM support_messages WHERE ticket_id = ?').get(w4Tid);
+assert(
+    !w4CleanCss.includes('https://evil.example') &&
+        !w4CleanCss.includes('@font-face') &&
+        w4CleanCss.includes("url('/assets/images/logo.png')") &&
+        w4ListErr.status === 503 &&
+        w4ListErr.json?.source_state === 'UNAVAILABLE' &&
+        w4SupBadSt.status === 400 &&
+        w4SupPub.status === 200 &&
+        w4SupPub.json?.ticket?.status === 'Awaiting Customer' &&
+        w4SupStale.status === 409 &&
+        w4SupInt.status === 200 &&
+        w4SupInt.json?.ticket?.admin_reply === 'Public reply 1' &&
+        w4SupHardDel.status === 409 &&
+        w4SupSoftDel.status === 200 &&
+        w4SupSoftDel.json?.mode === 'soft_archive' &&
+        w4SupRestore.status === 200 &&
+        Number(w4SupMsgs?.cnt || 0) >= 3,
+    'Worker Wave 4 Customizer CSS/503 state (DT-082/086) & Support append-only thread/version/soft-delete parity (DT-079) pass'
+);
+
+// 11. V7 Wave 5 AI Knowledge Scope, Handoff Ownership & AutoAudit Integrity Parity
+console.log('\n11. Verifying V7 Wave 5 AI Knowledge/Handoff & AutoAudit Integrity Parity...');
+sqlite.exec(`
+    INSERT OR IGNORE INTO audit_findings (id, code, category, severity, title, component, details, expected_state, observed_state, remediation_type, remediation_action, status) VALUES
+        (981, 'AUD-W5-981', 'assets', 'medium', 'W5 manual proposal test', 'assets/', 'Review asset', 'clean', 'warn', 'proposal_only', 'review_broken_assets', 'proposed');
+    INSERT OR IGNORE INTO audit_repair_proposals (id, finding_id, action_key, title, risk_level, status, proposed_by) VALUES
+        (991, 981, 'review_broken_assets', 'W5 Manual Asset Proposal', 'medium', 'pending', 'auto_audit');
+    INSERT OR IGNORE INTO automation_rules (id, rule_key, name, trigger_event, condition_json, action_type, action_config_json, is_enabled) VALUES
+        (998, 'unregistered_experimental_rule', 'Experimental Rule', 'cron.daily', '{}', 'dry_run_only', '{}', 0);
+`);
+
+const w5BadScope = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_knowledge', title: 'Bad scope', role_scope: 'super_secret_role', content: 'blocked' },
+});
+const w5DefScope = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'save_knowledge', doc_key: 'w5-admin-sop', title: 'Internal Admin SOP', content: 'Only admin' },
+});
+const w5PubRetail = await callWorkerApi('/api/ai.php?action=knowledge_public', { session: retailSession });
+const w5HandoffIdor = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: retailSession,
+    csrf: custCsrf,
+    body: { action: 'handoff_ticket', order_number: 'ORD-9001', message: 'Customer 902 linking 901 order' },
+});
+const w5HandoffMiss = await callWorkerApi('/api/ai.php', {
+    method: 'POST',
+    session: retailSession,
+    csrf: custCsrf,
+    body: { action: 'handoff_ticket', order_number: 'NONEXISTENT-999', message: 'Bad order number' },
+});
+const w5PropAppr = await callWorkerApi('/api/auto_audit.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'approve_proposal', id: 991 },
+});
+const w5PropRep = await callWorkerApi('/api/auto_audit.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'approve_proposal', id: 991 },
+});
+const w5RuleBad = await callWorkerApi('/api/auto_audit.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'dry_run_rule', id: 998 },
+});
+const w5KnownRuleRow = sqlite.prepare("SELECT id FROM automation_rules WHERE rule_key = 'low_stock_alert_digest' LIMIT 1").get();
+const w5RuleOk = await callWorkerApi('/api/auto_audit.php', {
+    method: 'POST',
+    session: adminSession,
+    csrf: adminCsrf,
+    body: { action: 'dry_run_rule', id: Number(w5KnownRuleRow?.id || 1) },
+});
+const w5F981 = sqlite.prepare('SELECT status, resolved_at FROM audit_findings WHERE id = 981').get();
+const pubDocsArr = w5PubRetail.json?.docs || [];
+const adminDocLeaked = pubDocsArr.some((d) => d.doc_key === 'w5-admin-sop');
+assert(
+    w5BadScope.status === 400 &&
+        w5DefScope.json?.role_scope === 'admin' &&
+        !adminDocLeaked &&
+        w5HandoffIdor.status === 403 &&
+        w5HandoffMiss.status === 404 &&
+        w5PropAppr.status === 200 &&
+        w5PropAppr.json?.status === 'approved' &&
+        w5PropAppr.json?.executed === false &&
+        w5F981?.resolved_at === null &&
+        w5PropRep.status === 409 &&
+        w5RuleBad.status === 422 &&
+        w5RuleBad.json?.error === 'unsupported_automation_rule' &&
+        w5RuleOk.status === 200 &&
+        w5RuleOk.json?.supported === true &&
+        Number(w5RuleOk.json?.writes_performed) === 0,
+    'Worker Wave 5 AI scope/order-IDOR (DT-080/081) & AutoAudit proposal/rule registry parity (DT-077/085) pass'
 );
 
 console.log(`\nWorker P2 Parity Summary: ${passed} PASSED, ${failed} FAILED`);

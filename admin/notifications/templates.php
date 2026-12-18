@@ -364,9 +364,13 @@ function handleSaveTemplate(e) {
         variables_json: extractVariables(document.getElementById('tplContent').value)
     };
 
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || (document.querySelector('meta[name="csrf-token"]')?.content || '');
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+
     fetch('/api/notifications.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(payload)
     })
     .then(r => r.json())
@@ -392,9 +396,12 @@ function extractVariables(text) {
 }
 function deleteTemplateConfirm(id, title) {
     if (!confirm(`Are you sure you want to delete template "${title}"?`)) return;
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || (document.querySelector('meta[name="csrf-token"]')?.content || '');
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     fetch('/api/notifications.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'delete_template', id: id })
     })
     .then(r => r.json())

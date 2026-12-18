@@ -254,11 +254,13 @@ if ($method === 'POST') {
 
         // ── DB Optimize ───────────────────────────────────
         case 'db_optimize':
-            $ok = $sm->optimizeDatabase($csrfToken);
-            echo json_encode([
-                'success' => $ok,
-                'message' => $ok ? 'Database tables optimized and defragmented.' : 'Optimization failed.',
-            ]);
+            dt_api_require_permission('system', 'manage_settings', 'optimize database tables', false);
+            $tablesArg = is_array($_POST['tables'] ?? null) ? $_POST['tables'] : [];
+            $optRes = $sm->optimizeTables($tablesArg, (int)($_SESSION['admin_user']['id'] ?? 0) ?: null);
+            if (empty($optRes['success'])) {
+                http_response_code(503);
+            }
+            echo json_encode($optRes);
             break;
 
         // ── Save Cron Schedule ────────────────────────────

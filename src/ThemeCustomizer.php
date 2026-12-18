@@ -141,7 +141,7 @@ class ThemeCustomizer
     }
 
     /**
-     * Strip executable HTML/JS/CSS-expression vectors so custom CSS can never execute code or hide gates.
+     * Strip executable HTML/JS/CSS-expression vectors and arbitrary external URLs/at-rules.
      */
     public static function sanitizeCustomCss(string $css): string
     {
@@ -149,7 +149,22 @@ class ThemeCustomizer
         $s = preg_replace('/<\/?\s*style\b[^>]*>/i', '', $s) ?? '';
         $s = preg_replace('/<\/?\s*script\b[^>]*>[\s\S]*?<\/\s*script\s*>/i', '', $s) ?? '';
         $s = strip_tags($s);
-        $s = preg_replace('/(?:expression\s*\(|javascript:|vbscript:|behavior\s*:|@import|url\s*\(\s*["\']?\s*(?:javascript:|data:text\/html))/i', '/*blocked*/', $s) ?? '';
+        // Remove comments that could split dangerous keywords, then strip CSS escape obfuscations for control chars
+        $s = preg_replace('/\/\*[\s\S]*?\*\//', '', $s) ?? '';
+        $s = preg_replace('/@(?:import|font-face|charset|namespace)\b[^;]*(?:;|$)/i', '/*blocked*/', $s) ?? '';
+        $s = preg_replace('/(?:expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding\s*:)/i', '/*blocked*/', $s) ?? '';
+        // Only allow local relative /assets/... image URLs; block arbitrary external URLs & data: URIs
+        $s = preg_replace_callback(
+            '/url\s*\(\s*([^)]*)\s*\)/i',
+            static function (array $m): string {
+                $inner = trim($m[1], " \t\n\r\"'");
+                if (preg_match('/^\/assets\/[a-zA-Z0-9._\-\/]+$/', $inner) && !str_contains($inner, '..')) {
+                    return "url('{$inner}')";
+                }
+                return '/*blocked-url*/';
+            },
+            $s
+        ) ?? '';
         return mb_substr(trim($s), 0, 8000);
     }
 
@@ -173,7 +188,9 @@ class ThemeCustomizer
             'id' => 0,
             'version_code' => 'default-baseline',
             'name' => 'Heritage Gold Sovereign (Default)',
-            'status' => 'published',
+            'status' => 'static_fallback',
+            'source_state' => 'EMPTY',
+            'is_persisted' => false,
             'tokens' => self::DEFAULT_TOKENS,
             'sections' => self::DEFAULT_SECTIONS,
             'shell_config' => self::DEFAULT_SHELL,
@@ -182,6 +199,7 @@ class ThemeCustomizer
         ];
 
         if (!$this->dbReady() || !$this->tableExists('theme_versions')) {
+            $fallback['source_state'] = 'UNAVAILABLE';
             return $fallback;
         }
 
@@ -193,6 +211,8 @@ class ThemeCustomizer
             if ($prow) {
                 $res = $this->hydrateVersionRow($prow);
                 $res['is_preview'] = true;
+                $res['source_state'] = 'REAL_DATA';
+                $res['is_persisted'] = true;
                 return $res;
             }
         }
@@ -204,6 +224,8 @@ class ThemeCustomizer
         }
         $res = $this->hydrateVersionRow($row);
         $res['is_preview'] = false;
+        $res['source_state'] = 'REAL_DATA';
+        $res['is_persisted'] = true;
         return $res;
     }
 
@@ -214,6 +236,11 @@ class ThemeCustomizer
         }
         $rows = $this->pdo->query('SELECT * FROM theme_versions ORDER BY id DESC LIMIT 30')->fetchAll(PDO::FETCH_ASSOC) ?: [];
         return array_map(fn ($r) => $this->hydrateVersionRow($r), $rows);
+    }
+
+    public function hasThemeStorage(): bool
+    {
+        return $this->dbReady() && $this->tableExists('theme_versions');
     }
 
     public function saveDraft(array $input, int $adminId, ?string $expectedUpdatedAt = null): array

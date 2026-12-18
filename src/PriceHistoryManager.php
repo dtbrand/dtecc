@@ -29,9 +29,9 @@ class PriceHistoryManager
     public function __construct(?\PDO $pdo = null)
     {
         $this->pdo = $pdo ?? Database::getConnection();
-        $this->isMockMode = ($this->pdo === null || Database::isMockMode());
+        $this->isMockMode = ($pdo === null && Database::isMockMode());
 
-        if (empty(self::$mockLedger)) {
+        if ($this->isMockMode && empty(self::$mockLedger)) {
             $this->seedInitialMockHistory();
         }
     }
@@ -42,6 +42,61 @@ class PriceHistoryManager
             self::$instance = new self();
         }
         return self::$instance;
+    }
+
+    public function isAvailable(): bool
+    {
+        return $this->pdo !== null && !Database::isMockMode();
+    }
+
+    private function isSqlite(): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+        return strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME)) === 'sqlite';
+    }
+
+    private function tableExists(string $table): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+        try {
+            if ($this->isSqlite()) {
+                $st = $this->pdo->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1");
+                $st->execute([$table]);
+                return (bool)$st->fetchColumn();
+            }
+            $st = $this->pdo->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1');
+            $st->execute([$table]);
+            return (bool)$st->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function tableHasColumn(string $table, string $column): bool
+    {
+        if ($this->pdo === null) {
+            return false;
+        }
+        try {
+            if ($this->isSqlite()) {
+                $rows = $this->pdo->query("PRAGMA table_info({$table})")->fetchAll(\PDO::FETCH_ASSOC);
+                foreach ($rows as $r) {
+                    if (($r['name'] ?? '') === $column) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            $st = $this->pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1');
+            $st->execute([$table, $column]);
+            return (bool)$st->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -88,7 +143,28 @@ class PriceHistoryManager
         $oldMoney = $oldPrice !== null ? Money::fromDecimal($oldPrice)->toDecimal() : null;
         $newMoney = Money::fromDecimal($newPrice)->toDecimal();
 
-        if ($this->isMockMode || $this->pdo === null) {
+        if ($this->pdo === null) {
+            if ($this->isMockMode) {
+                self::$mockLedger[] = [
+                    'id' => count(self::$mockLedger) + 1,
+                    'product_id' => $productId,
+                    'product_type' => $cleanProductType,
+                    'role_tier' => $cleanRoleTier,
+                    'field_name' => $fieldName,
+                    'old_price' => $oldMoney,
+                    'new_price' => $newMoney,
+                    'currency' => 'INR',
+                    'changed_by' => $changedBy,
+                    'changed_by_id' => $changedById,
+                    'change_reason' => $reason,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+                return true;
+            }
+            return false;
+        }
+
+        if ($this->isMockMode) {
             self::$mockLedger[] = [
                 'id' => count(self::$mockLedger) + 1,
                 'product_id' => $productId,
@@ -107,9 +183,10 @@ class PriceHistoryManager
         }
 
         try {
+            $nowExpr = $this->isSqlite() ? "datetime('now')" : 'NOW()';
             $sql = "INSERT INTO `product_price_history`
                 (`product_id`, `product_type`, `role_tier`, `field_name`, `old_price`, `new_price`, `currency`, `changed_by`, `changed_by_id`, `change_reason`, `created_at`)
-                VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, NOW())";
+                VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, {$nowExpr})";
             $stmt = $this->pdo->prepare($sql);
             return $stmt->execute([
                 $productId,
@@ -125,6 +202,146 @@ class PriceHistoryManager
         } catch (\PDOException $e) {
             error_log("[PRICE HISTORY ERROR] Failed to record price change: " . $e->getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Authoritatively update a product tier/price field and record price history in one transaction (DT-100 / DT-101).
+     */
+    public function recordAuthoritativePriceUpdate(
+        int $productId,
+        string $fieldName,
+        float $newPrice,
+        string $changedBy,
+        ?int $changedById,
+        string $reason = '',
+        ?string $productType = null,
+        ?string $roleTier = null
+    ): array {
+        $fieldMap = [
+            'mrp' => ['role' => 'all', 'type' => 'single_piece'],
+            'price' => ['role' => 'customer', 'type' => 'single_piece'],
+            'sale_price' => ['role' => 'customer', 'type' => 'single_piece'],
+            'customer_price' => ['role' => 'customer', 'type' => 'single_piece'],
+            'customer_sale_price' => ['role' => 'customer', 'type' => 'single_piece'],
+            'retail_price' => ['role' => 'retailer', 'type' => 'single_piece'],
+            'retailer_price' => ['role' => 'retailer', 'type' => 'single_piece'],
+            'retailer_sale_price' => ['role' => 'retailer', 'type' => 'single_piece'],
+            'reseller_price' => ['role' => 'reseller', 'type' => 'single_piece'],
+            'reseller_sale_price' => ['role' => 'reseller', 'type' => 'single_piece'],
+            'wholesale_price' => ['role' => 'wholesale', 'type' => 'single_piece'],
+            'wholesale_sale_price' => ['role' => 'wholesale', 'type' => 'single_piece'],
+            'full_set_retailer_price' => ['role' => 'retailer', 'type' => 'full_set'],
+            'full_set_retailer_sale_price' => ['role' => 'retailer', 'type' => 'full_set'],
+            'full_set_wholesale_price' => ['role' => 'wholesale', 'type' => 'full_set'],
+            'full_set_wholesale_sale_price' => ['role' => 'wholesale', 'type' => 'full_set'],
+        ];
+        $field = trim($fieldName);
+        if ($productId <= 0 || !isset($fieldMap[$field])) {
+            return ['success' => false, 'status_code' => 400, 'error' => 'Invalid product_id or unallowlisted price field_name.'];
+        }
+        if (!is_finite($newPrice) || $newPrice < 0.0) {
+            return ['success' => false, 'status_code' => 400, 'error' => 'new_price must be a non-negative finite monetary value.'];
+        }
+        if ($this->isMockMode || $this->pdo === null || !$this->tableExists('products') || !$this->tableExists('product_price_history')) {
+            return ['success' => false, 'status_code' => 503, 'error' => 'Pricing database or history ledger is unavailable.'];
+        }
+
+        $cleanType = $productType !== null && in_array(strtolower($productType), ['full_set', 'fullset', 'set'], true)
+            ? 'full_set'
+            : $fieldMap[$field]['type'];
+        $cleanRole = ($roleTier !== null && trim($roleTier) !== '') ? strtolower(trim($roleTier)) : $fieldMap[$field]['role'];
+        $newMoney = Money::fromDecimal($newPrice)->toDecimal();
+        $newFloat = (float)$newMoney;
+        $startedTx = false;
+
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+                $startedTx = true;
+            }
+            $st = $this->pdo->prepare('SELECT * FROM products WHERE id = ? LIMIT 1');
+            $st->execute([$productId]);
+            $prod = $st->fetch(\PDO::FETCH_ASSOC);
+            if (!$prod) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 404, 'error' => 'Product not found.'];
+            }
+            if (!array_key_exists($field, $prod) && !$this->tableHasColumn('products', $field)) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'status_code' => 400, 'error' => "Field '{$field}' is not present on products table."];
+            }
+
+            $oldRaw = $prod[$field] ?? null;
+            $oldVal = ($oldRaw !== null && $oldRaw !== '') ? (float)$oldRaw : null;
+            if ($oldVal !== null && abs($oldVal - $newFloat) < 0.001) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->commit();
+                }
+                return [
+                    'success' => true,
+                    'status_code' => 200,
+                    'changed' => false,
+                    'no_op' => true,
+                    'product_id' => $productId,
+                    'field_name' => $field,
+                    'old_price' => $oldVal,
+                    'new_price' => $newFloat,
+                    'message' => 'No price change detected.',
+                ];
+            }
+
+            $hasVer = $this->tableHasColumn('products', 'version');
+            $verClause = $hasVer ? ', version = COALESCE(version, 1) + 1' : '';
+            $upd = $this->pdo->prepare("UPDATE products SET `{$field}` = ?{$verClause} WHERE id = ?");
+            $upd->execute([$newFloat, $productId]);
+
+            $nowExpr = $this->isSqlite() ? "datetime('now')" : 'NOW()';
+            $oldMoney = $oldVal !== null ? Money::fromDecimal($oldVal)->toDecimal() : null;
+            $hist = $this->pdo->prepare(
+                "INSERT INTO `product_price_history`
+                (`product_id`, `product_type`, `role_tier`, `field_name`, `old_price`, `new_price`, `currency`, `changed_by`, `changed_by_id`, `change_reason`, `created_at`)
+                VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, {$nowExpr})"
+            );
+            $okHist = $hist->execute([
+                $productId,
+                $cleanType,
+                $cleanRole,
+                $field,
+                $oldMoney,
+                $newMoney,
+                trim($changedBy) !== '' ? $changedBy : 'Admin',
+                $changedById,
+                trim($reason) !== '' ? $reason : 'Authoritative admin price update',
+            ]);
+            if (!$okHist) {
+                throw new \RuntimeException('Failed to persist price history ledger row.');
+            }
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+            return [
+                'success' => true,
+                'status_code' => 200,
+                'changed' => true,
+                'no_op' => false,
+                'product_id' => $productId,
+                'field_name' => $field,
+                'role_tier' => $cleanRole,
+                'product_type' => $cleanType,
+                'old_price' => $oldVal,
+                'new_price' => $newFloat,
+                'message' => 'Price updated and logged cleanly in audit ledger.',
+            ];
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            return ['success' => false, 'status_code' => 500, 'error' => 'Price update transaction failed cleanly: ' . $e->getMessage()];
         }
     }
 
@@ -194,7 +411,10 @@ class PriceHistoryManager
      */
     public function getHistoryForProduct(int $productId, int $limit = 50): array
     {
-        if ($this->isMockMode || $this->pdo === null) {
+        if ($this->pdo === null && !$this->isMockMode) {
+            return [];
+        }
+        if ($this->isMockMode) {
             $filtered = array_filter(self::$mockLedger, fn($row) => (int)$row['product_id'] === $productId);
             usort($filtered, fn($a, $b) => strcmp($b['created_at'], $a['created_at']));
             return array_slice(array_values($filtered), 0, $limit);
@@ -227,7 +447,17 @@ class PriceHistoryManager
         $limit = max(1, min(100, $limit));
         $offset = ($page - 1) * $limit;
 
-        if ($this->isMockMode || $this->pdo === null) {
+        if ($this->pdo === null && !$this->isMockMode) {
+            return [
+                'items' => [],
+                'total_items' => 0,
+                'total_pages' => 0,
+                'current_page' => $page,
+                'limit' => $limit
+            ];
+        }
+
+        if ($this->isMockMode) {
             $rows = self::$mockLedger;
 
             if (!empty($filters['product_id'])) {
@@ -332,7 +562,17 @@ class PriceHistoryManager
      */
     public function getSummaryStats(): array
     {
-        if ($this->isMockMode || $this->pdo === null) {
+        if ($this->pdo === null && !$this->isMockMode) {
+            return [
+                'total_adjustments' => 0,
+                'recent_30d_adjustments' => 0,
+                'products_impacted' => 0,
+                'role_tiers_tracked' => 5,
+                'currency' => 'INR'
+            ];
+        }
+
+        if ($this->isMockMode) {
             $total = count(self::$mockLedger);
             $uniqueProds = count(array_unique(array_column(self::$mockLedger, 'product_id')));
             return [
@@ -345,9 +585,10 @@ class PriceHistoryManager
         }
 
         try {
+            $cutoffExpr = $this->isSqlite() ? "datetime('now', '-30 days')" : 'DATE_SUB(NOW(), INTERVAL 30 DAY)';
             $stats = [
                 'total_adjustments' => (int)$this->pdo->query("SELECT COUNT(*) FROM `product_price_history`")->fetchColumn(),
-                'recent_30d_adjustments' => (int)$this->pdo->query("SELECT COUNT(*) FROM `product_price_history` WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn(),
+                'recent_30d_adjustments' => (int)$this->pdo->query("SELECT COUNT(*) FROM `product_price_history` WHERE created_at >= {$cutoffExpr}")->fetchColumn(),
                 'products_impacted' => (int)$this->pdo->query("SELECT COUNT(DISTINCT product_id) FROM `product_price_history`")->fetchColumn(),
                 'role_tiers_tracked' => 5,
                 'currency' => 'INR'

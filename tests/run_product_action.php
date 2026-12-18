@@ -85,6 +85,18 @@ $sqlite->exec("
         created_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        email TEXT UNIQUE,
+        phone TEXT,
+        password_hash TEXT,
+        role TEXT DEFAULT 'super_admin',
+        status TEXT DEFAULT 'active'
+    );
+    INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status)
+    VALUES (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
+
     INSERT INTO categories (id, name, slug, status) VALUES (1, 'Paithani', 'paithani', 'active');
 
     INSERT INTO products (id, title, name, slug, sku, category, category_id, category_name, mrp, price, retail_price, wholesale_price, reseller_price, customer_price, cost_price, stock_qty, status, primary_image, created_at)

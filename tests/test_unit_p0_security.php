@@ -114,6 +114,8 @@ PHP;
         . "if ({$withSqlite}) {\n"
         . "    \$db = new PDO('sqlite::memory:');\n"
         . "    \$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n"
+        . "    \$db->exec('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, phone TEXT, password_hash TEXT, role TEXT DEFAULT \"super_admin\", status TEXT DEFAULT \"active\")');\n"
+        . "    \$db->exec(\"INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status) VALUES (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active')\");\n"
         . "    \$db->exec('CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, password_hash TEXT, type TEXT, city TEXT, state TEXT, gstin TEXT, pan TEXT, tier TEXT, kyc_status TEXT, credit_limit REAL DEFAULT 0, outstanding_balance REAL DEFAULT 0, commission_rate REAL DEFAULT 0, status TEXT, reset_token TEXT, reset_expires TEXT, created_at TEXT, last_login TEXT, lifetime_spend REAL DEFAULT 0)');\n"
         . "    \$db->exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, customer_name TEXT, rating REAL, review_title TEXT, review_text TEXT, status TEXT, created_at TEXT)');\n"
         . "    \$db->exec('CREATE TABLE IF NOT EXISTS notifications_log (id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT, recipient TEXT, template_key TEXT, subject TEXT, content TEXT, provider TEXT, status TEXT, created_at TEXT)');\n"
@@ -161,7 +163,8 @@ p0_assert($waUnauthUpdate['status'] === 401, 'DT-009: Unauthenticated api/whatsa
 $waAdminNoCsrf = invoke_api_isolated('api/whatsapp.php', [
     'method'  => 'POST',
     'session' => ['admin_logged_in' => true, 'admin_user' => ['id' => 1, 'role' => 'super_admin'], 'csrf_token' => 'expected_tok'],
-    'post'    => ['action' => 'broadcast', 'audience' => 'wholesale', 'message' => 'Hello']
+    'post'    => ['action' => 'broadcast', 'audience' => 'wholesale', 'message' => 'Hello'],
+    'with_sqlite' => true,
 ]);
 p0_assert($waAdminNoCsrf['status'] === 403 && ($waAdminNoCsrf['json']['error'] ?? '') === 'csrf_invalid', 'DT-009: Admin broadcast without valid CSRF token is rejected with 403');
 
@@ -234,6 +237,9 @@ $retailReg = Auth::register([
 p0_assert(($retailReg['success'] ?? false) === true && ($retailReg['user']['status'] ?? '') === 'active', 'A2: Self-registered retail buyer becomes active immediately');
 
 // 6. DT-011: Password Reset Hashing, Identity Binding, Single-Use, Offline Fail-Closed
+if (class_exists('DTBrand\\RateLimiter')) {
+    \DTBrand\RateLimiter::clear('forgot_password', '127.0.0.1:priya@example.com');
+}
 Auth::requestPasswordReset('priya@example.com');
 $resetRow = $sqlite->query("SELECT reset_token FROM customers WHERE phone = '9876500003'")->fetch(PDO::FETCH_ASSOC);
 p0_assert(!empty($resetRow['reset_token']) && strlen((string)$resetRow['reset_token']) === 64, 'DT-011: Reset token persisted as 64-char SHA-256 hash');

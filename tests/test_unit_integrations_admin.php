@@ -47,6 +47,12 @@ class IntegrationsAdminTest
                 id INTEGER PRIMARY KEY AUTOINCREMENT, integration_slug TEXT, check_name TEXT,
                 status TEXT, details TEXT, checked_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE,
+                phone TEXT, password_hash TEXT, role TEXT DEFAULT 'super_admin', status TEXT DEFAULT 'active'
+            );
+            INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
+                (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
             INSERT INTO integrations (slug, name, category, status, is_enabled, config_json, webhook_url, health_score) VALUES
                 ('razorpay', 'Razorpay Payments', 'payment', 'active', 1, '{\"api_key\":\"rzp_test_fixture_123\",\"api_secret\":\"rzp_sec_fixture_456\",\"webhook_secret\":\"wh_rzp_sec\"}', '/api/webhooks/razorpay.php', 100),
                 ('cashfree', 'Cashfree Payments', 'payment', 'active', 1, '{\"app_id\":\"cf_fixture_app\",\"api_secret\":\"cf_fixture_sec\"}', '/api/webhooks/cashfree.php', 100),

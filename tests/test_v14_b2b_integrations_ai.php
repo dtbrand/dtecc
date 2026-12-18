@@ -536,15 +536,28 @@ $aiSeoJson = json_decode($aiSeoProp['body'], true) ?: [];
 $aprToken = (string)($aiSeoJson['proposal']['approval_token'] ?? '');
 b_assert($aiSeoProp['status'] === 200 && $aprToken !== '', 'Admin AI generates approval-gated SEO proposal', $aiSeoProp['body']);
 
+$sealedRoute = (string)($aiSeoJson['proposal']['page_route'] ?? '/shop');
+$sealedTitle = (string)($aiSeoJson['proposal']['preview']['title'] ?? '');
+$sealedHash = (string)($aiSeoJson['proposal']['snapshot_hash'] ?? '');
+$aiTamper = http_req($baseUrl . '/api/ai.php', $adminCookie, 'POST', [
+    'action' => 'confirm_action',
+    'approval_token' => $aprToken,
+    'page_route' => '/v14-tampered-route',
+    'meta_title' => 'Tampered Title',
+], ['X-CSRF-Token: ' . $aCsrf]);
+b_assert($aiTamper['status'] === 409, 'Confirming AI SEO proposal rejects tampered page_route against sealed draft (409)', $aiTamper['body']);
+
 $aiConfirm = http_req($baseUrl . '/api/ai.php', $adminCookie, 'POST', [
     'action' => 'confirm_action',
     'approval_token' => $aprToken,
-    'page_route' => '/v14-ai-test-route',
-    'meta_title' => 'V14B2B Test SEO Title',
-    'meta_description' => 'Verified description',
+    'page_route' => $sealedRoute,
+    'meta_title' => $sealedTitle,
+    'snapshot_hash' => $sealedHash,
 ], ['X-CSRF-Token: ' . $aCsrf]);
-$seoSaved = (string)$pdo->query("SELECT meta_title FROM seo_metadata WHERE page_route = '/v14-ai-test-route' LIMIT 1")->fetchColumn();
-b_assert($aiConfirm['status'] === 200 && $seoSaved === 'V14B2B Test SEO Title', 'Confirming AI SEO proposal writes directly to seo_metadata table', $aiConfirm['body']);
+$selSeo = $pdo->prepare('SELECT meta_title FROM seo_metadata WHERE page_route = ? LIMIT 1');
+$selSeo->execute([$sealedRoute]);
+$seoSaved = (string)$selSeo->fetchColumn();
+b_assert($aiConfirm['status'] === 200 && $seoSaved === $sealedTitle && $sealedTitle !== '', 'Confirming sealed AI SEO proposal writes directly to seo_metadata table', $aiConfirm['body']);
 
 $aiKillOn = http_req($baseUrl . '/api/ai.php', $adminCookie, 'POST', ['action' => 'toggle_kill_switch', 'active' => true], ['X-CSRF-Token: ' . $aCsrf]);
 $aiPaused = http_req($baseUrl . '/api/ai.php', $guestCookie, 'POST', ['action' => 'help_chat', 'message' => 'Hello'], ['X-CSRF-Token: ' . $gCsrf]);

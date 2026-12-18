@@ -62,31 +62,8 @@ define('DT_ADMIN_GUARD_RAN', true);
             return;
         }
 
-        $loggedIn = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-            || (!empty($_SESSION['admin_user']['id']))
-            || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true))
-            || (!empty($_SESSION['admin']) && is_array($_SESSION['admin']))
-            || (!empty($_SESSION['admin_user_id']))
-            || (!empty($_SESSION['admin_id']));
-
-        // Fallback: check standard PHPSESSID if custom session name active
-        if (!$loggedIn && !empty($_COOKIE['PHPSESSID']) && session_name() !== 'PHPSESSID') {
-            $currName = session_name();
-            @session_write_close();
-            session_name('PHPSESSID');
-            @session_start();
-            $loggedIn = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-                || (!empty($_SESSION['admin_user']['id']))
-                || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true))
-                || (!empty($_SESSION['admin']) && is_array($_SESSION['admin']))
-                || (!empty($_SESSION['admin_user_id']))
-                || (!empty($_SESSION['admin_id']));
-            if (!$loggedIn) {
-                @session_write_close();
-                session_name($currName);
-                @session_start();
-            }
-        }
+        require_once __DIR__ . '/../../api/_guard.php';
+        $loggedIn = function_exists('dt_api_current_admin') && dt_api_current_admin() !== null;
 
         if ($loggedIn) {
             return;

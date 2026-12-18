@@ -2,7 +2,7 @@
 
 ## 1. Authoritative Dual-Runtime & Database Boundaries (F05)
 
-- **Primary PHP Origin / MySQL (MariaDB)**: Canonical server-rendered storefront (`/*.php`), JSON APIs (`/api/*.php`), Admin Control Center (`/admin/**/*.php`), PDO transactions & atomic conditional updates (`stock_qty >= ?`), schema managed via `database/migrate.php` (`85` tables verified on clean MariaDB `13.1.2` staging).
+- **Primary PHP Origin / MySQL (MariaDB)**: Canonical server-rendered storefront (`/*.php`), JSON APIs (`/api/*.php`), Admin Control Center (`/admin/**/*.php`), PDO transactions & atomic conditional updates (`stock_qty >= ?`), schema managed via `database/migrate.php` (`38` migrations, `91` tables verified on clean MariaDB `13.1.2` staging).
 - **Cloudflare Workers Edge / D1 SQLite**: Edge gateway (`cloudflare/worker.js`, `cloudflare/lib/*.js`) serving static exported storefront & admin shells (`cloudflare/export-pages.php`, `cloudflare/export-admin.php`) backed by D1 (`cloudflare/schema.sql`, `69` tables verified on SQLite `3.55.0`). Every core business rule (role visibility, sparse variants, MCQ math, cart, checkout idempotency, payment/order state separation, role masking) MUST maintain strict parity across PHP and Worker.
 - **No Uncontrolled Dual-Write / No Silent Mock Mode**: Production must fail closed (`Database::isMockMode() === false` unless explicitly opted in for unit testing). Runtime DDL is deprecated in favor of forward migrations (`database/migrations/` + `cloudflare/schema.sql`).
 

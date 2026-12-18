@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS `addresses` (
     `city` VARCHAR(100) NOT NULL,
     `state` VARCHAR(100) NOT NULL,
     `pincode` VARCHAR(10) NOT NULL,
-    `address_type` ENUM('home', 'work', 'warehouse') DEFAULT 'home',
+    `address_type` ENUM('home', 'work', 'office', 'warehouse', 'shipping', 'billing') DEFAULT 'home',
     `is_default` TINYINT(1) DEFAULT 0,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX `idx_addr_customer` (`customer_id`),

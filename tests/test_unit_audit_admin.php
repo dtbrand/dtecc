@@ -272,7 +272,7 @@ $apiFile = __DIR__ . '/../api/audit.php';
 assertCondition(file_exists($apiFile), "API endpoint api/audit.php exists");
 $apiContent = file_get_contents($apiFile);
 assertCondition(str_contains($apiContent, '_guard.php'), "api/audit.php enforces _guard.php");
-assertCondition(str_contains($apiContent, 'dt_api_require_admin') || str_contains($apiContent, 'dt_api_is_admin'), "api/audit.php enforces admin authentication check");
+assertCondition(str_contains($apiContent, 'dt_api_require_admin') || str_contains($apiContent, 'dt_api_is_admin') || str_contains($apiContent, 'dt_api_require_permission'), "api/audit.php enforces admin authentication check");
 
 echo "\n======================================================================\n";
 echo "  SECTION 35 TEST RESULTS: {$passed} PASSED, {$failed} FAILED\n";

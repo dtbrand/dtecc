@@ -19,6 +19,8 @@ $pdoRep->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
 $pdoRep->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
 $nowTs = date('Y-m-d H:i:s');
 $pdoRep->exec("
+    INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
     INSERT INTO products (id, sku, title, slug, category_id, category_name, mrp, retail_price, wholesale_price, reseller_price, customer_price, stock_qty, primary_image, status) VALUES
         (501, 'REP-SAR-1', 'Banarasi Silk Masterpiece', 'rep-sar-1', 1, 'Sarees', 4999, 3200, 2100, 2600, 3999, 25, '/assets/images/no-image.svg', 'in_stock'),
         (502, 'REP-LEH-2', 'Bridal Velvet Lehenga', 'rep-leh-2', 2, 'Lehengas', 9999, 6500, 4200, 5200, 7999, 3, '/assets/images/no-image.svg', 'in_stock');

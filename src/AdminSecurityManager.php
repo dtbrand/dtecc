@@ -108,6 +108,39 @@ class AdminSecurityManager
         ]
     ];
 
+    /**
+     * Granular Phase-2 / Extension module permissions evaluated alongside DEFAULT_MATRIX
+     * so core MODULES/ACTIONS catalog constants preserve backwards-compatible definitions.
+     */
+    private const EXTENDED_MATRIX = [
+        'super_admin' => [
+            'ai'         => ['view', 'create', 'edit', 'delete', 'approve', 'manage_integrations'],
+            'auto_audit' => ['view', 'create', 'edit', 'approve', 'publish'],
+            'customizer' => ['view', 'create', 'edit', 'publish'],
+            'support'    => ['view', 'create', 'edit', 'delete', 'archive', 'approve'],
+        ],
+        'admin' => [
+            'ai'         => ['view', 'create'],
+            'auto_audit' => ['view'],
+            'customizer' => ['view', 'create', 'edit'],
+            'support'    => ['view', 'create', 'edit', 'approve'],
+        ],
+        'manager' => [
+            'ai'         => ['view'],
+            'auto_audit' => ['view'],
+            'customizer' => ['view'],
+            'support'    => ['view', 'create', 'edit'],
+        ],
+        'catalog_staff' => [
+            'customizer' => ['view'],
+            'ai'         => ['view'],
+        ],
+        'support_staff' => [
+            'support'    => ['view', 'create', 'edit', 'approve'],
+            'ai'         => ['view'],
+        ],
+    ];
+
     public function __construct(?\PDO $pdo = null)
     {
         if ($pdo !== null) {
@@ -122,16 +155,18 @@ class AdminSecurityManager
         $this->ensureTables();
     }
 
-    public static function getInstance(): self
+    public static function getInstance(?\PDO $pdo = null): self
     {
         if (self::$instance === null) {
-            self::$instance = new self();
+            self::$instance = new self($pdo);
+        } elseif ($pdo !== null) {
+            self::$instance->pdo = $pdo;
         }
         return self::$instance;
     }
 
     /**
-     * Self-heal tables on installs before migration execution.
+     * Self-heal tables on installs before migration execution (MySQL only; SQLite schemas are migrated separately).
      */
     public function ensureTables(): void
     {
@@ -140,6 +175,10 @@ class AdminSecurityManager
         }
 
         try {
+            $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                return;
+            }
             $this->pdo->exec("
                 CREATE TABLE IF NOT EXISTS `admin_roles` (
                     `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -255,11 +294,14 @@ class AdminSecurityManager
                     return true;
                 }
             } catch (\Throwable $e) {
-                // Fall through to in-memory matrix
+                // Fall through to in-memory baseline matrix
             }
         }
 
-        // 3. In-memory baseline evaluation
+        // 3. In-memory baseline evaluation (extended + core modules)
+        if (isset(self::EXTENDED_MATRIX[$role][$module]) && in_array($action, self::EXTENDED_MATRIX[$role][$module], true)) {
+            return true;
+        }
         if (isset(self::DEFAULT_MATRIX[$role])) {
             $roleRules = self::DEFAULT_MATRIX[$role];
             if (isset($roleRules['*']) && in_array('*', $roleRules['*'], true)) {
@@ -274,20 +316,18 @@ class AdminSecurityManager
     }
 
     /**
-     * Check if currently signed-in admin has a permission.
+     * Check if currently signed-in admin has a permission (never bypassed by SAPI).
      */
     public static function checkCurrentPermission(string $module, string $action): bool
     {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             @session_start();
         }
 
-        // Allow all in CLI
-        if (php_sapi_name() === 'cli') {
-            return true;
+        if (empty($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+            return false;
         }
-
-        $role = strtolower((string)($_SESSION['admin_user']['role'] ?? $_SESSION['admin_role'] ?? ''));
+        $role = strtolower(trim((string)($_SESSION['admin_user']['role'] ?? '')));
         if ($role === '') {
             return false;
         }
@@ -384,7 +424,7 @@ class AdminSecurityManager
             }
         }
 
-        return ['success' => true, 'message' => "Permissions matrix updated for {$role} (in-memory mode).", 'count' => count($assignments)];
+        return ['success' => false, 'message' => 'Security database is unavailable. Unable to save permissions.'];
     }
 
     /**
@@ -409,11 +449,11 @@ class AdminSecurityManager
     {
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $users = Database::query(
+                $users = $this->pdo->query(
                     "SELECT id, name, email, phone, role, status, last_login, created_at
                      FROM users
                      ORDER BY (role = 'super_admin') DESC, id ASC"
-                );
+                )->fetchAll(\PDO::FETCH_ASSOC) ?: [];
 
                 // Attach active session counts
                 foreach ($users as &$u) {
@@ -435,45 +475,7 @@ class AdminSecurityManager
             }
         }
 
-        // Mock fallback roster
-        return [
-            [
-                'id' => 1,
-                'name' => 'DT Brand Admin',
-                'email' => 'admin@dtbrand.in',
-                'phone' => '+91 88906 39215',
-                'role' => 'super_admin',
-                'status' => 'active',
-                'last_login' => date('Y-m-d H:i:s', time() - 900),
-                'created_at' => '2026-01-01 00:00:00',
-                'active_sessions' => 1,
-                'timeago' => '15 min ago'
-            ],
-            [
-                'id' => 2,
-                'name' => 'Surat Operations Dispatch',
-                'email' => 'dispatch@dtbrand.in',
-                'phone' => '+91 70463 63528',
-                'role' => 'manager',
-                'status' => 'active',
-                'last_login' => date('Y-m-d H:i:s', time() - 7200),
-                'created_at' => '2026-02-15 10:30:00',
-                'active_sessions' => 1,
-                'timeago' => '2 hours ago'
-            ],
-            [
-                'id' => 3,
-                'name' => 'Textile Catalog Merchandiser',
-                'email' => 'catalog@dtbrand.in',
-                'phone' => '+91 98251 44021',
-                'role' => 'catalog_staff',
-                'status' => 'active',
-                'last_login' => date('Y-m-d H:i:s', time() - 86400),
-                'created_at' => '2026-03-01 11:00:00',
-                'active_sessions' => 0,
-                'timeago' => '1 day ago'
-            ]
-        ];
+        return [];
     }
 
     /**
@@ -497,17 +499,20 @@ class AdminSecurityManager
 
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $dup = Database::fetchOne('SELECT id FROM users WHERE email = ? LIMIT 1', [$email]);
+                $dupStmt = $this->pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+                $dupStmt->execute([$email]);
+                $dup = $dupStmt->fetch(\PDO::FETCH_ASSOC);
                 if ($dup) {
                     return ['success' => false, 'message' => 'An account with that email address already exists.'];
                 }
 
                 $hash = password_hash($password, PASSWORD_BCRYPT);
+                $now = date('Y-m-d H:i:s');
                 $ins = $this->pdo->prepare(
                     "INSERT INTO users (name, email, phone, password_hash, role, status, created_at)
-                     VALUES (?, ?, ?, ?, ?, 'active', NOW())"
+                     VALUES (?, ?, ?, ?, ?, 'active', ?)"
                 );
-                $ins->execute([$name, $email, $phone, $hash, $role]);
+                $ins->execute([$name, $email, $phone, $hash, $role, $now]);
                 $newId = (int)$this->pdo->lastInsertId();
 
                 $this->recordSecurityEvent(
@@ -525,9 +530,6 @@ class AdminSecurityManager
             }
         }
 
-        if (Database::isMockMode()) {
-            return ['success' => true, 'message' => "Account '{$name}' created successfully (mock mode).", 'id' => rand(10, 99)];
-        }
         return ['success' => false, 'message' => 'Security database is unavailable. Unable to create admin account.'];
     }
 
@@ -551,7 +553,9 @@ class AdminSecurityManager
 
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $existing = Database::fetchOne('SELECT * FROM users WHERE id = ? LIMIT 1', [$id]);
+                $uStmt = $this->pdo->prepare('SELECT * FROM users WHERE id = ? LIMIT 1');
+                $uStmt->execute([$id]);
+                $existing = $uStmt->fetch(\PDO::FETCH_ASSOC);
                 if (!$existing) {
                     return ['success' => false, 'message' => 'User account not found.'];
                 }
@@ -587,9 +591,6 @@ class AdminSecurityManager
             }
         }
 
-        if (Database::isMockMode()) {
-            return ['success' => true, 'message' => "Account details updated (mock mode)."];
-        }
         return ['success' => false, 'message' => 'Security database is unavailable. Unable to update admin account.'];
     }
 
@@ -600,7 +601,9 @@ class AdminSecurityManager
     {
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $u = Database::fetchOne('SELECT id, name, role, status FROM users WHERE id = ? LIMIT 1', [$id]);
+                $uStmt = $this->pdo->prepare('SELECT id, name, role, status FROM users WHERE id = ? LIMIT 1');
+                $uStmt->execute([$id]);
+                $u = $uStmt->fetch(\PDO::FETCH_ASSOC);
                 if (!$u) {
                     return ['success' => false, 'message' => 'User account not found.'];
                 }
@@ -640,9 +643,6 @@ class AdminSecurityManager
             }
         }
 
-        if (Database::isMockMode()) {
-            return ['success' => true, 'status' => 'active', 'message' => 'Status updated (mock mode).'];
-        }
         return ['success' => false, 'message' => 'Security database is unavailable. Unable to toggle account status.'];
     }
 
@@ -657,7 +657,9 @@ class AdminSecurityManager
 
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $u = Database::fetchOne('SELECT id, name, email FROM users WHERE id = ? LIMIT 1', [$id]);
+                $uStmt = $this->pdo->prepare('SELECT id, name, email FROM users WHERE id = ? LIMIT 1');
+                $uStmt->execute([$id]);
+                $u = $uStmt->fetch(\PDO::FETCH_ASSOC);
                 if (!$u) {
                     return ['success' => false, 'message' => 'User account not found.'];
                 }
@@ -684,9 +686,6 @@ class AdminSecurityManager
             }
         }
 
-        if (Database::isMockMode()) {
-            return ['success' => true, 'message' => 'Password reset successfully (mock mode).'];
-        }
         return ['success' => false, 'message' => 'Security database is unavailable. Unable to reset password.'];
     }
 
@@ -697,7 +696,9 @@ class AdminSecurityManager
     {
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $u = Database::fetchOne('SELECT id, name, role FROM users WHERE id = ? LIMIT 1', [$id]);
+                $uStmt = $this->pdo->prepare('SELECT id, name, role FROM users WHERE id = ? LIMIT 1');
+                $uStmt->execute([$id]);
+                $u = $uStmt->fetch(\PDO::FETCH_ASSOC);
                 if (!$u) {
                     return ['success' => false, 'message' => 'User account not found.'];
                 }
@@ -731,7 +732,7 @@ class AdminSecurityManager
             }
         }
 
-        return ['success' => true, 'message' => 'Account deleted successfully (mock mode).'];
+        return ['success' => false, 'message' => 'Security database is unavailable. Unable to delete admin account.'];
     }
 
     /**
@@ -810,19 +811,37 @@ class AdminSecurityManager
 
         try {
             $device = self::detectDeviceType($userAgent);
-            $stmt = $this->pdo->prepare(
-                "INSERT INTO admin_sessions (session_id, user_id, user_name, role, ip_address, user_agent, device_type, status, last_activity, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'active', NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE
-                    `user_name` = VALUES(`user_name`),
-                    `role` = VALUES(`role`),
-                    `ip_address` = VALUES(`ip_address`),
-                    `user_agent` = VALUES(`user_agent`),
-                    `device_type` = VALUES(`device_type`),
-                    `status` = 'active',
-                    `last_activity` = NOW()"
-            );
-            $stmt->execute([$sessionId, $userId, $name, $role, $ip, $userAgent, $device]);
+            $now = date('Y-m-d H:i:s');
+            $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $stmt = $this->pdo->prepare(
+                    "INSERT INTO admin_sessions (session_id, user_id, user_name, role, ip_address, user_agent, device_type, status, last_activity, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                     ON CONFLICT(session_id) DO UPDATE SET
+                        user_name = excluded.user_name,
+                        role = excluded.role,
+                        ip_address = excluded.ip_address,
+                        user_agent = excluded.user_agent,
+                        device_type = excluded.device_type,
+                        status = 'active',
+                        last_activity = excluded.last_activity"
+                );
+                $stmt->execute([$sessionId, $userId, $name, $role, $ip, $userAgent, $device, $now, $now]);
+            } else {
+                $stmt = $this->pdo->prepare(
+                    "INSERT INTO admin_sessions (session_id, user_id, user_name, role, ip_address, user_agent, device_type, status, last_activity, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                     ON DUPLICATE KEY UPDATE
+                        `user_name` = VALUES(`user_name`),
+                        `role` = VALUES(`role`),
+                        `ip_address` = VALUES(`ip_address`),
+                        `user_agent` = VALUES(`user_agent`),
+                        `device_type` = VALUES(`device_type`),
+                        `status` = 'active',
+                        `last_activity` = VALUES(`last_activity`)"
+                );
+                $stmt->execute([$sessionId, $userId, $name, $role, $ip, $userAgent, $device, $now, $now]);
+            }
         } catch (\Throwable $e) {
             error_log('Record session error: ' . $e->getMessage());
         }
@@ -862,56 +881,41 @@ class AdminSecurityManager
             }
         }
 
-        // Mock fallback active sessions
-        return [
-            [
-                'id' => 1,
-                'session_id' => 'sess_' . substr(md5('current'), 0, 16),
-                'user_id' => 1,
-                'user_name' => 'DT Brand Admin',
-                'role' => 'super_admin',
-                'ip_address' => '147.93.99.134',
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-                'device_type' => 'desktop',
-                'location' => 'Surat, Gujarat, IN',
-                'status' => 'active',
-                'last_activity' => date('Y-m-d H:i:s'),
-                'created_at' => date('Y-m-d H:i:s', time() - 3600),
-                'is_current' => true,
-                'timeago' => 'Just now',
-                'browser' => 'Chrome on Windows'
-            ],
-            [
-                'id' => 2,
-                'session_id' => 'sess_' . substr(md5('mobile'), 0, 16),
-                'user_id' => 2,
-                'user_name' => 'Surat Operations Dispatch',
-                'role' => 'manager',
-                'ip_address' => '103.241.226.11',
-                'user_agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/15E148',
-                'device_type' => 'mobile',
-                'location' => 'Surat, Gujarat, IN',
-                'status' => 'active',
-                'last_activity' => date('Y-m-d H:i:s', time() - 1200),
-                'created_at' => date('Y-m-d H:i:s', time() - 7200),
-                'is_current' => false,
-                'timeago' => '20 min ago',
-                'browser' => 'Mobile Safari on iOS'
-            ]
-        ];
+        return [];
+    }
+
+    /**
+     * Fetch owner user_id of a tracked session (returns null when unknown/unavailable).
+     */
+    public function getSessionOwnerId(string $sessionId): ?int
+    {
+        if ($this->pdo === null || Database::isMockMode() || trim($sessionId) === '') {
+            return null;
+        }
+        try {
+            $stmt = $this->pdo->prepare('SELECT user_id FROM admin_sessions WHERE session_id = ? LIMIT 1');
+            $stmt->execute([$sessionId]);
+            $uid = $stmt->fetchColumn();
+            return $uid !== false ? (int)$uid : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
      * Terminate / revoke an active admin session.
      */
-    public function revokeSession(string $sessionId, string $revokedBy = 'Super Admin'): bool
+    public function revokeSession(string $sessionId, string $revokedBy): bool
     {
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
                 $stmt = $this->pdo->prepare(
-                    "UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ?"
+                    "UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ? AND status = 'active'"
                 );
                 $stmt->execute([$sessionId]);
+                if ($stmt->rowCount() <= 0) {
+                    return false;
+                }
 
                 $this->recordSecurityEvent(
                     'session_revoked',
@@ -926,13 +930,13 @@ class AdminSecurityManager
                 return false;
             }
         }
-        return true;
+        return false;
     }
 
     /**
      * Terminate all other sessions for a given user.
      */
-    public function revokeAllOtherSessions(int $userId, string $keepSessionId = '', string $revokedBy = 'Super Admin'): int
+    public function revokeAllOtherSessions(int $userId, string $keepSessionId, string $revokedBy): int
     {
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
@@ -961,7 +965,7 @@ class AdminSecurityManager
                 return 0;
             }
         }
-        return 1;
+        return 0;
     }
 
     /**
@@ -1007,9 +1011,9 @@ class AdminSecurityManager
             try {
                 $stmt = $this->pdo->prepare(
                     "INSERT INTO admin_login_audit (user_id, attempted_identity, ip_address, user_agent, status, failure_reason, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, NOW())"
+                     VALUES (?, ?, ?, ?, ?, ?, ?)"
                 );
-                $stmt->execute([$userId, $identity, $ip, $userAgent, $status, $reason]);
+                $stmt->execute([$userId, $identity, $ip, $userAgent, $status, $reason, date('Y-m-d H:i:s')]);
             } catch (\Throwable $e) {
                 // Non-blocking audit record
             }
@@ -1057,49 +1061,11 @@ class AdminSecurityManager
             }
         }
 
-        // Mock fallback rows
-        return [
-            [
-                'id' => 101,
-                'user_id' => 1,
-                'attempted_identity' => 'admin@dtbrand.in',
-                'ip_address' => '147.93.99.134',
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-                'status' => 'success',
-                'failure_reason' => null,
-                'created_at' => date('Y-m-d H:i:s', time() - 900),
-                'timeago' => '15 min ago',
-                'browser' => 'Chrome on Windows'
-            ],
-            [
-                'id' => 102,
-                'user_id' => 2,
-                'attempted_identity' => 'dispatch@dtbrand.in',
-                'ip_address' => '103.241.226.11',
-                'user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-                'status' => 'success',
-                'failure_reason' => null,
-                'created_at' => date('Y-m-d H:i:s', time() - 7200),
-                'timeago' => '2 hours ago',
-                'browser' => 'Safari on Mac'
-            ],
-            [
-                'id' => 103,
-                'user_id' => null,
-                'attempted_identity' => 'intruder_probe@gmail.com',
-                'ip_address' => '185.220.101.5',
-                'user_agent' => 'Python-urllib/3.11',
-                'status' => 'user_not_found',
-                'failure_reason' => 'User identity does not exist',
-                'created_at' => date('Y-m-d H:i:s', time() - 21600),
-                'timeago' => '6 hours ago',
-                'browser' => 'Automated Tool'
-            ]
-        ];
+        return [];
     }
 
     /**
-     * Get aggregate login statistics.
+     * Get aggregate login statistics (strictly from real rows; zero fabricated baseline counts).
      */
     public function getLoginStats(): array
     {
@@ -1112,14 +1078,17 @@ class AdminSecurityManager
 
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $q = $this->pdo->query(
+                $cutoff24h = date('Y-m-d H:i:s', time() - 86400);
+                $st = $this->pdo->prepare(
                     "SELECT
                         COUNT(*) as total,
-                        SUM(CASE WHEN status = 'success' AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN 1 ELSE 0 END) as s24,
-                        SUM(CASE WHEN status != 'success' AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN 1 ELSE 0 END) as f24,
-                        COUNT(DISTINCT CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN ip_address ELSE NULL END) as ip24
+                        SUM(CASE WHEN status = 'success' AND created_at >= ? THEN 1 ELSE 0 END) as s24,
+                        SUM(CASE WHEN status != 'success' AND created_at >= ? THEN 1 ELSE 0 END) as f24,
+                        COUNT(DISTINCT CASE WHEN created_at >= ? THEN ip_address ELSE NULL END) as ip24
                      FROM admin_login_audit"
-                )->fetch(\PDO::FETCH_ASSOC);
+                );
+                $st->execute([$cutoff24h, $cutoff24h, $cutoff24h]);
+                $q = $st->fetch(\PDO::FETCH_ASSOC);
 
                 if ($q) {
                     $stats['total'] = (int)($q['total'] ?? 0);
@@ -1128,17 +1097,8 @@ class AdminSecurityManager
                     $stats['unique_ips_24h'] = (int)($q['ip24'] ?? 0);
                 }
             } catch (\Throwable $e) {
-                // Fallback
+                // Return zeroed metrics rather than fabricated figures
             }
-        }
-
-        if ($stats['total'] === 0) {
-            $stats = [
-                'total' => 142,
-                'success_24h' => 18,
-                'failed_24h' => 2,
-                'unique_ips_24h' => 5
-            ];
         }
 
         return $stats;
@@ -1168,9 +1128,9 @@ class AdminSecurityManager
             try {
                 $stmt = $this->pdo->prepare(
                     "INSERT INTO security_events (category, severity, actor_id, actor_name, description, metadata_json, ip_address, user_agent, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 );
-                $stmt->execute([$category, $severity, $actorId, $actorName ?? 'system', $description, $metaJson, $ip, $userAgent]);
+                $stmt->execute([$category, $severity, $actorId, $actorName ?? 'system', $description, $metaJson, $ip, $userAgent, date('Y-m-d H:i:s')]);
             } catch (\Throwable $e) {
                 // Non-blocking
             }
@@ -1217,45 +1177,7 @@ class AdminSecurityManager
             }
         }
 
-        // Mock fallback rows
-        return [
-            [
-                'id' => 1,
-                'category' => 'auth',
-                'severity' => 'info',
-                'actor_id' => 1,
-                'actor_name' => 'DT Brand Admin',
-                'description' => 'Master Administrator authenticated via secure console',
-                'ip_address' => '147.93.99.134',
-                'created_at' => date('Y-m-d H:i:s', time() - 900),
-                'timeago' => '15 min ago',
-                'meta' => []
-            ],
-            [
-                'id' => 2,
-                'category' => 'security_policy',
-                'severity' => 'info',
-                'actor_id' => 1,
-                'actor_name' => 'DT Brand Admin',
-                'description' => 'Granular Role-Permission matrix initialized and calibrated',
-                'ip_address' => '147.93.99.134',
-                'created_at' => date('Y-m-d H:i:s', time() - 3600),
-                'timeago' => '1 hour ago',
-                'meta' => ['modules' => 14, 'actions' => 16]
-            ],
-            [
-                'id' => 3,
-                'category' => 'brute_force_alert',
-                'severity' => 'warning',
-                'actor_id' => null,
-                'actor_name' => 'Firewall Guardian',
-                'description' => 'Multiple failed admin authentication attempts detected and throttled',
-                'ip_address' => '185.220.101.5',
-                'created_at' => date('Y-m-d H:i:s', time() - 21600),
-                'timeago' => '6 hours ago',
-                'meta' => ['attempts' => 5, 'ip' => '185.220.101.5']
-            ]
-        ];
+        return [];
     }
 
     /**
@@ -1263,6 +1185,19 @@ class AdminSecurityManager
      */
     public function getSecurityOverview(): array
     {
+        if ($this->pdo === null || Database::isMockMode()) {
+            return [
+                'source_state'       => 'UNAVAILABLE',
+                'total_staff'        => 0,
+                'active_staff'       => 0,
+                'active_sessions'    => 0,
+                'signins_24h'        => 0,
+                'failed_attempts_24h'=> 0,
+                'health_score'       => 0,
+                'super_admin_count'  => 0,
+                'status_label'       => 'Unavailable'
+            ];
+        }
         $users = $this->getAdminUsers();
         $sessions = $this->getActiveSessions();
         $loginStats = $this->getLoginStats();
@@ -1279,16 +1214,15 @@ class AdminSecurityManager
         if ($loginStats['failed_24h'] > 10) $score -= 15;
         elseif ($loginStats['failed_24h'] > 3) $score -= 5;
 
-        $hasMultipleSupers = false;
         $superCount = 0;
         foreach ($users as $u) {
             if ($u['role'] === 'super_admin' && $u['status'] === 'active') {
                 $superCount++;
             }
         }
-        if ($superCount > 1) $hasMultipleSupers = true;
 
         return [
+            'source_state'       => 'REAL_DATA',
             'total_staff'        => count($users),
             'active_staff'       => $activeStaff,
             'active_sessions'    => count($sessions),

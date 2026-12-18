@@ -366,6 +366,18 @@ $pdo->exec("
         status TEXT DEFAULT 'queued',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT DEFAULT '',
+        password_hash TEXT DEFAULT '',
+        role TEXT DEFAULT 'super_admin',
+        status TEXT DEFAULT 'active'
+    );
+    INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active'),
+        (2, 'Staff Admin', 'staff@dtbrand.in', '9999999998', 'h', 'admin', 'active');
 ");
 $pdo = null;
 

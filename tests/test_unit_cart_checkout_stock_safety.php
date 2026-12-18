@@ -353,6 +353,27 @@ assertTest(
 );
 
 // 4.3 Idempotency Key in OrderManager
+if ($pdo === null || Database::isMockMode()) {
+    $cartSqlitePath = sys_get_temp_dir() . '/dt_unit_cart_safety_' . getmypid() . '.sqlite';
+    register_shutdown_function(static function () use ($cartSqlitePath): void {
+        @unlink($cartSqlitePath);
+    });
+    $cartPdo = new \PDO('sqlite:' . $cartSqlitePath);
+    $cartPdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+    $cartPdo->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+    $cartPdo->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+    $cartPdo->exec("
+        INSERT OR IGNORE INTO categories (id, name, slug, status) VALUES (1, 'Silk Sarees', 'silk-sarees', 'active');
+        INSERT OR IGNORE INTO products (id, sku, title, slug, category_id, category_name, mrp, retail_price, wholesale_price, reseller_price, customer_price, stock_qty, selling_type, status)
+            VALUES (1, 'CART-SAR-1', 'Cart Test Silk Saree', 'cart-test-silk-saree', 1, 'Silk Sarees', 2499, 999, 750, 850, 999, 25, 'single_piece', 'in_stock');
+        INSERT OR IGNORE INTO product_variants (id, product_id, sku, color_name, size_name, stock_qty, retail_price, wholesale_price, reseller_price)
+            VALUES (1, 1, 'CART-SAR-1-RED', 'Royal Red', 'Free Size', 25, 999, 750, 850);
+    ");
+    Database::setPdo($cartPdo, false);
+    $pdo = $cartPdo;
+    $p1 = ProductCatalog::getById(1);
+    $firstVar = (!empty($p1['variants']) && is_array($p1['variants'])) ? ($p1['variants'][0] ?? null) : null;
+}
 $testIdemKey = 'IDEM-' . strtoupper(uniqid());
 $firstVar = (!empty($p1['variants']) && is_array($p1['variants'])) ? ($p1['variants'][0] ?? null) : null;
 $idemItem = ['id' => 1, 'qty' => 1, 'price' => 999.00];

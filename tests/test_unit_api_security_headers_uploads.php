@@ -45,13 +45,41 @@ function run_test(string $name, callable $fn): void {
  * Robust cross-platform subprocess invoker via proc_open stdin pipe.
  * Uses register_shutdown_function to capture http_response_code and output even after exit;.
  */
-function invoke_endpoint(string $scriptRelativePath, ?array $session = null, array $get = [], array $post = [], array $server = []): array {
+function get_sec55_sqlite_db(): string {
+    static $dbPath = null;
+    if ($dbPath !== null && file_exists($dbPath)) {
+        return $dbPath;
+    }
+    $dbPath = sys_get_temp_dir() . '/dt_sec55_' . getmypid() . '.sqlite';
+    register_shutdown_function(static function () use ($dbPath): void {
+        @unlink($dbPath);
+    });
+    $pdo = new \PDO('sqlite:' . $dbPath);
+    $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+    $pdo->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+    $pdo->exec("
+        INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status) VALUES
+            (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
+    ");
+    $pdo = null;
+    return $dbPath;
+}
+
+function invoke_endpoint(string $scriptRelativePath, ?array $session = null, array $get = [], array $post = [], array $server = [], bool $useSqliteDb = false): array {
     $target = realpath(__DIR__ . '/../' . $scriptRelativePath);
     if (!$target || !file_exists($target)) {
         return ['status' => 404, 'body' => '', 'json' => null];
     }
 
     $code = "<?php\n";
+    if ($useSqliteDb) {
+        $sqlitePath = get_sec55_sqlite_db();
+        $code .= "require_once " . var_export(realpath(__DIR__ . '/../src/Database.php'), true) . ";\n";
+        $code .= "\$__pdo = new \\PDO('sqlite:' . " . var_export($sqlitePath, true) . ");\n";
+        $code .= "\$__pdo->setAttribute(\\PDO::ATTR_ERRMODE, \\PDO::ERRMODE_EXCEPTION);\n";
+        $code .= "\$__pdo->setAttribute(\\PDO::ATTR_DEFAULT_FETCH_MODE, \\PDO::FETCH_ASSOC);\n";
+        $code .= "\\DTBrand\\Database::setPdo(\$__pdo, false);\n";
+    }
     $code .= "register_shutdown_function(function() {\n";
     $code .= "    \$out = ob_get_clean();\n";
     $code .= "    \$code = http_response_code();\n";
@@ -147,7 +175,7 @@ run_test("Sec55.6: api/developer.php Allows Authenticated Admin", function() {
         'admin_logged_in' => true,
         'admin_user' => ['id' => 1, 'role' => 'super_admin']
     ];
-    $res = invoke_endpoint('api/developer.php', $adminSession, ['action' => 'telemetry']);
+    $res = invoke_endpoint('api/developer.php', $adminSession, ['action' => 'telemetry'], [], [], true);
     return $res['status'] === 200 && ($res['json']['status'] ?? '') === 'success';
 });
 
@@ -161,7 +189,7 @@ run_test("Sec55.8: api/integrations.php Allows Authenticated Admin", function() 
         'admin_logged_in' => true,
         'admin_user' => ['id' => 1, 'role' => 'super_admin']
     ];
-    $res = invoke_endpoint('api/integrations.php', $adminSession, ['action' => 'stats']);
+    $res = invoke_endpoint('api/integrations.php', $adminSession, ['action' => 'stats'], [], [], true);
     return $res['status'] === 200 && isset($res['json']['stats']);
 });
 
@@ -236,7 +264,12 @@ run_test("Sec57.2: dt_api_error_response Returns Safe Generic Message in Product
 echo "--- Section 58: Safe Public Diagnostics ---\n";
 
 run_test("Sec58.1: api/health.php Returns 200 Safe Public Probe & Admin Subsystem Statuses", function() {
-    $pub = invoke_endpoint('api/health.php', null);
+    $pubOffline = invoke_endpoint('api/health.php', null);
+    if (!is_array($pubOffline['json']) || isset($pubOffline['json']['subsystems'])) {
+        return false;
+    }
+
+    $pub = invoke_endpoint('api/health.php', null, [], [], [], true);
     if ($pub['status'] !== 200 || !is_array($pub['json']) || ($pub['json']['status'] ?? '') !== 'healthy') {
         return false;
     }
@@ -247,7 +280,7 @@ run_test("Sec58.1: api/health.php Returns 200 Safe Public Probe & Admin Subsyste
     $adm = invoke_endpoint('api/health.php', [
         'admin_logged_in' => true,
         'admin_user' => ['id' => 1, 'role' => 'super_admin'],
-    ]);
+    ], [], [], [], true);
     if ($adm['status'] !== 200 || !is_array($adm['json'])) {
         return false;
     }

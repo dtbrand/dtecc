@@ -56,7 +56,7 @@ class NotificationManager
                 $stmt->execute([$table]);
                 return (bool)$stmt->fetchColumn();
             }
-            $stmt = $db->prepare('SHOW TABLES LIKE ?');
+            $stmt = $db->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1');
             $stmt->execute([$table]);
             return (bool)$stmt->fetchColumn();
         } catch (\Throwable $e) {
@@ -137,6 +137,34 @@ class NotificationManager
             'push' => trim((string)(getenv('FCM_SERVER_KEY') ?: '')) !== '',
             default => false,
         };
+    }
+
+    /**
+     * Check whether recipient has opted out (STOP / opt-out status) before dispatch or retry.
+     */
+    private static function isRecipientOptedOut(PDO $db, string $channel, string $recipient): bool
+    {
+        $ch = strtolower(trim($channel));
+        $rec = trim($recipient);
+        if ($rec === '') {
+            return false;
+        }
+        $digits = preg_replace('/\D+/', '', $rec);
+        $last10 = strlen((string)$digits) > 10 ? substr((string)$digits, -10) : (string)$digits;
+
+        if (($ch === 'whatsapp' || $ch === 'sms') && $last10 !== '' && self::tableExists($db, 'wa_conversations')) {
+            try {
+                $stmt = $db->prepare('SELECT opt_in_status FROM wa_conversations WHERE phone = ? OR phone LIKE ? ORDER BY id DESC LIMIT 1');
+                $stmt->execute([$rec, '%' . $last10]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($row) && strtolower(trim((string)($row['opt_in_status'] ?? ''))) === 'opted_out') {
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                // Ignore schema differences
+            }
+        }
+        return false;
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -401,12 +429,18 @@ class NotificationManager
             ];
         }
 
+        $isTestMode = !empty($options['is_test']);
         $isInvalidRecipient = (!empty($options['simulate_fail']) || $recipient === '' || str_contains($recipient, '0000000000'));
-        $isConfigured = !$isInvalidRecipient && self::isProviderConfigured($db, $channel, $provider);
+        $isOptedOut = !$isInvalidRecipient && self::isRecipientOptedOut($db, $channel, $recipient);
+        $isConfigured = !$isInvalidRecipient && !$isOptedOut && self::isProviderConfigured($db, $channel, $provider);
 
         if ($isInvalidRecipient) {
             $status = 'failed';
             $errorMsg = 'Destination address invalid or rejected.';
+            $success = false;
+        } elseif ($isOptedOut) {
+            $status = 'failed';
+            $errorMsg = 'Recipient opted out of notifications (STOP suppressed).';
             $success = false;
         } elseif (!$isConfigured) {
             $status = 'unconfigured';
@@ -438,8 +472,14 @@ class NotificationManager
                     'error_message' => $errorMsg,
                     'retry_count' => 0,
                     'last_retry_at' => null,
-                    'metadata_json' => json_encode(['configured' => $isConfigured, 'elapsed_ms' => $elapsedMs]),
-                    'sent_at' => $now,
+                    'metadata_json' => json_encode([
+                        'configured' => $isConfigured,
+                        'opted_out' => $isOptedOut,
+                        'mode' => $isTestMode ? 'test' : 'dispatch',
+                        'elapsed_ms' => $elapsedMs,
+                    ]),
+                    'queued_at' => $now,
+                    'sent_at' => null,
                     'delivered_at' => null,
                 ];
                 $insertCols = [];
@@ -477,6 +517,7 @@ class NotificationManager
             'success' => $success,
             'log_id' => $logId,
             'message_id' => null,
+            'mode' => $isTestMode ? 'test' : 'dispatch',
             'status' => $status,
             'channel' => $channel,
             'rendered_message' => $content,
@@ -569,7 +610,39 @@ class NotificationManager
                 return ['success' => false, 'status' => 'not_found', 'message' => 'Log record not found'];
             }
 
+            $curStatus = strtolower(trim((string)($row['status'] ?? '')));
+            if (!in_array($curStatus, ['failed', 'unconfigured'], true)) {
+                return [
+                    'success' => false,
+                    'log_id' => $logId,
+                    'status' => 'ineligible',
+                    'current_status' => $curStatus,
+                    'message' => "Notification #{$logId} has status '{$curStatus}' and is not eligible for retry."
+                ];
+            }
+
+            $retryCount = (int)($row['retry_count'] ?? 0);
+            if ($retryCount >= 5) {
+                return [
+                    'success' => false,
+                    'log_id' => $logId,
+                    'status' => 'max_retries_exceeded',
+                    'retry_count' => $retryCount,
+                    'message' => "Notification #{$logId} exceeded maximum retry attempts (5)."
+                ];
+            }
+
             $channel = (string)($row['channel'] ?? 'whatsapp');
+            $recipient = (string)($row['recipient'] ?? '');
+            if (self::isRecipientOptedOut($db, $channel, $recipient)) {
+                return [
+                    'success' => false,
+                    'log_id' => $logId,
+                    'status' => 'opted_out',
+                    'message' => 'Cannot retry: recipient opted out of notifications.'
+                ];
+            }
+
             $provider = isset($row['provider']) ? (string)$row['provider'] : null;
             $configured = self::isProviderConfigured($db, $channel, $provider);
             $now = date('Y-m-d H:i:s');
@@ -587,14 +660,29 @@ class NotificationManager
                 $sets[] = 'last_retry_at = ?';
                 $params[] = $now;
             }
+            if (in_array('queued_at', $cols, true) && $configured) {
+                $sets[] = 'queued_at = ?';
+                $params[] = $now;
+            }
+            if (in_array('sent_at', $cols, true)) {
+                $sets[] = 'sent_at = NULL';
+            }
             if (in_array('error_message', $cols, true)) {
                 $sets[] = 'error_message = ?';
                 $params[] = $errorMsg;
             }
 
             $params[] = $logId;
-            $stmt = $db->prepare('UPDATE notification_logs SET ' . implode(', ', $sets) . ' WHERE id = ?');
+            $stmt = $db->prepare("UPDATE notification_logs SET " . implode(', ', $sets) . " WHERE id = ? AND LOWER(status) IN ('failed', 'unconfigured')");
             $stmt->execute($params);
+            if ($stmt->rowCount() <= 0) {
+                return [
+                    'success' => false,
+                    'log_id' => $logId,
+                    'status' => 'ineligible',
+                    'message' => "Notification #{$logId} state changed concurrently; retry aborted."
+                ];
+            }
 
             return [
                 'success' => $configured,
@@ -611,7 +699,7 @@ class NotificationManager
     }
 
     /**
-     * Batch retry failed messages.
+     * Batch retry failed messages (deduplicated, eligible states only).
      */
     public static function batchRetry(array $logIds): array
     {
@@ -620,26 +708,37 @@ class NotificationManager
             return ['success' => false, 'recovered_count' => 0, 'status' => 'unavailable', 'message' => 'Notifications database unavailable'];
         }
 
+        $uniqueIds = array_values(array_unique(array_filter(array_map('intval', $logIds), static fn($v) => $v > 0)));
+        if (empty($uniqueIds)) {
+            return ['success' => false, 'recovered_count' => 0, 'attempted_count' => 0, 'skipped_count' => 0, 'status' => 'invalid', 'message' => 'At least one valid log ID is required.'];
+        }
+
         $recovered = 0;
-        $attempted = 0;
-        foreach ($logIds as $id) {
-            $intId = (int)$id;
-            if ($intId <= 0) {
-                continue;
-            }
-            $attempted++;
+        $skipped = 0;
+        $attempted = count($uniqueIds);
+        $recoveredIds = [];
+        $skippedReasons = [];
+        foreach ($uniqueIds as $intId) {
             $res = self::retryMessage($intId);
             if (!empty($res['success'])) {
                 $recovered++;
+                $recoveredIds[] = $intId;
+            } else {
+                $skipped++;
+                $skippedReasons[$intId] = (string)($res['status'] ?? 'failed');
             }
         }
         return [
             'success' => $recovered > 0,
             'recovered_count' => $recovered,
             'attempted_count' => $attempted,
+            'skipped_count' => $skipped,
+            'recovered_ids' => $recoveredIds,
+            'skipped_reasons' => $skippedReasons,
+            'status' => $recovered > 0 ? 'queued' : (count($uniqueIds) > 0 && count(array_unique(array_values($skippedReasons))) === 1 ? reset($skippedReasons) : 'ineligible'),
             'message' => $recovered > 0
-                ? "$recovered message(s) queued for redelivery."
-                : 'No messages queued (missing records or unconfigured provider credentials).'
+                ? "$recovered message(s) queued for redelivery ($skipped skipped)."
+                : 'No messages queued (ineligible status, opted out, missing records, or unconfigured provider credentials).'
         ];
     }
 
@@ -753,7 +852,7 @@ class NotificationManager
                 $success = false;
             } else {
                 $status = 'configured';
-                $msg = "Provider configuration verified in database ({$elapsedMs}ms).";
+                $msg = "Provider configuration verified in database ({$elapsedMs}ms); external live endpoint not probed.";
                 $success = true;
             }
 
@@ -786,6 +885,9 @@ class NotificationManager
                 'success' => $success,
                 'provider_key' => $providerKey,
                 'status' => $status,
+                'db_ready' => true,
+                'credentials_configured' => $hasCreds,
+                'external_probe' => false,
                 'latency_ms' => $elapsedMs,
                 'message' => $msg
             ];

@@ -82,12 +82,14 @@ try {
         // duplicate, bulk-delete or re-price the entire catalogue, and
         // action=adjust_stock let them rewrite stock levels at will.
         dt_api_require_admin('change the product catalogue');
+        $verifiedAdmin = dt_api_current_admin();
+        $verifiedOperator = trim((string)($verifiedAdmin['name'] ?? ($verifiedAdmin['email'] ?? 'Admin')));
 
         $rawInput = file_get_contents('php://input');
         $jsonData = json_decode($rawInput, true) ?: [];
         $data = array_merge($_POST, $jsonData);
 
-        $action = trim($data['action'] ?? ($method === 'DELETE' ? 'delete' : 'create'));
+        $action = strtolower(trim((string)($data['action'] ?? ($method === 'DELETE' ? 'delete' : 'create'))));
         $targetId = (int)($data['id'] ?? ($_GET['id'] ?? 0));
 
         // Create Product
@@ -118,49 +120,90 @@ try {
             exit;
         }
 
-        // Adjust Stock (Increment / Decrement Delta)
+        // Adjust Stock (Integer Non-Zero Delta with Verified Operator, DT-098 / DT-112)
         if ($action === 'adjust_stock') {
             if ($targetId <= 0) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Product ID is required for stock adjustment.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $delta = (int)($data['adjustment'] ?? $data['delta'] ?? 0);
+            $rawDelta = $data['adjustment'] ?? ($data['delta'] ?? null);
+            if ($rawDelta === null || $rawDelta === '' || !is_numeric($rawDelta) || floor((float)$rawDelta) != (float)$rawDelta) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Stock delta/adjustment must be a non-zero whole integer.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            $delta = (int)$rawDelta;
             $reason = trim((string)($data['reason'] ?? ''));
-            $operator = trim((string)($currentUser['name'] ?? ($currentUser['username'] ?? ($data['operator'] ?? 'Admin'))));
+            $depot = trim((string)($data['depot'] ?? ($data['location'] ?? '')));
             $movementType = trim((string)($data['movement_type'] ?? ''));
+            $lowerMove = strtolower($movementType);
+            if (($lowerMove === 'inward' || $depot !== '') && strlen($reason) < 3) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'A descriptive reason / consignment source (min 3 characters) is required for inward or depot movements.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            if ($depot !== '' && stripos($reason, $depot) === false) {
+                $reason .= ' [' . substr($depot, 0, 60) . ']';
+            }
+            $rawIdem = trim((string)($data['idempotency_key'] ?? ($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? '')));
+            $cleanIdem = preg_replace('/[^a-zA-Z0-9_:-]/', '', $rawIdem);
             $ref = trim((string)($data['reference_id'] ?? ($data['ref'] ?? '')));
+            if ($cleanIdem !== '' && strlen($cleanIdem) >= 6) {
+                $ref = 'idem:' . substr($cleanIdem, 0, 64);
+            }
             $variantId = !empty($data['variant_id']) ? (int)$data['variant_id'] : null;
-            $res = ProductCatalog::adjustStock($targetId, $delta, $reason, $operator, $variantId, $ref, $movementType);
+            $expectedVersion = (isset($data['expected_version']) && is_numeric($data['expected_version'])) ? (int)$data['expected_version'] : null;
+
+            $res = ProductCatalog::adjustStock($targetId, $delta, $reason, $verifiedOperator, $variantId, $ref, $movementType, $expectedVersion);
+            if (empty($res['success'])) {
+                http_response_code((int)($res['http_status'] ?? 400));
+            }
             echo json_encode($res, JSON_PRETTY_PRINT);
             exit;
         }
 
-        // Duplicate Product
+        // Duplicate Product (Atomic Draft Clone, DT-104)
         if ($action === 'duplicate') {
             if ($targetId <= 0) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Product ID is required for duplication.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $res = ProductCatalog::duplicate($targetId);
+            $copyStock = !empty($data['copy_stock']);
+            $res = ProductCatalog::duplicate($targetId, $copyStock);
+            http_response_code((int)($res['http_status'] ?? (!empty($res['success']) ? 201 : 400)));
             echo json_encode($res, JSON_PRETTY_PRINT);
             exit;
         }
 
-        // Delete / Trash Product
-        if ($action === 'delete' || $action === 'trash') {
+        // Archive / Trash / Delete Product (DT-103)
+        if ($action === 'archive' || $action === 'trash') {
+            if ($targetId <= 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Product ID is required for archive.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            $res = ProductCatalog::archive($targetId);
+            http_response_code((int)($res['http_status'] ?? (!empty($res['success']) ? 200 : 400)));
+            echo json_encode($res, JSON_PRETTY_PRINT);
+            exit;
+        }
+
+        if ($action === 'delete') {
             if ($targetId <= 0) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Product ID is required for deletion.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $ok = ProductCatalog::delete($targetId, true);
-            echo json_encode(['success' => $ok, 'id' => $targetId, 'message' => $ok ? 'Product permanently removed from database.' : 'Failed to remove product.'], JSON_PRETTY_PRINT);
+            $permanent = !array_key_exists('permanent', $data) ? true : !empty($data['permanent']);
+            $res = ProductCatalog::deleteWithReport($targetId, $permanent);
+            http_response_code((int)($res['http_status'] ?? (!empty($res['success']) ? 200 : 400)));
+            echo json_encode($res, JSON_PRETTY_PRINT);
             exit;
         }
 
-        // Bulk Delete Products
+        // Bulk Delete Products (honest per-row affected count & dependency guard, DT-103)
         if ($action === 'bulk_delete') {
             $ids = $data['ids'] ?? [];
             if (is_string($ids)) {
@@ -171,8 +214,9 @@ try {
                 echo json_encode(['success' => false, 'message' => 'List of product IDs required.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $count = ProductCatalog::bulkDelete($ids, true);
-            echo json_encode(['success' => true, 'affected_count' => $count, 'message' => "Permanently deleted {$count} products from database."], JSON_PRETTY_PRINT);
+            $permanent = !array_key_exists('permanent', $data) ? true : !empty($data['permanent']);
+            $count = ProductCatalog::bulkDelete($ids, $permanent);
+            echo json_encode(['success' => true, 'affected_count' => $count, 'deleted_count' => $count, 'message' => "Processed {$count} product(s) cleanly."], JSON_PRETTY_PRINT);
             exit;
         }
 
@@ -199,13 +243,32 @@ try {
                 echo json_encode(['success' => false, 'message' => 'Product ID and new status required.'], JSON_PRETTY_PRINT);
                 exit;
             }
-            $ok = ProductCatalog::updateStatus($targetId, trim($data['status']));
+            $ok = ProductCatalog::updateStatus($targetId, trim((string)$data['status']));
             echo json_encode(['success' => $ok, 'id' => $targetId, 'status' => $data['status']], JSON_PRETTY_PRINT);
             exit;
         }
+
+        // Reject unknown mutation action explicitly instead of falling through to public GET list (DT-115)
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'unknown_action',
+            'message' => "Unknown product mutation action '{$action}'."
+        ], JSON_PRETTY_PRINT);
+        exit;
     }
 
     // ── 2. READ ACTIONS (GET) ──
+    $getAction = strtolower(trim((string)($_GET['action'] ?? '')));
+    if (in_array($getAction, ['create', 'update', 'quick_edit', 'adjust_stock', 'duplicate', 'delete', 'trash', 'archive', 'bulk_delete', 'bulk_update', 'toggle_status'], true)) {
+        http_response_code(405);
+        echo json_encode([
+            'success' => false,
+            'error' => 'method_not_allowed',
+            'message' => "Product mutation action '{$getAction}' requires POST/PUT/DELETE with CSRF token."
+        ], JSON_PRETTY_PRINT);
+        exit;
+    }
     $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
     $sku = isset($_GET['sku']) ? trim($_GET['sku']) : '';
     $category = isset($_GET['category']) ? trim($_GET['category']) : '';

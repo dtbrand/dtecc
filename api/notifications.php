@@ -22,7 +22,8 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/NotificationManager.php';
 require_once __DIR__ . '/_guard.php';
 
-dt_api_require_admin('manage notifications');
+$adminActor = dt_api_require_admin('manage notifications');
+$currentAdminId = (int)($adminActor['id'] ?? 0);
 
 use DTBrand\Database;
 use DTBrand\NotificationManager;
@@ -125,7 +126,8 @@ try {
             'recipient_name' => $data['recipient_name'] ?? null,
             'order_id' => !empty($data['order_id']) ? (int)$data['order_id'] : null,
             'provider' => $data['provider'] ?? null,
-            'simulate_fail' => !empty($data['simulate_fail'])
+            'simulate_fail' => !empty($data['simulate_fail']),
+            'is_test' => ($action === 'send_test'),
         ];
 
         if ($recipient === '' || $templateKey === '') {
@@ -146,10 +148,22 @@ try {
     // SINGLE MESSAGE RETRY
     if ($action === 'retry') {
         $logId = (int)($data['log_id'] ?? ($_GET['log_id'] ?? 0));
+        if ($logId <= 0) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'status' => 'invalid', 'message' => 'Valid log_id required.']);
+            exit;
+        }
         $result = NotificationManager::retryMessage($logId);
         if (empty($result['success'])) {
             $st = (string)($result['status'] ?? '');
-            http_response_code($st === 'not_found' ? 404 : ($st === 'unavailable' ? 503 : 422));
+            $code = match ($st) {
+                'not_found' => 404,
+                'unavailable' => 503,
+                'invalid' => 400,
+                'ineligible', 'max_retries_exceeded', 'opted_out' => 409,
+                default => 422,
+            };
+            http_response_code($code);
         }
         echo json_encode($result);
         exit;
@@ -161,7 +175,13 @@ try {
         $result = NotificationManager::batchRetry($logIds);
         if (empty($result['success'])) {
             $st = (string)($result['status'] ?? '');
-            http_response_code($st === 'unavailable' ? 503 : 422);
+            $code = match ($st) {
+                'unavailable' => 503,
+                'invalid' => 400,
+                'ineligible', 'max_retries_exceeded', 'opted_out' => 409,
+                default => 422,
+            };
+            http_response_code($code);
         }
         echo json_encode($result);
         exit;
@@ -222,7 +242,7 @@ try {
     // 2. EXISTING USER NOTIFICATION ACTIONS (BELL & IN-APP)
     // ─────────────────────────────────────────────────────────────
 
-    // MARK IN-APP NOTIFICATION AS READ
+    // MARK IN-APP NOTIFICATION AS READ (SCOPED TO CALLER, NO GLOBAL WIPE)
     if ($action === 'mark_read') {
         if (!$hasNotificationsTable) {
             http_response_code(503);
@@ -230,13 +250,39 @@ try {
             exit;
         }
         $id = (int)($data['id'] ?? ($_GET['id'] ?? 0));
+        $mode = strtolower(trim((string)($data['mode'] ?? ($data['scope'] ?? ''))));
         if ($id > 0) {
-            $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE id = ?');
+            $chk = $pdo->prepare('SELECT id, user_id, customer_id, is_read FROM notifications WHERE id = ? LIMIT 1');
+            $chk->execute([$id]);
+            $row = $chk->fetch(\PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'error' => 'not_found', 'message' => 'Notification not found.']);
+                exit;
+            }
+            $rowUserId = (int)($row['user_id'] ?? 0);
+            $rowCustId = (int)($row['customer_id'] ?? 0);
+            $isOwnOrAdminBroadcast = ($rowCustId === 0) && ($rowUserId === $currentAdminId || $rowUserId === 0);
+            if (!$isOwnOrAdminBroadcast) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'error' => 'forbidden_notification_scope', 'message' => 'You cannot modify notifications belonging to another account.']);
+                exit;
+            }
+            $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND is_read = 0');
             $stmt->execute([$id]);
-        } else {
-            $pdo->exec('UPDATE notifications SET is_read = 1 WHERE is_read = 0');
+            $affected = $stmt->rowCount();
+            echo json_encode(['success' => true, 'affected_count' => $affected, 'message' => $affected > 0 ? 'Notification marked as read' : 'Notification already read']);
+            exit;
         }
-        echo json_encode(['success' => true, 'message' => 'Notifications marked as read']);
+        if ($mode !== 'all_own') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'id_or_mode_required', 'message' => 'Provide notification id or mode=all_own.']);
+            exit;
+        }
+        $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE is_read = 0 AND (user_id = ? OR (user_id IS NULL AND (customer_id IS NULL OR customer_id = 0)))');
+        $stmt->execute([$currentAdminId]);
+        $affected = $stmt->rowCount();
+        echo json_encode(['success' => true, 'affected_count' => $affected, 'message' => "Marked {$affected} notification(s) as read"]);
         exit;
     }
 
@@ -276,7 +322,7 @@ try {
         exit;
     }
 
-    // DELETE IN-APP NOTIFICATION
+    // DELETE IN-APP NOTIFICATION (SCOPED)
     if ($action === 'delete') {
         if (!$hasNotificationsTable) {
             http_response_code(503);
@@ -289,19 +335,30 @@ try {
             echo json_encode(['success' => false, 'error' => 'Valid notification ID required']);
             exit;
         }
-        $stmt = $pdo->prepare('DELETE FROM notifications WHERE id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->rowCount() <= 0) {
+        $chk = $pdo->prepare('SELECT id, user_id, customer_id FROM notifications WHERE id = ? LIMIT 1');
+        $chk->execute([$id]);
+        $row = $chk->fetch(\PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
             http_response_code(404);
             echo json_encode(['success' => false, 'error' => 'Notification not found']);
             exit;
         }
-        echo json_encode(['success' => true, 'message' => 'Notification deleted']);
+        $rowUserId = (int)($row['user_id'] ?? 0);
+        $rowCustId = (int)($row['customer_id'] ?? 0);
+        $isOwnOrAdminBroadcast = ($rowCustId === 0) && ($rowUserId === $currentAdminId || $rowUserId === 0);
+        if (!$isOwnOrAdminBroadcast) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'forbidden_notification_scope', 'message' => 'You cannot delete notifications belonging to another account.']);
+            exit;
+        }
+        $stmt = $pdo->prepare('DELETE FROM notifications WHERE id = ?');
+        $stmt->execute([$id]);
+        echo json_encode(['success' => true, 'affected_count' => $stmt->rowCount(), 'message' => 'Notification deleted']);
         exit;
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 3. DEFAULT GET FEED (BELL / HEADER POLLING)
+    // 3. DEFAULT GET FEED (BELL / HEADER POLLING — SCOPED TO CALLER)
     // ─────────────────────────────────────────────────────────────
     $limit = isset($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 20;
     $unreadOnly = !empty($_GET['unread_only']);
@@ -310,11 +367,15 @@ try {
     $unreadCount = 0;
 
     if ($hasNotificationsTable) {
-        $whereSql = $unreadOnly ? 'WHERE is_read = 0' : '';
-        $stmt = $pdo->query("SELECT * FROM notifications {$whereSql} ORDER BY id DESC LIMIT {$limit}");
-        $notifications = $stmt ? ($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: []) : [];
+        $scopeSql = '(user_id = ? OR (user_id IS NULL AND (customer_id IS NULL OR customer_id = 0)))';
+        $whereSql = $unreadOnly ? "WHERE {$scopeSql} AND is_read = 0" : "WHERE {$scopeSql}";
+        $stmt = $pdo->prepare("SELECT * FROM notifications {$whereSql} ORDER BY id DESC LIMIT {$limit}");
+        $stmt->execute([$currentAdminId]);
+        $notifications = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
 
-        $cntRow = $pdo->query('SELECT COUNT(*) AS unread FROM notifications WHERE is_read = 0')->fetch(\PDO::FETCH_ASSOC);
+        $cntStmt = $pdo->prepare("SELECT COUNT(*) AS unread FROM notifications WHERE {$scopeSql} AND is_read = 0");
+        $cntStmt->execute([$currentAdminId]);
+        $cntRow = $cntStmt->fetch(\PDO::FETCH_ASSOC);
         $unreadCount = (int)($cntRow['unread'] ?? 0);
     }
 

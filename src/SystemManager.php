@@ -522,11 +522,17 @@ class SystemManager
         }
         $cleanTables = array_values(array_unique($cleanTables));
 
+        $t0 = microtime(true);
+        $operation = 'unavailable';
+        $perTableResults = [];
+        $skippedCount = 0;
+        $failedCount = 0;
         if ($this->pdo === null) {
             if (!Database::isMockMode()) {
                 return ['success' => false, 'optimized_tables' => [], 'count' => 0, 'message' => 'Database connection unavailable.'];
             }
             $optimized = count($cleanTables);
+            $operation = 'mock_mode';
         } elseif (!Database::isMockMode()) {
             if (empty($cleanTables)) {
                 return ['success' => false, 'optimized_tables' => [], 'count' => 0, 'message' => 'No valid table identifiers supplied.'];
@@ -534,26 +540,65 @@ class SystemManager
             try {
                 $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
                 if ($driver === 'sqlite') {
+                    $operation = 'sqlite_pragma_optimize';
                     $this->pdo->exec('PRAGMA optimize');
-                    $optimized = count($cleanTables);
+                    $optimized = 0;
+                    $skippedCount = count($cleanTables);
+                    foreach ($cleanTables as $ct) {
+                        $perTableResults[] = ['table' => $ct, 'status' => 'not_applicable_sqlite_pragma_optimize', 'supported' => false];
+                    }
                 } else {
+                    $operation = 'mysql_optimize_table';
                     $tableList = implode(', ', array_map(fn($t) => "`{$t}`", $cleanTables));
                     // OPTIMIZE TABLE returns result sets in MySQL/MariaDB; drain all rows so subsequent unbuffered calls never hit SQLSTATE 2014
                     $optStmt = $this->pdo->query("OPTIMIZE TABLE {$tableList}");
+                    $rows = [];
                     if ($optStmt) {
                         do {
-                            $optStmt->fetchAll();
+                            $chunk = $optStmt->fetchAll(\PDO::FETCH_ASSOC);
+                            if (!empty($chunk)) {
+                                $rows = array_merge($rows, $chunk);
+                            }
                         } while ($optStmt->nextRowset());
                         $optStmt->closeCursor();
                     }
-                    $optimized = count($cleanTables);
+                    $byTable = [];
+                    foreach ($rows as $row) {
+                        $tblFull = (string)($row['Table'] ?? '');
+                        $tblShort = str_contains($tblFull, '.') ? substr($tblFull, strrpos($tblFull, '.') + 1) : $tblFull;
+                        $tblKey = $tblShort !== '' ? $tblShort : ($cleanTables[0] ?? 'unknown');
+                        $byTable[$tblKey][] = $row;
+                    }
+                    foreach ($cleanTables as $ct) {
+                        $tblRows = $byTable[$ct] ?? [];
+                        $hasErr = false;
+                        $hasOk = false;
+                        foreach ($tblRows as $r) {
+                            $mt = strtolower((string)($r['Msg_type'] ?? ''));
+                            $mx = (string)($r['Msg_text'] ?? '');
+                            if ($mt === 'error') {
+                                $hasErr = true;
+                            } elseif ($mt === 'status' && (strcasecmp($mx, 'OK') === 0 || stripos($mx, 'already up to date') !== false)) {
+                                $hasOk = true;
+                            }
+                        }
+                        if ($hasErr || !$hasOk) {
+                            $failedCount++;
+                            $perTableResults[] = ['table' => $ct, 'status' => 'failed'];
+                        } else {
+                            $optimized++;
+                            $perTableResults[] = ['table' => $ct, 'status' => 'optimized'];
+                        }
+                    }
                 }
             } catch (\Throwable $e) {
                 return ['success' => false, 'optimized_tables' => [], 'count' => 0, 'message' => 'Database table optimization failed.'];
             }
         } else {
             $optimized = count($cleanTables);
+            $operation = 'mock_mode';
         }
+        $elapsedMs = (int)max(0, round((microtime(true) - $t0) * 1000));
 
         AuditManager::getInstance()->log(
             'system',
@@ -561,17 +606,25 @@ class SystemManager
             'database',
             'mysql',
             null,
-            ['tables' => $cleanTables, 'optimized_count' => $optimized],
-            'success',
-            "Optimized {$optimized} database tables.",
+            ['operation' => $operation, 'tables' => $cleanTables, 'optimized_count' => $optimized, 'skipped_count' => $skippedCount, 'failed_count' => $failedCount],
+            $failedCount > 0 ? 'warning' : 'success',
+            "Database optimization ({$operation}): {$optimized} optimized, {$skippedCount} skipped, {$failedCount} failed.",
             $adminId
         );
 
         return [
-            'success' => true,
+            'success' => $failedCount === 0,
+            'operation' => $operation,
             'optimized_tables' => $cleanTables,
             'count' => $optimized,
-            'message' => "Successfully optimized and defragmented {$optimized} tables."
+            'optimized_count' => $optimized,
+            'skipped_count' => $skippedCount,
+            'failed_count' => $failedCount,
+            'elapsed_ms' => $elapsedMs,
+            'results' => $perTableResults,
+            'message' => $operation === 'sqlite_pragma_optimize'
+                ? 'SQLite PRAGMA optimize completed across planner (' . count($cleanTables) . ' tables validated).'
+                : "Optimized {$optimized} tables ({$skippedCount} skipped, {$failedCount} failed)."
         ];
     }
 

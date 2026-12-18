@@ -41,6 +41,9 @@
     "vars": {
         "ORIGIN_URL": "https://dt.dt-brands.workers.dev",
     },
+    "triggers": {
+        "crons": ["0 3 * * *"],
+    },
     "previews": {
         "vars": {
             "ORIGIN_URL": "https://dt.dt-brands.workers.dev",

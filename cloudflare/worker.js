@@ -5,7 +5,7 @@
 
 import { buildAdminDashboardPayload } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
-import { renderThemeHeadInjection } from './lib/phase2-handlers.js';
+import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { getStorageStatus, readCloudObject, sendTransactionalEmail } from './lib/storage.js';
 import {
     ADMIN_COOKIE,
@@ -1369,5 +1369,14 @@ export default {
             );
             return jsonResponse({ success: false, message: 'Internal server error.' }, 500);
         }
+    },
+
+    async scheduled(controller, env, ctx) {
+        ctx.waitUntil(
+            (async () => {
+                await ensureRuntimeSchema(env);
+                await runScheduledAudit(env, controller?.cron ? `cron:${controller.cron}` : 'cron');
+            })()
+        );
     },
 };

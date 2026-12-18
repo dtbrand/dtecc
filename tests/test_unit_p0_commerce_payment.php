@@ -113,6 +113,8 @@ echo "   SLICE P0-3 COMMERCE, ORDERS, PAYMENTS & WEBHOOKS SUITE\n";
 echo "========================================================================\n";
 
 $baseSchema = "
+    CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, phone TEXT, password_hash TEXT, role TEXT DEFAULT 'super_admin', status TEXT DEFAULT 'active');
+    INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
     CREATE TABLE customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, password_hash TEXT, type TEXT DEFAULT 'retail', status TEXT DEFAULT 'active', tier TEXT DEFAULT 'Standard', total_orders INTEGER DEFAULT 0, lifetime_spend REAL DEFAULT 0, created_at TEXT);
     CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, sku TEXT, retail_price REAL, wholesale_price REAL, reseller_price REAL, customer_price REAL, sale_price REAL DEFAULT 0, selling_type TEXT DEFAULT 'single_piece', stock_qty INTEGER DEFAULT 0, status TEXT DEFAULT 'in_stock');
     CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, sku TEXT, color_name TEXT, size_name TEXT, stock_qty INTEGER DEFAULT 0);

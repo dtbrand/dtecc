@@ -860,14 +860,27 @@ class OrderManager
                         $custVals = "?, ?, ?, ?, 'active', ?";
                         $custParams = [$customerName, $customerPhone, $orderData['customer_email'] ?? '', $custType, $nowTs];
                         try {
-                            if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+                            $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                            $needsEmptyPw = false;
+                            if ($driver === 'sqlite') {
+                                $pwRows = $pdo->query("PRAGMA table_info('customers')")->fetchAll(\PDO::FETCH_ASSOC);
+                                foreach ($pwRows as $colInfo) {
+                                    if (($colInfo['name'] ?? '') === 'password_hash' && !empty($colInfo['notnull']) && ($colInfo['dflt_value'] ?? null) === null) {
+                                        $needsEmptyPw = true;
+                                        break;
+                                    }
+                                }
+                            } else {
                                 $pwStmt = $pdo->query("SHOW COLUMNS FROM `customers` LIKE 'password_hash'");
                                 $pwCol = $pwStmt ? $pwStmt->fetch(\PDO::FETCH_ASSOC) : null;
                                 if ($pwCol && ($pwCol['Null'] ?? 'YES') === 'NO' && ($pwCol['Default'] ?? null) === null) {
-                                    $custCols = "name, phone, email, password_hash, type, status, created_at";
-                                    $custVals = "?, ?, ?, ?, ?, 'active', ?";
-                                    $custParams = [$customerName, $customerPhone, $orderData['customer_email'] ?? '', '', $custType, $nowTs];
+                                    $needsEmptyPw = true;
                                 }
+                            }
+                            if ($needsEmptyPw) {
+                                $custCols = "name, phone, email, password_hash, type, status, created_at";
+                                $custVals = "?, ?, ?, ?, ?, 'active', ?";
+                                $custParams = [$customerName, $customerPhone, $orderData['customer_email'] ?? '', '', $custType, $nowTs];
                             }
                         } catch (\Exception $pwEx) {
                             // Column introspection is a convenience, not a

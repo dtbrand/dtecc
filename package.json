@@ -4,6 +4,9 @@
   "type": "module",
   "description": "DT Brand's & Jai Hanuman Tex Commerce & WhatsApp CRM Platform",
   "private": true,
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "lint:js": "eslint \"assets/js/**/*.js\" \"Shared/**/*.js\" \"admin/**/*.js\" --no-error-on-unmatched-pattern",
     "lint:css": "stylelint \"assets/css/**/*.css\" \"Shared/**/*.css\" \"admin/**/*.css\" --allow-empty-input",

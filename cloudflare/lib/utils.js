@@ -560,6 +560,91 @@ export async function ensureRuntimeSchema(env) {
             ('daily_health_watchdog', 'Daily System & Data Integrity Audit', 'daily.schedule', '{"cron":"0 3 * * *"}', 'run_auto_audit', '{"apply_safe_repairs":false,"record_proposals":true}', 1),
             ('low_stock_alert_digest', 'Low Stock Threshold Watchdog', 'stock.threshold_crossed', '{"threshold":25}', 'create_audit_finding', '{"severity":"medium","notify_admin":true}', 1),
             ('b2b_pending_review_alert', 'Pending B2B KYC Queue Reminder', 'customer.registered', '{"types":["wholesale","retailer","reseller"]}', 'queue_admin_notice', '{"target":"admin_inbox"}', 1)`,
+        `CREATE TABLE IF NOT EXISTS admin_roles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            is_system INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS admin_role_permissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            role_slug TEXT NOT NULL,
+            module TEXT NOT NULL,
+            action TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(role_slug, module, action)
+        )`,
+        `CREATE TABLE IF NOT EXISTS admin_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL,
+            user_name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+            user_agent TEXT DEFAULT '',
+            device_type TEXT DEFAULT 'desktop',
+            location TEXT DEFAULT 'Surat, Gujarat, IN',
+            status TEXT NOT NULL DEFAULT 'active',
+            last_activity TEXT DEFAULT CURRENT_TIMESTAMP,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS admin_login_audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT NULL,
+            attempted_identity TEXT NOT NULL,
+            ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+            user_agent TEXT DEFAULT '',
+            status TEXT NOT NULL,
+            failure_reason TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS security_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'info',
+            actor_id INTEGER DEFAULT NULL,
+            actor_name TEXT DEFAULT 'system',
+            target_type TEXT DEFAULT NULL,
+            target_id TEXT DEFAULT NULL,
+            description TEXT NOT NULL,
+            metadata_json TEXT DEFAULT '{}',
+            ip_address TEXT DEFAULT NULL,
+            user_agent TEXT DEFAULT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS product_price_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            product_type TEXT NOT NULL DEFAULT 'single_piece',
+            role_tier TEXT NOT NULL DEFAULT 'all',
+            field_name TEXT NOT NULL,
+            old_price REAL DEFAULT NULL,
+            new_price REAL NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT 'INR',
+            changed_by TEXT NOT NULL DEFAULT 'admin',
+            changed_by_id INTEGER DEFAULT NULL,
+            change_reason TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT NULL,
+            customer_id INTEGER DEFAULT NULL,
+            type TEXT NOT NULL DEFAULT 'info',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            link TEXT DEFAULT '',
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `ALTER TABLE notifications_log ADD COLUMN mode TEXT DEFAULT 'dispatch'`,
+        `ALTER TABLE notifications_log ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE notifications_log ADD COLUMN last_retry_at TEXT DEFAULT NULL`,
+        `ALTER TABLE notifications_log ADD COLUMN queued_at TEXT DEFAULT NULL`,
+        `ALTER TABLE notifications_log ADD COLUMN sent_at TEXT DEFAULT NULL`,
     ];
     for (const sql of alterStmts) {
         try {
@@ -1314,12 +1399,33 @@ export async function getSessionContext(request, env) {
             const dbAdmin = await env.DB.prepare('SELECT id, name, email, role, status FROM users WHERE id = ? LIMIT 1')
                 .bind(Number(adminData.aid))
                 .first();
-            if (dbAdmin && dbAdmin.status === 'active') {
+            const roleNorm = String(dbAdmin?.role || '')
+                .trim()
+                .toLowerCase();
+            let sessionValid =
+                Boolean(dbAdmin) &&
+                String(dbAdmin.status || '').toLowerCase() === 'active' &&
+                ADMIN_STAFF_ROLES.has(roleNorm);
+            if (sessionValid && adminData.sid) {
+                const sessRow = await env.DB.prepare(
+                    'SELECT status FROM admin_sessions WHERE session_id = ? AND user_id = ? LIMIT 1'
+                )
+                    .bind(String(adminData.sid), Number(dbAdmin.id))
+                    .first()
+                    .catch(() => undefined);
+                if (sessRow !== undefined) {
+                    if (!sessRow || String(sessRow.status || '').toLowerCase() !== 'active') {
+                        sessionValid = false;
+                    }
+                }
+            }
+            if (sessionValid) {
                 admin = {
                     id: Number(dbAdmin.id),
                     name: dbAdmin.name,
                     email: dbAdmin.email,
-                    role: dbAdmin.role || 'admin',
+                    role: roleNorm,
+                    sid: adminData.sid ? String(adminData.sid) : '',
                 };
             }
         }
@@ -1336,6 +1442,153 @@ export async function getSessionContext(request, env) {
           : 'guest';
 
     return { sid, sidNew, user, admin, isAdmin: admin !== null, userRole };
+}
+
+export const ADMIN_STAFF_ROLES = new Set(['super_admin', 'admin', 'manager', 'catalog_staff', 'support_staff']);
+
+export const DEFAULT_ROLE_PERMISSIONS = {
+    admin: {
+        products: ['view', 'create', 'edit', 'export'],
+        orders: ['view', 'edit', 'approve', 'refund', 'export'],
+        customers: ['view', 'edit', 'approve', 'export'],
+        inventory: ['view', 'adjust_stock', 'export'],
+        payments: ['view', 'refund', 'export'],
+        shipping: ['view', 'edit'],
+        marketing: ['view', 'create', 'edit'],
+        reviews: ['view', 'approve', 'delete'],
+        reports: ['view', 'export'],
+        users: ['view'],
+        system: ['view_logs'],
+        integrations: ['view'],
+        ai: ['view', 'create'],
+        auto_audit: ['view'],
+        customizer: ['view', 'create', 'edit'],
+        support: ['view', 'create', 'edit', 'approve'],
+    },
+    manager: {
+        products: ['view'],
+        orders: ['view', 'edit', 'export'],
+        customers: ['view'],
+        inventory: ['view', 'adjust_stock', 'export'],
+        payments: ['view', 'export'],
+        shipping: ['view', 'edit'],
+        reports: ['view'],
+        ai: ['view'],
+        auto_audit: ['view'],
+        customizer: ['view'],
+        support: ['view', 'create', 'edit'],
+    },
+    catalog_staff: {
+        products: ['view', 'create', 'edit', 'export'],
+        inventory: ['view'],
+        marketing: ['view'],
+        reviews: ['view'],
+        customizer: ['view'],
+        ai: ['view'],
+    },
+    support_staff: {
+        products: ['view'],
+        orders: ['view'],
+        customers: ['view'],
+        shipping: ['view'],
+        reviews: ['view', 'approve'],
+        support: ['view', 'create', 'edit', 'approve'],
+        ai: ['view'],
+    },
+};
+
+export async function hasAdminPermission(env, session, moduleName, actionName) {
+    if (!session?.isAdmin || !session?.admin || Number(session.admin.id || 0) <= 0) {
+        return false;
+    }
+    const role = String(session.admin.role || '')
+        .trim()
+        .toLowerCase();
+    if (!ADMIN_STAFF_ROLES.has(role)) return false;
+    if (role === 'super_admin') return true;
+    const mod = String(moduleName || '')
+        .trim()
+        .toLowerCase();
+    const act = String(actionName || '')
+        .trim()
+        .toLowerCase();
+    if (!mod || !act) return false;
+
+    const settingRow = await env?.DB?.prepare('SELECT value FROM settings WHERE key_name = ? LIMIT 1')
+        .bind(`role_perms_${slugify(role)}`)
+        .first()
+        .catch(() => null);
+    if (settingRow && settingRow.value) {
+        try {
+            const parsed = JSON.parse(String(settingRow.value));
+            if (parsed && typeof parsed === 'object') {
+                const modArr = parsed[mod];
+                if (Array.isArray(modArr)) {
+                    return modArr.map((x) => String(x).toLowerCase()).includes(act);
+                }
+                const flatKey = `${mod}:${act}`;
+                if (Object.prototype.hasOwnProperty.call(parsed, flatKey)) {
+                    return Boolean(parsed[flatKey]);
+                }
+            }
+        } catch {
+            // fall through to DB table / default matrix
+        }
+    }
+
+    const dbPerm = await env?.DB?.prepare(
+        'SELECT 1 AS ok FROM admin_role_permissions WHERE role_slug = ? AND module = ? AND action = ? LIMIT 1'
+    )
+        .bind(role, mod, act)
+        .first()
+        .catch(() => undefined);
+    if (dbPerm !== undefined) {
+        if (dbPerm && Number(dbPerm.ok) === 1) return true;
+        // Also check EXTENDED_MATRIX parity defaults if table hasn't been seeded with extended modules
+        if (['ai', 'auto_audit', 'customizer', 'support', 'integrations'].includes(mod)) {
+            const extActs = DEFAULT_ROLE_PERMISSIONS[role]?.[mod] || [];
+            if (extActs.includes(act)) return true;
+        }
+        return false;
+    }
+
+    const acts = DEFAULT_ROLE_PERMISSIONS[role]?.[mod] || [];
+    return acts.includes(act);
+}
+
+export async function requireAdminPermission(env, session, moduleName, actionName, actionLabel = '') {
+    if (!session?.isAdmin || !session?.admin || Number(session.admin.id || 0) <= 0) {
+        return jsonResponse(
+            {
+                success: false,
+                error: 'unauthorized',
+                message: `Admin sign-in required${actionLabel ? ` to ${actionLabel}` : ''}.`,
+            },
+            401
+        );
+    }
+    const ok = await hasAdminPermission(env, session, moduleName, actionName);
+    if (ok) return null;
+    await env?.DB?.prepare(
+        "INSERT INTO security_events (category, severity, actor_id, actor_name, target_type, target_id, description) VALUES ('permission_denied', 'warning', ?, ?, 'permission', ?, ?)"
+    )
+        .bind(
+            Number(session.admin.id),
+            String(session.admin.email || session.admin.name || 'admin'),
+            `${moduleName}:${actionName}`,
+            `Role ${session.admin.role} denied ${moduleName}:${actionName}`
+        )
+        .run()
+        .catch(() => null);
+    return jsonResponse(
+        {
+            success: false,
+            error: 'forbidden_permission',
+            required_permission: `${moduleName}:${actionName}`,
+            message: `Forbidden: Missing permission ${moduleName}:${actionName}${actionLabel ? ` to ${actionLabel}` : ''}.`,
+        },
+        403
+    );
 }
 
 export async function logAudit(env, actor, action, entityType, entityId, details, request) {
@@ -1386,15 +1639,38 @@ export async function ensureB2bAndLinkSchema(env) {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ticket_code TEXT NOT NULL UNIQUE,
             customer_id INTEGER NOT NULL,
+            assigned_admin_id INTEGER DEFAULT NULL,
             channel TEXT DEFAULT 'wholesale',
             order_number TEXT DEFAULT '',
             category TEXT DEFAULT 'General Query',
             message TEXT NOT NULL,
             status TEXT DEFAULT 'In Progress',
             admin_reply TEXT DEFAULT '',
+            version INTEGER NOT NULL DEFAULT 1,
+            is_archived INTEGER NOT NULL DEFAULT 0,
+            archived_at TEXT DEFAULT NULL,
+            archived_by INTEGER DEFAULT NULL,
+            deleted_at TEXT DEFAULT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
+        `CREATE TABLE IF NOT EXISTS support_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER NOT NULL,
+            sender_role TEXT NOT NULL DEFAULT 'admin',
+            sender_id INTEGER DEFAULT NULL,
+            sender_name TEXT NOT NULL DEFAULT 'Support Agent',
+            message TEXT NOT NULL,
+            is_internal INTEGER NOT NULL DEFAULT 0,
+            delivery_status TEXT NOT NULL DEFAULT 'recorded',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        'ALTER TABLE support_tickets ADD COLUMN assigned_admin_id INTEGER DEFAULT NULL',
+        'ALTER TABLE support_tickets ADD COLUMN version INTEGER NOT NULL DEFAULT 1',
+        'ALTER TABLE support_tickets ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0',
+        'ALTER TABLE support_tickets ADD COLUMN archived_at TEXT DEFAULT NULL',
+        'ALTER TABLE support_tickets ADD COLUMN archived_by INTEGER DEFAULT NULL',
+        'ALTER TABLE support_tickets ADD COLUMN deleted_at TEXT DEFAULT NULL',
         "ALTER TABLE wallet_transactions ADD COLUMN status TEXT DEFAULT 'completed'",
         'ALTER TABLE wallet_transactions ADD COLUMN balance_after REAL DEFAULT 0',
         "ALTER TABLE wallet_transactions ADD COLUMN reference_note TEXT DEFAULT ''",

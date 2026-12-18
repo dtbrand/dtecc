@@ -28,29 +28,29 @@ header('Content-Type: application/json; charset=utf-8');
 try {
     Auth::initSession();
 
-    $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']);
-    $user = Auth::getCurrentUser() ?? ($_SESSION['user'] ?? null);
-    $role = strtolower(trim((string)($user['role'] ?? ($user['type'] ?? ''))));
+    $action = strtolower(trim((string)($_REQUEST['action'] ?? 'history')));
+    $adminActor = dt_api_require_admin('access pricing and margin controls', false);
+    if (in_array($action, ['record', 'update_price'], true)) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'error' => 'POST method required for pricing updates.'], JSON_PRETTY_PRINT);
+            exit;
+        }
+        $adminActor = dt_api_require_permission('products', 'edit', 'update product pricing', true);
+    } else {
+        $adminActor = dt_api_require_permission('products', 'view', 'view price history and matrices', false);
+    }
 
-    if (!$isAdmin && $role !== 'admin' && $role !== 'superadmin') {
-        http_response_code(403);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Forbidden: Price history and internal audit records are restricted to administrators only.'
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    $pdo = \DTBrand\Database::getConnection();
+    if ($pdo === null || \DTBrand\Database::isMockMode()) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'source_state' => 'UNAVAILABLE', 'error' => 'Pricing database unavailable.'], JSON_PRETTY_PRINT);
         exit;
     }
 
     $manager = PriceHistoryManager::getInstance();
-    $action = trim((string)($_REQUEST['action'] ?? 'history'));
 
     if ($action === 'matrix' || $action === 'tiers') {
-        $pdo = \DTBrand\Database::getConnection();
-        if ($pdo === null || \DTBrand\Database::isMockMode()) {
-            http_response_code(503);
-            echo json_encode(['success' => false, 'source_state' => 'UNAVAILABLE', 'error' => 'Database unavailable.'], JSON_PRETTY_PRINT);
-            exit;
-        }
         $cats = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY display_order ASC")->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         $prods = $pdo->query('SELECT * FROM products ORDER BY id ASC')->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         $coupons = $pdo->query("SELECT * FROM coupons WHERE status = 'active' ORDER BY id DESC")->fetchAll(\PDO::FETCH_ASSOC) ?: [];
@@ -69,6 +69,15 @@ try {
             $avgRetail = $cnt > 0 ? round(array_sum(array_map(static fn($p) => (float)($p['retail_price'] ?? 0), $cProds)) / $cnt) : 0;
             $avgReseller = $cnt > 0 ? round(array_sum(array_map(static fn($p) => (float)($p['reseller_price'] ?? 0), $cProds)) / $cnt) : 0;
             $avgWholesale = $cnt > 0 ? round(array_sum(array_map(static fn($p) => (float)($p['wholesale_price'] ?? 0), $cProds)) / $cnt) : 0;
+            $fsConfigured = array_values(array_filter(array_map(static function ($p) {
+                $fw = (float)($p['full_set_wholesale_price'] ?? 0);
+                if ($fw > 0) {
+                    return $fw;
+                }
+                $fr = (float)($p['full_set_retailer_price'] ?? 0);
+                return $fr > 0 ? $fr : 0.0;
+            }, $cProds), static fn ($v) => $v > 0.0));
+            $avgFullSet = count($fsConfigured) > 0 ? round(array_sum($fsConfigured) / count($fsConfigured)) : null;
             $marginPct = ($avgRetail > 0 && $avgWholesale > 0) ? round((($avgRetail - $avgWholesale) / $avgRetail) * 100, 1) : 0;
             $matrix[] = [
                 'category_id' => (int)($cat['id'] ?? 0),
@@ -81,8 +90,9 @@ try {
                 'avg_retail' => $avgRetail,
                 'avg_reseller' => $avgReseller,
                 'avg_wholesale' => $avgWholesale,
-                'avg_full_set' => round($avgWholesale * 0.9),
-                'bulk_bale_price' => round($avgWholesale * 0.9),
+                'avg_full_set' => $avgFullSet,
+                'full_set_configured_count' => count($fsConfigured),
+                'bulk_bale_price' => null,
                 'margin_pct' => $marginPct,
             ];
         }
@@ -142,50 +152,37 @@ try {
         exit;
     }
 
-    if ($action === 'record' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        // Enforce CSRF token
-        $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-        $sessionToken = $_SESSION['csrf_token'] ?? '';
-        if (empty($token) || !hash_equals($sessionToken, $token)) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'error' => 'Forbidden: Invalid or expired CSRF token.'], JSON_PRETTY_PRINT);
-            exit;
-        }
-
-        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+    if (in_array($action, ['record', 'update_price'], true) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $rawBody = file_get_contents('php://input');
+        $jsonDec = is_string($rawBody) && $rawBody !== '' ? json_decode($rawBody, true) : null;
+        $input = is_array($jsonDec) ? $jsonDec : $_POST;
 
         $productId = (int)($input['product_id'] ?? 0);
-        $productType = (string)($input['product_type'] ?? 'single_piece');
-        $roleTier = (string)($input['role_tier'] ?? 'all');
-        $fieldName = (string)($input['field_name'] ?? '');
-        $oldPrice = isset($input['old_price']) && $input['old_price'] !== '' ? (float)$input['old_price'] : null;
-        $newPrice = (float)($input['new_price'] ?? 0.0);
-        $reason = (string)($input['change_reason'] ?? $input['reason'] ?? '');
-        $adminUser = (string)($_SESSION['admin_user']['name'] ?? ($_SESSION['admin_user']['username'] ?? 'admin'));
-        $adminId = !empty($_SESSION['admin_user']['id']) ? (int)$_SESSION['admin_user']['id'] : null;
-
-        if ($productId <= 0 || $fieldName === '') {
+        $productType = isset($input['product_type']) && trim((string)$input['product_type']) !== '' ? (string)$input['product_type'] : null;
+        $roleTier = isset($input['role_tier']) && trim((string)$input['role_tier']) !== '' ? (string)$input['role_tier'] : null;
+        $fieldName = trim((string)($input['field_name'] ?? ''));
+        if (!isset($input['new_price']) || !is_numeric($input['new_price'])) {
             http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Missing product_id or field_name'], JSON_PRETTY_PRINT);
+            echo json_encode(['success' => false, 'error' => 'Valid numeric new_price is required'], JSON_PRETTY_PRINT);
             exit;
         }
+        $newPrice = (float)$input['new_price'];
+        $reason = (string)($input['change_reason'] ?? $input['reason'] ?? '');
+        $adminUser = (string)($adminActor['name'] ?: $adminActor['email']);
+        $adminId = (int)$adminActor['id'];
 
-        $ok = $manager->recordChange(
+        $res = $manager->recordAuthoritativePriceUpdate(
             $productId,
-            $productType,
-            $roleTier,
             $fieldName,
-            $oldPrice,
             $newPrice,
             $adminUser,
             $adminId,
-            $reason
+            $reason,
+            $productType,
+            $roleTier
         );
-
-        echo json_encode([
-            'success' => $ok,
-            'message' => $ok ? 'Price change successfully logged in audit ledger.' : 'No price change detected.'
-        ], JSON_PRETTY_PRINT);
+        http_response_code((int)($res['status_code'] ?? (!empty($res['success']) ? 200 : 400)));
+        echo json_encode($res, JSON_PRETTY_PRINT);
         exit;
     }
 

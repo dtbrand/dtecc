@@ -11,7 +11,7 @@ require_once __DIR__ . '/cors.php';
 cors_json();
 
 require_once __DIR__ . '/_guard.php';
-dt_api_require_admin('manage integrations');
+$adminActor = dt_api_require_admin('manage integrations', false);
 
 require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/IntegrationManager.php';
@@ -23,7 +23,7 @@ $pdo = Database::getConnection();
 $manager = IntegrationManager::getInstance($pdo);
 
 // Request Parsing
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 if ($method === 'POST') {
     $rawInput = file_get_contents('php://input');
@@ -35,7 +35,7 @@ if ($method === 'POST') {
     }
 }
 
-$action = $_POST['action'] ?? ($_GET['action'] ?? 'stats');
+$action = strtolower(trim((string)($_POST['action'] ?? ($_GET['action'] ?? 'stats'))));
 
 if ($pdo === null || Database::isMockMode()) {
     http_response_code(503);
@@ -43,8 +43,17 @@ if ($pdo === null || Database::isMockMode()) {
     exit;
 }
 
-if ($method === 'POST' && in_array($action, ['toggle', 'save_config', 'test_connection', 'run_diagnostics'], true)) {
+$writeActions = ['toggle', 'save_config', 'test_connection', 'run_diagnostics'];
+if (in_array($action, $writeActions, true)) {
+    if ($method !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'method_not_allowed', 'message' => 'POST + CSRF required for integration mutations and diagnostics runs.']);
+        exit;
+    }
     dt_api_require_csrf(null, $_POST);
+    dt_api_require_permission('integrations', 'manage_integrations', 'modify integration credentials or run diagnostics', false);
+} else {
+    dt_api_require_permission('integrations', 'view', 'view integrations and logs', false);
 }
 
 try {
@@ -89,8 +98,21 @@ try {
             break;
 
         case 'diagnostics':
+            $slug = trim((string)($_GET['slug'] ?? ($_POST['slug'] ?? '')));
+            if (empty($slug)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Missing integration slug']);
+                break;
+            }
+            $diag = $manager->getDiagnosticsSnapshot($slug);
+            if (empty($diag['success']) && ($diag['message'] ?? '') === 'Integration not found') {
+                http_response_code(404);
+            }
+            echo json_encode($diag);
+            break;
+
         case 'run_diagnostics':
-            $slug = $_GET['slug'] ?? ($_POST['slug'] ?? '');
+            $slug = trim((string)($_POST['slug'] ?? ''));
             if (empty($slug)) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Missing integration slug']);
@@ -124,24 +146,37 @@ try {
             break;
 
         case 'save_config':
-            $slug = $_POST['slug'] ?? '';
-            $config = $_POST['config'] ?? [];
+            $slug = trim((string)($_POST['slug'] ?? ''));
+            $config = $_POST['config'] ?? null;
             if (empty($slug)) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Missing integration slug']);
                 break;
             }
+            if ($config === null) {
+                $extraFlat = array_diff_key($_POST, array_flip(['action', 'slug', 'integration_key', 'csrf_token', '_csrf']));
+                if (!empty($extraFlat)) {
+                    $config = $extraFlat;
+                } else {
+                    $config = [];
+                }
+            } elseif (!is_array($config)) {
+                $config = json_decode((string)$config, true);
+            }
             if (!is_array($config)) {
-                $config = json_decode((string)$config, true) ?: [];
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Configuration payload must be an object.']);
+                break;
             }
             $saved = $manager->saveConfig($slug, $config);
             if (!$saved) {
-                http_response_code(404);
+                $errMsg = $manager->getLastError() ?: 'Failed to save configuration.';
+                http_response_code(str_contains(strtolower($errMsg), 'not found') ? 404 : 400);
             }
             echo json_encode([
                 'success' => $saved,
                 'slug' => $slug,
-                'message' => $saved ? "Configuration for {$slug} saved securely." : "Failed to save configuration."
+                'message' => $saved ? "Configuration for {$slug} saved securely." : ($manager->getLastError() ?: "Failed to save configuration.")
             ]);
             break;
 
@@ -154,6 +189,7 @@ try {
             break;
 
         default:
+            http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Unknown action: ' . htmlspecialchars($action)]);
             break;
     }

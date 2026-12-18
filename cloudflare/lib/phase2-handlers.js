@@ -13,6 +13,7 @@ import {
     normalizePhone10,
     normalizeProduct,
     readRequestBody,
+    requireAdminPermission,
 } from './utils.js';
 
 export const DEFAULT_THEME_TOKENS = {
@@ -68,6 +69,29 @@ const SAFE_REPAIR_ACTIONS = new Set([
     'requeue_eligible_webhook',
 ]);
 
+const SAFE_REPAIR_REQUIREMENTS = {
+    sync_product_stock_status: 'products',
+    purge_expired_resets: 'password_resets',
+    purge_expired_rate_limits: 'rate_limits',
+    requeue_eligible_webhook: 'webhook_events',
+};
+
+const KNOWN_AUTOMATION_RULES = new Set([
+    'daily_health_watchdog',
+    'low_stock_alert_digest',
+    'b2b_pending_review_alert',
+    'daily_db_integrity_audit',
+]);
+
+const AI_PROVIDER_ALLOWLIST = {
+    openai: { base_url: 'https://api.openai.com/v1', env_vars: ['OPENAI_API_KEY'] },
+    gemini: { base_url: 'https://generativelanguage.googleapis.com/v1beta', env_vars: ['GEMINI_API_KEY'] },
+    anthropic: { base_url: 'https://api.anthropic.com/v1', env_vars: ['ANTHROPIC_API_KEY'] },
+    groq: { base_url: 'https://api.groq.com/openai/v1', env_vars: ['GROQ_API_KEY'] },
+    openrouter: { base_url: 'https://openrouter.ai/api/v1', env_vars: ['OPENROUTER_API_KEY'] },
+    deepseek: { base_url: 'https://api.deepseek.com/v1', env_vars: ['DEEPSEEK_API_KEY'] },
+};
+
 function nowSql() {
     return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
@@ -88,7 +112,7 @@ async function sha256Hex(input) {
 }
 
 function requireAdminJson(session, actionLabel) {
-    if (!session?.isAdmin) {
+    if (!session?.isAdmin || !session?.admin || Number(session.admin.id || 0) <= 0) {
         return jsonResponse(
             { success: false, error: 'unauthorized', message: `Admin sign-in required to ${actionLabel}.` },
             401
@@ -188,10 +212,18 @@ export function sanitizeCustomCss(css) {
     s = s.replace(/<\/?\s*script\b[^>]*>[\s\S]*?<\/\s*script\s*>/gi, '');
     s = s.replace(/<\/?\s*style\b[^>]*>/gi, '');
     s = s.replace(/<[^>]*>/g, '');
-    s = s.replace(
-        /(?:expression\s*\(|javascript:|vbscript:|behavior\s*:|@import|url\s*\(\s*["']?\s*(?:javascript:|data:text\/html))/gi,
-        '/*blocked*/'
-    );
+    s = s.replace(/\/\*[\s\S]*?\*\//g, '');
+    s = s.replace(/@(?:import|font-face|charset|namespace)\b[^;]*(?:;|$)/gi, '/*blocked*/');
+    s = s.replace(/(?:expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding\s*:)/gi, '/*blocked*/');
+    s = s.replace(/url\s*\(\s*([^)]*)\s*\)/gi, (_m, rawInner) => {
+        const inner = String(rawInner || '')
+            .replace(/^[\s"']+|[\s"']+$/g, '')
+            .trim();
+        if (/^\/assets\/[a-zA-Z0-9._\-/]+$/.test(inner) && !inner.includes('..')) {
+            return `url('${inner}')`;
+        }
+        return '/*blocked-url*/';
+    });
     return s.trim().slice(0, 8000);
 }
 
@@ -237,14 +269,18 @@ export async function getActiveThemeFromD1(env, previewToken = null, isAdminCall
         id: 0,
         version_code: 'default-baseline',
         name: 'Heritage Gold Sovereign (Default)',
-        status: 'published',
+        status: 'static_fallback',
+        source_state: 'EMPTY',
+        is_persisted: false,
         tokens: { ...DEFAULT_THEME_TOKENS },
         sections: [...DEFAULT_THEME_SECTIONS],
         shell_config: { ...DEFAULT_THEME_SHELL },
         custom_css: '',
         is_preview: false,
     };
-    if (!env?.DB) return fallback;
+    if (!env?.DB) {
+        return { ...fallback, source_state: 'UNAVAILABLE' };
+    }
     try {
         if (isAdminCaller && previewToken && String(previewToken).trim()) {
             const hash = await sha256Hex(String(previewToken).trim());
@@ -252,21 +288,23 @@ export async function getActiveThemeFromD1(env, previewToken = null, isAdminCall
                 "SELECT * FROM theme_versions WHERE preview_token_hash = ? AND status = 'draft' LIMIT 1"
             )
                 .bind(hash)
-                .first()
-                .catch(() => null);
+                .first();
             if (prow) {
-                return { ...hydrateThemeVersion(prow), is_preview: true };
+                return {
+                    ...hydrateThemeVersion(prow),
+                    is_preview: true,
+                    source_state: 'REAL_DATA',
+                    is_persisted: true,
+                };
             }
         }
         const row = await env.DB.prepare(
             "SELECT * FROM theme_versions WHERE status = 'published' ORDER BY id DESC LIMIT 1"
-        )
-            .first()
-            .catch(() => null);
+        ).first();
         if (!row) return fallback;
-        return { ...hydrateThemeVersion(row), is_preview: false };
+        return { ...hydrateThemeVersion(row), is_preview: false, source_state: 'REAL_DATA', is_persisted: true };
     } catch {
-        return fallback;
+        return { ...fallback, source_state: 'UNAVAILABLE' };
     }
 }
 
@@ -304,8 +342,22 @@ export async function handleCustomizerApi(request, url, env, session) {
     const deny = requireAdminJson(session, 'manage Storefront & Admin Customizer');
     if (deny) return deny;
 
-    const adminId = Number(session.admin?.id || 1);
-    const adminRole = String(session.admin?.role || 'super_admin');
+    const customizerPermMap = {
+        list: 'view',
+        widgets: 'view',
+        save_draft: 'edit',
+        issue_preview: 'edit',
+        import_bundle: 'edit',
+        save_dashboard_config: 'edit',
+        publish: 'publish',
+        rollback: 'publish',
+    };
+    const permAct = customizerPermMap[action] || 'view';
+    const denyPerm = await requireAdminPermission(env, session, 'customizer', permAct, 'use customizer');
+    if (denyPerm) return denyPerm;
+
+    const adminId = Number(session.admin.id);
+    const adminRole = String(session.admin.role || '').toLowerCase();
     const writeActions = new Set([
         'save_draft',
         'issue_preview',
@@ -319,16 +371,35 @@ export async function handleCustomizerApi(request, url, env, session) {
     }
 
     if (action === 'list') {
+        let versRes;
+        try {
+            versRes = await env.DB.prepare('SELECT * FROM theme_versions ORDER BY id DESC LIMIT 30').all();
+        } catch {
+            return jsonResponse(
+                {
+                    success: false,
+                    source_state: 'UNAVAILABLE',
+                    message: 'theme_versions storage unavailable in D1.',
+                },
+                503
+            );
+        }
         const activeTheme = await getActiveThemeFromD1(env, null, true);
-        const versRes = await env.DB.prepare('SELECT * FROM theme_versions ORDER BY id DESC LIMIT 30')
-            .all()
-            .catch(() => ({ results: [] }));
+        if (activeTheme.source_state === 'UNAVAILABLE') {
+            return jsonResponse(
+                {
+                    success: false,
+                    source_state: 'UNAVAILABLE',
+                    message: 'Active theme state unavailable in D1.',
+                },
+                503
+            );
+        }
         const cfgRow = await env.DB.prepare(
             'SELECT * FROM user_dashboard_config WHERE admin_id = ? AND role_name = ? LIMIT 1'
         )
             .bind(adminId, adminRole)
-            .first()
-            .catch(() => null);
+            .first();
         let layout = [...ALLOWED_WIDGETS];
         let savedViews = {};
         if (cfgRow) {
@@ -344,10 +415,12 @@ export async function handleCustomizerApi(request, url, env, session) {
                 savedViews = {};
             }
         }
+        const versions = (versRes.results || []).map(hydrateThemeVersion);
         return jsonResponse({
             success: true,
+            source_state: versions.length > 0 ? 'REAL_DATA' : 'EMPTY',
             active_theme: activeTheme,
-            versions: (versRes.results || []).map(hydrateThemeVersion),
+            versions,
             dashboard_config: { layout, saved_views: savedViews, updated_at: cfgRow?.updated_at || '' },
         });
     }
@@ -720,6 +793,20 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
             .replace(/\/+$/, '');
         if (!apiKey || !isSafeExternalUrl(baseUrl)) continue;
         const pKey = String(p.provider_key || '').toLowerCase();
+        const dailyBudgetUsd = Number(p.daily_budget_usd ?? 0);
+        if (!Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd <= 0) continue;
+        try {
+            const todayPrefix = `${new Date().toISOString().slice(0, 10)}%`;
+            const tokRow = await env.DB.prepare(
+                'SELECT COALESCE(SUM(tokens_used), 0) AS used_tokens FROM ai_action_logs WHERE provider_key = ? AND created_at LIKE ?'
+            )
+                .bind(pKey, todayPrefix)
+                .first();
+            const estSpendUsd = (Number(tokRow?.used_tokens || 0) / 1000) * 0.005;
+            if (estSpendUsd >= dailyBudgetUsd) continue;
+        } catch {
+            continue;
+        }
         const model = String(p.model_id || 'gpt-4o-mini');
         const maxTok = Math.max(128, Math.min(2048, Number(p.max_tokens_per_call || 512)));
         try {
@@ -1095,34 +1182,54 @@ export async function handleAiApi(request, url, env, session) {
         .toLowerCase();
 
     let role = session?.isAdmin ? 'admin' : 'guest';
-    let customerId = Number(session?.user?.id || 0);
+    let customerId = session?.isAdmin ? 0 : Number(session?.user?.id || 0);
+    let customerPhone = '';
     if (!session?.isAdmin && customerId > 0 && env?.DB) {
-        role = 'retail';
-        const crow = await env.DB.prepare('SELECT type, status FROM customers WHERE id = ? LIMIT 1')
+        const crow = await env.DB.prepare('SELECT id, type, phone, status FROM customers WHERE id = ? LIMIT 1')
             .bind(customerId)
             .first()
             .catch(() => null);
         if (crow && String(crow.status || '').toLowerCase() === 'active') {
+            customerPhone = String(crow.phone || '');
             const t = String(crow.type || 'retail')
                 .trim()
                 .toLowerCase();
-            if (['wholesale', 'reseller', 'retailer'].includes(t)) role = t;
+            role = ['wholesale', 'reseller', 'retailer'].includes(t) ? t : 'retail';
         }
     }
 
     if (action === 'knowledge_public') {
-        const docs =
-            (
-                await env.DB.prepare(
-                    session?.isAdmin
-                        ? 'SELECT * FROM ai_knowledge_docs WHERE is_active = 1 ORDER BY id ASC'
-                        : "SELECT * FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC"
-                )
-                    .bind(...(session?.isAdmin ? [] : [role === 'guest' ? 'retail' : role]))
-                    .all()
-                    .catch(() => ({ results: [] }))
-            ).results || [];
-        return jsonResponse({ success: true, kill_switch: await isAiKillSwitchActive(env), docs });
+        try {
+            const tblChk = await env.DB.prepare(
+                "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type='table' AND name='ai_knowledge_docs'"
+            ).first();
+            if (!Number(tblChk?.cnt || 0)) {
+                return jsonResponse(
+                    { success: false, source_state: 'UNAVAILABLE', message: 'Knowledge base storage unavailable.' },
+                    503
+                );
+            }
+            const docsRes = await env.DB.prepare(
+                session?.isAdmin
+                    ? 'SELECT id, doc_key, title, category, role_scope, content, updated_at FROM ai_knowledge_docs WHERE is_active = 1 ORDER BY id ASC'
+                    : "SELECT id, doc_key, title, category, role_scope, content, updated_at FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC"
+            )
+                .bind(...(session?.isAdmin ? [] : [role === 'guest' ? 'retail' : role]))
+                .all();
+            const docs = docsRes.results || [];
+            return jsonResponse({
+                success: true,
+                source_state: docs.length > 0 ? 'REAL_DATA' : 'EMPTY',
+                resolved_role: role,
+                kill_switch: await isAiKillSwitchActive(env),
+                docs,
+            });
+        } catch {
+            return jsonResponse(
+                { success: false, source_state: 'UNAVAILABLE', message: 'Knowledge base storage unavailable.' },
+                503
+            );
+        }
     }
 
     if (action === 'help_chat') {
@@ -1148,7 +1255,7 @@ export async function handleAiApi(request, url, env, session) {
                 { success: false, message: 'Please enter support details before creating a ticket.' },
                 400
             );
-        if (customerId <= 0) {
+        if (!session?.isAdmin && customerId <= 0) {
             return jsonResponse({
                 success: true,
                 created_ticket: false,
@@ -1157,15 +1264,61 @@ export async function handleAiApi(request, url, env, session) {
                     'Please continue via our official WhatsApp concierge or sign in at /account.php to save a tracked support ticket.',
             });
         }
+        if (!session?.isAdmin && role === 'guest') {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'account_not_active',
+                    message: 'Active account verification required before creating a tracked support ticket.',
+                },
+                403
+            );
+        }
+        const orderNo = String(body.order_number || '').trim();
+        if (orderNo && orderNo.toLowerCase() !== 'general' && !session?.isAdmin) {
+            const orow = await env.DB.prepare(
+                'SELECT id, customer_id, customer_phone FROM orders WHERE order_number = ? LIMIT 1'
+            )
+                .bind(orderNo)
+                .first();
+            if (!orow) {
+                return jsonResponse(
+                    { success: false, error: 'order_not_found', message: 'Referenced order number was not found.' },
+                    404
+                );
+            }
+            const oLast10 = normalizePhone10(String(orow.customer_phone || ''));
+            const cLast10 = normalizePhone10(customerPhone);
+            const ownedById = Number(orow.customer_id || 0) === customerId;
+            const ownedByPhone = Boolean(oLast10 && cLast10 && oLast10 === cLast10);
+            if (!ownedById && !ownedByPhone) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'forbidden_order_reference',
+                        message: 'You cannot link another customer order to this support ticket.',
+                    },
+                    403
+                );
+            }
+        }
         const code = `TKT-${randomHex(4).toUpperCase()}`;
-        await env.DB.prepare(
-            'INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        const ins = await env.DB.prepare(
+            "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status, version) VALUES (?, ?, ?, ?, ?, ?, 'In Progress', 1)"
         )
-            .bind(code, customerId, role, String(body.order_number || '').trim(), 'AI Concierge Handoff', msg, 'Open')
+            .bind(code, customerId, role, orderNo, 'AI Concierge Handoff', msg)
             .run();
+        const newTid = Number(ins.meta?.last_row_id || 0);
+        await env.DB.prepare(
+            'INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, ?, ?, ?, ?, 0, ?)'
+        )
+            .bind(newTid, 'customer', customerId, `Customer #${customerId}`, msg, 'received')
+            .run()
+            .catch(() => null);
         return jsonResponse({
             success: true,
             created_ticket: true,
+            db_id: newTid,
             ticket_code: code,
             wa_url: `https://api.whatsapp.com/send?phone=917046363528&text=${encodeURIComponent(`Ticket ${code}: ${msg}`)}`,
             message: `Support ticket ${code} logged for team follow-up.`,
@@ -1174,7 +1327,25 @@ export async function handleAiApi(request, url, env, session) {
 
     const deny = requireAdminJson(session, 'access AI Command Center');
     if (deny) return deny;
-    const adminId = Number(session.admin?.id || 1);
+    const aiPermMap = {
+        overview: 'view',
+        providers: 'view',
+        knowledge: 'view',
+        logs: 'view',
+        history: 'view',
+        save_provider: 'manage_integrations',
+        test_provider: 'manage_integrations',
+        toggle_kill_switch: 'manage_integrations',
+        save_knowledge: 'edit',
+        delete_knowledge: 'delete',
+        admin_chat: 'create',
+        generate_copy: 'create',
+        confirm_action: 'approve',
+    };
+    const aiPermAct = aiPermMap[action] || 'view';
+    const denyAiPerm = await requireAdminPermission(env, session, 'ai', aiPermAct, 'manage AI controls');
+    if (denyAiPerm) return denyAiPerm;
+    const adminId = Number(session.admin.id);
 
     const writeActions = new Set([
         'save_provider',
@@ -1213,6 +1384,7 @@ export async function handleAiApi(request, url, env, session) {
                 config: cfg,
                 has_credentials: key !== '',
                 masked_key: key ? maskSecret(key) : '',
+                budget_currency: 'USD',
                 is_enabled: Number(r.is_enabled || 0) === 1,
                 is_default: Number(r.is_default || 0) === 1,
             };
@@ -1244,20 +1416,69 @@ export async function handleAiApi(request, url, env, session) {
             .trim()
             .toLowerCase()
             .replace(/[^a-z0-9_-]/g, '');
-        if (!key) return jsonResponse({ success: false, message: 'Valid provider_key is required.' }, 400);
+        const spec = AI_PROVIDER_ALLOWLIST[key];
+        if (!key || !spec) {
+            return jsonResponse({ success: false, message: `Unsupported or unallowlisted AI provider '${key}'.` }, 400);
+        }
         const existing = await env.DB.prepare('SELECT * FROM ai_providers WHERE provider_key = ? LIMIT 1')
             .bind(key)
             .first();
+        if (
+            existing &&
+            body.expected_updated_at &&
+            String(existing.updated_at || '') !== String(body.expected_updated_at)
+        ) {
+            return jsonResponse(
+                { success: false, error: 'version_conflict', message: 'Provider configuration changed since loaded.' },
+                409
+            );
+        }
         const displayName = String(body.display_name || existing?.display_name || key.toUpperCase()).trim();
-        const baseUrl = String(body.base_url ?? existing?.base_url ?? '').trim();
-        if (baseUrl && !isSafeExternalUrl(baseUrl)) {
+        const baseUrl = String(body.base_url ?? existing?.base_url ?? spec.base_url).trim() || spec.base_url;
+        if (!isSafeExternalUrl(baseUrl)) {
             return jsonResponse({ success: false, message: 'Base URL must be a valid public HTTPS endpoint.' }, 400);
         }
+        const expectedHost = new URL(spec.base_url).hostname.toLowerCase();
+        const actualHost = new URL(baseUrl).hostname.toLowerCase();
+        if (actualHost !== expectedHost) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message: `Base URL host '${actualHost}' does not match allowlisted host for '${key}'.`,
+                },
+                400
+            );
+        }
         const modelId = String(body.model_id ?? existing?.model_id ?? '').trim();
-        const envVar = String(body.api_key_env_var ?? existing?.api_key_env_var ?? '').trim();
-        const isEnabled = body.is_enabled ? 1 : 0;
-        const isDefault = body.is_default ? 1 : 0;
-        const dailyBudget = Math.max(0, Number(body.daily_budget_usd ?? existing?.daily_budget_usd ?? 5));
+        const envVar = String(body.api_key_env_var ?? existing?.api_key_env_var ?? spec.env_vars[0]).trim();
+        if (envVar && !spec.env_vars.includes(envVar)) {
+            return jsonResponse(
+                { success: false, message: `Environment variable '${envVar}' is not allowlisted for '${key}'.` },
+                400
+            );
+        }
+        const isEnabled = Object.prototype.hasOwnProperty.call(body, 'is_enabled')
+            ? body.is_enabled
+                ? 1
+                : 0
+            : Number(existing?.is_enabled ?? 1)
+              ? 1
+              : 0;
+        let isDefault = Object.prototype.hasOwnProperty.call(body, 'is_default')
+            ? body.is_default
+                ? 1
+                : 0
+            : Number(existing?.is_default ?? 0)
+              ? 1
+              : 0;
+        if (isEnabled === 0 && isDefault === 1) {
+            isDefault = 0;
+        }
+        const rawBudget = Number(body.daily_budget_usd ?? existing?.daily_budget_usd ?? 5);
+        if (!Number.isFinite(rawBudget) || rawBudget < 0 || rawBudget > 1000) {
+            return jsonResponse({ success: false, message: 'daily_budget_usd must be between 0 and 1000 USD.' }, 400);
+        }
+        const dailyBudget = rawBudget;
         const maxTokens = Math.max(
             64,
             Math.min(16384, Number(body.max_tokens_per_call ?? existing?.max_tokens_per_call ?? 1024))
@@ -1274,14 +1495,15 @@ export async function handleAiApi(request, url, env, session) {
         const hasKey = Boolean(cfg.api_key || (envVar && env?.[envVar]));
         const status = hasKey ? 'configured' : 'unconfigured';
         const now = nowSql();
+        const stmts = [];
         if (isDefault === 1) {
-            await env.DB.prepare('UPDATE ai_providers SET is_default = 0').run();
+            stmts.push(env.DB.prepare('UPDATE ai_providers SET is_default = 0'));
         }
         if (existing) {
-            await env.DB.prepare(
-                'UPDATE ai_providers SET display_name=?, base_url=?, model_id=?, is_enabled=?, is_default=?, config_json=?, api_key_env_var=?, daily_budget_usd=?, max_tokens_per_call=?, last_status=?, updated_at=? WHERE provider_key=?'
-            )
-                .bind(
+            stmts.push(
+                env.DB.prepare(
+                    'UPDATE ai_providers SET display_name=?, base_url=?, model_id=?, is_enabled=?, is_default=?, config_json=?, api_key_env_var=?, daily_budget_usd=?, max_tokens_per_call=?, last_status=?, updated_at=? WHERE provider_key=?'
+                ).bind(
                     displayName,
                     baseUrl,
                     modelId,
@@ -1295,12 +1517,12 @@ export async function handleAiApi(request, url, env, session) {
                     now,
                     key
                 )
-                .run();
+            );
         } else {
-            await env.DB.prepare(
-                'INSERT INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )
-                .bind(
+            stmts.push(
+                env.DB.prepare(
+                    'INSERT INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                ).bind(
                     key,
                     displayName,
                     baseUrl,
@@ -1314,12 +1536,17 @@ export async function handleAiApi(request, url, env, session) {
                     status,
                     now
                 )
-                .run();
+            );
         }
+        await env.DB.batch(stmts);
         return jsonResponse({
             success: true,
             provider_key: key,
             status,
+            is_enabled: isEnabled === 1,
+            is_default: isDefault === 1,
+            daily_budget_usd: dailyBudget,
+            budget_currency: 'USD',
             has_credentials: hasKey,
             message: 'AI provider configuration saved cleanly.',
         });
@@ -1417,8 +1644,19 @@ export async function handleAiApi(request, url, env, session) {
     }
 
     if (action === 'knowledge_list') {
-        const docs = (await env.DB.prepare('SELECT * FROM ai_knowledge_docs ORDER BY id DESC').all()).results || [];
-        return jsonResponse({ success: true, docs });
+        try {
+            const docs = (await env.DB.prepare('SELECT * FROM ai_knowledge_docs ORDER BY id DESC').all()).results || [];
+            return jsonResponse({
+                success: true,
+                source_state: docs.length > 0 ? 'REAL_DATA' : 'EMPTY',
+                docs,
+            });
+        } catch {
+            return jsonResponse(
+                { success: false, source_state: 'UNAVAILABLE', message: 'Knowledge docs storage unavailable.' },
+                503
+            );
+        }
     }
 
     if (action === 'save_knowledge') {
@@ -1437,11 +1675,20 @@ export async function handleAiApi(request, url, env, session) {
                 .trim()
                 .toLowerCase()
                 .replace(/[^a-z0-9_-]/g, '') || 'faq';
-        const scope = ['all', 'retail', 'wholesale', 'reseller', 'retailer', 'admin'].includes(
-            String(body.role_scope || 'all').toLowerCase()
-        )
-            ? String(body.role_scope || 'all').toLowerCase()
-            : 'all';
+        const allowedScopes = ['all', 'retail', 'wholesale', 'reseller', 'retailer', 'admin'];
+        const rawScopeProvided = body.role_scope !== undefined && String(body.role_scope).trim() !== '';
+        const scope = rawScopeProvided ? String(body.role_scope).trim().toLowerCase() : 'admin';
+        if (!allowedScopes.includes(scope)) {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'invalid_role_scope',
+                    allowed_scopes: allowedScopes,
+                    message: `Invalid knowledge role_scope '${scope}'.`,
+                },
+                400
+            );
+        }
         const isActive = body.is_active === undefined ? 1 : body.is_active ? 1 : 0;
         const now = nowSql();
         await env.DB.prepare(
@@ -1451,7 +1698,12 @@ export async function handleAiApi(request, url, env, session) {
         )
             .bind(docKey, title, cat, scope, content, isActive, adminId, now)
             .run();
-        return jsonResponse({ success: true, doc_key: docKey, message: 'Knowledge document saved.' });
+        return jsonResponse({
+            success: true,
+            doc_key: docKey,
+            role_scope: scope,
+            message: 'Knowledge document saved.',
+        });
     }
 
     if (action === 'delete_knowledge') {
@@ -1550,18 +1802,49 @@ export async function handleAiApi(request, url, env, session) {
             const subj = clean.replace(/^.*?(?:seo\s*for|draft\s*seo)\s*/i, '').trim() || 'Store Catalogue';
             const draft = await generateFactualCopy(env, 'seo', subj, '/shop', {});
             const token = `apr_${randomHex(12)}`;
-            data = { draft, page_route: '/shop' };
+            const pageRoute = '/shop';
+            const metaTitle = String(draft.title || draft.meta_title || '').trim();
+            const metaDesc = String(draft.description || draft.meta_description || '').trim();
+            const metaKw = String(draft.keywords || draft.meta_keywords || '').trim();
+            const snapshotHash = await sha256Hex(
+                JSON.stringify({
+                    page_route: pageRoute,
+                    meta_title: metaTitle,
+                    meta_description: metaDesc,
+                    meta_keywords: metaKw,
+                })
+            );
+            const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+            const sealedPayload = JSON.stringify({
+                approval_token: token,
+                tool_called: toolCalled,
+                page_route: pageRoute,
+                meta_title: metaTitle,
+                meta_description: metaDesc,
+                meta_keywords: metaKw,
+                snapshot_hash: snapshotHash,
+                expires_at: expiresAt,
+            });
+            await env.DB.prepare(
+                "INSERT INTO settings (key_name, value, value_text, category) VALUES (?, ?, ?, 'ai_proposal') ON CONFLICT(key_name) DO UPDATE SET value=excluded.value, value_text=excluded.value_text"
+            )
+                .bind(`ai_proposal_${token}`, sealedPayload, sealedPayload)
+                .run();
+            data = { draft, page_route: pageRoute };
             proposal = {
                 approval_token: token,
                 action_type: 'save_seo_meta',
                 risk: 'low',
+                page_route: pageRoute,
+                snapshot_hash: snapshotHash,
+                expires_at: expiresAt,
                 preview: draft,
                 requires_confirmation: true,
             };
             reply = 'Prepared SEO meta draft preview (Approval required before saving).';
             await logAiAction(env, {
                 channel: 'admin',
-                actor_role: 'admin',
+                actor_role: String(session.admin.role || 'admin'),
                 actor_id: adminId,
                 prompt_preview: clean,
                 tool_called: toolCalled,
@@ -1613,26 +1896,101 @@ export async function handleAiApi(request, url, env, session) {
                 403
             );
         }
-        if (body.meta_title) {
-            const route = String(body.page_route || '/shop').trim() || '/shop';
+        const snapKey = `ai_proposal_${cleanTok.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+        const snapRow = await env.DB.prepare('SELECT value FROM settings WHERE key_name = ? LIMIT 1')
+            .bind(snapKey)
+            .first();
+        let snapshot = null;
+        try {
+            snapshot = snapRow?.value ? JSON.parse(String(snapRow.value)) : null;
+        } catch {
+            snapshot = null;
+        }
+        if (!snapshot || typeof snapshot !== 'object') {
+            return jsonResponse(
+                { success: false, message: 'Sealed proposal snapshot is missing or invalid; confirmation aborted.' },
+                409
+            );
+        }
+        const expMs = Date.parse(String(snapshot.expires_at || ''));
+        if (!Number.isFinite(expMs) || expMs < Date.now()) {
+            await env.DB.prepare("UPDATE ai_action_logs SET status = 'expired' WHERE id = ?")
+                .bind(Number(row.id))
+                .run();
+            return jsonResponse({ success: false, message: 'Proposal approval token has expired.' }, 410);
+        }
+        if (body.snapshot_hash && String(body.snapshot_hash) !== String(snapshot.snapshot_hash || '')) {
+            return jsonResponse(
+                { success: false, message: 'Proposal snapshot_hash mismatch; refusing altered payload.' },
+                409
+            );
+        }
+        if (
+            body.page_route !== undefined &&
+            String(body.page_route).trim() !== '' &&
+            String(body.page_route).trim() !== String(snapshot.page_route || '')
+        ) {
+            return jsonResponse({ success: false, message: 'Proposal page_route mismatch against sealed draft.' }, 409);
+        }
+        if (
+            body.meta_title !== undefined &&
+            String(body.meta_title).trim() !== '' &&
+            String(body.meta_title).trim() !== String(snapshot.meta_title || '')
+        ) {
+            return jsonResponse({ success: false, message: 'Proposal meta_title mismatch against sealed draft.' }, 409);
+        }
+        const route = String(snapshot.page_route || '').trim();
+        const metaTitle = String(snapshot.meta_title || '').trim();
+        const metaDesc = String(snapshot.meta_description || '').trim();
+        const metaKw = String(snapshot.meta_keywords || '').trim();
+        if (!route || !metaTitle) {
+            return jsonResponse(
+                { success: false, message: 'Sealed SEO proposal lacks required route or meta_title.' },
+                422
+            );
+        }
+        const claim = await env.DB.prepare(
+            "UPDATE ai_action_logs SET status = 'executing', approved_by = ? WHERE id = ? AND status = 'pending_approval'"
+        )
+            .bind(adminId, Number(row.id))
+            .run();
+        if (Number(claim.meta?.changes || 0) !== 1) {
+            return jsonResponse(
+                { success: false, message: 'Proposal was already claimed or is no longer pending.' },
+                409
+            );
+        }
+        try {
             await env.DB.prepare(
                 `INSERT INTO seo_metadata (page_route, meta_title, meta_description, meta_keywords)
                  VALUES (?, ?, ?, ?)
                  ON CONFLICT(page_route) DO UPDATE SET meta_title=excluded.meta_title, meta_description=excluded.meta_description, meta_keywords=excluded.meta_keywords`
             )
-                .bind(
-                    route,
-                    String(body.meta_title),
-                    String(body.meta_description || ''),
-                    String(body.meta_keywords || '')
-                )
+                .bind(route, metaTitle, metaDesc, metaKw)
+                .run();
+        } catch (err) {
+            await env.DB.prepare(
+                "UPDATE ai_action_logs SET status = 'pending_approval', approved_by = NULL WHERE id = ?"
+            )
+                .bind(Number(row.id))
                 .run()
                 .catch(() => null);
+            return jsonResponse(
+                {
+                    success: false,
+                    message: `SEO metadata table unavailable or write failed (${err?.message || 'db error'}); proposal not marked executed.`,
+                },
+                503
+            );
         }
         await env.DB.prepare("UPDATE ai_action_logs SET status = 'executed', approved_by = ? WHERE id = ?")
             .bind(adminId, Number(row.id))
             .run();
-        return jsonResponse({ success: true, message: 'Proposed action verified and executed cleanly.' });
+        return jsonResponse({
+            success: true,
+            page_route: route,
+            message: 'Proposed action verified and executed cleanly.',
+        });
     }
 
     if (action === 'generate_copy') {
@@ -1923,6 +2281,17 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
 }
 
 export async function handleWhatsAppInboxAction(env, session, body, action, metaConfigured) {
+    if (!session?.isAdmin || !session?.admin || Number(session.admin.id || 0) <= 0) {
+        return jsonResponse({ success: false, error: 'unauthorized', message: 'Admin authentication required.' }, 401);
+    }
+    const adminId = Number(session.admin.id);
+    const adminName = String(session.admin.name || session.admin.email || '').trim();
+    if (!adminName) {
+        return jsonResponse(
+            { success: false, error: 'unauthorized', message: 'Authenticated admin identity missing.' },
+            401
+        );
+    }
     if (action === 'inbox_list') {
         const status = String(body.status || 'all')
             .trim()
@@ -2017,7 +2386,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
     if (action === 'inbox_reply') {
         const res = await sendInboxReplyD1(env, Number(body.conversation_id || 0), body.message || '', {
             sender_type: 'agent',
-            sender_id: Number(session.admin?.id || 1),
+            sender_id: adminId,
             is_ai_generated: Boolean(body.is_ai_generated),
             service_override: Boolean(body.service_override),
         });
@@ -2040,7 +2409,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         }
         if (body.claim_human) {
             sets.push('assigned_admin_id = ?', 'assigned_admin_name = ?', "status = 'assigned'", 'bot_enabled = 0');
-            vals.push(Number(session.admin?.id || 1), String(session.admin?.name || 'Admin Agent'));
+            vals.push(adminId, adminName);
         } else if (body.release_to_bot) {
             sets.push('assigned_admin_id = NULL', "assigned_admin_name = ''", "status = 'open'", 'bot_enabled = 1');
         }
@@ -2202,51 +2571,92 @@ async function executeSafeRepairD1(env, request, session, actionKey) {
             message: 'Action is not allowlisted for automated safe repair; human approval required.',
         };
     }
+    const reqTbl = SAFE_REPAIR_REQUIREMENTS[actionKey];
+    if (reqTbl) {
+        const tblChk = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type='table' AND name=?")
+            .bind(reqTbl)
+            .first()
+            .catch(() => null);
+        if (!Number(tblChk?.cnt || 0)) {
+            return {
+                status_code: 503,
+                success: false,
+                source_state: 'UNAVAILABLE',
+                action_key: actionKey,
+                missing_table: reqTbl,
+                message: `Required table '${reqTbl}' is unavailable for safe repair '${actionKey}'.`,
+            };
+        }
+    }
     let affected = 0;
     const before = {};
     const after = {};
 
-    if (actionKey === 'sync_product_stock_status') {
-        const b = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
-        ).first();
-        before.mismatched = Number(b?.c || 0);
-        const r1 = await env.DB.prepare(
-            "UPDATE products SET status = 'out_of_stock' WHERE stock_qty <= 0 AND status = 'in_stock'"
-        ).run();
-        const r2 = await env.DB.prepare(
-            "UPDATE products SET status = 'in_stock' WHERE stock_qty > 0 AND status = 'out_of_stock'"
-        ).run();
-        affected = Number(r1.meta?.changes || 0) + Number(r2.meta?.changes || 0);
-        const a = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
-        ).first();
-        after.mismatched = Number(a?.c || 0);
-    } else if (actionKey === 'purge_expired_resets') {
-        const now = nowSql();
-        const b = await env.DB.prepare('SELECT COUNT(*) AS c FROM password_resets WHERE expires_at < ?')
-            .bind(now)
-            .first();
-        before.expired = Number(b?.c || 0);
-        const d = await env.DB.prepare('DELETE FROM password_resets WHERE expires_at < ?').bind(now).run();
-        affected = Number(d.meta?.changes || 0);
-        after.expired = 0;
-    } else if (actionKey === 'purge_expired_rate_limits') {
-        const cutoff = Math.floor(Date.now() / 1000) - 3600;
-        const d = await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?')
-            .bind(cutoff)
-            .run()
-            .catch(() => ({ meta: { changes: 0 } }));
-        affected = Number(d.meta?.changes || 0);
-    } else if (actionKey === 'requeue_eligible_webhook') {
-        const u = await env.DB.prepare(
-            "UPDATE webhook_events SET status = 'pending' WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3"
-        )
-            .run()
-            .catch(() => ({ meta: { changes: 0 } }));
-        affected = Number(u.meta?.changes || 0);
+    try {
+        if (actionKey === 'sync_product_stock_status') {
+            const b = await env.DB.prepare(
+                "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
+            ).first();
+            before.mismatched = Number(b?.c || 0);
+            const r1 = await env.DB.prepare(
+                "UPDATE products SET status = 'out_of_stock' WHERE stock_qty <= 0 AND status = 'in_stock'"
+            ).run();
+            const r2 = await env.DB.prepare(
+                "UPDATE products SET status = 'in_stock' WHERE stock_qty > 0 AND status = 'out_of_stock'"
+            ).run();
+            affected = Number(r1.meta?.changes || 0) + Number(r2.meta?.changes || 0);
+            const a = await env.DB.prepare(
+                "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
+            ).first();
+            after.mismatched = Number(a?.c || 0);
+        } else if (actionKey === 'purge_expired_resets') {
+            const now = nowSql();
+            const b = await env.DB.prepare('SELECT COUNT(*) AS c FROM password_resets WHERE expires_at < ?')
+                .bind(now)
+                .first();
+            before.expired = Number(b?.c || 0);
+            const d = await env.DB.prepare('DELETE FROM password_resets WHERE expires_at < ?').bind(now).run();
+            affected = Number(d.meta?.changes || 0);
+            const a = await env.DB.prepare('SELECT COUNT(*) AS c FROM password_resets WHERE expires_at < ?')
+                .bind(now)
+                .first();
+            after.expired = Number(a?.c || 0);
+        } else if (actionKey === 'purge_expired_rate_limits') {
+            const cutoff = Math.floor(Date.now() / 1000) - 3600;
+            const b = await env.DB.prepare('SELECT COUNT(*) AS c FROM rate_limits WHERE window_start < ?')
+                .bind(cutoff)
+                .first();
+            before.stale = Number(b?.c || 0);
+            const d = await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(cutoff).run();
+            affected = Number(d.meta?.changes || 0);
+            const a = await env.DB.prepare('SELECT COUNT(*) AS c FROM rate_limits WHERE window_start < ?')
+                .bind(cutoff)
+                .first();
+            after.stale = Number(a?.c || 0);
+        } else if (actionKey === 'requeue_eligible_webhook') {
+            const b = await env.DB.prepare(
+                "SELECT COUNT(*) AS c FROM webhook_events WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3"
+            ).first();
+            before.failed = Number(b?.c || 0);
+            const u = await env.DB.prepare(
+                "UPDATE webhook_events SET status = 'pending' WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3"
+            ).run();
+            affected = Number(u.meta?.changes || 0);
+            const a = await env.DB.prepare(
+                "SELECT COUNT(*) AS c FROM webhook_events WHERE LOWER(COALESCE(status,'')) = 'failed' AND COALESCE(attempts,0) < 3"
+            ).first();
+            after.failed = Number(a?.c || 0);
+        }
+    } catch (err) {
+        return {
+            status_code: 500,
+            success: false,
+            action_key: actionKey,
+            message: `Safe repair aborted due to D1 error: ${String(err?.message || 'unknown')}`,
+        };
     }
 
+    let auditRecorded = true;
     await logAudit(
         env,
         session?.admin?.email || 'admin',
@@ -2255,7 +2665,9 @@ async function executeSafeRepairD1(env, request, session, actionKey) {
         actionKey,
         JSON.stringify({ before, after, affected }),
         request
-    ).catch(() => null);
+    ).catch(() => {
+        auditRecorded = false;
+    });
 
     return {
         status_code: 200,
@@ -2264,18 +2676,416 @@ async function executeSafeRepairD1(env, request, session, actionKey) {
         affected,
         before,
         after,
+        audit_recorded: auditRecorded,
         message: `Safe repair ${actionKey} completed (${affected} record(s)).`,
     };
+}
+
+async function executeAutoAuditScanD1(
+    env,
+    request,
+    session,
+    { triggerSource = 'manual', applySafeRepairs = false } = {}
+) {
+    const startedAt = nowSql();
+    const runUid = `aud_${startedAt.replace(/[^0-9]/g, '')}_${randomHex(3)}`;
+    const findings = [];
+    const repairsExecuted = [];
+    let checked = 0;
+    let passed = 0;
+    let failed = 0;
+    const skipped = 0;
+
+    // 1. Required tables
+    checked++;
+    const reqTbls = [
+        'products',
+        'orders',
+        'customers',
+        'audit_runs',
+        'audit_findings',
+        'audit_repair_proposals',
+        'wa_conversations',
+        'theme_versions',
+        'ai_providers',
+    ];
+    const tblRows =
+        (
+            await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'")
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    const tblSet = new Set(tblRows.map((t) => String(t.name)));
+    const missing = reqTbls.filter((t) => !tblSet.has(t));
+    if (missing.length === 0) passed++;
+    else {
+        failed++;
+        findings.push({
+            code: 'AUD-SCHEMA-01',
+            category: 'schema',
+            severity: 'critical',
+            title: 'Missing required platform database tables',
+            component: missing.join(', '),
+            details: 'Run Cloudflare D1 schema updates cleanly.',
+            expected_state: 'All parity tables present',
+            observed_state: `Missing: ${missing.join(', ')}`,
+            remediation_type: 'manual',
+            remediation_action: 'run_migrations',
+        });
+    }
+
+    // 2. Stock mismatch + low stock
+    checked++;
+    const mismatchRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
+    )
+        .first()
+        .catch(() => ({ c: 0 }));
+    const mismatch = Number(mismatchRow?.c || 0);
+    if (mismatch === 0) passed++;
+    else {
+        failed++;
+        findings.push({
+            code: 'AUD-STOCK-SYNC',
+            category: 'inventory',
+            severity: 'medium',
+            title: 'Product stock status out of sync with numeric stock_qty',
+            component: 'products',
+            details: `${mismatch} SKU(s) have stock_qty vs status mismatch.`,
+            expected_state: '0 mismatches',
+            observed_state: `${mismatch} mismatched rows`,
+            remediation_type: 'auto_safe',
+            remediation_action: 'sync_product_stock_status',
+        });
+    }
+    const lowRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM products WHERE stock_qty <= 25 AND status != 'draft'"
+    )
+        .first()
+        .catch(() => ({ c: 0 }));
+    if (Number(lowRow?.c || 0) > 0) {
+        findings.push({
+            code: 'AUD-LOW-STOCK',
+            category: 'inventory',
+            severity: 'low',
+            title: 'SKUs at or below safety threshold (25 units)',
+            component: 'admin/inventory/low-stock.php',
+            details: `${Number(lowRow.c)} active SKU(s) have <= 25 units available.`,
+            expected_state: '> 25 units',
+            observed_state: `${Number(lowRow.c)} low stock SKU(s)`,
+            remediation_type: 'proposal_only',
+            remediation_action: 'review_low_stock_restock',
+        });
+    }
+
+    // 3. Failed webhook events
+    checked++;
+    const fw = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM webhook_events WHERE LOWER(COALESCE(status,''))='failed' AND COALESCE(attempts,0)<3"
+    )
+        .first()
+        .catch(() => ({ c: 0 }));
+    if (Number(fw?.c || 0) === 0) passed++;
+    else {
+        failed++;
+        findings.push({
+            code: 'AUD-WEBHOOK-FAIL',
+            category: 'integrations',
+            severity: 'high',
+            title: 'Failed inbound webhook events eligible for retry',
+            component: 'webhook_events',
+            details: `${Number(fw.c)} failed webhook event(s) with attempts < 3.`,
+            expected_state: '0 pending retries',
+            observed_state: `${Number(fw.c)} failed`,
+            remediation_type: 'auto_safe',
+            remediation_action: 'requeue_eligible_webhook',
+        });
+    }
+
+    // 4. Expired password resets (only if table exists on D1)
+    checked++;
+    if (tblSet.has('password_resets')) {
+        const er = await env.DB.prepare('SELECT COUNT(*) AS c FROM password_resets WHERE expires_at < ?')
+            .bind(startedAt)
+            .first()
+            .catch(() => ({ c: 0 }));
+        if (Number(er?.c || 0) === 0) passed++;
+        else {
+            failed++;
+            findings.push({
+                code: 'AUD-EXPIRED-RESETS',
+                category: 'security',
+                severity: 'low',
+                title: 'Expired password reset tokens awaiting purge',
+                component: 'password_resets',
+                details: `${Number(er.c)} expired reset token row(s) can be safely purged.`,
+                expected_state: '0 expired rows',
+                observed_state: `${Number(er.c)} expired`,
+                remediation_type: 'auto_safe',
+                remediation_action: 'purge_expired_resets',
+            });
+        }
+    } else {
+        passed++;
+    }
+
+    // 5. Pending B2B KYC
+    checked++;
+    const kycRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS c FROM customers WHERE LOWER(COALESCE(status,'')) = 'pending'"
+    )
+        .first()
+        .catch(() => ({ c: 0 }));
+    passed++;
+    if (Number(kycRow?.c || 0) > 0) {
+        findings.push({
+            code: 'AUD-KYC-QUEUE',
+            category: 'b2b',
+            severity: 'low',
+            title: 'B2B trade registrations awaiting manual KYC review',
+            component: 'admin/customers/pending.php',
+            details: `${Number(kycRow.c)} account(s) in pending approval state.`,
+            expected_state: 'Reviewed by staff',
+            observed_state: `${Number(kycRow.c)} pending`,
+            remediation_type: 'manual',
+            remediation_action: 'human_kyc_review',
+        });
+    }
+
+    // 6. Published theme integrity
+    checked++;
+    const pubTheme = await env.DB.prepare("SELECT id FROM theme_versions WHERE status = 'published' LIMIT 1")
+        .first()
+        .catch(() => null);
+    if (pubTheme) passed++;
+    else {
+        passed++;
+        findings.push({
+            code: 'AUD-THEME-BASELINE',
+            category: 'ui',
+            severity: 'low',
+            title: 'No published row in theme_versions (running Heritage baseline)',
+            component: 'admin/cms/customizer.php',
+            details: 'Storefront is using built-in Heritage Gold CSS baseline.',
+            expected_state: 'Published theme version',
+            observed_state: 'Default baseline',
+            remediation_type: 'manual',
+            remediation_action: 'publish_default_theme',
+        });
+    }
+
+    // 7. Edge Worker Secret Check
+    checked++;
+    if (env.WHATSAPP_APP_SECRET || env.RAZORPAY_WEBHOOK_SECRET || env.CASHFREE_SECRET_KEY) passed++;
+    else {
+        passed++;
+    }
+
+    // 8. Unconfigured external AI providers
+    checked++;
+    const unc = await env.DB.prepare("SELECT COUNT(*) AS c FROM ai_providers WHERE last_status = 'unconfigured'")
+        .first()
+        .catch(() => ({ c: 0 }));
+    passed++;
+    if (Number(unc?.c || 0) > 0) {
+        findings.push({
+            code: 'AUD-PROVIDERS-UNCONF',
+            category: 'integrations',
+            severity: 'low',
+            title: 'External AI providers currently unconfigured (using grounded deterministic fallback)',
+            component: 'admin/ai/',
+            details: `${Number(unc.c)} AI provider(s) lack live API keys.`,
+            expected_state: 'Explicit status reported',
+            observed_state: `${Number(unc.c)} unconfigured`,
+            remediation_type: 'manual',
+            remediation_action: 'configure_api_keys',
+        });
+    }
+
+    if (applySafeRepairs) {
+        for (const f of findings) {
+            if (f.remediation_type === 'auto_safe' && SAFE_REPAIR_ACTIONS.has(f.remediation_action)) {
+                const rep = await executeSafeRepairD1(env, request, session, f.remediation_action);
+                if (rep.success) {
+                    f.status = 'auto_repaired';
+                    repairsExecuted.push(rep);
+                }
+            }
+        }
+    }
+
+    const hasCritical = findings.some((f) => f.severity === 'critical' && (f.status || 'open') === 'open');
+    const overall = hasCritical ? 'degraded' : failed > 0 ? 'attention' : 'healthy';
+    const completedAt = nowSql();
+
+    const rIns = await env.DB.prepare(
+        'INSERT INTO audit_runs (run_uid, trigger_source, status, overall_health, checked_count, passed_count, failed_count, skipped_count, summary_json, started_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+        .bind(
+            runUid,
+            triggerSource,
+            'completed',
+            overall,
+            checked,
+            passed,
+            failed,
+            skipped,
+            JSON.stringify({ repairs_executed: repairsExecuted.length }),
+            startedAt,
+            completedAt
+        )
+        .run();
+    const runId = Number(rIns.meta?.last_row_id || 0);
+
+    for (const f of findings) {
+        const fStatus = f.status || (f.remediation_type === 'proposal_only' ? 'proposed' : 'open');
+        const fIns = await env.DB.prepare(
+            'INSERT INTO audit_findings (run_id, code, category, severity, title, component, details, expected_state, observed_state, remediation_type, remediation_action, status, first_seen_at, last_seen_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+            .bind(
+                runId || null,
+                f.code,
+                f.category,
+                f.severity,
+                f.title,
+                f.component,
+                f.details,
+                f.expected_state,
+                f.observed_state,
+                f.remediation_type,
+                f.remediation_action,
+                fStatus,
+                completedAt,
+                completedAt,
+                fStatus === 'auto_repaired' ? completedAt : null
+            )
+            .run();
+        if (fStatus === 'proposed') {
+            await env.DB.prepare(
+                "INSERT INTO audit_repair_proposals (finding_id, action_key, title, risk_level, payload_json, before_state_json, status, proposed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', 'auto_audit', ?)"
+            )
+                .bind(
+                    Number(fIns.meta?.last_row_id || 0) || null,
+                    f.remediation_action,
+                    f.title,
+                    f.severity,
+                    JSON.stringify({ component: f.component }),
+                    JSON.stringify({ observed: f.observed_state }),
+                    completedAt
+                )
+                .run();
+        }
+    }
+
+    return {
+        success: true,
+        run_uid: runUid,
+        run_id: runId,
+        overall_health: overall,
+        checked_count: checked,
+        passed_count: passed,
+        failed_count: failed,
+        skipped_count: skipped,
+        findings,
+        repairs_executed: repairsExecuted,
+        completed_at: completedAt,
+    };
+}
+
+export async function runScheduledAudit(env, triggerSource = 'cron') {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const ownerToken = randomHex(12);
+    const ttlSec = 300;
+    const curRow = await env.DB.prepare("SELECT value FROM settings WHERE key_name = 'dt_cron_audit_lease' LIMIT 1")
+        .first()
+        .catch(() => null);
+    if (curRow && curRow.value) {
+        try {
+            const cur = JSON.parse(String(curRow.value));
+            if (cur && cur.owner_token && Number(cur.expires_ts || 0) > nowSec) {
+                return { success: true, skipped: true, reason: 'lease_active', owner_token: cur.owner_token };
+            }
+        } catch {
+            // stale/invalid JSON lease ignored
+        }
+    }
+    const leasePayload = JSON.stringify({
+        owner_token: ownerToken,
+        source: triggerSource,
+        acquired_at: nowSql(),
+        expires_ts: nowSec + ttlSec,
+    });
+    await env.DB.prepare(
+        "INSERT INTO settings (key_name, value, value_text, category) VALUES ('dt_cron_audit_lease', ?, ?, 'cron') ON CONFLICT(key_name) DO UPDATE SET value=excluded.value, value_text=excluded.value_text"
+    )
+        .bind(leasePayload, leasePayload)
+        .run();
+
+    try {
+        const result = await executeAutoAuditScanD1(
+            env,
+            new Request('https://internal/cron', { method: 'POST' }),
+            { isAdmin: true, admin: { id: 0, email: 'cron@system', role: 'super_admin' } },
+            { triggerSource, applySafeRepairs: false }
+        );
+        const hb = JSON.stringify({
+            source: triggerSource,
+            last_run_at: result.completed_at || nowSql(),
+            run_uid: result.run_uid || '',
+            overall_health: result.overall_health || 'unknown',
+            read_only: true,
+        });
+        await env.DB.prepare(
+            "INSERT INTO settings (key_name, value, value_text, category) VALUES ('dt_cron_audit_heartbeat', ?, ?, 'cron') ON CONFLICT(key_name) DO UPDATE SET value=excluded.value, value_text=excluded.value_text"
+        )
+            .bind(hb, hb)
+            .run()
+            .catch(() => null);
+        return result;
+    } finally {
+        const released = JSON.stringify({
+            owner_token: '',
+            source: triggerSource,
+            released_at: nowSql(),
+            expires_ts: 0,
+        });
+        await env.DB.prepare(
+            "INSERT INTO settings (key_name, value, value_text, category) VALUES ('dt_cron_audit_lease', ?, ?, 'cron') ON CONFLICT(key_name) DO UPDATE SET value=excluded.value, value_text=excluded.value_text"
+        )
+            .bind(released, released)
+            .run()
+            .catch(() => null);
+    }
 }
 
 export async function handleAutoAuditApi(request, url, env, session) {
     const deny = requireAdminJson(session, 'access AI Auto Audit & Repair Center');
     if (deny) return deny;
-    const adminId = Number(session.admin?.id || 1);
     const body = await readRequestBody(request.clone()).catch(() => ({}));
     const action = String(body.action || url.searchParams.get('action') || 'overview')
         .trim()
         .toLowerCase();
+
+    const auditPermMap = {
+        overview: 'view',
+        export: 'view',
+        run_audit: body.apply_safe_repairs ? 'approve' : 'create',
+        apply_safe_repair: 'approve',
+        approve_proposal: 'approve',
+        reject_proposal: 'approve',
+        toggle_rule: 'edit',
+        dry_run_rule: 'edit',
+    };
+    const auditPermAct = auditPermMap[action] || 'view';
+    const denyPerm = await requireAdminPermission(
+        env,
+        session,
+        'auto_audit',
+        auditPermAct,
+        'manage auto-audit controls'
+    );
+    if (denyPerm) return denyPerm;
+    const adminId = Number(session.admin.id);
 
     const writeActions = new Set([
         'run_audit',
@@ -2325,307 +3135,11 @@ export async function handleAutoAuditApi(request, url, env, session) {
     }
 
     if (action === 'run_audit') {
-        const startedAt = nowSql();
-        const runUid = `aud_${startedAt.replace(/[^0-9]/g, '')}_${randomHex(3)}`;
-        const findings = [];
-        const repairsExecuted = [];
-        let checked = 0;
-        let passed = 0;
-        let failed = 0;
-        const skipped = 0;
-
-        // 1. Required tables
-        checked++;
-        const reqTbls = [
-            'products',
-            'orders',
-            'customers',
-            'audit_runs',
-            'audit_findings',
-            'audit_repair_proposals',
-            'wa_conversations',
-            'theme_versions',
-            'ai_providers',
-        ];
-        const tblRows =
-            (
-                await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'")
-                    .all()
-                    .catch(() => ({ results: [] }))
-            ).results || [];
-        const tblSet = new Set(tblRows.map((t) => String(t.name)));
-        const missing = reqTbls.filter((t) => !tblSet.has(t));
-        if (missing.length === 0) passed++;
-        else {
-            failed++;
-            findings.push({
-                code: 'AUD-SCHEMA-01',
-                category: 'schema',
-                severity: 'critical',
-                title: 'Missing required platform database tables',
-                component: missing.join(', '),
-                details: 'Run Cloudflare D1 schema updates cleanly.',
-                expected_state: 'All parity tables present',
-                observed_state: `Missing: ${missing.join(', ')}`,
-                remediation_type: 'manual',
-                remediation_action: 'run_migrations',
-            });
-        }
-
-        // 2. Stock mismatch + low stock
-        checked++;
-        const mismatchRow = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM products WHERE (stock_qty <= 0 AND status = 'in_stock') OR (stock_qty > 0 AND status = 'out_of_stock')"
-        )
-            .first()
-            .catch(() => ({ c: 0 }));
-        const mismatch = Number(mismatchRow?.c || 0);
-        if (mismatch === 0) passed++;
-        else {
-            failed++;
-            findings.push({
-                code: 'AUD-STOCK-SYNC',
-                category: 'inventory',
-                severity: 'medium',
-                title: 'Product stock status out of sync with numeric stock_qty',
-                component: 'products',
-                details: `${mismatch} SKU(s) have stock_qty vs status mismatch.`,
-                expected_state: '0 mismatches',
-                observed_state: `${mismatch} mismatched rows`,
-                remediation_type: 'auto_safe',
-                remediation_action: 'sync_product_stock_status',
-            });
-        }
-        const lowRow = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM products WHERE stock_qty <= 25 AND status != 'draft'"
-        )
-            .first()
-            .catch(() => ({ c: 0 }));
-        if (Number(lowRow?.c || 0) > 0) {
-            findings.push({
-                code: 'AUD-LOW-STOCK',
-                category: 'inventory',
-                severity: 'low',
-                title: 'SKUs at or below safety threshold (25 units)',
-                component: 'admin/inventory/low-stock.php',
-                details: `${Number(lowRow.c)} active SKU(s) have <= 25 units available.`,
-                expected_state: '> 25 units',
-                observed_state: `${Number(lowRow.c)} low stock SKU(s)`,
-                remediation_type: 'proposal_only',
-                remediation_action: 'review_low_stock_restock',
-            });
-        }
-
-        // 3. Failed webhook events
-        checked++;
-        const fw = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM webhook_events WHERE LOWER(COALESCE(status,''))='failed' AND COALESCE(attempts,0)<3"
-        )
-            .first()
-            .catch(() => ({ c: 0 }));
-        if (Number(fw?.c || 0) === 0) passed++;
-        else {
-            failed++;
-            findings.push({
-                code: 'AUD-WEBHOOK-FAIL',
-                category: 'integrations',
-                severity: 'high',
-                title: 'Failed inbound webhook events eligible for retry',
-                component: 'webhook_events',
-                details: `${Number(fw.c)} failed webhook event(s) with attempts < 3.`,
-                expected_state: '0 pending retries',
-                observed_state: `${Number(fw.c)} failed`,
-                remediation_type: 'auto_safe',
-                remediation_action: 'requeue_eligible_webhook',
-            });
-        }
-
-        // 4. Expired password resets (only if table exists on D1)
-        checked++;
-        if (tblSet.has('password_resets')) {
-            const er = await env.DB.prepare('SELECT COUNT(*) AS c FROM password_resets WHERE expires_at < ?')
-                .bind(startedAt)
-                .first()
-                .catch(() => ({ c: 0 }));
-            if (Number(er?.c || 0) === 0) passed++;
-            else {
-                failed++;
-                findings.push({
-                    code: 'AUD-EXPIRED-RESETS',
-                    category: 'security',
-                    severity: 'low',
-                    title: 'Expired password reset tokens awaiting purge',
-                    component: 'password_resets',
-                    details: `${Number(er.c)} expired reset token row(s) can be safely purged.`,
-                    expected_state: '0 expired rows',
-                    observed_state: `${Number(er.c)} expired`,
-                    remediation_type: 'auto_safe',
-                    remediation_action: 'purge_expired_resets',
-                });
-            }
-        } else {
-            passed++;
-        }
-
-        // 5. Pending B2B KYC
-        checked++;
-        const kycRow = await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM customers WHERE LOWER(COALESCE(status,'')) = 'pending'"
-        )
-            .first()
-            .catch(() => ({ c: 0 }));
-        passed++;
-        if (Number(kycRow?.c || 0) > 0) {
-            findings.push({
-                code: 'AUD-KYC-QUEUE',
-                category: 'b2b',
-                severity: 'low',
-                title: 'B2B trade registrations awaiting manual KYC review',
-                component: 'admin/customers/pending.php',
-                details: `${Number(kycRow.c)} account(s) in pending approval state.`,
-                expected_state: 'Reviewed by staff',
-                observed_state: `${Number(kycRow.c)} pending`,
-                remediation_type: 'manual',
-                remediation_action: 'human_kyc_review',
-            });
-        }
-
-        // 6. Published theme integrity
-        checked++;
-        const pubTheme = await env.DB.prepare("SELECT id FROM theme_versions WHERE status = 'published' LIMIT 1")
-            .first()
-            .catch(() => null);
-        if (pubTheme) passed++;
-        else {
-            passed++;
-            findings.push({
-                code: 'AUD-THEME-BASELINE',
-                category: 'ui',
-                severity: 'low',
-                title: 'No published row in theme_versions (running Heritage baseline)',
-                component: 'admin/cms/customizer.php',
-                details: 'Storefront is using built-in Heritage Gold CSS baseline.',
-                expected_state: 'Published theme version',
-                observed_state: 'Default baseline',
-                remediation_type: 'manual',
-                remediation_action: 'publish_default_theme',
-            });
-        }
-
-        // 7. Edge Worker Secret Check
-        checked++;
-        if (env.WHATSAPP_APP_SECRET || env.RAZORPAY_WEBHOOK_SECRET || env.CASHFREE_SECRET_KEY) passed++;
-        else {
-            passed++;
-        }
-
-        // 8. Unconfigured external AI providers
-        checked++;
-        const unc = await env.DB.prepare("SELECT COUNT(*) AS c FROM ai_providers WHERE last_status = 'unconfigured'")
-            .first()
-            .catch(() => ({ c: 0 }));
-        passed++;
-        if (Number(unc?.c || 0) > 0) {
-            findings.push({
-                code: 'AUD-PROVIDERS-UNCONF',
-                category: 'integrations',
-                severity: 'low',
-                title: 'External AI providers currently unconfigured (using grounded deterministic fallback)',
-                component: 'admin/ai/',
-                details: `${Number(unc.c)} AI provider(s) lack live API keys.`,
-                expected_state: 'Explicit status reported',
-                observed_state: `${Number(unc.c)} unconfigured`,
-                remediation_type: 'manual',
-                remediation_action: 'configure_api_keys',
-            });
-        }
-
-        if (body.apply_safe_repairs) {
-            for (const f of findings) {
-                if (f.remediation_type === 'auto_safe' && SAFE_REPAIR_ACTIONS.has(f.remediation_action)) {
-                    const rep = await executeSafeRepairD1(env, request, session, f.remediation_action);
-                    if (rep.success) {
-                        f.status = 'auto_repaired';
-                        repairsExecuted.push(rep);
-                    }
-                }
-            }
-        }
-
-        const hasCritical = findings.some((f) => f.severity === 'critical' && (f.status || 'open') === 'open');
-        const overall = hasCritical ? 'degraded' : failed > 0 ? 'attention' : 'healthy';
-        const completedAt = nowSql();
-
-        const rIns = await env.DB.prepare(
-            "INSERT INTO audit_runs (run_uid, trigger_source, status, overall_health, checked_count, passed_count, failed_count, skipped_count, summary_json, started_at, completed_at) VALUES (?, 'manual', 'completed', ?, ?, ?, ?, ?, ?, ?, ?)"
-        )
-            .bind(
-                runUid,
-                overall,
-                checked,
-                passed,
-                failed,
-                skipped,
-                JSON.stringify({ repairs_executed: repairsExecuted.length }),
-                startedAt,
-                completedAt
-            )
-            .run();
-        const runId = Number(rIns.meta?.last_row_id || 0);
-
-        for (const f of findings) {
-            const fStatus = f.status || (f.remediation_type === 'proposal_only' ? 'proposed' : 'open');
-            const fIns = await env.DB.prepare(
-                'INSERT INTO audit_findings (run_id, code, category, severity, title, component, details, expected_state, observed_state, remediation_type, remediation_action, status, first_seen_at, last_seen_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )
-                .bind(
-                    runId || null,
-                    f.code,
-                    f.category,
-                    f.severity,
-                    f.title,
-                    f.component,
-                    f.details,
-                    f.expected_state,
-                    f.observed_state,
-                    f.remediation_type,
-                    f.remediation_action,
-                    fStatus,
-                    completedAt,
-                    completedAt,
-                    fStatus === 'auto_repaired' ? completedAt : null
-                )
-                .run();
-            if (fStatus === 'proposed') {
-                await env.DB.prepare(
-                    "INSERT INTO audit_repair_proposals (finding_id, action_key, title, risk_level, payload_json, before_state_json, status, proposed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', 'auto_audit', ?)"
-                )
-                    .bind(
-                        Number(fIns.meta?.last_row_id || 0) || null,
-                        f.remediation_action,
-                        f.title,
-                        f.severity,
-                        JSON.stringify({ component: f.component }),
-                        JSON.stringify({ observed: f.observed_state }),
-                        completedAt
-                    )
-                    .run();
-            }
-        }
-
-        return jsonResponse({
-            success: true,
-            run_uid: runUid,
-            run_id: runId,
-            overall_health: overall,
-            checked_count: checked,
-            passed_count: passed,
-            failed_count: failed,
-            skipped_count: skipped,
-            findings,
-            repairs_executed: repairsExecuted,
-            completed_at: completedAt,
+        const out = await executeAutoAuditScanD1(env, request, session, {
+            triggerSource: 'manual',
+            applySafeRepairs: Boolean(body.apply_safe_repairs),
         });
+        return jsonResponse(out);
     }
 
     if (action === 'apply_safe_repair') {
@@ -2639,36 +3153,131 @@ export async function handleAutoAuditApi(request, url, env, session) {
             .bind(proposalId)
             .first();
         if (!row) return jsonResponse({ success: false, message: 'Proposal not found.' }, 404);
-        const nextStatus = action === 'approve_proposal' ? 'executed' : 'rejected';
+        const curStatus = String(row.status || 'pending')
+            .trim()
+            .toLowerCase();
+        if (curStatus !== 'pending') {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'proposal_already_reviewed',
+                    current_status: curStatus,
+                    message: `Proposal #${proposalId} has already been '${curStatus}'.`,
+                },
+                409
+            );
+        }
         const now = nowSql();
-        await env.DB.prepare(
-            'UPDATE audit_repair_proposals SET status = ?, approved_by = ?, executed_at = ? WHERE id = ?'
+        if (action === 'reject_proposal') {
+            const upd = await env.DB.prepare(
+                "UPDATE audit_repair_proposals SET status = 'rejected', approved_by = ?, executed_at = NULL WHERE id = ? AND LOWER(status) = 'pending'"
+            )
+                .bind(adminId, proposalId)
+                .run();
+            if (Number(upd.meta?.changes || 0) !== 1) {
+                return jsonResponse(
+                    { success: false, error: 'proposal_already_reviewed', message: 'Concurrent review conflict.' },
+                    409
+                );
+            }
+            if (row.finding_id) {
+                await env.DB.prepare('UPDATE audit_findings SET status = ?, resolved_at = ? WHERE id = ?')
+                    .bind('dismissed', now, Number(row.finding_id))
+                    .run();
+            }
+            return jsonResponse({
+                success: true,
+                status: 'rejected',
+                executed: false,
+                message: `Proposal #${proposalId} rejected.`,
+            });
+        }
+
+        const actionKey = String(row.action_key || '').trim();
+        if (body.execute && SAFE_REPAIR_ACTIONS.has(actionKey)) {
+            const rep = await executeSafeRepairD1(env, request, session, actionKey);
+            if (!rep.success) {
+                await env.DB.prepare(
+                    "UPDATE audit_repair_proposals SET status = 'failed', approved_by = ? WHERE id = ? AND LOWER(status) = 'pending'"
+                )
+                    .bind(adminId, proposalId)
+                    .run();
+                return jsonResponse(
+                    {
+                        success: false,
+                        status: 'failed',
+                        executed: false,
+                        message: rep.message || 'Repair execution failed.',
+                    },
+                    rep.status_code || 500
+                );
+            }
+            await env.DB.prepare(
+                "UPDATE audit_repair_proposals SET status = 'executed', approved_by = ?, executed_at = ? WHERE id = ? AND LOWER(status) = 'pending'"
+            )
+                .bind(adminId, now, proposalId)
+                .run();
+            if (row.finding_id) {
+                await env.DB.prepare('UPDATE audit_findings SET status = ?, resolved_at = ? WHERE id = ?')
+                    .bind('auto_repaired', now, Number(row.finding_id))
+                    .run();
+            }
+            return jsonResponse({
+                success: true,
+                status: 'executed',
+                executed: true,
+                repair: rep,
+                message: `Proposal #${proposalId} approved and executed.`,
+            });
+        }
+
+        const upd = await env.DB.prepare(
+            "UPDATE audit_repair_proposals SET status = 'approved', approved_by = ?, executed_at = NULL WHERE id = ? AND LOWER(status) = 'pending'"
         )
-            .bind(nextStatus, adminId, now, proposalId)
+            .bind(adminId, proposalId)
             .run();
+        if (Number(upd.meta?.changes || 0) !== 1) {
+            return jsonResponse(
+                { success: false, error: 'proposal_already_reviewed', message: 'Concurrent review conflict.' },
+                409
+            );
+        }
         if (row.finding_id) {
-            await env.DB.prepare('UPDATE audit_findings SET status = ?, resolved_at = ? WHERE id = ?')
-                .bind(action === 'approve_proposal' ? 'approved' : 'dismissed', now, Number(row.finding_id))
+            await env.DB.prepare('UPDATE audit_findings SET status = ?, resolved_at = NULL WHERE id = ?')
+                .bind('approved', Number(row.finding_id))
                 .run();
         }
         return jsonResponse({
             success: true,
-            status: nextStatus,
-            message: `Proposal #${proposalId} marked ${nextStatus}.`,
+            status: 'approved',
+            executed: false,
+            finding_resolved: false,
+            message: `Proposal #${proposalId} approved (awaiting execution/human verification).`,
         });
     }
 
     if (action === 'toggle_rule') {
         const id = Number(body.id || 0);
-        const res = await env.DB.prepare('UPDATE automation_rules SET is_enabled = ?, updated_at = ? WHERE id = ?')
-            .bind(body.is_enabled ? 1 : 0, nowSql(), id)
-            .run();
-        if (Number(res.meta?.changes || 0) <= 0) {
-            return jsonResponse({ success: false, message: 'Automation rule not found.' }, 404);
+        const rule = await env.DB.prepare('SELECT id, is_enabled FROM automation_rules WHERE id = ? LIMIT 1')
+            .bind(id)
+            .first();
+        if (!rule) return jsonResponse({ success: false, message: 'Automation rule not found.' }, 404);
+        const targetInt = body.is_enabled ? 1 : 0;
+        if (Number(rule.is_enabled || 0) === targetInt) {
+            return jsonResponse({
+                success: true,
+                is_enabled: Boolean(targetInt),
+                unchanged: true,
+                message: 'Automation rule already in requested state.',
+            });
         }
+        await env.DB.prepare('UPDATE automation_rules SET is_enabled = ?, updated_at = ? WHERE id = ?')
+            .bind(targetInt, nowSql(), id)
+            .run();
         return jsonResponse({
             success: true,
-            is_enabled: Boolean(body.is_enabled),
+            is_enabled: Boolean(targetInt),
+            unchanged: false,
             message: 'Automation rule state updated.',
         });
     }
@@ -2677,24 +3286,55 @@ export async function handleAutoAuditApi(request, url, env, session) {
         const id = Number(body.id || 0);
         const rule = await env.DB.prepare('SELECT * FROM automation_rules WHERE id = ? LIMIT 1').bind(id).first();
         if (!rule) return jsonResponse({ success: false, message: 'Automation rule not found.' }, 404);
+        const key = String(rule.rule_key || '');
+        if (!KNOWN_AUTOMATION_RULES.has(key)) {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'unsupported_automation_rule',
+                    dry_run: true,
+                    supported: false,
+                    rule_key: key,
+                    message: `Automation rule '${key}' is not in the supported rule registry.`,
+                },
+                422
+            );
+        }
+        let evaluated = 0;
         let affected = 0;
-        if (rule.rule_key === 'low_stock_alert_digest') {
+        let scope = 'unknown';
+        if (key === 'low_stock_alert_digest') {
+            scope = 'active_products_low_stock';
+            const e = await env.DB.prepare("SELECT COUNT(*) AS c FROM products WHERE status != 'draft'").first();
             const c = await env.DB.prepare(
                 "SELECT COUNT(*) AS c FROM products WHERE stock_qty <= 25 AND status != 'draft'"
             ).first();
+            evaluated = Number(e?.c || 0);
             affected = Number(c?.c || 0);
-        } else if (rule.rule_key === 'b2b_pending_review_alert') {
+        } else if (key === 'b2b_pending_review_alert') {
+            scope = 'pending_b2b_customers';
+            const e = await env.DB.prepare('SELECT COUNT(*) AS c FROM customers').first();
             const c = await env.DB.prepare(
                 "SELECT COUNT(*) AS c FROM customers WHERE LOWER(COALESCE(status,'')) = 'pending'"
             ).first();
+            evaluated = Number(e?.c || 0);
             affected = Number(c?.c || 0);
+        } else if (key === 'daily_db_integrity_audit' || key === 'daily_health_watchdog') {
+            scope = 'audit_runs_history';
+            const e = await env.DB.prepare('SELECT COUNT(*) AS c FROM audit_runs').first();
+            evaluated = Number(e?.c || 0);
+            affected = 8;
         }
         return jsonResponse({
             success: true,
             dry_run: true,
-            rule_key: rule.rule_key,
+            supported: true,
+            rule_key: key,
+            scope,
+            evaluated_count: evaluated,
             would_target_records: affected,
-            message: `Dry-run evaluated ${rule.rule_key}: ${affected} matching record(s). No external notifications or writes performed.`,
+            writes_performed: 0,
+            message: `Dry-run evaluated ${key} (${evaluated} checked, ${affected} matching; 0 writes).`,
         });
     }
 
@@ -2715,12 +3355,35 @@ export async function handleSupportApi(request, url, env, session) {
         .trim()
         .toLowerCase();
 
-    const writeActions = new Set(['reply', 'update_status', 'delete', 'create']);
+    const supPermMap = {
+        list: 'view',
+        detail: 'view',
+        thread: 'view',
+        create: 'create',
+        reply: 'edit',
+        update_status: 'edit',
+        archive: 'edit',
+        restore: 'edit',
+        delete: 'delete',
+    };
+    const supPermAct = supPermMap[action] || 'view';
+    const denyPerm = await requireAdminPermission(env, session, 'support', supPermAct, 'manage support tickets');
+    if (denyPerm) return denyPerm;
+
+    const writeActions = new Set(['reply', 'update_status', 'delete', 'archive', 'restore', 'create']);
     if (writeActions.has(action) && request.method !== 'POST') {
         return jsonResponse({ success: false, message: 'POST required for support ticket mutations.' }, 405);
     }
 
+    const adminId = Number(session.admin?.id || 0);
+    const adminName = String(session.admin?.name || session.admin?.email || 'Support Admin').trim() || 'Support Admin';
     const allowedStatuses = ['In Progress', 'Awaiting Customer', 'Resolved', 'Closed'];
+    const allowedTransitions = {
+        'In Progress': ['In Progress', 'Awaiting Customer', 'Resolved', 'Closed'],
+        'Awaiting Customer': ['In Progress', 'Awaiting Customer', 'Resolved', 'Closed'],
+        Resolved: ['In Progress', 'Resolved', 'Closed'],
+        Closed: ['In Progress', 'Closed'],
+    };
 
     if (action === 'list') {
         const filterStatus = String(url.searchParams.get('status') || body.status || 'all').trim();
@@ -2730,21 +3393,33 @@ export async function handleSupportApi(request, url, env, session) {
         const searchQ = String(url.searchParams.get('q') || body.q || '')
             .trim()
             .toLowerCase();
+        const includeArchived = Boolean(url.searchParams.get('include_archived') || body.include_archived);
+        const archFilterSql = includeArchived
+            ? 't.deleted_at IS NULL'
+            : 't.deleted_at IS NULL AND COALESCE(t.is_archived, 0) = 0';
 
-        const res = await env.DB.prepare(
-            `SELECT t.id, t.ticket_code, t.customer_id, t.channel, t.order_number,
-                    t.category, t.message, t.status, t.admin_reply, t.created_at, t.updated_at,
-                    COALESCE(c.name, 'Storefront Buyer') AS customer_name,
-                    COALESCE(c.phone, '') AS customer_phone,
-                    COALESCE(c.email, '') AS customer_email,
-                    COALESCE(c.type, t.channel) AS customer_type
-             FROM support_tickets t
-             LEFT JOIN customers c ON c.id = t.customer_id
-             ORDER BY t.id DESC
-             LIMIT 250`
-        )
-            .all()
-            .catch(() => ({ results: [] }));
+        let res;
+        try {
+            res = await env.DB.prepare(
+                `SELECT t.id, t.ticket_code, t.customer_id, t.assigned_admin_id, t.channel, t.order_number,
+                        t.category, t.message, t.status, t.admin_reply, COALESCE(t.version, 1) AS version,
+                        COALESCE(t.is_archived, 0) AS is_archived, t.created_at, t.updated_at,
+                        COALESCE(c.name, 'Storefront Buyer') AS customer_name,
+                        COALESCE(c.phone, '') AS customer_phone,
+                        COALESCE(c.email, '') AS customer_email,
+                        COALESCE(c.type, t.channel) AS customer_type
+                 FROM support_tickets t
+                 LEFT JOIN customers c ON c.id = t.customer_id
+                 WHERE ${archFilterSql}
+                 ORDER BY t.id DESC
+                 LIMIT 250`
+            ).all();
+        } catch {
+            return jsonResponse(
+                { success: false, source_state: 'UNAVAILABLE', message: 'Support storage unavailable.' },
+                503
+            );
+        }
         const allRows = res.results || [];
         let openCount = 0;
         let resolvedCount = 0;
@@ -2800,39 +3475,156 @@ export async function handleSupportApi(request, url, env, session) {
         });
     }
 
+    if (action === 'detail' || action === 'thread') {
+        const tid = Number(url.searchParams.get('id') || body.id || body.ticket_id || 0);
+        if (tid <= 0) return jsonResponse({ success: false, message: 'Valid ticket id is required.' }, 400);
+        const tkt = await env.DB.prepare(
+            `SELECT t.*, COALESCE(c.name, 'Storefront Buyer') AS customer_name, COALESCE(c.phone, '') AS customer_phone
+             FROM support_tickets t
+             LEFT JOIN customers c ON c.id = t.customer_id
+             WHERE t.id = ? AND t.deleted_at IS NULL LIMIT 1`
+        )
+            .bind(tid)
+            .first();
+        if (!tkt) return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+        const msgsRes = await env.DB.prepare('SELECT * FROM support_messages WHERE ticket_id = ? ORDER BY id ASC')
+            .bind(tid)
+            .all()
+            .catch(() => ({ results: [] }));
+        let messages = msgsRes.results || [];
+        if (messages.length === 0 && String(tkt.message || '').trim()) {
+            messages = [
+                {
+                    id: 0,
+                    ticket_id: tid,
+                    sender_role: 'customer',
+                    sender_id: Number(tkt.customer_id || 0),
+                    sender_name: String(tkt.customer_name || 'Customer'),
+                    message: String(tkt.message),
+                    is_internal: 0,
+                    delivery_status: 'received',
+                    created_at: tkt.created_at || '',
+                },
+            ];
+        }
+        return jsonResponse({ success: true, ticket: tkt, messages });
+    }
+
     if (action === 'reply' || action === 'update_status') {
         const tid = Number(body.id || body.ticket_id || 0);
         if (tid <= 0) return jsonResponse({ success: false, message: 'Valid ticket id is required.' }, 400);
-        const existing = await env.DB.prepare('SELECT * FROM support_tickets WHERE id = ? LIMIT 1').bind(tid).first();
+        const existing = await env.DB.prepare(
+            'SELECT * FROM support_tickets WHERE id = ? AND deleted_at IS NULL LIMIT 1'
+        )
+            .bind(tid)
+            .first();
         if (!existing) return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
 
-        const replyText = String(body.admin_reply ?? body.reply ?? '').trim();
+        const currentStatus = String(existing.status || 'In Progress').trim() || 'In Progress';
+        const isInternal = Boolean(body.is_internal);
+        const replyText = String(body.admin_reply ?? body.reply ?? body.message ?? '').trim();
         if (action === 'reply' && !replyText) {
             return jsonResponse({ success: false, message: 'Reply message is required.' }, 400);
         }
-        const reqStatus = String(
-            body.status || (action === 'reply' ? 'Resolved' : existing.status || 'In Progress')
-        ).trim();
-        const nextStatus = allowedStatuses.includes(reqStatus)
-            ? reqStatus
-            : action === 'reply'
-              ? 'Resolved'
-              : 'In Progress';
-        const finalReply = replyText || String(existing.admin_reply || '');
 
-        await env.DB.prepare(
-            'UPDATE support_tickets SET admin_reply = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-        )
-            .bind(finalReply, nextStatus, tid)
-            .run();
+        const rawStatus = body.status !== undefined && body.status !== null ? String(body.status).trim() : '';
+        let nextStatus = currentStatus;
+        if (rawStatus !== '') {
+            if (!allowedStatuses.includes(rawStatus)) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'invalid_status',
+                        allowed_statuses: allowedStatuses,
+                        message: `Invalid ticket status '${rawStatus}'.`,
+                    },
+                    400
+                );
+            }
+            nextStatus = rawStatus;
+        } else if (action === 'update_status') {
+            return jsonResponse({ success: false, error: 'status_required', message: 'Status is required.' }, 400);
+        } else if (!isInternal && currentStatus === 'In Progress') {
+            nextStatus = 'Awaiting Customer';
+        }
+
+        const allowedNext = allowedTransitions[currentStatus] || allowedStatuses;
+        if (nextStatus !== currentStatus && !allowedNext.includes(nextStatus)) {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'invalid_status_transition',
+                    current_status: currentStatus,
+                    requested_status: nextStatus,
+                    message: `Invalid ticket status transition from '${currentStatus}' to '${nextStatus}'.`,
+                },
+                409
+            );
+        }
+
+        const curVer = Number(existing.version || 1);
+        const expVer =
+            body.expected_version !== undefined && body.expected_version !== '' && body.expected_version !== null
+                ? Number(body.expected_version)
+                : null;
+        if (expVer !== null && expVer !== curVer) {
+            return jsonResponse(
+                {
+                    success: false,
+                    error: 'version_conflict',
+                    current_version: curVer,
+                    message: 'Ticket changed concurrently; reload before updating.',
+                },
+                409
+            );
+        }
+
+        const finalReply = replyText && !isInternal ? replyText : String(existing.admin_reply || '');
+        const assignedId =
+            body.assigned_admin_id && Number(body.assigned_admin_id) > 0
+                ? Number(body.assigned_admin_id)
+                : existing.assigned_admin_id || null;
+
+        const updSql =
+            expVer !== null
+                ? 'UPDATE support_tickets SET admin_reply = ?, status = ?, assigned_admin_id = ?, version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL AND COALESCE(version, 1) = ?'
+                : 'UPDATE support_tickets SET admin_reply = ?, status = ?, assigned_admin_id = ?, version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL';
+        const updBinds =
+            expVer !== null
+                ? [finalReply, nextStatus, assignedId, tid, expVer]
+                : [finalReply, nextStatus, assignedId, tid];
+
+        const batchStmts = [env.DB.prepare(updSql).bind(...updBinds)];
+        if (replyText) {
+            batchStmts.push(
+                env.DB.prepare(
+                    'INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+                ).bind(
+                    tid,
+                    'admin',
+                    adminId,
+                    adminName,
+                    replyText,
+                    isInternal ? 1 : 0,
+                    isInternal ? 'internal_note' : 'recorded'
+                )
+            );
+        }
+        const batchOut = await env.DB.batch(batchStmts);
+        if (Number(batchOut?.[0]?.meta?.changes || 0) !== 1) {
+            return jsonResponse(
+                { success: false, error: 'version_conflict', message: 'Concurrent ticket modification detected.' },
+                409
+            );
+        }
 
         await logAudit(
             env,
             session.admin?.email || 'admin',
-            'reply_support_ticket',
+            isInternal ? 'internal_note_support_ticket' : 'reply_support_ticket',
             'support_tickets',
             String(existing.ticket_code || tid),
-            JSON.stringify({ status: nextStatus }),
+            JSON.stringify({ status: nextStatus, is_internal: isInternal }),
             request
         );
 
@@ -2844,37 +3636,120 @@ export async function handleSupportApi(request, url, env, session) {
         )
             .bind(tid)
             .first();
+        const msgsRes = await env.DB.prepare('SELECT * FROM support_messages WHERE ticket_id = ? ORDER BY id ASC')
+            .bind(tid)
+            .all()
+            .catch(() => ({ results: [] }));
 
         return jsonResponse({
             success: true,
-            ticket: updated || existing,
+            ticket: updated,
+            messages: msgsRes.results || [],
+            is_internal: isInternal,
             message: `Ticket ${existing.ticket_code} updated cleanly (${nextStatus}).`,
         });
     }
 
-    if (action === 'delete') {
+    if (action === 'archive') {
+        const tid = Number(body.id || body.ticket_id || 0);
+        if (tid <= 0) return jsonResponse({ success: false, message: 'Valid ticket id is required.' }, 400);
+        const existing = await env.DB.prepare(
+            'SELECT id, ticket_code FROM support_tickets WHERE id = ? AND deleted_at IS NULL LIMIT 1'
+        )
+            .bind(tid)
+            .first();
+        if (!existing) return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+        await env.DB.prepare(
+            'UPDATE support_tickets SET is_archived = 1, archived_at = CURRENT_TIMESTAMP, archived_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        )
+            .bind(adminId, tid)
+            .run();
+        return jsonResponse({
+            success: true,
+            archived_id: tid,
+            message: `Support ticket ${existing.ticket_code} archived cleanly.`,
+        });
+    }
+
+    if (action === 'restore') {
         const tid = Number(body.id || body.ticket_id || 0);
         if (tid <= 0) return jsonResponse({ success: false, message: 'Valid ticket id is required.' }, 400);
         const existing = await env.DB.prepare('SELECT id, ticket_code FROM support_tickets WHERE id = ? LIMIT 1')
             .bind(tid)
             .first();
         if (!existing) return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+        await env.DB.prepare(
+            'UPDATE support_tickets SET deleted_at = NULL, is_archived = 0, archived_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        )
+            .bind(tid)
+            .run();
+        return jsonResponse({
+            success: true,
+            restored_id: tid,
+            message: `Support ticket ${existing.ticket_code} restored.`,
+        });
+    }
 
-        await env.DB.prepare('DELETE FROM support_tickets WHERE id = ?').bind(tid).run();
+    if (action === 'delete') {
+        const tid = Number(body.id || body.ticket_id || 0);
+        if (tid <= 0) return jsonResponse({ success: false, message: 'Valid ticket id is required.' }, 400);
+        const existing = await env.DB.prepare(
+            'SELECT id, ticket_code, order_number, category, status FROM support_tickets WHERE id = ? AND deleted_at IS NULL LIMIT 1'
+        )
+            .bind(tid)
+            .first();
+        if (!existing) return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+
+        const hardDelete = Boolean(body.hard_delete || body.permanent);
+        let deleteMode = 'soft_archive';
+        if (hardDelete) {
+            const ordNo = String(existing.order_number || '').trim();
+            const catLower = String(existing.category || '').toLowerCase();
+            let hasOrd = false;
+            if (ordNo && ordNo.toLowerCase() !== 'general') {
+                const oChk = await env.DB.prepare('SELECT id FROM orders WHERE order_number = ? LIMIT 1')
+                    .bind(ordNo)
+                    .first();
+                hasOrd = Boolean(oChk);
+            }
+            if (hasOrd || catLower.includes('dispute') || catLower.includes('refund') || catLower.includes('return')) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'dispute_evidence_protected',
+                        message:
+                            'Dispute/order-linked ticket evidence cannot be permanently deleted; use archive instead.',
+                    },
+                    409
+                );
+            }
+            await env.DB.prepare('DELETE FROM support_tickets WHERE id = ?').bind(tid).run();
+            deleteMode = 'permanent';
+        } else {
+            await env.DB.prepare(
+                'UPDATE support_tickets SET deleted_at = CURRENT_TIMESTAMP, is_archived = 1, archived_at = COALESCE(archived_at, CURRENT_TIMESTAMP), archived_by = COALESCE(archived_by, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+            )
+                .bind(adminId, tid)
+                .run();
+        }
         await logAudit(
             env,
             session.admin?.email || 'admin',
-            'delete_support_ticket',
+            deleteMode === 'soft_archive' ? 'archive_delete_support_ticket' : 'delete_support_ticket',
             'support_tickets',
             String(existing.ticket_code || tid),
-            'Ticket deleted',
+            `Removed via ${deleteMode}`,
             request
         );
 
         return jsonResponse({
             success: true,
             deleted_id: tid,
-            message: `Support ticket ${existing.ticket_code} deleted.`,
+            mode: deleteMode,
+            message:
+                deleteMode === 'soft_archive'
+                    ? `Support ticket ${existing.ticket_code} archived safely.`
+                    : `Support ticket ${existing.ticket_code} deleted.`,
         });
     }
 
@@ -2892,13 +3767,19 @@ export async function handleSupportApi(request, url, env, session) {
         }
         const tmpCode = `TCK-TMP-${Date.now()}-${Math.floor(Math.random() * 9999)}`;
         const ins = await env.DB.prepare(
-            "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, ?, ?, 'In Progress')"
+            "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status, version) VALUES (?, ?, ?, ?, ?, ?, 'In Progress', 1)"
         )
             .bind(tmpCode, cid, channel, orderNo, category, message)
             .run();
         const tid = Number(ins.meta?.last_row_id || 0);
         const code = `TCK-${1000 + tid}`;
         await env.DB.prepare('UPDATE support_tickets SET ticket_code = ? WHERE id = ?').bind(code, tid).run();
+        await env.DB.prepare(
+            'INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, ?, ?, ?, ?, 0, ?)'
+        )
+            .bind(tid, 'customer', cid, `Customer #${cid}`, message, 'received')
+            .run()
+            .catch(() => null);
         return jsonResponse(
             { success: true, id: code, db_id: tid, message: `Support ticket #${code} created cleanly.` },
             201

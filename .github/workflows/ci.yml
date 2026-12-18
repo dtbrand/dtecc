@@ -2,23 +2,41 @@ name: DT Brand's Master Quality & Security CI
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'fix/**']
   pull_request:
     branches: ['main']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  php-syntax-lint:
+    name: PHP Syntax Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.2'
+          extensions: mbstring, intl, pdo_mysql, pdo_sqlite, curl, gd
+          coverage: none
+
+      - name: Verify PHP Syntax (0 Lint Errors)
+        run: php scripts/lint-all.php
+
   php-qa:
     name: PHP Quality, Static Analysis & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
       - name: Setup PHP 8.2
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           extensions: mbstring, intl, pdo_mysql, pdo_sqlite, curl, gd
@@ -27,16 +45,16 @@ jobs:
       - name: Validate Composer Configuration
         run: composer validate --strict
 
-      - name: Install PHP Dependencies
-        run: composer install --prefer-dist --no-progress
+      - name: Install PHP Dependencies Deterministically
+        run: composer install --prefer-dist --no-progress --no-interaction
 
-      - name: Verify PHP Syntax (0 Lint Errors)
-        run: php scripts/lint-all.php
+      - name: Run PHPStan Static Analysis
+        run: php vendor/bin/phpstan analyse --memory-limit=512M
 
       - name: Run PHPUnit Test Suite
-        run: vendor/bin/phpunit --configuration phpunit.xml
+        run: php vendor/bin/phpunit --configuration phpunit.xml
 
-      - name: Run Security & Parity Unit Suites
+      - name: Run Security, Parity & Domain Unit Suites
         run: |
           php tests/test_unit_p0_security.php
           php tests/test_unit_p0_commerce_payment.php
@@ -48,25 +66,85 @@ jobs:
           php tests/test_unit_p2_enterprise.php
           php tests/test_unit_p3_crm_support_track.php
           php tests/test_unit_admin_security.php
+          php tests/test_unit_api_security_headers_uploads.php
+          php tests/test_unit_audit_admin.php
+          php tests/test_unit_cart_checkout_stock_safety.php
+          php tests/test_unit_components_library.php
+          php tests/test_unit_content_marketing_admin.php
+          php tests/test_unit_coupons_and_discounts.php
+          php tests/test_unit_customer_management.php
+          php tests/test_unit_database_money_price_history.php
+          php tests/test_unit_developer_admin.php
+          php tests/test_unit_integrations_admin.php
+          php tests/test_unit_inventory_ledger.php
+          php tests/test_unit_notifications_admin.php
+          php tests/test_unit_payment_admin.php
+          php tests/test_unit_pricing.php
+          php tests/test_unit_reports_admin.php
+          php tests/test_unit_reviews_admin.php
+          php tests/test_unit_security_auth_csrf_idor.php
+          php tests/test_unit_shipping_admin.php
+          php tests/test_admin_master_audit.php
+          php tests/test_admin_suite_comprehensive.php
           php tests/test_b2b_api_security.php
+          php tests/test_guard_security.php
+          php tests/test_whatsapp_api.php
+          php tests/test_whatsapp_suite.php
+          php tests/test_v7_w1_security.php
+          php tests/test_v7_w2_commerce.php
+          php tests/test_v7_w3_admin.php
+          php tests/test_v7_w4_cx_support.php
+          php tests/test_v7_w5_ai_audit.php
+          php tests/test_v7_w6_gated_scope.php
 
-  frontend-qa:
-    name: Frontend Linters, Formatting & Worker Syntax
+  frontend-lint:
+    name: Frontend Format & Static Lints
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 20
+          node-version: '24'
           cache: 'npm'
 
-      - name: Install NPM Dependencies
+      - name: Install NPM Dependencies Deterministically
         run: npm ci
 
+      - name: Check Code Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint JavaScript (ESLint)
+        run: npm run lint:js
+
+      - name: Lint CSS Stylesheets (Stylelint)
+        run: npm run lint:css
+
       - name: Verify Cloudflare Worker & Handlers Syntax
+        run: npm run lint:worker
+
+  worker-parity:
+    name: Cloudflare Worker & D1 Parity Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install NPM Dependencies Deterministically
+        run: npm ci
+
+      - name: Preflight Node SQLite Runtime Support
+        run: node -e "import('node:sqlite').then(() => console.log('node:sqlite OK')).catch((e) => { console.error(e); process.exit(1); })"
+
+      - name: Verify Cloudflare Worker Syntax
         run: |
           node --check cloudflare/worker.js
           node --check cloudflare/lib/api-handlers.js
@@ -79,18 +157,25 @@ jobs:
       - name: Run Worker Parity Suite
         run: node tests/test_worker_p2_parity.mjs
 
-      - name: Check Code Formatting (Prettier)
-        run: npm run format:check
+  e2e-playwright:
+    name: Playwright Storefront & Accessibility E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Lint JavaScript (ESLint)
-        run: npm run lint:js
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          cache: 'npm'
 
-      - name: Lint CSS Stylesheets (Stylelint)
-        run: npm run lint:css
+      - name: Install NPM Dependencies Deterministically
+        run: npm ci
 
-      - name: Setup PHP 8.2 for Local E2E Router
+      - name: Setup PHP 8.2 for Isolated Local E2E Router
         if: ${{ !vars.PLAYWRIGHT_BASE_URL }}
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           extensions: mbstring, intl, pdo_sqlite, curl, gd
@@ -103,7 +188,12 @@ jobs:
         shell: bash
         run: |
           if [ -n "${{ vars.PLAYWRIGHT_BASE_URL }}" ]; then
-            export BASE_URL="${{ vars.PLAYWRIGHT_BASE_URL }}"
+            TARGET_URL="${{ vars.PLAYWRIGHT_BASE_URL }}"
+            if [[ ! "$TARGET_URL" =~ ^https?://(127\.0\.0\.1|localhost)(:[0-9]+)?(/.*)?$ ]] && [[ ! "$TARGET_URL" =~ ^https://([a-z0-9-]+\.)?(staging|preview|ci-e2e)[a-z0-9.-]*\.(dt-brands\.workers\.dev|yourdomain\.com)(/.*)?$ ]]; then
+              echo "::error::PLAYWRIGHT_BASE_URL (${TARGET_URL}) rejected: only localhost or approved isolated staging URLs are permitted (DT-094)."
+              exit 1
+            fi
+            export BASE_URL="$TARGET_URL"
             export DT_ADMIN_EMAIL="${{ secrets.DT_ADMIN_EMAIL }}"
             export DT_ADMIN_PASSWORD="${{ secrets.DT_ADMIN_PASSWORD }}"
             npx playwright test
@@ -138,7 +228,7 @@ jobs:
 
       - name: Upload Playwright Failure Artifacts
         if: failure()
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-failure-artifacts
           path: |
@@ -151,22 +241,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Setup PHP & Node
-        uses: shivammathur/setup-php@v2
+      - name: Setup PHP 8.2 & Node 24
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
 
-      - name: Composer Security Audit
-        run: composer audit
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          cache: 'npm'
 
-      - name: NPM Security Audit Gate
-        run: npm audit --audit-level=high
+      - name: Validate & Install Composer Lock Dependencies
+        run: |
+          composer validate --strict
+          composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Composer Security Audit
+        run: composer audit --locked
+
+      - name: Install NPM Dependencies & Audit Gate
+        run: |
+          npm ci
+          npm audit --audit-level=high
+
+      - name: Reject Tracked Forbidden Secret/Archive Files
+        shell: bash
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+            const forbidden = files.filter((f) => /(^|\/)\.env$|(^|\/)\.installed$|\.zip$|\.sqlite3?$|\.db$/.test(f));
+            if (forbidden.length > 0) {
+              console.error("Forbidden tracked files found:", forbidden.join(", "));
+              process.exit(1);
+            }
+            console.log("Forbidden tracked file check clean (" + files.length + " tracked files scanned).");
+          '
 
   package-artifact:
-    name: Build & Verify Deployable Artifact
-    needs: [php-qa, frontend-qa, security-audit]
+    name: Build & Verify Deployable Artifacts
+    needs: [php-syntax-lint, php-qa, frontend-lint, worker-parity, e2e-playwright, security-audit]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -174,20 +291,76 @@ jobs:
       attestations: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Setup PHP 8.2
-        uses: shivammathur/setup-php@v2
+      - name: Setup PHP 8.2 & Node 24
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           extensions: zip
 
-      - name: Package Release Archive
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Package PHP Release Archive
         run: php scripts/package-artifact.php
 
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+      - name: Verify Package Checksums, Excluded Secrets & Isolated Unpack
+        shell: bash
+        run: |
+          (cd dist && sha256sum -c *.zip.sha256)
+          zip_file="$(ls dist/*.zip | head -n 1)"
+          unpack_dir="/tmp/dt-unpack-smoke-${{ github.run_id }}"
+          rm -rf "$unpack_dir" && mkdir -p "$unpack_dir"
+          unzip -q "$zip_file" -d "$unpack_dir"
+          test -f "$unpack_dir/composer.lock"
+          test -f "$unpack_dir/api/_guard.php"
+          test ! -f "$unpack_dir/.env"
+          test ! -f "$unpack_dir/.installed"
+          test ! -d "$unpack_dir/.git"
+          test ! -d "$unpack_dir/tests"
+          rm -rf "$unpack_dir"
+          cat dist/build-manifest.json
+
+      - name: Verify Cloudflare Worker Static Assets Bundle
+        run: |
+          node cloudflare/prepare-assets.mjs
+          node -e "const fs = require('node:fs'); if (!fs.existsSync('cloudflare/public/assets/js/core.js') || !fs.existsSync('cloudflare/worker.js')) process.exit(1);"
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/*.zip'
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dtbrand-production-bundle
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            dist/build-manifest.json
           retention-days: 14
+
+  release-gate:
+    name: Mandatory CI Release Gate
+    needs: [php-syntax-lint, php-qa, frontend-lint, worker-parity, e2e-playwright, security-audit, package-artifact]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert All Required CI Jobs Succeeded
+        shell: bash
+        run: |
+          results='${{ toJSON(needs.*.result) }}'
+          echo "Job results: $results"
+          node -e '
+            const arr = JSON.parse(process.argv[1]);
+            if (!Array.isArray(arr) || arr.length === 0 || arr.some((r) => r !== "success")) {
+              console.error("Mandatory release gate FAILED: not all jobs succeeded:", arr);
+              process.exit(1);
+            }
+            console.log("All", arr.length, "required CI jobs succeeded.");
+          ' "$results"

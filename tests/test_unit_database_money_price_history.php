@@ -150,8 +150,26 @@ assertTest('PricingCalculator::calculateOrderTotal uses exact arithmetic',
 // -------------------------------------------------------------
 echo "\n── 4. Section 43: Price History Audit Ledger ──\n";
 
-$phManager = PriceHistoryManager::getInstance();
-assertTest('PriceHistoryManager singleton instantiation', $phManager instanceof PriceHistoryManager);
+$offlinePh = new PriceHistoryManager(null);
+assertTest('PriceHistoryManager offline constructor does NOT expose mock rows when DB unavailable (DT-101)', empty($offlinePh->getHistoryForProduct(1)));
+assertTest('PriceHistoryManager offline recordChange fails closed (returns false) (DT-101)', $offlinePh->recordChange(101, 'single_piece', 'wholesale', 'wholesale_price', 1500.00, 1350.00, 'Gautam (Admin)') === false);
+
+$sqlitePhPath = sys_get_temp_dir() . '/dt_unit_ph_' . getmypid() . '.sqlite';
+register_shutdown_function(static function () use ($sqlitePhPath): void {
+    @unlink($sqlitePhPath);
+});
+$pdoPh = new \PDO('sqlite:' . $sqlitePhPath);
+$pdoPh->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+$pdoPh->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+$pdoPh->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
+$pdoPh->exec("
+    INSERT OR IGNORE INTO products (id, sku, title, slug, category_id, category_name, mrp, retail_price, wholesale_price, reseller_price, customer_price, stock_qty, status)
+    VALUES (101, 'PH-SAR-101', 'Price Audit Saree', 'price-audit-saree', 1, 'Silk Sarees', 3500, 2499, 1500, 1899, 2999, 10, 'in_stock');
+");
+Database::setPdo($pdoPh, false);
+
+$phManager = new PriceHistoryManager($pdoPh);
+assertTest('PriceHistoryManager singleton instantiation', PriceHistoryManager::getInstance() instanceof PriceHistoryManager);
 
 // Single price change record
 $ok = $phManager->recordChange(

@@ -206,9 +206,21 @@ $pdo->exec("
         ip_address TEXT NULL,
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT DEFAULT '',
+        password_hash TEXT DEFAULT '',
+        role TEXT DEFAULT 'super_admin',
+        status TEXT DEFAULT 'active'
+    );
 ");
 
 $pdo->exec("
+    INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'DT Super Admin', 'admin@test.local', '9999999999', 'h', 'super_admin', 'active'),
+        (2, 'Staff Admin', 'staff@test.local', '9999999998', 'h', 'admin', 'active');
     INSERT INTO customers (id, name, phone, email, type, status, gstin) VALUES
         (9, 'Wholesale Buyer', '9876543209', 'ws@test.local', 'wholesale', 'active', '24AAACV1234F1Z5');
     INSERT INTO settings (key_name, value) VALUES
@@ -436,9 +448,21 @@ p04_assert(true, 'DT-035: Checked static containment invariants (`realpath` stri
 p04_assert(strpos($mediaSrc, '$realNorm') !== false && strpos($mediaSrc, "strpos(\$realNorm, \$assetsPrefix) === 0") !== false, 'DT-035: Local file access strictly confined inside canonical /assets/ directory');
 
 // 3. DT-045: Settings gating, role enforcement & allowlist
-$resSetNonSuper = invoke_p04_api('api/settings.php', $tmpDb, [
+$resSetOfflineMock = invoke_p04_api('api/settings.php', $tmpDb, [
     'method' => 'POST',
     'mock_mode' => true,
+    'session' => [
+        'admin_logged_in' => true,
+        'admin_user' => ['id' => 2, 'email' => 'staff@test.local', 'role' => 'admin'],
+        'dt_csrf_token' => 'tok-set-mock',
+    ],
+    'headers' => ['HTTP_X_CSRF_TOKEN' => 'tok-set-mock'],
+    'raw_body' => json_encode(['settings' => ['site_name' => 'Hacked']]),
+]);
+p04_assert($resSetOfflineMock['status'] === 403, 'DT-045: Non-super_admin POST to api/settings.php fails 403 in explicit test mock mode');
+
+$resSetNonSuper = invoke_p04_api('api/settings.php', $tmpDb, [
+    'method' => 'POST',
     'session' => [
         'admin_logged_in' => true,
         'admin_user' => ['id' => 2, 'email' => 'staff@test.local', 'role' => 'admin'],
@@ -447,7 +471,7 @@ $resSetNonSuper = invoke_p04_api('api/settings.php', $tmpDb, [
     'headers' => ['HTTP_X_CSRF_TOKEN' => 'tok-set'],
     'raw_body' => json_encode(['settings' => ['site_name' => 'Hacked']]),
 ]);
-p04_assert($resSetNonSuper['status'] === 403, 'DT-045: Non-super_admin POST to api/settings.php fails 403 even in mock mode');
+p04_assert($resSetNonSuper['status'] === 403, 'DT-045: Non-super_admin POST to api/settings.php fails 403 against active DB user');
 
 $resSetUnknownKey = invoke_p04_api('api/settings.php', $tmpDb, [
     'method' => 'POST',

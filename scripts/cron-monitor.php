@@ -23,7 +23,20 @@ if ($pdo === null || Database::isMockMode()) {
 }
 
 $applySafe = in_array('--safe-repair', $argv ?? [], true);
-$result = AutoAuditEngine::getInstance($pdo)->runAudit('cron', $applySafe, null);
+$engine = AutoAuditEngine::getInstance($pdo);
+$lease = $engine->acquireCronLease('cron', 300);
+if ($lease === null) {
+    fwrite(STDOUT, "[CRON] Lease active — skipped overlapping audit cleanly.\n");
+    exit(0);
+}
+
+$result = ['success' => false, 'message' => 'Audit aborted'];
+try {
+    $result = $engine->runAudit('cron', $applySafe, null);
+    $engine->recordCronHeartbeat('cron', $result, $applySafe);
+} finally {
+    $engine->releaseCronLease('cron', (string)($lease['owner_token'] ?? ''));
+}
 
 echo "=== DT Brand's Scheduled Audit & Cron Watchdog ===\n";
 echo sprintf(

@@ -422,9 +422,12 @@ class Auth
             'role' => $role !== '' ? $role : 'admin'
         ];
         session_regenerate_id(true);
+        $sid = session_id();
         $_SESSION['admin_logged_in'] = true;
         $_SESSION['admin_user'] = $admin;
         $_SESSION['admin_role'] = $admin['role'];
+        $_SESSION['dt_admin_session_id'] = $sid;
+        $_SESSION['admin_last_activity'] = time();
         try {
             $nowExpr = ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') ? "datetime('now')" : 'NOW()';
             $up = $pdo->prepare("UPDATE `users` SET `last_login` = {$nowExpr} WHERE `id` = ?");
@@ -432,6 +435,20 @@ class Auth
         } catch (\Throwable $e) {
             // Stamping the login time is not worth failing a valid sign-in over.
             error_log('DT admin last_login stamp failed: ' . $e->getMessage());
+        }
+        try {
+            if ($sid !== '' && class_exists('\\DTBrand\\AdminSecurityManager')) {
+                AdminSecurityManager::getInstance($pdo)->recordSession(
+                    $id,
+                    $admin['name'],
+                    $admin['role'],
+                    $sid,
+                    (string)$ip,
+                    (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
+                );
+            }
+        } catch (\Throwable $e) {
+            // Non-blocking when admin_sessions table absent in minimal unit tests
         }
         return ['success' => true, 'message' => 'Admin authentication successful', 'admin' => $admin];
     }
@@ -486,9 +503,18 @@ class Auth
     public static function adminLogout(): void
     {
         self::initSession();
-        unset($_SESSION['admin_logged_in']);
-        unset($_SESSION['admin_user']);
-        unset($_SESSION['admin_role']);
+        $sid = (string)($_SESSION['dt_admin_session_id'] ?? session_id());
+        if ($sid !== '') {
+            try {
+                $pdo = Database::getConnection();
+                if ($pdo !== null && !Database::isMockMode()) {
+                    $st = $pdo->prepare("UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ?");
+                    $st->execute([$sid]);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        unset($_SESSION['admin_logged_in'], $_SESSION['admin_user'], $_SESSION['admin_role'], $_SESSION['dt_admin_session_id'], $_SESSION['admin_last_activity']);
     }
 
     /**
@@ -603,7 +629,7 @@ class Auth
     public static function isAdminLoggedIn(): bool
     {
         self::initSession();
-        return isset($_SESSION['admin_user']) && !empty($_SESSION['admin_user']['id']);
+        return !empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true && !empty($_SESSION['admin_user']['id']);
     }
 
     /**

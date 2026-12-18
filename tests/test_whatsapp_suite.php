@@ -22,6 +22,8 @@ $pdoWa->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdoWa->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 $pdoWa->exec((string)file_get_contents(__DIR__ . '/../cloudflare/schema.sql'));
 $pdoWa->exec("
+    INSERT OR IGNORE INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
     INSERT INTO customers (id, name, phone, email, password_hash, type, city, state, status) VALUES
         (9201, 'Wholesale Buyer WA', '9825092001', 'ws@wa.local', 'h', 'wholesale', 'Surat', 'Gujarat', 'active'),
         (9202, 'Lead Buyer WA', '9825092002', 'lead@wa.local', 'h', 'retail', 'Surat', 'Gujarat', 'active');

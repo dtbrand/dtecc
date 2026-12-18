@@ -12,18 +12,23 @@ require_once __DIR__ . '/../src/AdminSecurityManager.php';
 
 use DTBrand\AdminSecurityManager;
 
-// Enforce admin authentication BEFORE any CSV export or security API query
-dt_api_require_admin('access security intelligence');
+// Enforce active admin authentication BEFORE any CSV export or security API query
+$adminActor = dt_api_require_admin('access security intelligence', false);
 
 $manager = AdminSecurityManager::getInstance();
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $rawInput = file_get_contents('php://input');
 $jsonInput = is_string($rawInput) ? json_decode($rawInput, true) : null;
 $postData = is_array($jsonInput) ? $jsonInput : $_POST;
 $action = isset($_GET['action']) ? strtolower(trim((string)$_GET['action'])) : (isset($postData['action']) ? strtolower(trim((string)$postData['action'])) : 'overview');
 
-// For CSV log export action (Admin authenticated)
+$sessionRole = strtolower(trim((string)$adminActor['role']));
+$adminName = trim((string)($adminActor['name'] ?: $adminActor['email']));
+$currentAdminId = (int)$adminActor['id'];
+
+// For CSV log export action (requires system:view_logs permission)
 if ($action === 'export_logs') {
+    dt_api_require_permission('system', 'view_logs', 'export security audit logs', false);
     $type = isset($_GET['type']) ? strtolower(trim($_GET['type'])) : 'login';
     $csv = $manager->exportAuditCsv($type);
     $filename = "security_{$type}_audit_" . date('Ymd_His') . ".csv";
@@ -41,10 +46,6 @@ if (!headers_sent()) {
     header('Content-Type: application/json; charset=utf-8');
 }
 
-$sessionRole = strtolower((string)($_SESSION['admin_user']['role'] ?? $_SESSION['admin_role'] ?? 'admin'));
-$adminName = (string)($_SESSION['admin_user']['name'] ?? 'Super Admin');
-$currentAdminId = (int)($_SESSION['admin_user']['id'] ?? 1);
-
 $mutatingSecurityActions = ['create_user', 'update_user', 'toggle_user_status', 'reset_password', 'delete_user', 'save_permissions', 'revoke_session', 'revoke_all_other_sessions'];
 if (in_array($action, $mutatingSecurityActions, true)) {
     if ($method !== 'POST') {
@@ -53,6 +54,15 @@ if (in_array($action, $mutatingSecurityActions, true)) {
         exit;
     }
     dt_api_require_csrf(null, $postData);
+}
+
+$superAdminOnlyActions = ['create_user', 'update_user', 'toggle_user_status', 'reset_password', 'delete_user', 'save_permissions'];
+if (in_array($action, $superAdminOnlyActions, true)) {
+    dt_api_require_permission('users', 'manage_users', 'manage administrative staff accounts', false);
+} elseif (in_array($action, ['sessions', 'login_audit', 'security_events'], true)) {
+    dt_api_require_permission('system', 'view_logs', 'inspect security logs and sessions', false);
+} elseif (in_array($action, ['overview', 'stats', 'users', 'roles', 'role_permissions', 'permissions', 'revoke_session', 'revoke_all_other_sessions'], true)) {
+    dt_api_require_permission('users', 'view', 'view administrative security settings', false);
 }
 
 try {
@@ -69,43 +79,23 @@ try {
             break;
 
         case 'create_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may create new administrative staff accounts.']);
-                break;
-            }
             $res = $manager->createAdminUser($postData, $adminName);
             echo json_encode($res);
             break;
 
         case 'update_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may modify administrative accounts.']);
-                break;
-            }
             $id = (int)($postData['id'] ?? ($postData['user_id'] ?? 0));
             $res = $manager->updateAdminUser($id, $postData, $adminName);
             echo json_encode($res);
             break;
 
         case 'toggle_user_status':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may activate/deactivate accounts.']);
-                break;
-            }
             $id = (int)($postData['id'] ?? ($postData['user_id'] ?? 0));
             $res = $manager->toggleUserStatus($id, $adminName);
             echo json_encode($res);
             break;
 
         case 'reset_password':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may reset staff passwords.']);
-                break;
-            }
             $id = (int)($postData['id'] ?? ($postData['user_id'] ?? 0));
             $newPass = (string)($postData['password'] ?? ($postData['new_password'] ?? ''));
             $res = $manager->resetUserPassword($id, $newPass, $adminName);
@@ -113,11 +103,6 @@ try {
             break;
 
         case 'delete_user':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may delete staff accounts.']);
-                break;
-            }
             $id = (int)($postData['id'] ?? ($postData['user_id'] ?? 0));
             if ($id === $currentAdminId) {
                 echo json_encode(['success' => false, 'message' => 'You cannot delete your own active administrator account.']);
@@ -139,11 +124,6 @@ try {
             break;
 
         case 'save_permissions':
-            if ($sessionRole !== 'super_admin' && php_sapi_name() !== 'cli') {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Only Super Admin may modify the role permission matrix.']);
-                break;
-            }
             $roleSlug = strtolower(trim((string)($postData['role'] ?? '')));
             $rawMatrix = $postData['permissions'] ?? [];
             if (is_string($rawMatrix)) {
@@ -159,22 +139,31 @@ try {
             break;
 
         case 'sessions':
-            $sessions = $manager->getActiveSessions();
+            $targetUserId = $manager->hasPermission($sessionRole, 'users', 'manage_users') ? null : $currentAdminId;
+            $sessions = $manager->getActiveSessions($targetUserId);
             echo json_encode(['success' => true, 'action' => $action, 'count' => count($sessions), 'data' => $sessions]);
             break;
 
         case 'revoke_session':
             $sessionId = trim((string)($postData['session_id'] ?? ''));
             if ($sessionId === '') {
+                http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Session identifier required.']);
                 break;
             }
+            $ownerId = $manager->getSessionOwnerId($sessionId);
+            if ($ownerId === null || $ownerId !== $currentAdminId) {
+                dt_api_require_permission('users', 'manage_users', 'revoke another administrator session', false);
+            }
             $ok = $manager->revokeSession($sessionId, $adminName);
-            echo json_encode(['success' => $ok, 'message' => $ok ? 'Session successfully terminated.' : 'Failed to revoke session.']);
+            if (!$ok) {
+                http_response_code(404);
+            }
+            echo json_encode(['success' => $ok, 'message' => $ok ? 'Session successfully terminated.' : 'Active session not found or already revoked.']);
             break;
 
         case 'revoke_all_other_sessions':
-            $currentSessId = session_id();
+            $currentSessId = (string)($_SESSION['dt_admin_session_id'] ?? session_id());
             $count = $manager->revokeAllOtherSessions($currentAdminId, $currentSessId, $adminName);
             echo json_encode(['success' => true, 'revoked_count' => $count, 'message' => "Successfully terminated {$count} other active session(s)."]);
             break;

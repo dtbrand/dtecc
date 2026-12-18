@@ -605,9 +605,29 @@ CREATE TABLE IF NOT EXISTS notifications_log (
     content TEXT DEFAULT '',
     provider TEXT DEFAULT 'cloudflare',
     status TEXT DEFAULT 'queued',
+    mode TEXT DEFAULT 'dispatch',
     error_message TEXT DEFAULT '',
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    last_retry_at TEXT DEFAULT NULL,
+    queued_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    sent_at TEXT DEFAULT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER DEFAULT NULL,
+    customer_id INTEGER DEFAULT NULL,
+    type TEXT NOT NULL DEFAULT 'info',
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    link TEXT DEFAULT '',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_customer ON notifications(customer_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(is_read);
 
 CREATE TABLE IF NOT EXISTS email_outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -728,15 +748,34 @@ CREATE TABLE IF NOT EXISTS support_tickets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ticket_code TEXT NOT NULL UNIQUE,
     customer_id INTEGER NOT NULL,
+    assigned_admin_id INTEGER DEFAULT NULL,
     channel TEXT DEFAULT 'wholesale',
     order_number TEXT DEFAULT '',
     category TEXT DEFAULT 'General Query',
     message TEXT NOT NULL,
     status TEXT DEFAULT 'In Progress',
     admin_reply TEXT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    archived_at TEXT DEFAULT NULL,
+    archived_by INTEGER DEFAULT NULL,
+    deleted_at TEXT DEFAULT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS support_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id INTEGER NOT NULL,
+    sender_role TEXT NOT NULL DEFAULT 'admin',
+    sender_id INTEGER DEFAULT NULL,
+    sender_name TEXT NOT NULL DEFAULT 'Support Agent',
+    message TEXT NOT NULL,
+    is_internal INTEGER NOT NULL DEFAULT 0,
+    delivery_status TEXT NOT NULL DEFAULT 'recorded',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_sup_msg_ticket ON support_messages(ticket_id);
 
 CREATE TABLE IF NOT EXISTS review_audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1246,3 +1285,125 @@ INSERT OR IGNORE INTO automation_rules (rule_key, name, trigger_event, condition
 ('daily_health_watchdog', 'Daily System & Data Integrity Audit', 'daily.schedule', '{"cron":"0 3 * * *"}', 'run_auto_audit', '{"apply_safe_repairs":false,"record_proposals":true}', 1),
 ('low_stock_alert_digest', 'Low Stock Threshold Watchdog', 'stock.threshold_crossed', '{"threshold":25}', 'create_audit_finding', '{"severity":"medium","notify_admin":true}', 1),
 ('b2b_pending_review_alert', 'Pending B2B KYC Queue Reminder', 'customer.registered', '{"types":["wholesale","retailer","reseller"]}', 'queue_admin_notice', '{"target":"admin_inbox"}', 1);
+
+CREATE TABLE IF NOT EXISTS admin_roles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    is_system INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS admin_permissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    module TEXT NOT NULL,
+    action TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(module, action)
+);
+
+CREATE TABLE IF NOT EXISTS admin_role_permissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role_slug TEXT NOT NULL,
+    module TEXT NOT NULL,
+    action TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(role_slug, module, action)
+);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL,
+    user_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+    user_agent TEXT DEFAULT '',
+    device_type TEXT DEFAULT 'desktop',
+    location TEXT DEFAULT 'Surat, Gujarat, IN',
+    status TEXT NOT NULL DEFAULT 'active',
+    last_activity TEXT DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_asess_user ON admin_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_asess_status ON admin_sessions(status);
+
+CREATE TABLE IF NOT EXISTS admin_login_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER DEFAULT NULL,
+    attempted_identity TEXT NOT NULL,
+    ip_address TEXT NOT NULL DEFAULT '0.0.0.0',
+    user_agent TEXT DEFAULT '',
+    status TEXT NOT NULL,
+    failure_reason TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS security_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'info',
+    actor_id INTEGER DEFAULT NULL,
+    actor_name TEXT DEFAULT 'system',
+    target_type TEXT DEFAULT NULL,
+    target_id TEXT DEFAULT NULL,
+    description TEXT NOT NULL,
+    metadata_json TEXT DEFAULT '{}',
+    ip_address TEXT DEFAULT NULL,
+    user_agent TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO admin_roles (slug, name, description, is_system) VALUES
+('super_admin', 'Super Admin', 'Full system privilege across all modules and security policies.', 1),
+('admin', 'Administrator', 'Commercial operations across catalog, orders, customers, and inventory.', 1),
+('manager', 'Operations Manager', 'Orders, inventory fulfillment, shipping, and reports.', 1),
+('catalog_staff', 'Catalog Staff', 'Products, categories, variants, and pricing tiers.', 1),
+('support_staff', 'Customer Support Staff', 'Orders, customer profiles, tracking, and support tickets.', 1);
+
+INSERT OR IGNORE INTO admin_role_permissions (role_slug, module, action) VALUES
+('admin', 'products', 'view'), ('admin', 'products', 'create'), ('admin', 'products', 'edit'), ('admin', 'products', 'export'),
+('admin', 'orders', 'view'), ('admin', 'orders', 'edit'), ('admin', 'orders', 'approve'), ('admin', 'orders', 'refund'), ('admin', 'orders', 'export'),
+('admin', 'customers', 'view'), ('admin', 'customers', 'edit'), ('admin', 'customers', 'approve'), ('admin', 'customers', 'export'),
+('admin', 'inventory', 'view'), ('admin', 'inventory', 'adjust_stock'), ('admin', 'inventory', 'export'),
+('admin', 'payments', 'view'), ('admin', 'payments', 'refund'), ('admin', 'payments', 'export'),
+('admin', 'shipping', 'view'), ('admin', 'shipping', 'edit'),
+('admin', 'marketing', 'view'), ('admin', 'marketing', 'create'), ('admin', 'marketing', 'edit'),
+('admin', 'reviews', 'view'), ('admin', 'reviews', 'approve'), ('admin', 'reviews', 'delete'),
+('admin', 'reports', 'view'), ('admin', 'reports', 'export'),
+('admin', 'users', 'view'), ('admin', 'system', 'view_logs'),
+('admin', 'integrations', 'view'), ('admin', 'ai', 'view'), ('admin', 'ai', 'create'),
+('admin', 'auto_audit', 'view'), ('admin', 'customizer', 'view'), ('admin', 'customizer', 'create'), ('admin', 'customizer', 'edit'),
+('admin', 'support', 'view'), ('admin', 'support', 'create'), ('admin', 'support', 'edit'), ('admin', 'support', 'approve'),
+('manager', 'products', 'view'), ('manager', 'orders', 'view'), ('manager', 'orders', 'edit'), ('manager', 'orders', 'export'),
+('manager', 'customers', 'view'), ('manager', 'inventory', 'view'), ('manager', 'inventory', 'adjust_stock'), ('manager', 'inventory', 'export'),
+('manager', 'payments', 'view'), ('manager', 'payments', 'export'), ('manager', 'shipping', 'view'), ('manager', 'shipping', 'edit'),
+('manager', 'reports', 'view'), ('manager', 'ai', 'view'), ('manager', 'auto_audit', 'view'), ('manager', 'customizer', 'view'),
+('manager', 'support', 'view'), ('manager', 'support', 'create'), ('manager', 'support', 'edit'),
+('catalog_staff', 'products', 'view'), ('catalog_staff', 'products', 'create'), ('catalog_staff', 'products', 'edit'), ('catalog_staff', 'products', 'export'),
+('catalog_staff', 'inventory', 'view'), ('catalog_staff', 'marketing', 'view'), ('catalog_staff', 'reviews', 'view'),
+('catalog_staff', 'customizer', 'view'), ('catalog_staff', 'ai', 'view'),
+('support_staff', 'products', 'view'), ('support_staff', 'orders', 'view'), ('support_staff', 'customers', 'view'),
+('support_staff', 'shipping', 'view'), ('support_staff', 'reviews', 'view'), ('support_staff', 'reviews', 'approve'),
+('support_staff', 'support', 'view'), ('support_staff', 'support', 'create'), ('support_staff', 'support', 'edit'), ('support_staff', 'support', 'approve'),
+('support_staff', 'ai', 'view');
+
+CREATE TABLE IF NOT EXISTS product_price_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    product_type TEXT NOT NULL DEFAULT 'single_piece',
+    role_tier TEXT NOT NULL DEFAULT 'all',
+    field_name TEXT NOT NULL,
+    old_price REAL DEFAULT NULL,
+    new_price REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    changed_by TEXT NOT NULL DEFAULT 'admin',
+    changed_by_id INTEGER DEFAULT NULL,
+    change_reason TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_pph_product ON product_price_history(product_id);
+CREATE INDEX IF NOT EXISTS idx_pph_created ON product_price_history(created_at);

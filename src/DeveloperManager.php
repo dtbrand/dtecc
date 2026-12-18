@@ -80,7 +80,7 @@ class DeveloperManager
                 $st->execute([$table]);
                 return (bool)$st->fetchColumn();
             }
-            $st = $this->pdo->prepare('SHOW TABLES LIKE ?');
+            $st = $this->pdo->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1');
             $st->execute([$table]);
             return (bool)$st->fetchColumn();
         } catch (\Throwable $e) {

@@ -28,19 +28,68 @@ $action = strtolower(trim((string)($data['action'] ?? ($_GET['action'] ?? 'help_
 
 $ai = AiManager::getInstance();
 
+/**
+ * Resolve verified active customer role & phone from DB (never trust stale session roles).
+ *
+ * @return array{role: string, customer_id: int, phone: string}
+ */
+function dt_ai_resolve_public_actor(bool $isAdmin, ?array $user, ?\PDO $pdo): array
+{
+    if ($isAdmin) {
+        return ['role' => 'admin', 'customer_id' => 0, 'phone' => ''];
+    }
+    $customerId = !empty($user['id']) ? (int)$user['id'] : 0;
+    if ($customerId <= 0) {
+        return ['role' => 'guest', 'customer_id' => 0, 'phone' => ''];
+    }
+    if ($pdo === null || Database::isMockMode()) {
+        return ['role' => 'guest', 'customer_id' => $customerId, 'phone' => ''];
+    }
+    try {
+        $st = $pdo->prepare('SELECT id, type, phone, status FROM customers WHERE id = ? LIMIT 1');
+        $st->execute([$customerId]);
+        $crow = $st->fetch(\PDO::FETCH_ASSOC);
+        if (is_array($crow) && strtolower(trim((string)($crow['status'] ?? ''))) === 'active') {
+            $t = strtolower(trim((string)($crow['type'] ?? 'retail')));
+            $resolvedRole = in_array($t, ['wholesale', 'reseller', 'retailer'], true) ? $t : 'retail';
+            return [
+                'role' => $resolvedRole,
+                'customer_id' => (int)$crow['id'],
+                'phone' => (string)($crow['phone'] ?? ''),
+            ];
+        }
+    } catch (\Throwable $e) {
+        error_log('dt_ai_resolve_public_actor DB check failed: ' . $e->getMessage());
+    }
+    return ['role' => 'guest', 'customer_id' => $customerId, 'phone' => ''];
+}
+
 // 1. Public Storefront / Role-Scoped Read & Help Endpoints
 if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)) {
+    $isAdmin = dt_api_is_admin();
+    $user = Auth::getCurrentUser();
+    $pdoPublic = Database::getConnection();
+    $actor = dt_ai_resolve_public_actor($isAdmin, $user, $pdoPublic);
+    $role = $actor['role'];
+    $customerId = $actor['customer_id'];
+
     if ($action === 'knowledge_public') {
-        $isAdmin = dt_api_is_admin();
-        $user = Auth::getCurrentUser();
-        $role = $isAdmin ? 'admin' : strtolower(trim((string)($user['type'] ?? 'guest')));
-        if ($role === 'customer') {
-            $role = 'retail';
+        if ($pdoPublic === null || Database::isMockMode() || !$ai->hasKnowledgeStorage()) {
+            http_response_code(503);
+            echo json_encode([
+                'success' => false,
+                'source_state' => 'UNAVAILABLE',
+                'message' => 'Knowledge base storage unavailable.',
+            ]);
+            exit;
         }
+        $docs = $ai->getKnowledgeDocs($role);
         echo json_encode([
             'success' => true,
+            'source_state' => count($docs) > 0 ? 'REAL_DATA' : 'EMPTY',
+            'resolved_role' => $role,
             'kill_switch' => $ai->isKillSwitchActive(),
-            'docs' => $ai->getKnowledgeDocs($role),
+            'docs' => $docs,
         ]);
         exit;
     }
@@ -51,24 +100,6 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
         exit;
     }
     dt_api_require_csrf(null, is_array($jsonBody) ? $jsonBody : null);
-
-    $isAdmin = dt_api_is_admin();
-    $user = Auth::getCurrentUser();
-    $customerId = !empty($user['id']) ? (int)$user['id'] : 0;
-    $role = $isAdmin ? 'admin' : 'guest';
-    if (!$isAdmin && $customerId > 0) {
-        $pdo = Database::getConnection();
-        $role = 'retail';
-        if ($pdo !== null && !Database::isMockMode()) {
-            $st = $pdo->prepare('SELECT type, status FROM customers WHERE id = ? LIMIT 1');
-            $st->execute([$customerId]);
-            $crow = $st->fetch(\PDO::FETCH_ASSOC);
-            if ($crow && strtolower((string)($crow['status'] ?? '')) === 'active') {
-                $t = strtolower(trim((string)($crow['type'] ?? 'retail')));
-                $role = in_array($t, ['wholesale', 'reseller', 'retailer'], true) ? $t : 'retail';
-            }
-        }
-    }
 
     if ($action === 'help_chat') {
         $res = $ai->handleStorefrontHelp((string)($data['message'] ?? ''), [
@@ -90,8 +121,8 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
             echo json_encode(['success' => false, 'message' => 'Please enter support details before creating a ticket.']);
             exit;
         }
-        $pdo = Database::getConnection();
-        if ($customerId <= 0) {
+        $pdo = $pdoPublic;
+        if (!$isAdmin && $customerId <= 0) {
             echo json_encode([
                 'success' => true,
                 'created_ticket' => false,
@@ -102,15 +133,50 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
         }
         if ($pdo === null || Database::isMockMode()) {
             http_response_code(503);
-            echo json_encode(['success' => false, 'message' => 'Support database is unavailable.']);
+            echo json_encode(['success' => false, 'source_state' => 'UNAVAILABLE', 'message' => 'Support database is unavailable.']);
             exit;
         }
+        if (!$isAdmin && $role === 'guest') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'account_not_active', 'message' => 'Active account verification required before creating a tracked support ticket.']);
+            exit;
+        }
+        $orderNo = trim((string)($data['order_number'] ?? ''));
+        if ($orderNo !== '' && strcasecmp($orderNo, 'General') !== 0 && !$isAdmin) {
+            $ost = $pdo->prepare('SELECT id, customer_id, customer_phone FROM orders WHERE order_number = ? LIMIT 1');
+            $ost->execute([$orderNo]);
+            $orow = $ost->fetch(\PDO::FETCH_ASSOC);
+            if (!$orow) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'error' => 'order_not_found', 'message' => 'Referenced order number was not found.']);
+                exit;
+            }
+            $ordCust = (int)($orow['customer_id'] ?? 0);
+            $ordDigits = preg_replace('/\D+/', '', (string)($orow['customer_phone'] ?? ''));
+            $actDigits = preg_replace('/\D+/', '', $actor['phone']);
+            $ordLast10 = strlen((string)$ordDigits) > 10 ? substr((string)$ordDigits, -10) : (string)$ordDigits;
+            $actLast10 = strlen((string)$actDigits) > 10 ? substr((string)$actDigits, -10) : (string)$actDigits;
+            $phoneOwned = ($ordLast10 !== '' && $actLast10 !== '' && hash_equals($ordLast10, $actLast10));
+            if ($ordCust !== $customerId && !$phoneOwned) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'error' => 'forbidden_order_reference', 'message' => 'You cannot link another customer order to this support ticket.']);
+                exit;
+            }
+        }
         $code = 'TKT-' . strtoupper(bin2hex(random_bytes(4)));
-        $st = $pdo->prepare('INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $st->execute([$code, $customerId, $role, trim((string)($data['order_number'] ?? '')), 'AI Concierge Handoff', $msg, 'Open']);
+        $st = $pdo->prepare("INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, ?, ?, 'In Progress')");
+        $st->execute([$code, $customerId, $role, $orderNo, 'AI Concierge Handoff', $msg]);
+        $newTid = (int)$pdo->lastInsertId();
+        try {
+            $pdo->prepare('INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, ?, ?, ?, ?, 0, ?)')
+                ->execute([$newTid, 'customer', $customerId, 'Customer #' . $customerId, $msg, 'received']);
+        } catch (\Throwable $e) {
+            // Optional table on legacy fixture
+        }
         echo json_encode([
             'success' => true,
             'created_ticket' => true,
+            'db_id' => $newTid,
             'ticket_code' => $code,
             'wa_url' => 'https://api.whatsapp.com/send?phone=917046363528&text=' . rawurlencode("Ticket {$code}: {$msg}"),
             'message' => "Support ticket {$code} logged for team follow-up.",
@@ -119,9 +185,9 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
     }
 }
 
-// 2. All Other AI Endpoints Require Admin Session + CSRF on Writes
-dt_api_require_admin('access AI Command Center', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
+// 2. All Other AI Endpoints Require Active Admin Session, Granular Permission & CSRF on Writes
+$adminActor = dt_api_require_admin('access AI Command Center', false);
+$adminId = (int)$adminActor['id'];
 
 $writeActions = ['save_provider', 'test_provider', 'toggle_kill_switch', 'save_knowledge', 'delete_knowledge', 'admin_chat', 'confirm_action', 'generate_copy'];
 if (in_array($action, $writeActions, true)) {
@@ -131,6 +197,24 @@ if (in_array($action, $writeActions, true)) {
         exit;
     }
     dt_api_require_csrf(null, is_array($jsonBody) ? $jsonBody : null);
+}
+
+$permMap = [
+    'overview'           => ['ai', 'view'],
+    'providers'          => ['ai', 'view'],
+    'knowledge_list'     => ['ai', 'view'],
+    'logs'               => ['ai', 'view'],
+    'admin_chat'         => ['ai', 'create'],
+    'generate_copy'      => ['ai', 'create'],
+    'save_knowledge'     => ['ai', 'edit'],
+    'delete_knowledge'   => ['ai', 'delete'],
+    'confirm_action'     => ['ai', 'approve'],
+    'save_provider'      => ['ai', 'manage_integrations'],
+    'test_provider'      => ['ai', 'manage_integrations'],
+    'toggle_kill_switch' => ['ai', 'manage_integrations'],
+];
+if (isset($permMap[$action])) {
+    dt_api_require_permission($permMap[$action][0], $permMap[$action][1], 'perform AI action: ' . $action, false);
 }
 
 switch ($action) {
@@ -174,7 +258,13 @@ switch ($action) {
         break;
 
     case 'knowledge_list':
-        echo json_encode(['success' => true, 'docs' => $ai->getKnowledgeDocs('admin')]);
+        if (!$ai->hasKnowledgeStorage()) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'source_state' => 'UNAVAILABLE', 'message' => 'Knowledge docs storage unavailable.']);
+            exit;
+        }
+        $docs = $ai->getKnowledgeDocs('admin');
+        echo json_encode(['success' => true, 'source_state' => count($docs) > 0 ? 'REAL_DATA' : 'EMPTY', 'docs' => $docs]);
         break;
 
     case 'save_knowledge':

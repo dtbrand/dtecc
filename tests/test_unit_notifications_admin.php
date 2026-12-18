@@ -53,6 +53,12 @@ $pdoNotif->exec("
         error_message TEXT, retry_count INTEGER DEFAULT 0, last_retry_at TEXT, metadata_json TEXT,
         sent_at TEXT DEFAULT CURRENT_TIMESTAMP, delivered_at TEXT
     );
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, phone TEXT,
+        password_hash TEXT, role TEXT DEFAULT 'super_admin', status TEXT DEFAULT 'active'
+    );
+    INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
+        (1, 'DT Super Admin', 'admin@dtbrand.in', '9999999999', 'h', 'super_admin', 'active');
     INSERT INTO notification_templates (template_key, channel, title, subject, category, content, variables_json, is_active, meta_template_id, dlt_template_id) VALUES
         ('dt_order_placed_wa', 'whatsapp', 'Order Placed WA', NULL, 'Transactional', 'Namaste {{customer_name}}! Order {{order_no}} confirmed ({{item_count}} pcs, ₹{{amount}}).', '[\"customer_name\",\"order_no\",\"item_count\",\"amount\"]', 1, 'dt_meta_order_01', NULL),
         ('dt_dispatch_wa', 'whatsapp', 'Dispatched WA', NULL, 'Transactional', 'Hi {{customer_name}}, order {{order_no}} dispatched.', '[\"customer_name\",\"order_no\"]', 1, 'dt_meta_disp_02', NULL),

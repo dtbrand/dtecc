@@ -153,8 +153,10 @@
                         })
                         .catch((err) => {
                             console.error('Delete error:', err);
-                            if (row) row.remove();
-                            DTProducts.showToast('Product removed locally.', 'info');
+                            DTProducts.showToast(
+                                'Network error while deleting product. No changes were saved.',
+                                'error'
+                            );
                         });
                 },
                 'Delete Permanently',

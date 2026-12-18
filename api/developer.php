@@ -15,7 +15,7 @@ require_once __DIR__ . '/cors.php';
 cors_json();
 
 require_once __DIR__ . '/_guard.php';
-dt_api_require_admin('access developer console');
+$adminActor = dt_api_require_permission('system', 'view_logs', 'access developer console', false);
 
 require_once __DIR__ . '/../src/DeveloperManager.php';
 require_once __DIR__ . '/../src/AuditManager.php';
@@ -292,12 +292,13 @@ try {
             break;
 
         case 'api_key_create':
+            dt_api_require_permission('system', 'manage_settings', 'create developer API keys', false);
             $name = trim((string)($postData['name'] ?? 'Production API Key'));
             $role = (string)($postData['role'] ?? 'read_only');
             $scopes = isset($postData['scopes']) ? (array)$postData['scopes'] : ['catalog:read'];
             $rateLimit = (int)($postData['rate_limit'] ?? 120);
 
-            $newKey = $devManager->createApiKey($name, $role, $scopes, $rateLimit, (int)($_SESSION['user_id'] ?? 1));
+            $newKey = $devManager->createApiKey($name, $role, $scopes, $rateLimit, (int)$adminActor['id']);
             if (empty($newKey['success'])) {
                 http_response_code(503);
                 echo json_encode(['status' => 'error', 'success' => false, 'message' => $newKey['error'] ?? 'API key creation failed.'], JSON_UNESCAPED_SLASHES);

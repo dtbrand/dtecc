@@ -16,8 +16,8 @@ require_once __DIR__ . '/../src/AutoAuditEngine.php';
 use DTBrand\AutoAuditEngine;
 use DTBrand\Database;
 
-dt_api_require_admin('access AI Auto Audit & Repair Center', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
+$adminActor = dt_api_require_admin('access AI Auto Audit & Repair Center', false);
+$adminId = (int)$adminActor['id'];
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $raw = file_get_contents('php://input');
@@ -33,6 +33,17 @@ if (in_array($action, $writeActions, true)) {
         exit;
     }
     dt_api_require_csrf(null, is_array($jsonBody) ? $jsonBody : null);
+}
+
+$applyRepairs = ($action === 'run_audit' && !empty($data['apply_safe_repairs']));
+if ($action === 'apply_safe_repair' || $applyRepairs) {
+    dt_api_require_permission('auto_audit', 'edit', 'apply safe automated repair', false);
+} elseif (in_array($action, ['approve_proposal', 'reject_proposal'], true)) {
+    dt_api_require_permission('auto_audit', 'approve', 'approve or reject audit proposal', false);
+} elseif ($action === 'toggle_rule') {
+    dt_api_require_permission('auto_audit', 'publish', 'toggle automation rules', false);
+} elseif (in_array($action, ['overview', 'run_audit', 'dry_run_rule'], true)) {
+    dt_api_require_permission('auto_audit', 'view', 'view or dry-run system audit', false);
 }
 
 $pdo = Database::getConnection();
@@ -68,7 +79,8 @@ switch ($action) {
     case 'approve_proposal':
     case 'reject_proposal':
         $decision = $action === 'approve_proposal' ? 'approved' : 'rejected';
-        $res = $engine->reviewProposal((int)($data['id'] ?? 0), $decision, $adminId);
+        $execNow = $action === 'approve_proposal' && !empty($data['execute']);
+        $res = $engine->reviewProposal((int)($data['id'] ?? 0), $decision, $adminId, $execNow);
         if (!empty($res['status_code'])) {
             http_response_code((int)$res['status_code']);
         }

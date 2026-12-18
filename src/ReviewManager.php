@@ -83,7 +83,7 @@ class ReviewManager
                 $stmt->execute([$table]);
                 return (bool)$stmt->fetchColumn();
             }
-            $stmt = $db->prepare('SHOW TABLES LIKE ?');
+            $stmt = $db->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1');
             $stmt->execute([$table]);
             return (bool)$stmt->fetchColumn();
         } catch (\Throwable $e) {

@@ -18,13 +18,27 @@
  * covers both.
  */
 
-if (!function_exists('dt_api_is_admin')) {
-    /**
-     * True only when this request carries a real, logged-in admin session.
-     */
-    function dt_api_is_admin(): bool
+if (!function_exists('dt_api_clear_admin_session')) {
+    function dt_api_clear_admin_session(): void
     {
-        // 1. Ensure centralized session configuration is loaded
+        unset(
+            $_SESSION['admin_logged_in'],
+            $_SESSION['admin_user'],
+            $_SESSION['admin_role'],
+            $_SESSION['dt_admin_session_id'],
+            $_SESSION['admin_last_activity']
+        );
+    }
+}
+
+if (!function_exists('dt_api_current_admin')) {
+    /**
+     * Resolve and validate the currently signed-in admin against live storage and session revocation.
+     * Fails closed (returns null) if session flags are incomplete, DB is unreachable (outside mock mode),
+     * the staff row is inactive/deleted, role is invalid, or the session has been revoked/expired.
+     */
+    function dt_api_current_admin(): ?array
+    {
         $sessConfig = __DIR__ . '/../config/session.php';
         if (file_exists($sessConfig)) {
             require_once $sessConfig;
@@ -32,56 +46,119 @@ if (!function_exists('dt_api_is_admin')) {
 
         if (function_exists('dt_session_start')) {
             dt_session_start();
-        } elseif (session_status() === PHP_SESSION_NONE) {
+        } elseif (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             @session_start();
         }
 
-        // 2. Check standard admin session indicators
-        if (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
-            return true;
+        if (empty($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+            return null;
         }
-        if (!empty($_SESSION['admin_user']['id'])) {
-            return true;
-        }
-        if (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true)) {
-            return true;
-        }
-        if (!empty($_SESSION['admin']) && is_array($_SESSION['admin'])) {
-            return true;
-        }
-        if (!empty($_SESSION['admin_user_id']) || !empty($_SESSION['admin_id'])) {
-            return true;
+        $sessAdmin = $_SESSION['admin_user'] ?? null;
+        $adminId = is_array($sessAdmin) ? (int)($sessAdmin['id'] ?? 0) : 0;
+        if ($adminId <= 0) {
+            dt_api_clear_admin_session();
+            return null;
         }
 
-        // 3. Check if standard PHPSESSID has the session if different session_name was active
-        if (!empty($_COOKIE['PHPSESSID']) && session_name() !== 'PHPSESSID') {
-            $currName = session_name();
-            @session_write_close();
-            session_name('PHPSESSID');
-            @session_start();
-            $phOk = (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true)
-                 || (!empty($_SESSION['admin_user']['id']))
-                 || (!empty($_SESSION['user']['role']) && in_array(strtolower((string)$_SESSION['user']['role']), ['admin', 'super_admin'], true));
-            if ($phOk) {
-                return true;
+        $ttl = (int)(getenv('DT_ADMIN_SESSION_TTL') ?: 28800);
+        if ($ttl > 0 && !empty($_SESSION['admin_last_activity']) && (time() - (int)$_SESSION['admin_last_activity']) > $ttl) {
+            dt_api_clear_admin_session();
+            return null;
+        }
+
+        require_once __DIR__ . '/../src/Database.php';
+        $pdo = \DTBrand\Database::getConnection();
+        if (\DTBrand\Database::isMockMode()) {
+            $role = strtolower(trim((string)($sessAdmin['role'] ?? '')));
+            if ($role === '') {
+                return null;
             }
-            @session_write_close();
-            session_name($currName);
-            @session_start();
+            return [
+                'id'    => $adminId,
+                'name'  => (string)($sessAdmin['name'] ?? 'Mock Admin'),
+                'email' => (string)($sessAdmin['email'] ?? ''),
+                'role'  => $role,
+            ];
         }
 
-        return false;
+        if ($pdo === null) {
+            return null;
+        }
+
+        try {
+            $st = $pdo->prepare('SELECT id, name, email, role, status FROM users WHERE id = ? LIMIT 1');
+            $st->execute([$adminId]);
+            $row = $st->fetch(\PDO::FETCH_ASSOC);
+            if (!$row || strtolower(trim((string)($row['status'] ?? ''))) !== 'active') {
+                dt_api_clear_admin_session();
+                return null;
+            }
+
+            $role = strtolower(trim((string)($row['role'] ?? '')));
+            if (!in_array($role, ['super_admin', 'owner', 'admin', 'manager', 'staff', 'catalog_staff', 'support_staff'], true)) {
+                dt_api_clear_admin_session();
+                return null;
+            }
+
+            // Optional session_version check if column exists on users
+            if (isset($row['session_version']) && isset($sessAdmin['session_version']) && (int)$row['session_version'] !== (int)$sessAdmin['session_version']) {
+                dt_api_clear_admin_session();
+                return null;
+            }
+
+            // Enforce active session status if tracked in admin_sessions
+            $trackSid = trim((string)($_SESSION['dt_admin_session_id'] ?? session_id()));
+            if ($trackSid !== '') {
+                try {
+                    $sChk = $pdo->prepare('SELECT status FROM admin_sessions WHERE session_id = ? LIMIT 1');
+                    $sChk->execute([$trackSid]);
+                    $sStatus = $sChk->fetchColumn();
+                    if ($sStatus !== false && strtolower(trim((string)$sStatus)) !== 'active') {
+                        dt_api_clear_admin_session();
+                        return null;
+                    }
+                } catch (\Throwable $e) {
+                    // Table absent on minimal test fixtures; live users row still enforced above
+                }
+            }
+
+            $verified = [
+                'id'    => (int)$row['id'],
+                'name'  => (string)($row['name'] ?? ''),
+                'email' => (string)($row['email'] ?? ''),
+                'role'  => $role,
+            ];
+            $_SESSION['admin_user'] = $verified;
+            $_SESSION['admin_role'] = $role;
+            $_SESSION['admin_last_activity'] = time();
+            return $verified;
+        } catch (\Throwable $e) {
+            error_log('dt_api_current_admin DB lookup failed: ' . $e->getMessage());
+            return null;
+        }
+    }
+}
+
+if (!function_exists('dt_api_is_admin')) {
+    /**
+     * True only when this request carries a live, active, non-revoked admin session.
+     */
+    function dt_api_is_admin(): bool
+    {
+        return dt_api_current_admin() !== null;
     }
 }
 
 if (!function_exists('dt_api_require_admin')) {
     /**
-     * Stop the request with a JSON 401 unless an admin is signed in.
+     * Stop the request with a JSON 401 unless an active admin is signed in.
      * Enforces CSRF on mutating HTTP methods (POST/PUT/PATCH/DELETE).
+     * Returns the verified active admin identity array.
      */
-    function dt_api_require_admin(string $what = '', bool $enforceCsrfOnMutation = true): void
+    function dt_api_require_admin(string $what = '', bool $enforceCsrfOnMutation = true): array
     {
-        if (!dt_api_is_admin()) {
+        $admin = dt_api_current_admin();
+        if ($admin === null) {
             if (!headers_sent()) {
                 http_response_code(401);
                 header('Content-Type: application/json; charset=utf-8');
@@ -100,6 +177,46 @@ if (!function_exists('dt_api_require_admin')) {
                 dt_api_require_csrf();
             }
         }
+
+        return $admin;
+    }
+}
+
+if (!function_exists('dt_api_require_permission')) {
+    /**
+     * Require both active authenticated admin and a specific module:action permission.
+     */
+    function dt_api_require_permission(string $module, string $action, string $what = '', bool $enforceCsrfOnMutation = true): array
+    {
+        $admin = dt_api_require_admin($what, $enforceCsrfOnMutation);
+        require_once __DIR__ . '/../src/AdminSecurityManager.php';
+        $pdo = \DTBrand\Database::getConnection();
+        $secMgr = \DTBrand\AdminSecurityManager::getInstance($pdo);
+        if (!$secMgr->hasPermission((string)$admin['role'], $module, $action)) {
+            if ($pdo !== null && !\DTBrand\Database::isMockMode()) {
+                $secMgr->recordSecurityEvent(
+                    'permission_denied',
+                    'warning',
+                    "Denied {$admin['role']} access to {$module}:{$action}",
+                    ['module' => $module, 'action' => $action, 'role' => $admin['role']],
+                    (int)$admin['id'],
+                    (string)($admin['name'] ?: $admin['email'])
+                );
+            }
+            if (!headers_sent()) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode([
+                'success'             => false,
+                'error'               => 'forbidden_permission',
+                'required_permission' => "{$module}:{$action}",
+                'role'                => (string)$admin['role'],
+                'message'             => "Forbidden: your role ({$admin['role']}) lacks permission '{$module}:{$action}'."
+            ]);
+            exit;
+        }
+        return $admin;
     }
 }
 

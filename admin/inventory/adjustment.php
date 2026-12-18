@@ -82,18 +82,33 @@ $products = ProductCatalog::getAll(true);
                             </select>
                         </div>
                         <div class="adm-form-group">
+                            <label class="adm-form-label" style="font-weight:700; font-size:0.75rem; color:#181512; margin-bottom:4px; display:block;">Select Variant / Colorway</label>
+                            <select id="adjustVariantSelect" class="adm-form-select" style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:600; padding:0 10px;">
+                                <option value="">Parent SKU (No Variants)</option>
+                            </select>
+                        </div>
+                        <div class="adm-form-group">
                             <label class="adm-form-label" style="font-weight:700; font-size:0.75rem; color:#181512; margin-bottom:4px; display:block;">Adjustment Quantity (+ or -) *</label>
-                            <input type="number" id="adjustQty" class="adm-form-input" value="5" required style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:700; padding:0 12px; box-sizing:border-box;">
+                            <input type="number" id="adjustQty" class="adm-form-input" value="" placeholder="e.g. +5 or -3" required style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:700; padding:0 12px; box-sizing:border-box;">
+                        </div>
+                        <div class="adm-form-group">
+                            <label class="adm-form-label" style="font-weight:700; font-size:0.75rem; color:#181512; margin-bottom:4px; display:block;">Warehouse Depot *</label>
+                            <select id="adjustDepotSelect" class="adm-form-select" required style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:600; padding:0 10px;">
+                                <option value="">-- Select Warehouse Depot --</option>
+                                <option value="SURAT-RING-ROAD">Surat Central Handloom Depot (Ring Road)</option>
+                                <option value="VARANASI-HUB">Varanasi Silk Sourcing Warehouse</option>
+                                <option value="BHIWANDI-WEST">Bhiwandi Western Hub</option>
+                            </select>
                         </div>
                         <div class="adm-form-group" style="grid-column:1 / -1;">
-                            <label class="adm-form-label" style="font-weight:700; font-size:0.75rem; color:#181512; margin-bottom:4px; display:block;">Audit Reason / Observation Note</label>
-                            <input type="text" id="adjustReasonInput" class="adm-form-input" value="Physical count discrepancy audit at Surat Hub" style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:600; padding:0 12px; box-sizing:border-box;">
+                            <label class="adm-form-label" style="font-weight:700; font-size:0.75rem; color:#181512; margin-bottom:4px; display:block;">Audit Reason / Observation Note *</label>
+                            <input type="text" id="adjustReasonInput" class="adm-form-input" value="" placeholder="Describe physical count finding, damage, or bin reconciliation (min 5 chars)" minlength="5" required style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:8px; font-weight:600; padding:0 12px; box-sizing:border-box;">
                         </div>
                     </div>
 
                     <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
                         <a href="/admin/inventory/" class="dt-btn dt-btn-pale" style="text-decoration:none;">Cancel</a>
-                        <button type="submit" class="dt-btn dt-btn-gold" style="display:inline-flex; align-items:center; gap:6px;">
+                        <button type="submit" id="adjustSubmitBtn" class="dt-btn dt-btn-gold" style="display:inline-flex; align-items:center; gap:6px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#111827" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
                             <span>Save &amp; Reconcile Stock</span>
                         </button>
@@ -106,12 +121,76 @@ $products = ProductCatalog::getAll(true);
 </div>
 
 <script>
+const dtAdjustVariantsMap = <?= json_encode(array_reduce($products, static function ($acc, $prod) {
+    $pid = (int)($prod['id'] ?? 0);
+    if ($pid > 0 && !empty($prod['variants']) && is_array($prod['variants'])) {
+        $acc[$pid] = array_values(array_map(static fn($v) => [
+            'id' => (int)($v['id'] ?? 0),
+            'label' => trim((string)($v['color_name'] ?? $v['color'] ?? '') . ' / ' . (string)($v['size_name'] ?? $v['size'] ?? '')),
+            'sku' => (string)($v['sku'] ?? ''),
+            'stock_qty' => (int)($v['stock_qty'] ?? 0),
+        ], $prod['variants']));
+    }
+    return $acc;
+}, []), JSON_UNESCAPED_SLASHES) ?>;
+
+function syncAdjustVariantOptions() {
+    const prodSel = document.getElementById('adjustProductSelect');
+    const varSel = document.getElementById('adjustVariantSelect');
+    if (!prodSel || !varSel) return;
+    const pid = String(prodSel.value || '');
+    const list = dtAdjustVariantsMap[pid] || [];
+    varSel.innerHTML = '';
+    if (list.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Parent SKU (No Variants Configured)';
+        varSel.appendChild(opt);
+    } else {
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '-- Select Required Variant --';
+        varSel.appendChild(placeholder);
+        list.forEach((v) => {
+            const opt = document.createElement('option');
+            opt.value = String(v.id);
+            opt.textContent = `${v.sku || ('#' + v.id)} — ${v.label || 'Variant'} (Avail: ${v.stock_qty})`;
+            varSel.appendChild(opt);
+        });
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    syncAdjustVariantOptions();
+    const ps = document.getElementById('adjustProductSelect');
+    if (ps) ps.addEventListener('change', syncAdjustVariantOptions);
+});
+
+let dtAdjustSubmitting = false;
+let dtAdjustAttemptIdem = '';
+function nextAdjustIdempotencyKey() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return `ADJ-${crypto.randomUUID()}`;
+    }
+    return `ADJ-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function handleStockAdjustment(e) {
     e.preventDefault();
+    if (dtAdjustSubmitting) return;
     const select = document.getElementById('adjustProductSelect');
-    const id = select.value;
-    const selectedOpt = select.options[select.selectedIndex];
+    const id = select ? select.value : '';
+    const selectedOpt = select ? select.options[select.selectedIndex] : null;
     const title = selectedOpt ? (selectedOpt.getAttribute('data-title') || 'Product') : 'Product';
+    const variantsForSku = dtAdjustVariantsMap[String(id)] || [];
+    const varSel = document.getElementById('adjustVariantSelect');
+    const variantId = varSel ? varSel.value.trim() : '';
+    if (variantsForSku.length > 0 && !variantId) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('Please select the exact product variant being reconciled.', 'error');
+        }
+        return;
+    }
+
     const rawQty = document.getElementById('adjustQty').value;
     const qty = Number(rawQty);
     if (!Number.isInteger(qty) || qty === 0) {
@@ -120,16 +199,33 @@ function handleStockAdjustment(e) {
         }
         return;
     }
-    const reason = document.getElementById('adjustReasonInput').value.trim() || 'Physical audit reconciliation';
+    const depot = document.getElementById('adjustDepotSelect').value.trim();
+    const reason = document.getElementById('adjustReasonInput').value.trim();
+    if (!depot || reason.length < 5) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('Warehouse depot and an audit reason (min 5 chars) are required.', 'error');
+        }
+        return;
+    }
+    if (!dtAdjustAttemptIdem) {
+        dtAdjustAttemptIdem = nextAdjustIdempotencyKey();
+    }
 
     const csrfToken = (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') || (document.querySelector('meta[name="csrf-token"]')?.content || '');
     const params = new URLSearchParams();
     params.append('action', 'adjust_stock');
     params.append('id', id);
+    if (variantId) params.append('variant_id', variantId);
     params.append('adjustment', String(qty));
-    params.append('reason', reason);
+    params.append('reason', `${reason} [${depot}]`);
+    params.append('depot', depot);
     params.append('movement_type', 'adjustment');
+    params.append('idempotency_key', dtAdjustAttemptIdem);
     if (csrfToken) params.append('csrf_token', csrfToken);
+
+    const btn = document.getElementById('adjustSubmitBtn');
+    dtAdjustSubmitting = true;
+    if (btn) btn.disabled = true;
 
     const headers = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
     const fetcher = window.dtAdminFetch || fetch;
@@ -139,6 +235,7 @@ function handleStockAdjustment(e) {
             if (!res.ok || !data || !data.success) {
                 throw new Error((data && data.message) || `Failed to save stock reconciliation (HTTP ${res.status}).`);
             }
+            dtAdjustAttemptIdem = '';
             if (typeof window.showToast === 'function') {
                 window.showToast(`Stock reconciled (${qty > 0 ? '+' : ''}${qty} pcs) for "${title}" in inventory ledger.`);
             }
@@ -150,6 +247,10 @@ function handleStockAdjustment(e) {
             if (typeof window.showToast === 'function') {
                 window.showToast(err && err.message ? err.message : 'Network error reconciling stock.', 'error');
             }
+        })
+        .finally(() => {
+            dtAdjustSubmitting = false;
+            if (btn) btn.disabled = false;
         });
 }
 </script>

@@ -62,14 +62,17 @@ if (!function_exists('dt_b2b_submit_wallet_request')) {
      */
     function dt_b2b_submit_wallet_request(\PDO $pdo, int $customerId, string $kind, float $amount, string $note = ''): array
     {
-        if ($customerId <= 0 || $amount <= 0) {
+        $amt = round($amount, 2);
+        if ($customerId <= 0 || $amt <= 0) {
             return ['success' => false, 'error' => 'Valid customer and positive amount are required.'];
         }
 
         try {
+            $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            $forUpdate = $driver === 'sqlite' ? '' : ' FOR UPDATE';
             $pdo->beginTransaction();
 
-            $wStmt = $pdo->prepare("SELECT id, balance, pending_payout FROM `wallets` WHERE customer_id = ? FOR UPDATE");
+            $wStmt = $pdo->prepare("SELECT id, balance, pending_payout FROM `wallets` WHERE customer_id = ?{$forUpdate}");
             $wStmt->execute([$customerId]);
             $wallet = $wStmt->fetch(\PDO::FETCH_ASSOC);
 
@@ -78,17 +81,28 @@ if (!function_exists('dt_b2b_submit_wallet_request')) {
                 $insW->execute([$customerId]);
                 $walletId = (int)$pdo->lastInsertId();
                 $balance = 0.0;
+                $pending = 0.0;
             } else {
                 $walletId = (int)$wallet['id'];
                 $balance = (float)$wallet['balance'];
+                $pending = (float)($wallet['pending_payout'] ?? 0);
             }
 
             if ($kind === 'withdraw') {
-                if ($amount > $balance) {
+                $withdrawable = max(0.0, round($balance - $pending, 2));
+                if ($amt > $withdrawable) {
                     $pdo->rollBack();
-                    return ['success' => false, 'error' => 'Requested payout exceeds available wallet balance (₹' . number_format($balance, 2) . ').'];
+                    return ['success' => false, 'error' => 'Requested payout exceeds available withdrawable wallet balance (₹' . number_format($withdrawable, 2) . ').'];
                 }
-                $pdo->prepare("UPDATE `wallets` SET pending_payout = pending_payout + ? WHERE id = ?")->execute([$amount, $walletId]);
+                $lockUpd = $pdo->prepare("UPDATE `wallets` SET pending_payout = ROUND(pending_payout + ?, 2) WHERE id = ? AND ROUND(balance - pending_payout, 2) >= ROUND(? + 0, 2)");
+                $lockUpd->bindValue(1, $amt);
+                $lockUpd->bindValue(2, $walletId, \PDO::PARAM_INT);
+                $lockUpd->bindValue(3, $amt);
+                $lockUpd->execute();
+                if ($lockUpd->rowCount() <= 0) {
+                    $pdo->rollBack();
+                    return ['success' => false, 'error' => 'Withdrawal failed balance lock check. Please retry.'];
+                }
                 $txType = 'payout';
                 $refNote = $note !== '' ? $note : 'Bank payout withdrawal request';
             } else {
@@ -100,7 +114,7 @@ if (!function_exists('dt_b2b_submit_wallet_request')) {
                 INSERT INTO `wallet_transactions` (wallet_id, customer_id, transaction_type, amount, balance_after, reference_note, status)
                 VALUES (?, ?, ?, ?, ?, ?, 'pending')
             ");
-            $txStmt->execute([$walletId, $customerId, $txType, round($amount, 2), $balance, $refNote]);
+            $txStmt->execute([$walletId, $customerId, $txType, $amt, $balance, $refNote]);
 
             $pdo->commit();
             return [
@@ -250,9 +264,25 @@ if (!function_exists('dt_b2b_get_tickets')) {
             return [];
         }
         dt_b2b_ensure_extra_tables($pdo);
+        $hasDeleted = false;
+        try {
+            $drv = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            $cols = $drv === 'sqlite'
+                ? $pdo->query('PRAGMA table_info("support_tickets")')->fetchAll(\PDO::FETCH_ASSOC)
+                : $pdo->query('SHOW COLUMNS FROM `support_tickets`')->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($cols ?: [] as $c) {
+                if (strtolower((string)($c['name'] ?? ($c['Field'] ?? ''))) === 'deleted_at') {
+                    $hasDeleted = true;
+                    break;
+                }
+            }
+        } catch (\Throwable $e) {
+            $hasDeleted = false;
+        }
+        $notDel = $hasDeleted ? ' AND deleted_at IS NULL' : '';
         $sql = $channel !== ''
-            ? "SELECT * FROM `support_tickets` WHERE customer_id = ? AND channel = ? ORDER BY id DESC LIMIT 50"
-            : "SELECT * FROM `support_tickets` WHERE customer_id = ? ORDER BY id DESC LIMIT 50";
+            ? "SELECT * FROM `support_tickets` WHERE customer_id = ? AND channel = ?{$notDel} ORDER BY id DESC LIMIT 50"
+            : "SELECT * FROM `support_tickets` WHERE customer_id = ?{$notDel} ORDER BY id DESC LIMIT 50";
         $stmt = $pdo->prepare($sql);
         $channel !== '' ? $stmt->execute([$customerId, $channel]) : $stmt->execute([$customerId]);
         $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
@@ -282,6 +312,12 @@ if (!function_exists('dt_b2b_create_ticket')) {
         $tid = (int)$pdo->lastInsertId();
         $code = 'TCK-' . (1000 + $tid);
         $pdo->prepare("UPDATE `support_tickets` SET ticket_code = ? WHERE id = ?")->execute([$code, $tid]);
+        try {
+            $pdo->prepare('INSERT INTO `support_messages` (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, ?, ?, ?, ?, 0, ?)')
+                ->execute([$tid, 'customer', $customerId, 'Customer #' . $customerId, trim($message), 'received']);
+        } catch (\Throwable $e) {
+            // Optional table on minimal legacy schema
+        }
         $tickets = dt_b2b_get_tickets($pdo, $customerId, $channel);
         return ['success' => true, 'id' => $code, 'db_id' => $tid, 'tickets' => $tickets, 'message' => "Support ticket #{$code} created cleanly."];
     }

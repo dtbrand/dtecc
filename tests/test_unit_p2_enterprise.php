@@ -285,10 +285,20 @@ $admRefund = $ai->handleAdminCommand('issue full refund and deploy live', 1);
 $admLowStock = $ai->handleAdminCommand('show low stock products', 1);
 $admSeoProp = $ai->handleAdminCommand('draft seo for Kanjivaram Silk', 1);
 $aprToken = (string)($admSeoProp['proposal']['approval_token'] ?? '');
-$admConfirm = $ai->confirmProposal($aprToken, 1, [
+$sealedPrev = (array)($admSeoProp['proposal']['preview'] ?? []);
+$admTamper = $ai->confirmProposal($aprToken, 1, [
     'page_route' => '/shop',
-    'meta_title' => 'Kanjivaram Silk Catalogue | DT Brands',
-    'meta_description' => 'Verified catalogue meta description',
+    'meta_title' => 'Tampered Title Outside Draft',
+]);
+$admConfirm = $ai->confirmProposal($aprToken, 1, [
+    'page_route' => (string)($admSeoProp['proposal']['page_route'] ?? '/shop'),
+    'meta_title' => (string)($sealedPrev['title'] ?? ($sealedPrev['meta_title'] ?? '')),
+    'meta_description' => (string)($sealedPrev['description'] ?? ($sealedPrev['meta_description'] ?? '')),
+    'snapshot_hash' => (string)($admSeoProp['proposal']['snapshot_hash'] ?? ''),
+]);
+$admReplay = $ai->confirmProposal($aprToken, 1, [
+    'page_route' => (string)($admSeoProp['proposal']['page_route'] ?? '/shop'),
+    'meta_title' => (string)($sealedPrev['title'] ?? ($sealedPrev['meta_title'] ?? '')),
 ]);
 $copyDraft = $ai->generateCopy('seo', 'Kanjivaram Pure Silk', '/shop', ['fabric' => 'Pure Mulberry Silk']);
 p2_assert(
@@ -296,6 +306,8 @@ p2_assert(
     && ($admLowStock['tool_called'] ?? '') === 'low_stock_report'
     && count($admLowStock['data'] ?? []) >= 2
     && $aprToken !== ''
+    && empty($admTamper['success']) && (int)($admTamper['status_code'] ?? 0) === 409
+    && empty($admReplay['success']) && in_array((int)($admReplay['status_code'] ?? 0), [404, 409], true)
     && !empty($admConfirm['success'])
     && ($copyDraft['source'] ?? '') === 'rule_based_draft'
     && !str_contains((string)($copyDraft['description'] ?? ''), 'Silk Mark'),

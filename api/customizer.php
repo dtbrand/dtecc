@@ -38,9 +38,9 @@ if ($action === 'active_theme') {
     exit;
 }
 
-dt_api_require_admin('manage Storefront & Admin Customizer', false);
-$adminId = (int)($_SESSION['admin_user']['id'] ?? ($_SESSION['admin_id'] ?? 1));
-$adminRole = (string)($_SESSION['admin_user']['role'] ?? 'super_admin');
+$adminActor = dt_api_require_admin('manage Storefront & Admin Customizer', false);
+$adminId = (int)$adminActor['id'];
+$adminRole = (string)$adminActor['role'];
 
 $writeActions = ['save_draft', 'issue_preview', 'publish', 'rollback', 'import_bundle', 'save_dashboard_config'];
 if (in_array($action, $writeActions, true)) {
@@ -52,6 +52,22 @@ if (in_array($action, $writeActions, true)) {
     dt_api_require_csrf(null, is_array($jsonBody) ? $jsonBody : null);
 }
 
+$custPerm = [
+    'list'                  => ['customizer', 'view'],
+    'export_bundle'         => ['customizer', 'view'],
+    'dashboard_config'      => ['customizer', 'view'],
+    'asset_scan'            => ['customizer', 'view'],
+    'save_draft'            => ['customizer', 'edit'],
+    'issue_preview'         => ['customizer', 'edit'],
+    'import_bundle'         => ['customizer', 'edit'],
+    'save_dashboard_config' => ['customizer', 'edit'],
+    'publish'               => ['customizer', 'publish'],
+    'rollback'              => ['customizer', 'publish'],
+];
+if (isset($custPerm[$action])) {
+    dt_api_require_permission($custPerm[$action][0], $custPerm[$action][1], 'perform customizer action: ' . $action, false);
+}
+
 $pdo = Database::getConnection();
 if (($pdo === null || Database::isMockMode()) && $action !== 'asset_scan') {
     http_response_code(503);
@@ -61,10 +77,22 @@ if (($pdo === null || Database::isMockMode()) && $action !== 'asset_scan') {
 
 switch ($action) {
     case 'list':
+        if (!$customizer->hasThemeStorage()) {
+            http_response_code(503);
+            echo json_encode([
+                'success' => false,
+                'source_state' => 'UNAVAILABLE',
+                'message' => 'theme_versions table unavailable in database.',
+            ]);
+            exit;
+        }
+        $activeTheme = $customizer->getActiveTheme(null, true);
+        $versions = $customizer->listVersions();
         echo json_encode([
             'success' => true,
-            'active_theme' => $customizer->getActiveTheme(null, true),
-            'versions' => $customizer->listVersions(),
+            'source_state' => !empty($versions) ? 'REAL_DATA' : 'EMPTY',
+            'active_theme' => $activeTheme,
+            'versions' => $versions,
             'dashboard_config' => $customizer->getDashboardConfig($adminId, $adminRole),
         ]);
         break;

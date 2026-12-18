@@ -12,8 +12,8 @@ require_once __DIR__ . '/../src/AuditManager.php';
 
 use DTBrand\AuditManager;
 
-// Enforce admin authentication BEFORE any CSV export or ledger query
-dt_api_require_admin('access audit ledger');
+// Enforce active admin + system:view_logs permission BEFORE any CSV export or ledger query
+$adminActor = dt_api_require_permission('system', 'view_logs', 'access audit ledger', false);
 
 $auditManager = AuditManager::getInstance();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -21,6 +21,10 @@ $rawInput = file_get_contents('php://input');
 $jsonInput = is_string($rawInput) ? json_decode($rawInput, true) : null;
 $inputData = is_array($jsonInput) ? $jsonInput : $_POST;
 $action = isset($_GET['action']) ? strtolower(trim((string)$_GET['action'])) : (isset($inputData['action']) ? strtolower(trim((string)$inputData['action'])) : 'logs');
+
+$sessionRole = strtolower(trim((string)$adminActor['role']));
+$adminName = trim((string)($adminActor['name'] ?: $adminActor['email']));
+$currentAdminId = (int)$adminActor['id'];
 
 // 1. CSV Stream Export Handler (Admin authenticated)
 if ($action === 'export') {
@@ -50,10 +54,6 @@ if ($action === 'export') {
 if (!headers_sent()) {
     header('Content-Type: application/json; charset=utf-8');
 }
-
-$sessionRole = strtolower((string)($_SESSION['admin_user']['role'] ?? $_SESSION['admin_role'] ?? 'admin'));
-$adminName = (string)($_SESSION['admin_user']['name'] ?? 'Super Admin');
-$currentAdminId = (int)($_SESSION['admin_user']['id'] ?? 1);
 
 try {
     switch ($action) {

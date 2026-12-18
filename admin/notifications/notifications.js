@@ -6,6 +6,16 @@
     window.DTNotifications = {
         apiBase: '/api/notifications.php',
 
+        csrfHeaders: function (extraHeaders) {
+            const csrf =
+                (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') ||
+                document.querySelector('meta[name="csrf-token"]')?.content ||
+                '';
+            const hdrs = Object.assign({ 'Content-Type': 'application/json' }, extraHeaders || {});
+            if (csrf) hdrs['X-CSRF-Token'] = csrf;
+            return hdrs;
+        },
+
         showToast: function (message, type) {
             if (typeof window.showToast === 'function') {
                 window.showToast(message, type);
@@ -38,7 +48,7 @@
 
             return fetch(this.apiBase, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.csrfHeaders(),
                 body: JSON.stringify(payload),
             })
                 .then((res) => res.json())
@@ -72,7 +82,7 @@
 
             return fetch(this.apiBase, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.csrfHeaders(),
                 body: JSON.stringify({ action: 'retry', log_id: logId }),
             })
                 .then((res) => res.json())
@@ -111,7 +121,7 @@
 
             return fetch(this.apiBase, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.csrfHeaders(),
                 body: JSON.stringify({ action: 'batch_retry', log_ids: logIds }),
             })
                 .then((res) => res.json())
@@ -144,17 +154,17 @@
 
             return fetch(this.apiBase, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.csrfHeaders(),
                 body: JSON.stringify({ action: 'test_provider', provider_key: providerKey }),
             })
                 .then((res) => res.json())
                 .then((data) => {
                     if (data.success) {
-                        self.showToast(`Handshake verified! Latency: ${data.latency_ms}ms`);
+                        self.showToast(`Configuration verified! Latency: ${data.latency_ms}ms`);
                         const latEl = document.getElementById(`latency-${providerKey}`);
                         if (latEl) latEl.textContent = `${data.latency_ms}ms`;
                     } else {
-                        self.showToast(`Ping failed: ${data.error || 'Unreachable'}`, 'error');
+                        self.showToast(`Ping failed: ${data.message || data.error || 'Unreachable'}`, 'error');
                     }
                 })
                 .catch((err) => {

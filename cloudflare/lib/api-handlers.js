@@ -34,6 +34,7 @@ import {
     sha256Hex,
     parseCookies,
     readRequestBody,
+    requireAdminPermission,
     safeParseJsonArray,
     signToken,
     slugify,
@@ -60,6 +61,7 @@ import {
     handleSupportApi,
     handleWhatsAppInboxAction,
     handleWhatsAppWebhookEvents,
+    maskSecret,
 } from './phase2-handlers.js';
 
 const FREE_SHIPPING_THRESHOLD = 1999;
@@ -240,32 +242,56 @@ async function handleHealthAndDb(path, env, session, request) {
                 405
             );
         }
-        const deny = requireAdmin(session, 'optimize database');
+        const deny = await requireAdminPermission(env, session, 'system', 'manage_settings', 'optimize database');
         if (deny) return deny;
-        const csrfErr = verifyAdminCsrf(request, session);
+        const csrfErr = await verifyAdminCsrf(request, new URL(request.url), env, session);
         if (csrfErr) return csrfErr;
+        const t0 = Date.now();
         await env.DB.prepare('PRAGMA optimize').run();
+        const elapsedMs = Date.now() - t0;
+        const perTable = tables.map((tbl) => ({
+            table: String(tbl?.name || ''),
+            status: 'not_applicable_d1_pragma_optimize',
+            supported: false,
+            message: 'D1/SQLite query planner statistics only; per-table defragmentation is not applicable.',
+        }));
         await logAudit(
             env,
             session.admin.email,
             'db_optimize',
             'database',
             'dt-brands-db',
-            'Executed PRAGMA optimize',
+            `Executed D1 PRAGMA optimize (${tables.length} tables inventoried, per-table defrag N/A)`,
             request
         );
-        return jsonResponse({ success: true, message: 'Cloudflare D1 optimization completed.' });
+        return jsonResponse({
+            success: true,
+            operation: 'd1_pragma_optimize',
+            optimized: 0,
+            optimized_count: 0,
+            tables_optimized: 0,
+            skipped_count: tables.length,
+            failed_count: 0,
+            total: tables.length,
+            inventoried_count: tables.length,
+            elapsed_ms: elapsedMs,
+            duration_ms: elapsedMs,
+            results: perTable,
+            message: `Cloudflare D1 PRAGMA optimize completed across planner (${tables.length} tables inventoried; per-table defragmentation N/A).`,
+        });
     }
 
     if (path === '/api/db_sync.php') {
-        const deny = requireAdmin(session, 'sync database');
+        const deny = requireAdmin(session, 'access database sync');
         if (deny) return deny;
-        return jsonResponse({
-            success: true,
-            synced: true,
-            table_count: tables.length,
-            message: 'D1 schema synchronized.',
-        });
+        return jsonResponse(
+            {
+                success: false,
+                error: 'disabled_by_policy',
+                message: 'Automated remote database sync endpoint is disabled by security policy.',
+            },
+            403
+        );
     }
 
     const counts = await env.DB.prepare(
@@ -1378,168 +1404,480 @@ async function handleProducts(request, url, env, session, path) {
                     409
                 );
             }
-            const suffix = Date.now().toString().slice(-4);
+            const copyStock = Boolean(body.copy_stock);
+            const suffix = `${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
             const copySku = `${cur.sku}-C${suffix}`;
             const copySlug = await ensureUniqueProductSlug(env, `${cur.slug || cur.title}-copy-${suffix}`);
-            const res = await env.DB.prepare(
+            const parentInsStmt = env.DB.prepare(
                 `INSERT INTO products (sku, title, slug, category_id, category_name, subcategory_id, subcategory, fabric, weave, zari_type, pallu_style, blouse_piece, occasion, brand, mrp, retail_price, retailer_sale_price, wholesale_price, reseller_price, customer_price, customer_sale_price, sale_price, reseller_sale_price, wholesale_sale_price, full_set_retailer_price, full_set_retailer_sale_price, full_set_wholesale_price, full_set_wholesale_sale_price, moq_single, moq_half_set, moq_full_set, moq_master_bale, stock_qty, rating, reviews_count, primary_image, gallery_json, videos_json, embeds_json, colors_json, sizes_json, badge, selling_type, status, description, is_featured, is_bestseller, is_new_arrival, meta_title, meta_description)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, 0, 0, ?, ?, ?)`
-            )
-                .bind(
-                    copySku,
-                    `${cur.title} (Copy)`,
-                    copySlug,
-                    Number(cur.category_id || 1),
-                    cur.category_name,
-                    Number(cur.subcategory_id || 0),
-                    cur.subcategory || '',
-                    cur.fabric ?? '',
-                    cur.weave || '',
-                    cur.zari_type || '',
-                    cur.pallu_style || '',
-                    cur.blouse_piece || '',
-                    cur.occasion || '',
-                    cur.brand || "DT Brand's",
-                    Number(cur.mrp),
-                    Number(cur.retail_price),
-                    Number(cur.retailer_sale_price || 0),
-                    Number(cur.wholesale_price),
-                    Number(cur.reseller_price),
-                    Number(cur.customer_price || 0),
-                    Number(cur.customer_sale_price || 0),
-                    Number(cur.sale_price || 0),
-                    Number(cur.reseller_sale_price || 0),
-                    Number(cur.wholesale_sale_price || 0),
-                    Number(cur.full_set_retailer_price || 0),
-                    Number(cur.full_set_retailer_sale_price || 0),
-                    Number(cur.full_set_wholesale_price || 0),
-                    Number(cur.full_set_wholesale_sale_price || 0),
-                    Number(cur.moq_single || 1),
-                    Number(cur.moq_half_set ?? 0),
-                    Number(cur.moq_full_set ?? 0),
-                    Number(cur.moq_master_bale ?? 0),
-                    Number(cur.stock_qty),
-                    cur.primary_image,
-                    cur.gallery_json || '[]',
-                    cur.videos_json || '[]',
-                    cur.embeds_json || '[]',
-                    cur.colors_json || '[]',
-                    cur.sizes_json || '[]',
-                    cur.badge || '',
-                    cur.selling_type || 'single_piece',
-                    cur.description || '',
-                    Number(cur.is_new_arrival || 0),
-                    cur.meta_title || '',
-                    cur.meta_description || ''
-                )
-                .run();
-            const newId = Number(res.meta?.last_row_id || 0);
+            ).bind(
+                copySku,
+                `${cur.title} (Copy)`,
+                copySlug,
+                Number(cur.category_id || 1),
+                cur.category_name,
+                Number(cur.subcategory_id || 0),
+                cur.subcategory || '',
+                cur.fabric ?? '',
+                cur.weave || '',
+                cur.zari_type || '',
+                cur.pallu_style || '',
+                cur.blouse_piece || '',
+                cur.occasion || '',
+                cur.brand || "DT Brand's",
+                Number(cur.mrp),
+                Number(cur.retail_price),
+                Number(cur.retailer_sale_price || 0),
+                Number(cur.wholesale_price),
+                Number(cur.reseller_price),
+                Number(cur.customer_price || 0),
+                Number(cur.customer_sale_price || 0),
+                Number(cur.sale_price || 0),
+                Number(cur.reseller_sale_price || 0),
+                Number(cur.wholesale_sale_price || 0),
+                Number(cur.full_set_retailer_price || 0),
+                Number(cur.full_set_retailer_sale_price || 0),
+                Number(cur.full_set_wholesale_price || 0),
+                Number(cur.full_set_wholesale_sale_price || 0),
+                Number(cur.moq_single || 1),
+                Number(cur.moq_half_set ?? 0),
+                Number(cur.moq_full_set ?? 0),
+                Number(cur.moq_master_bale ?? 0),
+                copyStock ? Number(cur.stock_qty || 0) : 0,
+                cur.primary_image,
+                cur.gallery_json || '[]',
+                cur.videos_json || '[]',
+                cur.embeds_json || '[]',
+                cur.colors_json || '[]',
+                cur.sizes_json || '[]',
+                cur.badge || '',
+                cur.selling_type || 'single_piece',
+                cur.description || '',
+                Number(cur.is_new_arrival || 0),
+                cur.meta_title || '',
+                cur.meta_description || ''
+            );
             const oldVars = await env.DB.prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY id ASC')
                 .bind(targetId)
-                .all()
-                .catch(() => ({ results: [] }));
-            for (let i = 0; i < (oldVars.results || []).length; i++) {
-                const ov = oldVars.results[i];
-                let dupVarSku = `${ov.sku || copySku}-C${i + 1}`;
+                .all();
+            const cloneStmts = [parentInsStmt];
+            const varList = oldVars.results || [];
+            for (let i = 0; i < varList.length; i++) {
+                const ov = varList[i];
+                let dupVarSku = `${ov.sku || copySku}-C${i + 1}-${suffix}`;
                 const varSkuHit = await env.DB.prepare(
                     'SELECT id FROM product_variants WHERE LOWER(sku) = LOWER(?) LIMIT 1'
                 )
                     .bind(dupVarSku)
-                    .first()
-                    .catch(() => null);
+                    .first();
                 if (varSkuHit) {
                     dupVarSku = `${copySku}-V${i + 1}-${suffix}`;
                 }
-                await env.DB.prepare(
-                    'INSERT INTO product_variants (product_id, color_id, color_name, color_hex, size_id, size_name, sku, stock_qty, mrp, price, retail_price, wholesale_price, reseller_price, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                )
-                    .bind(
-                        newId,
+                cloneStmts.push(
+                    env.DB.prepare(
+                        'INSERT INTO product_variants (product_id, color_id, color_name, color_hex, size_id, size_name, sku, stock_qty, mrp, price, retail_price, wholesale_price, reseller_price, image) SELECT p.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM products p WHERE p.sku = ? LIMIT 1'
+                    ).bind(
                         ov.color_id ?? null,
                         ov.color_name,
                         ov.color_hex || '',
                         ov.size_id ?? null,
                         ov.size_name,
                         dupVarSku,
-                        Number(ov.stock_qty || 0),
+                        copyStock ? Number(ov.stock_qty || 0) : 0,
                         ov.mrp,
                         ov.price,
                         ov.retail_price,
                         ov.wholesale_price,
                         ov.reseller_price,
-                        ov.image
+                        ov.image,
+                        copySku
                     )
-                    .run()
-                    .catch(() => null);
+                );
             }
+            await env.DB.batch(cloneStmts);
+            const insertedProd = await env.DB.prepare('SELECT id, stock_qty FROM products WHERE sku = ? LIMIT 1')
+                .bind(copySku)
+                .first();
+            const newId = Number(insertedProd?.id || 0);
             return jsonResponse(
-                { success: true, id: newId, sku: copySku, slug: copySlug, message: 'Product duplicated in D1.' },
+                {
+                    success: true,
+                    id: newId,
+                    sku: copySku,
+                    slug: copySlug,
+                    stock_qty: Number(insertedProd?.stock_qty || 0),
+                    variants_copied: varList.length,
+                    message: 'Product duplicated atomically as draft in D1.',
+                },
                 201
             );
         }
 
         if (action === 'bulk_delete') {
             const rawIds = Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(',');
-            const ids = rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0);
+            const ids = Array.from(new Set(rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0)));
             if (ids.length === 0) return jsonResponse({ success: false, message: 'No product IDs selected.' }, 400);
-            const ph = ids.map(() => '?').join(',');
-            await env.DB.prepare(`DELETE FROM products WHERE id IN (${ph})`)
-                .bind(...ids)
-                .run();
+            const permanent = body.permanent === undefined ? true : Boolean(body.permanent);
+            let deletedCount = 0;
+            const skippedReferencedIds = [];
+            for (const pid of ids) {
+                const ex = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(pid).first();
+                if (!ex) continue;
+                if (!permanent) {
+                    const u = await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(pid).run();
+                    deletedCount += Number(u.meta?.changes || 0);
+                    continue;
+                }
+                const [r1, r2, r3, r4] = await Promise.all([
+                    env.DB.prepare('SELECT COUNT(*) AS c FROM order_items WHERE product_id = ?')
+                        .bind(pid)
+                        .first()
+                        .catch(() => ({ c: 0 })),
+                    env.DB.prepare('SELECT COUNT(*) AS c FROM inventory_ledger WHERE product_id = ?')
+                        .bind(pid)
+                        .first()
+                        .catch(() => ({ c: 0 })),
+                    env.DB.prepare('SELECT COUNT(*) AS c FROM stock_reservations WHERE product_id = ?')
+                        .bind(pid)
+                        .first()
+                        .catch(() => ({ c: 0 })),
+                    env.DB.prepare('SELECT COUNT(*) AS c FROM product_price_history WHERE product_id = ?')
+                        .bind(pid)
+                        .first()
+                        .catch(() => ({ c: 0 })),
+                ]);
+                const refs = Number(r1?.c || 0) + Number(r2?.c || 0) + Number(r3?.c || 0) + Number(r4?.c || 0);
+                if (refs > 0) {
+                    skippedReferencedIds.push(pid);
+                    continue;
+                }
+                const del = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(pid).run();
+                deletedCount += Number(del.meta?.changes || 0);
+            }
             await logAudit(
                 env,
                 session.admin.email,
                 'product_bulk_delete',
                 'product',
                 ids.join(','),
-                `Deleted ${ids.length} products`,
+                `Processed ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}`,
                 request
             );
             return jsonResponse({
                 success: true,
-                deleted_count: ids.length,
-                message: `Deleted ${ids.length} products from D1.`,
+                deleted_count: deletedCount,
+                affected_count: deletedCount,
+                skipped_referenced_ids: skippedReferencedIds,
+                message: `Processed ${deletedCount} product(s) in D1.`,
             });
         }
 
         if (action === 'adjust_stock') {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
-            const cur = await env.DB.prepare('SELECT id, sku, stock_qty FROM products WHERE id = ? LIMIT 1')
+            const rawDelta = body.adjustment ?? body.delta;
+            const deltaNum = Number(rawDelta);
+            if (
+                rawDelta === undefined ||
+                rawDelta === null ||
+                rawDelta === '' ||
+                !Number.isInteger(deltaNum) ||
+                deltaNum === 0 ||
+                Math.abs(deltaNum) > 100000
+            ) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message: 'Stock delta/adjustment must be a non-zero whole integer within [-100000, 100000].',
+                    },
+                    400
+                );
+            }
+            const allowedMovements = new Set(['inward', 'outward', 'adjustment', 'return', 'damage', 'transfer']);
+            const reqMoveType = String(body.movement_type || '')
+                .trim()
+                .toLowerCase();
+            if (reqMoveType && !allowedMovements.has(reqMoveType)) {
+                return jsonResponse({ success: false, message: `Invalid movement_type '${reqMoveType}'.` }, 400);
+            }
+            const moveType = reqMoveType || (deltaNum >= 0 ? 'inward' : 'outward');
+            let reasonText = String(body.reason || '').trim();
+            const depot = String(body.depot || body.location || '').trim();
+            if ((moveType === 'inward' || depot !== '') && reasonText.length < 3) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message:
+                            'A descriptive reason / consignment source (min 3 characters) is required for inward or depot movements.',
+                    },
+                    400
+                );
+            }
+            if (depot && !reasonText.toLowerCase().includes(depot.toLowerCase())) {
+                reasonText = `${reasonText} [${depot.slice(0, 60)}]`;
+            }
+            const verifiedOp = String(session.admin?.name || session.admin?.email || 'Admin').slice(0, 120);
+            const rawIdem = String(body.idempotency_key || request.headers.get('Idempotency-Key') || '').replace(
+                /[^a-zA-Z0-9_:-]/g,
+                ''
+            );
+            const refId =
+                rawIdem.length >= 6
+                    ? `idem:${rawIdem.slice(0, 64)}`
+                    : String(body.reference_id || body.ref || '')
+                          .trim()
+                          .slice(0, 80) || `ADJ-${Date.now().toString(36).toUpperCase()}`;
+            const expVer =
+                body.expected_version !== undefined && body.expected_version !== '' && body.expected_version !== null
+                    ? Number(body.expected_version)
+                    : null;
+            const variantId = Number(body.variant_id || 0);
+
+            const cur = await env.DB.prepare(
+                'SELECT id, sku, stock_qty, status, version FROM products WHERE id = ? LIMIT 1'
+            )
                 .bind(targetId)
                 .first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
-            const delta = Number(body.adjustment ?? body.delta ?? 0);
-            const nextQty = Math.max(0, Number(cur.stock_qty) + delta);
-            await env.DB.prepare('UPDATE products SET stock_qty = ? WHERE id = ?').bind(nextQty, targetId).run();
-            const moveType = String(body.movement_type || (delta >= 0 ? 'inward' : 'outward')).trim();
-            await env.DB.prepare(
-                'INSERT INTO inventory_ledger (product_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )
-                .bind(
+
+            if (refId.startsWith('idem:')) {
+                const idemHit = await env.DB.prepare(
+                    'SELECT id, new_qty, variant_id FROM inventory_ledger WHERE product_id = ? AND reference_id = ? LIMIT 1'
+                )
+                    .bind(targetId, refId)
+                    .first();
+                if (idemHit) {
+                    return jsonResponse({
+                        success: true,
+                        idempotent_replay: true,
+                        id: targetId,
+                        variant_id: idemHit.variant_id !== null ? Number(idemHit.variant_id) : variantId || null,
+                        new_stock: Number(idemHit.new_qty ?? cur.stock_qty ?? 0),
+                        ledger_id: Number(idemHit.id || 0),
+                        reference_id: refId,
+                        message: 'Idempotent stock movement already recorded.',
+                    });
+                }
+            }
+
+            if (variantId > 0) {
+                const vCur = await env.DB.prepare(
+                    'SELECT id, sku, stock_qty, version FROM product_variants WHERE id = ? AND product_id = ? LIMIT 1'
+                )
+                    .bind(variantId, targetId)
+                    .first();
+                if (!vCur) {
+                    return jsonResponse({ success: false, message: 'Variant not found for product.' }, 404);
+                }
+                if (expVer !== null && Number(vCur.version || 1) !== expVer) {
+                    return jsonResponse(
+                        { success: false, error: 'conflict', message: 'Concurrent variant version mismatch.' },
+                        409
+                    );
+                }
+                const prevVarQty = Number(vCur.stock_qty || 0);
+                const nextVarQty = prevVarQty + deltaNum;
+                if (nextVarQty < 0) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'insufficient_stock',
+                            message: `Insufficient variant stock (${prevVarQty} available, requested ${deltaNum}).`,
+                        },
+                        409
+                    );
+                }
+                const vUpdSql =
+                    expVer !== null
+                        ? 'UPDATE product_variants SET stock_qty = stock_qty + ?, version = COALESCE(version, 1) + 1 WHERE id = ? AND product_id = ? AND (stock_qty + ?) >= 0 AND COALESCE(version, 1) = ?'
+                        : 'UPDATE product_variants SET stock_qty = stock_qty + ?, version = COALESCE(version, 1) + 1 WHERE id = ? AND product_id = ? AND (stock_qty + ?) >= 0';
+                const vUpdBinds =
+                    expVer !== null
+                        ? [deltaNum, variantId, targetId, deltaNum, expVer]
+                        : [deltaNum, variantId, targetId, deltaNum];
+                const batchRes = await env.DB.batch([
+                    env.DB.prepare(vUpdSql).bind(...vUpdBinds),
+                    env.DB.prepare(
+                        "UPDATE products SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0), status = CASE WHEN LOWER(COALESCE(status,''))='draft' THEN status WHEN COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0) > 0 THEN 'in_stock' ELSE 'out_of_stock' END, version = COALESCE(version, 1) + 1 WHERE id = ?"
+                    ).bind(targetId, targetId, targetId),
+                    env.DB.prepare(
+                        'INSERT INTO inventory_ledger (product_id, variant_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    ).bind(
+                        targetId,
+                        variantId,
+                        String(vCur.sku || cur.sku),
+                        deltaNum,
+                        moveType,
+                        deltaNum,
+                        prevVarQty,
+                        nextVarQty,
+                        String(reasonText || 'Admin adjustment'),
+                        refId,
+                        verifiedOp
+                    ),
+                ]);
+                if (Number(batchRes?.[0]?.meta?.changes || 0) !== 1) {
+                    return jsonResponse(
+                        { success: false, error: 'conflict', message: 'Concurrent variant adjustment conflict.' },
+                        409
+                    );
+                }
+                return jsonResponse({
+                    success: true,
+                    id: targetId,
+                    variant_id: variantId,
+                    movement_type: moveType,
+                    operator: verifiedOp,
+                    reference_id: refId,
+                    previous_stock: prevVarQty,
+                    adjustment: deltaNum,
+                    stock_qty: nextVarQty,
+                    new_stock: nextVarQty,
+                    message: 'Variant stock adjusted cleanly in D1.',
+                });
+            }
+
+            if (expVer !== null && Number(cur.version || 1) !== expVer) {
+                return jsonResponse(
+                    { success: false, error: 'conflict', message: 'Concurrent product version mismatch.' },
+                    409
+                );
+            }
+            const prevQty = Number(cur.stock_qty || 0);
+            const nextQty = prevQty + deltaNum;
+            if (nextQty < 0) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'insufficient_stock',
+                        message: `Insufficient stock (${prevQty} available, requested ${deltaNum}).`,
+                    },
+                    409
+                );
+            }
+            const pUpdSql =
+                expVer !== null
+                    ? "UPDATE products SET stock_qty = stock_qty + ?, status = CASE WHEN LOWER(COALESCE(status,''))='draft' THEN status WHEN (stock_qty + ?) > 0 THEN 'in_stock' ELSE 'out_of_stock' END, version = COALESCE(version, 1) + 1 WHERE id = ? AND (stock_qty + ?) >= 0 AND COALESCE(version, 1) = ?"
+                    : "UPDATE products SET stock_qty = stock_qty + ?, status = CASE WHEN LOWER(COALESCE(status,''))='draft' THEN status WHEN (stock_qty + ?) > 0 THEN 'in_stock' ELSE 'out_of_stock' END, version = COALESCE(version, 1) + 1 WHERE id = ? AND (stock_qty + ?) >= 0";
+            const pUpdBinds =
+                expVer !== null
+                    ? [deltaNum, deltaNum, targetId, deltaNum, expVer]
+                    : [deltaNum, deltaNum, targetId, deltaNum];
+            const batchRes = await env.DB.batch([
+                env.DB.prepare(pUpdSql).bind(...pUpdBinds),
+                env.DB.prepare(
+                    'INSERT INTO inventory_ledger (product_id, variant_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                ).bind(
                     targetId,
                     cur.sku,
-                    delta,
+                    deltaNum,
                     moveType,
-                    delta,
-                    Number(cur.stock_qty),
+                    deltaNum,
+                    prevQty,
                     nextQty,
-                    String(body.reason || 'Admin adjustment'),
-                    String(body.reference_id || ''),
-                    session.admin.name
-                )
-                .run();
+                    String(reasonText || 'Admin adjustment'),
+                    refId,
+                    verifiedOp
+                ),
+            ]);
+            if (Number(batchRes?.[0]?.meta?.changes || 0) !== 1) {
+                return jsonResponse(
+                    { success: false, error: 'conflict', message: 'Stock adjustment conflicted concurrently.' },
+                    409
+                );
+            }
+            const readBack = await env.DB.prepare('SELECT stock_qty FROM products WHERE id = ? LIMIT 1')
+                .bind(targetId)
+                .first();
+            const finalQty = Number(readBack?.stock_qty ?? nextQty);
             return jsonResponse({
                 success: true,
                 id: targetId,
-                stock_qty: nextQty,
-                new_stock: nextQty,
+                movement_type: moveType,
+                operator: verifiedOp,
+                reference_id: refId,
+                previous_stock: prevQty,
+                adjustment: deltaNum,
+                stock_qty: finalQty,
+                new_stock: finalQty,
                 message: 'Stock adjusted cleanly in D1.',
             });
         }
 
-        if (action === 'delete' || action === 'trash') {
+        if (action === 'archive' || action === 'trash') {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
-            await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(targetId).run();
+            const upd = await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(targetId).run();
+            if (Number(upd.meta?.changes || 0) < 1) {
+                return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            }
+            await logAudit(
+                env,
+                session.admin.email,
+                'product_archive',
+                'product',
+                targetId,
+                `Archived product #${targetId}`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                id: targetId,
+                archived: true,
+                status: 'draft',
+                message: 'Product archived safely as draft in D1.',
+            });
+        }
+
+        if (action === 'delete') {
+            if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
+            const cur = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
+            if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            const permanent = body.permanent === undefined ? true : Boolean(body.permanent);
+            if (!permanent) {
+                await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(targetId).run();
+                return jsonResponse({
+                    success: true,
+                    id: targetId,
+                    archived: true,
+                    affected_count: 1,
+                    message: 'Product archived safely as draft in D1.',
+                });
+            }
+            const [r1, r2, r3, r4] = await Promise.all([
+                env.DB.prepare('SELECT COUNT(*) AS c FROM order_items WHERE product_id = ?')
+                    .bind(targetId)
+                    .first()
+                    .catch(() => ({ c: 0 })),
+                env.DB.prepare('SELECT COUNT(*) AS c FROM inventory_ledger WHERE product_id = ?')
+                    .bind(targetId)
+                    .first()
+                    .catch(() => ({ c: 0 })),
+                env.DB.prepare('SELECT COUNT(*) AS c FROM stock_reservations WHERE product_id = ?')
+                    .bind(targetId)
+                    .first()
+                    .catch(() => ({ c: 0 })),
+                env.DB.prepare('SELECT COUNT(*) AS c FROM product_price_history WHERE product_id = ?')
+                    .bind(targetId)
+                    .first()
+                    .catch(() => ({ c: 0 })),
+            ]);
+            const refs = Number(r1?.c || 0) + Number(r2?.c || 0) + Number(r3?.c || 0) + Number(r4?.c || 0);
+            if (refs > 0) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'dependency_conflict',
+                        dependency_count: refs,
+                        message:
+                            'Cannot permanently delete product with historical orders or inventory ledger records; archive it instead.',
+                    },
+                    409
+                );
+            }
+            const del = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(targetId).run();
+            if (Number(del.meta?.changes || 0) < 1) {
+                return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            }
             await logAudit(
                 env,
                 session.admin.email,
@@ -1549,17 +1887,62 @@ async function handleProducts(request, url, env, session, path) {
                 `Deleted #${targetId}`,
                 request
             );
-            return jsonResponse({ success: true, id: targetId, message: 'Product deleted from D1.' });
+            return jsonResponse({
+                success: true,
+                id: targetId,
+                affected_count: 1,
+                message: 'Product deleted from D1.',
+            });
         }
 
         if (action === 'toggle_status') {
             if (targetId <= 0 || !body.status)
                 return jsonResponse({ success: false, message: 'ID and status required.' }, 400);
-            await env.DB.prepare('UPDATE products SET status = ? WHERE id = ?')
+            const upd = await env.DB.prepare('UPDATE products SET status = ? WHERE id = ?')
                 .bind(String(body.status), targetId)
                 .run();
+            if (Number(upd.meta?.changes || 0) < 1) {
+                return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            }
             return jsonResponse({ success: true, id: targetId, status: body.status });
         }
+
+        return jsonResponse(
+            {
+                success: false,
+                error: 'unknown_action',
+                message: `Unknown product mutation action '${action}'.`,
+            },
+            400
+        );
+    }
+
+    const getMutAct = String(url.searchParams.get('action') || '')
+        .trim()
+        .toLowerCase();
+    if (
+        [
+            'create',
+            'update',
+            'quick_edit',
+            'adjust_stock',
+            'duplicate',
+            'delete',
+            'trash',
+            'archive',
+            'bulk_delete',
+            'bulk_update',
+            'toggle_status',
+        ].includes(getMutAct)
+    ) {
+        return jsonResponse(
+            {
+                success: false,
+                error: 'method_not_allowed',
+                message: `Product mutation action '${getMutAct}' requires POST/PUT/DELETE.`,
+            },
+            405
+        );
     }
 
     const reqRoleRaw = String(url.searchParams.get('role') || url.searchParams.get('channel') || '')
@@ -1832,8 +2215,16 @@ async function handleAuth(request, url, env, session) {
             .run();
         const aid = Number(ins.meta?.last_row_id || 0);
         const admin = { id: aid, name, email, role: 'super_admin' };
+        const adminSid = crypto.randomUUID().replace(/-/g, '');
+        const ua = String(request.headers.get('user-agent') || '').slice(0, 500);
+        await env.DB.prepare(
+            "INSERT INTO admin_sessions (session_id, user_id, user_name, role, ip_address, user_agent, status) VALUES (?, ?, ?, 'super_admin', ?, ?, 'active')"
+        )
+            .bind(adminSid, aid, name, request.headers.get('cf-connecting-ip') || '0.0.0.0', ua)
+            .run()
+            .catch(() => null);
         const secret = await getSigningSecret(env);
-        const token = await signToken({ aid, exp: Date.now() + 86400000 * 3 }, secret);
+        const token = await signToken({ aid, sid: adminSid, exp: Date.now() + 86400000 * 3 }, secret);
         await logAudit(env, email, 'admin_setup', 'user', aid, 'Initial Cloudflare admin created', request);
         return jsonResponse({ success: true, admin, message: 'Super admin initialized and signed in.' }, 201, {
             'set-cookie': buildCookieHeader(ADMIN_COOKIE, token, 86400 * 3, true),
@@ -1879,9 +2270,22 @@ async function handleAuth(request, url, env, session) {
         }
         await clearRateLimit(env, `admin_login:${ip}:${email}`);
         await env.DB.prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?').bind(userRow.id).run();
-        const admin = { id: Number(userRow.id), name: userRow.name, email: userRow.email, role: userRow.role };
+        const admin = {
+            id: Number(userRow.id),
+            name: userRow.name,
+            email: userRow.email,
+            role: String(userRow.role || 'admin').toLowerCase(),
+        };
+        const adminSid = crypto.randomUUID().replace(/-/g, '');
+        const ua = String(request.headers.get('user-agent') || '').slice(0, 500);
+        await env.DB.prepare(
+            "INSERT INTO admin_sessions (session_id, user_id, user_name, role, ip_address, user_agent, status) VALUES (?, ?, ?, ?, ?, ?, 'active')"
+        )
+            .bind(adminSid, admin.id, admin.name, admin.role, ip, ua)
+            .run()
+            .catch(() => null);
         const secret = await getSigningSecret(env);
-        const token = await signToken({ aid: admin.id, exp: Date.now() + 86400000 * 3 }, secret);
+        const token = await signToken({ aid: admin.id, sid: adminSid, exp: Date.now() + 86400000 * 3 }, secret);
         const csrfToken = await signToken({ sid: session.sid, aid: admin.id, exp: Date.now() + 86400000 }, secret);
         await logAudit(env, admin.email, 'admin_login', 'user', admin.id, 'Admin logged in', request);
         return jsonResponse({ success: true, admin, csrf_token: csrfToken, message: 'Admin signed in.' }, 200, {
@@ -1890,6 +2294,14 @@ async function handleAuth(request, url, env, session) {
     }
 
     if (action === 'admin_logout') {
+        if (session?.admin?.sid) {
+            await env.DB.prepare(
+                "UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ? AND status = 'active'"
+            )
+                .bind(String(session.admin.sid))
+                .run()
+                .catch(() => null);
+        }
         return jsonResponse({ success: true, message: 'Admin logged out.' }, 200, {
             'set-cookie': buildCookieHeader(ADMIN_COOKIE, '', 0, true),
         });
@@ -3519,7 +3931,7 @@ async function handleOrders(request, url, env, session) {
 
         if (action === 'cancel') {
             if (!session.isAdmin) {
-                const csrfErr = verifyAdminCsrf(request, session);
+                const csrfErr = await verifyAdminCsrf(request, url, env, session);
                 if (csrfErr) return csrfErr;
                 if (!session.user) {
                     return jsonResponse({ success: false, message: 'Sign in required to cancel order.' }, 401);
@@ -5332,7 +5744,7 @@ async function handleShipping(request, url, env, session, path) {
     const deny = requireAdmin(session, 'manage shipments');
     if (deny) return deny;
     if (request.method === 'POST') {
-        const csrfErr = verifyAdminCsrf(request, session);
+        const csrfErr = await verifyAdminCsrf(request, new URL(request.url), env, session);
         if (csrfErr) return csrfErr;
     }
     if (action === 'test_carrier') {
@@ -5791,11 +6203,101 @@ async function handleMediaAndStorage(request, url, env, session, path) {
     return jsonResponse({ success: false, message: 'Unsupported media route.' }, 404);
 }
 
+const ALLOWED_NOTIFICATION_PROVIDERS = {
+    cloudflare_email: 'email',
+    smtp_mailer: 'email',
+    whatsapp_cloud: 'whatsapp',
+    msg91_sms: 'sms',
+    fcm_push: 'push',
+};
+
+function defaultProviderForChannel(channel) {
+    if (channel === 'email') return 'cloudflare_email';
+    if (channel === 'sms') return 'msg91_sms';
+    if (channel === 'push') return 'fcm_push';
+    return 'whatsapp_cloud';
+}
+
+function isWorkerNotificationProviderConfigured(env, channel, providerKey = '') {
+    const prov = String(providerKey || defaultProviderForChannel(channel))
+        .trim()
+        .toLowerCase();
+    const ch = String(channel || ALLOWED_NOTIFICATION_PROVIDERS[prov] || '')
+        .trim()
+        .toLowerCase();
+    if (ch === 'whatsapp') {
+        return Boolean(String(env.WA_ACCESS_TOKEN || '').trim() && String(env.WA_PHONE_NUMBER_ID || '').trim());
+    }
+    if (ch === 'sms') {
+        return Boolean(String(env.MSG91_AUTH_KEY || '').trim());
+    }
+    if (ch === 'push') {
+        return Boolean(String(env.FCM_SERVER_KEY || '').trim());
+    }
+    if (ch === 'email') {
+        return Boolean(
+            String(env.RESEND_API_KEY || env.MAILCHANNELS_API_KEY || env.SMTP_HOST || env.EMAIL_API_KEY || '').trim()
+        );
+    }
+    return false;
+}
+
+async function isWorkerRecipientOptedOut(env, channel, recipient) {
+    const ch = String(channel || '').toLowerCase();
+    const rec = String(recipient || '').trim();
+    if (!rec || (ch !== 'whatsapp' && ch !== 'sms')) return false;
+    const digits = rec.replace(/\D+/g, '');
+    const last10 = digits.length > 10 ? digits.slice(-10) : digits;
+    if (!last10) return false;
+    const row = await env.DB.prepare(
+        'SELECT opt_in_status FROM wa_conversations WHERE phone = ? OR phone LIKE ? ORDER BY id DESC LIMIT 1'
+    )
+        .bind(rec, `%${last10}`)
+        .first()
+        .catch(() => null);
+    return Boolean(row && String(row.opt_in_status || '').toLowerCase() === 'opted_out');
+}
+
 async function handleNotifications(request, url, env, session) {
     const deny = requireAdmin(session, 'manage email & notifications');
     if (deny) return deny;
     const body = await readRequestBody(request);
-    const action = String(body.action || url.searchParams.get('action') || 'logs').trim();
+    const action = String(body.action || url.searchParams.get('action') || '')
+        .trim()
+        .toLowerCase();
+
+    const writeActions = new Set([
+        'save_template',
+        'delete_template',
+        'send_test',
+        'dispatch',
+        'retry',
+        'batch_retry',
+        'test_provider',
+        'mark_read',
+        'create',
+        'delete',
+    ]);
+    if (writeActions.has(action)) {
+        if (request.method !== 'POST') {
+            return jsonResponse(
+                { success: false, error: 'method_not_allowed', message: 'POST required for notification mutations.' },
+                405
+            );
+        }
+        const csrfErr = await verifyAdminCsrf(request, url, env, session);
+        if (csrfErr) return csrfErr;
+        const permErr = await requireAdminPermission(
+            env,
+            session,
+            'notifications',
+            action === 'create' ? 'create' : 'edit',
+            'modify notification settings or dispatches'
+        );
+        if (permErr) return permErr;
+    }
+
+    const currentAdminId = Number(session.admin?.id || 0);
 
     if (action === 'stats') {
         const stats = await env.DB.prepare(
@@ -5830,101 +6332,353 @@ async function handleNotifications(request, url, env, session) {
         return jsonResponse({ success: true, message: 'Template saved.' });
     }
     if (action === 'send_test' || action === 'dispatch') {
+        const isTest = action === 'send_test';
+        const mode = isTest ? 'test' : 'dispatch';
         const channel = String(body.channel || 'email')
             .trim()
             .toLowerCase();
         const to = String(body.recipient || body.to_email || '').trim();
         const recipientName = String(body.recipient_name || 'Customer').trim();
         const subject = String(body.subject || `DT Brand's ${channel.toUpperCase()} Notification`).trim();
-        const content = String(
-            body.content || body.message || 'Transactional notification from DT Brand Cloudflare Workers.'
-        ).trim();
-        if (!to) {
+        const content = String(body.content || body.message || '').trim();
+        const templateKey = String(body.template_key || '').trim();
+        if (!to || (!content && !templateKey)) {
             return jsonResponse(
-                { success: false, error: 'Recipient is required.', message: 'Recipient is required.' },
+                {
+                    success: false,
+                    error: 'Recipient and template/content required.',
+                    message: 'Recipient and template/content required.',
+                },
                 400
             );
         }
-        if (channel === 'email') {
-            const res = await sendTransactionalEmail(env, {
-                to,
-                subject,
-                html: `<div style="font-family:Inter,sans-serif;padding:20px;border:1px solid #D4AF37;border-radius:12px;"><h2>${escapeHtml(subject)}</h2><p>${escapeHtml(content)}</p></div>`,
-                text: content,
-                eventType: String(body.template_key || 'manual_dispatch'),
-            });
-            await env.DB.prepare(
-                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        const optOut = await isWorkerRecipientOptedOut(env, channel, to);
+        const provider = String(body.provider || defaultProviderForChannel(channel));
+        const configured = !optOut && isWorkerNotificationProviderConfigured(env, channel, provider);
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        const msgId = templateKey || `${channel}-${Date.now()}`;
+
+        if (optOut || !configured) {
+            const failStatus = optOut ? 'failed' : 'unconfigured';
+            const errMsg = optOut
+                ? 'Recipient opted out of notifications (STOP suppressed).'
+                : `Provider gateway credentials are not configured (${provider}).`;
+            const ins = await env.DB.prepare(
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)'
             )
                 .bind(
-                    'email',
+                    channel,
                     to,
-                    res.message_id || `email-${Date.now()}`,
+                    msgId,
                     `${recipientName} — ${subject}`,
-                    content,
-                    'cloudflare_email',
-                    res.success ? 'sent' : 'queued'
+                    content || templateKey,
+                    provider,
+                    failStatus,
+                    mode,
+                    errMsg
                 )
                 .run()
                 .catch(() => null);
-            return jsonResponse(res);
+            return jsonResponse(
+                {
+                    success: false,
+                    channel,
+                    provider,
+                    mode,
+                    status: failStatus,
+                    log_id: Number(ins?.meta?.last_row_id || 0),
+                    error: errMsg,
+                    message: errMsg,
+                },
+                422
+            );
         }
-        const provider = String(
-            body.provider || (channel === 'sms' ? 'msg91_sms' : channel === 'push' ? 'fcm_push' : 'whatsapp_cloud')
-        );
-        const msgId = `${channel}-${Date.now()}`;
+
         const ins = await env.DB.prepare(
-            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
         )
-            .bind(channel, to, msgId, recipientName || subject, content, provider, 'queued')
-            .run()
-            .catch(() => null);
+            .bind(channel, to, msgId, recipientName || subject, content || templateKey, provider, 'queued', mode, now)
+            .run();
         return jsonResponse({
             success: true,
             channel,
             provider,
+            mode,
             recipient: to,
             message_id: msgId,
             log_id: Number(ins?.meta?.last_row_id || 0),
             status: 'queued',
-            message: `${channel.toUpperCase()} notification queued in D1 notifications log (${provider}).`,
+            queued_at: now,
+            sent_at: null,
+            message: `${channel.toUpperCase()} notification queued cleanly (${mode}).`,
         });
     }
     if (action === 'retry' || action === 'batch_retry') {
-        const ids =
-            action === 'batch_retry' && Array.isArray(body.log_ids)
-                ? body.log_ids.map(Number)
-                : [Number(body.log_id || 0)].filter(Boolean);
+        const rawIds = action === 'batch_retry' ? (Array.isArray(body.log_ids) ? body.log_ids : []) : [body.log_id];
+        const uniqueIds = [...new Set(rawIds.map((x) => Number(x)).filter((x) => Number.isInteger(x) && x > 0))];
+        if (uniqueIds.length === 0) {
+            return jsonResponse(
+                { success: false, status: 'invalid', message: 'Valid notification log_id(s) required.' },
+                400
+            );
+        }
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
         let recovered = 0;
-        for (const lid of ids) {
-            await env.DB.prepare("UPDATE notifications_log SET status = 'queued' WHERE id = ?").bind(lid).run();
-            recovered++;
+        let skipped = 0;
+        const skippedReasons = {};
+        for (const lid of uniqueIds) {
+            const row = await env.DB.prepare('SELECT * FROM notifications_log WHERE id = ? LIMIT 1').bind(lid).first();
+            if (!row) {
+                skipped++;
+                skippedReasons[lid] = 'not_found';
+                if (action === 'retry')
+                    return jsonResponse({ success: false, status: 'not_found', message: 'Log record not found.' }, 404);
+                continue;
+            }
+            const curStatus = String(row.status || '').toLowerCase();
+            if (curStatus !== 'failed' && curStatus !== 'unconfigured') {
+                skipped++;
+                skippedReasons[lid] = 'ineligible';
+                if (action === 'retry') {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            log_id: lid,
+                            status: 'ineligible',
+                            message: `Notification #${lid} with status '${curStatus}' is not eligible for retry.`,
+                        },
+                        409
+                    );
+                }
+                continue;
+            }
+            if (Number(row.retry_count || 0) >= 5) {
+                skipped++;
+                skippedReasons[lid] = 'max_retries_exceeded';
+                if (action === 'retry') {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            log_id: lid,
+                            status: 'max_retries_exceeded',
+                            message: 'Maximum retry attempts reached.',
+                        },
+                        409
+                    );
+                }
+                continue;
+            }
+            const optOut = await isWorkerRecipientOptedOut(env, row.channel, row.recipient);
+            if (optOut) {
+                skipped++;
+                skippedReasons[lid] = 'opted_out';
+                if (action === 'retry') {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            log_id: lid,
+                            status: 'opted_out',
+                            message: 'Recipient has opted out of notifications.',
+                        },
+                        409
+                    );
+                }
+                continue;
+            }
+            const configured = isWorkerNotificationProviderConfigured(env, row.channel, row.provider);
+            if (!configured) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', retry_count = COALESCE(retry_count, 0) + 1, last_retry_at = ?, sent_at = NULL, error_message = ? WHERE id = ? AND LOWER(status) IN ('failed', 'unconfigured')"
+                )
+                    .bind(now, 'Provider gateway credentials are not configured.', lid)
+                    .run();
+                skipped++;
+                skippedReasons[lid] = 'unconfigured';
+                if (action === 'retry') {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            log_id: lid,
+                            status: 'unconfigured',
+                            message: 'Cannot redeliver: provider gateway credentials are not configured.',
+                        },
+                        422
+                    );
+                }
+                continue;
+            }
+            const upd = await env.DB.prepare(
+                "UPDATE notifications_log SET status = 'queued', retry_count = COALESCE(retry_count, 0) + 1, last_retry_at = ?, queued_at = ?, sent_at = NULL, error_message = '' WHERE id = ? AND LOWER(status) IN ('failed', 'unconfigured')"
+            )
+                .bind(now, now, lid)
+                .run();
+            if (Number(upd.meta?.changes || 0) === 1) {
+                recovered++;
+            } else {
+                skipped++;
+                skippedReasons[lid] = 'ineligible';
+            }
         }
         return jsonResponse({
-            success: true,
+            success: recovered > 0,
+            status: recovered > 0 ? 'queued' : 'ineligible',
             recovered_count: recovered,
-            message: `${recovered} notification(s) re-queued.`,
+            attempted_count: uniqueIds.length,
+            skipped_count: skipped,
+            skipped_reasons: skippedReasons,
+            message:
+                recovered > 0
+                    ? `${recovered} notification(s) queued for redelivery (${skipped} skipped).`
+                    : 'No eligible notifications could be re-queued.',
         });
     }
     if (action === 'test_provider') {
-        const providerKey = String(body.provider_key || 'cloudflare_email').trim();
+        const providerKey = String(body.provider_key || '')
+            .trim()
+            .toLowerCase();
+        if (!providerKey || !ALLOWED_NOTIFICATION_PROVIDERS[providerKey]) {
+            return jsonResponse(
+                {
+                    success: false,
+                    provider_key: providerKey,
+                    status: 'invalid',
+                    message: 'Valid provider_key required.',
+                },
+                400
+            );
+        }
         const t0 = Date.now();
         await env.DB.prepare('SELECT 1 AS ok').first();
-        const latencyMs = Math.max(4, Date.now() - t0);
+        const latencyMs = Date.now() - t0;
+        const channel = ALLOWED_NOTIFICATION_PROVIDERS[providerKey];
+        const hasCreds = isWorkerNotificationProviderConfigured(env, channel, providerKey);
+        if (!hasCreds) {
+            return jsonResponse(
+                {
+                    success: false,
+                    provider_key: providerKey,
+                    status: 'unconfigured',
+                    db_ready: true,
+                    credentials_configured: false,
+                    external_probe: false,
+                    latency_ms: latencyMs,
+                    message: `D1 database is ready, but ${providerKey} credentials are not configured.`,
+                },
+                422
+            );
+        }
         return jsonResponse({
             success: true,
             provider_key: providerKey,
+            status: 'configured',
+            db_ready: true,
+            credentials_configured: true,
+            external_probe: false,
             latency_ms: latencyMs,
-            message: `Edge health check ok (${providerKey}).`,
+            message: `Provider ${providerKey} configuration verified in environment (${latencyMs}ms); external endpoint not probed.`,
         });
+    }
+    if (action === 'mark_read') {
+        const nid = Number(body.id || url.searchParams.get('id') || 0);
+        const mode = String(body.mode || body.scope || '')
+            .trim()
+            .toLowerCase();
+        if (nid > 0) {
+            const row = await env.DB.prepare('SELECT id, user_id, customer_id FROM notifications WHERE id = ? LIMIT 1')
+                .bind(nid)
+                .first();
+            if (!row)
+                return jsonResponse({ success: false, error: 'not_found', message: 'Notification not found.' }, 404);
+            const rowUid = Number(row.user_id || 0);
+            const rowCid = Number(row.customer_id || 0);
+            if (!(rowCid === 0 && (rowUid === currentAdminId || rowUid === 0))) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'forbidden_notification_scope',
+                        message: 'You cannot modify notifications belonging to another account.',
+                    },
+                    403
+                );
+            }
+            const upd = await env.DB.prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND is_read = 0')
+                .bind(nid)
+                .run();
+            return jsonResponse({
+                success: true,
+                affected_count: Number(upd.meta?.changes || 0),
+                message: 'Notification marked as read.',
+            });
+        }
+        if (mode !== 'all_own') {
+            return jsonResponse(
+                { success: false, error: 'id_or_mode_required', message: 'Provide notification id or mode=all_own.' },
+                400
+            );
+        }
+        const updAll = await env.DB.prepare(
+            'UPDATE notifications SET is_read = 1 WHERE is_read = 0 AND (user_id = ? OR (user_id IS NULL AND (customer_id IS NULL OR customer_id = 0)))'
+        )
+            .bind(currentAdminId)
+            .run();
+        const cnt = Number(updAll.meta?.changes || 0);
+        return jsonResponse({ success: true, affected_count: cnt, message: `Marked ${cnt} notification(s) as read.` });
+    }
+    if (action === 'create') {
+        const title = String(body.title || '').trim();
+        const message = String(body.message || '').trim();
+        if (!title || !message) {
+            return jsonResponse({ success: false, error: 'Title and message are required.' }, 400);
+        }
+        const uid = body.user_id ? Number(body.user_id) : null;
+        const cid = body.customer_id ? Number(body.customer_id) : null;
+        const ins = await env.DB.prepare(
+            'INSERT INTO notifications (user_id, customer_id, type, title, message, link, is_read) VALUES (?, ?, ?, ?, ?, ?, 0)'
+        )
+            .bind(uid, cid, String(body.type || 'info'), title, message, String(body.link || ''))
+            .run();
+        return jsonResponse({ success: true, notification_id: Number(ins.meta?.last_row_id || 0) });
+    }
+    if (action === 'delete') {
+        const nid = Number(body.id || url.searchParams.get('id') || 0);
+        if (nid <= 0) return jsonResponse({ success: false, error: 'Valid notification ID required.' }, 400);
+        const row = await env.DB.prepare('SELECT id, user_id, customer_id FROM notifications WHERE id = ? LIMIT 1')
+            .bind(nid)
+            .first();
+        if (!row) return jsonResponse({ success: false, error: 'Notification not found.' }, 404);
+        const rowUid = Number(row.user_id || 0);
+        const rowCid = Number(row.customer_id || 0);
+        if (!(rowCid === 0 && (rowUid === currentAdminId || rowUid === 0))) {
+            return jsonResponse(
+                { success: false, error: 'forbidden_notification_scope', message: 'Forbidden notification scope.' },
+                403
+            );
+        }
+        const del = await env.DB.prepare('DELETE FROM notifications WHERE id = ?').bind(nid).run();
+        return jsonResponse({ success: true, affected_count: Number(del.meta?.changes || 0) });
+    }
+
+    if (action === 'logs') {
+        const logs = await env.DB.prepare('SELECT * FROM notifications_log ORDER BY id DESC LIMIT 50').all();
+        return jsonResponse({ success: true, logs: logs.results || [] });
     }
 
     const outbox = await env.DB.prepare('SELECT * FROM email_outbox ORDER BY id DESC LIMIT 50').all();
     const logs = await env.DB.prepare('SELECT * FROM notifications_log ORDER BY id DESC LIMIT 50').all();
+    const bell = await env.DB.prepare(
+        'SELECT * FROM notifications WHERE (user_id = ? OR (user_id IS NULL AND (customer_id IS NULL OR customer_id = 0))) ORDER BY id DESC LIMIT 50'
+    )
+        .bind(currentAdminId)
+        .all()
+        .catch(() => ({ results: [] }));
+    const bellRows = bell.results || [];
+    const unreadCnt = bellRows.filter((n) => Number(n.is_read || 0) === 0).length;
     return jsonResponse({
         success: true,
         outbox: outbox.results || [],
         logs: logs.results || [],
+        notifications: bellRows,
+        unread_count: unreadCnt,
         services: getStorageStatus(env),
     });
 }
@@ -6647,10 +7401,15 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             );
 
         if (request.method === 'POST') {
-            if (String(session.admin?.role || '').toLowerCase() !== 'super_admin') {
-                return jsonResponse({ success: false, message: 'Only a Super Admin may change store settings.' }, 403);
-            }
-            const csrfErr = verifyAdminCsrf(request, session);
+            const settingsPermDeny = await requireAdminPermission(
+                env,
+                session,
+                'system',
+                'manage_settings',
+                'change store settings'
+            );
+            if (settingsPermDeny) return settingsPermDeny;
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
             if (csrfErr) return csrfErr;
             const body = await readRequestBody(request);
             const keyMap = {
@@ -6738,6 +7497,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             const body = await readRequestBody(request);
             const action = String(body.action || '').trim();
             if (action === 'create_user') {
+                const denyPerm = await requireAdminPermission(
+                    env,
+                    session,
+                    'users',
+                    'manage_users',
+                    'create admin user'
+                );
+                if (denyPerm) return denyPerm;
                 const name = String(body.name || '').trim();
                 const email = String(body.email || '')
                     .trim()
@@ -6753,7 +7520,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 await env.DB.prepare(
                     'INSERT INTO users (name, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, ?, ?)'
                 )
-                    .bind(name, email, String(body.phone || ''), hash, String(body.role || 'admin'), 'active')
+                    .bind(
+                        name,
+                        email,
+                        String(body.phone || ''),
+                        hash,
+                        String(body.role || 'admin').toLowerCase(),
+                        'active'
+                    )
                     .run();
                 await logAudit(
                     env,
@@ -6767,24 +7541,44 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, message: `Admin user ${email} created in D1.` }, 201);
             }
             if (action === 'update_user') {
+                const denyPerm = await requireAdminPermission(
+                    env,
+                    session,
+                    'users',
+                    'manage_users',
+                    'update admin user'
+                );
+                if (denyPerm) return denyPerm;
                 const uid = Number(body.user_id || body.id || 0);
                 await env.DB.prepare('UPDATE users SET name = ?, email = ?, phone = ?, role = ? WHERE id = ?')
                     .bind(
                         String(body.name || ''),
                         String(body.email || '').toLowerCase(),
                         String(body.phone || ''),
-                        String(body.role || 'admin'),
+                        String(body.role || 'admin').toLowerCase(),
                         uid
                     )
                     .run();
                 return jsonResponse({ success: true, message: 'Admin user updated.' });
             }
             if (action === 'toggle_status' || action === 'toggle_user_status' || action === 'delete_user') {
+                const denyPerm = await requireAdminPermission(
+                    env,
+                    session,
+                    'users',
+                    'manage_users',
+                    'modify admin account'
+                );
+                if (denyPerm) return denyPerm;
                 const uid = Number(body.user_id || body.id || 0);
                 if (action === 'delete_user') {
                     await env.DB.prepare('DELETE FROM users WHERE id = ? AND id != ?')
                         .bind(uid, session.admin.id)
                         .run();
+                    await env.DB.prepare("UPDATE admin_sessions SET status = 'revoked' WHERE user_id = ?")
+                        .bind(uid)
+                        .run()
+                        .catch(() => null);
                     await logAudit(
                         env,
                         session.admin.email,
@@ -6799,6 +7593,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const cur = await env.DB.prepare('SELECT status FROM users WHERE id = ? LIMIT 1').bind(uid).first();
                 const nextStatus = body.status ? String(body.status) : cur?.status === 'active' ? 'inactive' : 'active';
                 await env.DB.prepare('UPDATE users SET status = ? WHERE id = ?').bind(nextStatus, uid).run();
+                if (nextStatus !== 'active') {
+                    await env.DB.prepare("UPDATE admin_sessions SET status = 'revoked' WHERE user_id = ?")
+                        .bind(uid)
+                        .run()
+                        .catch(() => null);
+                }
                 await logAudit(
                     env,
                     session.admin.email,
@@ -6811,6 +7611,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, status: nextStatus, message: `User marked ${nextStatus}.` });
             }
             if (action === 'reset_password') {
+                const denyPerm = await requireAdminPermission(
+                    env,
+                    session,
+                    'users',
+                    'manage_users',
+                    'reset admin password'
+                );
+                if (denyPerm) return denyPerm;
                 const uid = Number(body.user_id || body.id || 0);
                 const pw = String(body.password || body.new_password || '');
                 if (uid <= 0 || pw.length < 8) {
@@ -6830,6 +7638,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, message: 'Admin password updated securely.' });
             }
             if (action === 'save_permissions' && body.role) {
+                const denyPerm = await requireAdminPermission(
+                    env,
+                    session,
+                    'users',
+                    'manage_users',
+                    'save role permissions'
+                );
+                if (denyPerm) return denyPerm;
                 const roleKey = `role_perms_${slugify(body.role)}`;
                 const permsVal =
                     typeof body.permissions === 'string' ? body.permissions : JSON.stringify(body.permissions || {});
@@ -6849,17 +7665,70 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 );
                 return jsonResponse({ success: true, message: `Permissions matrix saved for ${body.role}.` });
             }
-            if (action === 'revoke_session' || action === 'revoke_all_other_sessions') {
+            if (action === 'revoke_session') {
+                const sidToRevoke = String(body.session_id || '').trim();
+                if (!sidToRevoke) {
+                    return jsonResponse({ success: false, message: 'session_id is required.' }, 400);
+                }
+                const sessRow = await env.DB.prepare(
+                    'SELECT user_id, status FROM admin_sessions WHERE session_id = ? LIMIT 1'
+                )
+                    .bind(sidToRevoke)
+                    .first();
+                if (!sessRow) {
+                    return jsonResponse({ success: false, message: 'Session not found.' }, 404);
+                }
+                const ownerId = Number(sessRow.user_id || 0);
+                if (ownerId !== Number(session.admin.id)) {
+                    const denyPerm = await requireAdminPermission(
+                        env,
+                        session,
+                        'users',
+                        'manage_users',
+                        'revoke another admin session'
+                    );
+                    if (denyPerm) return denyPerm;
+                }
+                const upd = await env.DB.prepare(
+                    "UPDATE admin_sessions SET status = 'revoked' WHERE session_id = ? AND status = 'active'"
+                )
+                    .bind(sidToRevoke)
+                    .run();
+                if (Number(upd.meta?.changes || 0) < 1) {
+                    return jsonResponse({ success: false, message: 'Session already revoked or inactive.' }, 404);
+                }
                 await logAudit(
                     env,
                     session.admin.email,
                     action,
                     'session',
-                    body.session_id || 'other',
-                    'Session action logged',
+                    sidToRevoke,
+                    'Revoked active admin session',
                     request
                 );
-                return jsonResponse({ success: true, message: 'Session termination logged cleanly.' });
+                return jsonResponse({ success: true, message: 'Admin session revoked.' });
+            }
+            if (action === 'revoke_all_other_sessions') {
+                const curSid = String(session.admin.sid || '');
+                const upd = await env.DB.prepare(
+                    "UPDATE admin_sessions SET status = 'revoked' WHERE user_id = ? AND session_id != ? AND status = 'active'"
+                )
+                    .bind(Number(session.admin.id), curSid)
+                    .run();
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    action,
+                    'session',
+                    String(session.admin.id),
+                    `Revoked ${Number(upd.meta?.changes || 0)} sibling session(s)`,
+                    request
+                );
+                return jsonResponse({
+                    success: true,
+                    revoked_count: Number(upd.meta?.changes || 0),
+                    message: 'Other admin sessions revoked.',
+                });
             }
         }
         const action = String(url.searchParams.get('action') || '').trim();
@@ -6942,52 +7811,319 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
     }
 
     if (path === '/api/integrations.php') {
+        const INTEGRATIONS_ALLOWLIST = {
+            razorpay: [
+                'api_key',
+                'api_secret',
+                'key_id',
+                'key_secret',
+                'webhook_secret',
+                'mode',
+                'auto_capture',
+                'currency',
+                'secret_ref',
+            ],
+            cashfree: [
+                'app_id',
+                'api_key',
+                'api_secret',
+                'secret_key',
+                'webhook_secret',
+                'mode',
+                'currency',
+                'secret_ref',
+            ],
+            delhivery: ['api_key', 'token', 'client_name', 'pickup_location', 'mode', 'surface_mode', 'secret_ref'],
+            bluedart: ['api_key', 'license_key', 'login_id', 'customer_code', 'origin_area', 'mode', 'secret_ref'],
+            tci: ['api_key', 'token', 'account_id', 'customer_code', 'mode', 'secret_ref'],
+            shiprocket: ['email', 'api_key', 'token', 'pickup_location', 'channel_id', 'secret_ref'],
+            whatsapp: [
+                'access_token',
+                'phone_number_id',
+                'waba_id',
+                'app_secret',
+                'webhook_verify_token',
+                'api_version',
+                'secret_ref',
+            ],
+            whatsapp_cloud: [
+                'access_token',
+                'phone_number_id',
+                'waba_id',
+                'app_secret',
+                'webhook_verify_token',
+                'api_version',
+                'secret_ref',
+            ],
+            email: ['host', 'port', 'encryption', 'username', 'password', 'from_email', 'from_name', 'secret_ref'],
+            sms: ['api_key', 'auth_key', 'sender_id', 'dlt_entity_id', 'route', 'secret_ref'],
+            sentry: ['dsn_env_var', 'environment', 'traces_sample_rate'],
+            cloudflare_d1: ['database_name', 'mode'],
+            cloudflare_kv: ['namespace_binding', 'ttl_seconds'],
+        };
+        const INTEGRATIONS_SECRET_RE =
+            /(secret|token|password|passphrase|private_key|api_key|key_secret|auth_key|access_token)/i;
+        const maskIntegrationRow = (row) => {
+            if (!row || typeof row !== 'object') return {};
+            let parsed = {};
+            try {
+                parsed = JSON.parse(row.config_json || '{}') || {};
+            } catch {
+                parsed = {};
+            }
+            const masked = {};
+            for (const [k, v] of Object.entries(parsed)) {
+                masked[k] = INTEGRATIONS_SECRET_RE.test(k) && v ? maskSecret(String(v)) : v;
+            }
+            return {
+                ...row,
+                slug: row.integration_key,
+                config: masked,
+                config_json: JSON.stringify(masked),
+            };
+        };
+
         if (request.method === 'POST') {
+            const denyPerm = await requireAdminPermission(
+                env,
+                session,
+                'integrations',
+                'manage_integrations',
+                'modify integrations'
+            );
+            if (denyPerm) return denyPerm;
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
+            if (csrfErr) return csrfErr;
             const body = await readRequestBody(request);
             const action = String(body.action || '').trim();
-            const slug = String(body.slug || body.integration_key || '').trim();
-            if (action === 'toggle' && slug) {
-                await env.DB.prepare('UPDATE integrations SET is_enabled = ? WHERE integration_key = ?')
+            const slug = String(body.slug || body.integration_key || '')
+                .trim()
+                .toLowerCase();
+            if (action === 'toggle') {
+                if (!slug) return jsonResponse({ success: false, message: 'Integration slug is required.' }, 400);
+                const upd = await env.DB.prepare('UPDATE integrations SET is_enabled = ? WHERE integration_key = ?')
                     .bind(Number(body.is_enabled) ? 1 : 0, slug)
                     .run();
+                if (Number(upd.meta?.changes || 0) < 1) {
+                    return jsonResponse({ success: false, message: 'Integration not found.' }, 404);
+                }
                 return jsonResponse({ success: true, slug, is_enabled: Boolean(body.is_enabled) });
             }
-            if (action === 'test_connection') {
+            if (action === 'test_connection' || action === 'run_diagnostics') {
+                if (!slug) {
+                    return jsonResponse({ success: false, message: 'Integration slug is required.' }, 400);
+                }
+                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
+                    .bind(slug)
+                    .first();
+                if (!row) {
+                    return jsonResponse({ success: false, message: `Unknown integration '${slug}'.` }, 404);
+                }
+                const t0 = Date.now();
+                let cfg = {};
+                try {
+                    cfg = JSON.parse(row.config_json || '{}') || {};
+                } catch {
+                    cfg = {};
+                }
+                const storageInfo = getStorageStatus(env);
+                const hasEnvCred =
+                    (slug === 'razorpay' && Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)) ||
+                    (slug === 'cashfree' && Boolean(env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY)) ||
+                    (slug === 'whatsapp_cloud' && Boolean(env.WA_ACCESS_TOKEN || cfg.access_token)) ||
+                    (slug === 'cloudflare_d1' && Boolean(env.DB)) ||
+                    (slug === 'cloudflare_kv' && Boolean(storageInfo.kv)) ||
+                    Object.keys(cfg).some((k) => Boolean(cfg[k]));
+                await env.DB.prepare('SELECT 1 AS ok').first();
+                const elapsedMs = Date.now() - t0;
+                const liveStatus = hasEnvCred ? 'configured' : 'unconfigured';
+                await env.DB.prepare(
+                    'UPDATE integrations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
+                )
+                    .bind(liveStatus, slug)
+                    .run();
+                return jsonResponse(
+                    {
+                        success: hasEnvCred,
+                        slug,
+                        status: liveStatus,
+                        configured: hasEnvCred,
+                        probe_ms: elapsedMs,
+                        message: hasEnvCred
+                            ? `Verified ${slug} configuration readiness in D1.`
+                            : `Integration '${slug}' has no active credentials configured.`,
+                    },
+                    hasEnvCred ? 200 : 422
+                );
+            }
+            if (action === 'save_config') {
+                if (!slug) {
+                    return jsonResponse({ success: false, message: 'Integration slug is required.' }, 400);
+                }
+                const allowedKeys = INTEGRATIONS_ALLOWLIST[slug];
+                if (!allowedKeys) {
+                    return jsonResponse(
+                        { success: false, message: `Integration '${slug}' does not allow configuration writes.` },
+                        400
+                    );
+                }
+                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
+                    .bind(slug)
+                    .first();
+                if (!row) {
+                    return jsonResponse({ success: false, message: `Integration '${slug}' not found.` }, 404);
+                }
+                const rawIncoming =
+                    body.config && typeof body.config === 'object' && !Array.isArray(body.config)
+                        ? body.config
+                        : Object.fromEntries(
+                              Object.entries(body).filter(
+                                  ([k]) => !['action', 'slug', 'integration_key', 'csrf_token', '_csrf'].includes(k)
+                              )
+                          );
+                let existingCfg = {};
+                try {
+                    existingCfg = JSON.parse(row.config_json || '{}') || {};
+                } catch {
+                    existingCfg = {};
+                }
+                const merged = {};
+                for (const [ek, ev] of Object.entries(existingCfg)) {
+                    if (allowedKeys.includes(ek)) merged[ek] = ev;
+                }
+                for (const [kRaw, v] of Object.entries(rawIncoming)) {
+                    const k = String(kRaw || '').trim();
+                    if (!k || !allowedKeys.includes(k)) {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                message: `Rejected unallowlisted configuration key '${k}' for '${slug}'.`,
+                            },
+                            400
+                        );
+                    }
+                    if (v !== null && typeof v === 'object') {
+                        return jsonResponse({ success: false, message: `Invalid non-scalar value for '${k}'.` }, 400);
+                    }
+                    if (k === 'port' && String(v ?? '') !== '' && (Number(v) < 1 || Number(v) > 65535)) {
+                        return jsonResponse({ success: false, message: 'SMTP port must be between 1 and 65535.' }, 400);
+                    }
+                    if (
+                        k === 'mode' &&
+                        !['sandbox', 'test', 'live', 'production', 'production_hardened'].includes(
+                            String(v || '')
+                                .trim()
+                                .toLowerCase()
+                        )
+                    ) {
+                        return jsonResponse({ success: false, message: 'Invalid integration mode.' }, 400);
+                    }
+                    if (k === 'host') {
+                        const cleanHost = String(v || '')
+                            .trim()
+                            .toLowerCase();
+                        if (
+                            cleanHost &&
+                            (!/^[a-z0-9.-]{3,128}$/.test(cleanHost) ||
+                                cleanHost === 'localhost' ||
+                                cleanHost.endsWith('.internal'))
+                        ) {
+                            return jsonResponse({ success: false, message: 'Invalid SMTP host.' }, 400);
+                        }
+                    }
+                    const sVal = v === null || v === undefined ? '' : String(v).trim();
+                    if (sVal.includes('••••')) {
+                        if (Object.prototype.hasOwnProperty.call(existingCfg, k)) {
+                            merged[k] = existingCfg[k];
+                        }
+                    } else {
+                        merged[k] = typeof v === 'boolean' || typeof v === 'number' ? v : sVal;
+                    }
+                }
+                await env.DB.prepare(
+                    'UPDATE integrations SET config_json = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
+                )
+                    .bind(JSON.stringify(merged), slug)
+                    .run();
                 return jsonResponse({
                     success: true,
                     slug,
-                    http_status: 200,
-                    latency_ms: 24,
-                    message: 'Verified cleanly on Cloudflare Workers.',
+                    saved_keys: Object.keys(merged),
+                    message: 'Integration settings saved.',
                 });
             }
-            if (action === 'save_config' && slug) {
-                await env.DB.prepare('UPDATE integrations SET config_json = ? WHERE integration_key = ?')
-                    .bind(JSON.stringify(body), slug)
-                    .run();
-                return jsonResponse({ success: true, slug, message: 'Integration settings saved.' });
-            }
+            return jsonResponse({ success: false, message: 'Unknown integration action.' }, 400);
         }
+
+        const denyView = await requireAdminPermission(env, session, 'integrations', 'view', 'view integrations');
+        if (denyView) return denyView;
         const action = String(url.searchParams.get('action') || '').trim();
-        const slug = String(url.searchParams.get('slug') || '').trim();
+        const slug = String(url.searchParams.get('slug') || '')
+            .trim()
+            .toLowerCase();
+        if (action === 'run_diagnostics' || action === 'test_connection') {
+            return jsonResponse(
+                { success: false, message: 'Live diagnostics and connection tests require POST.' },
+                405
+            );
+        }
         if (action === 'detail' || action === 'diagnostics') {
-            const item = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
-                .bind(slug)
-                .first();
-            return jsonResponse({ success: true, integration: item || {}, latency_ms: 21, status: 'operational' });
+            const item = slug
+                ? await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
+                      .bind(slug)
+                      .first()
+                : null;
+            if (slug && !item) {
+                return jsonResponse({ success: false, message: 'Integration not found.' }, 404);
+            }
+            return jsonResponse({
+                success: true,
+                integration: item ? maskIntegrationRow(item) : null,
+                status: item?.status || 'snapshot',
+                read_only: true,
+            });
         }
         const rows = await env.DB.prepare('SELECT * FROM integrations ORDER BY id ASC').all();
-        return jsonResponse({ success: true, integrations: rows.results || [], services: getStorageStatus(env) });
+        return jsonResponse({
+            success: true,
+            integrations: (rows.results || []).map(maskIntegrationRow),
+            services: getStorageStatus(env),
+        });
     }
 
     if (path === '/api/developer.php') {
+        const denyDev = await requireAdminPermission(
+            env,
+            session,
+            'system',
+            'view_logs',
+            'access developer diagnostics'
+        );
+        if (denyDev) return denyDev;
         if (request.method === 'POST') {
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
+            if (csrfErr) return csrfErr;
             const body = await readRequestBody(request);
             if (body.action === 'api_ping') {
+                const allowedPingTargets = new Set([
+                    '/api/health.php',
+                    '/api/products.php',
+                    '/api/categories.php',
+                    '/api/db_health.php',
+                ]);
+                const ep = String(body.endpoint || '/api/health.php').trim();
+                if (!allowedPingTargets.has(ep)) {
+                    return jsonResponse(
+                        { success: false, message: `Endpoint '${ep}' is not in the developer ping allowlist.` },
+                        400
+                    );
+                }
+                const t0 = Date.now();
+                await env.DB.prepare('SELECT 1 AS ok').first();
                 return jsonResponse({
                     status: 'success',
                     success: true,
-                    ping: { status_code: 200, latency_ms: 14, endpoint: body.endpoint || '/' },
+                    ping: { status_code: 200, latency_ms: Date.now() - t0, endpoint: ep },
                 });
             }
         }
@@ -6998,6 +8134,16 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
     if (path === '/api/system.php') {
         const services = getStorageStatus(env);
         if (request.method === 'POST') {
+            const denySys = await requireAdminPermission(
+                env,
+                session,
+                'system',
+                'manage_settings',
+                'modify system configuration'
+            );
+            if (denySys) return denySys;
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
+            if (csrfErr) return csrfErr;
             const body = await readRequestBody(request);
             const action = String(body.action || '').trim();
             if (action === 'feature_flag_toggle' && body.key) {
@@ -7009,6 +8155,43 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             if (action === 'backup_run') {
                 const backup = await createCloudBackup(env, session.admin.email);
                 return jsonResponse({ success: true, backup, message: `Cloud backup stored: ${backup.file_key}` });
+            }
+            if (action === 'db_optimize') {
+                const tblRows = await env.DB.prepare(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC"
+                ).all();
+                const tables = tblRows.results || [];
+                const t0 = Date.now();
+                await env.DB.prepare('PRAGMA optimize').run();
+                const elapsedMs = Date.now() - t0;
+                const perTable = tables.map((tbl) => ({
+                    table: String(tbl?.name || ''),
+                    status: 'not_applicable_d1_pragma_optimize',
+                    supported: false,
+                    message: 'D1/SQLite query planner statistics only; per-table defragmentation is not applicable.',
+                }));
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'db_optimize',
+                    'database',
+                    'dt-brands-db',
+                    `Executed D1 PRAGMA optimize via system API (${tables.length} tables inventoried, per-table defrag N/A)`,
+                    request
+                );
+                return jsonResponse({
+                    success: true,
+                    operation: 'd1_pragma_optimize',
+                    optimized: 0,
+                    optimized_count: 0,
+                    skipped_count: tables.length,
+                    failed_count: 0,
+                    total: tables.length,
+                    inventoried_count: tables.length,
+                    elapsed_ms: elapsedMs,
+                    results: perTable,
+                    message: `Cloudflare D1 PRAGMA optimize completed across planner (${tables.length} tables inventoried; per-table defragmentation N/A).`,
+                });
             }
             if (action === 'cache_purge' || action === 'cron_run') {
                 await logAudit(
@@ -7033,36 +8216,67 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     message: body.enable ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
                 });
             }
+            const allowedSystemSettingKeys = new Set([
+                'site_name',
+                'app_name',
+                'store_phone',
+                'whatsapp_number',
+                'support_email',
+                'maintenance_mode',
+                'free_shipping_threshold',
+                'standard_shipping_rate',
+                'upi_id',
+                'upi_merchant_code',
+                'ai_enabled',
+                'help_widget_enabled',
+                'auto_audit_enabled',
+            ]);
+            const savedKeys = [];
             for (const [k, v] of Object.entries(body)) {
-                if (k === 'section' || k === 'action' || k === '_csrf') continue;
+                if (k === 'section' || k === 'action' || k === '_csrf' || k === 'csrf_token') continue;
+                if (!allowedSystemSettingKeys.has(k)) {
+                    return jsonResponse(
+                        { success: false, message: `Setting key '${k}' is not allowlisted for system writes.` },
+                        400
+                    );
+                }
+                if (v !== null && typeof v === 'object') {
+                    return jsonResponse({ success: false, message: `Invalid value for '${k}'.` }, 400);
+                }
                 await env.DB.prepare(
                     'INSERT INTO settings (key_name, value, value_text) VALUES (?, ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text'
                 )
                     .bind(k, String(v), String(v))
                     .run();
+                savedKeys.push(k);
             }
-            return jsonResponse({ success: true, message: 'System settings saved.' });
+            return jsonResponse({ success: true, saved_keys: savedKeys, message: 'System settings saved.' });
         }
+        const denyView = await requireAdminPermission(env, session, 'system', 'view_logs', 'view system telemetry');
+        if (denyView) return denyView;
         const action = String(url.searchParams.get('action') || '').trim();
         if (action === 'health') {
+            const dbT0 = Date.now();
+            await env.DB.prepare('SELECT 1 AS ok').first();
+            const dbMs = Date.now() - dbT0;
             return jsonResponse({
                 success: true,
                 services,
                 pillars: [
-                    { name: 'database', status: 'healthy', value: 'D1 Connected', latency: 4 },
+                    { name: 'database', status: 'healthy', value: 'D1 Connected', latency: dbMs },
                     {
                         name: 'storage',
                         status: services.kv ? 'healthy' : 'warning',
                         value: services.r2 ? 'R2 + KV' : 'KV Active',
-                        latency: 6,
+                        latency: null,
                     },
                     {
                         name: 'email',
                         status: services.email_binding || services.email_api ? 'healthy' : 'warning',
                         value: 'D1 Outbox',
-                        latency: 8,
+                        latency: null,
                     },
-                    { name: 'edge', status: 'healthy', value: 'Cloudflare Workers', latency: 3 },
+                    { name: 'edge', status: 'healthy', value: 'Cloudflare Workers', latency: dbMs },
                 ],
             });
         }
@@ -8313,10 +9527,42 @@ export async function routeApiRequest(request, url, env, session) {
                         409
                     );
                 }
+                if (action === 'adjust_stock') {
+                    const rawD = body.adjustment ?? body.delta;
+                    const dNum = Number(rawD);
+                    if (
+                        rawD === undefined ||
+                        rawD === null ||
+                        rawD === '' ||
+                        !Number.isInteger(dNum) ||
+                        dNum === 0 ||
+                        Math.abs(dNum) > 100000
+                    ) {
+                        return jsonResponse(
+                            { success: false, message: 'Variant stock delta must be a non-zero whole integer.' },
+                            400
+                        );
+                    }
+                    if (Number(cur.stock_qty || 0) + dNum < 0) {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                error: 'insufficient_stock',
+                                message: 'Insufficient variant stock for requested decrement.',
+                            },
+                            409
+                        );
+                    }
+                } else if (
+                    body.stock_qty !== undefined &&
+                    (!Number.isFinite(Number(body.stock_qty)) || Number(body.stock_qty) < 0)
+                ) {
+                    return jsonResponse({ success: false, message: 'Variant stock_qty cannot be negative.' }, 400);
+                }
                 const nextQty =
-                    action === 'adjust_stock' && body.delta !== undefined
-                        ? Math.max(0, Number(cur.stock_qty || 0) + Number(body.delta || 0))
-                        : Math.max(0, Number(body.stock_qty ?? cur.stock_qty ?? 0));
+                    action === 'adjust_stock'
+                        ? Number(cur.stock_qty || 0) + Number(body.adjustment ?? body.delta)
+                        : Number(body.stock_qty ?? cur.stock_qty ?? 0);
                 const nextMcq = Math.max(1, Number(body.mcq_ratio ?? cur.mcq_ratio ?? 1));
                 await env.DB.prepare(
                     'UPDATE product_variants SET color_name = ?, size_name = ?, sku = ?, stock_qty = ?, retail_price = ?, wholesale_price = ?, reseller_price = ?, mcq_ratio = ?, version = COALESCE(version, 1) + 1 WHERE id = ?'
@@ -8407,28 +9653,132 @@ export async function routeApiRequest(request, url, env, session) {
             );
         }
         const body = await readRequestBody(request);
-        const action = String(body.action || url.searchParams.get('action') || 'history').trim();
-        if (action === 'record' && request.method === 'POST') {
+        const action = String(body.action || url.searchParams.get('action') || 'history')
+            .trim()
+            .toLowerCase();
+        const PRICING_FIELD_META = {
+            mrp: { role: 'all', type: 'single_piece' },
+            price: { role: 'customer', type: 'single_piece' },
+            sale_price: { role: 'customer', type: 'single_piece' },
+            customer_price: { role: 'customer', type: 'single_piece' },
+            customer_sale_price: { role: 'customer', type: 'single_piece' },
+            retail_price: { role: 'retailer', type: 'single_piece' },
+            retailer_price: { role: 'retailer', type: 'single_piece' },
+            retailer_sale_price: { role: 'retailer', type: 'single_piece' },
+            reseller_price: { role: 'reseller', type: 'single_piece' },
+            reseller_sale_price: { role: 'reseller', type: 'single_piece' },
+            wholesale_price: { role: 'wholesale', type: 'single_piece' },
+            wholesale_sale_price: { role: 'wholesale', type: 'single_piece' },
+            full_set_retailer_price: { role: 'retailer', type: 'full_set' },
+            full_set_retailer_sale_price: { role: 'retailer', type: 'full_set' },
+            full_set_wholesale_price: { role: 'wholesale', type: 'full_set' },
+            full_set_wholesale_sale_price: { role: 'wholesale', type: 'full_set' },
+        };
+
+        if (action === 'record' || action === 'update_price') {
+            if (request.method !== 'POST') {
+                return jsonResponse({ success: false, error: 'POST method required for pricing updates.' }, 405);
+            }
+            const denyEdit = await requireAdminPermission(env, session, 'products', 'edit', 'update product pricing');
+            if (denyEdit) return denyEdit;
             const pid = Number(body.product_id || 0);
             const fieldName = String(body.field_name || '').trim();
-            const newPrice = Number(body.new_price || 0);
-            if (pid <= 0 || !fieldName) {
-                return jsonResponse({ success: false, error: 'Missing product_id or field_name' }, 400);
+            if (pid <= 0 || !PRICING_FIELD_META[fieldName]) {
+                return jsonResponse(
+                    { success: false, error: 'Invalid product_id or unallowlisted price field_name.' },
+                    400
+                );
             }
-            if (['retail_price', 'wholesale_price', 'reseller_price', 'mrp'].includes(fieldName)) {
-                await env.DB.prepare(`UPDATE products SET ${fieldName} = ? WHERE id = ?`).bind(newPrice, pid).run();
+            if (
+                body.new_price === undefined ||
+                body.new_price === null ||
+                body.new_price === '' ||
+                !Number.isFinite(Number(body.new_price))
+            ) {
+                return jsonResponse({ success: false, error: 'Valid numeric new_price is required.' }, 400);
             }
+            const newPrice = Math.round(Number(body.new_price) * 100) / 100;
+            if (newPrice < 0) {
+                return jsonResponse(
+                    { success: false, error: 'new_price must be a non-negative finite monetary value.' },
+                    400
+                );
+            }
+            const prod = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(pid).first();
+            if (!prod) {
+                return jsonResponse({ success: false, error: 'Product not found.' }, 404);
+            }
+            if (!Object.prototype.hasOwnProperty.call(prod, fieldName)) {
+                return jsonResponse(
+                    { success: false, error: `Field '${fieldName}' is not present on products table.` },
+                    400
+                );
+            }
+            const oldRaw = prod[fieldName];
+            const oldPrice = oldRaw !== null && oldRaw !== undefined && oldRaw !== '' ? Number(oldRaw) : null;
+            if (oldPrice !== null && Math.abs(oldPrice - newPrice) < 0.001) {
+                return jsonResponse({
+                    success: true,
+                    changed: false,
+                    no_op: true,
+                    product_id: pid,
+                    field_name: fieldName,
+                    old_price: oldPrice,
+                    new_price: newPrice,
+                    message: 'No price change detected.',
+                });
+            }
+            const meta = PRICING_FIELD_META[fieldName];
+            const cleanType = body.product_type
+                ? ['full_set', 'fullset', 'set'].includes(String(body.product_type).toLowerCase())
+                    ? 'full_set'
+                    : 'single_piece'
+                : meta.type;
+            const cleanRole = body.role_tier ? String(body.role_tier).trim().toLowerCase() : meta.role;
+            const changedBy = String(session.admin?.name || session.admin?.email || 'Admin').slice(0, 100);
+            const changedById = Number(session.admin?.id || 0) || null;
+            const reason = String(body.change_reason || body.reason || 'Authoritative admin price update').slice(
+                0,
+                255
+            );
+            await env.DB.batch([
+                env.DB.prepare(
+                    `UPDATE products SET "${fieldName}" = ?, version = COALESCE(version, 1) + 1 WHERE id = ?`
+                ).bind(newPrice, pid),
+                env.DB.prepare(
+                    "INSERT INTO product_price_history (product_id, product_type, role_tier, field_name, old_price, new_price, currency, changed_by, changed_by_id, change_reason) VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?)"
+                ).bind(pid, cleanType, cleanRole, fieldName, oldPrice, newPrice, changedBy, changedById, reason),
+            ]);
             await logAudit(
                 env,
                 session.admin.email,
                 'price_change',
                 'product',
                 pid,
-                `${fieldName}: ₹${body.old_price ?? '?'} -> ₹${newPrice} (${body.change_reason || 'Admin edit'})`,
+                `${fieldName}: ₹${oldPrice ?? '?'} -> ₹${newPrice} (${reason})`,
                 request
             );
-            return jsonResponse({ success: true, product_id: pid, field_name: fieldName, new_price: newPrice });
+            return jsonResponse({
+                success: true,
+                changed: true,
+                no_op: false,
+                product_id: pid,
+                field_name: fieldName,
+                role_tier: cleanRole,
+                product_type: cleanType,
+                old_price: oldPrice,
+                new_price: newPrice,
+                message: 'Price updated and logged cleanly in audit ledger.',
+            });
         }
+        const denyView = await requireAdminPermission(
+            env,
+            session,
+            'products',
+            'view',
+            'view price history and matrices'
+        );
+        if (denyView) return denyView;
         if (action === 'matrix' || action === 'tiers') {
             const [catRes, prodRes, coupRes] = await Promise.all([
                 env.DB.prepare("SELECT * FROM categories WHERE status = 'active' ORDER BY display_order ASC").all(),
@@ -8455,6 +9805,18 @@ export async function routeApiRequest(request, url, env, session) {
                     cnt > 0 ? Math.round(cProds.reduce((s, p) => s + Number(p.reseller_price || 0), 0) / cnt) : 0;
                 const avgWholesale =
                     cnt > 0 ? Math.round(cProds.reduce((s, p) => s + Number(p.wholesale_price || 0), 0) / cnt) : 0;
+                const fsConfigured = cProds
+                    .map((p) => {
+                        const fw = Number(p.full_set_wholesale_price || 0);
+                        if (fw > 0) return fw;
+                        const fr = Number(p.full_set_retailer_price || 0);
+                        return fr > 0 ? fr : 0;
+                    })
+                    .filter((v) => v > 0);
+                const avgFullSet =
+                    fsConfigured.length > 0
+                        ? Math.round(fsConfigured.reduce((s, v) => s + v, 0) / fsConfigured.length)
+                        : null;
                 const marginPct =
                     avgRetail > 0 && avgWholesale > 0
                         ? Math.round(((avgRetail - avgWholesale) / avgRetail) * 1000) / 10
@@ -8470,8 +9832,9 @@ export async function routeApiRequest(request, url, env, session) {
                     avg_retail: avgRetail,
                     avg_reseller: avgReseller,
                     avg_wholesale: avgWholesale,
-                    avg_full_set: Math.round(avgWholesale * 0.9),
-                    bulk_bale_price: Math.round(avgWholesale * 0.9),
+                    avg_full_set: avgFullSet,
+                    full_set_configured_count: fsConfigured.length,
+                    bulk_bale_price: null,
                     margin_pct: marginPct,
                 };
             });
@@ -8485,23 +9848,41 @@ export async function routeApiRequest(request, url, env, session) {
             });
         }
         if (action === 'summary') {
-            const tot = await env.DB.prepare(
-                "SELECT COUNT(*) AS changes FROM audit_logs WHERE action = 'price_change'"
-            ).first();
-            return jsonResponse({ success: true, stats: { total_changes: Number(tot?.changes || 0) } });
+            const agg = await env.DB.prepare(
+                "SELECT COUNT(*) AS total_adjustments, COUNT(DISTINCT product_id) AS products_impacted, SUM(CASE WHEN created_at >= datetime('now', '-30 days') THEN 1 ELSE 0 END) AS recent_30d_adjustments FROM product_price_history"
+            )
+                .first()
+                .catch(() => null);
+            return jsonResponse({
+                success: true,
+                stats: {
+                    total_adjustments: Number(agg?.total_adjustments || 0),
+                    recent_30d_adjustments: Number(agg?.recent_30d_adjustments || 0),
+                    products_impacted: Number(agg?.products_impacted || 0),
+                    role_tiers_tracked: 5,
+                    currency: 'INR',
+                },
+            });
         }
         if (action === 'history' || action === 'product_history') {
-            const pid = url.searchParams.get('product_id');
-            const rows = pid
-                ? await env.DB.prepare(
-                      "SELECT * FROM audit_logs WHERE action = 'price_change' AND entity_id = ? ORDER BY id DESC LIMIT 50"
-                  )
-                      .bind(String(pid))
-                      .all()
-                : await env.DB.prepare(
-                      "SELECT * FROM audit_logs WHERE action = 'price_change' ORDER BY id DESC LIMIT 50"
-                  ).all();
-            return jsonResponse({ success: true, data: rows.results || [], history: rows.results || [] });
+            const pid = Number(url.searchParams.get('product_id') || 0);
+            const rowsRes =
+                pid > 0
+                    ? await env.DB.prepare(
+                          'SELECT h.*, p.title AS product_name, p.sku AS product_sku FROM product_price_history h LEFT JOIN products p ON p.id = h.product_id WHERE h.product_id = ? ORDER BY h.id DESC LIMIT 50'
+                      )
+                          .bind(pid)
+                          .all()
+                    : await env.DB.prepare(
+                          'SELECT h.*, p.title AS product_name, p.sku AS product_sku FROM product_price_history h LEFT JOIN products p ON p.id = h.product_id ORDER BY h.id DESC LIMIT 50'
+                      ).all();
+            const items = rowsRes.results || [];
+            return jsonResponse({
+                success: true,
+                product_id: pid > 0 ? pid : undefined,
+                data: { items, total_items: items.length, current_page: 1, total_pages: 1 },
+                history: items,
+            });
         }
         const pid = Number(url.searchParams.get('product_id') || url.searchParams.get('id') || 0);
         const qty = Math.max(1, Number(url.searchParams.get('qty') || 1));
@@ -9154,7 +10535,7 @@ export async function routeApiRequest(request, url, env, session) {
                 return jsonResponse({ success: false, message: 'POST method required for cart modifications.' }, 405);
             }
             if (session.user || session.isAdmin || request.headers.get('x-csrf-token') || body.csrf_token) {
-                const csrfErr = verifyAdminCsrf(request, session);
+                const csrfErr = await verifyAdminCsrf(request, url, env, session);
                 if (csrfErr) return csrfErr;
             }
         }
