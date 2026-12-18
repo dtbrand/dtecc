@@ -2434,9 +2434,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="59d08ab74fecf8bf38a4280edbf90da612bab6abd36582f13a4821703aef9fd4" />
+<meta name="csrf-token" content="db3f606d339b0225c2c84c800f4bc98c77a23891e2eb06869acdcaf8784e6c1f" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '59d08ab74fecf8bf38a4280edbf90da612bab6abd36582f13a4821703aef9fd4';
+window.DT_ADMIN_CSRF_TOKEN = 'db3f606d339b0225c2c84c800f4bc98c77a23891e2eb06869acdcaf8784e6c1f';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3000,7 +3000,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="adm-page-title-group">
                     <h1 class="adm-page-title">
                         <span>Administrator Accounts Roster</span>
-                        <span class="dt-badge gold">0 Accounts</span>
+                        <span class="dt-badge gold">1 Accounts</span>
                     </h1>
                     <p class="adm-page-subtitle">Staff members with authorized access credentials into the administrative workspace.</p>
                 </div>
@@ -3037,6 +3037,43 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                         <tbody>
+                                                        <tr>
+                                <td>
+                                    <strong style="color:#111827;">DT Brand Admin</strong>
+                                    <div style="font-size:0.72rem; color:#94A3B8;">ID #1</div>
+                                </td>
+                                <td>admin@yourdomain.com</td>
+                                <td>—</td>
+                                <td>
+                                    <span class="dt-badge gold">
+                                        Super Admin                                    </span>
+                                </td>
+                                <td>
+                                    <span class="dt-badge success">
+                                        Active                                    </span>
+                                </td>
+                                <td>
+                                    <span class="dt-badge info">
+                                        0 Sessions
+                                    </span>
+                                </td>
+                                <td>
+                                    <div>Never</div>
+                                    <div style="font-size:0.72rem; color:#94A3B8;">Never</div>
+                                </td>
+                                <td style="text-align:right;">
+                                    <div style="display:inline-flex; gap:6px;">
+                                                                                <button type="button" onclick="dtOpenEditUser(1, 'DT Brand Admin', 'admin@yourdomain.com', '', 'super_admin')" class="dt-btn-pale">
+                                            Edit
+                                        </button>
+                                        <button type="button" onclick="dtOpenResetPassword(1, 'DT Brand Admin')" class="dt-btn-pale">
+                                            Password
+                                        </button>
+                                        <button type="button" onclick="dtToggleUserStatus(1)" class="dt-btn-pale">
+                                            Deactivate                                        </button>
+                                                                                                                    </div>
+                                </td>
+                            </tr>
                                                     </tbody>
                     </table>
                 </div>

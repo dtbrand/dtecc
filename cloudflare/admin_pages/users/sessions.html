@@ -2434,9 +2434,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="fe6afd252939fc74f627f22782ac26f3bc9df3aa58e25e6de0e2ed325e83cdc0" />
+<meta name="csrf-token" content="2bad0d4f369f8997516dc20a6d2dd2d106bc9ce3ea61b3198b5e69ae5aaf7f76" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'fe6afd252939fc74f627f22782ac26f3bc9df3aa58e25e6de0e2ed325e83cdc0';
+window.DT_ADMIN_CSRF_TOKEN = '2bad0d4f369f8997516dc20a6d2dd2d106bc9ce3ea61b3198b5e69ae5aaf7f76';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3000,7 +3000,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="adm-page-title-group">
                     <h1 class="adm-page-title">
                         <span>Active Admin Sessions &amp; Handshakes</span>
-                        <span class="dt-badge success">2 Live Devices</span>
+                        <span class="dt-badge success">0 Live Devices</span>
                     </h1>
                     <p class="adm-page-subtitle">Real-time inspection of active browser sessions, IP origins, and immediate device revocation.</p>
                 </div>
@@ -3024,58 +3024,8 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
 
                 <div style="padding:16px 20px;">
-                                                            <div class="dt-session-row current">
-                        <div class="dt-session-info">
-                            <div class="dt-session-device-icon">
-                                                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                                                            </div>
-                            <div>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <strong style="font-size:0.95rem; color:#111827;">DT Brand Admin</strong>
-                                    <span class="dt-badge gold">
-                                        Super Admin                                    </span>
-                                                                        <span class="dt-badge success" style="font-size:0.68rem;">Current Session</span>
-                                                                    </div>
-                                <div style="font-size:0.78rem; color:#64748B; margin-top:3px; display:flex; gap:12px; flex-wrap:wrap;">
-                                    <span><strong>Browser:</strong> Chrome on Windows</span>
-                                    <span><strong>IP:</strong> 147.93.99.134</span>
-                                    <span><strong>Location:</strong> Surat, Gujarat, IN</span>
-                                    <span><strong>Active:</strong> Just now</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                                                        <span style="font-size:0.75rem; color:#15803D; font-weight:700; padding:6px 12px; background:#DCFCE7; border-radius:6px;">Active Handshake</span>
-                                                    </div>
-                    </div>
-                                        <div class="dt-session-row ">
-                        <div class="dt-session-info">
-                            <div class="dt-session-device-icon">
-                                                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                                                            </div>
-                            <div>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <strong style="font-size:0.95rem; color:#111827;">Surat Operations Dispatch</strong>
-                                    <span class="dt-badge info">
-                                        Manager                                    </span>
-                                                                    </div>
-                                <div style="font-size:0.78rem; color:#64748B; margin-top:3px; display:flex; gap:12px; flex-wrap:wrap;">
-                                    <span><strong>Browser:</strong> Mobile Safari on iOS</span>
-                                    <span><strong>IP:</strong> 103.241.226.11</span>
-                                    <span><strong>Location:</strong> Surat, Gujarat, IN</span>
-                                    <span><strong>Active:</strong> 20 min ago</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                                                        <button type="button" onclick="dtRevokeSession('sess_532c28d5412dd75b')" class="dt-btn-danger">
-                                Revoke Session
-                            </button>
-                                                    </div>
-                    </div>
-                                                        </div>
+                                        <div style="text-align:center; padding:32px; color:#64748B;">No active sessions found.</div>
+                                    </div>
             </div>
 
             <!-- Session Hygiene Notice -->

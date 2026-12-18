@@ -2434,9 +2434,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="0b75d411c6b3c6585a9d33dafda691ac412058986c04c2f20bda6b524733a69b" />
+<meta name="csrf-token" content="d25dfbf30135baa2ec73c1733d80c7b5f3f8ccc701f3aada6e32c6dcdc39d57f" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '0b75d411c6b3c6585a9d33dafda691ac412058986c04c2f20bda6b524733a69b';
+window.DT_ADMIN_CSRF_TOKEN = 'd25dfbf30135baa2ec73c1733d80c7b5f3f8ccc701f3aada6e32c6dcdc39d57f';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3022,10 +3022,10 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="dt-kpi-card gold-border">
                     <div>
                         <div class="dt-kpi-title">Staff Accounts</div>
-                        <div class="dt-kpi-value">0</div>
+                        <div class="dt-kpi-value">1</div>
                         <div class="dt-kpi-sub">
-                            <span class="dt-badge success">0 Active</span>
-                            <span>&bull; 0 Super Admin</span>
+                            <span class="dt-badge success">1 Active</span>
+                            <span>&bull; 1 Super Admin</span>
                         </div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -3036,7 +3036,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="dt-kpi-card emerald-border">
                     <div>
                         <div class="dt-kpi-title">Active Sessions</div>
-                        <div class="dt-kpi-value">2</div>
+                        <div class="dt-kpi-value">0</div>
                         <div class="dt-kpi-sub">
                             <span style="color:#15803D; font-weight:700;">Live Device Handshakes</span>
                         </div>
@@ -3049,9 +3049,9 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="dt-kpi-card amber-border">
                     <div>
                         <div class="dt-kpi-title">24h Sign-Ins</div>
-                        <div class="dt-kpi-value">18</div>
+                        <div class="dt-kpi-value">0</div>
                         <div class="dt-kpi-sub">
-                            <span style="color:#B45309; font-weight:700;">2 Failed Attempts</span>
+                            <span style="color:#B45309; font-weight:700;">0 Failed Attempts</span>
                         </div>
                     </div>
                     <div class="dt-kpi-icon" style="background:#FEF3C7; color:#B45309;">
@@ -3130,7 +3130,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <div>
                         <h3 class="adm-card-title">
                             <span>Administrator &amp; Staff Accounts Roster</span>
-                            <span class="dt-badge gold">0 Accounts</span>
+                            <span class="dt-badge gold">1 Accounts</span>
                         </h3>
                         <p style="font-size:0.75rem; color:#64748B; margin-top:2px;">Live authenticated users enrolled in the system authentication engine.</p>
                     </div>
@@ -3153,8 +3153,46 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                         <tbody>
-                                                        <tr><td colspan="7" style="text-align:center; padding:24px; color:#64748B;">No staff accounts found.</td></tr>
-                                                    </tbody>
+                                                                                    <tr>
+                                <td>
+                                    <div style="font-weight:800; color:#111827; font-size:0.92rem;">DT Brand Admin</div>
+                                    <div style="font-size:0.74rem; color:#64748B;">ID #1</div>
+                                </td>
+                                <td>
+                                    <div style="font-weight:600; color:#1F2937;">admin@yourdomain.com</div>
+                                    <div style="font-size:0.74rem; color:#64748B;">No phone linked</div>
+                                </td>
+                                <td>
+                                    <span class="dt-badge gold">
+                                        Super Admin                                    </span>
+                                </td>
+                                <td>
+                                    <span class="dt-badge success">
+                                        Active                                    </span>
+                                </td>
+                                <td>
+                                    <span class="dt-badge info">
+                                        0 Active
+                                    </span>
+                                </td>
+                                <td>
+                                    <div style="font-weight:600; font-size:0.82rem; color:#334155;">Never</div>
+                                    <div style="font-size:0.72rem; color:#94A3B8;">Never signed in</div>
+                                </td>
+                                <td style="text-align:right;">
+                                    <div style="display:inline-flex; gap:6px; align-items:center;">
+                                                                                <button type="button" onclick="dtOpenEditUser(1, 'DT Brand Admin', 'admin@yourdomain.com', '', 'super_admin')" class="dt-btn-pale" title="Edit Profile">
+                                            Edit
+                                        </button>
+                                        <button type="button" onclick="dtOpenResetPassword(1, 'DT Brand Admin')" class="dt-btn-pale" title="Reset Password">
+                                            Password
+                                        </button>
+                                        <button type="button" onclick="dtToggleUserStatus(1)" class="dt-btn-pale" title="Toggle Status">
+                                            Deactivate                                        </button>
+                                                                                                                    </div>
+                                </td>
+                            </tr>
+                                                                                </tbody>
                     </table>
                 </div>
             </div>

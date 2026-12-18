@@ -62,7 +62,8 @@ $pdo->exec("
     CREATE TABLE IF NOT EXISTS notification_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT, recipient TEXT, template_key TEXT, subject TEXT, content TEXT, status TEXT DEFAULT 'sent', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS system_settings (key_name TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS courier_configs (id INTEGER PRIMARY KEY AUTOINCREMENT, carrier TEXT, status TEXT DEFAULT 'active');
-    CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, ip_address TEXT, user_agent TEXT, last_activity TEXT);
+    CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, session_id TEXT, ip_address TEXT, user_agent TEXT, status TEXT DEFAULT 'active', last_activity TEXT);
+    INSERT OR IGNORE INTO users (id, name, email, password_hash, role, status) VALUES (1, 'DT Brand Admin', 'admin@yourdomain.com', 'export-only', 'super_admin', 'active');
     CREATE TABLE IF NOT EXISTS webhook_events (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT, event_type TEXT, status_code INTEGER DEFAULT 200, payload_json TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     INSERT OR IGNORE INTO customers (id, name, phone, email, password_hash, type, city, state, status) VALUES (1, 'Radhika Sarees Emporium', '9876543210', 'radhika@example.com', 'hash', 'wholesale', 'Surat', 'Gujarat', 'active');
     INSERT OR IGNORE INTO subcategories (id, category_id, name, slug, description, status) VALUES (1, 1, 'Bridal Korvai', 'bridal-korvai', 'Pure silk korvai weaves', 'active');
@@ -80,6 +81,7 @@ if (function_exists('dt_session_start')) {
 
 $isLogin = ($rel === 'login.php' || $rel === 'login/index.php');
 $_SESSION['admin_logged_in'] = !$isLogin;
+$_SESSION['admin_last_activity'] = time();
 $_SESSION['admin_user'] = ['id' => 1, 'name' => 'DT Brand Admin', 'email' => 'admin@yourdomain.com', 'role' => 'super_admin'];
 
 $_SERVER['DOCUMENT_ROOT'] = $root;
