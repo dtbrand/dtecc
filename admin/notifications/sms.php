@@ -22,6 +22,20 @@ $active_subnav = "sms";
 
 $smsTemplates = NotificationManager::getTemplates(['channel' => 'sms']);
 $smsLogs = NotificationManager::getLogs(['channel' => 'sms', 'limit' => 20]);
+$smsProvider = null;
+foreach (NotificationManager::getProviders() as $__p) {
+    if (($__p['provider_key'] ?? '') === 'msg91_sms') {
+        $smsProvider = $__p;
+        break;
+    }
+}
+$smsCfg = is_array($smsProvider) ? (json_decode((string)($smsProvider['config_json'] ?? '{}'), true) ?: []) : [];
+$smsEntityId = trim((string)($smsCfg['entity_id'] ?? (getenv('DLT_ENTITY_ID') ?: '')));
+$smsSenderId = trim((string)($smsCfg['sender_id'] ?? (getenv('MSG91_SENDER_ID') ?: 'DTHNTX')));
+$smsEnabled = is_array($smsProvider) && !empty($smsProvider['is_enabled']) && !empty($smsCfg);
+$smsLatency = is_array($smsProvider) && (int)($smsProvider['latency_ms'] ?? 0) > 0 ? ((int)$smsProvider['latency_ms'] . 'ms') : '—';
+$smsTrackBase = rtrim((string)(getenv('APP_URL') ?: ''), '/') ?: '/track';
+$smsTrackUrl = str_ends_with($smsTrackBase, '/track') ? $smsTrackBase : ($smsTrackBase . '/track');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -67,13 +81,17 @@ $smsLogs = NotificationManager::getLogs(['channel' => 'sms', 'limit' => 20]);
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                         </div>
                         <div>
-                            <strong style="font-size:0.95rem; color:#111827; display:block;">TRAI DLT Registered Sender ID: DTHNTX</strong>
-                            <span style="font-size:0.78rem; color:#64748B;">Entity ID: <code>140116123456789</code> &bull; Gateway: MSG91 Transactional High-Priority Route</span>
+                            <strong style="font-size:0.95rem; color:#111827; display:block;">TRAI DLT Registered Sender ID: <?= htmlspecialchars($smsSenderId) ?></strong>
+                            <span style="font-size:0.78rem; color:#64748B;">Entity ID: <code><?= $smsEntityId !== '' ? htmlspecialchars($smsEntityId) : 'Not configured' ?></code> &bull; Gateway: MSG91 Transactional High-Priority Route</span>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px;">
-                        <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> DLT Approved</span>
-                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-msg91_sms" style="color:#8A681F;">35ms</strong></span>
+                        <?php if ($smsEnabled): ?>
+                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                        <?php else: ?>
+                            <span class="dt-status-badge pending">Not Configured</span>
+                        <?php endif; ?>
+                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-msg91_sms" style="color:#8A681F;"><?= htmlspecialchars($smsLatency) ?></strong></span>
                         <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.testProvider('msg91_sms', this)">Ping MSG91</button>
                     </div>
                 </div>
@@ -114,7 +132,7 @@ $smsLogs = NotificationManager::getLogs(['channel' => 'sms', 'limit' => 20]);
                                     <label style="font-size:0.75rem; font-weight:700; color:#111827;">DLT SMS Text *</label>
                                     <span id="smsCharCount" style="font-size:0.72rem; color:#8A681F; font-weight:700;">118 / 160 chars (1 SMS credit)</span>
                                 </div>
-                                <textarea id="smsContent" rows="4" required oninput="updateSmsMockup()" style="width:100%; border:1.5px solid #EAE5D9; border-radius:6px; padding:8px 10px; font-size:0.82rem; font-weight:600; box-sizing:border-box; resize:none;">DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at https://yourdomain.com/track - DTHNTX</textarea>
+                                <textarea id="smsContent" rows="4" required oninput="updateSmsMockup()" style="width:100%; border:1.5px solid #EAE5D9; border-radius:6px; padding:8px 10px; font-size:0.82rem; font-weight:600; box-sizing:border-box; resize:none;">DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at <?= htmlspecialchars($smsTrackUrl) ?> - <?= htmlspecialchars($smsSenderId) ?></textarea>
                             </div>
                         </div>
                         <div style="margin-top:16px; display:flex; justify-content:flex-end;">
@@ -141,7 +159,7 @@ $smsLogs = NotificationManager::getLogs(['channel' => 'sms', 'limit' => 20]);
                         </div>
                         <div style="background:#FAF5E8; border:1.5px solid #D4AF37; border-radius:12px; padding:12px; font-size:0.8rem; color:#181512; line-height:1.45; box-shadow:0 2px 6px rgba(184,134,11,0.15);">
                             <div id="mockSmsBody" style="white-space:pre-wrap; font-family:sans-serif;">
-DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at https://yourdomain.com/track - DTHNTX
+DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at <?= htmlspecialchars($smsTrackUrl) ?> - <?= htmlspecialchars($smsSenderId) ?>
                             </div>
                             <div style="text-align:right; font-size:0.65rem; color:#8A681F; margin-top:6px; font-weight:700;">
                                 Delivered &bull; Just now
@@ -238,7 +256,7 @@ function applySmsTemplate() {
                         .replace(/\{\{amount\}\}/g, '2,400')
                         .replace(/\{\{courier\}\}/g, 'Delhivery')
                         .replace(/\{\{tracking_no\}\}/g, 'DL98234112')
-                        .replace(/\{\{tracking_url\}\}/g, 'https://yourdomain.com/track');
+                        .replace(/\{\{tracking_url\}\}/g, <?= json_encode($smsTrackUrl) ?>);
 
     document.getElementById('smsContent').value = rendered;
     updateSmsMockup();

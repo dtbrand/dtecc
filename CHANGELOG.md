@@ -68,5 +68,5 @@ consolidation of legacy `Frontend/` routes into the single root tree via
 canonical 301 redirects. Full history:
 `git log --oneline` (1,229 commits).
 
-[Unreleased]: https://github.com/dtbrand/arniya/compare/v2.0.0...HEAD
-[2.0.0]: https://github.com/dtbrand/arniya/releases/tag/v2.0.0
+[Unreleased]: https://github.com/dtbrand/dtecc/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/dtbrand/dtecc/releases/tag/v2.0.0

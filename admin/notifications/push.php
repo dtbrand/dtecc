@@ -21,6 +21,17 @@ $active_nav = "notifications";
 $active_subnav = "push";
 
 $pushLogs = NotificationManager::getLogs(['channel' => 'push', 'limit' => 15]);
+$pushProvider = null;
+foreach (NotificationManager::getProviders() as $__p) {
+    if (($__p['provider_key'] ?? '') === 'fcm_push') {
+        $pushProvider = $__p;
+        break;
+    }
+}
+$pushCfg = is_array($pushProvider) ? (json_decode((string)($pushProvider['config_json'] ?? '{}'), true) ?: []) : [];
+$pushProjectId = trim((string)($pushCfg['project_id'] ?? (getenv('FCM_PROJECT_ID') ?: '')));
+$pushEnabled = is_array($pushProvider) && !empty($pushProvider['is_enabled']) && !empty($pushCfg);
+$pushLatency = is_array($pushProvider) && (int)($pushProvider['latency_ms'] ?? 0) > 0 ? ((int)$pushProvider['latency_ms'] . 'ms') : '—';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -80,12 +91,16 @@ $pushLogs = NotificationManager::getLogs(['channel' => 'push', 'limit' => 15]);
                         </div>
                         <div>
                             <strong style="font-size:0.95rem; color:#111827; display:block;">Firebase Cloud Messaging (FCM HTTP v1)</strong>
-                            <span style="font-size:0.78rem; color:#64748B;">Project: <code>dt-brands-arniya</code> &bull; Server Key: <span class="dt-secret-pill">••••••••••••••••</span></span>
+                            <span style="font-size:0.78rem; color:#64748B;">Project: <code><?= $pushProjectId !== '' ? htmlspecialchars($pushProjectId) : 'Not configured' ?></code> &bull; Server Key: <span class="dt-secret-pill"><?= $pushEnabled ? '••••••••••••••••' : 'Not set' ?></span></span>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px;">
-                        <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Operational</span>
-                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-fcm_push" style="color:#9333EA;">28ms</strong></span>
+                        <?php if ($pushEnabled): ?>
+                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                        <?php else: ?>
+                            <span class="dt-status-badge pending">Not Configured</span>
+                        <?php endif; ?>
+                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-fcm_push" style="color:#9333EA;"><?= htmlspecialchars($pushLatency) ?></strong></span>
                         <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.testProvider('fcm_push', this)">Ping FCM</button>
                     </div>
                 </div>
@@ -100,9 +115,8 @@ $pushLogs = NotificationManager::getLogs(['channel' => 'push', 'limit' => 15]);
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
                             <span>Compose Push Broadcast</span>
                         </h3>
-                        <span class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:11.5px; display:inline-flex; align-items:center; gap:5px;">
-                            <span style="width:7px; height:7px; border-radius:50%; background:#16A34A; display:inline-block;"></span>
-                            <span>48,500 Devices Ready</span>
+                        <span class="adm-badge" style="background:#F1F5F9; color:#334155; font-weight:700; font-size:11.5px; display:inline-flex; align-items:center; gap:5px;">
+                            <span>Target Audience</span>
                         </span>
                     </div>
                     <form onsubmit="handleSendPush(event)" style="padding:16px;">
@@ -110,10 +124,10 @@ $pushLogs = NotificationManager::getLogs(['channel' => 'push', 'limit' => 15]);
                             <div>
                                 <label style="font-size:0.75rem; font-weight:700; color:#111827; display:block; margin-bottom:4px;">Target Audience Segment *</label>
                                 <select id="pushAudience" style="width:100%; height:38px; border:1.5px solid #EAE5D9; border-radius:6px; padding:0 10px; font-weight:700;">
-                                    <option value="all">All Opted-In Shoppers (48,500 devices)</option>
-                                    <option value="wholesale">B2B Wholesale Boutique Buyers (412 devices)</option>
-                                    <option value="resellers">Active Reseller Community (392 devices)</option>
-                                    <option value="cart_abandoned">Cart Abandoners in Last 24 Hours (184 devices)</option>
+                                    <option value="all">All Opted-In Shoppers</option>
+                                    <option value="wholesale">B2B Wholesale Boutique Buyers</option>
+                                    <option value="resellers">Active Reseller Community</option>
+                                    <option value="cart_abandoned">Cart Abandoners in Last 24 Hours</option>
                                 </select>
                             </div>
                             <div>

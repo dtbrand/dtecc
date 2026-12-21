@@ -2,9 +2,9 @@ module.exports = {
     ci: {
         collect: {
             url: [
-                'https://dt.gkv906128.workers.dev/index.php',
-                'https://dt.gkv906128.workers.dev/shop.php',
-                'https://dt.gkv906128.workers.dev/product.php?id=1',
+                'https://dt.dt-brands.workers.dev/index.php',
+                'https://dt.dt-brands.workers.dev/shop.php',
+                'https://dt.dt-brands.workers.dev/product.php?id=1',
             ],
             numberOfRuns: 1,
             settings: {

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = process.env.BASE_URL || 'https://dt.gkv906128.workers.dev';
+const BASE_URL = process.env.BASE_URL || 'https://dt.dt-brands.workers.dev';
 const ADMIN_EMAIL = process.env.DT_ADMIN_EMAIL || '';
 const ADMIN_PASSWORD = process.env.DT_ADMIN_PASSWORD || '';
 

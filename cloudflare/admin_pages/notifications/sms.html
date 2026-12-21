@@ -2538,9 +2538,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="38c3896412bdf7c672f9e96fa11fd1cf5d4257e262a6257495adb6af5d4e37b2" />
+<meta name="csrf-token" content="f54f1fc98bd52d486f8f4b5ba6f4cd4643ac5e51abd4f8485010769a9d27d370" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '38c3896412bdf7c672f9e96fa11fd1cf5d4257e262a6257495adb6af5d4e37b2';
+window.DT_ADMIN_CSRF_TOKEN = 'f54f1fc98bd52d486f8f4b5ba6f4cd4643ac5e51abd4f8485010769a9d27d370';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3126,12 +3126,12 @@ window.showToast = window.showToast || function(msg, type) {
                         </div>
                         <div>
                             <strong style="font-size:0.95rem; color:#111827; display:block;">TRAI DLT Registered Sender ID: DTHNTX</strong>
-                            <span style="font-size:0.78rem; color:#64748B;">Entity ID: <code>140116123456789</code> &bull; Gateway: MSG91 Transactional High-Priority Route</span>
+                            <span style="font-size:0.78rem; color:#64748B;">Entity ID: <code>Not configured</code> &bull; Gateway: MSG91 Transactional High-Priority Route</span>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px;">
-                        <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> DLT Approved</span>
-                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-msg91_sms" style="color:#8A681F;">35ms</strong></span>
+                                                    <span class="dt-status-badge pending">Not Configured</span>
+                                                <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-msg91_sms" style="color:#8A681F;">—</strong></span>
                         <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.testProvider('msg91_sms', this)">Ping MSG91</button>
                     </div>
                 </div>
@@ -3167,7 +3167,7 @@ window.showToast = window.showToast || function(msg, type) {
                                     <label style="font-size:0.75rem; font-weight:700; color:#111827;">DLT SMS Text *</label>
                                     <span id="smsCharCount" style="font-size:0.72rem; color:#8A681F; font-weight:700;">118 / 160 chars (1 SMS credit)</span>
                                 </div>
-                                <textarea id="smsContent" rows="4" required oninput="updateSmsMockup()" style="width:100%; border:1.5px solid #EAE5D9; border-radius:6px; padding:8px 10px; font-size:0.82rem; font-weight:600; box-sizing:border-box; resize:none;">DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at https://yourdomain.com/track - DTHNTX</textarea>
+                                <textarea id="smsContent" rows="4" required oninput="updateSmsMockup()" style="width:100%; border:1.5px solid #EAE5D9; border-radius:6px; padding:8px 10px; font-size:0.82rem; font-weight:600; box-sizing:border-box; resize:none;">DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at /track - DTHNTX</textarea>
                             </div>
                         </div>
                         <div style="margin-top:16px; display:flex; justify-content:flex-end;">
@@ -3194,8 +3194,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </div>
                         <div style="background:#FAF5E8; border:1.5px solid #D4AF37; border-radius:12px; padding:12px; font-size:0.8rem; color:#181512; line-height:1.45; box-shadow:0 2px 6px rgba(184,134,11,0.15);">
                             <div id="mockSmsBody" style="white-space:pre-wrap; font-family:sans-serif;">
-DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at https://yourdomain.com/track - DTHNTX
-                            </div>
+DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at /track - DTHNTX                            </div>
                             <div style="text-align:right; font-size:0.65rem; color:#8A681F; margin-top:6px; font-weight:700;">
                                 Delivered &bull; Just now
                             </div>
@@ -3311,7 +3310,7 @@ function applySmsTemplate() {
                         .replace(/\{\{amount\}\}/g, '2,400')
                         .replace(/\{\{courier\}\}/g, 'Delhivery')
                         .replace(/\{\{tracking_no\}\}/g, 'DL98234112')
-                        .replace(/\{\{tracking_url\}\}/g, 'https://yourdomain.com/track');
+                        .replace(/\{\{tracking_url\}\}/g, "\/track");
 
     document.getElementById('smsContent').value = rendered;
     updateSmsMockup();

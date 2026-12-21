@@ -145,6 +145,8 @@ $corsCheckEvil = run_php_snippet("<?php require_once '{$root}/api/cors.php'; ech
 p0_assert(trim($corsCheckEvil['body']) === 'DENY', 'DT-008: Arbitrary https://attacker.workers.dev origin is rejected');
 $corsCheckValid = run_php_snippet("<?php require_once '{$root}/api/cors.php'; echo dt_is_allowed_origin('https://dt.gkv906128.workers.dev', \$allowedOrigins) ? 'ALLOW' : 'DENY';");
 p0_assert(trim($corsCheckValid['body']) === 'ALLOW', 'DT-008: Official https://dt.gkv906128.workers.dev origin is allowlisted');
+$corsCheckCurrent = run_php_snippet("<?php require_once '{$root}/api/cors.php'; echo dt_is_allowed_origin('https://dt.dt-brands.workers.dev', \$allowedOrigins) ? 'ALLOW' : 'DENY';");
+p0_assert(trim($corsCheckCurrent['body']) === 'ALLOW', 'DT-008: Active https://dt.dt-brands.workers.dev origin is allowlisted');
 
 // 3. DT-029 & DT-030: audit.php CSV export and admin_security.php CSV export blocked when unauthenticated
 $auditExport = invoke_api_isolated('api/audit.php', ['get' => ['action' => 'export']]);

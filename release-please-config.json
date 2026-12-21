@@ -2,7 +2,7 @@
   "packages": {
     ".": {
       "release-type": "php",
-      "package-name": "dtbrand-arniya",
+      "package-name": "dt-brands-shop",
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,

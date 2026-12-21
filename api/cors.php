@@ -16,6 +16,7 @@ $allowedOrigins = array_values(array_unique(array_filter(array_merge([
     $appUrlOrigin,
     'https://yourdomain.com',
     'https://www.yourdomain.com',
+    'https://dt.dt-brands.workers.dev',
     'https://dt.gkv906128.workers.dev',
     'https://dt.arniya-in.workers.dev',
     'http://localhost',

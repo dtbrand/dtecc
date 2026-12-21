@@ -22,6 +22,19 @@ $active_subnav = "email";
 
 $emailTemplates = NotificationManager::getTemplates(['channel' => 'email']);
 $emailLogs = NotificationManager::getLogs(['channel' => 'email', 'limit' => 20]);
+$emailProvider = null;
+foreach (NotificationManager::getProviders() as $__p) {
+    if (($__p['provider_key'] ?? '') === 'smtp_mail') {
+        $emailProvider = $__p;
+        break;
+    }
+}
+$emailCfg = is_array($emailProvider) ? (json_decode((string)($emailProvider['config_json'] ?? '{}'), true) ?: []) : [];
+$emailHost = trim((string)($emailCfg['host'] ?? (getenv('SMTP_HOST') ?: '')));
+$emailPort = trim((string)($emailCfg['port'] ?? (getenv('SMTP_PORT') ?: '')));
+$emailSender = trim((string)($emailCfg['from_email'] ?? $emailCfg['username'] ?? (getenv('SMTP_FROM') ?: '')));
+$emailEnabled = is_array($emailProvider) && !empty($emailProvider['is_enabled']) && $emailHost !== '' && stripos($emailSender, 'yourdomain.com') === false;
+$emailLatency = is_array($emailProvider) && (int)($emailProvider['latency_ms'] ?? 0) > 0 ? ((int)$emailProvider['latency_ms'] . 'ms') : '—';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -68,12 +81,16 @@ $emailLogs = NotificationManager::getLogs(['channel' => 'email', 'limit' => 20])
                         </div>
                         <div>
                             <strong style="font-size:0.95rem; color:#111827; display:block;">Hostinger Enterprise SMTP Relay</strong>
-                            <span style="font-size:0.78rem; color:#64748B;">Server: <code>smtp.hostinger.com:465 (SSL)</code> &bull; Sender: <code>concierge@yourdomain.com</code></span>
+                            <span style="font-size:0.78rem; color:#64748B;">Server: <code><?= $emailHost !== '' ? htmlspecialchars($emailHost . ($emailPort !== '' ? ':' . $emailPort : '')) : 'Not configured' ?></code> &bull; Sender: <code><?= ($emailSender !== '' && stripos($emailSender, 'yourdomain.com') === false) ? htmlspecialchars($emailSender) : 'Not configured' ?></code></span>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px;">
-                        <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Operational</span>
-                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-smtp_mail" style="color:#1D4ED8;">58ms</strong></span>
+                        <?php if ($emailEnabled): ?>
+                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                        <?php else: ?>
+                            <span class="dt-status-badge pending">Not Configured</span>
+                        <?php endif; ?>
+                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="latency-smtp_mail" style="color:#1D4ED8;"><?= htmlspecialchars($emailLatency) ?></strong></span>
                         <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.testProvider('smtp_mail', this)">Ping Relay</button>
                     </div>
                 </div>

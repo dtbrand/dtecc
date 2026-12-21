@@ -12,7 +12,7 @@ export default defineConfig({
     workers: 1,
     reporter: 'list',
     use: {
-        baseURL: process.env.BASE_URL || 'https://dt.gkv906128.workers.dev',
+        baseURL: process.env.BASE_URL || 'https://dt.dt-brands.workers.dev',
         navigationTimeout: 45000,
         actionTimeout: 15000,
         trace: 'on-first-retry',
