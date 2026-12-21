@@ -12,11 +12,14 @@ cors_json();
 require_once __DIR__ . '/../src/Database.php';
 use DTBrand\Database;
 
-$action = $_POST['action'] ?? $_GET['action'] ?? 'list';
+$rawBrandsInput = file_get_contents('php://input');
+$jsonBrandsBody = is_string($rawBrandsInput) && $rawBrandsInput !== '' ? json_decode($rawBrandsInput, true) : null;
+$brandData = is_array($jsonBrandsBody) ? array_merge($_POST, $jsonBrandsBody) : $_POST;
+$action = (string)($brandData['action'] ?? ($_GET['action'] ?? 'list'));
 
 // Creating, renaming or deleting a brand mutates shared catalogue data, so it is admin-only.
 require_once __DIR__ . '/_guard.php';
-if ($_SERVER['REQUEST_METHOD'] !== 'GET' || in_array($action, ['create', 'update', 'delete', 'upload_logo'], true)) {
+if ($_SERVER['REQUEST_METHOD'] !== 'GET' || in_array($action, ['create', 'update', 'delete', 'bulk_delete', 'upload_logo'], true)) {
     dt_api_require_admin('change product brands');
 }
 
@@ -314,6 +317,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'upload_logo') {
         'message' => 'Brand logo uploaded successfully',
         'logo_url' => $logoUrl
     ]);
+    exit;
+}
+
+// ── 4B. Bulk Delete Brands ──
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'bulk_delete') {
+    dt_api_require_admin('change product brands');
+    $rawIds = $brandData['ids'] ?? [];
+    if (is_string($rawIds)) {
+        $rawIds = explode(',', $rawIds);
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn(int $v): bool => $v > 0)));
+    if (empty($ids)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Select at least one valid brand ID.']);
+        exit;
+    }
+    if ($db === null || Database::isMockMode()) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'error' => 'database_unavailable', 'message' => 'Brand changes require a live database connection.']);
+        exit;
+    }
+    try {
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $db->prepare("DELETE FROM product_brands WHERE id IN ({$ph})");
+        $stmt->execute($ids);
+        $affected = $stmt->rowCount();
+        echo json_encode([
+            'success' => $affected > 0,
+            'affected_count' => $affected,
+            'message' => $affected > 0 ? "Deleted {$affected} brand(s)." : 'No matching brands found to delete.',
+        ]);
+    } catch (\Throwable $e) {
+        dt_api_error_response($e, 500, 'api/brands.php:bulk_delete');
+    }
     exit;
 }
 

@@ -214,6 +214,18 @@
                                 <span>Export Studio</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="/admin/products/imports/history.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span>Import History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/products/exports/history.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                <span>Export History</span>
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -288,6 +300,24 @@
                                 <span>SEO Suite</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                <span>Reorder Categories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/subcategories/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
+                                <span>Reorder Subcategories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/banners/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line></svg>
+                                <span>Reorder Banners</span>
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -322,9 +352,21 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/orders/confirmed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg>
+                                <span>Confirmed</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/orders/processing.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
                                 <span>Processing</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/packed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Packed</span>
                             </a>
                         </li>
                         <li>
@@ -334,24 +376,57 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/orders/out-for-delivery.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                                <span>Out for Delivery</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/orders/delivered.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"></path></svg>
                                 <span>Delivered</span>
-                                <span class="adm-nav-badge">1,542</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/cancelled.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                <span>Cancelled</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/failed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                <span>Failed Orders</span>
                             </a>
                         </li>
                         <li>
                             <a href="/admin/orders/returns.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
                                 <span>RMA Returns</span>
-                                <span class="adm-nav-badge">8</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/returned.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+                                <span>Returned Orders</span>
                             </a>
                         </li>
                         <li>
                             <a href="/admin/orders/refunds.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
                                 <span>Refunds Ledger</span>
-                                <span class="adm-nav-badge">6</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/refunded.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                <span>Refunded Orders</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/ledger.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span>Orders Audit Ledger</span>
                             </a>
                         </li>
                         <li>
@@ -541,6 +616,30 @@
                             <a href="/admin/customers/support.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                                 <span>Support Tickets</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/addresses.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                <span>Customer Addresses</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/orders.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Buyer Order History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/notes.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                <span>CRM Notes</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/activity.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                <span>Buyer Activity</span>
                             </a>
                         </li>
                         <li>
@@ -962,6 +1061,13 @@
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                                 <span>DLT SMS Gateway</span>
                             </a>
+                        </li>
+                        <li>
+                            <a href="/admin/notifications/whatsapp.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                <span>WhatsApp Logs</span>
+                            </a>
+                        </li>
 
                         <li>
                             <a href="/admin/notifications/push.php" class="adm-nav-subitem ">
@@ -1006,7 +1112,7 @@
                         </svg>
                         <span class="adm-nav-label">Reports &amp; Analytics</span>
                         <span class="adm-nav-badge gold">PRO</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
@@ -1113,13 +1219,13 @@
                         </svg>
                         <span class="adm-nav-label">Admin Security</span>
                         <span class="adm-nav-badge gold">RBAC</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
                         </span>
                     </a>
-                    <ul class="adm-nav-sub">
+                    <ul class="adm-nav-submenu " id="admSubmenu-users">
                         <li>
                             <a href="/admin/users/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -1182,13 +1288,13 @@
                         </svg>
                         <span class="adm-nav-label">Audit Logs</span>
                         <span class="adm-nav-badge gold">AUDIT</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
                         </span>
                     </a>
-                    <ul class="adm-nav-sub">
+                    <ul class="adm-nav-submenu " id="admSubmenu-audit">
                         <li>
                             <a href="/admin/audit/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -1224,7 +1330,7 @@
                         </svg>
                         <span class="adm-nav-label">Integrations</span>
                         <span class="adm-nav-badge gold">API</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
@@ -2446,9 +2552,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="a7c657f256fb0447dd2b53a9bbe122c8926bb0e3e2726f7104a0b303f9417aeb" />
+<meta name="csrf-token" content="8d1b4cdb896ad161f8f0dc2b33224847f571a02d1b9502310e780a32468189f0" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'a7c657f256fb0447dd2b53a9bbe122c8926bb0e3e2726f7104a0b303f9417aeb';
+window.DT_ADMIN_CSRF_TOKEN = '8d1b4cdb896ad161f8f0dc2b33224847f571a02d1b9502310e780a32468189f0';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3447,7 +3553,7 @@ window.showToast = window.showToast || function(msg, type) {
                                             period the chart is genuinely plotting, which the range pills
                                             keep in sync.
                                         -->
-                                        <div class="adm-ref-date-picker"><span id="admRefPeriodLabel">19 Nov – 18 Dec 2026</span></div>
+                                        <div class="adm-ref-date-picker"><span id="admRefPeriodLabel">22 Nov – 21 Dec 2026</span></div>
                                     </div>
                                 </div>
 
@@ -3747,7 +3853,7 @@ window.showToast = window.showToast || function(msg, type) {
                                 <div>
                                     <h3 class="adm-saas-card-title">Revenue Analytics</h3>
                                     <!-- Was the frozen caption "Multi-channel sales • 1-7 Apr, 2026". -->
-                                    <p class="adm-saas-card-sub">Multi-channel sales &bull; 12 Dec - 18 Dec, 2026</p>
+                                    <p class="adm-saas-card-sub">Multi-channel sales &bull; 15 Dec - 21 Dec, 2026</p>
                                 </div>
                             </div>
                             <button type="button" class="adm-ref-view-ord-btn dt-btn dt-btn-pale" onclick="switchAdmTab('reports')">View Report <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="margin-left:2px;" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></button>
@@ -5491,7 +5597,7 @@ Warning: Undefined array key "primary_image" in /data/user/0/com.agy/files/.gemi
      Analytics and Category Breakdown graphs were identical on every install and
      contradicted the KPI numbers printed right above them.
 -->
-<script>window.DT_DASH = {"hasOrders":false,"gauge":{"value":620,"target":620},"sales":{"1W":{"labels":["12","13","14","15","16","17","18"],"periodLabel":"12 Dec – 18 Dec 2026","current":[0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false},"1M":{"labels":["19","20","21","22","23","24","25","26","27","28","29","30","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18"],"periodLabel":"19 Nov – 18 Dec 2026","current":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false},"1Y":{"labels":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"periodLabel":"Jan 2026 – Dec 2026","current":[0,0,0,0,0,0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false}},"revenue":{"labels":["12","13","14","15","16","17","18"],"b2b":[0,0,0,0,0,0,0],"b2c":[0,0,0,0,0,0,0],"b2bTotal":0,"b2cTotal":0,"total":0,"growth":0,"range":"12 Dec - 18 Dec, 2026"},"categories":{"mode":"catalogue","items":[{"name":"Uncategorised","value":0,"units":8,"pct":100}]},"orders":[],"products":[{"id":1,"sku":"KLN-SR-111","hsn":"5007","name":"Nilambari Silk Saree with Rich Zari Pallu","category":"Sarees","retail_price":4899,"wholesale_price":1399,"reseller_price":2100,"moq":8,"stock":95,"image":"/assets/images/no-image.svg","badge":"Bestseller","fabric":"Pure Mulberry Silk","status":"In Stock"},{"id":2,"sku":"BNR-SR-204","hsn":"5007","name":"Royal Banarasi Meenakari Silk Saree","category":"Sarees","retail_price":8499,"wholesale_price":2499,"reseller_price":3800,"moq":8,"stock":60,"image":"/assets/images/no-image.svg","badge":"Exclusive","fabric":"Katan Brocade Silk","status":"In Stock"},{"id":3,"sku":"PTH-SR-308","hsn":"5007","name":"Maharani Paithani Pure Silk Saree","category":"Sarees","retail_price":12999,"wholesale_price":3999,"reseller_price":5800,"moq":8,"stock":40,"image":"/assets/images/no-image.svg","badge":"Heritage","fabric":"Fine Mulberry Silk","status":"In Stock"},{"id":4,"sku":"ORG-SR-515","hsn":"5007","name":"Pastel Organza Scallop Embroidered Saree","category":"Sarees","retail_price":3999,"wholesale_price":1199,"reseller_price":1750,"moq":8,"stock":75,"image":"/assets/images/no-image.svg","badge":"New Arrival","fabric":"Pure Glass Organza Silk","status":"In Stock"},{"id":5,"sku":"DKR-KT-412","hsn":"5007","name":"Surat Designer Embroidered Anarkali Kurti","category":"Sarees","retail_price":2899,"wholesale_price":850,"reseller_price":1250,"moq":8,"stock":110,"image":"/assets/images/no-image.svg","badge":"Trending","fabric":"Pure Chanderi Silk \u0026 Mulmul Lining","status":"In Stock"},{"id":6,"sku":"KN-LEH-006","hsn":"5007","name":"Velvet Zardozi Bridal Couture Lehenga","category":"Sarees","retail_price":24999,"wholesale_price":7999,"reseller_price":11500,"moq":8,"stock":25,"image":"/assets/images/no-image.svg","badge":"Bridal Couture","fabric":"Micro Velvet \u0026 Net Flared Base","status":"In Stock"},{"id":7,"sku":"KN-SAR-007","hsn":"5007","name":"Mustard Hand Block Print Mulmul Saree","category":"Sarees","retail_price":1899,"wholesale_price":599,"reseller_price":899,"moq":8,"stock":130,"image":"/assets/images/no-image.svg","badge":"Summer Edit","fabric":"100% Breathable Mulmul Cotton","status":"In Stock"},{"id":8,"sku":"GGT-SR-620","hsn":"5007","name":"Surat Viscose Georgette Bandhani Saree","category":"Sarees","retail_price":3499,"wholesale_price":1050,"reseller_price":1550,"moq":8,"stock":85,"image":"/assets/images/no-image.svg","badge":"Hot Seller","fabric":"Pure 60-Gram Viscose Georgette","status":"In Stock"}],"partners":[{"id":"CUST-1","raw_id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","type":"Wholesale","tier":"Standard","gst":"Unregistered","kyc":"Verified","orders_count":0,"total_spend":"₹0","city":"Surat, Gujarat"}],"wa_leads":[{"name":"Radhika Sarees Emporium","phone":"9876543210","inquiry":"Wholesale account • 0 order(s) • ₹0","time":"18 Dec","tag":"Wholesale"}],"reviews_list":[],"review_counts":{"total":0,"pending":0,"approved":0,"rejected":0,"avg":0},"coupons_list":[{"id":3,"code":"FLAT500","title":"Flat ₹500 Festive Off","discount_type":"flat","discount_value":500,"min_order_value":2000,"max_discount":500,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"all","status":"active"},{"id":2,"code":"DTWHOLESALE","title":"Wholesale Tier Promo","discount_type":"percentage","discount_value":15,"min_order_value":5000,"max_discount":2000,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"wholesale","status":"active"},{"id":1,"code":"WELCOME10","title":"Welcome Retail Discount","discount_type":"percentage","discount_value":10,"min_order_value":1500,"max_discount":500,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"all","status":"active"}],"users_list":[{"id":1,"name":"DT Brand Admin","email":"admin@yourdomain.com","phone":"","role":"super_admin","status":"active","last_login":null,"created_at":"2026-12-18 23:48:12"}],"payment_transactions":[],"hsn_breakdown":[],"notifications_list":[{"id":3,"template_key":"contact_acknowledgement","channel":"email","category":"support","title":"Contact Enquiry Received","subject":"We received your enquiry — DT Brand\u0027s","content":"Namaste {{name}}, thank you for contacting our Surat concierge desk.","status":"active"},{"id":2,"template_key":"order_dispatched","channel":"email","category":"shipping","title":"Dispatch \u0026 AWB Alert","subject":"Dispatched: {{order_number}} via {{courier_name}}","content":"Namaste {{customer_name}}, order {{order_number}} is dispatched. AWB: {{tracking_number}}.","status":"active"},{"id":1,"template_key":"order_confirmation","channel":"email","category":"order","title":"Order Confirmation Email","subject":"Order Confirmed: {{order_number}} — DT Brand\u0027s","content":"Namaste {{customer_name}}, your order {{order_number}} of ₹{{total_amount}} has been received at our Surat depot.","status":"active"}],"brands_list":[{"id":1,"name":"DT Brand\u0027s","slug":"dt-brands"},{"id":2,"name":"Jai Hanuman Tex","slug":"jai-hanuman-tex"}],"shipping_orders":[]};</script>
+<script>window.DT_DASH = {"hasOrders":false,"gauge":{"value":620,"target":620},"sales":{"1W":{"labels":["15","16","17","18","19","20","21"],"periodLabel":"15 Dec – 21 Dec 2026","current":[0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false},"1M":{"labels":["22","23","24","25","26","27","28","29","30","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21"],"periodLabel":"22 Nov – 21 Dec 2026","current":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false},"1Y":{"labels":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"periodLabel":"Jan 2026 – Dec 2026","current":[0,0,0,0,0,0,0,0,0,0,0,0],"previous":[0,0,0,0,0,0,0,0,0,0,0,0],"total":0,"count":0,"peak":-1,"growth":0,"hasData":false}},"revenue":{"labels":["15","16","17","18","19","20","21"],"b2b":[0,0,0,0,0,0,0],"b2c":[0,0,0,0,0,0,0],"b2bTotal":0,"b2cTotal":0,"total":0,"growth":0,"range":"15 Dec - 21 Dec, 2026"},"categories":{"mode":"catalogue","items":[{"name":"Uncategorised","value":0,"units":8,"pct":100}]},"orders":[],"products":[{"id":1,"sku":"KLN-SR-111","hsn":"5007","name":"Nilambari Silk Saree with Rich Zari Pallu","category":"Sarees","retail_price":4899,"wholesale_price":1399,"reseller_price":2100,"moq":8,"stock":95,"image":"/assets/images/no-image.svg","badge":"Bestseller","fabric":"Pure Mulberry Silk","status":"In Stock"},{"id":2,"sku":"BNR-SR-204","hsn":"5007","name":"Royal Banarasi Meenakari Silk Saree","category":"Sarees","retail_price":8499,"wholesale_price":2499,"reseller_price":3800,"moq":8,"stock":60,"image":"/assets/images/no-image.svg","badge":"Exclusive","fabric":"Katan Brocade Silk","status":"In Stock"},{"id":3,"sku":"PTH-SR-308","hsn":"5007","name":"Maharani Paithani Pure Silk Saree","category":"Sarees","retail_price":12999,"wholesale_price":3999,"reseller_price":5800,"moq":8,"stock":40,"image":"/assets/images/no-image.svg","badge":"Heritage","fabric":"Fine Mulberry Silk","status":"In Stock"},{"id":4,"sku":"ORG-SR-515","hsn":"5007","name":"Pastel Organza Scallop Embroidered Saree","category":"Sarees","retail_price":3999,"wholesale_price":1199,"reseller_price":1750,"moq":8,"stock":75,"image":"/assets/images/no-image.svg","badge":"New Arrival","fabric":"Pure Glass Organza Silk","status":"In Stock"},{"id":5,"sku":"DKR-KT-412","hsn":"5007","name":"Surat Designer Embroidered Anarkali Kurti","category":"Sarees","retail_price":2899,"wholesale_price":850,"reseller_price":1250,"moq":8,"stock":110,"image":"/assets/images/no-image.svg","badge":"Trending","fabric":"Pure Chanderi Silk \u0026 Mulmul Lining","status":"In Stock"},{"id":6,"sku":"KN-LEH-006","hsn":"5007","name":"Velvet Zardozi Bridal Couture Lehenga","category":"Sarees","retail_price":24999,"wholesale_price":7999,"reseller_price":11500,"moq":8,"stock":25,"image":"/assets/images/no-image.svg","badge":"Bridal Couture","fabric":"Micro Velvet \u0026 Net Flared Base","status":"In Stock"},{"id":7,"sku":"KN-SAR-007","hsn":"5007","name":"Mustard Hand Block Print Mulmul Saree","category":"Sarees","retail_price":1899,"wholesale_price":599,"reseller_price":899,"moq":8,"stock":130,"image":"/assets/images/no-image.svg","badge":"Summer Edit","fabric":"100% Breathable Mulmul Cotton","status":"In Stock"},{"id":8,"sku":"GGT-SR-620","hsn":"5007","name":"Surat Viscose Georgette Bandhani Saree","category":"Sarees","retail_price":3499,"wholesale_price":1050,"reseller_price":1550,"moq":8,"stock":85,"image":"/assets/images/no-image.svg","badge":"Hot Seller","fabric":"Pure 60-Gram Viscose Georgette","status":"In Stock"}],"partners":[{"id":"CUST-1","raw_id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","type":"Wholesale","tier":"Standard","gst":"Unregistered","kyc":"Verified","orders_count":0,"total_spend":"₹0","city":"Surat, Gujarat"}],"wa_leads":[{"name":"Radhika Sarees Emporium","phone":"9876543210","inquiry":"Wholesale account • 0 order(s) • ₹0","time":"21 Dec","tag":"Wholesale"}],"reviews_list":[],"review_counts":{"total":0,"pending":0,"approved":0,"rejected":0,"avg":0},"coupons_list":[{"id":3,"code":"FLAT500","title":"Flat ₹500 Festive Off","discount_type":"flat","discount_value":500,"min_order_value":2000,"max_discount":500,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"all","status":"active"},{"id":2,"code":"DTWHOLESALE","title":"Wholesale Tier Promo","discount_type":"percentage","discount_value":15,"min_order_value":5000,"max_discount":2000,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"wholesale","status":"active"},{"id":1,"code":"WELCOME10","title":"Welcome Retail Discount","discount_type":"percentage","discount_value":10,"min_order_value":1500,"max_discount":500,"usage_limit":1000,"used_count":0,"starts_at":null,"expires_at":null,"channel":"all","status":"active"}],"users_list":[{"id":1,"name":"DT Brand Admin","email":"admin@yourdomain.com","phone":"","role":"super_admin","status":"active","last_login":null,"created_at":"2026-12-21 19:16:44"}],"payment_transactions":[],"hsn_breakdown":[],"notifications_list":[{"id":3,"template_key":"contact_acknowledgement","channel":"email","category":"support","title":"Contact Enquiry Received","subject":"We received your enquiry — DT Brand\u0027s","content":"Namaste {{name}}, thank you for contacting our Surat concierge desk.","status":"active"},{"id":2,"template_key":"order_dispatched","channel":"email","category":"shipping","title":"Dispatch \u0026 AWB Alert","subject":"Dispatched: {{order_number}} via {{courier_name}}","content":"Namaste {{customer_name}}, order {{order_number}} is dispatched. AWB: {{tracking_number}}.","status":"active"},{"id":1,"template_key":"order_confirmation","channel":"email","category":"order","title":"Order Confirmation Email","subject":"Order Confirmed: {{order_number}} — DT Brand\u0027s","content":"Namaste {{customer_name}}, your order {{order_number}} of ₹{{total_amount}} has been received at our Surat depot.","status":"active"}],"brands_list":[{"id":1,"name":"DT Brand\u0027s","slug":"dt-brands"},{"id":2,"name":"Jai Hanuman Tex","slug":"jai-hanuman-tex"}],"shipping_orders":[]};</script>
 
 <!-- Admin JavaScript Engine -->
 <script src="/admin/assets/js/admin.js?v=cf"></script>

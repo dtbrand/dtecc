@@ -163,6 +163,56 @@ try {
             exit;
         }
 
+        if ($action === 'reorder_subcategories') {
+            $items = $data['items'] ?? ($data['subcategories'] ?? $data['order'] ?? []);
+            if (is_string($items)) {
+                $items = json_decode($items, true) ?: [];
+            }
+            if (!is_array($items) || empty($items)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Subcategory order items are required.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            $pdo = Database::getConnection();
+            if ($pdo === null || Database::isMockMode()) {
+                http_response_code(503);
+                echo json_encode(['success' => false, 'message' => 'Database unavailable — subcategory order not saved.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            $subCols = [];
+            $colRows = $driver === 'sqlite'
+                ? $pdo->query("PRAGMA table_info('subcategories')")->fetchAll(\PDO::FETCH_ASSOC)
+                : $pdo->query("SHOW COLUMNS FROM `subcategories`")->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($colRows ?: [] as $cr) {
+                $subCols[] = strtolower((string)($cr['name'] ?? ($cr['Field'] ?? '')));
+            }
+            $ordCol = in_array('display_order', $subCols, true) ? 'display_order' : (in_array('sort_order', $subCols, true) ? 'sort_order' : '');
+            if ($ordCol === '') {
+                http_response_code(503);
+                echo json_encode(['success' => false, 'message' => 'Subcategories ordering column unavailable. Run database migrations first.'], JSON_PRETTY_PRINT);
+                exit;
+            }
+            $pdo->beginTransaction();
+            $upd = $pdo->prepare("UPDATE subcategories SET `{$ordCol}` = ? WHERE id = ?");
+            $updated = 0;
+            foreach (array_values($items) as $idx => $entry) {
+                $subId = is_array($entry) ? (int)($entry['id'] ?? 0) : (int)$entry;
+                $orderVal = is_array($entry) ? (int)($entry['display_order'] ?? ($entry['sort_order'] ?? ($entry['order'] ?? ($idx + 1)))) : ($idx + 1);
+                if ($subId > 0) {
+                    $upd->execute([$orderVal, $subId]);
+                    $updated += $upd->rowCount();
+                }
+            }
+            $pdo->commit();
+            echo json_encode([
+                'success' => true,
+                'updated' => $updated,
+                'message' => "Reordered {$updated} subcategor" . ($updated === 1 ? 'y' : 'ies') . '.'
+            ], JSON_PRETTY_PRINT);
+            exit;
+        }
+
         if ($action === 'reorder') {
             $items = $data['items'] ?? ($data['categories'] ?? $data['order'] ?? []);
             if (is_string($items)) {
@@ -242,6 +292,9 @@ try {
             exit;
         }
 
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => "Unsupported category write action '{$action}'."], JSON_PRETTY_PRINT);
+        exit;
     }
 
     $isAdmin = function_exists('dt_api_is_admin') && dt_api_is_admin();

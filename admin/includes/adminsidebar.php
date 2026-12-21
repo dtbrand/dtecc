@@ -29,9 +29,33 @@ if ($pdo_sb !== null && !Database::isMockMode()) {
         // this badge is the only prompt that real buyers are waiting.
         $sb_pending_trade_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `customers` WHERE `status` = 'pending'")->fetchColumn();
         $sb_reviews_pending_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `reviews` WHERE `status` = 'pending'")->fetchColumn();
-        $sb_notif_failed_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `notification_logs` WHERE `status` = 'failed'")->fetchColumn();
+        $sb_orders_delivered_count = 0;
+        $sb_returns_count = 0;
+        $sb_refunds_count = 0;
+        $sb_notif_failed_count = 0;
+        try {
+            $sb_orders_delivered_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `orders` WHERE LOWER(COALESCE(`fulfillment_status`, '')) = 'delivered' OR LOWER(COALESCE(`order_state`, '')) = 'delivered'")->fetchColumn();
+        } catch (\Throwable $ignore) {}
+        try {
+            $sb_returns_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `order_returns`")->fetchColumn();
+        } catch (\Throwable $ignore) {
+            try { $sb_returns_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `returns`")->fetchColumn(); } catch (\Throwable $ignore2) {}
+        }
+        try {
+            $sb_refunds_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `payment_refunds`")->fetchColumn();
+        } catch (\Throwable $ignore) {
+            try { $sb_refunds_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `orders` WHERE LOWER(COALESCE(`payment_status`, '')) = 'refunded'")->fetchColumn(); } catch (\Throwable $ignore2) {}
+        }
+        try {
+            $sb_notif_failed_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `notification_logs` WHERE `status` = 'failed'")->fetchColumn();
+        } catch (\Throwable $ignore) {
+            try { $sb_notif_failed_count = (int)$pdo_sb->query("SELECT COUNT(*) FROM `notifications_log` WHERE `status` = 'failed'")->fetchColumn(); } catch (\Throwable $ignore2) {}
+        }
     } catch (\Exception $e) {
         $sb_orders_count = isset($totalOrdersCount) ? (int)$totalOrdersCount : 0;
+        $sb_orders_delivered_count = 0;
+        $sb_returns_count = 0;
+        $sb_refunds_count = 0;
         $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 0;
         $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 0;
         $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 0;
@@ -41,12 +65,15 @@ if ($pdo_sb !== null && !Database::isMockMode()) {
     }
 } else {
     $sb_orders_count = isset($totalOrdersCount) ? (int)$totalOrdersCount : 0;
+    $sb_orders_delivered_count = 0;
+    $sb_returns_count = 0;
+    $sb_refunds_count = 0;
     $sb_wholesale_count = isset($totalWholesaleCount) ? (int)$totalWholesaleCount : 0;
     $sb_reseller_count = isset($totalResellerCount) ? (int)$totalResellerCount : 0;
     $sb_customers_count = isset($totalCustomersCount) ? (int)$totalCustomersCount : 0;
     $sb_pending_trade_count = 0; // Unknown; never invent an approval backlog.
     $sb_reviews_pending_count = 0;
-    $sb_notif_failed_count = 2;
+    $sb_notif_failed_count = 0;
 }
 
 
@@ -154,20 +181,54 @@ if (isset($active_subnav) && !empty($active_subnav)) {
     $current_subnav = 'create';
 } elseif (strpos($req_uri, '/orders/pending.php') !== false) {
     $current_subnav = 'pending';
+} elseif (strpos($req_uri, '/orders/confirmed.php') !== false) {
+    $current_subnav = 'confirmed';
 } elseif (strpos($req_uri, '/orders/processing.php') !== false) {
     $current_subnav = 'processing';
+} elseif (strpos($req_uri, '/orders/packed.php') !== false) {
+    $current_subnav = 'packed';
 } elseif (strpos($req_uri, '/orders/shipped.php') !== false) {
     $current_subnav = 'shipped';
+} elseif (strpos($req_uri, '/orders/out-for-delivery.php') !== false) {
+    $current_subnav = 'out-for-delivery';
 } elseif (strpos($req_uri, '/orders/delivered.php') !== false) {
     $current_subnav = 'delivered';
+} elseif (strpos($req_uri, '/orders/cancelled.php') !== false) {
+    $current_subnav = 'cancelled';
+} elseif (strpos($req_uri, '/orders/failed.php') !== false) {
+    $current_subnav = 'failed';
+} elseif (strpos($req_uri, '/orders/returned.php') !== false) {
+    $current_subnav = 'returned';
 } elseif (strpos($req_uri, '/orders/returns.php') !== false) {
     $current_subnav = 'returns';
+} elseif (strpos($req_uri, '/orders/refunded.php') !== false) {
+    $current_subnav = 'refunded';
 } elseif (strpos($req_uri, '/orders/refunds.php') !== false) {
     $current_subnav = 'refunds';
+} elseif (strpos($req_uri, '/orders/ledger.php') !== false) {
+    $current_subnav = 'ledger';
 } elseif (strpos($req_uri, '/orders/export.php') !== false) {
     $current_subnav = 'export';
 } elseif (strpos($req_uri, '/orders/') !== false) {
     $current_subnav = 'all';
+} elseif (strpos($req_uri, '/customers/addresses.php') !== false) {
+    $current_subnav = 'addresses';
+} elseif (strpos($req_uri, '/customers/activity.php') !== false) {
+    $current_subnav = 'activity';
+} elseif (strpos($req_uri, '/customers/notes.php') !== false) {
+    $current_subnav = 'notes';
+} elseif (strpos($req_uri, '/customers/orders.php') !== false) {
+    $current_subnav = 'orders';
+} elseif (strpos($req_uri, '/products/imports/history.php') !== false) {
+    $current_subnav = 'imports-history';
+} elseif (strpos($req_uri, '/products/exports/history.php') !== false) {
+    $current_subnav = 'exports-history';
+} elseif (strpos($req_uri, '/catalogue/banners/reorder.php') !== false) {
+    $current_subnav = 'banners-reorder';
+} elseif (strpos($req_uri, '/catalogue/categories/reorder.php') !== false) {
+    $current_subnav = 'categories-reorder';
+} elseif (strpos($req_uri, '/catalogue/subcategories/reorder.php') !== false) {
+    $current_subnav = 'subcategories-reorder';
 } elseif (strpos($req_uri, '/media/upload.php') !== false) {
     $current_subnav = 'upload';
 } elseif (strpos($req_uri, '/media/gallery.php') !== false) {
@@ -616,6 +677,18 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                                 <span>Export Studio</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="/admin/products/imports/history.php" class="adm-nav-subitem <?php echo $current_subnav === 'imports-history' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span>Import History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/products/exports/history.php" class="adm-nav-subitem <?php echo $current_subnav === 'exports-history' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                <span>Export History</span>
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -690,6 +763,24 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                                 <span>SEO Suite</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem <?php echo $current_subnav === 'categories-reorder' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                <span>Reorder Categories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/subcategories/reorder.php" class="adm-nav-subitem <?php echo $current_subnav === 'subcategories-reorder' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
+                                <span>Reorder Subcategories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/banners/reorder.php" class="adm-nav-subitem <?php echo $current_subnav === 'banners-reorder' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line></svg>
+                                <span>Reorder Banners</span>
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -724,9 +815,21 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/orders/confirmed.php" class="adm-nav-subitem <?php echo $current_subnav === 'confirmed' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg>
+                                <span>Confirmed</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/orders/processing.php" class="adm-nav-subitem <?php echo $current_subnav === 'processing' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
                                 <span>Processing</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/packed.php" class="adm-nav-subitem <?php echo $current_subnav === 'packed' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Packed</span>
                             </a>
                         </li>
                         <li>
@@ -736,24 +839,60 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/orders/out-for-delivery.php" class="adm-nav-subitem <?php echo $current_subnav === 'out-for-delivery' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                                <span>Out for Delivery</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/orders/delivered.php" class="adm-nav-subitem <?php echo $current_subnav === 'delivered' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"></path></svg>
                                 <span>Delivered</span>
-                                <span class="adm-nav-badge">1,542</span>
+                                <?php if ($sb_orders_delivered_count > 0): ?><span class="adm-nav-badge"><?php echo $sb_orders_delivered_count; ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/cancelled.php" class="adm-nav-subitem <?php echo $current_subnav === 'cancelled' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                <span>Cancelled</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/failed.php" class="adm-nav-subitem <?php echo $current_subnav === 'failed' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                <span>Failed Orders</span>
                             </a>
                         </li>
                         <li>
                             <a href="/admin/orders/returns.php" class="adm-nav-subitem <?php echo $current_subnav === 'returns' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
                                 <span>RMA Returns</span>
-                                <span class="adm-nav-badge">8</span>
+                                <?php if ($sb_returns_count > 0): ?><span class="adm-nav-badge"><?php echo $sb_returns_count; ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/returned.php" class="adm-nav-subitem <?php echo $current_subnav === 'returned' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+                                <span>Returned Orders</span>
                             </a>
                         </li>
                         <li>
                             <a href="/admin/orders/refunds.php" class="adm-nav-subitem <?php echo $current_subnav === 'refunds' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
                                 <span>Refunds Ledger</span>
-                                <span class="adm-nav-badge">6</span>
+                                <?php if ($sb_refunds_count > 0): ?><span class="adm-nav-badge"><?php echo $sb_refunds_count; ?></span><?php endif; ?>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/refunded.php" class="adm-nav-subitem <?php echo $current_subnav === 'refunded' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                <span>Refunded Orders</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/ledger.php" class="adm-nav-subitem <?php echo $current_subnav === 'ledger' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span>Orders Audit Ledger</span>
                             </a>
                         </li>
                         <li>
@@ -952,6 +1091,30 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                             <a href="/admin/customers/support.php" class="adm-nav-subitem <?php echo $current_subnav === 'support' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                                 <span>Support Tickets</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/addresses.php" class="adm-nav-subitem <?php echo $current_subnav === 'addresses' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                <span>Customer Addresses</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/orders.php" class="adm-nav-subitem <?php echo $current_subnav === 'orders' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Buyer Order History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/notes.php" class="adm-nav-subitem <?php echo $current_subnav === 'notes' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                <span>CRM Notes</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/customers/activity.php" class="adm-nav-subitem <?php echo $current_subnav === 'activity' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                <span>Buyer Activity</span>
                             </a>
                         </li>
                         <li>
@@ -1377,6 +1540,13 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                                 <span>DLT SMS Gateway</span>
                             </a>
+                        </li>
+                        <li>
+                            <a href="/admin/notifications/whatsapp.php" class="adm-nav-subitem <?php echo $current_subnav === 'whatsapp' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                <span>WhatsApp Logs</span>
+                            </a>
+                        </li>
 
                         <li>
                             <a href="/admin/notifications/push.php" class="adm-nav-subitem <?php echo $current_subnav === 'push' ? 'active' : ''; ?>">
@@ -1421,7 +1591,7 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                         </svg>
                         <span class="adm-nav-label">Reports &amp; Analytics</span>
                         <span class="adm-nav-badge gold">PRO</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
@@ -1528,13 +1698,13 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                         </svg>
                         <span class="adm-nav-label">Admin Security</span>
                         <span class="adm-nav-badge gold">RBAC</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
                         </span>
                     </a>
-                    <ul class="adm-nav-sub">
+                    <ul class="adm-nav-submenu <?php echo $current_nav === 'users' ? 'open' : ''; ?>" id="admSubmenu-users">
                         <li>
                             <a href="/admin/users/" class="adm-nav-subitem <?php echo ($current_nav === 'users' && ($current_subnav === 'overview' || empty($current_subnav))) ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -1597,13 +1767,13 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                         </svg>
                         <span class="adm-nav-label">Audit Logs</span>
                         <span class="adm-nav-badge gold">AUDIT</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>
                         </span>
                     </a>
-                    <ul class="adm-nav-sub">
+                    <ul class="adm-nav-submenu <?php echo $current_nav === 'audit' ? 'open' : ''; ?>" id="admSubmenu-audit">
                         <li>
                             <a href="/admin/audit/" class="adm-nav-subitem <?php echo ($current_nav === 'audit' && ($current_subnav === 'index' || empty($current_subnav))) ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -1639,7 +1809,7 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                         </svg>
                         <span class="adm-nav-label">Integrations</span>
                         <span class="adm-nav-badge gold">API</span>
-                        <span class="adm-nav-arrow-wrap">
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="6 9 12 15 18 9"></polyline>
                             </svg>

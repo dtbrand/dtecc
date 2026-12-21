@@ -191,13 +191,14 @@ DT Brand order #DT-88902 dispatched via Delhivery AWB DL98234112. Track at https
                                             <span class="dt-status-badge <?= htmlspecialchars($l['status']) ?>"><?= htmlspecialchars($l['status']) ?></span>
                                         </td>
                                         <td style="font-size:0.78rem; color:#64748B;">
-                                            <?= htmlspecialchars(date('d M H:i', strtotime($l['sent_at']))) ?>
+                                            <?php $tsVal = !empty($l['sent_at']) ? $l['sent_at'] : ($l['queued_at'] ?? ($l['created_at'] ?? '')); ?>
+                                            <?= $tsVal !== '' ? ((!empty($l['sent_at']) ? '' : 'Queued ') . htmlspecialchars(date('d M H:i', strtotime((string)$tsVal)))) : '—' ?>
                                         </td>
                                         <td style="text-align:right;">
                                             <?php if ($l['status'] === 'failed'): ?>
                                                 <button type="button" class="dt-btn dt-btn-gold dt-btn-sm" onclick="window.DTNotifications.retryMessage(<?= (int)$l['id'] ?>, this)">Retry</button>
                                             <?php else: ?>
-                                                <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.showToast('SMS #<?= (int)($l['id'] ?? 0) ?> • Ref: <?= htmlspecialchars($l['provider_msg_id'] ?: 'pending', ENT_QUOTES, 'UTF-8') ?>')">Inspect</button>
+                                                <a href="/admin/notifications/logs.php?channel=sms&amp;search=<?= urlencode((string)($l['recipient'] ?? '')) ?>" class="dt-btn dt-btn-pale dt-btn-sm">Logs</a>
                                             <?php endif; ?>
                                         </td>
                                     </tr>

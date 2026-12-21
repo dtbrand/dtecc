@@ -202,6 +202,61 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 echo json_encode(['success' => true, 'slug' => $slug, 'message' => 'CMS page "' . $title . '" saved live.']);
                 exit;
 
+            case 'toggle_collection':
+                $cid = (int)($postData['id'] ?? 0);
+                if ($cid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid collection ID required.']);
+                    exit;
+                }
+                $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                $cols = [];
+                $colRows = $driver === 'sqlite'
+                    ? $pdo->query("PRAGMA table_info('curated_collections')")->fetchAll(\PDO::FETCH_ASSOC)
+                    : $pdo->query("SHOW COLUMNS FROM `curated_collections`")->fetchAll(\PDO::FETCH_ASSOC);
+                foreach ($colRows ?: [] as $cr) {
+                    $cols[] = strtolower((string)($cr['name'] ?? ($cr['Field'] ?? '')));
+                }
+                $hasIsActive = in_array('is_active', $cols, true);
+                $hasStatus = in_array('status', $cols, true);
+                if (!$hasIsActive && !$hasStatus) {
+                    http_response_code(503);
+                    echo json_encode(['success' => false, 'message' => 'curated_collections table unavailable.']);
+                    exit;
+                }
+                $cur = $pdo->prepare('SELECT * FROM curated_collections WHERE id = ? LIMIT 1');
+                $cur->execute([$cid]);
+                $row = $cur->fetch(\PDO::FETCH_ASSOC);
+                if (!$row) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Collection not found.']);
+                    exit;
+                }
+                $nowExpr = $driver === 'sqlite' ? "datetime('now')" : 'NOW()';
+                $hasUpdatedAt = in_array('updated_at', $cols, true);
+                $updAtSql = $hasUpdatedAt ? ", updated_at = {$nowExpr}" : '';
+                if ($hasIsActive) {
+                    $nextInt = !empty($row['is_active']) ? 0 : 1;
+                    $nextStatus = $nextInt === 1 ? 'active' : 'inactive';
+                    if ($hasStatus) {
+                        $pdo->prepare("UPDATE curated_collections SET is_active = ?, status = ?{$updAtSql} WHERE id = ?")->execute([$nextInt, $nextStatus, $cid]);
+                    } else {
+                        $pdo->prepare("UPDATE curated_collections SET is_active = ?{$updAtSql} WHERE id = ?")->execute([$nextInt, $cid]);
+                    }
+                } else {
+                    $nextStatus = strtolower((string)($row['status'] ?? 'active')) === 'active' ? 'inactive' : 'active';
+                    $nextInt = $nextStatus === 'active' ? 1 : 0;
+                    $pdo->prepare("UPDATE curated_collections SET status = ?{$updAtSql} WHERE id = ?")->execute([$nextStatus, $cid]);
+                }
+                echo json_encode([
+                    'success' => true,
+                    'id' => $cid,
+                    'is_active' => $nextInt,
+                    'status' => $nextStatus,
+                    'message' => 'Collection status set to ' . $nextStatus . '.',
+                ]);
+                exit;
+
             case 'publish_all_cms':
                 $pdo->exec("UPDATE cms_pages SET status = 'published', updated_at = NOW()");
                 echo json_encode(['success' => true, 'message' => 'All CMS pages synchronized and published live.']);

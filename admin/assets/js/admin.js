@@ -1579,10 +1579,17 @@
         const rid = Number(id) || 0;
         if (rid <= 0) return;
         if (btn) btn.disabled = true;
+        const csrf =
+            window.DT_ADMIN_CSRF_TOKEN ||
+            window.DT_CSRF_TOKEN ||
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+            '';
+        const reqHeaders = { 'Content-Type': 'application/json' };
+        if (csrf) reqHeaders['X-CSRF-Token'] = csrf;
         fetch('/api/reviews.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
+            headers: reqHeaders,
             body: JSON.stringify({ action: 'update_status', id: rid, status: status || 'approved' }),
         })
             .then(function (r) {
@@ -1924,10 +1931,17 @@
             support_email: document.getElementById('admSetEmail')?.value.trim() || '',
         };
         if (btn) btn.disabled = true;
+        const csrf =
+            window.DT_ADMIN_CSRF_TOKEN ||
+            window.DT_CSRF_TOKEN ||
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+            '';
+        const reqHeaders = { 'Content-Type': 'application/json' };
+        if (csrf) reqHeaders['X-CSRF-Token'] = csrf;
         fetch('/api/settings.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
+            headers: reqHeaders,
             body: JSON.stringify({ action: 'save', settings: settings }),
         })
             .then(function (r) {

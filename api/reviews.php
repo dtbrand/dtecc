@@ -171,7 +171,37 @@ try {
             exit;
         }
 
-        // C. Single Moderation Actions
+        // C. Single Moderation Actions (incl. update_status alias used by admin dashboard tab)
+        if ($postAction === 'update_status') {
+            dt_api_require_admin('moderate reviews');
+            dt_api_require_csrf(null, $data);
+
+            if ($reviewId <= 0) {
+                if (!headers_sent()) http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'A valid review id is required.']);
+                exit;
+            }
+            $statusTarget = strtolower(trim((string)($data['status'] ?? '')));
+            if (!in_array($statusTarget, ['approved', 'rejected', 'flagged', 'pending'], true)) {
+                if (!headers_sent()) http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Invalid review status.']);
+                exit;
+            }
+            $ok = ReviewManager::moderateReview($reviewId, $statusTarget, $adminUser, $reason ?: ('Status updated to ' . $statusTarget));
+            if (!$ok) {
+                if (!headers_sent()) http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Could not update the review status.']);
+                exit;
+            }
+            echo json_encode([
+                'success' => true,
+                'id' => $reviewId,
+                'status' => $statusTarget,
+                'message' => 'Review status updated to ' . $statusTarget . '.'
+            ]);
+            exit;
+        }
+
         if (in_array($postAction, ['approve', 'reject', 'flag', 'unpublish', 'delete'], true)) {
             dt_api_require_admin('moderate reviews');
             dt_api_require_csrf(null, $data);

@@ -12,7 +12,7 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#8A681F" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
             <span>Visual Navigation &amp; Mega Menu Builder</span>
         </h3>
-        <button type="button" class="dt-btn-action-sm gold" onclick="if(window.DT_NAVIGATION) window.DT_NAVIGATION.saveMenu(); else if(window.DT_CATALOGUE) window.DT_CATALOGUE.showToast('Navigation menu updated live!')" style="height:28px; padding:0 12px; font-size:11px;">Save Menu Structure</button>
+        <button type="button" class="dt-btn-action-sm gold" onclick="if(window.DT_NAVIGATION) window.DT_NAVIGATION.saveMenu(); else if(window.DT_CATALOGUE) window.DT_CATALOGUE.showToast('Navigation module unavailable — changes were NOT saved.')" style="height:28px; padding:0 12px; font-size:11px;">Save Menu Structure</button>
     </div>
 
     <div style="padding:16px;">

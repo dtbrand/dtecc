@@ -224,10 +224,11 @@ DT Brand's Master Concierge
                                             <span class="dt-status-badge <?= htmlspecialchars($l['status']) ?>"><?= htmlspecialchars($l['status']) ?></span>
                                         </td>
                                         <td style="font-size:0.78rem; color:#64748B;">
-                                            <?= htmlspecialchars(date('d M H:i', strtotime($l['sent_at']))) ?>
+                                            <?php $tsVal = !empty($l['sent_at']) ? $l['sent_at'] : ($l['queued_at'] ?? ($l['created_at'] ?? '')); ?>
+                                            <?= $tsVal !== '' ? ((!empty($l['sent_at']) ? '' : 'Queued ') . htmlspecialchars(date('d M H:i', strtotime((string)$tsVal)))) : '—' ?>
                                         </td>
                                         <td style="text-align:right;">
-                                            <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.showToast('Log #<?= (int)($l['id'] ?? 0) ?> • Ref: <?= htmlspecialchars($l['provider_msg_id'] ?: 'pending', ENT_QUOTES, 'UTF-8') ?>')">Inspect</button>
+                                            <a href="/admin/notifications/logs.php?channel=email&amp;search=<?= urlencode((string)($l['recipient'] ?? '')) ?>" class="dt-btn dt-btn-pale dt-btn-sm">Logs</a>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

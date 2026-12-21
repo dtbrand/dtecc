@@ -21,7 +21,7 @@ $action = $data['action'] ?? ($_POST['action'] ?? ($_GET['action'] ?? 'list'));
 // filters keep working. Before this guard existed, any visitor could POST to
 // this endpoint and rewrite or wipe the taxonomy.
 require_once __DIR__ . '/_guard.php';
-if ($_SERVER['REQUEST_METHOD'] !== 'GET' || in_array($action, ['create', 'update', 'delete', 'add_term', 'remove_term'], true)) {
+if ($_SERVER['REQUEST_METHOD'] !== 'GET' || in_array($action, ['create', 'update', 'delete', 'bulk_delete', 'add_term', 'remove_term'], true)) {
     dt_api_require_admin('change product attributes');
 }
 
@@ -122,6 +122,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'update') {
     }
     echo json_encode(['success' => false, 'error' => 'database_unavailable', 'message' => 'The database is unreachable, so the attribute was not updated.']);
     exit;
+}
+
+// Handle BULK DELETE Attributes
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'bulk_delete') {
+    $rawIds = $data['ids'] ?? [];
+    if (is_string($rawIds)) {
+        $rawIds = explode(',', $rawIds);
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn(int $v): bool => $v > 0)));
+    if (empty($ids)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Select at least one valid attribute ID.']);
+        exit;
+    }
+    $db = Database::getConnection();
+    if ($db === null || Database::isMockMode()) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'error' => 'database_unavailable', 'message' => 'The database is unreachable, so attributes were not deleted.']);
+        exit;
+    }
+    try {
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $db->prepare("DELETE FROM product_attributes WHERE id IN ({$ph})");
+        $stmt->execute($ids);
+        $affected = $stmt->rowCount();
+        echo json_encode([
+            'success' => $affected > 0,
+            'affected_count' => $affected,
+            'message' => $affected > 0 ? "Deleted {$affected} attribute(s)." : 'No matching attributes found to delete.',
+        ]);
+        exit;
+    } catch (\Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+        exit;
+    }
 }
 
 // Handle DELETE Attribute

@@ -203,13 +203,14 @@ Namaste Priya Sharma! 🙏 Your order #DT-88921 for 2 handloom items (Total: ₹
                                             <span class="dt-status-badge <?= htmlspecialchars($l['status']) ?>"><?= htmlspecialchars($l['status']) ?></span>
                                         </td>
                                         <td style="font-size:0.78rem; color:#64748B;">
-                                            <?= htmlspecialchars(date('d M H:i', strtotime($l['sent_at']))) ?>
+                                            <?php $tsVal = !empty($l['sent_at']) ? $l['sent_at'] : ($l['queued_at'] ?? ($l['created_at'] ?? '')); ?>
+                                            <?= $tsVal !== '' ? ((!empty($l['sent_at']) ? '' : 'Queued ') . htmlspecialchars(date('d M H:i', strtotime((string)$tsVal)))) : '—' ?>
                                         </td>
                                         <td style="text-align:right;">
                                             <?php if ($l['status'] === 'failed'): ?>
                                                 <button type="button" class="dt-btn dt-btn-gold dt-btn-sm" onclick="window.DTNotifications.retryMessage(<?= (int)$l['id'] ?>, this)">Retry</button>
                                             <?php else: ?>
-                                                <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.DTNotifications.showToast('Message verified via Meta Cloud API')">Audit</button>
+                                                <a href="/admin/notifications/logs.php?channel=whatsapp&amp;search=<?= urlencode((string)($l['recipient'] ?? '')) ?>" class="dt-btn dt-btn-pale dt-btn-sm">Inspect Log</a>
                                             <?php endif; ?>
                                         </td>
                                     </tr>

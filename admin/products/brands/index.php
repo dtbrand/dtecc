@@ -625,15 +625,18 @@ function handleBrandBulkAction() {
         return;
     }
     const doBulk = function() {
+        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrf) headers['X-CSRF-Token'] = csrf;
         fetch('/api/brands.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             credentials: 'same-origin',
             body: JSON.stringify({ action: 'bulk_delete', ids: ids }),
         })
-        .then(r => r.json())
-        .then(res => {
-            if (res && res.success) {
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (ok && res && res.success) {
                 if (typeof window.showToast === 'function') window.showToast(res.message || 'Deleted selected brands', 'success');
                 setTimeout(() => window.location.reload(), 450);
             } else {

@@ -506,20 +506,27 @@ function handleAttrBulkAction() {
     }
     if (action === 'delete') {
         const doBulkDel = function() {
+            const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
             fetch('/api/attributes.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: headers,
                 credentials: 'same-origin',
                 body: JSON.stringify({ action: 'bulk_delete', ids: ids.map(Number) })
             })
-            .then(r => r.json())
-            .then(res => {
-                if (res && res.success) {
+            .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+            .then(({ ok, res }) => {
+                if (ok && res && res.success) {
                     if (typeof window.showToast === 'function') window.showToast(res.message || 'Deleted attributes', 'success');
+                    setTimeout(() => window.location.reload(), 350);
+                } else {
+                    if (typeof window.showToast === 'function') window.showToast((res && res.message) || 'Bulk delete failed', 'error');
                 }
-                setTimeout(() => window.location.reload(), 350);
             })
-            .catch(() => window.location.reload());
+            .catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error deleting attributes', 'error');
+            });
         };
 
         if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {

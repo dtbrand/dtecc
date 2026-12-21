@@ -96,6 +96,7 @@ jobs:
           php tests/test_v7_w4_cx_support.php
           php tests/test_v7_w5_ai_audit.php
           php tests/test_v7_w6_gated_scope.php
+          php tests/test_admin_buttons_wiring.php
 
   frontend-lint:
     name: Frontend Format & Static Lints

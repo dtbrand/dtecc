@@ -599,18 +599,22 @@ function simulateTestWebhook(gateway) {
 }
 
 function executeWebhookSimulation(gateway) {
-    if (typeof window.showToast === 'function') window.showToast('Dispatching test webhook simulation...', 'info');
+    if (typeof window.showToast === 'function') window.showToast('Dispatching dev/staging webhook check...', 'info');
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     fetch('/api/payment/test_webhook.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: headers,
         body: JSON.stringify({ gateway: gateway, amount: 2499.00 })
     })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
+    .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
             if (typeof window.showToast === 'function') window.showToast(`Success: ${data.message} | Order: ${data.order_number} | Tx ID: ${data.transaction_id}`, 'success');
         } else {
-            if (typeof window.showToast === 'function') window.showToast('Simulation error: ' + (data.error || 'Failed'), 'error');
+            if (typeof window.showToast === 'function') window.showToast('Webhook test blocked: ' + (data.error || data.message || 'Disabled in production'), 'error');
         }
     })
     .catch(err => {

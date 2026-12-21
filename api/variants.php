@@ -371,6 +371,61 @@ try {
             ]);
             exit;
         }
+
+        // ── ACTION: BULK SYNC PARENT STOCK FROM VARIANTS ──
+        if ($action === 'bulk_sync') {
+            $rawIds = $data['ids'] ?? [];
+            if (is_string($rawIds)) {
+                $rawIds = explode(',', $rawIds);
+            }
+            $ids = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn(int $v): bool => $v > 0)));
+            if (empty($ids)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Select at least one valid variant ID to sync.']);
+                exit;
+            }
+            if ($pdo === null || Database::isMockMode()) {
+                http_response_code(503);
+                echo json_encode(['success' => false, 'message' => 'Database unavailable — variant stock sync aborted.']);
+                exit;
+            }
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $pStmt = $pdo->prepare("SELECT DISTINCT product_id FROM product_variants WHERE id IN ({$ph})");
+            $pStmt->execute($ids);
+            $prodIds = array_values(array_filter(array_map('intval', $pStmt->fetchAll(\PDO::FETCH_COLUMN) ?: []), static fn(int $v): bool => $v > 0));
+            if (empty($prodIds)) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'No matching variants found in database.']);
+                exit;
+            }
+            $pdo->beginTransaction();
+            $sumStmt = $pdo->prepare('SELECT COALESCE(SUM(stock_qty), 0) FROM product_variants WHERE product_id = ?');
+            $updProd = $pdo->prepare("UPDATE products SET stock_qty = ?, status = CASE WHEN LOWER(COALESCE(status, '')) = 'draft' THEN status WHEN ? > 0 THEN 'in_stock' ELSE 'out_of_stock' END WHERE id = ?");
+            $syncedProducts = [];
+            foreach ($prodIds as $pid) {
+                $sumStmt->execute([$pid]);
+                $totalQty = max(0, (int)$sumStmt->fetchColumn());
+                $updProd->execute([$totalQty, $totalQty, $pid]);
+                $syncedProducts[] = ['product_id' => $pid, 'stock_qty' => $totalQty];
+            }
+            $pdo->commit();
+            echo json_encode([
+                'success' => true,
+                'synced_variants' => count($ids),
+                'synced_products' => count($syncedProducts),
+                'products' => $syncedProducts,
+                'message' => 'Synced ' . count($syncedProducts) . ' parent product balance(s) from live variant totals.'
+            ]);
+            exit;
+        }
+
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'unsupported_action',
+            'message' => "Unsupported variant write action '{$action}'."
+        ]);
+        exit;
     }
 
     // ── 2. READ ACTION (GET) ──

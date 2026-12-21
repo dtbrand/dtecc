@@ -359,18 +359,22 @@ function handleVariantBulkAction() {
         return;
     }
     if (action === 'sync') {
+        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrf) headers['X-CSRF-Token'] = csrf;
         fetch('/api/variants.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             credentials: 'same-origin',
             body: JSON.stringify({ action: 'bulk_sync', ids: selected.map(Number) })
         })
-        .then(r => r.json())
-        .then(res => {
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            const succeeded = ok && res && res.success;
             if (typeof window.showToast === 'function') {
-                window.showToast((res && res.message) || `${selected.length} variant(s) synced with Surat depot stock.`, res && res.success ? 'success' : 'error');
+                window.showToast((res && res.message) || (succeeded ? 'Variant stock synced.' : 'Variant stock sync failed.'), succeeded ? 'success' : 'error');
             }
-            if (res && res.success && window.DTAdminLiveHydrator && typeof window.DTAdminLiveHydrator.refreshCurrent === 'function') {
+            if (succeeded && window.DTAdminLiveHydrator && typeof window.DTAdminLiveHydrator.refreshCurrent === 'function') {
                 window.DTAdminLiveHydrator.refreshCurrent();
             }
         })
