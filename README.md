@@ -60,6 +60,7 @@ Unified commerce codebase powering the **DT Brand's** direct storefront, **Whole
 - **Live Deployment:** [`https://dt.dt-brands.workers.dev`](https://dt.dt-brands.workers.dev)
 - **Admin First-Time Setup:** [`https://dt.dt-brands.workers.dev/admin/`](https://dt.dt-brands.workers.dev/admin/) prompts one-time Super Admin initialization (`POST /api/auth.php?action=admin_setup`) when `users` is empty, then locks permanently.
 - **Configuration &amp; Schema:** [wrangler.jsonc](wrangler.jsonc) binds `DB` (`dt-brands-db`), `KV`, and `ASSETS`; schema and baseline catalog/zones live in [cloudflare/schema.sql](cloudflare/schema.sql).
+- **Manual CI Deploy:** [.github/workflows/deploy-cloudflare.yml](.github/workflows/deploy-cloudflare.yml) provides a `workflow_dispatch` deploy (`dry_run` defaults to `true`) using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets with preflight `lint:worker` and `test_worker_p2_parity.mjs` checks.
 
 ```bash
 # Rebuild Worker HTML/admin exports and static asset bundle (cloudflare/public/)
