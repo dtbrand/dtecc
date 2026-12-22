@@ -206,7 +206,7 @@ class WishlistManager
                 if (!$checkStmt->fetch()) {
                     $ins = $db->prepare("
                         INSERT INTO `wishlist_items` (customer_id, product_id, variant_id, created_at)
-                        VALUES (?, ?, ?, NOW())
+                        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
                     ");
                     $ins->execute([$customerId, $productId, $variantId]);
                 }

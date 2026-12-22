@@ -101,7 +101,7 @@ if ($method === 'POST' && $action === 'create') {
     }
 
     try {
-        $stmt = $pdo->prepare("INSERT INTO users (name, email, phone, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', NOW())");
+        $stmt = $pdo->prepare("INSERT INTO users (name, email, phone, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP)");
         $stmt->execute([$name, $email, $phone !== '' ? $phone : null, password_hash($password, PASSWORD_BCRYPT), $role]);
         echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'message' => "Account '{$name}' created with role {$role}."]);
     } catch (\Throwable $e) {

@@ -67,10 +67,10 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $status = (strpos($rawStatus, 'inactive') !== false || strpos($rawStatus, 'draft') !== false || strpos($rawStatus, 'hidden') !== false) ? 'inactive' : 'active';
 
                 if ($bid > 0) {
-                    $st = $pdo->prepare("UPDATE banners SET title=?, subtitle=?, cta_text=?, cta_link=?, cta_url=?, placement=?, image=?, image_url=?, image_mobile=?, display_order=?, status=?, updated_at=NOW() WHERE id=?");
+                    $st = $pdo->prepare("UPDATE banners SET title=?, subtitle=?, cta_text=?, cta_link=?, cta_url=?, placement=?, image=?, image_url=?, image_mobile=?, display_order=?, status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?");
                     $st->execute([$title, $subtitle, $ctaText, $ctaLink, $ctaLink, $placement, $deskImg, $deskImg, $mobImg, $priority, $status, $bid]);
                 } else {
-                    $st = $pdo->prepare("INSERT INTO banners (banner_type, placement, title, subtitle, cta_text, cta_link, cta_url, image, image_url, image_mobile, status, display_order, created_at, updated_at) VALUES ('hero', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
+                    $st = $pdo->prepare("INSERT INTO banners (banner_type, placement, title, subtitle, cta_text, cta_link, cta_url, image, image_url, image_mobile, status, display_order, created_at, updated_at) VALUES ('hero', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
                     $st->execute([$placement, $title, $subtitle, $ctaText, $ctaLink, $ctaLink, $deskImg, $deskImg, $mobImg, $status, $priority]);
                     $bid = (int)$pdo->lastInsertId();
                 }
@@ -93,7 +93,7 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     exit;
                 }
                 $next = $row['status'] === 'active' ? 'inactive' : 'active';
-                $pdo->prepare("UPDATE banners SET status = ?, updated_at = NOW() WHERE id = ?")->execute([$next, $bid]);
+                $pdo->prepare("UPDATE banners SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$next, $bid]);
                 echo json_encode(['success' => true, 'id' => $bid, 'status' => $next, 'message' => 'Banner status set to ' . $next . '.']);
                 exit;
 
@@ -112,7 +112,7 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $orderIds = $postData['order'] ?? [];
                 if (is_string($orderIds)) { $orderIds = json_decode($orderIds, true) ?: []; }
                 foreach (array_values((array)$orderIds) as $idx => $idVal) {
-                    $pdo->prepare("UPDATE banners SET display_order = ?, updated_at = NOW() WHERE id = ?")->execute([$idx + 1, (int)$idVal]);
+                    $pdo->prepare("UPDATE banners SET display_order = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$idx + 1, (int)$idVal]);
                 }
                 echo json_encode(['success' => true, 'message' => 'Banner sequence updated in database.']);
                 exit;
@@ -125,7 +125,7 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     exit;
                 }
                 $isActive = !empty($postData['is_active']) ? 1 : 0;
-                $pdo->prepare("UPDATE homepage_sections SET is_active = ?, updated_at = NOW() WHERE id = ?")->execute([$isActive, $sid]);
+                $pdo->prepare("UPDATE homepage_sections SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$isActive, $sid]);
                 echo json_encode(['success' => true, 'id' => $sid, 'is_active' => $isActive, 'message' => 'Homepage section updated live.']);
                 exit;
 
@@ -138,7 +138,7 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     if ($sid <= 0) continue;
                     $active = !empty($sec['is_active']) ? 1 : 0;
                     $ord = (int)($sec['display_order'] ?? ($idx + 1));
-                    $pdo->prepare("UPDATE homepage_sections SET display_order = ?, is_active = ?, updated_at = NOW() WHERE id = ?")->execute([$ord, $active, $sid]);
+                    $pdo->prepare("UPDATE homepage_sections SET display_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$ord, $active, $sid]);
                 }
                 $pdo->commit();
                 echo json_encode(['success' => true, 'message' => 'Homepage layout sequence saved to MariaDB.']);
@@ -154,10 +154,10 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $ex->execute([$route]);
                 $rowId = $ex->fetchColumn();
                 if ($rowId) {
-                    $pdo->prepare("UPDATE seo_metadata SET meta_title=?, meta_description=?, meta_keywords=?, og_title=?, og_description=?, updated_at=NOW() WHERE id=?")
+                    $pdo->prepare("UPDATE seo_metadata SET meta_title=?, meta_description=?, meta_keywords=?, og_title=?, og_description=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
                         ->execute([$title, $desc, $kw, $title, $desc, (int)$rowId]);
                 } else {
-                    $pdo->prepare("INSERT INTO seo_metadata (page_route, meta_title, meta_description, meta_keywords, og_title, og_description, updated_at) VALUES (?, ?, ?, ?, ?, ?, NOW())")
+                    $pdo->prepare("INSERT INTO seo_metadata (page_route, meta_title, meta_description, meta_keywords, og_title, og_description, updated_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
                         ->execute([$route, $title, $desc, $kw, $title, $desc]);
                 }
                 echo json_encode(['success' => true, 'page_route' => $route, 'message' => 'SEO metadata saved to database.']);
@@ -195,9 +195,9 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $ex->execute([$slug]);
                 $cid = $ex->fetchColumn();
                 if ($cid) {
-                    $pdo->prepare("UPDATE cms_pages SET title=?, content=?, status=?, updated_at=NOW() WHERE id=?")->execute([$title, $content, $status, (int)$cid]);
+                    $pdo->prepare("UPDATE cms_pages SET title=?, content=?, status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$title, $content, $status, (int)$cid]);
                 } else {
-                    $pdo->prepare("INSERT INTO cms_pages (slug, title, content, status, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())")->execute([$slug, $title, $content, $status]);
+                    $pdo->prepare("INSERT INTO cms_pages (slug, title, content, status, created_at, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")->execute([$slug, $title, $content, $status]);
                 }
                 echo json_encode(['success' => true, 'slug' => $slug, 'message' => 'CMS page "' . $title . '" saved live.']);
                 exit;
@@ -258,7 +258,7 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 exit;
 
             case 'publish_all_cms':
-                $pdo->exec("UPDATE cms_pages SET status = 'published', updated_at = NOW()");
+                $pdo->exec("UPDATE cms_pages SET status = 'published', updated_at = CURRENT_TIMESTAMP");
                 echo json_encode(['success' => true, 'message' => 'All CMS pages synchronized and published live.']);
                 exit;
 

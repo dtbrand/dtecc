@@ -25,16 +25,19 @@ if ($pdo === null) {
     exit;
 }
 
-$action = $_GET['action'] ?? 'status';
+$action = $_POST['action'] ?? ($_GET['action'] ?? 'status');
+$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+$isProd = strtolower(trim((string)(getenv('APP_ENV') ?: ''))) === 'production';
 
 try {
     if ($action === 'inspect_table') {
         $tbl = $_GET['table'] ?? 'customers';
         // The table name is interpolated into the statement, so it must be
-        // validated against the real table list rather than trusted. It was
-        // previously dropped straight into SHOW COLUMNS FROM `{$tbl}`, where a
-        // backtick in the parameter breaks out of the quoting.
-        $known = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        // validated against the real table list rather than trusted.
+        $known = $driver === 'sqlite'
+            ? $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")->fetchAll(PDO::FETCH_COLUMN)
+            : $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
         if (!in_array($tbl, $known, true)) {
             http_response_code(400);
             echo json_encode([
@@ -44,14 +47,18 @@ try {
             ], JSON_PRETTY_PRINT);
             exit;
         }
-        $cols = $pdo->query("SHOW COLUMNS FROM `{$tbl}`")->fetchAll(PDO::FETCH_ASSOC);
+        $cols = $driver === 'sqlite'
+            ? $pdo->query('PRAGMA table_info("' . $tbl . '")')->fetchAll(PDO::FETCH_ASSOC)
+            : $pdo->query("SHOW COLUMNS FROM `{$tbl}`")->fetchAll(PDO::FETCH_ASSOC);
         echo json_encode(['table' => $tbl, 'columns' => $cols], JSON_PRETTY_PRINT);
         exit;
     }
 
     if ($action === 'status') {
         $tables = [];
-        $stmt = $pdo->query("SHOW TABLES");
+        $stmt = $driver === 'sqlite'
+            ? $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC")
+            : $pdo->query("SHOW TABLES");
         $tableList = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
         $counts = [];
@@ -82,8 +89,17 @@ try {
     }
 
     if ($action === 'debug_create_order') {
-        error_reporting(E_ALL);
-        ini_set('display_errors', '1');
+        if ($isProd) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'forbidden_in_production', 'message' => 'debug_create_order is disabled in production.']);
+            exit;
+        }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'error' => 'method_not_allowed', 'message' => 'POST required.']);
+            exit;
+        }
+        dt_api_require_csrf(null, $_POST);
 
         require_once __DIR__ . '/../src/OrderManager.php';
         require_once __DIR__ . '/../src/PricingCalculator.php';
@@ -121,6 +137,18 @@ try {
     }
 
     if ($action === 'seed_all' || $action === 'migrate') {
+        if ($isProd) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'forbidden_in_production', 'message' => 'Use CLI php database/migrate.php --run in production; demo seeding via HTTP is disabled.']);
+            exit;
+        }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'error' => 'method_not_allowed', 'message' => 'POST required.']);
+            exit;
+        }
+        dt_api_require_csrf(null, $_POST);
+
         $applied = [];
         $files = ['schema.sql', 'seeders.sql'];
 

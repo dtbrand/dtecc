@@ -86,7 +86,7 @@ if ($pdo !== null && !Database::isMockMode() && $rawPayload !== '') {
             } else {
                 $stmt = $pdo->prepare("
                     INSERT INTO webhook_events (provider, event_id, payload, signature_valid, status, received_at)
-                    VALUES ('whatsapp', ?, ?, 1, 'processed', NOW())
+                    VALUES ('whatsapp', ?, ?, 1, 'processed', CURRENT_TIMESTAMP)
                     ON DUPLICATE KEY UPDATE attempts = attempts + 1
                 ");
                 $stmt->execute([$eventId, $rawPayload]);

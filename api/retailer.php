@@ -505,7 +505,7 @@ try {
                 $stmt = $pdo->prepare("
                     INSERT INTO customers
                     (name, business_name, phone, email, type, city, state, gstin, pan, kyc_status, tier, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'B2B Verified Tier 1', 'pending', NOW())
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'B2B Verified Tier 1', 'pending', CURRENT_TIMESTAMP)
                 ");
                 $stmt->execute([
                     $name . ($shopName ? " ({$shopName})" : ''),

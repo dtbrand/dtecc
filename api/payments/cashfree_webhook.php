@@ -79,7 +79,7 @@ if ($db && !Database::isMockMode()) {
     try {
         $stmt = $db->prepare("
             INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at, processed_at)
-            VALUES ('cashfree', ?, ?, 'cashfree', ?, 1, 'processed', NOW(), NOW())
+            VALUES ('cashfree', ?, ?, 'cashfree', ?, 1, 'processed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             ON DUPLICATE KEY UPDATE attempts = attempts + 1
         ");
         $stmt->execute([$eventId, $eventType ?: 'cashfree.event', json_encode($payload)]);
@@ -206,7 +206,7 @@ function cf_handle_order_failed(array $order, array $payment, string $eventType,
     $db = Database::getConnection();
     if ($db && !Database::isMockMode()) {
         try {
-            $stmt = $db->prepare("UPDATE orders SET payment_status = 'failed', updated_at = NOW() WHERE order_number = ? AND payment_status != 'paid'");
+            $stmt = $db->prepare("UPDATE orders SET payment_status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE order_number = ? AND payment_status != 'paid'");
             $stmt->execute([$ourOrderNumber]);
         } catch (\Throwable $e) {}
     }

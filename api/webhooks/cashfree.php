@@ -134,7 +134,7 @@ if ($orderNumber !== '') {
                 'notes'              => "Cashfree webhook failure: {$paymentStatus}"
             ]);
             if ($db && !Database::isMockMode()) {
-                $db->prepare("UPDATE orders SET payment_status = 'failed', updated_at = NOW() WHERE order_number = ? AND payment_status != 'paid'")
+                $db->prepare("UPDATE orders SET payment_status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE order_number = ? AND payment_status != 'paid'")
                    ->execute([$orderNumber]);
             }
         }
