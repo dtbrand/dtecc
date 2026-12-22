@@ -5,7 +5,7 @@
  */
 $footerShowroom = 'Ring Road, Surat Textile Market, Surat, Gujarat 395002';
 $footerPhone = '+91 70463 63528';
-$footerEmail = 'care@yourdomain.com';
+$footerEmail = '';
 
 if (class_exists('\DTBrand\Database')) {
     try {
@@ -342,6 +342,7 @@ $footerCleanPhone = preg_replace('/[^0-9]/', '', $footerPhone) ?: '917046363528'
                             <span class="dt-call-badge">Call Now</span>
                         </a>
 
+                        <?php if ($footerEmail !== '' && stripos($footerEmail, 'yourdomain.com') === false): ?>
                         <a href="mailto:<?= htmlspecialchars($footerEmail) ?>" class="dt-contact-card">
                             <div class="dt-contact-icon-box">
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#D4AF37" stroke-width="2.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
@@ -352,6 +353,7 @@ $footerCleanPhone = preg_replace('/[^0-9]/', '', $footerPhone) ?: '917046363528'
                             </div>
                             <svg class="dt-contact-arrow" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </a>
+                        <?php endif; ?>
                     </div>
 
                     <a href="https://wa.me/<?= htmlspecialchars($footerCleanPhone) ?>?text=<?= urlencode('Hello DT Brand Stylist, I need assistance with catalog products.') ?>" target="_blank" rel="noopener noreferrer" class="dt-btn dt-btn-emerald dt-footer-wa-btn">

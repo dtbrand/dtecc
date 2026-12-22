@@ -75,13 +75,16 @@ if (!function_exists('dt_request_origin')) {
      */
     function dt_request_origin(): string
     {
+        $envUrl = trim((string)(getenv('APP_URL') ?: ''));
+        if ($envUrl !== '' && stripos($envUrl, 'yourdomain.com') === false) {
+            return rtrim($envUrl, '/');
+        }
         $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if ($host !== '') {
+        if ($host !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $host)) {
             $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
                 (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
             return ($isHttps ? 'https://' : 'http://') . $host;
         }
-        $envUrl = trim((string)(getenv('APP_URL') ?: ''));
-        return $envUrl !== '' ? rtrim($envUrl, '/') : 'https://yourdomain.com';
+        return '';
     }
 }

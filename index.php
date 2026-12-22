@@ -96,13 +96,26 @@ $total_products = count($products);
     <meta name="description" content="Shop direct from Surat manufacturers — sarees, kurtis, lehengas, suits, reseller margins & wholesale lots at DT Brand's." />
     <title>DT Brand's — Premium Ethnic Wear, Reseller & Wholesale Hub</title>
 
+    <?php
+        $__idxEnvUrl = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+        if ($__idxEnvUrl !== '' && stripos($__idxEnvUrl, 'yourdomain.com') === false) {
+            $__idxOrigin = $__idxEnvUrl;
+        } else {
+            $__idxHost = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+            $__idxOrigin = ($__idxHost !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $__idxHost)) ? ('https://' . $__idxHost) : '';
+        }
+        $__idxOriginAttr = htmlspecialchars($__idxOrigin, ENT_QUOTES, 'UTF-8');
+        $__idxOriginJson = json_encode($__idxOrigin . '/', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $__idxLogoJson = json_encode($__idxOrigin . '/assets/images/logo.png', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $__idxSearchJson = json_encode($__idxOrigin . '/shop?q={search_term_string}', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    ?>
     <!-- ════ OPEN GRAPH & SOCIAL PREVIEW ENGINE ════ -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="DT Brand's &amp; Jai Hanuman Tex">
     <meta property="og:title" content="DT Brand's — Direct Surat Handloom Ethnic Wear Manufacturer">
     <meta property="og:description" content="Shop direct from Surat weavers & manufacturers — sarees, kurtis, lehengas, suits, reseller margins & wholesale lots at DT Brand's.">
-    <meta property="og:url" content="https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/">
-    <meta property="og:image" content="https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/assets/images/logo.png">
+    <meta property="og:url" content="<?= $__idxOriginAttr ?>/">
+    <meta property="og:image" content="<?= $__idxOriginAttr ?>/assets/images/logo.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="DT Brand's — Direct Surat Handloom Ethnic Wear Manufacturer">
     <meta name="twitter:description" content="Shop direct from Surat weavers & manufacturers — sarees, kurtis, lehengas, suits, reseller margins & wholesale lots at DT Brand's.">
@@ -113,8 +126,8 @@ $total_products = count($products);
       "@context": "https://schema.org",
       "@type": "ClothingStore",
       "name": "DT Brand's & Jai Hanuman Tex",
-      "url": "https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/",
-      "logo": "https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/assets/images/logo.png",
+      "url": <?= $__idxOriginJson ?>,
+      "logo": <?= $__idxLogoJson ?>,
       "description": "Direct Surat Handloom Ethnic Wear Manufacturer, Wholesaler and Reseller Hub.",
       "telephone": "+91-70463-63528",
       "priceRange": "₹₹",
@@ -126,7 +139,7 @@ $total_products = count($products);
       },
       "potentialAction": {
         "@type": "SearchAction",
-        "target": "https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/shop?q={search_term_string}",
+        "target": <?= $__idxSearchJson ?>,
         "query-input": "required name=search_term_string"
       }
     }
@@ -1230,7 +1243,7 @@ $total_products = count($products);
 
     <!-- ════════════ SECTION 29: INSTAGRAM REELS & VIDEO FEED ════════════ -->
     <?php
-    $homeReelProducts = array_values(array_filter($products ?? [], static function ($rp) {
+    $homeReelProducts = array_values(array_filter($products, static function ($rp) {
         return !empty($rp['has_video']) || !empty($rp['video']) || !empty($rp['videos']) || !empty($rp['embed']) || !empty($rp['embeds']);
     }));
     // If no products have explicitly tagged videos, but products exist in catalog, display actual catalog products

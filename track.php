@@ -81,7 +81,16 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track Order &amp; Shipment — DT Brand's &amp; Jai Hanuman Tex</title>
     <meta name="description" content="Live real-time order and shipment tracking for DT Brand's & Jai Hanuman Tex. Enter your order ID and mobile number to track dispatch and delivery." />
-    <link rel="canonical" href="https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com') ?>/track" />
+    <?php
+        $__trkEnvUrl = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+        if ($__trkEnvUrl !== '' && stripos($__trkEnvUrl, 'yourdomain.com') === false) {
+            $__trkOrigin = $__trkEnvUrl;
+        } else {
+            $__trkHost = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+            $__trkOrigin = ($__trkHost !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $__trkHost)) ? ('https://' . $__trkHost) : '';
+        }
+    ?>
+    <link rel="canonical" href="<?= htmlspecialchars($__trkOrigin . '/track', ENT_QUOTES, 'UTF-8') ?>" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

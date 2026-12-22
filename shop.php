@@ -41,13 +41,23 @@ $total_products = count($products);
 <meta name="description" content="Shop premium Indian ethnic wear — silk sarees, kurtis, lehengas and designer gowns at DT Brand's." />
 <title>Shop — DT Brand's | Ethnic Luxury</title>
 
+<?php
+$__shopEnvUrl = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+if ($__shopEnvUrl !== '' && stripos($__shopEnvUrl, 'yourdomain.com') === false) {
+    $__shopOrigin = $__shopEnvUrl;
+} else {
+    $__shopHost = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $__shopOrigin = ($__shopHost !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $__shopHost)) ? ('https://' . $__shopHost) : '';
+}
+$__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
+?>
 <!-- ════ OPEN GRAPH & SOCIAL PREVIEW ENGINE ════ -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DT Brand's &amp; Jai Hanuman Tex">
 <meta property="og:title" content="Shop Ethnic Luxury — DT Brand's &amp; Jai Hanuman Tex">
 <meta property="og:description" content="Shop premium Indian ethnic wear — silk sarees, kurtis, lehengas and designer gowns at DT Brand's. Direct Surat mill rates.">
-<meta property="og:url" content="https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/shop">
-<meta property="og:image" content="https://<?= htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'yourdomain.com', ENT_QUOTES, 'UTF-8') ?>/assets/images/logo.png">
+<meta property="og:url" content="<?= $__shopOriginAttr ?>/shop">
+<meta property="og:image" content="<?= $__shopOriginAttr ?>/assets/images/logo.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Shop Ethnic Luxury — DT Brand's &amp; Jai Hanuman Tex">
 <meta name="twitter:description" content="Shop premium Indian ethnic wear — silk sarees, kurtis, lehengas and designer gowns at DT Brand's.">
@@ -69,7 +79,7 @@ $total_products = count($products);
     <script>
         window.DT_CSRF_TOKEN = <?php echo json_encode($csrfToken, JSON_UNESCAPED_SLASHES); ?>;
         window.DT_CURRENT_USER = <?php echo json_encode($currentUser ? ['id' => (int)$currentUser['id'], 'name' => (string)($currentUser['name'] ?? ''), 'type' => $currentUserRole] : null, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-        window.allProducts = <?php echo json_encode(isset($products) ? array_values($products) : []); ?>;
+        window.allProducts = <?php echo json_encode(array_values($products), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         <?php $GLOBALS['dt_all_products_bootstrapped'] = true; ?>
         window.catalogProducts = window.allProducts;
         window.products = window.allProducts;
