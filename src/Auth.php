@@ -437,15 +437,21 @@ class Auth
             error_log('DT admin last_login stamp failed: ' . $e->getMessage());
         }
         try {
-            if ($sid !== '' && class_exists('\\DTBrand\\AdminSecurityManager')) {
-                AdminSecurityManager::getInstance($pdo)->recordSession(
-                    $id,
-                    $admin['name'],
-                    $admin['role'],
-                    $sid,
-                    (string)$ip,
-                    (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
-                );
+            if ($sid !== '') {
+                $asmFile = __DIR__ . '/AdminSecurityManager.php';
+                if (!class_exists('\\DTBrand\\AdminSecurityManager') && is_file($asmFile)) {
+                    require_once $asmFile;
+                }
+                if (class_exists('\\DTBrand\\AdminSecurityManager')) {
+                    AdminSecurityManager::getInstance($pdo)->recordSession(
+                        $id,
+                        $admin['name'],
+                        $admin['role'],
+                        $sid,
+                        (string)$ip,
+                        (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
+                    );
+                }
             }
         } catch (\Throwable $e) {
             // Non-blocking when admin_sessions table absent in minimal unit tests

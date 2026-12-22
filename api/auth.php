@@ -333,7 +333,7 @@ try {
             echo json_encode(['success' => false, 'message' => 'Invalid private passcode.']);
             exit;
         }
-        $pdoConn->prepare("UPDATE `personal_links` SET clicks_count = clicks_count + 1, last_visited_at = NOW() WHERE id = ?")->execute([(int)$row['id']]);
+        $pdoConn->prepare("UPDATE `personal_links` SET clicks_count = clicks_count + 1, last_visited_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$row['id']]);
         $_SESSION['dt_unlocked_link_' . $row['code']] = time() + 86400;
         setcookie('dt_ref', (string)$row['code'], time() + 86400 * 30, '/', '', false, true);
         $dest = strtolower(trim((string)($data['target'] ?? ''))) === 'register'
