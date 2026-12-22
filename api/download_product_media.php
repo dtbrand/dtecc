@@ -223,7 +223,12 @@ try {
     $txt .= "• 7-Day Fast Doorstep Exchange\r\n";
     $txt .= "• Complimentary Royal Box Packaging\r\n";
     $txt .= "--------------------------------------------------------\r\n";
-    $txt .= "View Online: https://yourdomain.com/product.php?id=" . (int)$product['id'] . "\r\n";
+    $__dlBase = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+    if ($__dlBase === '' && !empty($_SERVER['HTTP_HOST'])) {
+        $__dlProto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+        $__dlBase = $__dlProto . $_SERVER['HTTP_HOST'];
+    }
+    $txt .= "View Online: " . ($__dlBase !== '' ? $__dlBase : '') . "/product.php?id=" . (int)$product['id'] . "\r\n";
     $txt .= "Order on WhatsApp: " . $waDisplay . "\r\n";
 
     if ($mode === 'json') {

@@ -400,13 +400,18 @@ try {
             }
 
             // Optional placeholder replacements
+            $__cntBase = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+            if ($__cntBase === '' && !empty($_SERVER['HTTP_HOST'])) {
+                $__cntProto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+                $__cntBase = $__cntProto . $_SERVER['HTTP_HOST'];
+            }
             $vars = [
                 'product_title' => (string)($_GET['product_title'] ?? 'Banarasi Silk Saree'),
                 'mrp' => (string)($_GET['mrp'] ?? '3499'),
                 'reseller_price' => (string)($_GET['reseller_price'] ?? '1899'),
                 'reseller_margin' => (string)($_GET['reseller_margin'] ?? '1600'),
-                'shop_url' => (string)($_GET['shop_url'] ?? 'https://yourdomain.com/shop'),
-                'order_link' => (string)($_GET['order_link'] ?? 'https://yourdomain.com/shop?ref=reseller'),
+                'shop_url' => (string)($_GET['shop_url'] ?? (($__cntBase !== '' ? $__cntBase : '') . '/shop')),
+                'order_link' => (string)($_GET['order_link'] ?? (($__cntBase !== '' ? $__cntBase : '') . '/shop?ref=reseller')),
                 'phone' => (string)($_GET['phone'] ?? '+91 70463 63528'),
             ];
 

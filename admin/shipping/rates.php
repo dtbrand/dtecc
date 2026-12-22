@@ -71,7 +71,10 @@ $slabs = $defaultSlabs;
 $pdo = Database::getConnection();
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $hasZones = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_zones'")->fetchColumn();
+        $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        $hasZones = $driver === 'sqlite'
+            ? (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shipping_zones'")->fetchColumn()
+            : (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_zones'")->fetchColumn();
         if ($hasZones > 0) {
             $rows = $pdo->query("SELECT * FROM `shipping_zones` WHERE is_active=1 ORDER BY id ASC")->fetchAll(\PDO::FETCH_ASSOC);
             if (!empty($rows)) {
@@ -88,7 +91,9 @@ if ($pdo !== null && !Database::isMockMode()) {
                 }, $rows);
             }
         } else {
-            $hasRates = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_zone_rates'")->fetchColumn();
+            $hasRates = $driver === 'sqlite'
+                ? (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shipping_zone_rates'")->fetchColumn()
+                : (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_zone_rates'")->fetchColumn();
             if ($hasRates > 0) {
                 $rows = $pdo->query("SELECT * FROM `shipping_zone_rates` ORDER BY id ASC")->fetchAll(\PDO::FETCH_ASSOC);
                 if (!empty($rows)) {

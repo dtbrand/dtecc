@@ -25,7 +25,10 @@ $auditLogs = [];
 
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $hasTable = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_audit_logs'")->fetchColumn();
+        $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        $hasTable = $driver === 'sqlite'
+            ? (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shipping_audit_logs'")->fetchColumn()
+            : (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_audit_logs'")->fetchColumn();
         if ($hasTable > 0) {
             $auditLogs = $pdo->query("SELECT * FROM `shipping_audit_logs` ORDER BY id DESC LIMIT 50")->fetchAll(\PDO::FETCH_ASSOC);
         }

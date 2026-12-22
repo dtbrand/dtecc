@@ -20,6 +20,7 @@ $cmsTypeLookup = [
     '/shipping-policy' => 'Logistics',
 ];
 $cmsPages = [];
+$bannerCount = 0;
 try {
     $pdo = Database::getConnection();
     if ($pdo !== null && !Database::isMockMode()) {
@@ -35,6 +36,11 @@ try {
                 'last_modified' => !empty($r['updated_at']) ? date('d M Y', strtotime((string)$r['updated_at'])) : date('d M Y'),
                 'status' => ucfirst((string)($r['status'] ?? 'published'))
             ];
+        }
+        try {
+            $bannerCount = (int)$pdo->query("SELECT COUNT(*) FROM banners")->fetchColumn();
+        } catch (\Throwable $e) {
+            $bannerCount = 0;
         }
     }
 } catch (\Throwable $e) {
@@ -83,7 +89,7 @@ try {
                     </div>
                     <div class="adm-kpi-val"><?= count($cmsPages) ?> Live Pages</div>
                     <div class="adm-kpi-bottom">
-                        <span class="adm-kpi-delta up">100% SEO Optimized</span>
+                        <span class="adm-kpi-delta" style="color:#64748B;"><?= count($cmsPages) > 0 ? 'Managed in DB' : 'No CMS pages yet' ?></span>
                     </div>
                 </div>
 
@@ -94,9 +100,9 @@ try {
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                         </div>
                     </div>
-                    <div class="adm-kpi-val">4 Banners</div>
+                    <div class="adm-kpi-val"><?= $bannerCount ?> <?= $bannerCount === 1 ? 'Banner' : 'Banners' ?></div>
                     <div class="adm-kpi-bottom">
-                        <span class="adm-kpi-delta up">High-Res WebP Slider</span>
+                        <span class="adm-kpi-delta" style="color:#64748B;"><?= $bannerCount > 0 ? 'From banners table' : 'None configured' ?></span>
                     </div>
                 </div>
 

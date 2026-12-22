@@ -19,6 +19,15 @@ $migrations = $dev->getMigrations();
 
 $totalMigrations = (int)($migStatus['total_canonical'] ?? count($migrations));
 $appliedCount = (int)($migStatus['verified_count'] ?? count(array_filter($migrations, fn($m) => in_array($m['status'] ?? '', ['applied', 'verified'], true))));
+$__migPdo = \DTBrand\Database::getConnection();
+$__migDriver = $__migPdo !== null ? strtolower((string)$__migPdo->getAttribute(\PDO::ATTR_DRIVER_NAME)) : 'offline';
+$__migEngine = $__migDriver === 'sqlite' ? 'SQLite' : ($__migDriver === 'mysql' ? 'InnoDB' : 'Unavailable');
+$__migEngineSub = $__migDriver === 'sqlite' ? 'Local / Edge SQLite schema' : ($__migDriver === 'mysql' ? 'utf8mb4_unicode_ci • ACID Safe' : 'Database offline');
+$__migFiles = glob(__DIR__ . '/../../database/migrations/*.sql') ?: [];
+sort($__migFiles);
+$__latestMigFile = !empty($__migFiles) ? basename(end($__migFiles)) : 'None';
+$__latestMigShort = preg_replace('/^(\d{4}_\d{2}_\d{2}_\d{6}).*$/', '$1', $__latestMigFile) ?: $__latestMigFile;
+$__migPending = max(0, $totalMigrations - $appliedCount);
 
 $active_nav = 'developer';
 $active_subnav = 'migrations';
@@ -96,23 +105,23 @@ $page_title = 'Schema Migration Status — DT Brand\'s Developer Studio';
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
                         <div class="dev-kpi-value" style="color:#15803D;"><?= $appliedCount ?></div>
-                        <div class="dev-kpi-sub">100% Up to Date</div>
+                        <div class="dev-kpi-sub"><?= ($totalMigrations > 0 && $__migPending === 0) ? 'All applied' : ($__migPending . ' pending') ?></div>
                     </div>
                     <div class="dev-kpi-card">
                         <div class="dev-kpi-label">
                             <span>Database Engine</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                         </div>
-                        <div class="dev-kpi-value" style="font-size:1.3rem;">InnoDB</div>
-                        <div class="dev-kpi-sub">utf8mb4_unicode_ci &bull; ACID Safe</div>
+                        <div class="dev-kpi-value" style="font-size:1.3rem;"><?= htmlspecialchars($__migEngine) ?></div>
+                        <div class="dev-kpi-sub"><?= htmlspecialchars($__migEngineSub) ?></div>
                     </div>
                     <div class="dev-kpi-card">
                         <div class="dev-kpi-label">
                             <span>Latest Version</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                         </div>
-                        <div class="dev-kpi-value" style="font-size:1.25rem;">2026_09_12_13</div>
-                        <div class="dev-kpi-sub">Section 37 Developer Tables</div>
+                        <div class="dev-kpi-value" style="font-size:1.05rem;"><?= htmlspecialchars($__latestMigShort) ?></div>
+                        <div class="dev-kpi-sub" title="<?= htmlspecialchars($__latestMigFile) ?>"><?= htmlspecialchars(substr($__latestMigFile, 0, 36)) ?></div>
                     </div>
                 </div>
 

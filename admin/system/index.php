@@ -28,7 +28,10 @@ $peakMem     = number_format(memory_get_peak_usage(true) / 1048576, 2);
 
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $tablesCount = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchColumn();
+        $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        $tablesCount = $driver === 'sqlite'
+            ? (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")->fetchColumn()
+            : (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchColumn();
     } catch (\Exception $e) { $tablesCount = 0; }
 }
 

@@ -120,9 +120,16 @@ if ($dbLive) {
         }
     } catch (\Throwable $e) {}
     try {
-        $_mb = $db->query("SELECT ROUND(COALESCE(SUM(data_length + index_length), 0) / 1048576, 2) FROM information_schema.TABLES WHERE table_schema = DATABASE()")->fetchColumn();
-        if ($_mb !== false && $_mb !== null) {
-            $dbSizeMbLabel = number_format((float)$_mb, 2) . ' MB';
+        $__idxDrv = (string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        if ($__idxDrv === 'sqlite') {
+            $__pc = (int)$db->query("PRAGMA page_count")->fetchColumn();
+            $__ps = (int)$db->query("PRAGMA page_size")->fetchColumn();
+            $dbSizeMbLabel = number_format(max(0, $__pc * $__ps) / 1048576, 2) . ' MB';
+        } else {
+            $_mb = $db->query("SELECT ROUND(COALESCE(SUM(data_length + index_length), 0) / 1048576, 2) FROM information_schema.TABLES WHERE table_schema = DATABASE()")->fetchColumn();
+            if ($_mb !== false && $_mb !== null) {
+                $dbSizeMbLabel = number_format((float)$_mb, 2) . ' MB';
+            }
         }
     } catch (\Throwable $e) {}
 }
@@ -2982,7 +2989,7 @@ _Special Wholesale & VIP Member Pricing Available!_</textarea>
                                 <?php if (!empty($paymentTransactions)): ?>
                                     <?php foreach ($paymentTransactions as $txn): ?>
                                     <?php
-                                        $tId = htmlspecialchars($txn['utr_reference'] ?: ('TXN-' . ($txn['id'] ?? rand(10000, 99999))));
+                                        $tId = htmlspecialchars($txn['utr_reference'] ?: (isset($txn['id']) && $txn['id'] !== '' ? ('TXN-' . $txn['id']) : 'TXN-UNREF'));
                                         $tOrder = htmlspecialchars($txn['order_number'] ?: ('ORD-' . ($txn['id'] ?? '')));
                                         $tCust = htmlspecialchars($txn['customer_name'] ?: 'Direct Customer');
                                         $tMode = htmlspecialchars(ucfirst($txn['gateway'] ?? ($txn['payment_method'] ?? 'Instant UPI')));

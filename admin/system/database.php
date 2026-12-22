@@ -23,18 +23,46 @@ $dbName = '';
 
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $dbName = (string)$pdo->query("SELECT DATABASE()")->fetchColumn();
-        $rows = $pdo->query("
-            SELECT table_name, table_rows, data_length, index_length, data_free,
-                   create_time, update_time, engine, table_collation
-            FROM information_schema.tables
-            WHERE table_schema = DATABASE()
-            ORDER BY data_length + index_length DESC
-        ")->fetchAll(\PDO::FETCH_ASSOC);
-        foreach ($rows as $r) {
-            $sz = (int)($r['data_length'] ?? 0) + (int)($r['index_length'] ?? 0);
-            $dbSize += $sz;
-            $tables[] = array_merge($r, ['total_size' => $sz]);
+        $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $dbName = 'SQLite';
+            $pageCount = (int)$pdo->query("PRAGMA page_count")->fetchColumn();
+            $pageSize = (int)$pdo->query("PRAGMA page_size")->fetchColumn();
+            $dbSize = max(0, $pageCount * $pageSize);
+            $names = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC")->fetchAll(\PDO::FETCH_COLUMN);
+            foreach ($names as $tname) {
+                $tnameStr = (string)$tname;
+                if (!preg_match('/^[a-zA-Z0-9_]+$/', $tnameStr)) {
+                    continue;
+                }
+                $rc = (int)$pdo->query('SELECT COUNT(*) FROM "' . $tnameStr . '"')->fetchColumn();
+                $tables[] = [
+                    'table_name' => $tnameStr,
+                    'table_rows' => $rc,
+                    'data_length' => 0,
+                    'index_length' => 0,
+                    'data_free' => 0,
+                    'create_time' => null,
+                    'update_time' => null,
+                    'engine' => 'SQLite',
+                    'table_collation' => 'UTF-8',
+                    'total_size' => 0,
+                ];
+            }
+        } else {
+            $dbName = (string)$pdo->query("SELECT DATABASE()")->fetchColumn();
+            $rows = $pdo->query("
+                SELECT table_name, table_rows, data_length, index_length, data_free,
+                       create_time, update_time, engine, table_collation
+                FROM information_schema.tables
+                WHERE table_schema = DATABASE()
+                ORDER BY data_length + index_length DESC
+            ")->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $sz = (int)($r['data_length'] ?? 0) + (int)($r['index_length'] ?? 0);
+                $dbSize += $sz;
+                $tables[] = array_merge($r, ['total_size' => $sz]);
+            }
         }
     } catch (\Exception $e) { $tables = []; }
 }

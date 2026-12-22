@@ -81,7 +81,7 @@ $page_title = 'API Health & Latency Monitor — DT Brand\'s Developer Studio';
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
                         </div>
                         <div class="dev-kpi-value" style="color:#15803D;"><?= $health['health_score'] ?>%</div>
-                        <div class="dev-kpi-sub"><?= $health['healthy_count'] ?> of <?= $health['total_endpoints'] ?> endpoints 100% operational</div>
+                        <div class="dev-kpi-sub"><?= $health['healthy_count'] ?> of <?= $health['total_endpoints'] ?> endpoints healthy</div>
                     </div>
                     <div class="dev-kpi-card">
                         <div class="dev-kpi-label">
@@ -89,7 +89,7 @@ $page_title = 'API Health & Latency Monitor — DT Brand\'s Developer Studio';
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                         </div>
                         <div class="dev-kpi-value"><?= htmlspecialchars((string)($health['uptime_percent'] ?? '')) ?></div>
-                        <div class="dev-kpi-sub" style="color:#15803D;">Zero critical downtime recorded</div>
+                        <div class="dev-kpi-sub" style="color:#64748B;">Reported by endpoint probe</div>
                     </div>
                     <div class="dev-kpi-card">
                         <div class="dev-kpi-label">
