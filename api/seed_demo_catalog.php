@@ -9,6 +9,28 @@ cors_json();
 require_once __DIR__ . '/_guard.php';
 dt_api_require_admin('seed demo catalog');
 
+if (strtolower(trim((string)(getenv('APP_ENV') ?: ''))) === 'production') {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'error' => 'forbidden_in_production',
+        'message' => 'Demo catalog seeding via HTTP is disabled in production.'
+    ], JSON_PRETTY_PRINT);
+    exit;
+}
+
+if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+    http_response_code(405);
+    echo json_encode([
+        'success' => false,
+        'error' => 'method_not_allowed',
+        'message' => 'POST required.'
+    ], JSON_PRETTY_PRINT);
+    exit;
+}
+
+dt_api_require_csrf(null, $_POST);
+
 require_once __DIR__ . '/../src/Database.php';
 require_once __DIR__ . '/../src/ProductCatalog.php';
 

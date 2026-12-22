@@ -166,7 +166,7 @@ class ContentManager
                         `cta_url` = :cta_url,
                         `status` = :status,
                         `display_order` = :order,
-                        `updated_at` = NOW()
+                        `updated_at` = CURRENT_TIMESTAMP
                     WHERE `id` = :id
                 ");
                 $stmt->execute([
@@ -186,7 +186,7 @@ class ContentManager
                     ) VALUES (
                         :type, :placement, :title, :subtitle, :tagline, :badge,
                         :image, :image_url, :image_mobile, :bg_color, :cta_text, :cta_link, :cta_url,
-                        :status, :order, NOW()
+                        :status, :order, CURRENT_TIMESTAMP
                     )
                 ");
                 $stmt->execute([
@@ -276,7 +276,7 @@ class ContentManager
 
             $stmt = $db->prepare("
                 INSERT INTO `homepage_sections` (`section_key`, `title`, `subtitle`, `section_type`, `display_order`, `is_active`, `config_json`, `updated_at`)
-                VALUES (:k, :t, :sub, :type, :ord, :act, :cfg, NOW())
+                VALUES (:k, :t, :sub, :type, :ord, :act, :cfg, CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE
                     `title` = VALUES(`title`),
                     `subtitle` = VALUES(`subtitle`),
@@ -284,7 +284,7 @@ class ContentManager
                     `display_order` = VALUES(`display_order`),
                     `is_active` = VALUES(`is_active`),
                     `config_json` = VALUES(`config_json`),
-                    `updated_at` = NOW()
+                    `updated_at` = CURRENT_TIMESTAMP
             ");
             return $stmt->execute([
                 ':k' => $sectionKey, ':t' => $title, ':sub' => $subtitle,
@@ -324,7 +324,7 @@ class ContentManager
             if (isset($data['is_active'])) { $fields[] = "`is_active` = :act"; $params[':act'] = (int)$data['is_active']; }
 
             if (empty($fields)) return true;
-            $sql = "UPDATE `homepage_sections` SET " . implode(", ", $fields) . ", `updated_at` = NOW() WHERE `id` = :id";
+            $sql = "UPDATE `homepage_sections` SET " . implode(", ", $fields) . ", `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id";
             $stmt = $db->prepare($sql);
             return $stmt->execute($params);
         } catch (\Throwable $e) {
@@ -414,7 +414,7 @@ class ContentManager
                     UPDATE `curated_collections` SET
                         `title` = :t, `slug` = :s, `tagline` = :tag, `image_url` = :img,
                         `badge` = :b, `display_order` = :ord, `is_active` = :act,
-                        `product_ids_json` = :pids, `updated_at` = NOW()
+                        `product_ids_json` = :pids, `updated_at` = CURRENT_TIMESTAMP
                     WHERE `id` = :id
                 ");
                 $stmt->execute([
@@ -427,7 +427,7 @@ class ContentManager
                     INSERT INTO `curated_collections` (
                         `title`, `slug`, `tagline`, `image_url`, `badge`, `display_order`, `is_active`, `product_ids_json`, `created_at`
                     ) VALUES (
-                        :t, :s, :tag, :img, :b, :ord, :act, :pids, NOW()
+                        :t, :s, :tag, :img, :b, :ord, :act, :pids, CURRENT_TIMESTAMP
                     )
                 ");
                 $stmt->execute([
@@ -536,7 +536,7 @@ class ContentManager
 
             $stmtIns = $db->prepare("
                 INSERT INTO `curated_product_lists` (`list_type`, `product_id`, `sort_order`, `is_active`, `created_at`)
-                VALUES (:lt, :pid, :sort, 1, NOW())
+                VALUES (:lt, :pid, :sort, 1, CURRENT_TIMESTAMP)
             ");
             $order = 1;
             foreach ($productIds as $pid) {
@@ -657,7 +657,7 @@ class ContentManager
             } else {
                 $stmt = $db->prepare("
                     INSERT INTO `announcements` (`title`, `message`, `link_url`, `placement`, `bg_color`, `text_color`, `is_marquee`, `is_active`, `display_order`, `created_at`)
-                    VALUES (:t, :m, :link, :pl, :bg, :txt, :marq, :act, :ord, NOW())
+                    VALUES (:t, :m, :link, :pl, :bg, :txt, :marq, :act, :ord, CURRENT_TIMESTAMP)
                 ");
                 $stmt->execute([
                     ':t' => $title, ':m' => $msg, ':link' => $link, ':pl' => $placement,
@@ -730,7 +730,7 @@ class ContentManager
         try {
             $stmt = $db->prepare("
                 INSERT INTO `seo_metadata` (`page_route`, `meta_title`, `meta_description`, `meta_keywords`, `og_title`, `og_description`, `og_image`, `canonical_url`, `updated_at`)
-                VALUES (:r, :t, :d, :k, :ogt, :ogd, :og, :c, NOW())
+                VALUES (:r, :t, :d, :k, :ogt, :ogd, :og, :c, CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE
                     `meta_title` = VALUES(`meta_title`),
                     `meta_description` = VALUES(`meta_description`),
@@ -739,7 +739,7 @@ class ContentManager
                     `og_description` = VALUES(`og_description`),
                     `og_image` = VALUES(`og_image`),
                     `canonical_url` = VALUES(`canonical_url`),
-                    `updated_at` = NOW()
+                    `updated_at` = CURRENT_TIMESTAMP
             ");
             return $stmt->execute([
                 ':r' => $pageRoute,
@@ -831,11 +831,11 @@ class ContentManager
         try {
             $stmt = $db->prepare("
                 INSERT INTO `share_templates` (`channel`, `title`, `template_body`, `is_active`, `updated_at`)
-                VALUES (:ch, :t, :b, 1, NOW())
+                VALUES (:ch, :t, :b, 1, CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE
                     `title` = VALUES(`title`),
                     `template_body` = VALUES(`template_body`),
-                    `updated_at` = NOW()
+                    `updated_at` = CURRENT_TIMESTAMP
             ");
             return $stmt->execute([':ch' => $channel, ':t' => $title, ':b' => $templateBody]);
         } catch (\Throwable $e) {
@@ -869,7 +869,7 @@ class ContentManager
         try {
             $stmt = $db->prepare("
                 INSERT INTO `share_templates` (`template_key`, `channel`, `title`, `template_body`, `is_active`, `created_at`)
-                VALUES (:k, :ch, :t, :b, 1, NOW())
+                VALUES (:k, :ch, :t, :b, 1, CURRENT_TIMESTAMP)
             ");
             $stmt->execute([':k' => $key, ':ch' => $channel, ':t' => $title, ':b' => $body]);
             return (int)$db->lastInsertId();
@@ -896,7 +896,7 @@ class ContentManager
             if (isset($data['content_body'])) { $fields[] = "`template_body` = :b"; $params[':b'] = $data['content_body']; }
 
             if (empty($fields)) return true;
-            $sql = "UPDATE `share_templates` SET " . implode(", ", $fields) . ", `updated_at` = NOW() WHERE `id` = :id";
+            $sql = "UPDATE `share_templates` SET " . implode(", ", $fields) . ", `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id";
             $stmt = $db->prepare($sql);
             return $stmt->execute($params);
         } catch (\Throwable $e) {
@@ -984,7 +984,7 @@ class ContentManager
         try {
             $stmt = $db->prepare("
                 INSERT INTO `social_channels` (`channel_key`, `platform`, `display_name`, `handle`, `account_url`, `icon_key`, `is_active`, `sort_order`, `created_at`)
-                VALUES (:k, :p, :n, :h, :u, :i, 1, :ord, NOW())
+                VALUES (:k, :p, :n, :h, :u, :i, 1, :ord, CURRENT_TIMESTAMP)
             ");
             $stmt->execute([
                 ':k' => $key, ':p' => $key, ':n' => $title, ':h' => $handle,
@@ -1019,7 +1019,7 @@ class ContentManager
             }
 
             if (empty($fields)) return true;
-            $sql = "UPDATE `social_channels` SET " . implode(", ", $fields) . ", `updated_at` = NOW() WHERE `id` = :id";
+            $sql = "UPDATE `social_channels` SET " . implode(", ", $fields) . ", `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id";
             $stmt = $db->prepare($sql);
             return $stmt->execute($params);
         } catch (\Throwable $e) {
