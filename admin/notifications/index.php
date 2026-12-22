@@ -24,6 +24,38 @@ $active_subnav = "";
 $stats = NotificationManager::getNotificationStats();
 $recentLogs = NotificationManager::getLogs(['limit' => 10]);
 $providers = NotificationManager::getProviders();
+$notifConfigured = [
+    'whatsapp' => trim((string)(getenv('WA_ACCESS_TOKEN') ?: '')) !== '' && trim((string)(getenv('WA_PHONE_NUMBER_ID') ?: '')) !== '',
+    'email' => trim((string)(getenv('SMTP_HOST') ?: '')) !== '' && trim((string)(getenv('SMTP_USER') ?: '')) !== '',
+    'sms' => trim((string)(getenv('MSG91_AUTH_KEY') ?: '')) !== '',
+    'push' => trim((string)(getenv('FCM_SERVER_KEY') ?: '')) !== '',
+];
+$notifEmailSender = trim((string)(getenv('SMTP_FROM') ?: ''));
+foreach ($providers as $__np) {
+    $__pk = strtolower((string)($__np['provider_key'] ?? ''));
+    $__cfg = json_decode((string)($__np['config_json'] ?? '{}'), true);
+    $__hasCfg = false;
+    if (!empty($__np['is_enabled']) && is_array($__cfg)) {
+        foreach ($__cfg as $__v) {
+            $__vs = trim((string)$__v);
+            if ($__vs !== '' && !str_contains($__vs, '••••') && stripos($__vs, 'yourdomain.com') === false && stripos($__vs, 'replace') === false) {
+                $__hasCfg = true;
+                break;
+            }
+        }
+    }
+    if (str_contains($__pk, 'whatsapp') && $__hasCfg) $notifConfigured['whatsapp'] = true;
+    if ((str_contains($__pk, 'smtp') || str_contains($__pk, 'email')) && $__hasCfg) {
+        $notifConfigured['email'] = true;
+        if (is_array($__cfg) && !empty($__cfg['from_email']) && stripos((string)$__cfg['from_email'], 'yourdomain.com') === false) {
+            $notifEmailSender = (string)$__cfg['from_email'];
+        }
+    }
+    if ((str_contains($__pk, 'sms') || str_contains($__pk, 'msg91')) && $__hasCfg) $notifConfigured['sms'] = true;
+    if ((str_contains($__pk, 'push') || str_contains($__pk, 'fcm')) && $__hasCfg) $notifConfigured['push'] = true;
+}
+$notifTotalSent = (int)($stats['total_sent'] ?? 0);
+$notifDeliveryRate = (float)($stats['delivery_rate'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -91,7 +123,13 @@ $providers = NotificationManager::getProviders();
                     </div>
                     <div class="adm-kpi-val"><?= $stats['delivery_rate'] ?>%</div>
                     <div class="adm-kpi-bottom">
-                        <span class="adm-kpi-delta up"><span class="dt-radar-dot-green"></span> SLA Target Met</span>
+                        <?php if ($notifTotalSent === 0): ?>
+                            <span class="adm-kpi-delta" style="color:#64748B;">No dispatches yet</span>
+                        <?php elseif ($notifDeliveryRate >= 95.0): ?>
+                            <span class="adm-kpi-delta up"><span class="dt-radar-dot-green"></span> Healthy Delivery</span>
+                        <?php else: ?>
+                            <span class="adm-kpi-delta" style="color:#D97706;">Review DLQ</span>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -137,10 +175,11 @@ $providers = NotificationManager::getProviders();
                                     <span style="font-size:0.75rem; color:#15803D; font-weight:700;">Meta Pre-Approved HSM</span>
                                 </div>
                             </div>
-                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Live</span>
-                        </div>
-                        <p style="font-size:0.8rem; color:#475569; margin:8px 0 14px 0; line-height:1.4;">
-                            Dispatches verified order receipts, wholesale quotes, and AWB tracking links directly to customer WhatsApp.
+                            <?php if ($notifConfigured['whatsapp']): ?>
+                                <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                            <?php else: ?>
+                                <span class="dt-status-badge pending">Not Configured</span>
+                            <?php endif; ?>
                         </p>
                     </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #EAE5D9; padding-top:12px; margin-top:10px;">
@@ -165,10 +204,14 @@ $providers = NotificationManager::getProviders();
                                     <span style="font-size:0.75rem; color:#1D4ED8; font-weight:700;">Hostinger SMTP (SSL)</span>
                                 </div>
                             </div>
-                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Live</span>
+                            <?php if ($notifConfigured['email']): ?>
+                                <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                            <?php else: ?>
+                                <span class="dt-status-badge pending">Not Configured</span>
+                            <?php endif; ?>
                         </div>
                         <p style="font-size:0.8rem; color:#475569; margin:8px 0 14px 0; line-height:1.4;">
-                            Sends PDF invoices, order confirmations, and reseller dispatch statements via concierge@yourdomain.com.
+                            Sends PDF invoices, order confirmations, and reseller dispatch statements via <?= ($notifEmailSender !== '' && stripos($notifEmailSender, 'yourdomain.com') === false) ? htmlspecialchars($notifEmailSender) : 'configured SMTP sender' ?>.
                         </p>
                     </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #EAE5D9; padding-top:12px; margin-top:10px;">
@@ -193,7 +236,11 @@ $providers = NotificationManager::getProviders();
                                     <span style="font-size:0.75rem; color:#8A681F; font-weight:700;">MSG91 Header: DTHNTX</span>
                                 </div>
                             </div>
-                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Live</span>
+                            <?php if ($notifConfigured['sms']): ?>
+                                <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                            <?php else: ?>
+                                <span class="dt-status-badge pending">Not Configured</span>
+                            <?php endif; ?>
                         </div>
                         <p style="font-size:0.8rem; color:#475569; margin:8px 0 14px 0; line-height:1.4;">
                             TRAI DLT-registered transactional SMS for urgent OTP authentications, courier AWB alerts, and warehouse dispatches.
@@ -221,7 +268,11 @@ $providers = NotificationManager::getProviders();
                                     <span style="font-size:0.75rem; color:#9333EA; font-weight:700;">Firebase FCM Cloud</span>
                                 </div>
                             </div>
-                            <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Live</span>
+                            <?php if ($notifConfigured['push']): ?>
+                                <span class="dt-status-badge delivered"><span class="dt-radar-dot-green"></span> Configured</span>
+                            <?php else: ?>
+                                <span class="dt-status-badge pending">Not Configured</span>
+                            <?php endif; ?>
                         </div>
                         <p style="font-size:0.8rem; color:#475569; margin:8px 0 14px 0; line-height:1.4;">
                             Instant device lockscreen banners and in-app notifications for festive silk drops, live offers, and price drops.

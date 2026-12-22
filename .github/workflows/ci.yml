@@ -207,9 +207,14 @@ jobs:
             export BASE_URL="http://127.0.0.1:8787"
             rm -f "$DT_CI_E2E_DB"
             mkdir -p "$DT_SESSION_SAVE_PATH"
+            CREATED_INSTALLED=0
+            if [ ! -f .installed ]; then
+              touch .installed
+              CREATED_INSTALLED=1
+            fi
             php -S 127.0.0.1:8787 tests/e2e/ci-router.php >/tmp/dt-ci-php.log 2>&1 &
             SERVER_PID=$!
-            trap 'if kill -0 "$SERVER_PID" 2>/dev/null; then kill "$SERVER_PID" 2>/dev/null; fi; rm -f "$DT_CI_E2E_DB" /tmp/dt-ci-php.log; rm -rf "$DT_SESSION_SAVE_PATH"' EXIT
+            trap 'if kill -0 "$SERVER_PID" 2>/dev/null; then kill "$SERVER_PID" 2>/dev/null; fi; if [ "$CREATED_INSTALLED" -eq 1 ]; then rm -f .installed; fi; rm -f "$DT_CI_E2E_DB" /tmp/dt-ci-php.log; rm -rf "$DT_SESSION_SAVE_PATH"' EXIT
             ready=0
             for _ in $(seq 1 40); do
               if curl -fsS "$BASE_URL/health.php" >/dev/null 2>&1; then

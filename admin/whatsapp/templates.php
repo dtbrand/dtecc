@@ -19,6 +19,20 @@ $current_subnav = $activeTab === 'gateway' ? 'gateway' : 'templates';
 NotificationManager::initMockDataIfNeeded();
 $waTemplates = NotificationManager::getTemplates(['channel' => 'whatsapp']);
 $waLogs = NotificationManager::getLogs(['channel' => 'whatsapp', 'limit' => 20]);
+$waConfigured = trim((string)(getenv('WA_ACCESS_TOKEN') ?: '')) !== '' && trim((string)(getenv('WA_PHONE_NUMBER_ID') ?: '')) !== '';
+$waLatency = '—';
+foreach (NotificationManager::getProviders() as $__wp) {
+    if (($__wp['provider_key'] ?? '') === 'whatsapp_cloud') {
+        $__wcfg = json_decode((string)($__wp['config_json'] ?? '{}'), true);
+        if (!empty($__wp['is_enabled']) && is_array($__wcfg) && !empty($__wcfg)) {
+            $waConfigured = true;
+        }
+        if ((int)($__wp['latency_ms'] ?? 0) > 0) {
+            $waLatency = ((int)$__wp['latency_ms']) . 'ms';
+        }
+        break;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -256,8 +270,12 @@ $waLogs = NotificationManager::getLogs(['channel' => 'whatsapp', 'limit' => 20])
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                        <span class="adm-badge success" style="font-weight:700;"><span class="wa-radar-dot"></span> Operational</span>
-                        <span style="font-size:0.78rem; color:#64748B;">D1 Latency: <strong id="gtwLatencyVal" style="color:#15803D;">Live</strong></span>
+                        <?php if ($waConfigured): ?>
+                            <span class="adm-badge success" style="font-weight:700;"><span class="wa-radar-dot"></span> Configured</span>
+                        <?php else: ?>
+                            <span class="adm-badge gold" style="font-weight:700;">Not Configured</span>
+                        <?php endif; ?>
+                        <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="gtwLatencyVal" style="color:#15803D;"><?= htmlspecialchars($waLatency) ?></strong></span>
                         <button type="button" class="wa-btn-pale" style="padding:5px 10px; font-size:11px;" onclick="DTWhatsApp.pingGateway('gtwLatencyVal', this)">Ping Meta Cloud</button>
                     </div>
                 </div>

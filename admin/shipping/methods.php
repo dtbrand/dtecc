@@ -29,11 +29,11 @@ $carriers = [
         'api_endpoint' => 'https://track.delhivery.com/api/v1/',
         'env_var' => 'DELHIVERY_API_TOKEN',
         'sla' => '19,000+ Pincodes | SLA: 2–4 Business Days | Full COD & Prepaid',
-        'is_configured' => 1,
-        'connection_status' => 'Operational',
-        'last_success' => date('Y-m-d H:i:s', strtotime('-12 minutes')),
-        'last_error' => 'None',
-        'mask' => '••••••••••••' . substr(hash('sha256', 'DELHIVERY_PROD'), 0, 4)
+        'is_configured' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 1 : 0,
+        'connection_status' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 'Configured' : 'Not Configured',
+        'last_success' => '—',
+        'last_error' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 'None' : 'Credentials not configured',
+        'mask' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? '••••••••••••' : 'Not set'
     ],
     'bluedart' => [
         'carrier_code' => 'bluedart',
@@ -42,11 +42,11 @@ $carriers = [
         'api_endpoint' => 'https://api.bluedart.com/servlet/RoutingServlet',
         'env_var' => 'BLUEDART_CLIENT_ID / BLUEDART_SECRET',
         'sla' => 'Metro Overnight SLA: 24–48 Hours | High Security Bridal Ware',
-        'is_configured' => 1,
-        'connection_status' => 'Operational',
-        'last_success' => date('Y-m-d H:i:s', strtotime('-28 minutes')),
-        'last_error' => 'None',
-        'mask' => '••••••••••••' . substr(hash('sha256', 'BLUEDART_PROD'), 0, 4)
+        'is_configured' => (trim((string)(getenv('BLUEDART_CLIENT_ID') ?: '')) !== '' && trim((string)(getenv('BLUEDART_SECRET') ?: '')) !== '') ? 1 : 0,
+        'connection_status' => (trim((string)(getenv('BLUEDART_CLIENT_ID') ?: '')) !== '' && trim((string)(getenv('BLUEDART_SECRET') ?: '')) !== '') ? 'Configured' : 'Not Configured',
+        'last_success' => '—',
+        'last_error' => (trim((string)(getenv('BLUEDART_CLIENT_ID') ?: '')) !== '' && trim((string)(getenv('BLUEDART_SECRET') ?: '')) !== '') ? 'None' : 'Credentials not configured',
+        'mask' => (trim((string)(getenv('BLUEDART_CLIENT_ID') ?: '')) !== '' && trim((string)(getenv('BLUEDART_SECRET') ?: '')) !== '') ? '••••••••••••' : 'Not set'
     ],
     'tci' => [
         'carrier_code' => 'tci',
@@ -55,11 +55,11 @@ $carriers = [
         'api_endpoint' => 'https://tcil.com/tcil/tracking.html',
         'env_var' => 'TCI_ACCOUNT_ID / TCI_API_KEY',
         'sla' => 'Surface Transport for Master Bales >20kg | SLA: 3–6 Days Regional',
-        'is_configured' => 1,
-        'connection_status' => 'Operational',
-        'last_success' => date('Y-m-d H:i:s', strtotime('-1 hour')),
-        'last_error' => 'None',
-        'mask' => '••••••••••••' . substr(hash('sha256', 'TCI_PROD'), 0, 4)
+        'is_configured' => (trim((string)(getenv('TCI_ACCOUNT_ID') ?: '')) !== '' && trim((string)(getenv('TCI_API_KEY') ?: '')) !== '') ? 1 : 0,
+        'connection_status' => (trim((string)(getenv('TCI_ACCOUNT_ID') ?: '')) !== '' && trim((string)(getenv('TCI_API_KEY') ?: '')) !== '') ? 'Configured' : 'Not Configured',
+        'last_success' => '—',
+        'last_error' => (trim((string)(getenv('TCI_ACCOUNT_ID') ?: '')) !== '' && trim((string)(getenv('TCI_API_KEY') ?: '')) !== '') ? 'None' : 'Credentials not configured',
+        'mask' => (trim((string)(getenv('TCI_ACCOUNT_ID') ?: '')) !== '' && trim((string)(getenv('TCI_API_KEY') ?: '')) !== '') ? '••••••••••••' : 'Not set'
     ],
     'dtdc' => [
         'carrier_code' => 'dtdc',
@@ -68,23 +68,33 @@ $carriers = [
         'api_endpoint' => 'https://tracking.dtdc.com/ct/track',
         'env_var' => 'DTDC_API_KEY / DTDC_CUSTOMER_CODE',
         'sla' => 'Extensive Tier-2/3 Reach | SLA: 2–5 Days Domestic Pincodes',
-        'is_configured' => 1,
-        'connection_status' => 'Operational',
-        'last_success' => date('Y-m-d H:i:s', strtotime('-45 minutes')),
-        'last_error' => 'None',
-        'mask' => '••••••••••••' . substr(hash('sha256', 'DTDC_PROD'), 0, 4)
+        'is_configured' => trim((string)(getenv('DTDC_API_KEY') ?: '')) !== '' ? 1 : 0,
+        'connection_status' => trim((string)(getenv('DTDC_API_KEY') ?: '')) !== '' ? 'Configured' : 'Not Configured',
+        'last_success' => '—',
+        'last_error' => trim((string)(getenv('DTDC_API_KEY') ?: '')) !== '' ? 'None' : 'Credentials not configured',
+        'mask' => trim((string)(getenv('DTDC_API_KEY') ?: '')) !== '' ? '••••••••••••' : 'Not set'
     ]
 ];
 
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $hasTable = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_carriers'")->fetchColumn();
+        $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        if ($driver === 'sqlite') {
+            $hasTable = (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='shipping_carriers'")->fetchColumn();
+        } else {
+            $hasTable = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='shipping_carriers'")->fetchColumn();
+        }
         if ($hasTable > 0) {
             $rows = $pdo->query("SELECT * FROM `shipping_carriers`")->fetchAll(\PDO::FETCH_ASSOC);
             foreach ($rows as $r) {
                 $code = $r['carrier_code'];
                 if (isset($carriers[$code])) {
                     $carriers[$code]['is_configured'] = (int)$r['is_configured'];
+                    if (!empty($r['is_configured'])) {
+                        $carriers[$code]['connection_status'] = 'Configured';
+                        $carriers[$code]['last_error'] = 'None';
+                        $carriers[$code]['mask'] = '••••••••••••';
+                    }
                     if (!empty($r['last_successful_call'])) {
                         $carriers[$code]['last_success'] = $r['last_successful_call'];
                     }
@@ -248,7 +258,7 @@ if ($pdo !== null && !Database::isMockMode()) {
                                 <div style="background:#FAF8F4; border:1px solid #EAE5D9; border-radius:8px; padding:8px 12px; margin-bottom:14px;">
                                     <div class="dt-meta-row">
                                         <span class="dt-meta-label">Connection Status</span>
-                                        <span class="dt-meta-val" id="status-<?= $key ?>" style="color:<?= $c['connection_status'] === 'Operational' ? '#15803D' : '#D97706' ?>; display:inline-flex; align-items:center; gap:4px;">
+                                        <span class="dt-meta-val" id="status-<?= $key ?>" style="color:<?= in_array($c['connection_status'], ['Operational', 'Configured'], true) ? '#15803D' : ($c['connection_status'] === 'Degraded' ? '#D97706' : '#64748B') ?>; display:inline-flex; align-items:center; gap:4px;">
                                             <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor;"></span>
                                             <?= htmlspecialchars($c['connection_status']) ?>
                                         </span>

@@ -36,6 +36,13 @@ $codCfg = $codGate['config'] ?? [];
 
 $waGate = $gateways['whatsapp_pay'] ?? [];
 $waCfg = $waGate['config'] ?? [];
+$__payAppBase = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+if ($__payAppBase === '' && !empty($_SERVER['HTTP_HOST'])) {
+    $__payProto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $__payAppBase = $__payProto . $_SERVER['HTTP_HOST'];
+}
+$rzpWebhookUrl = ($__payAppBase !== '' ? $__payAppBase : '') . '/api/webhooks/razorpay.php';
+$cfWebhookUrl = ($__payAppBase !== '' ? $__payAppBase : '') . '/api/webhooks/cashfree.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -369,8 +376,8 @@ $waCfg = $waGate['config'] ?? [];
                             <div class="adm-form-group" style="grid-column: 1 / -1;">
                                 <label class="adm-form-label">Webhook URL for Razorpay Dashboard</label>
                                 <div class="dt-webhook-box">
-                                    <span id="rzpWebhookUrl">https://yourdomain.com/api/webhooks/razorpay.php</span>
-                                    <button type="button" class="dt-btn dt-btn-pale dt-copy-btn" onclick="copyText('https://yourdomain.com/api/webhooks/razorpay.php', this)">Copy URL</button>
+                                    <span id="rzpWebhookUrl"><?= htmlspecialchars($rzpWebhookUrl) ?></span>
+                                    <button type="button" class="dt-btn dt-btn-pale dt-copy-btn" onclick="copyText(<?= htmlspecialchars(json_encode($rzpWebhookUrl, JSON_UNESCAPED_SLASHES), ENT_QUOTES) ?>, this)">Copy URL</button>
                                 </div>
                                 <span style="font-size:11px; color:#64748B; margin-top:4px; display:block;">Paste this into your Razorpay Dashboard -> Settings -> Webhooks with events: <code>payment.captured</code>, <code>order.paid</code>, <code>payment.failed</code>.</span>
                             </div>
@@ -434,8 +441,8 @@ $waCfg = $waGate['config'] ?? [];
                             <div class="adm-form-group" style="grid-column: 1 / -1;">
                                 <label class="adm-form-label">Webhook URL for Cashfree Dashboard</label>
                                 <div class="dt-webhook-box">
-                                    <span id="cfWebhookUrl">https://yourdomain.com/api/webhooks/cashfree.php</span>
-                                    <button type="button" class="dt-btn dt-btn-pale dt-copy-btn" onclick="copyText('https://yourdomain.com/api/webhooks/cashfree.php', this)">Copy URL</button>
+                                    <span id="cfWebhookUrl"><?= htmlspecialchars($cfWebhookUrl) ?></span>
+                                    <button type="button" class="dt-btn dt-btn-pale dt-copy-btn" onclick="copyText(<?= htmlspecialchars(json_encode($cfWebhookUrl, JSON_UNESCAPED_SLASHES), ENT_QUOTES) ?>, this)">Copy URL</button>
                                 </div>
                                 <span style="font-size:11px; color:#64748B; margin-top:4px; display:block;">Paste this into Cashfree Merchant Dashboard -> Developers -> Webhooks with event: <code>PAYMENT_SUCCESS_WEBHOOK</code>.</span>
                             </div>
