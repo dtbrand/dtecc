@@ -151,8 +151,9 @@ export async function createCloudBackup(env, actor = 'admin') {
  */
 export async function sendTransactionalEmail(
     env,
-    { to, from = 'noreply@yourdomain.com', subject, html, text = '', eventType = 'transactional', orderNumber = '' }
+    { to, from = '', subject, html, text = '', eventType = 'transactional', orderNumber = '' }
 ) {
+    const cleanFrom = String(from || env?.EMAIL_FROM || '').trim();
     const cleanTo = String(to || '').trim();
     const cleanText =
         text ||
@@ -169,11 +170,15 @@ export async function sendTransactionalEmail(
         return { success: false, status: 'invalid_recipient', message: 'Valid recipient email required.' };
     }
 
-    if (env.EMAIL && typeof env.EMAIL.send === 'function') {
+    if (!cleanFrom) {
+        provider = 'cloudflare_outbox_pending_domain';
+        status = 'queued';
+        errorMessage = 'Set EMAIL_FROM env variable and bind a verified email sender before external delivery.';
+    } else if (env.EMAIL && typeof env.EMAIL.send === 'function') {
         provider = 'cloudflare_email_service';
         try {
             const res = await env.EMAIL.send({
-                from: { email: from, name: "DT Brand's & Jai Hanuman Tex" },
+                from: { email: cleanFrom, name: "DT Brand's & Jai Hanuman Tex" },
                 to: [cleanTo],
                 subject,
                 html,
@@ -194,7 +199,7 @@ export async function sendTransactionalEmail(
                     authorization: `Bearer ${env.RESEND_API_KEY}`,
                     'content-type': 'application/json',
                 },
-                body: JSON.stringify({ from, to: [cleanTo], subject, html, text: cleanText }),
+                body: JSON.stringify({ from: cleanFrom, to: [cleanTo], subject, html, text: cleanText }),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok) {
@@ -221,7 +226,7 @@ export async function sendTransactionalEmail(
     )
         .bind(
             cleanTo,
-            from,
+            cleanFrom,
             subject,
             html,
             cleanText,

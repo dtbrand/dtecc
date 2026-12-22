@@ -225,6 +225,8 @@ if (isset($active_subnav) && !empty($active_subnav)) {
     $current_subnav = 'exports-history';
 } elseif (strpos($req_uri, '/catalogue/banners/reorder.php') !== false) {
     $current_subnav = 'banners-reorder';
+} elseif (strpos($req_uri, '/catalogue/categories/bulk-actions.php') !== false) {
+    $current_subnav = 'categories-bulk';
 } elseif (strpos($req_uri, '/catalogue/categories/reorder.php') !== false) {
     $current_subnav = 'categories-reorder';
 } elseif (strpos($req_uri, '/catalogue/subcategories/reorder.php') !== false) {
@@ -761,6 +763,12 @@ if (isset($active_subnav) && !empty($active_subnav)) {
                             <a href="/admin/catalogue/seo/" class="adm-nav-subitem <?php echo $current_subnav === 'seo' ? 'active' : ''; ?>">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                                 <span>SEO Suite</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem <?php echo $current_subnav === 'categories-bulk' ? 'active' : ''; ?>">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
                             </a>
                         </li>
                         <li>

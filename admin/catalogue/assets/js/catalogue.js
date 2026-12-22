@@ -1055,7 +1055,7 @@ window.DT_DISPLAY = {
 
         const pagInfo = document.getElementById('livePaginationInfo');
         if (pagInfo) {
-            pagInfo.innerHTML = `Showing <strong>${matchCount}</strong> matched simulated products (Filter: "${query}")`;
+            pagInfo.innerHTML = `Showing <strong>${matchCount}</strong> matched preview products (Filter: "${query}")`;
         }
     },
 

@@ -289,6 +289,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2536,9 +2542,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="d9347acd64a9e114b2e611313a2d3dd7934e8055babb8741cd7432673f0e4607" />
+<meta name="csrf-token" content="4929d1f676c68e5a98665e973145a265abf80f50e2d2f138a898775af15c509c" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'd9347acd64a9e114b2e611313a2d3dd7934e8055babb8741cd7432673f0e4607';
+window.DT_ADMIN_CSRF_TOKEN = '4929d1f676c68e5a98665e973145a265abf80f50e2d2f138a898775af15c509c';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3107,7 +3113,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">All schema migrations follow <strong>docs/database-safety.md</strong>: zero-destructive, transactional, idempotent.</p>
                 </div>
                 <div style="display:flex;gap:8px;">
-                    <span class="sys-health-badge pass" style="font-size:.72rem;">38 Applied</span>
+                    <span class="sys-health-badge pass" style="font-size:.72rem;">39 Applied</span>
                                         <a href="/admin/system/" class="sys-btn-pale">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
                         Suite
@@ -3120,7 +3126,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="sys-card-head">
                     <h3 class="sys-card-title">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                        Canonical Migration History (38 total)
+                        Canonical Migration History (39 total)
                     </h3>
                 </div>
                 <div class="sys-table-wrap">
@@ -3622,6 +3628,19 @@ window.showToast = window.showToast || function(msg, type) {
                                 <td class="mono" style="max-width:300px;white-space:normal;word-break:break-word;">2026_12_18_000003_v7_wave7_schema_parity.sql</td>
                                 <td style="color:#475569;font-size:12px;">Canonical schema migration</td>
                                 <td class="mono" style="white-space:nowrap;">2026-12-18 20:20:50</td>
+                                <td class="mono">12ms</td>
+                                <td>
+                                                                        <span class="sys-health-badge pass">
+                                        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
+                                        Applied
+                                    </span>
+                                                                    </td>
+                            </tr>
+                                                    <tr>
+                                <td style="font-weight:700;color:#94A3B8;">39</td>
+                                <td class="mono" style="max-width:300px;white-space:normal;word-break:break-word;">2026_12_22_000001_admin_audit_schema_parity.sql</td>
+                                <td style="color:#475569;font-size:12px;">Canonical schema migration</td>
+                                <td class="mono" style="white-space:nowrap;">2026-12-22 15:13:09</td>
                                 <td class="mono">12ms</td>
                                 <td>
                                                                         <span class="sys-health-badge pass">

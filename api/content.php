@@ -167,7 +167,12 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $items = $postData['items'] ?? [];
                 if (is_string($items)) { $items = json_decode($items, true) ?: []; }
                 $jsonVal = json_encode(array_values((array)$items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES ('store_navigation_menu', ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([$jsonVal]);
+                $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                if ($driver === 'sqlite') {
+                    $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES ('store_navigation_menu', ?) ON CONFLICT(`key_name`) DO UPDATE SET `value` = excluded.`value`")->execute([$jsonVal]);
+                } else {
+                    $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES ('store_navigation_menu', ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([$jsonVal]);
+                }
                 echo json_encode(['success' => true, 'count' => count((array)$items), 'message' => 'Navigation menu saved live to database.']);
                 exit;
 
@@ -176,8 +181,13 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 $items = $postData['items'] ?? [];
                 $jsonVal = json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $settingKey = 'merchandising_order_' . strtolower($catKey);
-                $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([$settingKey, $jsonVal]);
-                echo json_encode(['success' => true, 'message' => 'Merchandising positions & pins saved to MariaDB.']);
+                $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                if ($driver === 'sqlite') {
+                    $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES (?, ?) ON CONFLICT(`key_name`) DO UPDATE SET `value` = excluded.`value`")->execute([$settingKey, $jsonVal]);
+                } else {
+                    $pdo->prepare("INSERT INTO settings (`key_name`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([$settingKey, $jsonVal]);
+                }
+                echo json_encode(['success' => true, 'message' => 'Merchandising positions & pins saved to database.']);
                 exit;
 
             case 'save_cms_page':
@@ -232,9 +242,8 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     echo json_encode(['success' => false, 'message' => 'Collection not found.']);
                     exit;
                 }
-                $nowExpr = $driver === 'sqlite' ? "datetime('now')" : 'NOW()';
                 $hasUpdatedAt = in_array('updated_at', $cols, true);
-                $updAtSql = $hasUpdatedAt ? ", updated_at = {$nowExpr}" : '';
+                $updAtSql = $hasUpdatedAt ? ', updated_at = CURRENT_TIMESTAMP' : '';
                 if ($hasIsActive) {
                     $nextInt = !empty($row['is_active']) ? 0 : 1;
                     $nextStatus = $nextInt === 1 ? 'active' : 'inactive';
@@ -254,6 +263,28 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     'is_active' => $nextInt,
                     'status' => $nextStatus,
                     'message' => 'Collection status set to ' . $nextStatus . '.',
+                ]);
+                exit;
+
+            case 'delete_collection':
+                $cid = (int)($postData['id'] ?? 0);
+                if ($cid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid collection ID required.']);
+                    exit;
+                }
+                $chk = $pdo->prepare('SELECT id FROM curated_collections WHERE id = ? LIMIT 1');
+                $chk->execute([$cid]);
+                if (!$chk->fetchColumn()) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Collection not found.']);
+                    exit;
+                }
+                $pdo->prepare('DELETE FROM curated_collections WHERE id = ?')->execute([$cid]);
+                echo json_encode([
+                    'success' => true,
+                    'id' => $cid,
+                    'message' => 'Collection deleted.',
                 ]);
                 exit;
 

@@ -293,6 +293,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2540,9 +2546,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="93ed98d89863b3395782b901854707c8d7138f56187962c5943cae66892321e5" />
+<meta name="csrf-token" content="f1fd69bcce2a462808bd532f72b6cb65a92a725b1d2bf05c8240af01199ac8cb" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '93ed98d89863b3395782b901854707c8d7138f56187962c5943cae66892321e5';
+window.DT_ADMIN_CSRF_TOKEN = 'f1fd69bcce2a462808bd532f72b6cb65a92a725b1d2bf05c8240af01199ac8cb';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3133,7 +3139,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <a href="/admin/developer/webhooks.php" class="dev-tab">Webhook Events</a>
                     <a href="/admin/developer/queue.php" class="dev-tab">Queue / Jobs</a>
                     <a href="/admin/developer/routes.php" class="dev-tab">Route Map</a>
-                    <a href="/admin/developer/migrations.php" class="dev-tab active">Migrations (38)</a>
+                    <a href="/admin/developer/migrations.php" class="dev-tab active">Migrations (39)</a>
                     <a href="/admin/developer/diagnostics.php" class="dev-tab">Diagnostics</a>
                 </div>
 
@@ -3144,7 +3150,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <span>Total Migrations</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
                         </div>
-                        <div class="dev-kpi-value">38</div>
+                        <div class="dev-kpi-value">39</div>
                         <div class="dev-kpi-sub">database/migrations/*.sql files</div>
                     </div>
                     <div class="dev-kpi-card">
@@ -3152,7 +3158,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <span>Applied Migrations</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
-                        <div class="dev-kpi-value" style="color:#15803D;">38</div>
+                        <div class="dev-kpi-value" style="color:#15803D;">39</div>
                         <div class="dev-kpi-sub">All applied</div>
                     </div>
                     <div class="dev-kpi-card">
@@ -3168,8 +3174,8 @@ window.showToast = window.showToast || function(msg, type) {
                             <span>Latest Version</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                         </div>
-                        <div class="dev-kpi-value" style="font-size:1.05rem;">2026_12_18_000003</div>
-                        <div class="dev-kpi-sub" title="2026_12_18_000003_v7_wave7_schema_parity.sql">2026_12_18_000003_v7_wave7_schema_pa</div>
+                        <div class="dev-kpi-value" style="font-size:1.05rem;">2026_12_22_000001</div>
+                        <div class="dev-kpi-sub" title="2026_12_22_000001_admin_audit_schema_parity.sql">2026_12_22_000001_admin_audit_schema</div>
                     </div>
                 </div>
 
@@ -4061,6 +4067,29 @@ window.showToast = window.showToast || function(msg, type) {
                                     <td>
                                         <span style="font-family:monospace; font-size:0.75rem; color:#64748B;">
                                             336a9c41fad7...
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span style="font-size:0.78rem; color:#64748B;">
+                                            Canonical Live                                        </span>
+                                    </td>
+                                </tr>
+                                                                <tr>
+                                    <td>39</td>
+                                    <td>
+                                        <div class="dev-endpoint-code" style="font-weight:700;">2026_12_22_000001_admin_audit_schema_parity.sql</div>
+                                    </td>
+                                    <td>
+                                        <span style="font-size:0.84rem; font-weight:600; color:#1F2937;">
+                                            Canonical schema migration                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="dev-status dev-status-success">
+                                            verified                                        </span>
+                                    </td>
+                                    <td>
+                                        <span style="font-family:monospace; font-size:0.75rem; color:#64748B;">
+                                            a2487bf87d41...
                                         </span>
                                     </td>
                                     <td>

@@ -351,6 +351,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2598,9 +2604,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="cb732f10c1dc5be55f53ea0eb2aaa41102c012865f122424ced20d75914810b1" />
+<meta name="csrf-token" content="a491d7da629ad831d7bd7ffd83887601e8f45579fa4b402ab973c56a116f1c8f" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'cb732f10c1dc5be55f53ea0eb2aaa41102c012865f122424ced20d75914810b1';
+window.DT_ADMIN_CSRF_TOKEN = 'a491d7da629ad831d7bd7ffd83887601e8f45579fa4b402ab973c56a116f1c8f';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3164,7 +3170,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="wp-heading-wrap" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <h1 class="wp-heading-inline" style="font-size:22px; font-weight:800; color:#181512; margin:0;">Textile Attributes Studio</h1>
-                    <span class="adm-badge gold" id="kpiBadgeTotal" style="font-weight:700; font-size:11px; padding:3px 8px;">0 Live Taxonomies</span>
+                    <span class="adm-badge gold" id="kpiBadgeTotal" style="font-weight:700; font-size:11px; padding:3px 8px;">1 Live Taxonomies</span>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3191,7 +3197,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">ACTIVE ATTRIBUTES</div>
-                        <div style="font-size:17px; font-weight:800; color:#181512;" id="kpiActiveAttrs">0 Global Sets</div>
+                        <div style="font-size:17px; font-weight:800; color:#181512;" id="kpiActiveAttrs">1 Global Sets</div>
                     </div>
                 </div>
 
@@ -3201,7 +3207,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">TOTAL VARIATION TERMS</div>
-                        <div style="font-size:17px; font-weight:800; color:#15803D;">0 Saved</div>
+                        <div style="font-size:17px; font-weight:800; color:#15803D;">1 Saved</div>
                     </div>
                 </div>
 
@@ -3258,8 +3264,42 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                     </thead>
                     <tbody id="attributesTableBody">
-                                                    <tr><td colspan="6" style="padding:24px; text-align:center; color:#64748B;">No attributes defined yet. Click <strong>Add Attribute</strong> to create the first taxonomy (e.g. Color Variations, Fabric &amp; Material).</td></tr>
-                                            </tbody>
+                                                                                <tr id="attr-row-1" style="border-bottom:1px solid #f0f0f1;">
+                                <td style="text-align:center; padding:12px 8px;">
+                                    <input type="checkbox" class="attr-row-check" value="1" style="cursor:pointer;">
+                                </td>
+                                <td style="padding:12px 12px;">
+                                    <strong style="font-size:13.5px; color:#181512; display:block; margin-bottom:2px;">Fabric</strong>
+                                    <code style="font-size:11px; color:#646970; background:#f0f0f1; padding:1px 5px; border-radius:3px;">fabric</code>
+                                </td>
+                                <td style="padding:12px 10px;">
+                                    <span class="adm-badge" style="background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F; font-size:11px; font-weight:700;">Text Badge / Pill</span>
+                                </td>
+                                <td style="padding:12px 12px;">
+                                    <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                                                                                                                        <span class="dt-attr-chip">
+                                                                                        <span>Pure Mulberry Silk</span>
+                                        </span>
+                                                                                                                    </div>
+                                </td>
+                                <td style="padding:12px 10px;">
+                                    <span class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:800; font-size:11.5px; padding:3px 8px; border-radius:10px;">1 terms</span>
+                                </td>
+                                <td style="padding:12px 12px; text-align:right;">
+                                    <div style="display:flex; gap:5px; justify-content:flex-end;">
+                                        <a href="/admin/products/attributes/values.php?id=1" class="dt-action-pill" style="background:#FAF5E8; border-color:#D4AF37; color:#8A681F;" title="Configure Terms">
+                                            <span>Configure Terms</span>
+                                        </a>
+                                        <button type="button" class="dt-action-pill" onclick="openEditAttrModal(1, 'Fabric', 'fabric', 'Text Badge / Pill')" style="background:#EFF6FF; border-color:#93C5FD; color:#1D4ED8;" title="Edit Attribute">
+                                            <span>Edit</span>
+                                        </button>
+                                        <button type="button" class="dt-action-pill" onclick="deleteAttrRow(1)" style="background:#FEF2F2; border-color:#FECACA; color:#DC2626;" title="Delete Attribute">
+                                            <span>Del</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                                                                        </tbody>
                 </table>
                 </div>
             </div>

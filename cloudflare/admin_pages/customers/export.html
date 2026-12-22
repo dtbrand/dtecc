@@ -349,6 +349,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2596,9 +2602,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="99619a5cd0564d4a1e783fff1bc7b13dbb7e0c666690779a53c30f4082b904b2" />
+<meta name="csrf-token" content="d8e4923e09f6df59be86ee8561f165782826d21f224b5b20c5984d453fddd100" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '99619a5cd0564d4a1e783fff1bc7b13dbb7e0c666690779a53c30f4082b904b2';
+window.DT_ADMIN_CSRF_TOKEN = 'd8e4923e09f6df59be86ee8561f165782826d21f224b5b20c5984d453fddd100';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3459,7 +3465,7 @@ let currentFormat = 'csv';
  * JSON_HEX_TAG matters: a customer registers their own name, and without it a
  * name containing a closing script tag would break out of this block.
  */
-const exportRows = [{"id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","email":"radhika@example.com","type":"wholesale","tier":"Standard","gstin":"","spend":0,"orders":0,"aov":"","last_order":"","joined":"2026-12-22 11:07:05","city":"Surat","state":"Gujarat","pincode":"395002","credit":0,"balance":0,"status":"active"}];
+const exportRows = [{"id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","email":"radhika@example.com","type":"wholesale","tier":"Standard","gstin":"","spend":0,"orders":0,"aov":"","last_order":"","joined":"2026-12-22 15:17:09","city":"Surat","state":"Gujarat","pincode":"395002","credit":0,"balance":0,"status":"active"}];
 
 // Labels shared by all three generators, so a column cannot be titled one thing
 // in the CSV and another in the workbook.

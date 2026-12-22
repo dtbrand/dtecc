@@ -256,8 +256,8 @@ try {
             ? dt_ensure_personal_link($pdo, $currentUser)
             : null;
         $refParam = $pLink ? $pLink['code'] : ('reseller_' . ($currentUser['id'] ?? 'vip'));
-        $siteHost = dt_site_origin() ?: 'https://yourdomain.com';
-        $shareUrl = rtrim($siteHost, '/') . "/product.php?id={$product['id']}&ref=" . rawurlencode($refParam);
+        $siteHost = dt_site_origin();
+        $shareUrl = ($siteHost !== '' ? rtrim($siteHost, '/') : '') . "/product.php?id={$product['id']}&ref=" . rawurlencode($refParam);
 
         echo json_encode([
             'success' => true,

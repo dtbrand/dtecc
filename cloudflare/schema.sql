@@ -329,8 +329,12 @@ CREATE TABLE IF NOT EXISTS addresses (
 CREATE TABLE IF NOT EXISTS customer_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
+    author_id INTEGER DEFAULT NULL,
     author TEXT DEFAULT 'Admin',
-    note TEXT NOT NULL,
+    author_name TEXT DEFAULT 'Admin',
+    note TEXT DEFAULT '',
+    note_text TEXT DEFAULT '',
+    is_important INTEGER DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -1407,3 +1411,221 @@ CREATE TABLE IF NOT EXISTS product_price_history (
 );
 CREATE INDEX IF NOT EXISTS idx_pph_product ON product_price_history(product_id);
 CREATE INDEX IF NOT EXISTS idx_pph_created ON product_price_history(created_at);
+
+-- ── Admin Audit Schema Parity (additive tables matching MySQL migrations) ──
+
+CREATE TABLE IF NOT EXISTS cron_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT DEFAULT NULL,
+    schedule TEXT NOT NULL DEFAULT '0 * * * *',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    last_run_at TEXT DEFAULT NULL,
+    next_run_at TEXT DEFAULT NULL,
+    last_status TEXT NOT NULL DEFAULT 'idle',
+    last_error TEXT DEFAULT NULL,
+    last_duration_ms INTEGER NOT NULL DEFAULT 0,
+    total_runs INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cron_active ON cron_jobs(is_active);
+CREATE INDEX IF NOT EXISTS idx_cron_status ON cron_jobs(last_status);
+
+CREATE TABLE IF NOT EXISTS curated_product_lists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_type TEXT NOT NULL,
+    product_id INTEGER NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cpl_type ON curated_product_lists(list_type);
+CREATE INDEX IF NOT EXISTS idx_cpl_order ON curated_product_lists(sort_order);
+
+CREATE TABLE IF NOT EXISTS integration_diagnostics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    integration_slug TEXT NOT NULL,
+    check_name TEXT NOT NULL,
+    status TEXT DEFAULT 'passed',
+    details TEXT DEFAULT NULL,
+    checked_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_diag_slug ON integration_diagnostics(integration_slug);
+
+CREATE TABLE IF NOT EXISTS integration_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    integration_slug TEXT NOT NULL,
+    action TEXT NOT NULL,
+    status TEXT DEFAULT 'success',
+    http_status INTEGER DEFAULT 200,
+    latency_ms INTEGER DEFAULT 0,
+    endpoint TEXT DEFAULT NULL,
+    payload_summary TEXT DEFAULT NULL,
+    response_summary TEXT DEFAULT NULL,
+    ip_address TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ilog_slug ON integration_logs(integration_slug);
+CREATE INDEX IF NOT EXISTS idx_ilog_status ON integration_logs(status);
+CREATE INDEX IF NOT EXISTS idx_ilog_created ON integration_logs(created_at);
+
+CREATE TABLE IF NOT EXISTS notification_providers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_key TEXT NOT NULL UNIQUE,
+    channel TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    config_json TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'unconfigured',
+    last_health_check TEXT DEFAULT NULL,
+    last_error TEXT DEFAULT NULL,
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_np_channel ON notification_providers(channel);
+CREATE INDEX IF NOT EXISTS idx_np_status ON notification_providers(status);
+
+CREATE TABLE IF NOT EXISTS payment_webhooks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    gateway TEXT NOT NULL,
+    event_id TEXT DEFAULT NULL,
+    event_type TEXT NOT NULL,
+    signature_header TEXT DEFAULT NULL,
+    payload_json TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'PROCESSED',
+    ip_address TEXT DEFAULT NULL,
+    processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_pw_gateway_event ON payment_webhooks(gateway, event_id);
+CREATE INDEX IF NOT EXISTS idx_pw_status ON payment_webhooks(status);
+CREATE INDEX IF NOT EXISTS idx_pw_processed ON payment_webhooks(processed_at);
+
+CREATE TABLE IF NOT EXISTS product_attributes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL DEFAULT 'text',
+    values_json TEXT DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_attr_slug ON product_attributes(slug);
+
+CREATE TABLE IF NOT EXISTS product_brands (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    description TEXT DEFAULT '',
+    logo_url TEXT DEFAULT '',
+    tier TEXT DEFAULT 'Primary',
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_brand_slug ON product_brands(slug);
+CREATE INDEX IF NOT EXISTS idx_brand_status ON product_brands(status);
+
+CREATE TABLE IF NOT EXISTS shipping_carriers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    carrier_code TEXT NOT NULL UNIQUE,
+    carrier_name TEXT NOT NULL,
+    carrier_type TEXT NOT NULL DEFAULT 'express',
+    api_endpoint TEXT NOT NULL,
+    sla_description TEXT DEFAULT NULL,
+    is_active INTEGER DEFAULT 1,
+    is_configured INTEGER DEFAULT 0,
+    last_successful_call TEXT DEFAULT NULL,
+    last_error TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_carrier_active ON shipping_carriers(is_active);
+
+CREATE TABLE IF NOT EXISTS shipping_exceptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER DEFAULT NULL,
+    order_number TEXT NOT NULL,
+    awb_number TEXT NOT NULL,
+    carrier TEXT NOT NULL DEFAULT 'Delhivery Express',
+    exception_type TEXT NOT NULL DEFAULT 'NDR',
+    exception_reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    attempts_count INTEGER NOT NULL DEFAULT 1,
+    customer_name TEXT DEFAULT NULL,
+    customer_phone TEXT DEFAULT NULL,
+    shipping_city TEXT DEFAULT NULL,
+    reported_at TEXT NOT NULL,
+    resolved_at TEXT DEFAULT NULL,
+    resolution_notes TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_exc_awb ON shipping_exceptions(awb_number);
+CREATE INDEX IF NOT EXISTS idx_exc_order ON shipping_exceptions(order_number);
+CREATE INDEX IF NOT EXISTS idx_exc_status ON shipping_exceptions(status);
+
+CREATE TABLE IF NOT EXISTS shipping_zone_rates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    zone_code TEXT NOT NULL UNIQUE,
+    zone_name TEXT NOT NULL,
+    coverage TEXT NOT NULL DEFAULT '',
+    base_rate REAL NOT NULL DEFAULT 0.00,
+    per_unit_rate REAL NOT NULL DEFAULT 0.00,
+    free_threshold REAL NOT NULL DEFAULT 0.00,
+    sla TEXT NOT NULL DEFAULT '2-4 Days',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_szr_active ON shipping_zone_rates(is_active);
+
+CREATE TABLE IF NOT EXISTS system_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL DEFAULT 'system',
+    level TEXT NOT NULL DEFAULT 'INFO',
+    message TEXT NOT NULL,
+    context TEXT DEFAULT NULL,
+    ip_address TEXT DEFAULT NULL,
+    user_agent TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_syslog_channel_level ON system_logs(channel, level);
+CREATE INDEX IF NOT EXISTS idx_syslog_created ON system_logs(created_at);
+
+CREATE TABLE IF NOT EXISTS wallets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL UNIQUE,
+    balance REAL DEFAULT 0.00,
+    pending_payout REAL DEFAULT 0.00,
+    lifetime_earned REAL DEFAULT 0.00,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_customer ON wallets(customer_id);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER DEFAULT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_pw_resets_user ON password_resets(user_id);
+CREATE INDEX IF NOT EXISTS idx_pw_resets_email ON password_resets(email);
+CREATE INDEX IF NOT EXISTS idx_pw_resets_token ON password_resets(token);
+CREATE INDEX IF NOT EXISTS idx_pw_resets_expires ON password_resets(expires_at);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key_name TEXT NOT NULL UNIQUE,
+    hits INTEGER NOT NULL DEFAULT 1,
+    window_start INTEGER NOT NULL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits(window_start);

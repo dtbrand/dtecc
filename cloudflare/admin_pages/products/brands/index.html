@@ -361,6 +361,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2608,9 +2614,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="f99b783639343872c164656791c45919c78a78d2f7794641ce5c5b4d86c44299" />
+<meta name="csrf-token" content="8d4216e1ab32be74e11033c31032ab5b0fc6aa6d36fbacc4219360df536de218" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'f99b783639343872c164656791c45919c78a78d2f7794641ce5c5b4d86c44299';
+window.DT_ADMIN_CSRF_TOKEN = '8d4216e1ab32be74e11033c31032ab5b0fc6aa6d36fbacc4219360df536de218';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3174,7 +3180,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="wp-heading-wrap" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <h1 class="wp-heading-inline" style="font-size:22px; font-weight:800; color:#181512; margin:0;">Brands &amp; House Labels</h1>
-                    <span class="adm-badge gold" id="brandTotalBadge" style="font-weight:700; font-size:11px; padding:3px 8px;">0 Live Labels</span>
+                    <span class="adm-badge gold" id="brandTotalBadge" style="font-weight:700; font-size:11px; padding:3px 8px;">1 Live Labels</span>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3205,7 +3211,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">ACTIVE HOUSE LABELS</div>
-                        <div id="brandKpiActive" style="font-size:17px; font-weight:800; color:#181512;">0 Live Brands</div>
+                        <div id="brandKpiActive" style="font-size:17px; font-weight:800; color:#181512;">1 Live Brands</div>
                     </div>
                 </div>
 
@@ -3268,12 +3274,39 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                     </thead>
                     <tbody id="brandsTableBody">
-                                            <tr>
-                            <td colspan="6" style="padding:24px; text-align:center; color:#64748B;">
-                                No brands yet. Click <strong>Add Brand</strong> to create your first house label.
-                            </td>
-                        </tr>
-                                        </tbody>
+                                                                        <tr id="brand-row-1" style="border-bottom:1px solid #f0f0f1;">
+                                <td style="text-align:center; padding:12px 8px;">
+                                    <input type="checkbox" class="brand-row-check" value="1" style="cursor:pointer; width:15px; height:15px;">
+                                </td>
+                                <td style="padding:12px 10px;">
+                                    <div class="dt-brand-avatar" id="brand-avatar-1">
+                                                                                    DT                                                                            </div>
+                                </td>
+                                <td style="padding:12px 12px;">
+                                    <strong style="font-size:14px; color:#181512; display:block;" id="brand-title-1">DT Brand&#039;s</strong>
+                                    <span style="font-size:12px; color:#646970;" id="brand-tagline-1">Direct Surat Handloom</span>
+                                </td>
+                                <td style="padding:12px 10px;">
+                                    <span class="adm-badge gold" id="brand-tier-1">Primary</span>
+                                </td>
+                                <td style="padding:12px 10px;">
+                                    <span class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:11px; padding:3px 8px; border-radius:12px;">
+                                        Active & Live                                    </span>
+                                </td>
+                                <td style="padding:12px 12px; text-align:right;">
+                                    <div style="display:flex; gap:5px; justify-content:flex-end;">
+                                        <button type="button" class="dt-btn-action-pill" onclick="openEditBrandModal(1, 'DT Brand\&#039;s', 'Primary', 'Direct Surat Handloom', 'DT', '')" style="background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F;">
+                                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                            <span>Edit</span>
+                                        </button>
+                                        <button type="button" class="dt-btn-action-pill" onclick="deleteBrandRow(1)" style="background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C;">
+                                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#B91C1C" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+                                            <span>Delete</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                                                                </tbody>
                 </table>
                 </div>
             </div>

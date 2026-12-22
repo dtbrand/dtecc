@@ -28,32 +28,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $val = (float)($_POST['discount_value'] ?? 10);
         $min = (float)($_POST['min_order_value'] ?? $_POST['min_order_amount'] ?? 0);
         $maxDiscount = (float)($_POST['max_discount'] ?? 0);
-        if (!empty($code) && $pdo !== null && !Database::isMockMode()) {
-            try {
-                // Matches the live `arniya` schema exactly, so it can never create
-                // a divergent table if it somehow runs before the migrator.
-                $pdo->exec("CREATE TABLE IF NOT EXISTS `coupons` (
-                    `id` INT AUTO_INCREMENT PRIMARY KEY,
-                    `code` VARCHAR(50) NOT NULL UNIQUE,
-                    `discount_type` ENUM('percentage','flat') DEFAULT 'percentage',
-                    `discount_value` DECIMAL(10,2) NOT NULL,
-                    `min_order_value` DECIMAL(10,2) DEFAULT 0.00,
-                    `max_discount` DECIMAL(10,2) DEFAULT 0.00,
-                    `status` ENUM('active','expired') DEFAULT 'active'
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        if (empty($code)) {
+            header('Location: /admin/marketing/?error=invalid_code');
+            exit;
+        }
+        if ($pdo === null || Database::isMockMode()) {
+            header('Location: /admin/marketing/?error=db_unavailable');
+            exit;
+        }
+        try {
+            $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $stmt = $pdo->prepare("INSERT INTO `coupons` (`code`, `discount_type`, `discount_value`, `min_order_value`, `max_discount`, `status`) VALUES (?, ?, ?, ?, ?, 'active') ON CONFLICT(`code`) DO UPDATE SET `discount_type` = excluded.`discount_type`, `discount_value` = excluded.`discount_value`, `min_order_value` = excluded.`min_order_value`, `max_discount` = excluded.`max_discount`, `status` = 'active'");
+            } else {
                 $stmt = $pdo->prepare("INSERT INTO `coupons` (`code`, `discount_type`, `discount_value`, `min_order_value`, `max_discount`, `status`) VALUES (?, ?, ?, ?, ?, 'active') ON DUPLICATE KEY UPDATE discount_type = VALUES(discount_type), discount_value = VALUES(discount_value), min_order_value = VALUES(min_order_value), max_discount = VALUES(max_discount), status = 'active'");
-                $stmt->execute([$code, $type, $val, $min, $maxDiscount]);
-            } catch (\Exception $e) {}
+            }
+            $stmt->execute([$code, $type, $val, $min, $maxDiscount]);
+        } catch (\Throwable $e) {
+            error_log('admin/marketing/index.php create_coupon failed: ' . $e->getMessage());
+            header('Location: /admin/marketing/?error=save_failed');
+            exit;
         }
         header('Location: /admin/marketing/?success=1');
         exit;
     }
     if ($_POST['action'] === 'delete_coupon') {
         $id = (int)($_POST['id'] ?? 0);
-        if ($id > 0 && $pdo !== null && !Database::isMockMode()) {
-            try {
-                $pdo->prepare("DELETE FROM coupons WHERE id = ?")->execute([$id]);
-            } catch (\Exception $e) {}
+        if ($id <= 0 || $pdo === null || Database::isMockMode()) {
+            header('Location: /admin/marketing/?error=delete_failed');
+            exit;
+        }
+        try {
+            $pdo->prepare("DELETE FROM coupons WHERE id = ?")->execute([$id]);
+        } catch (\Throwable $e) {
+            error_log('admin/marketing/index.php delete_coupon failed: ' . $e->getMessage());
+            header('Location: /admin/marketing/?error=delete_failed');
+            exit;
         }
         header('Location: /admin/marketing/?deleted=1');
         exit;
@@ -118,6 +128,29 @@ $activeCouponsCount = count($couponsList);
                     <a href="/admin" class="adm-btn-secondary dt-btn dt-btn-pale"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:4px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Back to Main Console</a>
                 </div>
             </div>
+
+            <?php if (!empty($_GET['error'])): ?>
+                <?php
+                    $errMap = [
+                        'invalid_code' => 'Please enter a valid coupon code.',
+                        'db_unavailable' => 'Database unavailable — coupon was NOT saved.',
+                        'save_failed' => 'Could not save coupon to database. Check migration status and logs.',
+                        'delete_failed' => 'Could not delete coupon from database.',
+                    ];
+                    $errMsg = $errMap[(string)$_GET['error']] ?? 'Operation failed. Changes were NOT saved.';
+                ?>
+                <div style="background:#FEF2F2; color:#991B1B; border:1px solid #FCA5A5; border-radius:8px; padding:10px 14px; font-size:0.85rem; font-weight:700; margin-bottom:14px;">
+                    <?= htmlspecialchars($errMsg, ENT_QUOTES, 'UTF-8') ?>
+                </div>
+            <?php elseif (!empty($_GET['success'])): ?>
+                <div style="background:#ECFDF5; color:#065F46; border:1px solid #6EE7B7; border-radius:8px; padding:10px 14px; font-size:0.85rem; font-weight:700; margin-bottom:14px;">
+                    Coupon saved to database.
+                </div>
+            <?php elseif (!empty($_GET['deleted'])): ?>
+                <div style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; border-radius:8px; padding:10px 14px; font-size:0.85rem; font-weight:700; margin-bottom:14px;">
+                    Coupon deleted from database.
+                </div>
+            <?php endif; ?>
 
             <!-- KPI Metric Cards -->
             <div class="adm-kpi-grid">

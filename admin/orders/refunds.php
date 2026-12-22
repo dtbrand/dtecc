@@ -183,13 +183,14 @@ try {
 
                 <!-- Interactive Subnav Filter Pills -->
                 <?php
-                    $_refPendingCnt = count(array_filter($refundOrders, fn($ro) => strtolower((string)($ro['payment_status'] ?? '')) !== 'refunded'));
+                    $_refPendingCnt = count(array_filter($refundOrders, fn($ro) => strtolower((string)($ro['payment_status'] ?? '')) !== 'refunded' && strtolower((string)($ro['payment_status'] ?? '')) !== 'partially_refunded'));
+                    $_refProcessingCnt = count(array_filter($refundOrders, fn($ro) => strtolower((string)($ro['payment_status'] ?? '')) === 'partially_refunded'));
                     $_refSettledCnt = count(array_filter($refundOrders, fn($ro) => strtolower((string)($ro['payment_status'] ?? '')) === 'refunded'));
                 ?>
                 <div class="dt-refund-subnav">
                     <button type="button" onclick="window.DT_REFUNDS.filterByStatus('all', this)" class="dt-refund-subnav-pill active">All Refunds <small><?php echo count($refundOrders); ?></small></button>
                     <button type="button" onclick="window.DT_REFUNDS.filterByStatus('pending', this)" class="dt-refund-subnav-pill">Pending Approval <small><?php echo $_refPendingCnt; ?></small></button>
-                    <button type="button" onclick="window.DT_REFUNDS.filterByStatus('processing', this)" class="dt-refund-subnav-pill">Gateway Processing <small>0</small></button>
+                    <button type="button" onclick="window.DT_REFUNDS.filterByStatus('processing', this)" class="dt-refund-subnav-pill">Gateway Processing <small><?php echo $_refProcessingCnt; ?></small></button>
                     <button type="button" onclick="window.DT_REFUNDS.filterByStatus('settled', this)" class="dt-refund-subnav-pill">Settled &amp; Cleared <small><?php echo $_refSettledCnt; ?></small></button>
                 </div>
 
@@ -287,12 +288,14 @@ try {
                                         $amount = (float)($ro['total_amount'] ?? 0);
                                         $payStatus = strtolower($ro['payment_status'] ?? '');
                                         $isSettled = ($payStatus === 'refunded');
-                                        $statusClass = $isSettled ? 'delivered' : 'pending';
-                                        $statusLabel = $isSettled ? 'Settled' : 'Pending Approval';
+                                        $isProcessing = ($payStatus === 'partially_refunded');
+                                        $statusClass = $isSettled ? 'delivered' : ($isProcessing ? 'processing' : 'pending');
+                                        $statusLabel = $isSettled ? 'Settled' : ($isProcessing ? 'Gateway Processing' : 'Pending Approval');
                                         $dateStr = $ro['created_at'] ? date('d M Y', strtotime($ro['created_at'])) : 'Recent';
-                                        $utrStr = htmlspecialchars($ro['tracking_number'] ?: ('REF-' . substr(md5($ro['id']), 0, 8)));
+                                        $utrRaw = trim((string)($ro['tracking_number'] ?? ''));
+                                        $utrStr = htmlspecialchars($utrRaw !== '' ? $utrRaw : '—', ENT_QUOTES, 'UTF-8');
                                     ?>
-                                    <tr data-status="<?php echo $isSettled ? 'settled' : 'pending'; ?>" data-method="<?php echo $method; ?>">
+                                    <tr data-status="<?php echo $isSettled ? 'settled' : ($isProcessing ? 'processing' : 'pending'); ?>" data-method="<?php echo $method; ?>">
                                         <td class="col-ref-id" style="white-space:nowrap; font-weight:800; color:#8A681F;"><?php echo $refId; ?></td>
                                         <td class="col-ref-order" style="white-space:nowrap;"><a href="/admin/orders/view.php?id=<?php echo $ordNum; ?>" class="dt-order-id-link"><?php echo $ordNum; ?></a></td>
                                         <td class="col-ref-customer">

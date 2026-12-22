@@ -39,10 +39,6 @@ $sessDir = $tmpDir . '/sessions';
 $pdo = new PDO('sqlite:' . $dbPath);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec((string)file_get_contents($root . '/cloudflare/schema.sql'));
-$pdo->exec("
-    CREATE TABLE IF NOT EXISTS product_brands (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, description TEXT DEFAULT '', tier TEXT DEFAULT 'Primary', logo_url TEXT DEFAULT '', status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
-    CREATE TABLE IF NOT EXISTS product_attributes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, type TEXT DEFAULT 'Text Badge / Pill', values_json TEXT DEFAULT '[]', status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
-");
 $pwHash = password_hash('AdminPass@2026!', PASSWORD_BCRYPT);
 $pdo->prepare("INSERT INTO users (id, name, email, password_hash, role, status) VALUES (1, 'Audit Admin', 'ab.admin@dt.local', ?, 'super_admin', 'active')")->execute([$pwHash]);
 $pdo->exec("INSERT INTO categories (id, name, slug, status, display_order) VALUES (10, 'Silk', 'silk-ab', 'active', 1)");
@@ -153,11 +149,17 @@ try {
     $rvDb = (string)$pdo->query('SELECT status FROM reviews WHERE id = 701')->fetchColumn();
     ab_assert($rv['status'] === 200 && !empty($rv['json']['success']) && $rvDb === 'approved', 'api/reviews.php update_status persists approved status in DB', $rv['body']);
 
-    // 2. content.php toggle_collection (+ 404 on missing)
+    // 2. content.php toggle_collection (+ 404 on missing) & delete_collection (+ 400/404)
     $cc = ab_http($base . '/api/content.php', $cookie, 'POST', ['action' => 'toggle_collection', 'id' => 201], $hdr);
     $ccDb = (string)$pdo->query('SELECT status FROM curated_collections WHERE id = 201')->fetchColumn();
     $cc404 = ab_http($base . '/api/content.php', $cookie, 'POST', ['action' => 'toggle_collection', 'id' => 9999], $hdr);
     ab_assert($cc['status'] === 200 && $ccDb === 'inactive' && $cc404['status'] === 404, 'api/content.php toggle_collection toggles DB row and returns 404 on missing ID', $cc['body']);
+
+    $cd400 = ab_http($base . '/api/content.php', $cookie, 'POST', ['action' => 'delete_collection', 'id' => 0], $hdr);
+    $cd404 = ab_http($base . '/api/content.php', $cookie, 'POST', ['action' => 'delete_collection', 'id' => 9999], $hdr);
+    $cd = ab_http($base . '/api/content.php', $cookie, 'POST', ['action' => 'delete_collection', 'id' => 201], $hdr);
+    $cdRem = (int)$pdo->query('SELECT COUNT(*) FROM curated_collections WHERE id = 201')->fetchColumn();
+    ab_assert($cd400['status'] === 400 && $cd404['status'] === 404 && $cd['status'] === 200 && $cdRem === 0, 'api/content.php delete_collection validates ID (400/404) and deletes row from DB', $cd['body']);
 
     // 3. categories.php reorder_subcategories + unknown write action 400
     $sc = ab_http($base . '/api/categories.php', $cookie, 'POST', [
@@ -198,8 +200,19 @@ try {
         && str_contains($sb, 'id="admSubmenu-audit"')
         && str_contains($sb, '/admin/orders/cancelled.php')
         && str_contains($sb, '/admin/customers/addresses.php')
-        && str_contains($sb, '/admin/notifications/whatsapp.php'),
+        && str_contains($sb, '/admin/notifications/whatsapp.php')
+        && str_contains($sb, '/admin/catalogue/categories/bulk-actions.php'),
         'adminsidebar.php removes fake badges, fixes submenu markup/toggles, and links missing module pages'
+    );
+
+    $mkt = (string)file_get_contents($root . '/admin/marketing/index.php');
+    $ref = (string)file_get_contents($root . '/admin/orders/refunds.php');
+    ab_assert(
+        stripos($mkt, 'CREATE TABLE IF NOT EXISTS') === false
+        && stripos($mkt, 'arniya') === false
+        && !str_contains($ref, "md5(\$ro['id'])")
+        && !str_contains($ref, 'Gateway Processing <small>0</small>'),
+        'admin/marketing/index.php removes runtime DDL & admin/orders/refunds.php removes fake MD5 UTR / hardcoded count'
     );
 
     $wa = (string)file_get_contents($root . '/admin/notifications/whatsapp.php');

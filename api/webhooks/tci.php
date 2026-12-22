@@ -67,16 +67,20 @@ if ($pdo !== null && !Database::isMockMode()) {
         $dupStmt->execute([$eventId]);
         $dup = $dupStmt->fetch(\PDO::FETCH_ASSOC);
         if ($dup && ($dup['status'] ?? '') === 'processed') {
-            $pdo->prepare("UPDATE webhook_events SET attempts = attempts + 1, updated_at = NOW() WHERE id = ?")->execute([(int)$dup['id']]);
+            $pdo->prepare("UPDATE webhook_events SET attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$dup['id']]);
             echo json_encode(['success' => true, 'status' => 'REPLAY_IGNORED', 'event_id' => $eventId]);
             exit;
         }
 
-        $insStmt = $pdo->prepare("
-            INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at)
-            VALUES ('tci', ?, ?, 'tci', ?, 1, 'processing', NOW())
-            ON DUPLICATE KEY UPDATE attempts = attempts + 1, updated_at = NOW()
-        ");
+        $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+        $insSql = $driver === 'sqlite'
+            ? "INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at)
+               VALUES ('tci', ?, ?, 'tci', ?, 1, 'processing', CURRENT_TIMESTAMP)
+               ON CONFLICT(event_id) DO UPDATE SET attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP"
+            : "INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at)
+               VALUES ('tci', ?, ?, 'tci', ?, 1, 'processing', CURRENT_TIMESTAMP)
+               ON DUPLICATE KEY UPDATE attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP";
+        $insStmt = $pdo->prepare($insSql);
         $insStmt->execute([$eventId, 'freight.' . ($status !== '' ? preg_replace('/[^a-z0-9_]+/', '_', $status) : 'update'), $rawPayload]);
 
         if ($awb !== '') {
@@ -95,7 +99,7 @@ if ($pdo !== null && !Database::isMockMode()) {
             }
         }
 
-        $pdo->prepare("UPDATE webhook_events SET status = 'processed', processed_at = NOW() WHERE event_id = ?")->execute([$eventId]);
+        $pdo->prepare("UPDATE webhook_events SET status = 'processed', processed_at = CURRENT_TIMESTAMP WHERE event_id = ?")->execute([$eventId]);
     } catch (\Throwable $e) {
         error_log('TCI webhook error: ' . $e->getMessage());
     }

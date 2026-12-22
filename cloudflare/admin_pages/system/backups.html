@@ -289,6 +289,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2536,9 +2542,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="7a909a7fd5d88371b186d71447c1eb62" />
+<meta name="csrf-token" content="1cd3555adf5510921ca6e08449fc2c6c" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '7a909a7fd5d88371b186d71447c1eb62';
+window.DT_ADMIN_CSRF_TOKEN = '1cd3555adf5510921ca6e08449fc2c6c';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3284,7 +3290,7 @@ window.showToast = window.showToast || function(msg, type) {
 async function sysRunBackup() {
     sysToast('Initiating database snapshot backup…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: '7a909a7fd5d88371b186d71447c1eb62' });
+        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: '1cd3555adf5510921ca6e08449fc2c6c' });
         sysToast(data.message || 'Backup started.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
     } catch (e) { sysToast('Backup failed.', 'error'); }
@@ -3319,7 +3325,7 @@ async function sysExecuteDeleteBackup() {
             action: 'backup_delete',
             file,
             password: pwd,
-            _csrf: '7a909a7fd5d88371b186d71447c1eb62'
+            _csrf: '1cd3555adf5510921ca6e08449fc2c6c'
         });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 1400);

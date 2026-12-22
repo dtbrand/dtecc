@@ -289,6 +289,12 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                <span>Category Bulk Actions</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                                 <span>Reorder Categories</span>
@@ -2536,9 +2542,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="2cd2c628cf5f64b44dd9edd958750bac" />
+<meta name="csrf-token" content="1a9e8bd66fd66de2c6f8d37a2a1c7ddb" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '2cd2c628cf5f64b44dd9edd958750bac';
+window.DT_ADMIN_CSRF_TOKEN = '1a9e8bd66fd66de2c6f8d37a2a1c7ddb';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3141,7 +3147,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
                     </div>
                     <div class="sys-health-label">Tables</div>
-                    <div class="sys-health-value">90</div>
+                    <div class="sys-health-value">103</div>
                     <div class="sys-health-meta">All table types</div>
                 </div>
                 <div class="sys-health-card pass">
@@ -3149,7 +3155,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                     </div>
                     <div class="sys-health-label">Total DB Size</div>
-                    <div class="sys-health-value">668 KB</div>
+                    <div class="sys-health-value">880 KB</div>
                     <div class="sys-health-meta">Data + indexes</div>
                 </div>
             </div>
@@ -3525,9 +3531,33 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">cron_jobs</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">curated_collections</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">1</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">curated_product_lists</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
                             <td class="mono">0 B</td>
                             <td class="mono">0 B</td>
                             <td>
@@ -3609,6 +3639,30 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">integration_diagnostics</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">integration_logs</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">integrations</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">7</td>
@@ -3646,6 +3700,18 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                                                 <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">notification_logs</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">notification_providers</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">0</td>
                             <td class="mono">0 B</td>
@@ -3741,6 +3807,18 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">password_resets</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">payment_gateways</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">4</td>
@@ -3766,6 +3844,18 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                                                 <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">payment_transactions</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">payment_webhooks</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">0</td>
                             <td class="mono">0 B</td>
@@ -3921,6 +4011,18 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">rate_limits</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">reseller_customers</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">0</td>
@@ -4041,6 +4143,42 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">shipping_carriers</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">shipping_exceptions</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">shipping_zone_rates</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">shipping_zones</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">3</td>
@@ -4125,6 +4263,18 @@ window.showToast = window.showToast || function(msg, type) {
                             <td class="mono" style="font-size:11px;">—</td>
                         </tr>
                                                 <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">system_logs</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">system_settings</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">0</td>
@@ -4198,6 +4348,18 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                                                 <tr class="db-table-row">
                             <td class="mono" style="font-weight:700;color:#1F2937;">wallet_transactions</td>
+                            <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
+                            <td class="mono">0</td>
+                            <td class="mono">0 B</td>
+                            <td class="mono">0 B</td>
+                            <td>
+                                                                <span style="font-size:11px;color:#15803D;font-weight:700;">Clean</span>
+                                                            </td>
+                            <td style="font-size:11px;color:#64748B;font-family:monospace;">UTF-8</td>
+                            <td class="mono" style="font-size:11px;">—</td>
+                        </tr>
+                                                <tr class="db-table-row">
+                            <td class="mono" style="font-weight:700;color:#1F2937;">wallets</td>
                             <td><span class="sys-health-badge" style="background:#EFF6FF;color:#1D4ED8;font-size:.6rem;">SQLite</span></td>
                             <td class="mono">0</td>
                             <td class="mono">0 B</td>
@@ -4339,7 +4501,7 @@ function filterTables() {
 async function sysDbOptimize() {
     sysToast('Optimizing and defragmenting database tables…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'db_optimize', _csrf: '2cd2c628cf5f64b44dd9edd958750bac' });
+        const data = await sysPost('/api/system.php', { action: 'db_optimize', _csrf: '1a9e8bd66fd66de2c6f8d37a2a1c7ddb' });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
     } catch(e) { sysToast('Optimize failed.', 'error'); }

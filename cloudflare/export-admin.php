@@ -54,7 +54,7 @@ $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 $pdo->exec(file_get_contents($root . '/cloudflare/schema.sql'));
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS product_brands (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, tagline TEXT, description TEXT DEFAULT '', tier TEXT DEFAULT 'Primary Flagship', logo_url TEXT DEFAULT '', status TEXT DEFAULT 'active');
-    INSERT OR IGNORE INTO product_brands (id, name, slug, tagline, status) VALUES (1, 'DT Brand''s', 'dt-brands', 'Direct Surat Handloom', 'active');
+    INSERT OR IGNORE INTO product_brands (id, name, slug, description, status) VALUES (1, 'DT Brand''s', 'dt-brands', 'Direct Surat Handloom', 'active');
     CREATE TABLE IF NOT EXISTS product_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, status TEXT DEFAULT 'active');
     INSERT OR IGNORE INTO product_categories (id, name, slug, status) VALUES (1, 'Kanjivaram Silk', 'kanjivaram-silk', 'active');
     CREATE TABLE IF NOT EXISTS product_attributes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, type TEXT DEFAULT 'Text Badge / Pill', values_json TEXT DEFAULT '[]', status TEXT DEFAULT 'active');
