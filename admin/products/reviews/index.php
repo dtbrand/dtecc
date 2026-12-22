@@ -133,6 +133,9 @@ if ($statusFilter !== '' && in_array(strtolower($statusFilter), ['approved', 'pe
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                         <span>Back to Products</span>
                     </a>
+                    <a href="/admin/products/reviews/pending.php" class="dt-btn dt-btn-pale" style="height:32px; font-size:12px; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                        <span>Pending Queue (<?php echo (int)$counts['pending']; ?>)</span>
+                    </a>
                     <button type="button" class="dt-btn dt-btn-gold" onclick="openAddReviewModal()" style="padding:0 14px; height:32px; font-size:12.5px; font-weight:800; display:inline-flex; align-items:center; gap:6px;">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>Add Manual Review</span>

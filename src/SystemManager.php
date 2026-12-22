@@ -157,6 +157,9 @@ class SystemManager
         }
 
         try {
+            if (strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME)) === 'sqlite') {
+                return;
+            }
             $this->pdo->exec("CREATE TABLE IF NOT EXISTS `settings` (
                 `id` INT AUTO_INCREMENT PRIMARY KEY,
                 `key_name` VARCHAR(100) NOT NULL UNIQUE,
@@ -1617,7 +1620,11 @@ HTML;
         if ($this->pdo !== null && !Database::isMockMode()) {
             @set_time_limit(300);
             try {
-                $tables = $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+                $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                $isSqlite = ($driver === 'sqlite');
+                $tables = $isSqlite
+                    ? $this->pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC")->fetchAll(\PDO::FETCH_COLUMN)
+                    : $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
                 $fh = fopen($path, 'w');
                 if (!$fh) {
                     return ['success' => false, 'message' => 'Could not write to backups directory.'];
@@ -1625,24 +1632,51 @@ HTML;
 
                 fwrite($fh, "-- DT Brand's database snapshot\n");
                 fwrite($fh, '-- Generated: ' . date('c') . "\n");
-                fwrite($fh, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+                if ($isSqlite) {
+                    fwrite($fh, "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n\n");
+                } else {
+                    fwrite($fh, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+                }
 
-                foreach ($tables as $table) {
-                    $create = $this->pdo->query("SHOW CREATE TABLE `" . str_replace('`', '', (string)$table) . "`")->fetch(\PDO::FETCH_NUM);
-                    if (!$create) continue;
-                    fwrite($fh, "DROP TABLE IF EXISTS `{$table}`;\n");
-                    fwrite($fh, $create[1] . ";\n\n");
+                foreach ($tables ?: [] as $table) {
+                    $safeTbl = str_replace('`', '', (string)$table);
+                    if (!preg_match('/^[a-zA-Z0-9_]+$/', $safeTbl)) {
+                        continue;
+                    }
+                    if ($isSqlite) {
+                        $ddlStmt = $this->pdo->prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1");
+                        $ddlStmt->execute([$safeTbl]);
+                        $createSql = (string)$ddlStmt->fetchColumn();
+                        if ($createSql === '') {
+                            continue;
+                        }
+                        fwrite($fh, "DROP TABLE IF EXISTS `{$safeTbl}`;\n");
+                        fwrite($fh, $createSql . ";\n\n");
+                    } else {
+                        $create = $this->pdo->query("SHOW CREATE TABLE `{$safeTbl}`")->fetch(\PDO::FETCH_NUM);
+                        if (!$create) {
+                            continue;
+                        }
+                        fwrite($fh, "DROP TABLE IF EXISTS `{$safeTbl}`;\n");
+                        fwrite($fh, $create[1] . ";\n\n");
+                    }
 
-                    $stmt = $this->pdo->query("SELECT * FROM `{$table}`");
-                    while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-                        $cols = '`' . implode('`, `', array_keys($row)) . '`';
-                        $vals = array_map(fn($v) => $v === null ? 'NULL' : $this->pdo->quote((string)$v), array_values($row));
-                        fwrite($fh, "INSERT INTO `{$table}` ({$cols}) VALUES (" . implode(', ', $vals) . ");\n");
+                    $stmt = $this->pdo->query("SELECT * FROM `{$safeTbl}`");
+                    if ($stmt) {
+                        while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                            $cols = '`' . implode('`, `', array_keys($row)) . '`';
+                            $vals = array_map(fn($v) => $v === null ? 'NULL' : $this->pdo->quote((string)$v), array_values($row));
+                            fwrite($fh, "INSERT INTO `{$safeTbl}` ({$cols}) VALUES (" . implode(', ', $vals) . ");\n");
+                        }
                     }
                     fwrite($fh, "\n");
                 }
 
-                fwrite($fh, "SET FOREIGN_KEY_CHECKS=1;\n");
+                if ($isSqlite) {
+                    fwrite($fh, "COMMIT;\nPRAGMA foreign_keys=ON;\n");
+                } else {
+                    fwrite($fh, "SET FOREIGN_KEY_CHECKS=1;\n");
+                }
                 fclose($fh);
             } catch (\Throwable $e) {
                 return ['success' => false, 'message' => 'Snapshot creation failed: ' . $e->getMessage()];
