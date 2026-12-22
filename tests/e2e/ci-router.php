@@ -82,6 +82,8 @@ if (!is_file($dbPath)) {
         CREATE TABLE IF NOT EXISTS product_attributes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, slug TEXT, type TEXT DEFAULT 'Text Badge / Pill', values_json TEXT DEFAULT '[]', status TEXT DEFAULT 'active');
         CREATE TABLE IF NOT EXISTS system_settings (key_name TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, key_name TEXT NOT NULL, hits INTEGER DEFAULT 1, window_start INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS admin_roles (slug TEXT PRIMARY KEY);
+        INSERT OR IGNORE INTO admin_roles (slug) VALUES ('super_admin'), ('admin'), ('manager'), ('catalog_staff'), ('support_staff');
         CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, user_id INTEGER, user_name TEXT DEFAULT '', role TEXT DEFAULT '', ip_address TEXT, user_agent TEXT, device_type TEXT DEFAULT 'desktop', status TEXT DEFAULT 'active', last_activity TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
         INSERT OR IGNORE INTO product_categories (id, name, slug, status) VALUES (1, 'Kanjivaram Silk', 'kanjivaram-silk', 'active');
         INSERT OR IGNORE INTO categories (id, name, slug, description, image, display_order, status, products_count) VALUES (99, 'Sarees', 'sarees', 'Signature Ethnic Silk Sarees', '/assets/images/product1.png', 9, 'active', 1);

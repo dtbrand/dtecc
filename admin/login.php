@@ -11,8 +11,8 @@ dt_session_start();
 
 // Handle Logout
 if (isset($_GET['action']) && $_GET['action'] === 'logout') {
-    unset($_SESSION['admin_logged_in']);
-    unset($_SESSION['admin_user']);
+    require_once __DIR__ . '/../src/Auth.php';
+    \DTBrand\Auth::adminLogout();
     session_destroy();
     // Trailing slash: `admin/login` is a directory, so the slashless form costs an
     // extra 301 hop on every sign-out. See the note on the login form below.
@@ -21,7 +21,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
 }
 
 // If already logged in, redirect to Admin Dashboard
-if (isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
+require_once __DIR__ . '/../src/Auth.php';
+if (\DTBrand\Auth::isAdminLoggedIn()) {
     header("Location: /admin/");
     exit;
 }
