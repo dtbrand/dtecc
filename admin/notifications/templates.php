@@ -447,7 +447,7 @@ function handleExecuteTestSend(e) {
         amount: document.getElementById('testVarAmount').value,
         courier: document.getElementById('testVarCourier').value,
         tracking_no: 'DL98234112',
-        tracking_url: 'https://yourdomain.com/track'
+        tracking_url: window.location.origin + '/track'
     };
 
     window.DTNotifications.sendTest(ch, rec, key, vars, { recipient_name: vars.customer_name }, btn)

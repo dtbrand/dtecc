@@ -153,7 +153,7 @@ $hasToken = trim((string)getenv('WHATSAPP_ACCESS_TOKEN')) !== ''
 
                     <div class="adm-form-group" style="margin-bottom:14px;">
                         <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Campaign Message Text</label>
-                        <textarea class="adm-form-input wa-textarea" id="dtWaMsg" rows="4" style="width:100%; height:auto; padding:10px 12px; font-size:12.5px; box-sizing:border-box; resize:none;" oninput="DTWhatsApp.syncMockup('dtWaMsg', 'bcastMockupBody')">Namaste! DT Brand's &amp; Jai Hanuman Tex is offering factory-direct rates on our latest pure Silk &amp; Banarasi Saree lots. View catalogue: https://yourdomain.com/shop</textarea>
+                        <textarea class="adm-form-input wa-textarea" id="dtWaMsg" rows="4" style="width:100%; height:auto; padding:10px 12px; font-size:12.5px; box-sizing:border-box; resize:none;" oninput="DTWhatsApp.syncMockup('dtWaMsg', 'bcastMockupBody')">Namaste! DT Brand's &amp; Jai Hanuman Tex is offering factory-direct rates on our latest pure Silk &amp; Banarasi Saree lots. View catalogue: <?= htmlspecialchars((rtrim((string)(getenv('APP_URL') ?: ''), '/') ?: (!empty($_SERVER['HTTP_HOST']) ? (((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://') . $_SERVER['HTTP_HOST']) : '')) . '/shop') ?></textarea>
                     </div>
 
                     <!-- Progress bar -->
@@ -193,7 +193,7 @@ $hasToken = trim((string)getenv('WHATSAPP_ACCESS_TOKEN')) !== ''
                                 <div class="wa-bubble-time">10:45 AM</div>
                             </div>
                             <div class="wa-chat-bubble wa-bubble-sent">
-                                <div id="bcastMockupBody">Namaste! DT Brand's &amp; Jai Hanuman Tex is offering factory-direct rates on our latest pure Silk &amp; Banarasi Saree lots. View catalogue: https://yourdomain.com/shop</div>
+                                <div id="bcastMockupBody">Namaste! DT Brand's &amp; Jai Hanuman Tex is offering factory-direct rates on our latest pure Silk &amp; Banarasi Saree lots. View catalogue: <?= htmlspecialchars((rtrim((string)(getenv('APP_URL') ?: ''), '/') ?: (!empty($_SERVER['HTTP_HOST']) ? (((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://') . $_SERVER['HTTP_HOST']) : '')) . '/shop') ?></div>
                                 <div class="wa-bubble-time">
                                     <span>Just now</span>
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.4"><path d="M18 6L7 17l-5-5"></path><path d="M22 10l-7.5 7.5L13 16"></path></svg>

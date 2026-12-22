@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if ($pdo && $txId > 0 && !empty($orderNum)) {
         try {
             // 1. Update Transaction
-            $stmt1 = $pdo->prepare("UPDATE `payment_transactions` SET `status` = 'captured', `notes` = 'Manually approved by admin', `updated_at` = NOW() WHERE `id` = :id");
+            $stmt1 = $pdo->prepare("UPDATE `payment_transactions` SET `status` = 'captured', `notes` = 'Manually approved by admin', `updated_at` = CURRENT_TIMESTAMP WHERE `id` = :id");
             $stmt1->execute([':id' => $txId]);
 
             // 2. Mark order paid & adjust inventory stock

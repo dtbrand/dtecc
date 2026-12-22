@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $msgOk = Database::execute("
                 INSERT INTO categories (name, slug, description, image, status, display_order, created_at)
-                VALUES (?, ?, ?, ?, 'active', 99, NOW())
+                VALUES (?, ?, ?, ?, 'active', 99, CURRENT_TIMESTAMP)
             ", [$name, $slug, $desc, $img]);
             $msg = $msgOk
                 ? 'Category "' . $name . '" created.'

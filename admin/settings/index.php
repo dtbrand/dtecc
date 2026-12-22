@@ -31,16 +31,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_settings'])) {
                 'company_gstin' => $gstin,
                 'warehouse_address' => $address
             ];
+            $driver = (string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
             foreach ($settingsMap as $k => $v) {
-                $stmt = $pdo->prepare("INSERT INTO settings (`key_name`, `value`, `updated_at`) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `updated_at` = NOW()");
+                if ($driver === 'sqlite') {
+                    $stmt = $pdo->prepare("INSERT INTO settings (`key_name`, `value`, `updated_at`) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(`key_name`) DO UPDATE SET `value` = excluded.`value`, `updated_at` = CURRENT_TIMESTAMP");
+                } else {
+                    $stmt = $pdo->prepare("INSERT INTO settings (`key_name`, `value`, `updated_at`) VALUES (?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `updated_at` = CURRENT_TIMESTAMP");
+                }
                 $stmt->execute([$k, $v]);
             }
             $message = "Settings updated successfully in database!";
         } catch (\Exception $e) {
-            $message = "Saved locally!";
+            error_log('admin/settings/index.php save error: ' . $e->getMessage());
+            $message = "Error saving settings — database write failed. Changes were NOT saved.";
         }
     } else {
-        $message = "Settings saved successfully!";
+        $message = "Database unavailable — settings were NOT saved.";
     }
 }
 

@@ -2536,9 +2536,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="ffbc172e4773fe32a3d4d661ddbb1ad1" />
+<meta name="csrf-token" content="7a909a7fd5d88371b186d71447c1eb62" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'ffbc172e4773fe32a3d4d661ddbb1ad1';
+window.DT_ADMIN_CSRF_TOKEN = '7a909a7fd5d88371b186d71447c1eb62';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3234,9 +3234,9 @@ window.showToast = window.showToast || function(msg, type) {
         <span>PHP <strong>8.5</strong> &bull; Session CSRF Guard Active</span>
     </div>
 
-    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
         <span>© 2026 <strong>DT Brand's & Jai Hanuman Tex</strong>. All Rights Reserved.</span>
-        <a href="https://yourdomain.com/" target="_blank" style="color:#8A681F; font-weight:700; text-decoration:none;">yourdomain.com <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:3px; vertical-align:middle;"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
+        <a href="/" target="_blank" style="color:#8A681F; font-weight:700; text-decoration:none;">View Storefront <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:3px; vertical-align:middle;"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
     </div>
 </footer>
 
@@ -3284,7 +3284,7 @@ window.showToast = window.showToast || function(msg, type) {
 async function sysRunBackup() {
     sysToast('Initiating database snapshot backup…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: 'ffbc172e4773fe32a3d4d661ddbb1ad1' });
+        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: '7a909a7fd5d88371b186d71447c1eb62' });
         sysToast(data.message || 'Backup started.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
     } catch (e) { sysToast('Backup failed.', 'error'); }
@@ -3319,7 +3319,7 @@ async function sysExecuteDeleteBackup() {
             action: 'backup_delete',
             file,
             password: pwd,
-            _csrf: 'ffbc172e4773fe32a3d4d661ddbb1ad1'
+            _csrf: '7a909a7fd5d88371b186d71447c1eb62'
         });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 1400);

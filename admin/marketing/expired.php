@@ -23,7 +23,7 @@ $expiredCoupons = [];
 
 if ($pdo !== null && !Database::isMockMode()) {
     try {
-        $stmt = $pdo->query("SELECT * FROM coupons WHERE status != 'active' OR (expires_at IS NOT NULL AND expires_at < NOW()) OR (usage_limit > 0 AND used_count >= usage_limit) ORDER BY id DESC");
+        $stmt = $pdo->query("SELECT * FROM coupons WHERE status != 'active' OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP) OR (usage_limit > 0 AND used_count >= usage_limit) ORDER BY id DESC");
         $expiredCoupons = $stmt->fetchAll(\PDO::FETCH_ASSOC);
     } catch (\Throwable $e) {}
 }

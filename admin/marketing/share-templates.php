@@ -71,13 +71,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $templates = ContentManager::getShareTemplates(false);
 
 // Demo data for simulator
+$__shareBase = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+if ($__shareBase === '' && !empty($_SERVER['HTTP_HOST'])) {
+    $__shareProto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $__shareBase = $__shareProto . $_SERVER['HTTP_HOST'];
+}
 $sampleVars = [
     'product_title' => 'Pure Paithani Silk Saree — Peacock Border Zari',
     'mrp' => '4,999',
     'reseller_price' => '2,450',
     'reseller_margin' => '2,549',
-    'shop_url' => 'https://yourdomain.com/shop/pure-paithani-silk',
-    'order_link' => 'https://yourdomain.com/checkout?direct=1',
+    'shop_url' => ($__shareBase !== '' ? $__shareBase : '') . '/shop/pure-paithani-silk',
+    'order_link' => ($__shareBase !== '' ? $__shareBase : '') . '/checkout?direct=1',
     'phone' => '+91 70463 63528'
 ];
 ?>
