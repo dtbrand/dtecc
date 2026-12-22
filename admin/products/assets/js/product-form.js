@@ -471,7 +471,7 @@
             gTitle.textContent = title ? title + " | DT Brand's" : 'Product title not set';
         }
         if (gUrl) {
-            gUrl.textContent = 'https://yourdomain.com/product/' + (slug || '...');
+            gUrl.textContent = window.location.origin + '/product/' + (slug || '...');
         }
         if (gDesc) {
             gDesc.textContent = desc ? desc.slice(0, 160) : 'No description yet — Google will pick its own snippet.';

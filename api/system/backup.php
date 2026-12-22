@@ -114,7 +114,7 @@ if ($method === 'POST' && ($_POST['action'] ?? '') === 'verify') {
 if ($method === 'POST' && ($_POST['action'] ?? '') === 'create') {
     @set_time_limit(300);
     try {
-        $tables = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+        $driver = strtolower((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
         $stamp = date('Ymd_His');
         $name = 'dt_snapshot_' . $stamp . '.sql';
         $path = $backupDir . '/' . $name;
@@ -127,22 +127,47 @@ if ($method === 'POST' && ($_POST['action'] ?? '') === 'create') {
         }
         fwrite($fh, "-- DT Brand's database snapshot\n");
         fwrite($fh, '-- Generated: ' . date('c') . "\n");
+        fwrite($fh, '-- Driver: ' . $driver . "\n");
         fwrite($fh, "-- Database: " . getenv('DB_NAME') . "\n\n");
-        fwrite($fh, "SET FOREIGN_KEY_CHECKS=0;\n\n");
 
-        foreach ($tables as $table) {
-            $create = $pdo->query("SHOW CREATE TABLE `" . str_replace('`', '', (string)$table) . "`")->fetch(\PDO::FETCH_NUM);
-            if (!$create) continue;
-            fwrite($fh, "DROP TABLE IF EXISTS `{$table}`;\n");
-            fwrite($fh, $create[1] . ";\n\n");
-
-            $stmt = $pdo->query("SELECT * FROM `{$table}`");
-            while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-                $cols = '`' . implode('`, `', array_keys($row)) . '`';
-                $vals = array_map(static fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), array_values($row));
-                fwrite($fh, "INSERT INTO `{$table}` ({$cols}) VALUES (" . implode(', ', $vals) . ");\n");
+        if ($driver === 'sqlite') {
+            fwrite($fh, "PRAGMA foreign_keys=OFF;\n\n");
+            $tableRows = $pdo->query("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC")->fetchAll(\PDO::FETCH_ASSOC);
+            $tables = [];
+            foreach ($tableRows as $tr) {
+                $tName = (string)($tr['name'] ?? '');
+                $tSql = (string)($tr['sql'] ?? '');
+                if ($tName === '' || !preg_match('/^[a-zA-Z0-9_]+$/', $tName) || $tSql === '') continue;
+                $tables[] = $tName;
+                fwrite($fh, "DROP TABLE IF EXISTS \"{$tName}\";\n");
+                fwrite($fh, $tSql . ";\n\n");
+                $stmt = $pdo->query('SELECT * FROM "' . $tName . '"');
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $cols = '"' . implode('", "', array_keys($row)) . '"';
+                    $vals = array_map(static fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), array_values($row));
+                    fwrite($fh, "INSERT INTO \"{$tName}\" ({$cols}) VALUES (" . implode(', ', $vals) . ");\n");
+                }
+                fwrite($fh, "\n");
             }
-            fwrite($fh, "\n");
+            fwrite($fh, "PRAGMA foreign_keys=ON;\n");
+        } else {
+            $tables = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+            fwrite($fh, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+
+            foreach ($tables as $table) {
+                $create = $pdo->query("SHOW CREATE TABLE `" . str_replace('`', '', (string)$table) . "`")->fetch(\PDO::FETCH_NUM);
+                if (!$create) continue;
+                fwrite($fh, "DROP TABLE IF EXISTS `{$table}`;\n");
+                fwrite($fh, $create[1] . ";\n\n");
+
+                $stmt = $pdo->query("SELECT * FROM `{$table}`");
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $cols = '`' . implode('`, `', array_keys($row)) . '`';
+                    $vals = array_map(static fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), array_values($row));
+                    fwrite($fh, "INSERT INTO `{$table}` ({$cols}) VALUES (" . implode(', ', $vals) . ");\n");
+                }
+                fwrite($fh, "\n");
+            }
         }
 
         fwrite($fh, "SET FOREIGN_KEY_CHECKS=1;\n");

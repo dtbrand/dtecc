@@ -52,8 +52,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'og_image_url' => trim((string)($_POST['og_image_url'] ?? '')),
         ];
 
-        ContentManager::setSeoMetadata($route, $data);
-        $message = "SEO metadata for '{$route}' saved successfully!";
+        $__seoSaved = ContentManager::setSeoMetadata($route, $data);
+        $message = $__seoSaved
+            ? "SEO metadata for '{$route}' saved successfully!"
+            : "Failed to save SEO metadata for '{$route}' — database write failed.";
     }
 }
 
@@ -61,7 +63,13 @@ $seo = ContentManager::getSeoMetadata($currentRoute);
 $metaTitle = $seo['meta_title'] ?? 'DT Brand\'s & Jai Hanuman Tex — Direct Loom Pure Silk Sarees Wholesale';
 $metaDesc = $seo['meta_description'] ?? 'Wholesale manufacturer & direct loom exporter of authentic Paithani, Banarasi, Kanjivaram and South Silk sarees. Surat, India.';
 $metaKeywords = $seo['meta_keywords'] ?? 'silk sarees, wholesale sarees surat, paithani saree, banarasi silk, direct loom';
-$canonicalUrl = $seo['canonical_url'] ?? 'https://yourdomain.com' . $currentRoute;
+$__seoBase = rtrim((string)(getenv('APP_URL') ?: ''), '/');
+if ($__seoBase === '' && !empty($_SERVER['HTTP_HOST'])) {
+    $__seoProto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $__seoBase = $__seoProto . $_SERVER['HTTP_HOST'];
+}
+$__seoOrigin = $__seoBase !== '' ? $__seoBase : '';
+$canonicalUrl = $seo['canonical_url'] ?? ($__seoOrigin . $currentRoute);
 $ogTitle = $seo['og_title'] ?? $metaTitle;
 $ogDesc = $seo['og_description'] ?? $metaDesc;
 $ogImage = $seo['og_image_url'] ?? '/assets/images/hero-banner.png';
@@ -200,7 +208,7 @@ $ogImage = $seo['og_image_url'] ?? '/assets/images/hero-banner.png';
                     <div style="font-size:11px; color:#10B981; font-weight:700;">Live Preview</div>
                 </div>
                 <div class="dt-serp-cite">
-                    <span>https://yourdomain.com</span>
+                    <span><?= htmlspecialchars($__seoOrigin !== '' ? $__seoOrigin : '/') ?></span>
                     <span>&rsaquo;</span>
                     <span><?php echo ltrim($currentRoute, '/') ?: 'home'; ?></span>
                 </div>
