@@ -2417,41 +2417,41 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
                     <!-- Title Header -->
                     <div class="ws-ti-title-header">Tax Invoice</div>
 
-                    <!-- Top Seller Box: Arniya Logo, Address, Contact & Email -->
+                    <?php
+                        require_once __DIR__ . '/includes/seller_identity.php';
+                        $dtSeller = dt_seller_identity();
+                    ?>
+                    <!-- Top Seller Box: DT Brand's Logo, Address, Contact & Email -->
                     <div class="ws-ti-top-seller-box">
                         <div class="ws-ti-seller-brand">
-                            <!-- Arniya Stylized Calligraphy Logo Emblem -->
+                            <!-- DT Brand's Monogram Logo Emblem -->
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <svg viewBox="0 0 120 48" style="height:42px; width:auto;">
+                                <svg viewBox="0 0 155 48" style="height:42px; width:auto;">
                                     <defs>
-                                        <linearGradient id="arniyaGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <linearGradient id="dtBrandGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                                             <stop offset="0%" stop-color="#8A681F"/>
                                             <stop offset="50%" stop-color="#B45309"/>
                                             <stop offset="100%" stop-color="#78350F"/>
                                         </linearGradient>
                                     </defs>
-                                    <!-- Stylized 'A' Crest -->
-                                    <path d="M12 40L24 6l12 34M17 28h14" stroke="url(#arniyaGoldGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                                    <circle cx="24" cy="4" r="2.2" fill="#B45309"/>
-                                    <!-- Arniya Text -->
-                                    <text x="42" y="26" font-family="'Cinzel', serif, Georgia" font-size="20" font-weight="900" fill="#1E1B18" letter-spacing="1">Arniya</text>
-                                    <text x="108" y="16" font-family="sans-serif" font-size="9" font-weight="bold" fill="#B45309">®</text>
-                                    <text x="42" y="38" font-family="sans-serif" font-size="6.5" font-weight="700" fill="#8A681F" letter-spacing="1.2">MADE FOR CELEBRATIONS</text>
+                                    <rect x="4" y="6" width="32" height="36" rx="5" stroke="url(#dtBrandGoldGrad)" stroke-width="2.6" fill="none"/>
+                                    <text x="20" y="30" text-anchor="middle" font-family="'Cinzel', serif, Georgia" font-size="14" font-weight="900" fill="#B45309">DT</text>
+                                    <text x="44" y="25" font-family="'Cinzel', serif, Georgia" font-size="16" font-weight="900" fill="#1E1B18" letter-spacing="0.6">DT Brand's</text>
+                                    <text x="44" y="37" font-family="sans-serif" font-size="6.5" font-weight="700" fill="#8A681F" letter-spacing="1.1">JAI HANUMAN TEX</text>
                                 </svg>
                             </div>
                             <div class="ws-ti-seller-info">
-                                <h3>Arniya®</h3>
+                                <h3><?= htmlspecialchars($dtSeller['name'], ENT_QUOTES, 'UTF-8') ?></h3>
                                 <p>
-                                    Shop No-246<br>
-                                    Sankruti AC Market Nearby The Fabrizo,<br>
-                                    Surat Gujarat<br>
-                                    Phone: <strong>+91 70463 63528</strong><br>
-                                    State: <strong>24-Gujarat</strong>
+                                    <?= nl2br(htmlspecialchars($dtSeller['address'], ENT_QUOTES, 'UTF-8')) ?><br>
+                                    Phone: <strong><?= htmlspecialchars($dtSeller['phone'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                                    State: <strong><?= htmlspecialchars($dtSeller['state'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <?php if ($dtSeller['gstin'] !== ''): ?><br>GSTIN: <strong><?= htmlspecialchars($dtSeller['gstin'], ENT_QUOTES, 'UTF-8') ?></strong><?php endif; ?>
                                 </p>
                             </div>
                         </div>
                         <div class="ws-ti-seller-meta">
-                            Email: <strong>info@arniya.in</strong>
+                            <?php if ($dtSeller['email'] !== ''): ?>Email: <strong><?= htmlspecialchars($dtSeller['email'], ENT_QUOTES, 'UTF-8') ?></strong><?php endif; ?>
                         </div>
                     </div>
 
@@ -2592,7 +2592,7 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
                     <!-- Footer: Authorized Signature Box -->
                     <div class="ws-ti-footer-sign-row" style="display:flex; justify-content:flex-end; padding:10px 14px 12px;">
                         <div class="ws-ti-sign-box">
-                            <div style="font-weight:800; font-size:11px; margin-bottom:8px;">For Arniya®:</div>
+                            <div style="font-weight:800; font-size:11px; margin-bottom:8px;">For <?= htmlspecialchars($dtSeller['name'], ENT_QUOTES, 'UTF-8') ?>:</div>
                             <!-- Vector Signature Emblem -->
                             <div style="height:32px; display:flex; align-items:center; justify-content:center;">
                                 <svg viewBox="0 0 100 35" style="width:78px; height:28px;">
