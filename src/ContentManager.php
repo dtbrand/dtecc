@@ -274,6 +274,22 @@ class ContentManager
             $active = isset($data['is_active']) ? (int)$data['is_active'] : 1;
             $cfg = json_encode($data['config'] ?? []);
 
+            $driver = strtolower((string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $stmt = $db->prepare("
+                    INSERT INTO `homepage_sections` (`section_key`, `title`, `subtitle`, `display_order`, `is_active`)
+                    VALUES (:k, :t, :sub, :ord, :act)
+                    ON CONFLICT(`section_key`) DO UPDATE SET
+                        `title` = excluded.`title`,
+                        `subtitle` = excluded.`subtitle`,
+                        `display_order` = excluded.`display_order`,
+                        `is_active` = excluded.`is_active`
+                ");
+                return $stmt->execute([
+                    ':k' => $sectionKey, ':t' => $title, ':sub' => $subtitle,
+                    ':ord' => $order, ':act' => $active
+                ]);
+            }
             $stmt = $db->prepare("
                 INSERT INTO `homepage_sections` (`section_key`, `title`, `subtitle`, `section_type`, `display_order`, `is_active`, `config_json`, `updated_at`)
                 VALUES (:k, :t, :sub, :type, :ord, :act, :cfg, CURRENT_TIMESTAMP)
@@ -728,19 +744,35 @@ class ContentManager
         }
 
         try {
-            $stmt = $db->prepare("
-                INSERT INTO `seo_metadata` (`page_route`, `meta_title`, `meta_description`, `meta_keywords`, `og_title`, `og_description`, `og_image`, `canonical_url`, `updated_at`)
-                VALUES (:r, :t, :d, :k, :ogt, :ogd, :og, :c, CURRENT_TIMESTAMP)
-                ON DUPLICATE KEY UPDATE
-                    `meta_title` = VALUES(`meta_title`),
-                    `meta_description` = VALUES(`meta_description`),
-                    `meta_keywords` = VALUES(`meta_keywords`),
-                    `og_title` = VALUES(`og_title`),
-                    `og_description` = VALUES(`og_description`),
-                    `og_image` = VALUES(`og_image`),
-                    `canonical_url` = VALUES(`canonical_url`),
-                    `updated_at` = CURRENT_TIMESTAMP
-            ");
+            $driver = strtolower((string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $stmt = $db->prepare("
+                    INSERT INTO `seo_metadata` (`page_route`, `meta_title`, `meta_description`, `meta_keywords`, `og_title`, `og_description`, `og_image`, `canonical_url`)
+                    VALUES (:r, :t, :d, :k, :ogt, :ogd, :og, :c)
+                    ON CONFLICT(`page_route`) DO UPDATE SET
+                        `meta_title` = excluded.`meta_title`,
+                        `meta_description` = excluded.`meta_description`,
+                        `meta_keywords` = excluded.`meta_keywords`,
+                        `og_title` = excluded.`og_title`,
+                        `og_description` = excluded.`og_description`,
+                        `og_image` = excluded.`og_image`,
+                        `canonical_url` = excluded.`canonical_url`
+                ");
+            } else {
+                $stmt = $db->prepare("
+                    INSERT INTO `seo_metadata` (`page_route`, `meta_title`, `meta_description`, `meta_keywords`, `og_title`, `og_description`, `og_image`, `canonical_url`, `updated_at`)
+                    VALUES (:r, :t, :d, :k, :ogt, :ogd, :og, :c, CURRENT_TIMESTAMP)
+                    ON DUPLICATE KEY UPDATE
+                        `meta_title` = VALUES(`meta_title`),
+                        `meta_description` = VALUES(`meta_description`),
+                        `meta_keywords` = VALUES(`meta_keywords`),
+                        `og_title` = VALUES(`og_title`),
+                        `og_description` = VALUES(`og_description`),
+                        `og_image` = VALUES(`og_image`),
+                        `canonical_url` = VALUES(`canonical_url`),
+                        `updated_at` = CURRENT_TIMESTAMP
+                ");
+            }
             return $stmt->execute([
                 ':r' => $pageRoute,
                 ':t' => $data['meta_title'] ?? '',
@@ -829,6 +861,17 @@ class ContentManager
         }
 
         try {
+            $driver = strtolower((string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $stmt = $db->prepare("
+                    INSERT INTO `share_templates` (`template_key`, `channel`, `title`, `content_body`, `status`)
+                    VALUES (:tk, :ch, :t, :b, 'active')
+                    ON CONFLICT(`template_key`) DO UPDATE SET
+                        `title` = excluded.`title`,
+                        `content_body` = excluded.`content_body`
+                ");
+                return $stmt->execute([':tk' => $channel . '_template', ':ch' => $channel, ':t' => $title, ':b' => $templateBody]);
+            }
             $stmt = $db->prepare("
                 INSERT INTO `share_templates` (`channel`, `title`, `template_body`, `is_active`, `updated_at`)
                 VALUES (:ch, :t, :b, 1, CURRENT_TIMESTAMP)

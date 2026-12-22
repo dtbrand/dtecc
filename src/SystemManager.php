@@ -297,10 +297,13 @@ class SystemManager
 
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
-                $stmt = $this->pdo->prepare(
-                    'INSERT INTO `settings` (`key_name`, `value`) VALUES (?, ?)
-                     ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)'
-                );
+                $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+                $sql = $driver === 'sqlite'
+                    ? 'INSERT INTO `settings` (`key_name`, `value`) VALUES (?, ?)
+                       ON CONFLICT(`key_name`) DO UPDATE SET `value` = excluded.`value`'
+                    : 'INSERT INTO `settings` (`key_name`, `value`) VALUES (?, ?)
+                       ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)';
+                $stmt = $this->pdo->prepare($sql);
                 foreach ($kv as $k => $v) {
                     $key = trim((string)$k);
                     if ($key === '' || strlen($key) > 100) continue;
@@ -1536,7 +1539,7 @@ HTML;
         if ($this->pdo !== null && !Database::isMockMode()) {
             try {
                 $stmt = $this->pdo->prepare(
-                    'UPDATE `feature_flags` SET `is_enabled` = ?, `updated_by` = ?, `updated_at` = NOW()
+                    'UPDATE `feature_flags` SET `is_enabled` = ?, `updated_by` = ?, `updated_at` = CURRENT_TIMESTAMP
                      WHERE `flag_key` = ?'
                 );
                 $stmt->execute([$val, $adminId, $flagKey]);

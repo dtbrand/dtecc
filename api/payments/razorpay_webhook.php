@@ -82,11 +82,15 @@ $orderEntity = $entity['order']['entity'] ?? ($entity['order'] ?? []);
 $db = Database::getConnection();
 if ($db && !Database::isMockMode()) {
     try {
-        $stmt = $db->prepare("
-            INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at, processed_at)
-            VALUES ('razorpay', ?, ?, 'razorpay', ?, 1, 'processed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON DUPLICATE KEY UPDATE attempts = attempts + 1
-        ");
+        $driver = strtolower((string)$db->getAttribute(\PDO::ATTR_DRIVER_NAME));
+        $sql = $driver === 'sqlite'
+            ? "INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at, processed_at)
+               VALUES ('razorpay', ?, ?, 'razorpay', ?, 1, 'processed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+               ON CONFLICT(event_id) DO UPDATE SET attempts = attempts + 1"
+            : "INSERT INTO webhook_events (provider, event_id, event_type, source_gateway, payload, signature_valid, status, received_at, processed_at)
+               VALUES ('razorpay', ?, ?, 'razorpay', ?, 1, 'processed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+               ON DUPLICATE KEY UPDATE attempts = attempts + 1";
+        $stmt = $db->prepare($sql);
         $stmt->execute([$eventId, $event ?: 'razorpay.event', json_encode($payload)]);
     } catch (\Throwable $e) {
         error_log('Razorpay webhook event log failed: ' . $e->getMessage());
