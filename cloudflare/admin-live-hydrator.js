@@ -42,11 +42,24 @@
         }
     }
 
+    var _pendingHydrations = 0;
+    var _bootFinished = false;
+    function markHydrationDone() {
+        if (_bootFinished && _pendingHydrations <= 0 && typeof window.dtMarkLiveReady === 'function') {
+            window.dtMarkLiveReady();
+        }
+    }
     function apiJson(url) {
-        return fetch(url, { credentials: 'same-origin' }).then(function (r) {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-        });
+        _pendingHydrations++;
+        return fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .finally(function () {
+                _pendingHydrations = Math.max(0, _pendingHydrations - 1);
+                markHydrationDone();
+            });
     }
 
     /* ── 1. Settings Pages (#dtSet-*) & Payment Gateways ── */
@@ -6851,6 +6864,8 @@
         hydrateInventory();
         hydrateUsersAndMedia();
         hydrateExtendedModules();
+        _bootFinished = true;
+        setTimeout(markHydrationDone, 0);
     }
     window.DTAdminLiveHydrator = {
         refreshCurrent: function () {

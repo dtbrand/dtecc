@@ -590,6 +590,7 @@ async function dtLoadLiveSliders() {
             dtRenderSliders(data.banners);
         }
     } catch { /* keep current view */ }
+    finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
 }
 
 async function dtReorderSlide(id, ord) {

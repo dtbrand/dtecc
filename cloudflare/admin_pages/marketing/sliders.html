@@ -2683,9 +2683,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="0173cec7b958da75a139136eeb757fea1f8ab0cf60bd5ba94f41903e039a714d" />
+<meta name="csrf-token" content="51d2f01447fb07563d69f87fa905a7bb848e97a570544ee193bc539e6662ab19" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '0173cec7b958da75a139136eeb757fea1f8ab0cf60bd5ba94f41903e039a714d';
+window.DT_ADMIN_CSRF_TOKEN = '51d2f01447fb07563d69f87fa905a7bb848e97a570544ee193bc539e6662ab19';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3627,6 +3627,7 @@ async function dtLoadLiveSliders() {
             dtRenderSliders(data.banners);
         }
     } catch { /* keep current view */ }
+    finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
 }
 
 async function dtReorderSlide(id, ord) {

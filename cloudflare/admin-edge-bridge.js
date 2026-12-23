@@ -2420,7 +2420,11 @@
         wireLegacyForms();
         hydrateSidebarAndStatus();
         hydrateDetailPage();
-        hydrateMarketingLive();
+        Promise.resolve(hydrateMarketingLive()).finally(function () {
+            if (typeof window.dtMarkLiveReady === 'function' && /^\/admin\/marketing\/(announcements|collections|social|share-templates|homepage|seo|curation|coupons)/i.test(window.location.pathname || '')) {
+                window.dtMarkLiveReady();
+            }
+        });
         initCommandPaletteAndStatusBar();
         initLiveAutoSync();
     });

@@ -2703,9 +2703,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="ec59e9954927e5ebb3cad0ddd535728d81f6809aef46e6889207a12a39d2a3e1" />
+<meta name="csrf-token" content="dda49b639be98d50a84cd9f93d324b827352bb602318264feea1afd5dc8051dc" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'ec59e9954927e5ebb3cad0ddd535728d81f6809aef46e6889207a12a39d2a3e1';
+window.DT_ADMIN_CSRF_TOKEN = 'dda49b639be98d50a84cd9f93d324b827352bb602318264feea1afd5dc8051dc';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3722,22 +3722,17 @@ window.showToast = window.showToast || function(msg, type) {
             if (!res.ok) return;
             const data = await res.json().catch(() => null);
             if (!data || !data.success || !Array.isArray(data.files)) return;
-            const map = new Map();
-            // Add live API/D1 uploads first so they win and keep newest timestamps
-            data.files.forEach(f => {
-                const it = normalizeApiItem(f);
-                if (it.url) map.set(it.url, it);
-            });
-            ALL_ITEMS.forEach(it => {
-                if (it.url && !map.has(it.url)) map.set(it.url, it);
-            });
-            ALL_ITEMS = Array.from(map.values());
+            // Replace with real live API/D1 list so deleted files never reappear
+            ALL_ITEMS = data.files.map(normalizeApiItem).filter(it => Boolean(it.url));
             render();
-        } catch { /* keep disk-rendered items */ }
+        } catch { /* keep current items if offline */ }
+        finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        render();
+        if (!document.documentElement.classList.contains('dt-live-loading')) {
+            render();
+        }
         hydrateLiveMedia();
 
         const zone = document.getElementById('mlDropZone');

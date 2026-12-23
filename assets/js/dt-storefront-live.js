@@ -48,9 +48,58 @@
 
         if (heroSlides.length === 0) {
             if (section) section.style.display = 'none';
+            sliderWrap.dataset.dtHeroKey = '__EMPTY__';
             return;
         }
         if (section) section.style.display = '';
+
+        var heroKey = heroSlides
+            .map(function (b) {
+                return [
+                    b.id || '',
+                    b.display_order || 0,
+                    b.status || '',
+                    b.video_url || '',
+                    b.image_url || b.image || '',
+                    b.title || '',
+                    b.subtitle || '',
+                    b.link_url || b.cta_link || '',
+                ].join('~');
+            })
+            .join('|');
+        if (sliderWrap.dataset.dtHeroKey === heroKey) {
+            return;
+        }
+        // Skip DOM teardown when Worker Edge SSR already rendered these exact slides
+        if (!sliderWrap.dataset.dtHeroKey && window.DT_SSR_LIVE_CONTENT && Array.isArray(window.DT_SSR_LIVE_CONTENT.banners)) {
+            var ssrKey = window.DT_SSR_LIVE_CONTENT.banners
+                .filter(function (b) {
+                    var p = String(b.placement || 'hero').toLowerCase();
+                    var st = String(b.status || 'active').toLowerCase();
+                    return (p === 'hero' || p === 'slider' || p === '') && st === 'active';
+                })
+                .sort(function (a, b) {
+                    return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                })
+                .map(function (b) {
+                    return [
+                        b.id || '',
+                        b.display_order || 0,
+                        b.status || '',
+                        b.video_url || '',
+                        b.image_url || b.image || '',
+                        b.title || '',
+                        b.subtitle || '',
+                        b.link_url || b.cta_link || '',
+                    ].join('~');
+                })
+                .join('|');
+            if (ssrKey === heroKey) {
+                sliderWrap.dataset.dtHeroKey = heroKey;
+                return;
+            }
+        }
+        sliderWrap.dataset.dtHeroKey = heroKey;
 
         var track = sliderWrap.querySelector('.coyu-video-track');
         var indWrap = sliderWrap.querySelector('.coyu-slider-indicators');
@@ -274,5 +323,10 @@
     } else {
         syncStorefrontLive();
     }
+    window.addEventListener('pageshow', function (ev) {
+        if (ev && ev.persisted) {
+            syncStorefrontLive();
+        }
+    });
     window.dtSyncStorefrontLive = syncStorefrontLive;
 })();

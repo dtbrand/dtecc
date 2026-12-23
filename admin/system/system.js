@@ -343,7 +343,7 @@ async function sysRefreshHealth() {
     const grid = document.getElementById('sysHealthGrid');
     if (!grid) return;
     try {
-        const res = await fetch('/api/system.php?action=health', { credentials: 'same-origin' });
+        const res = await fetch('/api/system.php?action=health', { credentials: 'same-origin', cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (!data || !Array.isArray(data.pillars) || data.pillars.length === 0) return;
@@ -406,6 +406,8 @@ async function sysRefreshHealth() {
         if (stamp) stamp.textContent = `Refreshed: ${new Date().toLocaleTimeString()}`;
     } catch {
         /* ignore transient health poll errors */
+    } finally {
+        if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady();
     }
 }
 

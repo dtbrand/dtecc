@@ -2810,9 +2810,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="78b68c59241c2512be57763b2f8f0d5355cd25290c6debf27cd194f72db61aa8" />
+<meta name="csrf-token" content="cfb26a435c85241d0e0a7a42b61759b0bfd0c5a4d604ec92a17c3053722b38b8" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '78b68c59241c2512be57763b2f8f0d5355cd25290c6debf27cd194f72db61aa8';
+window.DT_ADMIN_CSRF_TOKEN = 'cfb26a435c85241d0e0a7a42b61759b0bfd0c5a4d604ec92a17c3053722b38b8';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3830,6 +3830,7 @@ async function dtLoadLiveBanners() {
             dtRenderBanners(data.banners);
         }
     } catch { /* keep current view if offline */ }
+    finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
 }
 
 function dtEditBannerById(id) {

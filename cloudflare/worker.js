@@ -314,7 +314,65 @@ async function handleAdminRoutes(request, url, env, session) {
         .replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
 
     const bridgeHeadScript = `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />
-<script>window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN=${csrfJson};window.DT_CSRF_TOKEN=${csrfJson};window.DT_DASH=window.DT_DASH||${dashJson};(function(){var f=window.fetch;if(!f||f.__dtCsrfPatched)return;var w=function(u,o){var isReq=typeof Request!=="undefined"&&u instanceof Request;var s=typeof u==="string"?u:(u&&u.url)||"";var m=String((o&&o.method)||(isReq&&u.method)||"GET").toUpperCase();if(s.indexOf("/api/")!==-1&&m!=="GET"&&m!=="HEAD"){o=Object.assign({},o||{});var h=new Headers(o.headers||(isReq?u.headers:{}));var tk=window.DT_ADMIN_CSRF_TOKEN||window.DT_CSRF_TOKEN||(document.querySelector('meta[name="csrf-token"]')||{}).content||"";if(!h.has("X-CSRF-Token")&&tk)h.set("X-CSRF-Token",tk);o.headers=h;if(!o.credentials)o.credentials="same-origin";}return f.call(this,u,o);};w.__dtCsrfPatched=true;window.fetch=w;})();</script>`;
+<style id="dtAntiFlickerStyle">
+html.dt-live-loading .adm-content,
+html.dt-live-loading .adm-main-inner,
+html.dt-live-loading #dtBannersGrid,
+html.dt-live-loading #dtSlidersTbody,
+html.dt-live-loading .dt-sim-viewport,
+html.dt-live-loading #dtMediaGrid,
+html.dt-live-loading #dtMediaListBody,
+html.dt-live-loading .sys-health-grid { opacity: 0 !important; transition: opacity .16s ease; }
+html.dt-live-loading .adm-main,
+html.dt-live-loading .adm-content-wrapper { position: relative; }
+html.dt-live-loading .adm-main::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #D4AF37, transparent);
+  background-size: 200% 100%;
+  animation: dtLiveBar 1.1s linear infinite;
+  z-index: 99999;
+  pointer-events: none;
+}
+@keyframes dtLiveBar { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+</style>
+<script>
+window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN=${csrfJson};window.DT_CSRF_TOKEN=${csrfJson};window.DT_DASH=window.DT_DASH||${dashJson};
+(function(){
+  var p=location.pathname||"";
+  var liveRoutes=/^\\/admin\\/(marketing\\/(banners|sliders|announcements|collections|social|share-templates|homepage|seo|curation|coupons)|media|system\\/health|payments\\/pending|products|orders|customers|reviews|pricing|inventory|whatsapp)/i;
+  if(liveRoutes.test(p)){
+    document.documentElement.classList.add("dt-live-loading");
+    window.__dtLiveFailSafe=setTimeout(function(){document.documentElement.classList.remove("dt-live-loading");},1600);
+  }
+  window.dtMarkLiveReady=function(){
+    if(window.__dtLiveFailSafe){clearTimeout(window.__dtLiveFailSafe);window.__dtLiveFailSafe=null;}
+    document.documentElement.classList.remove("dt-live-loading");
+  };
+  window.addEventListener("pageshow",function(ev){if(ev&&ev.persisted){location.reload();}});
+  var f=window.fetch;if(!f||f.__dtCsrfPatched)return;
+  var w=function(u,o){
+    var isReq=typeof Request!=="undefined"&&u instanceof Request;
+    var s=typeof u==="string"?u:(u&&u.url)||"";
+    var m=String((o&&o.method)||(isReq&&u.method)||"GET").toUpperCase();
+    if(s.indexOf("/api/")!==-1){
+      o=Object.assign({},o||{});
+      if(m==="GET"&&!o.cache)o.cache="no-store";
+      if(m!=="GET"&&m!=="HEAD"){
+        var h=new Headers(o.headers||(isReq?u.headers:{}));
+        var tk=window.DT_ADMIN_CSRF_TOKEN||window.DT_CSRF_TOKEN||(document.querySelector('meta[name="csrf-token"]')||{}).content||"";
+        if(!h.has("X-CSRF-Token")&&tk)h.set("X-CSRF-Token",tk);
+        o.headers=h;
+      }
+      if(!o.credentials)o.credentials="same-origin";
+      return f.call(this,u,o);
+    }
+    return f.call(this,u,o);
+  };
+  w.__dtCsrfPatched=true;window.fetch=w;
+})();
+</script>`;
     html = html.replace(
         /<meta\s+name=["']csrf-token["'][^>]*>/gi,
         () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
@@ -329,7 +387,8 @@ async function handleAdminRoutes(request, url, env, session) {
 
     const adminHeaders = new Headers({
         'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'no-store',
+        'cache-control': 'no-store, no-cache, must-revalidate, private',
+        pragma: 'no-cache',
         'x-content-type-options': 'nosniff',
         'x-frame-options': 'SAMEORIGIN',
         'referrer-policy': 'strict-origin-when-cross-origin',
@@ -1003,10 +1062,81 @@ ${pdpBootstrapLines}
             );
     }
 
+    // Edge SSR live D1 banners & announcements into index.html so old/deleted slides never flash
+    let ssrLiveScript = '';
+    if (templateName === 'index.html' && html.includes('id="coyuHeroVideoSlider"')) {
+        try {
+            const [bRes, aRes] = await Promise.all([
+                env.DB.prepare(
+                    "SELECT * FROM banners WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
+                ).all(),
+                env.DB.prepare(
+                    "SELECT * FROM announcements WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
+                ).all(),
+            ]);
+            const liveBanners = bRes?.results || [];
+            const liveAnnouncements = aRes?.results || [];
+            const isVidUrl = (u) => /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(u || ''));
+            const safeUrl = (u, fb = '/shop') => {
+                const s = String(u || '').trim();
+                if (!s) return fb;
+                return s.startsWith('/') || /^https?:\/\//i.test(s) || s.startsWith('#') ? s : fb;
+            };
+            const heroSlides = liveBanners.filter((b) => {
+                const p = String(b.placement || 'hero').toLowerCase();
+                return p === 'hero' || p === 'slider' || p === '';
+            });
+            if (heroSlides.length === 0) {
+                html = html.replace(
+                    /<section\s+class="coyu-hero-video-section"/i,
+                    '<section class="coyu-hero-video-section" style="display:none;"'
+                );
+            } else {
+                const trackHtml = heroSlides
+                    .map((b, idx) => {
+                        const deskImg = b.image_url || b.image || '/assets/images/product1.png';
+                        const expVid = b.video_url || '';
+                        const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
+                        const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
+                        const posterAttr =
+                            isVid && deskImg && !isVidUrl(deskImg) ? ` poster="${escapeHtml(deskImg)}"` : '';
+                        const badge = b.badge_text || b.badge || '';
+                        const title = b.title || "DT Brand's";
+                        const sub = b.subtitle || '';
+                        const ctaText = b.button_text || b.cta_text || 'Explore Collection';
+                        const ctaLink = safeUrl(b.link_url || b.cta_link || b.cta_url, '/shop');
+                        const tag = idx === 0 ? 'h1' : 'h2';
+                        const mediaHtml = isVid
+                            ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg" autoplay muted playsinline webkit-playsinline preload="auto" loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;"></video>`
+                            : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async" style="object-position:top center;" />`;
+                        return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(ctaLink)}" class="coyu-slide-cta-primary"><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
+                    })
+                    .join('');
+                const indHtml = heroSlides
+                    .map(
+                        (_b, idx) =>
+                            `<div class="coyu-indicator-bar${idx === 0 ? ' active' : ''}" data-index="${idx}"><div class="coyu-indicator-fill"></div></div>`
+                    )
+                    .join('');
+                html = html.replace(
+                    /<div class="coyu-video-track">[\s\S]*?(?=<!--\s*Desktop Prev)/i,
+                    () => `<div class="coyu-video-track">${trackHtml}</div>\n                `
+                );
+                html = html.replace(
+                    /<div class="coyu-slider-indicators">[\s\S]*?<\/div>(?=\s*<\/div>\s*<\/div>\s*<\/section>)/i,
+                    () => `<div class="coyu-slider-indicators">${indHtml}</div>`
+                );
+            }
+            ssrLiveScript = `<script>window.DT_SSR_LIVE_CONTENT=${safeJsonInline({ banners: liveBanners, announcements: liveAnnouncements })};</script>`;
+        } catch {
+            /* keep static fallback if D1 unavailable */
+        }
+    }
+
     const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     if (html.toLowerCase().includes('</head>')) {
-        html = injectBeforeFirstTag(html, '</head>', `${themeStyleTag}\n${hydrationScript}`);
+        html = injectBeforeFirstTag(html, '</head>', `${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}`);
     }
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=cf"></script>');
@@ -1030,7 +1160,8 @@ ${pdpBootstrapLines}
 
     const headers = new Headers(assetRes.headers);
     headers.set('content-type', 'text/html; charset=utf-8');
-    headers.set('cache-control', 'no-store');
+    headers.set('cache-control', 'no-store, no-cache, must-revalidate');
+    headers.set('pragma', 'no-cache');
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-frame-options', 'SAMEORIGIN');
     headers.set('referrer-policy', 'strict-origin-when-cross-origin');

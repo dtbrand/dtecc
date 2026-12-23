@@ -826,6 +826,7 @@ async function dtLoadLiveBanners() {
             dtRenderBanners(data.banners);
         }
     } catch { /* keep current view if offline */ }
+    finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
 }
 
 function dtEditBannerById(id) {

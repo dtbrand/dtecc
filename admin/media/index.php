@@ -668,22 +668,17 @@ $storageFormatted = $totalBytes >= 1048576
             if (!res.ok) return;
             const data = await res.json().catch(() => null);
             if (!data || !data.success || !Array.isArray(data.files)) return;
-            const map = new Map();
-            // Add live API/D1 uploads first so they win and keep newest timestamps
-            data.files.forEach(f => {
-                const it = normalizeApiItem(f);
-                if (it.url) map.set(it.url, it);
-            });
-            ALL_ITEMS.forEach(it => {
-                if (it.url && !map.has(it.url)) map.set(it.url, it);
-            });
-            ALL_ITEMS = Array.from(map.values());
+            // Replace with real live API/D1 list so deleted files never reappear
+            ALL_ITEMS = data.files.map(normalizeApiItem).filter(it => Boolean(it.url));
             render();
-        } catch { /* keep disk-rendered items */ }
+        } catch { /* keep current items if offline */ }
+        finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        render();
+        if (!document.documentElement.classList.contains('dt-live-loading')) {
+            render();
+        }
         hydrateLiveMedia();
 
         const zone = document.getElementById('mlDropZone');
