@@ -162,7 +162,21 @@ async function audLoad() {
 
 async function audRunScan(applySafe) {
     const out = await audPost({ action: 'run_audit', apply_safe_repairs: applySafe });
-    if (typeof window.showToast === 'function') window.showToast(`Audit finished: ${(out.json.overall_health || 'unknown').toUpperCase()} (${out.json.checked_count || 0} checks).`, out.ok ? 'success' : 'error');
+    const msg = out.json.ai_summary || `Audit finished: ${(out.json.overall_health || 'unknown').toUpperCase()} (${out.json.checked_count || 0} checks).`;
+    if (typeof window.showToast === 'function') window.showToast(msg, out.ok ? 'success' : 'error');
+    let sumEl = document.getElementById('audAiSummaryBox');
+    if (!sumEl && out.json.ai_summary) {
+        const kpi = document.querySelector('.adm-kpi-grid');
+        if (kpi) {
+            sumEl = document.createElement('div');
+            sumEl.id = 'audAiSummaryBox';
+            sumEl.style.cssText = 'background:#FAF5E8;border:1.5px solid #D4AF37;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#111827;';
+            kpi.parentNode.insertBefore(sumEl, kpi.nextSibling);
+        }
+    }
+    if (sumEl && out.json.ai_summary) {
+        sumEl.innerHTML = `<strong style="color:#8A681F;">Audit Summary (${xEsc(out.json.ai_summary_provider || 'deterministic')}):</strong> ${xEsc(out.json.ai_summary)}`;
+    }
     await audLoad();
 }
 

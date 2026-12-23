@@ -2537,9 +2537,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="2375159b43f327545b5eac8b54672a4f4045a9becb62b126c9bbc496561e0d6f" />
+<meta name="csrf-token" content="d5ebfbb73e17ac4a2f51f4684b037ac04d711a6d04f6e3a451327cc7e3d6e29e" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '2375159b43f327545b5eac8b54672a4f4045a9becb62b126c9bbc496561e0d6f';
+window.DT_ADMIN_CSRF_TOKEN = 'd5ebfbb73e17ac4a2f51f4684b037ac04d711a6d04f6e3a451327cc7e3d6e29e';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3374,7 +3374,10 @@ async function waInboxAiDraft() {
     const out = await waApiCall({ action: 'inbox_ai_suggest', conversation_id: waActiveConv.id });
     if (out.ok && out.json.success) {
         document.getElementById('waReplyText').value = out.json.draft_reply || '';
-        if (typeof window.showToast === 'function') window.showToast('Grounded AI draft populated for review.');
+        if (typeof window.showToast === 'function') {
+            const src = out.json.llm_used && out.json.provider ? ` via ${out.json.provider}` : '';
+            window.showToast(`Grounded AI draft populated${src} for review.`);
+        }
     } else if (typeof window.showToast === 'function') {
         window.showToast((out.json && out.json.message) || 'Could not generate draft.', 'error');
     }

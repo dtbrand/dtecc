@@ -24,30 +24,44 @@ class AiManager
         'nvidia' => [
             'base_url' => 'https://integrate.api.nvidia.com/v1',
             'env_vars' => ['NVIDIA_API_KEY'],
+            'default_model' => 'meta/llama-3.3-70b-instruct',
+            'display_name' => 'NVIDIA NIM API (Llama / Nemotron)',
         ],
         'openai' => [
             'base_url' => 'https://api.openai.com/v1',
             'env_vars' => ['OPENAI_API_KEY'],
+            'default_model' => 'gpt-4o-mini',
+            'display_name' => 'OpenAI API',
         ],
         'gemini' => [
             'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
             'env_vars' => ['GEMINI_API_KEY'],
+            'default_model' => 'gemini-2.5-flash',
+            'display_name' => 'Google Gemini API',
         ],
         'anthropic' => [
             'base_url' => 'https://api.anthropic.com/v1',
             'env_vars' => ['ANTHROPIC_API_KEY'],
+            'default_model' => 'claude-3-5-sonnet-latest',
+            'display_name' => 'Anthropic Claude API',
         ],
         'groq' => [
             'base_url' => 'https://api.groq.com/openai/v1',
             'env_vars' => ['GROQ_API_KEY'],
+            'default_model' => 'llama-3.3-70b-versatile',
+            'display_name' => 'Groq Fast Inference API',
         ],
         'openrouter' => [
             'base_url' => 'https://openrouter.ai/api/v1',
             'env_vars' => ['OPENROUTER_API_KEY'],
+            'default_model' => 'meta-llama/llama-3.3-70b-instruct',
+            'display_name' => 'OpenRouter API',
         ],
         'deepseek' => [
             'base_url' => 'https://api.deepseek.com/v1',
             'env_vars' => ['DEEPSEEK_API_KEY'],
+            'default_model' => 'deepseek-chat',
+            'display_name' => 'DeepSeek API',
         ],
     ];
 
@@ -293,6 +307,35 @@ class AiManager
             return [];
         }
         $rows = $this->pdo->query('SELECT * FROM ai_providers ORDER BY is_default DESC, id ASC')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $existingKeys = [];
+        foreach ($rows as $er) {
+            $existingKeys[strtolower((string)($er['provider_key'] ?? ''))] = true;
+        }
+        $nowSeed = date('Y-m-d H:i:s');
+        $seeded = false;
+        foreach (self::PROVIDER_ALLOWLIST as $pKey => $spec) {
+            if (!isset($existingKeys[$pKey])) {
+                try {
+                    $insSql = $this->isSqlite()
+                        ? "INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, 0, 0, '{}', ?, 5, 1024, 'unconfigured', ?)"
+                        : "INSERT IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, 0, 0, '{}', ?, 5, 1024, 'unconfigured', ?)";
+                    $this->pdo->prepare($insSql)->execute([
+                        $pKey,
+                        (string)($spec['display_name'] ?? strtoupper($pKey)),
+                        (string)($spec['base_url'] ?? ''),
+                        (string)($spec['default_model'] ?? ''),
+                        (string)($spec['env_vars'][0] ?? ''),
+                        $nowSeed,
+                    ]);
+                    $seeded = true;
+                } catch (\Throwable $e) {
+                    // Best-effort seed on legacy schemas
+                }
+            }
+        }
+        if ($seeded) {
+            $rows = $this->pdo->query('SELECT * FROM ai_providers ORDER BY is_default DESC, id ASC')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
         foreach ($rows as &$r) {
             $resolvedKey = $this->resolveProviderApiKey($r);
             $cfg = json_decode((string)($r['config_json'] ?? '{}'), true);
@@ -421,7 +464,7 @@ class AiManager
         }
         $key = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($input['provider_key'] ?? ''))));
         if ($key === '' || !isset(self::PROVIDER_ALLOWLIST[$key])) {
-            return ['success' => false, 'status_code' => 400, 'message' => 'Valid allowlisted provider_key is required (openai, gemini, anthropic, groq, openrouter).'];
+            return ['success' => false, 'status_code' => 400, 'message' => 'Valid allowlisted provider_key is required (nvidia, openai, gemini, anthropic, groq, openrouter, deepseek).'];
         }
         $spec = self::PROVIDER_ALLOWLIST[$key];
 
@@ -596,9 +639,37 @@ class AiManager
 
         $ok = ($resp !== false && $httpCode >= 200 && $httpCode < 300);
         $nextStatus = $ok ? 'healthy' : 'error';
-        $errMsg = $ok ? '' : ($curlErr !== '' ? $curlErr : "HTTP {$httpCode}");
+        $errMsg = '';
+        if (!$ok) {
+            if ($curlErr !== '') {
+                $errMsg = substr(str_replace($apiKey, '[redacted]', $curlErr), 0, 160);
+            } else {
+                $detail = '';
+                if (is_string($resp) && $resp !== '') {
+                    $decErr = json_decode($resp, true);
+                    if (is_array($decErr)) {
+                        $cand = $decErr['error']['message'] ?? ($decErr['detail'] ?? ($decErr['message'] ?? ($decErr['title'] ?? '')));
+                        if (is_string($cand)) {
+                            $detail = trim(preg_replace('/\s+/', ' ', str_replace($apiKey, '[redacted]', $cand)));
+                        }
+                    }
+                }
+                $errMsg = $detail !== '' ? "HTTP {$httpCode}: " . substr($detail, 0, 160) : "HTTP {$httpCode}";
+            }
+        }
         $this->pdo->prepare('UPDATE ai_providers SET last_status = ?, last_error = ?, last_checked_at = ? WHERE provider_key = ?')
             ->execute([$nextStatus, $errMsg, $now, $key]);
+        $this->logAction([
+            'channel' => 'admin',
+            'actor_role' => 'admin',
+            'provider_key' => $key,
+            'model_id' => (string)($row['model_id'] ?? ''),
+            'prompt_preview' => "test_provider {$key} -> {$nextStatus}" . ($errMsg !== '' ? " ({$errMsg})" : ''),
+            'tool_called' => 'test_provider',
+            'action_risk' => 'read',
+            'status' => $ok ? 'completed' : 'error',
+            'latency_ms' => $latencyMs,
+        ]);
 
         return [
             'success' => $ok,
@@ -607,6 +678,7 @@ class AiManager
             'status' => $nextStatus,
             'http_code' => $httpCode,
             'latency_ms' => $latencyMs,
+            'last_error' => $errMsg,
             'message' => $ok ? "Connected to {$row['display_name']} in {$latencyMs}ms." : "Provider probe failed ({$errMsg}).",
         ];
     }
@@ -738,10 +810,13 @@ class AiManager
         if ($apiKey === '' || $model === '' || $resolvedTarget === null) {
             return null;
         }
-        // Enforce daily budget reservation before external provider call (fail closed if exhausted or invalid)
+        // Default 0/NULL daily_budget_usd safely to $5/day cap (matches Worker); negative values are rejected in saveProvider()
         $dailyBudgetUsd = (float)($provider['daily_budget_usd'] ?? 0);
-        if ($dailyBudgetUsd <= 0.0) {
+        if ($dailyBudgetUsd < 0.0) {
             return null;
+        }
+        if ($dailyBudgetUsd == 0.0) {
+            $dailyBudgetUsd = 5.0;
         }
         if ($this->tableExists('ai_action_logs')) {
             try {
@@ -1477,15 +1552,36 @@ class AiManager
             );
         }
 
+        $llmUsed = false;
+        $providerKey = 'deterministic';
+        $modelId = '';
+        $tokensUsed = 0;
+        if ($toolCalled !== 'human_only_policy') {
+            $llm = $this->callLlmGrounded(
+                'You are DT Brand\'s & Jai Hanuman Tex Admin Business Copilot. Answer concisely using ONLY the verified database tool output below. Never invent numbers, order IDs, customer details, or claim write actions were executed.',
+                "ADMIN QUESTION: {$clean}\nTOOL: {$toolCalled}\nBASELINE SUMMARY: {$reply}\nVERIFIED DB DATA:\n" . substr((string)json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 3500)
+            );
+            if ($llm !== null) {
+                $reply = $llm['text'];
+                $llmUsed = true;
+                $providerKey = (string)$llm['provider'];
+                $modelId = (string)($llm['model'] ?? '');
+                $tokensUsed = (int)($llm['tokens'] ?? 0);
+            }
+        }
+
         $latencyMs = (int)max(1, round((microtime(true) - $t0) * 1000));
         $this->logAction([
             'channel' => 'admin',
             'actor_role' => 'admin',
             'actor_id' => $adminId,
+            'provider_key' => $providerKey,
+            'model_id' => $modelId,
             'prompt_preview' => $clean,
             'tool_called' => $toolCalled,
             'action_risk' => 'read',
             'status' => 'completed',
+            'tokens_used' => $tokensUsed,
             'latency_ms' => $latencyMs,
         ]);
 
@@ -1493,6 +1589,10 @@ class AiManager
             'success' => true,
             'reply' => $reply,
             'tool_called' => $toolCalled,
+            'llm_used' => $llmUsed,
+            'provider' => $providerKey,
+            'model_id' => $modelId,
+            'tokens_used' => $tokensUsed,
             'data' => $data,
             'proposal' => $proposal,
             'latency_ms' => $latencyMs,
@@ -1733,25 +1833,47 @@ class AiManager
 
         $source = 'rule_based_draft';
         $providerKey = 'deterministic';
+        $modelId = '';
+        $tokensUsed = 0;
         $aiConfigured = ($this->getActiveConfiguredProvider() !== null);
+        $tCopy0 = microtime(true);
 
         $llm = $this->callLlmGrounded(
             'Write clean e-commerce copy JSON ONLY with keys title, description, keywords, banner_title, banner_subtitle, banner_cta. Use ONLY facts provided; never claim third-party certifications like Silk Mark unless explicitly stated.',
             json_encode(['kind' => $kind, 'name' => $cleanName, 'slug' => $cleanSlug, 'fabric' => $fabric, 'weave' => $weave, 'active_skus' => $skuCount])
         );
         if ($llm !== null) {
-            $parsed = json_decode(preg_replace('/^```(?:json)?|```$/m', '', $llm['text']), true);
+            $stripped = trim((string)preg_replace('/^```(?:json)?|```$/m', '', $llm['text']));
+            $jsonStr = $stripped;
+            if (preg_match('/\{[\s\S]*\}/', $stripped, $m)) {
+                $jsonStr = $m[0];
+            }
+            $parsed = json_decode($jsonStr, true);
             if (is_array($parsed)) {
-                $title = mb_substr(trim((string)($parsed['title'] ?? $title)), 0, 60);
-                $description = mb_substr(trim((string)($parsed['description'] ?? $description)), 0, 160);
-                $keywords = trim((string)($parsed['keywords'] ?? $keywords));
+                $title = mb_substr(trim((string)($parsed['title'] ?? ($parsed['meta_title'] ?? $title))), 0, 60);
+                $description = mb_substr(trim((string)($parsed['description'] ?? ($parsed['meta_description'] ?? $description))), 0, 160);
+                $keywords = trim((string)($parsed['keywords'] ?? ($parsed['meta_keywords'] ?? $keywords)));
                 $bannerTitle = trim((string)($parsed['banner_title'] ?? $bannerTitle));
                 $bannerSubtitle = trim((string)($parsed['banner_subtitle'] ?? $bannerSubtitle));
                 $bannerCta = trim((string)($parsed['banner_cta'] ?? $bannerCta));
                 $source = 'llm';
                 $providerKey = $llm['provider'];
+                $modelId = (string)($llm['model'] ?? '');
+                $tokensUsed = (int)($llm['tokens'] ?? 0);
             }
         }
+        $this->logAction([
+            'channel' => 'admin',
+            'actor_role' => 'admin',
+            'provider_key' => $providerKey,
+            'model_id' => $modelId,
+            'prompt_preview' => "generate_copy({$kind}): " . mb_substr($cleanName, 0, 120),
+            'tool_called' => 'generate_copy',
+            'action_risk' => 'read',
+            'status' => 'completed',
+            'tokens_used' => $tokensUsed,
+            'latency_ms' => (int)max(1, round((microtime(true) - $tCopy0) * 1000)),
+        ]);
 
         return [
             'success' => true,
@@ -1759,6 +1881,8 @@ class AiManager
             'source' => $source,
             'ai_configured' => $aiConfigured,
             'provider' => $providerKey,
+            'model_id' => $modelId,
+            'tokens_used' => $tokensUsed,
             'title' => $title,
             'description' => $description,
             'keywords' => $keywords,
@@ -1766,7 +1890,7 @@ class AiManager
             'banner_subtitle' => $bannerSubtitle,
             'banner_cta' => $bannerCta,
             'note' => $source === 'llm'
-                ? "Generated via {$providerKey}."
+                ? "Generated via {$providerKey}" . ($modelId !== '' ? " ({$modelId})" : '') . '.'
                 : 'Rule-based factual draft from current catalogue fields (configure an AI Provider in Admin -> AI Command Center for live LLM generation).',
         ];
     }

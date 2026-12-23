@@ -158,7 +158,7 @@ async function aiLoadOverview() {
                 <label style="font-size:11px; display:inline-flex; align-items:center; gap:3px;"><input type="checkbox" id="provEn_${aEsc(p.provider_key)}" ${p.is_enabled ? 'checked' : ''}> On</label>
                 <label style="font-size:11px; display:inline-flex; align-items:center; gap:3px;"><input type="checkbox" id="provDef_${aEsc(p.provider_key)}" ${p.is_default ? 'checked' : ''}> Default</label>
                 <button type="button" class="dt-btn dt-btn-pale" style="height:30px; font-size:11px;" onclick="aiSaveProvider('${aEsc(p.provider_key)}')">Save</button>
-                <button type="button" class="dt-btn dt-btn-gold" style="height:30px; font-size:11px;" onclick="aiTestProvider('${aEsc(p.provider_key)}')">Test</button>
+                <button type="button" class="dt-btn dt-btn-gold" style="height:30px; font-size:11px;" id="btnTestProv_${aEsc(p.provider_key)}" onclick="aiTestProvider('${aEsc(p.provider_key)}')">Test</button>
             </div>
         </div>`;
     }).join('');
@@ -196,7 +196,10 @@ async function aiSendCmd() {
     const out = await aiPost({ action: 'admin_chat', prompt });
     const box = document.getElementById('aiCmdOutput');
     box.style.display = 'block';
-    box.textContent = (out.json.reply || out.json.message || 'Done') + (out.json.data ? '\n\n' + JSON.stringify(out.json.data, null, 2) : '');
+    const metaTag = out.json.llm_used
+        ? `[AI: ${out.json.provider}${out.json.model_id ? ' / ' + out.json.model_id : ''}${out.json.latency_ms ? ' • ' + out.json.latency_ms + 'ms' : ''}]\n\n`
+        : `[Grounded DB Tool: ${out.json.tool_called || 'overview'}]\n\n`;
+    box.textContent = metaTag + (out.json.reply || out.json.message || 'Done') + (out.json.data ? '\n\n' + JSON.stringify(out.json.data, null, 2) : '');
     const propBox = document.getElementById('aiProposalBox');
     if (out.json.proposal && out.json.proposal.approval_token) {
         aiPendingProposal = out.json;
@@ -240,9 +243,31 @@ async function aiSaveProvider(key) {
 }
 
 async function aiTestProvider(key) {
-    const out = await aiPost({ action: 'test_provider', provider_key: key });
-    if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Done', out.ok ? 'success' : 'error');
-    await aiLoadOverview();
+    const btn = document.getElementById('btnTestProv_' + key);
+    const typedKey = (document.getElementById('provKey_' + key)?.value || '').trim();
+    if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
+    try {
+        if (typedKey) {
+            const saved = await aiPost({
+                action: 'save_provider',
+                provider_key: key,
+                model_id: (document.getElementById('provModel_' + key)?.value || '').trim(),
+                api_key: typedKey,
+                is_enabled: document.getElementById('provEn_' + key)?.checked ? 1 : 1,
+                is_default: document.getElementById('provDef_' + key)?.checked ? 1 : 0,
+                daily_budget_usd: Number(document.getElementById('provBud_' + key)?.value || 5)
+            });
+            if (!saved.ok) {
+                if (typeof window.showToast === 'function') window.showToast(saved.json.message || 'Save failed before test', 'error');
+                return;
+            }
+        }
+        const out = await aiPost({ action: 'test_provider', provider_key: key });
+        if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Done', out.ok ? 'success' : 'error');
+        await aiLoadOverview();
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
+    }
 }
 
 async function aiToggleKillSwitch() {

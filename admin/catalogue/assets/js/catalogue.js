@@ -352,7 +352,8 @@ window.DT_CATALOGUE = {
             '';
         const headers = { 'Content-Type': 'application/json' };
         if (csrf) headers['X-CSRF-Token'] = csrf;
-        const r = await fetch('/api/ai.php', {
+        const f = window.dtAdminFetch || fetch;
+        const r = await f('/api/ai.php', {
             method: 'POST',
             credentials: 'same-origin',
             headers: headers,

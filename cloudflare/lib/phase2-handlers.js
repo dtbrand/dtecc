@@ -770,6 +770,19 @@ export async function handleCustomizerApi(request, url, env, session) {
                 brokenRefs.push({ page: `banner#${b.id}`, asset: img || '(empty image)' });
             }
         }
+        const cats = await env.DB.prepare('SELECT id, name, image, banner_image FROM categories LIMIT 100')
+            .all()
+            .catch(() => ({ results: [] }));
+        for (const c of cats.results || []) {
+            for (const fld of ['image', 'banner_image']) {
+                const img = String(c[fld] || '').trim();
+                if (!img) continue;
+                checked++;
+                if (img.includes('/Shared/Asset/') || img.startsWith('javascript:')) {
+                    brokenRefs.push({ page: `category#${c.id}`, asset: img });
+                }
+            }
+        }
         return jsonResponse({
             success: true,
             runtime: 'cloudflare-workers-d1',
@@ -777,6 +790,10 @@ export async function handleCustomizerApi(request, url, env, session) {
             broken_refs: brokenRefs,
             total_assets_scanned: checked,
             oversized_images: [],
+            ai_checkup_note:
+                brokenRefs.length === 0
+                    ? `All ${checked} scanned product, banner, and category image references passed integrity checks.`
+                    : `Found ${brokenRefs.length} broken/legacy image reference(s) across ${checked} scanned assets.`,
             scanned_at: nowSql(),
         });
     }
@@ -1632,7 +1649,7 @@ export async function handleAiApi(request, url, env, session) {
     const aiPermMap = {
         overview: 'view',
         providers: 'view',
-        knowledge: 'view',
+        knowledge_list: 'view',
         logs: 'view',
         history: 'view',
         save_provider: 'manage_integrations',
@@ -1664,14 +1681,16 @@ export async function handleAiApi(request, url, env, session) {
     }
 
     if (action === 'overview' || action === 'providers') {
-        // Ensure NVIDIA NIM & core allowlisted providers exist in D1 so /admin/ai/ always shows them
-        const nvidiaSpec = AI_PROVIDER_ALLOWLIST.nvidia;
-        await env.DB.prepare(
-            "INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES ('nvidia', ?, ?, ?, 0, 0, '{}', 'NVIDIA_API_KEY', 5, 1024, 'unconfigured', ?)"
-        )
-            .bind(nvidiaSpec.display_name, nvidiaSpec.base_url, nvidiaSpec.default_model, nowSql())
-            .run()
-            .catch(() => null);
+        // Ensure ALL 7 allowlisted AI providers (incl. NVIDIA NIM, Groq, OpenRouter, DeepSeek) exist in D1
+        const seedTs = nowSql();
+        for (const [pKey, spec] of Object.entries(AI_PROVIDER_ALLOWLIST)) {
+            await env.DB.prepare(
+                "INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES (?, ?, ?, ?, 0, 0, '{}', ?, 5, 1024, 'unconfigured', ?)"
+            )
+                .bind(pKey, spec.display_name, spec.base_url, spec.default_model, spec.env_vars[0] || '', seedTs)
+                .run()
+                .catch(() => null);
+        }
         const provRows =
             (
                 await env.DB.prepare('SELECT * FROM ai_providers ORDER BY is_default DESC, id ASC')
@@ -1849,6 +1868,17 @@ export async function handleAiApi(request, url, env, session) {
             );
         }
         await env.DB.batch(stmts);
+        await logAiAction(env, {
+            channel: 'admin',
+            actor_role: String(session.admin?.role || 'admin'),
+            actor_id: adminId,
+            provider_key: key,
+            model_id: modelId,
+            prompt_preview: `save_provider ${key} (enabled=${isEnabled}, default=${isDefault}, budget=$${dailyBudget})`,
+            tool_called: 'save_provider',
+            action_risk: 'config',
+            status,
+        });
         return jsonResponse({
             success: true,
             provider_key: key,
@@ -1913,9 +1943,30 @@ export async function handleAiApi(request, url, env, session) {
             const resp = await fetch(probeUrl, { headers: hdrs, signal: AbortSignal.timeout(8000) });
             httpCode = resp.status;
             ok = resp.ok;
-            if (!ok) errMsg = `HTTP ${httpCode}`;
+            if (!ok) {
+                const rawErr = await resp.text().catch(() => '');
+                let detail = '';
+                try {
+                    const parsedErr = JSON.parse(rawErr);
+                    detail = String(
+                        parsedErr?.error?.message ||
+                            parsedErr?.detail ||
+                            parsedErr?.message ||
+                            parsedErr?.title ||
+                            ''
+                    ).trim();
+                } catch {
+                    detail = '';
+                }
+                const safeDetail = detail
+                    ? detail.replaceAll(apiKey, '[redacted]').replace(/\s+/g, ' ').slice(0, 160)
+                    : '';
+                errMsg = safeDetail ? `HTTP ${httpCode}: ${safeDetail}` : `HTTP ${httpCode}`;
+            }
         } catch (err) {
-            errMsg = String(err?.message || 'Probe failed');
+            errMsg = String(err?.message || 'Probe failed')
+                .replaceAll(apiKey, '[redacted]')
+                .slice(0, 160);
         }
         const latencyMs = Math.max(1, Date.now() - t0);
         const nextStatus = ok ? 'healthy' : 'error';
@@ -1924,6 +1975,18 @@ export async function handleAiApi(request, url, env, session) {
         )
             .bind(nextStatus, errMsg, now, key)
             .run();
+        await logAiAction(env, {
+            channel: 'admin',
+            actor_role: String(session.admin?.role || 'admin'),
+            actor_id: adminId,
+            provider_key: key,
+            model_id: String(row.model_id || ''),
+            prompt_preview: `test_provider ${key} -> ${nextStatus}${errMsg ? ` (${errMsg})` : ''}`,
+            tool_called: 'test_provider',
+            action_risk: 'read',
+            status: ok ? 'completed' : 'error',
+            latency_ms: latencyMs,
+        });
         return jsonResponse(
             {
                 success: ok,
@@ -1931,6 +1994,7 @@ export async function handleAiApi(request, url, env, session) {
                 status: nextStatus,
                 http_code: httpCode,
                 latency_ms: latencyMs,
+                last_error: errMsg,
                 message: ok
                     ? `Connected to ${row.display_name} in ${latencyMs}ms.`
                     : `Provider probe failed (${errMsg}).`,
@@ -2179,16 +2243,52 @@ export async function handleAiApi(request, url, env, session) {
             };
             reply = `D1 Summary (${data.source_state}): Gross Sale ₹${data.gross_revenue.toFixed(2)} across ${data.total_orders} orders, Net Revenue ₹${data.net_revenue.toFixed(2)}, Paid ₹${data.paid_revenue.toFixed(2)}.`;
         }
+        const tCmd0 = Date.now();
+        let llmUsed = false;
+        let providerKey = 'deterministic';
+        let modelId = '';
+        let tokensUsed = 0;
+        if (toolCalled !== 'human_only_policy') {
+            const langInstruction = resolveLanguageInstruction(body.language || '');
+            const llm = await callActiveLlmGrounded(
+                env,
+                `You are DT Brand's & Jai Hanuman Tex Admin Business Copilot. Answer concisely using ONLY the verified D1 tool output below. Never invent numbers, order IDs, customer details, or claim write actions were executed.${langInstruction}`,
+                `ADMIN QUESTION: ${clean}\nTOOL: ${toolCalled}\nBASELINE SUMMARY: ${reply}\nVERIFIED D1 DATA:\n${JSON.stringify(data).slice(0, 3500)}`
+            );
+            if (llm) {
+                reply = llm.text;
+                llmUsed = true;
+                providerKey = llm.provider;
+                modelId = llm.model;
+                tokensUsed = llm.tokens;
+            }
+        }
+        const latencyMs = Math.max(1, Date.now() - tCmd0);
         await logAiAction(env, {
             channel: 'admin',
-            actor_role: 'admin',
+            actor_role: String(session.admin?.role || 'admin'),
             actor_id: adminId,
+            provider_key: providerKey,
+            model_id: modelId,
             prompt_preview: clean,
             tool_called: toolCalled,
             action_risk: 'read',
             status: 'completed',
+            tokens_used: tokensUsed,
+            latency_ms: latencyMs,
         });
-        return jsonResponse({ success: true, reply, tool_called: toolCalled, data, proposal });
+        return jsonResponse({
+            success: true,
+            reply,
+            tool_called: toolCalled,
+            llm_used: llmUsed,
+            provider: providerKey,
+            model_id: modelId,
+            tokens_used: tokensUsed,
+            latency_ms: latencyMs,
+            data,
+            proposal,
+        });
     }
 
     if (action === 'confirm_action') {
@@ -2304,6 +2404,7 @@ export async function handleAiApi(request, url, env, session) {
     }
 
     if (action === 'generate_copy') {
+        const tCopy0 = Date.now();
         const out = await generateFactualCopy(
             env,
             String(body.kind || 'seo'),
@@ -2311,6 +2412,19 @@ export async function handleAiApi(request, url, env, session) {
             String(body.slug || ''),
             body.extra && typeof body.extra === 'object' ? body.extra : {}
         );
+        await logAiAction(env, {
+            channel: 'admin',
+            actor_role: String(session.admin?.role || 'admin'),
+            actor_id: adminId,
+            provider_key: String(out.provider || 'deterministic'),
+            model_id: String(out.model_id || ''),
+            prompt_preview: `generate_copy(${String(body.kind || 'seo')}): ${String(body.name || '').slice(0, 120)}`,
+            tool_called: 'generate_copy',
+            action_risk: 'read',
+            status: 'completed',
+            tokens_used: Number(out.tokens_used || 0),
+            latency_ms: Math.max(1, Date.now() - tCopy0),
+        });
         return jsonResponse(out);
     }
 
@@ -2371,6 +2485,8 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
     let bannerCta = 'Explore Catalogue';
     let source = 'rule_based_draft';
     let providerKey = 'deterministic';
+    let modelId = '';
+    let tokensUsed = 0;
 
     const llm = await callActiveLlmGrounded(
         env,
@@ -2379,20 +2495,24 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
     );
     if (llm) {
         try {
-            const parsed = JSON.parse(llm.text.replace(/^```(?:json)?|```$/gm, '').trim());
+            const stripped = llm.text.replace(/^```(?:json)?|```$/gm, '').trim();
+            const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+            const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : stripped);
             if (parsed && typeof parsed === 'object') {
-                title = String(parsed.title || title)
+                title = String(parsed.title || parsed.meta_title || title)
                     .trim()
                     .slice(0, 60);
-                description = String(parsed.description || description)
+                description = String(parsed.description || parsed.meta_description || description)
                     .trim()
                     .slice(0, 160);
-                keywords = String(parsed.keywords || keywords).trim();
+                keywords = String(parsed.keywords || parsed.meta_keywords || keywords).trim();
                 bannerTitle = String(parsed.banner_title || bannerTitle).trim();
                 bannerSubtitle = String(parsed.banner_subtitle || bannerSubtitle).trim();
                 bannerCta = String(parsed.banner_cta || bannerCta).trim();
                 source = 'llm';
                 providerKey = llm.provider;
+                modelId = llm.model || '';
+                tokensUsed = Number(llm.tokens || 0);
             }
         } catch {
             // keep deterministic fallback
@@ -2405,6 +2525,8 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
         source,
         ai_configured: source === 'llm',
         provider: providerKey,
+        model_id: modelId,
+        tokens_used: tokensUsed,
         title,
         description,
         keywords,
@@ -2413,7 +2535,7 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
         banner_cta: bannerCta,
         note:
             source === 'llm'
-                ? `Generated via ${providerKey}.`
+                ? `Generated via ${providerKey}${modelId ? ` (${modelId})` : ''}.`
                 : 'Rule-based factual draft from current catalogue fields (configure an AI Provider in Admin -> AI Command Center for live LLM generation).',
     };
 }
@@ -2763,6 +2885,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
             draft_reply: String(aiRes.reply || ''),
             tool_called: String(aiRes.tool_called || ''),
             llm_used: Boolean(aiRes.llm_used),
+            provider: String(aiRes.provider || 'deterministic'),
         });
     }
 
@@ -3287,6 +3410,36 @@ async function executeAutoAuditScanD1(
         }
     }
 
+    const activeProvRows =
+        (
+            await env.DB.prepare(
+                "SELECT provider_key, model_id, last_status FROM ai_providers WHERE is_enabled = 1 AND last_status IN ('configured', 'healthy') ORDER BY is_default DESC, id ASC LIMIT 1"
+            )
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    const activeAiProv = activeProvRows[0] || null;
+    let aiSummary = `Audit ${overall.toUpperCase()}: ${checked} checks run (${passed} passed, ${failed} attention). ${findings.length} finding(s) recorded, ${repairsExecuted.length} safe repair(s) executed.`;
+    let aiSummarySource = 'deterministic';
+    if (activeAiProv) {
+        const llmBrief = await callActiveLlmGrounded(
+            env,
+            'Write a crisp 2-sentence executive health summary for the store admin using ONLY the audit numbers and finding titles provided. Do not invent fixes or claim unverified repairs.',
+            JSON.stringify({
+                overall_health: overall,
+                checked,
+                passed,
+                failed,
+                repairs_executed: repairsExecuted.length,
+                findings: findings.slice(0, 8).map((f) => `${f.code} (${f.severity}): ${f.title}`),
+            })
+        );
+        if (llmBrief && llmBrief.text) {
+            aiSummary = llmBrief.text;
+            aiSummarySource = llmBrief.provider;
+        }
+    }
+
     return {
         success: true,
         run_uid: runUid,
@@ -3298,6 +3451,8 @@ async function executeAutoAuditScanD1(
         skipped_count: skipped,
         findings,
         repairs_executed: repairsExecuted,
+        ai_summary: aiSummary,
+        ai_summary_provider: aiSummarySource,
         completed_at: completedAt,
     };
 }

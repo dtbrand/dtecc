@@ -265,7 +265,10 @@ async function waInboxAiDraft() {
     const out = await waApiCall({ action: 'inbox_ai_suggest', conversation_id: waActiveConv.id });
     if (out.ok && out.json.success) {
         document.getElementById('waReplyText').value = out.json.draft_reply || '';
-        if (typeof window.showToast === 'function') window.showToast('Grounded AI draft populated for review.');
+        if (typeof window.showToast === 'function') {
+            const src = out.json.llm_used && out.json.provider ? ` via ${out.json.provider}` : '';
+            window.showToast(`Grounded AI draft populated${src} for review.`);
+        }
     } else if (typeof window.showToast === 'function') {
         window.showToast((out.json && out.json.message) || 'Could not generate draft.', 'error');
     }

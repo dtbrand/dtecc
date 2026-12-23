@@ -378,6 +378,7 @@ async function custRunAssetScan() {
         <div><strong>Checked Local Refs:</strong> ${d.checked_refs} &bull; <strong>Total Asset Files:</strong> ${d.total_assets_scanned}</div>
         <div style="margin-top:4px; color:${broken.length ? '#DC2626' : '#15803D'};"><strong>Broken References:</strong> ${broken.length}${broken.length ? ' (' + broken.map(b => cEsc(b.page + ':' + b.asset)).join(', ') + ')' : ' — All verified'}</div>
         <div style="margin-top:4px; color:#B45309;"><strong>Images &gt; 500 KB:</strong> ${big.length}${big.length ? ' (' + big.slice(0, 5).map(i => cEsc(i.path + ' [' + i.size_kb + ' KB]')).join(', ') + ')' : ' — None'}</div>
+        ${d.ai_checkup_note ? `<div style="margin-top:6px; color:#475569;">${cEsc(d.ai_checkup_note)}</div>` : ''}
     `;
 }
 

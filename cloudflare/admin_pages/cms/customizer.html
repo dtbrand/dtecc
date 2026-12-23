@@ -2529,9 +2529,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="f4281dd63c799410a7b104fd411b4930edaa4f64ba89258f414c53f4481aa502" />
+<meta name="csrf-token" content="fe046c8ba6dc9648d6e9af745033790eba25504bc84db40c41c2d4432ca5b674" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'f4281dd63c799410a7b104fd411b4930edaa4f64ba89258f414c53f4481aa502';
+window.DT_ADMIN_CSRF_TOKEN = 'fe046c8ba6dc9648d6e9af745033790eba25504bc84db40c41c2d4432ca5b674';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3487,6 +3487,7 @@ async function custRunAssetScan() {
         <div><strong>Checked Local Refs:</strong> ${d.checked_refs} &bull; <strong>Total Asset Files:</strong> ${d.total_assets_scanned}</div>
         <div style="margin-top:4px; color:${broken.length ? '#DC2626' : '#15803D'};"><strong>Broken References:</strong> ${broken.length}${broken.length ? ' (' + broken.map(b => cEsc(b.page + ':' + b.asset)).join(', ') + ')' : ' — All verified'}</div>
         <div style="margin-top:4px; color:#B45309;"><strong>Images &gt; 500 KB:</strong> ${big.length}${big.length ? ' (' + big.slice(0, 5).map(i => cEsc(i.path + ' [' + i.size_kb + ' KB]')).join(', ') + ')' : ' — None'}</div>
+        ${d.ai_checkup_note ? `<div style="margin-top:6px; color:#475569;">${cEsc(d.ai_checkup_note)}</div>` : ''}
     `;
 }
 

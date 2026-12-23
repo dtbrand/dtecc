@@ -827,6 +827,7 @@ try {
             'draft_reply' => (string)($aiRes['reply'] ?? ''),
             'tool_called' => (string)($aiRes['tool_called'] ?? ''),
             'llm_used' => !empty($aiRes['llm_used']),
+            'provider' => (string)($aiRes['provider'] ?? 'deterministic'),
         ]);
         exit;
     }
