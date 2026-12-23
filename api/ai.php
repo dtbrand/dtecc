@@ -123,6 +123,7 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket', 'chat_
             'session_key' => $sessionKey,
             'attachment_name' => trim((string)($data['attachment_name'] ?? '')),
             'attachment_type' => trim((string)($data['attachment_type'] ?? '')),
+            'language' => trim((string)($data['language'] ?? '')),
             'channel' => trim((string)($data['channel'] ?? 'storefront')) ?: 'storefront',
         ]);
         if (!empty($res['status_code'])) {

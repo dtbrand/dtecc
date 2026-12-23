@@ -84,13 +84,72 @@ const KNOWN_AUTOMATION_RULES = new Set([
 ]);
 
 const AI_PROVIDER_ALLOWLIST = {
-    openai: { base_url: 'https://api.openai.com/v1', env_vars: ['OPENAI_API_KEY'] },
-    gemini: { base_url: 'https://generativelanguage.googleapis.com/v1beta', env_vars: ['GEMINI_API_KEY'] },
-    anthropic: { base_url: 'https://api.anthropic.com/v1', env_vars: ['ANTHROPIC_API_KEY'] },
-    groq: { base_url: 'https://api.groq.com/openai/v1', env_vars: ['GROQ_API_KEY'] },
-    openrouter: { base_url: 'https://openrouter.ai/api/v1', env_vars: ['OPENROUTER_API_KEY'] },
-    deepseek: { base_url: 'https://api.deepseek.com/v1', env_vars: ['DEEPSEEK_API_KEY'] },
+    nvidia: {
+        base_url: 'https://integrate.api.nvidia.com/v1',
+        env_vars: ['NVIDIA_API_KEY'],
+        default_model: 'meta/llama-3.3-70b-instruct',
+        display_name: 'NVIDIA NIM API (Llama / Nemotron)',
+    },
+    openai: {
+        base_url: 'https://api.openai.com/v1',
+        env_vars: ['OPENAI_API_KEY'],
+        default_model: 'gpt-4o-mini',
+        display_name: 'OpenAI API',
+    },
+    gemini: {
+        base_url: 'https://generativelanguage.googleapis.com/v1beta',
+        env_vars: ['GEMINI_API_KEY'],
+        default_model: 'gemini-2.5-flash',
+        display_name: 'Google Gemini API',
+    },
+    anthropic: {
+        base_url: 'https://api.anthropic.com/v1',
+        env_vars: ['ANTHROPIC_API_KEY'],
+        default_model: 'claude-3-5-sonnet-latest',
+        display_name: 'Anthropic Claude API',
+    },
+    groq: {
+        base_url: 'https://api.groq.com/openai/v1',
+        env_vars: ['GROQ_API_KEY'],
+        default_model: 'llama-3.3-70b-versatile',
+        display_name: 'Groq Fast Inference API',
+    },
+    openrouter: {
+        base_url: 'https://openrouter.ai/api/v1',
+        env_vars: ['OPENROUTER_API_KEY'],
+        default_model: 'meta-llama/llama-3.3-70b-instruct',
+        display_name: 'OpenRouter API',
+    },
+    deepseek: {
+        base_url: 'https://api.deepseek.com/v1',
+        env_vars: ['DEEPSEEK_API_KEY'],
+        default_model: 'deepseek-chat',
+        display_name: 'DeepSeek API',
+    },
 };
+
+const INDIAN_LANGUAGE_NAMES = {
+    'en-in': 'English (India)',
+    'hi-in': 'Hindi (Devanagari script, natural warm tone)',
+    'hi-latn': 'Hinglish (Hindi written in English script, friendly natural tone)',
+    'gu-in': 'Gujarati (Gujarati script, natural warm Surat boutique tone)',
+    'mr-in': 'Marathi (Devanagari script, natural warm tone)',
+    'bn-in': 'Bengali (Bengali script, natural warm tone)',
+    'ta-in': 'Tamil (Tamil script, natural polite tone)',
+    'te-in': 'Telugu (Telugu script, natural polite tone)',
+    'kn-in': 'Kannada (Kannada script, natural polite tone)',
+    'ml-in': 'Malayalam (Malayalam script, natural polite tone)',
+    'pa-in': 'Punjabi (Gurmukhi script, warm polite tone)',
+    'or-in': 'Odia (Odia script, natural polite tone)',
+    'ur-in': 'Urdu (Urdu script, courteous tone)',
+};
+
+function resolveLanguageInstruction(rawLang) {
+    const k = String(rawLang || '').trim().toLowerCase();
+    const label = INDIAN_LANGUAGE_NAMES[k];
+    if (!label) return '';
+    return `\nRESPONSE LANGUAGE: Reply strictly in ${label}. Keep SKU codes, order numbers, and ₹ numbers accurate.`;
+}
 
 function nowSql() {
     return new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -1139,9 +1198,10 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let providerKey = 'deterministic';
     let modelId = '';
     let tokensUsed = 0;
+    const langInstruction = resolveLanguageInstruction(ctx?.language || '');
     const llm = await callActiveLlmGrounded(
         env,
-        "You are DT Brand's & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise.",
+        `You are DT Brand's & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise and natural for voice readout.${langInstruction}`,
         `USER ROLE: ${role}\nUSER QUERY: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
     );
     if (llm) {
@@ -1432,6 +1492,7 @@ export async function handleAiApi(request, url, env, session) {
             session_key: sessionKey && sessionKey !== 'sess_' ? sessionKey : '',
             attachment_name: body.attachment_name || '',
             attachment_type: body.attachment_type || '',
+            language: body.language || '',
             channel: body.channel || 'storefront',
         });
         const sc = res.status_code || 200;
@@ -1555,6 +1616,14 @@ export async function handleAiApi(request, url, env, session) {
     }
 
     if (action === 'overview' || action === 'providers') {
+        // Ensure NVIDIA NIM & core allowlisted providers exist in D1 so /admin/ai/ always shows them
+        const nvidiaSpec = AI_PROVIDER_ALLOWLIST.nvidia;
+        await env.DB.prepare(
+            "INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, config_json, api_key_env_var, daily_budget_usd, max_tokens_per_call, last_status, updated_at) VALUES ('nvidia', ?, ?, ?, 0, 0, '{}', 'NVIDIA_API_KEY', 5, 1024, 'unconfigured', ?)"
+        )
+            .bind(nvidiaSpec.display_name, nvidiaSpec.base_url, nvidiaSpec.default_model, nowSql())
+            .run()
+            .catch(() => null);
         const provRows =
             (
                 await env.DB.prepare('SELECT * FROM ai_providers ORDER BY is_default DESC, id ASC')

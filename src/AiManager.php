@@ -21,6 +21,10 @@ class AiManager
     private ?PDO $pdo = null;
 
     private const PROVIDER_ALLOWLIST = [
+        'nvidia' => [
+            'base_url' => 'https://integrate.api.nvidia.com/v1',
+            'env_vars' => ['NVIDIA_API_KEY'],
+        ],
         'openai' => [
             'base_url' => 'https://api.openai.com/v1',
             'env_vars' => ['OPENAI_API_KEY'],
@@ -40,6 +44,10 @@ class AiManager
         'openrouter' => [
             'base_url' => 'https://openrouter.ai/api/v1',
             'env_vars' => ['OPENROUTER_API_KEY'],
+        ],
+        'deepseek' => [
+            'base_url' => 'https://api.deepseek.com/v1',
+            'env_vars' => ['DEEPSEEK_API_KEY'],
         ],
     ];
 
@@ -1255,8 +1263,25 @@ class AiManager
         $providerKey = 'deterministic';
         $modelId = '';
         $tokensUsed = 0;
+        $langMap = [
+            'en-in' => 'English (India)',
+            'hi-in' => 'Hindi (Devanagari script, natural warm tone)',
+            'hi-latn' => 'Hinglish (Hindi written in English script, friendly natural tone)',
+            'gu-in' => 'Gujarati (Gujarati script, natural warm Surat boutique tone)',
+            'mr-in' => 'Marathi (Devanagari script, natural warm tone)',
+            'bn-in' => 'Bengali (Bengali script, natural warm tone)',
+            'ta-in' => 'Tamil (Tamil script, natural polite tone)',
+            'te-in' => 'Telugu (Telugu script, natural polite tone)',
+            'kn-in' => 'Kannada (Kannada script, natural polite tone)',
+            'ml-in' => 'Malayalam (Malayalam script, natural polite tone)',
+            'pa-in' => 'Punjabi (Gurmukhi script, warm polite tone)',
+            'or-in' => 'Odia (Odia script, natural polite tone)',
+            'ur-in' => 'Urdu (Urdu script, courteous tone)',
+        ];
+        $langCode = strtolower(trim((string)($ctx['language'] ?? '')));
+        $langInstr = isset($langMap[$langCode]) ? "\nRESPONSE LANGUAGE: Reply strictly in {$langMap[$langCode]}. Keep SKUs, order numbers and ₹ amounts accurate." : '';
         $llm = $this->callLlmGrounded(
-            'You are DT Brand\'s & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise and helpful in the user\'s language.',
+            'You are DT Brand\'s & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise and natural for voice readout.' . $langInstr,
             "USER ROLE: {$role}\nUSER QUERY: {$cleanMsg}\nVERIFIED FACTS:\n" . implode("\n", $facts)
         );
         if ($llm !== null) {

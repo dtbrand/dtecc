@@ -37,7 +37,7 @@ $current_subnav = "index";
                         <span>AI Command Center &amp; Governance</span>
                         <span class="adm-badge gold" id="aiKillSwitchBadge">Loading...</span>
                     </h1>
-                    <p class="adm-page-subtitle" style="margin:4px 0 0; color:#64748B; font-size:0.82rem;">Multi-provider API configuration (Gemini, OpenAI, Anthropic, DeepSeek), grounded business assistant, approval-gated write proposals, and store knowledge base.</p>
+                    <p class="adm-page-subtitle" style="margin:4px 0 0; color:#64748B; font-size:0.82rem;">Multi-provider API configuration (NVIDIA NIM, Gemini, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter), all-Indian-language grounded assistant, approval-gated write proposals, and store knowledge base.</p>
                 </div>
                 <div class="adm-page-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
                     <button type="button" id="aiKillBtn" class="dt-btn dt-btn-dark" onclick="aiToggleKillSwitch()">Toggle Emergency Kill Switch</button>
@@ -139,22 +139,29 @@ async function aiLoadOverview() {
     kb.style.background = aiKillState ? '#FEE2E2' : '#DCFCE7';
     kb.style.color = aiKillState ? '#DC2626' : '#15803D';
 
-    document.getElementById('aiProvidersList').innerHTML = (d.providers || []).map(p => `
-        <div style="padding:10px 12px; border:1px solid #EAE5D9; border-radius:10px; background:#fff;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong>${aEsc(p.display_name)} (${aEsc(p.model_id)})</strong>
+    document.getElementById('aiProvidersList').innerHTML = (d.providers || []).map(p => {
+        const isNv = p.provider_key === 'nvidia';
+        const keyHint = isNv ? 'nvapi-... (NVIDIA NIM API key)' : 'New API key (optional)';
+        const modelHint = isNv ? 'meta/llama-3.3-70b-instruct' : 'Model ID';
+        return `
+        <div style="padding:11px 13px; border:1.5px solid ${p.is_default ? '#D4AF37' : (isNv ? '#86EFAC' : '#EAE5D9')}; border-radius:10px; background:${p.is_default ? '#FFFDF5' : '#fff'};">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong>${aEsc(p.display_name)} (${aEsc(p.model_id)})${p.is_default ? ' <span class="adm-badge gold" style="font-size:10px;">DEFAULT</span>' : ''}</strong>
                 <span class="adm-badge ${p.last_status === 'healthy' ? 'green' : 'gold'}">${aEsc(p.last_status)}</span>
             </div>
-            <div style="font-size:11.5px; color:#64748B; margin:4px 0;">Env: <code>${aEsc(p.api_key_env_var || 'none')}</code> &bull; Saved Key: ${aEsc(p.masked_key || 'Unconfigured')}</div>
-            <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; align-items:center;">
-                <input type="text" id="provModel_${aEsc(p.provider_key)}" value="${aEsc(p.model_id)}" class="adm-form-input" style="height:30px; font-size:11.5px; flex:1;" placeholder="Model ID">
-                <input type="password" id="provKey_${aEsc(p.provider_key)}" value="" class="adm-form-input" style="height:30px; font-size:11.5px; flex:1;" placeholder="New API key (optional)">
-                <label style="font-size:11px;"><input type="checkbox" id="provEn_${aEsc(p.provider_key)}" ${p.is_enabled ? 'checked' : ''}> On</label>
-                <button type="button" class="dt-btn dt-btn-pale" style="height:28px; font-size:11px;" onclick="aiSaveProvider('${aEsc(p.provider_key)}')">Save</button>
-                <button type="button" class="dt-btn dt-btn-gold" style="height:28px; font-size:11px;" onclick="aiTestProvider('${aEsc(p.provider_key)}')">Test</button>
+            <div style="font-size:11.5px; color:#64748B; margin:4px 0;">Env: <code>${aEsc(p.api_key_env_var || 'none')}</code> &bull; Saved Key: <strong>${aEsc(p.masked_key || 'Unconfigured')}</strong>${isNv ? ' &bull; OpenAI-compatible <code>integrate.api.nvidia.com/v1</code>' : ''}</div>
+            ${p.last_error ? `<div style="font-size:11px; color:#DC2626; margin:2px 0;">Last error: ${aEsc(p.last_error)}</div>` : ''}
+            <div style="display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="provModel_${aEsc(p.provider_key)}" value="${aEsc(p.model_id)}" class="adm-form-input" style="height:32px; font-size:11.5px; flex:1; min-width:150px;" placeholder="${aEsc(modelHint)}">
+                <input type="password" id="provKey_${aEsc(p.provider_key)}" value="" class="adm-form-input" style="height:32px; font-size:11.5px; flex:1; min-width:160px;" placeholder="${aEsc(keyHint)}" autocomplete="off">
+                <input type="number" id="provBud_${aEsc(p.provider_key)}" value="${Number(p.daily_budget_usd || 5)}" min="1" step="0.5" title="Daily Budget USD" class="adm-form-input" style="height:32px; font-size:11.5px; width:64px;" placeholder="$">
+                <label style="font-size:11px; display:inline-flex; align-items:center; gap:3px;"><input type="checkbox" id="provEn_${aEsc(p.provider_key)}" ${p.is_enabled ? 'checked' : ''}> On</label>
+                <label style="font-size:11px; display:inline-flex; align-items:center; gap:3px;"><input type="checkbox" id="provDef_${aEsc(p.provider_key)}" ${p.is_default ? 'checked' : ''}> Default</label>
+                <button type="button" class="dt-btn dt-btn-pale" style="height:30px; font-size:11px;" onclick="aiSaveProvider('${aEsc(p.provider_key)}')">Save</button>
+                <button type="button" class="dt-btn dt-btn-gold" style="height:30px; font-size:11px;" onclick="aiTestProvider('${aEsc(p.provider_key)}')">Test</button>
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 
     document.getElementById('aiKbList').innerHTML = (d.knowledge_docs || []).map(k => `
         <div style="padding:8px 10px; border:1px solid #E2E8F0; border-radius:8px; display:flex; justify-content:space-between; gap:8px;">
@@ -225,7 +232,9 @@ async function aiSaveProvider(key) {
     const model_id = document.getElementById('provModel_' + key).value.trim();
     const api_key = document.getElementById('provKey_' + key).value.trim();
     const is_enabled = document.getElementById('provEn_' + key).checked ? 1 : 0;
-    const out = await aiPost({ action: 'save_provider', provider_key: key, model_id, api_key, is_enabled });
+    const is_default = document.getElementById('provDef_' + key)?.checked ? 1 : 0;
+    const daily_budget_usd = Number(document.getElementById('provBud_' + key)?.value || 5);
+    const out = await aiPost({ action: 'save_provider', provider_key: key, model_id, api_key, is_enabled, is_default, daily_budget_usd });
     if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Saved', out.ok ? 'success' : 'error');
     if (out.ok) await aiLoadOverview();
 }

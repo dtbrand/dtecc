@@ -28,6 +28,139 @@
     var _catalogCache = null;
     var _faqCache = null;
     var _vvBound = false;
+    var _selectedLang = (function () {
+        try { return localStorage.getItem('dt_ai_lang') || 'hi-Latn'; } catch { return 'hi-Latn'; }
+    })();
+    var _autoSpeak = (function () {
+        try { return localStorage.getItem('dt_ai_voice_auto') === '1'; } catch { return false; }
+    })();
+    var _recognition = null;
+    var _isRecording = false;
+    var INDIAN_LANGS = [
+        ['hi-Latn', 'Hinglish'],
+        ['hi-IN', 'हिन्दी'],
+        ['en-IN', 'English'],
+        ['gu-IN', 'ગુજરાતી'],
+        ['mr-IN', 'मराठी'],
+        ['bn-IN', 'বাংলা'],
+        ['ta-IN', 'தமிழ்'],
+        ['te-IN', 'తెలుగు'],
+        ['kn-IN', 'ಕನ್ನಡ'],
+        ['ml-IN', 'മലയാളം'],
+        ['pa-IN', 'ਪੰਜਾਬੀ'],
+        ['or-IN', 'ଓଡ଼ିଆ'],
+        ['ur-IN', 'اردو'],
+    ];
+
+    function cleanForSpeech(raw) {
+        return String(raw || '')
+            .replace(/\*\*|\*/g, '')
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/₹\s?/g, 'rupees ')
+            .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function pickBestVoice(langCode) {
+        if (!window.speechSynthesis) return null;
+        var voices = window.speechSynthesis.getVoices() || [];
+        if (voices.length === 0) return null;
+        var target = (langCode === 'hi-Latn' ? 'hi-in' : String(langCode || 'en-in')).toLowerCase();
+        var base = target.split('-')[0];
+        var scored = voices
+            .map(function (v) {
+                var vl = String(v.lang || '').toLowerCase();
+                var vn = String(v.name || '').toLowerCase();
+                var s = 0;
+                if (vl === target) s += 100;
+                else if (vl.startsWith(base)) s += 60;
+                else if (base === 'hi' && vl === 'en-in') s += 30;
+                if (/(natural|neural|google|wavenet|microsoft|lekha|aditi|rishi)/i.test(vn)) s += 25;
+                if (v.localService === false) s += 10;
+                return { v: v, s: s };
+            })
+            .sort(function (a, b) { return b.s - a.s; });
+        return scored[0] && scored[0].s > 0 ? scored[0].v : null;
+    }
+
+    function stopSpeaking() {
+        try {
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+        } catch { /* ignore */ }
+    }
+
+    function speakText(rawText) {
+        if (!window.speechSynthesis) return;
+        stopSpeaking();
+        var text = cleanForSpeech(rawText);
+        if (!text) return;
+        try {
+            var utt = new SpeechSynthesisUtterance(text);
+            var targetLang = _selectedLang === 'hi-Latn' ? 'hi-IN' : _selectedLang;
+            utt.lang = targetLang;
+            var best = pickBestVoice(targetLang);
+            if (best) utt.voice = best;
+            utt.rate = 0.98;
+            utt.pitch = 1.02;
+            window.speechSynthesis.speak(utt);
+        } catch { /* ignore */ }
+    }
+
+    function toggleVoiceInput() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var micBtn = document.getElementById('dtccMicBtn');
+        var inp = document.getElementById('dtAiHelpInput');
+        if (!SR) {
+            appendMessageRow(
+                '<div class="dt-ai-msg is-bot"><div>Voice typing works best in Chrome / Edge. Please type your message or tap Official WhatsApp.</div><div class="dtcc-meta"><span>' +
+                    esc(formatTimeNow()) +
+                    '</span></div></div>',
+                'bot'
+            );
+            return;
+        }
+        if (_isRecording && _recognition) {
+            try { _recognition.stop(); } catch { /* ignore */ }
+            return;
+        }
+        stopSpeaking();
+        var rec = new SR();
+        _recognition = rec;
+        rec.lang = _selectedLang === 'hi-Latn' ? 'en-IN' : _selectedLang;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = function () {
+            _isRecording = true;
+            if (micBtn) micBtn.classList.add('is-recording');
+            var sub = document.getElementById('dtccStatusSub');
+            if (sub) { sub.textContent = 'Listening (' + rec.lang + ')...'; sub.classList.add('is-typing'); }
+        };
+        rec.onresult = function (ev) {
+            var tr = '';
+            for (var i = 0; i < ev.results.length; i++) {
+                tr += ev.results[i][0].transcript;
+            }
+            if (inp) {
+                inp.value = tr;
+                autoGrowTextarea(inp);
+            }
+        };
+        rec.onerror = function () {
+            _isRecording = false;
+            if (micBtn) micBtn.classList.remove('is-recording');
+        };
+        rec.onend = function () {
+            _isRecording = false;
+            if (micBtn) micBtn.classList.remove('is-recording');
+            var sub = document.getElementById('dtccStatusSub');
+            if (sub) { sub.textContent = 'AI Concierge • Jai Hanuman Tex'; sub.classList.remove('is-typing'); }
+            if (inp && inp.value.trim()) {
+                window.DT_AI_HELP.send();
+            }
+        };
+        try { rec.start(); } catch { _isRecording = false; }
+    }
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
@@ -291,6 +424,15 @@
             '.dt-ai-drawer.is-dragover .dtcc-drop-overlay{display:flex;}',
 
             /* Full-Screen Image Lightbox */
+            '.dtcc-lang-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:6px 10px;background:#201A14;border-bottom:1px solid rgba(212,175,55,0.2);overflow-x:auto;scrollbar-width:none;}',
+            '.dtcc-lang-bar::-webkit-scrollbar{display:none;}',
+            '.dtcc-lang-select{height:28px;border-radius:999px;border:1px solid rgba(212,175,55,0.5);background:#14110F;color:#F8D67A;font-size:11px;font-weight:700;padding:0 10px;outline:none;cursor:pointer;}',
+            '.dtcc-voice-toggle{height:28px;border-radius:999px;border:1px solid rgba(212,175,55,0.38);background:transparent;color:#DFD2B2;font-size:11px;font-weight:700;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}',
+            '.dtcc-voice-toggle.is-on{background:rgba(212,175,55,0.22);border-color:#D4AF37;color:#F8D67A;}',
+            '.dtcc-tool-btn.is-recording{background:#DC2626!important;color:#FFFFFF!important;animation:dtccPulseMic 1s infinite ease-in-out;}',
+            '@keyframes dtccPulseMic{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0.55);}50%{box-shadow:0 0 0 8px rgba(220,38,38,0);}}',
+            '.dtcc-speak-btn{border:none;background:rgba(184,134,11,0.12);color:#705114;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:700;cursor:pointer;margin-right:auto;display:inline-flex;align-items:center;gap:3px;}',
+            '.dtcc-speak-btn:hover{background:#181512;color:#F8D67A;}',
             '.dtcc-lightbox{position:fixed;inset:0;z-index:10000020!important;background:rgba(0,0,0,0.94);display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;}',
             '.dtcc-lightbox.is-open{display:flex;}',
             '.dtcc-lightbox img{max-width:95vw;max-height:82vh;object-fit:contain;border-radius:10px;box-shadow:0 12px 48px rgba(0,0,0,0.65);}',
@@ -876,6 +1018,18 @@
             '<button type="button" class="dtcc-tab" data-tab="faq" role="tab">FAQ</button>' +
             '<button type="button" class="dtcc-tab" data-tab="orders" role="tab">Orders</button>' +
             '</div>' +
+            /* Indian Language & Natural Voice Bar */
+            '<div class="dtcc-lang-bar">' +
+            '<span style="font-size:10.5px;font-weight:700;color:#C8BCA4;white-space:nowrap;">Language:</span>' +
+            '<select id="dtccLangSelect" class="dtcc-lang-select" aria-label="Select Indian Language">' +
+            INDIAN_LANGS.map(function (pair) {
+                return '<option value="' + esc(pair[0]) + '"' + (pair[0] === _selectedLang ? ' selected' : '') + '>' + esc(pair[1]) + '</option>';
+            }).join('') +
+            '</select>' +
+            '<button type="button" id="dtccAutoSpeakBtn" class="dtcc-voice-toggle' + (_autoSpeak ? ' is-on' : '') + '" aria-label="Toggle Natural Voice Reply">' +
+            '<span>' + (_autoSpeak ? 'Voice: ON' : 'Voice: OFF') + '</span>' +
+            '</button>' +
+            '</div>' +
             /* Panel 1: Chat */
             '<div class="dtcc-panel is-active" data-panel="chat">' +
             '<div id="dtAiHelpMessages" class="dt-ai-msgs"></div>' +
@@ -896,6 +1050,9 @@
             '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>' +
             '</button>' +
             '<textarea id="dtAiHelpInput" class="dtcc-textarea" rows="1" placeholder="Ask DT Brand\'s Concierge..."></textarea>' +
+            '<button type="button" class="dtcc-tool-btn" id="dtccMicBtn" title="Speak in your language" aria-label="Voice Input">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>' +
+            '</button>' +
             '<button type="button" class="dtcc-tool-btn" id="dtccCamBtn" title="Camera / Photo" aria-label="Camera Photo">' +
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>' +
             '</button>' +
@@ -955,6 +1112,20 @@
         });
 
         drawer.querySelector('#dtccAttachBtn').addEventListener('click', function () { drawer.querySelector('#dtccFileInput').click(); });
+        drawer.querySelector('#dtccMicBtn').addEventListener('click', toggleVoiceInput);
+        drawer.querySelector('#dtccLangSelect').addEventListener('change', function (ev) {
+            _selectedLang = ev.target.value || 'hi-Latn';
+            try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+            stopSpeaking();
+        });
+        drawer.querySelector('#dtccAutoSpeakBtn').addEventListener('click', function (ev) {
+            _autoSpeak = !_autoSpeak;
+            try { localStorage.setItem('dt_ai_voice_auto', _autoSpeak ? '1' : '0'); } catch { /* ignore */ }
+            var b = ev.currentTarget;
+            b.classList.toggle('is-on', _autoSpeak);
+            b.innerHTML = '<span>' + (_autoSpeak ? 'Voice: ON' : 'Voice: OFF') + '</span>';
+            if (!_autoSpeak) stopSpeaking();
+        });
         drawer.querySelector('#dtccCamBtn').addEventListener('click', function () { drawer.querySelector('#dtccCameraInput').click(); });
         drawer.querySelector('#dtccFileInput').addEventListener('change', function (ev) {
             if (ev.target.files && ev.target.files[0]) stageFile(ev.target.files[0]);
@@ -1027,6 +1198,11 @@
             var escBtn = ev.target.closest('[data-esc-topic]');
             if (escBtn) {
                 window.DT_AI_HELP.escalate(escBtn.getAttribute('data-esc-topic'));
+                return;
+            }
+            var spkBtn = ev.target.closest('[data-speak-text]');
+            if (spkBtn) {
+                speakText(spkBtn.getAttribute('data-speak-text'));
             }
         });
 
@@ -1154,6 +1330,7 @@
                     body: JSON.stringify({
                         action: 'help_chat',
                         message: queryForApi,
+                        language: _selectedLang,
                         attachment_name: att ? att.name : '',
                         attachment_type: att ? att.kind : '',
                         channel: 'storefront',
@@ -1213,11 +1390,14 @@
                         '">Log Support Ticket</button>' +
                         '</div>';
                 }
-                botHtml += '<div class="dtcc-meta"><span>' + esc(replyTime) + '</span></div></div>';
+                botHtml += '<div class="dtcc-meta"><button type="button" class="dtcc-speak-btn" data-speak-text="' + esc(data.reply || '') + '">Listen</button><span>' + esc(replyTime) + '</span></div></div>';
 
                 var hasProds = Array.isArray(data.products) && data.products.length > 0;
                 if (hasProds) botHtml += renderProductCarousel(data.products);
                 appendMessageRow(botHtml, 'bot', hasProds ? 'is-wide' : '');
+                if (_autoSpeak && data.reply) {
+                    speakText(data.reply);
+                }
             } catch {
                 setTyping(false);
                 _isSending = false;
