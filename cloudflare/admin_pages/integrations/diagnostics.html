@@ -2522,9 +2522,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="051fcff1a635fe02ff6806aa9ef1868edc9fdc78407bd98af82cf14803a295f8" />
+<meta name="csrf-token" content="7a413561c51e0e4d656a23f6469c3bf0077fea486df601c6a06a15f781f46801" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '051fcff1a635fe02ff6806aa9ef1868edc9fdc78407bd98af82cf14803a295f8';
+window.DT_ADMIN_CSRF_TOKEN = '7a413561c51e0e4d656a23f6469c3bf0077fea486df601c6a06a15f781f46801';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3103,11 +3103,7 @@ window.showToast = window.showToast || function(msg, type) {
 
             <!-- Diagnostics Accordion / Cards List -->
             <div style="display:flex; flex-direction:column; gap:16px;">
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3120,11 +3116,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Cloudflare D1 SQL Database')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('cloudflare_d1', 'Cloudflare D1 SQL Database')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('cloudflare_d1', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3154,11 +3150,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3171,11 +3163,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Cloudflare KV Edge Storage')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('cloudflare_kv', 'Cloudflare KV Edge Storage')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('cloudflare_kv', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3205,11 +3197,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3222,11 +3210,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Razorpay Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('razorpay', 'Razorpay Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('razorpay', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3256,11 +3244,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3273,11 +3257,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Cashfree Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('cashfree', 'Cashfree Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('cashfree', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3307,11 +3291,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3324,11 +3304,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Delhivery Express Logistics')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('delhivery', 'Delhivery Express Logistics')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('delhivery', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3358,11 +3338,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3375,11 +3351,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'BlueDart Aviation')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('bluedart', 'BlueDart Aviation')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('bluedart', this)">
                                     Ping
                                 </button>
                             </div>
@@ -3409,11 +3385,7 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/diagnostics.php on line 69
-                    <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                                                        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <div class="itg-avatar" style="width:38px; height:38px;">
@@ -3426,11 +3398,11 @@ Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type s
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: 45 ms</span>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('', 'Meta WhatsApp Business API')">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('whatsapp_cloud', 'Meta WhatsApp Business API')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('whatsapp_cloud', this)">
                                     Ping
                                 </button>
                             </div>

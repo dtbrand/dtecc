@@ -2522,9 +2522,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="4c4281243ea31465f99a4edff71e13b151ba60d261b1c32ba32d27eb80cd012c" />
+<meta name="csrf-token" content="aecd048b5930c199b42aa553f44360acbb55cbb1f107c508a83080cb08e79f5d" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '4c4281243ea31465f99a4edff71e13b151ba60d261b1c32ba32d27eb80cd012c';
+window.DT_ADMIN_CSRF_TOKEN = 'aecd048b5930c199b42aa553f44360acbb55cbb1f107c508a83080cb08e79f5d';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3120,17 +3120,7 @@ window.showToast = window.showToast || function(msg, type) {
 
             <!-- Gateways List -->
             <div class="itg-cards-grid">
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 86
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 86
-
-Warning: Undefined array key "description" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 88
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 88
-
-Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 91
-                    <div class="itg-card" id="card-">
+                                                        <div class="itg-card" id="card-razorpay">
                         <div>
                             <div class="itg-card-header">
                                 <div class="itg-card-brand">
@@ -3142,7 +3132,7 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                                         <div class="itg-card-title">Razorpay Payment Gateway</div>
                                     </div>
                                 </div>
-                                <div id="badge-" class="itg-status-badge inactive">
+                                <div id="badge-razorpay" class="itg-status-badge inactive">
                                                                             Inactive
                                                                     </div>
                             </div>
@@ -3152,7 +3142,7 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                             <div class="itg-metrics-row">
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Latency</span>
-                                    <span class="itg-metric-val latency" id="latency-">45 ms</span>
+                                    <span class="itg-metric-val latency" id="latency-razorpay">45 ms</span>
                                 </div>
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Last Probe</span>
@@ -3168,38 +3158,28 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                         <div class="itg-card-actions">
                             <div style="display:flex; align-items:center; gap:8px;">
                                 <label class="itg-switch">
-                                    <input type="checkbox"  onchange="toggleIntegration('', this.checked)">
+                                    <input type="checkbox"  onchange="toggleIntegration('razorpay', this.checked)">
                                     <span class="itg-slider"></span>
                                 </label>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('razorpay', this)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                                     <span>Test Ping</span>
                                 </button>
                             </div>
 
                             <div style="display:flex; align-items:center; gap:6px;">
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openDiagnosticsModal('', 'Razorpay Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openDiagnosticsModal('razorpay', 'Razorpay Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Diagnostics</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openConfigModal('', 'Razorpay Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openConfigModal('razorpay', 'Razorpay Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                                     <span>Masked Keys</span>
                                 </button>
                             </div>
                         </div>
                     </div>
-                                    
-Warning: Undefined array key "slug" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 86
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 86
-
-Warning: Undefined array key "description" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 88
-
-Deprecated: htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 88
-
-Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.gemini/antigravity-app/scratch/dt/admin/integrations/payment.php on line 91
-                    <div class="itg-card" id="card-">
+                                                        <div class="itg-card" id="card-cashfree">
                         <div>
                             <div class="itg-card-header">
                                 <div class="itg-card-brand">
@@ -3211,7 +3191,7 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                                         <div class="itg-card-title">Cashfree Payment Gateway</div>
                                     </div>
                                 </div>
-                                <div id="badge-" class="itg-status-badge inactive">
+                                <div id="badge-cashfree" class="itg-status-badge inactive">
                                                                             Inactive
                                                                     </div>
                             </div>
@@ -3221,7 +3201,7 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                             <div class="itg-metrics-row">
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Latency</span>
-                                    <span class="itg-metric-val latency" id="latency-">45 ms</span>
+                                    <span class="itg-metric-val latency" id="latency-cashfree">45 ms</span>
                                 </div>
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Last Probe</span>
@@ -3237,21 +3217,21 @@ Warning: Undefined array key "last_request_at" in /data/user/0/com.agy/files/.ge
                         <div class="itg-card-actions">
                             <div style="display:flex; align-items:center; gap:8px;">
                                 <label class="itg-switch">
-                                    <input type="checkbox"  onchange="toggleIntegration('', this.checked)">
+                                    <input type="checkbox"  onchange="toggleIntegration('cashfree', this.checked)">
                                     <span class="itg-slider"></span>
                                 </label>
-                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('', this)">
+                                <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="testIntegrationConnection('cashfree', this)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                                     <span>Test Ping</span>
                                 </button>
                             </div>
 
                             <div style="display:flex; align-items:center; gap:6px;">
-                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openDiagnosticsModal('', 'Cashfree Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openDiagnosticsModal('cashfree', 'Cashfree Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Diagnostics</span>
                                 </button>
-                                <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openConfigModal('', 'Cashfree Payment Gateway')">
+                                <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;" onclick="openConfigModal('cashfree', 'Cashfree Payment Gateway')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                                     <span>Masked Keys</span>
                                 </button>

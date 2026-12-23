@@ -66,9 +66,9 @@ $allIntegrations = $manager->getAll();
             <div style="display:flex; flex-direction:column; gap:16px;">
                 <?php foreach ($allIntegrations as $itg): ?>
                     <?php
-                        $slug = htmlspecialchars($itg['slug']);
-                        $name = htmlspecialchars($itg['name']);
-                        $cat = htmlspecialchars($itg['category']);
+                        $slug = htmlspecialchars((string)($itg['slug'] ?? $itg['integration_key'] ?? ''));
+                        $name = htmlspecialchars((string)($itg['name'] ?? ''));
+                        $cat = htmlspecialchars((string)($itg['category'] ?? ''));
                         $latency = (int)($itg['last_ping_latency_ms'] ?? 45);
                     ?>
                     <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">

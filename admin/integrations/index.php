@@ -172,15 +172,15 @@ $stats = $manager->getStats();
             <div class="itg-cards-grid">
                 <?php foreach ($integrations as $item): ?>
                     <?php
-                        $slug = htmlspecialchars($item['slug']);
-                        $name = htmlspecialchars($item['name']);
-                        $cat = htmlspecialchars($item['category']);
-                        $desc = htmlspecialchars($item['description']);
+                        $slug = htmlspecialchars((string)($item['slug'] ?? $item['integration_key'] ?? ''));
+                        $name = htmlspecialchars((string)($item['name'] ?? ''));
+                        $cat = htmlspecialchars((string)($item['category'] ?? ''));
+                        $desc = htmlspecialchars((string)($item['description'] ?? ''));
                         $isEnabled = !empty($item['is_enabled']);
                         $status = $item['status'] ?? 'active';
                         $latency = $item['last_ping_latency_ms'] ?? 45;
-                        $lastReq = $item['last_request_at'] ? date('M j, H:i', strtotime($item['last_request_at'])) : 'Never';
-                        $reqStatus = htmlspecialchars($item['last_request_status'] ?? '200 OK');
+                        $lastReq = !empty($item['last_request_at']) ? date('M j, H:i', strtotime((string)$item['last_request_at'])) : 'Never';
+                        $reqStatus = htmlspecialchars((string)($item['last_request_status'] ?? '200 OK'));
                         $hasWebhook = !empty($item['webhook_url']);
                     ?>
                     <div class="itg-card" id="card-<?php echo $slug; ?>">

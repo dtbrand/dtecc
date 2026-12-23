@@ -151,10 +151,7 @@ class IntegrationManager
                 $stmt->execute($params);
                 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 foreach ($rows ?: [] as $r) {
-                    $config = json_decode($r['config_json'] ?? '{}', true) ?: [];
-                    $r['config'] = $this->maskConfig($config);
-                    $r['config_json'] = json_encode($r['config']);
-                    $items[] = $r;
+                    $items[] = $this->normalizeRow($r);
                 }
                 return $items;
             } catch (Exception $e) {
@@ -162,6 +159,26 @@ class IntegrationManager
             }
         }
         return [];
+    }
+
+    /**
+     * Normalize MySQL & SQLite/D1 integration rows so views always receive expected keys.
+     */
+    private function normalizeRow(array $row): array
+    {
+        $config = json_decode((string)($row['config_json'] ?? '{}'), true) ?: [];
+        $row['config'] = $this->maskConfig($config);
+        $row['config_json'] = json_encode($row['config']);
+        if (!isset($row['slug']) || $row['slug'] === null) {
+            $row['slug'] = (string)($row['integration_key'] ?? '');
+        }
+        if (!isset($row['description']) || $row['description'] === null) {
+            $row['description'] = '';
+        }
+        if (!array_key_exists('last_request_at', $row)) {
+            $row['last_request_at'] = null;
+        }
+        return $row;
     }
 
     /**
@@ -176,10 +193,7 @@ class IntegrationManager
                 $stmt->execute([':slug' => $slug]);
                 $row = $stmt->fetch(PDO::FETCH_ASSOC);
                 if ($row) {
-                    $config = json_decode($row['config_json'] ?? '{}', true) ?: [];
-                    $row['config'] = $this->maskConfig($config);
-                    $row['config_json'] = json_encode($row['config']);
-                    return $row;
+                    return $this->normalizeRow($row);
                 }
             } catch (Exception $e) {
                 error_log('IntegrationManager::getBySlug failed: ' . $e->getMessage());

@@ -3183,8 +3183,8 @@ _Special Wholesale & VIP Member Pricing Available!_</textarea>
 
                 <div class="dt-media-grid" id="admMediaTabGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px;">
                     <?php foreach (array_slice($allProducts, 0, 8) as $_mp): ?>
-                        <?php $_mImg = htmlspecialchars((string)($_mp['primary_image'] ?: '/assets/images/no-image.svg'), ENT_QUOTES, 'UTF-8'); ?>
-                        <?php $_mTitle = htmlspecialchars((string)($_mp['sku'] ?: $_mp['title'] ?: 'Asset'), ENT_QUOTES, 'UTF-8'); ?>
+                        <?php $_mImg = htmlspecialchars((string)(($_mp['primary_image'] ?? $_mp['image_url'] ?? '') ?: '/assets/images/no-image.svg'), ENT_QUOTES, 'UTF-8'); ?>
+                        <?php $_mTitle = htmlspecialchars((string)(($_mp['sku'] ?? '') ?: ($_mp['title'] ?? '') ?: 'Asset'), ENT_QUOTES, 'UTF-8'); ?>
                         <div class="adm-card" style="padding:8px; text-align:center;">
                             <img src="<?= $_mImg ?>" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:110px; object-fit:cover; border-radius:6px;" alt="<?= $_mTitle ?>">
                             <div style="font-size:0.7rem; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= $_mTitle ?></div>

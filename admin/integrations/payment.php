@@ -83,13 +83,13 @@ $paymentGateways = $manager->getAll('payment');
             <div class="itg-cards-grid">
                 <?php foreach ($paymentGateways as $item): ?>
                     <?php
-                        $slug = htmlspecialchars($item['slug']);
-                        $name = htmlspecialchars($item['name']);
-                        $desc = htmlspecialchars($item['description']);
+                        $slug = htmlspecialchars((string)($item['slug'] ?? $item['integration_key'] ?? ''));
+                        $name = htmlspecialchars((string)($item['name'] ?? ''));
+                        $desc = htmlspecialchars((string)($item['description'] ?? ''));
                         $isEnabled = !empty($item['is_enabled']);
                         $latency = $item['last_ping_latency_ms'] ?? 45;
-                        $lastReq = $item['last_request_at'] ? date('M j, H:i', strtotime($item['last_request_at'])) : 'Never';
-                        $reqStatus = htmlspecialchars($item['last_request_status'] ?? '200 OK');
+                        $lastReq = !empty($item['last_request_at']) ? date('M j, H:i', strtotime((string)$item['last_request_at'])) : 'Never';
+                        $reqStatus = htmlspecialchars((string)($item['last_request_status'] ?? '200 OK'));
                         $hasWebhook = !empty($item['webhook_url']);
                     ?>
                     <div class="itg-card" id="card-<?php echo $slug; ?>">

@@ -101,7 +101,19 @@ if ($pdo !== null && !Database::isMockMode()) {
         if ($hasTable > 0) {
             $rows = $pdo->query("SELECT * FROM `shipping_zones` ORDER BY id ASC")->fetchAll(\PDO::FETCH_ASSOC);
             if (!empty($rows)) {
-                $zones = $rows;
+                $zones = array_map(static function (array $r): array {
+                    $zoneName = (string)($r['zone_name'] ?? $r['name'] ?? '');
+                    $zoneCode = (string)($r['zone_code'] ?? strtolower(trim((string)preg_replace('/[^a-z0-9]+/i', '_', $zoneName), '_')));
+                    return array_merge($r, [
+                        'zone_name' => $zoneName,
+                        'zone_code' => $zoneCode,
+                        'state_names' => (string)($r['state_names'] ?? $r['states'] ?? ''),
+                        'city_names' => (string)($r['city_names'] ?? ''),
+                        'pincode_prefixes' => (string)($r['pincode_prefixes'] ?? 'ALL'),
+                        'free_threshold' => (float)($r['free_threshold'] ?? $r['free_above'] ?? 0),
+                        'sla' => (string)($r['sla'] ?? (!empty($r['est_days']) ? ((int)$r['est_days'] . ' Days') : '2–4 Days')),
+                    ]);
+                }, $rows);
             }
         }
     } catch (\Throwable $e) {}
@@ -264,8 +276,8 @@ $rupeeSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke=
                             <?php foreach ($zones as $z): ?>
                                 <tr>
                                     <td>
-                                        <div style="font-weight:800; color:#181512; font-size:13px;"><?= htmlspecialchars($z['zone_name']) ?></div>
-                                        <code style="font-size:11px; background:#FAF5E8; color:#8A681F; padding:2px 5px; border-radius:4px; border:1px solid #D4AF37; font-weight:700;"><?= htmlspecialchars($z['zone_code']) ?></code>
+                                        <div style="font-weight:800; color:#181512; font-size:13px;"><?= htmlspecialchars((string)($z['zone_name'] ?? $z['name'] ?? '')) ?></div>
+                                        <code style="font-size:11px; background:#FAF5E8; color:#8A681F; padding:2px 5px; border-radius:4px; border:1px solid #D4AF37; font-weight:700;"><?= htmlspecialchars((string)($z['zone_code'] ?? '')) ?></code>
                                     </td>
                                     <td style="max-width:220px; font-size:12px; color:#4B5563;">
                                         <?= htmlspecialchars($z['state_names'] ?? '') ?>

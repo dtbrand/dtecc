@@ -121,12 +121,14 @@ $maxWorkers = 8;
 $exported = 0;
 $redirects = [];
 $skipped = [];
+$phpWarnings = [];
 $totalBytes = 0;
+$tmpDirPath = rtrim((string)sys_get_temp_dir(), '/\\');
 
 $spawn = function (string $rel) use ($workerScript, $root) {
     $outTmp = tempnam(sys_get_temp_dir(), 'dt_adm_o_');
     $errTmp = tempnam(sys_get_temp_dir(), 'dt_adm_e_');
-    $cmd = 'php -d max_execution_time=10 ' . escapeshellarg($workerScript) . ' ' . escapeshellarg($root) . ' ' . escapeshellarg($rel);
+    $cmd = 'php -d max_execution_time=10 -d display_errors=0 -d log_errors=1 -d error_reporting=E_ALL ' . escapeshellarg($workerScript) . ' ' . escapeshellarg($root) . ' ' . escapeshellarg($rel);
     $desc = [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', $outTmp, 'w'], 2 => ['file', $errTmp, 'w']];
     $proc = proc_open($cmd, $desc, $pipes);
     return ['rel' => $rel, 'proc' => $proc, 'outTmp' => $outTmp, 'errTmp' => $errTmp, 'started' => microtime(true)];
@@ -159,9 +161,18 @@ while (!empty($queue) || !empty($pool)) {
                 $redirects['/admin/' . $rel] = $loc;
                 continue;
             }
+            if (trim($rawErr) !== '' && preg_match('/PHP (Warning|Deprecated|Notice|Fatal error|Parse error):/i', $rawErr)) {
+                $phpWarnings[] = "$rel stderr: " . substr(trim($rawErr), 0, 200);
+            }
             if (strlen($html) > 300 && str_contains($html, '<html')) {
                 // Normalize dynamic timestamps in cache-busters so rebuilds stay deterministic
                 $html = preg_replace('/(\.(?:css|js)\?v=)\d{8,}/i', '$1cf', $html);
+                // Scrub local build-machine paths from static HTML exports
+                $html = str_replace([$root, $tmpDirPath], ['/var/www/html', '/tmp'], $html);
+                $html = preg_replace('#/data/user/0/[^\s"\'<>]+#', '/var/www/html', $html);
+                if (preg_match('/(?:<b>)?(?:Warning|Deprecated|Notice|Fatal error|Parse error)(?:<\/b>)?:\s+.*?\s+in\s+.*?\s+on line\s+\d+/i', $html, $m)) {
+                    $phpWarnings[] = "$rel html: " . substr($m[0], 0, 200);
+                }
                 $targetRel = preg_replace('/\.php$/i', '.html', $rel);
                 $dest = $outRoot . '/' . $targetRel;
                 @mkdir(dirname($dest), 0775, true);
@@ -179,7 +190,13 @@ while (!empty($queue) || !empty($pool)) {
 @unlink($workerScript);
 file_put_contents($outRoot . '/_redirects.json', json_encode($redirects, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-echo "EXPORTED={$exported} REDIRECTS=" . count($redirects) . " SKIPPED=" . count($skipped) . " TOTAL_MB=" . round($totalBytes / 1048576, 2) . "\n";
+echo "EXPORTED={$exported} REDIRECTS=" . count($redirects) . " SKIPPED=" . count($skipped) . " WARNINGS=" . count($phpWarnings) . " TOTAL_MB=" . round($totalBytes / 1048576, 2) . "\n";
 foreach ($skipped as $s) {
     echo "SKIP: $s\n";
+}
+foreach ($phpWarnings as $w) {
+    echo "WARN: $w\n";
+}
+if (!empty($phpWarnings)) {
+    exit(1);
 }
