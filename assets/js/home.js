@@ -2102,6 +2102,9 @@
             if (curSlide) {
                 var curVid = curSlide.querySelector('video');
                 if (curVid) {
+                    curVid.setAttribute('playsinline', '');
+                    curVid.setAttribute('webkit-playsinline', '');
+                    curVid.style.opacity = '1';
                     curVid.muted = isMuted;
                     curVid.currentTime = 0;
                     var playPromise = curVid.play();
@@ -2116,6 +2119,18 @@
                                 startAutoSlideTimer(currentDuration);
                             })
                             .catch(function () {
+                                // Browser autoplay blocked (e.g. unmuted); fall back cleanly to muted playback
+                                if (!curVid.muted) {
+                                    curVid.muted = true;
+                                    isMuted = true;
+                                    curVid.play()
+                                        .then(function () {
+                                            curSlide.classList.add('playing');
+                                        })
+                                        .catch(function () {
+                                            /* keep first frame visible */
+                                        });
+                                }
                                 syncIndicatorBar(currentIndex, currentDuration);
                                 startAutoSlideTimer(currentDuration);
                             });

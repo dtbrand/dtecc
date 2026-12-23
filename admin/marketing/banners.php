@@ -769,6 +769,7 @@ function dtRenderBanners(allBanners) {
         const title = b.title || '';
         const sub = b.subtitle || '';
         const img = b.image_url || b.image || '/assets/images/product1.png';
+        const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
         const link = b.link_url || b.cta_link || b.cta_url || '/shop';
         const placement = b.placement || 'hero';
         const badge = b.badge_text || b.badge || '';
@@ -776,10 +777,17 @@ function dtRenderBanners(allBanners) {
         const status = b.status || 'active';
         const ord = Number(b.display_order || 0);
         const isAct = status === 'active';
+        const vidLayer = isVid
+            ? '<video src="' + dtBannerEsc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;"></video>'
+            : '';
+        const previewStyle = isVid
+            ? 'position:relative;overflow:hidden;background-color:' + dtBannerEsc(bg) + ';'
+            : 'background-image:url(\'' + dtBannerEsc(img) + '\');background-color:' + dtBannerEsc(bg) + ';';
         return (
             '<div class="dt-banner-card" data-banner-id="' + id + '">' +
-                '<div class="dt-banner-preview" style="background-image:url(\'' + dtBannerEsc(img) + '\');background-color:' + dtBannerEsc(bg) + ';">' +
-                    '<div class="dt-banner-preview-content">' +
+                '<div class="dt-banner-preview" style="' + previewStyle + '">' +
+                    vidLayer +
+                    '<div class="dt-banner-preview-content" style="position:relative;z-index:2;">' +
                         (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
                         '<h3 class="dt-banner-title">' + dtBannerEsc(title) + '</h3>' +
                         (sub ? '<p class="dt-banner-sub">' + dtBannerEsc(sub) + '</p>' : '') +

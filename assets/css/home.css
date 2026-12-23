@@ -9734,7 +9734,7 @@ input[type='range'].sf-range::-moz-range-thumb {
     padding: 0 !important;
     border-radius: 0 !important;
     overflow: hidden;
-    height: 520px;
+    height: clamp(520px, 72vh, 680px);
     box-shadow: none;
     background: #181512;
 }
@@ -9755,9 +9755,9 @@ input[type='range'].sf-range::-moz-range-thumb {
     .coyu-hero-video-container {
         margin: 0 !important;
         border-radius: 0 !important;
-        height: clamp(430px, 66vh, 520px) !important; /* Fuller & immersive Coyu video height on mobile */
-        min-height: 420px !important;
-        max-height: 540px !important;
+        height: clamp(460px, 68vh, 560px) !important; /* Fuller & immersive Coyu video height on mobile */
+        min-height: 440px !important;
+        max-height: 580px !important;
         box-shadow: none;
     }
 
@@ -9889,19 +9889,24 @@ input[type='range'].sf-range::-moz-range-thumb {
 
 .coyu-video-slide-media {
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
+    z-index: 1;
 }
 
 .coyu-video-bg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    max-width: none;
+    max-height: none;
     object-fit: cover;
     object-position: center 20%;
     display: block;
+    opacity: 1 !important;
     pointer-events: none;
 }
 
@@ -9917,7 +9922,7 @@ input[type='range'].sf-range::-moz-range-thumb {
     transition: opacity 0.4s ease;
 }
 
-.coyu-video-slide.playing .coyu-video-poster {
+.coyu-video-slide.playing img.coyu-video-poster {
     opacity: 0;
     pointer-events: none;
 }

@@ -522,12 +522,21 @@ function dtRenderSliders(slides) {
         } else {
             heroOnly.forEach((s, idx) => {
                 const img = s.image_url || s.image || '/assets/images/product1.png';
+                const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
                 const div = document.createElement('div');
                 div.className = 'dt-sim-slide' + (idx === 0 ? ' active' : '');
                 div.id = 'simSlide-' + idx;
-                div.style.backgroundImage = "url('" + img.replace(/'/g, "\\'") + "')";
+                div.style.position = 'relative';
+                div.style.overflow = 'hidden';
+                if (!isVid) {
+                    div.style.backgroundImage = "url('" + img.replace(/'/g, "\\'") + "')";
+                }
+                const vidHtml = isVid
+                    ? '<video src="' + dtSlideEsc(img) + '" autoplay muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;"></video>'
+                    : '';
                 div.innerHTML =
-                    '<div class="dt-sim-content">' +
+                    vidHtml +
+                    '<div class="dt-sim-content" style="position:relative;z-index:2;">' +
                     ((s.badge_text || s.badge) ? '<span class="dt-sim-badge">' + dtSlideEsc(s.badge_text || s.badge) + '</span>' : '') +
                     '<h2 class="dt-sim-title">' + dtSlideEsc(s.title || '') + '</h2>' +
                     (s.subtitle ? '<p class="dt-sim-sub">' + dtSlideEsc(s.subtitle) + '</p>' : '') +
@@ -548,6 +557,10 @@ function dtRenderSliders(slides) {
         const id = Number(s.id || 0);
         const ord = Number(s.display_order || 0);
         const img = s.image_url || s.image || '';
+        const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
+        const thumbHtml = isVid
+            ? '<video src="' + dtSlideEsc(img) + '" muted loop playsinline preload="metadata" style="width:70px;height:42px;border-radius:6px;object-fit:cover;border:1px solid #CBD5E1;display:block;background:#0F172A;"></video>'
+            : '<div style="width:70px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url(\'' + dtSlideEsc(img) + '\');"></div>';
         const link = s.link_url || s.cta_link || '/shop';
         const status = s.status || 'active';
         const isAct = status === 'active';
@@ -556,7 +569,7 @@ function dtRenderSliders(slides) {
             '<td style="padding:10px 14px;font-weight:800;color:#8A681F;">' +
             '<input type="number" value="' + ord + '" min="0" max="99" style="width:48px;height:28px;text-align:center;border:1px solid #CBD5E1;border-radius:4px;font-weight:800;" onchange="dtReorderSlide(' + id + ',this.value)">' +
             '</td>' +
-            '<td style="padding:10px 14px;"><div style="width:70px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url(\'' + dtSlideEsc(img) + '\');"></div></td>' +
+            '<td style="padding:10px 14px;">' + thumbHtml + '</td>' +
             '<td style="padding:10px 14px;"><div style="font-weight:700;color:#1E293B;">' + dtSlideEsc(s.title || '') + '</div><div style="font-size:11px;color:#64748B;">' + dtSlideEsc(s.subtitle || '') + '</div></td>' +
             '<td style="padding:10px 14px;"><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">' + dtSlideEsc(link) + '</code></td>' +
             '<td style="padding:10px 14px;">' + (isAct ? '<span class="adm-badge success" style="font-size:10.5px;">Active</span>' : '<span class="adm-badge" style="background:#F1F5F9;color:#64748B;font-size:10.5px;">Inactive</span>') + '</td>' +

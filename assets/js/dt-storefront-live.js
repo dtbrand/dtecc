@@ -21,7 +21,7 @@
     }
 
     function isVideoUrl(url) {
-        return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ''));
+        return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(url || ''));
     }
 
     function safeHref(raw, fallback) {
@@ -61,16 +61,24 @@
             .map(function (b, idx) {
                 var deskImg = b.image_url || b.image || '/assets/images/product1.png';
                 var mobImg = b.image_mobile_url || b.image_mobile || deskImg;
-                var mediaUrl = isMobile && mobImg ? mobImg : deskImg;
+                var explicitVid = b.video_url || '';
+                var chosenImg = isMobile && mobImg ? mobImg : deskImg;
+                var mediaUrl = explicitVid && isVideoUrl(explicitVid) ? explicitVid : chosenImg;
+                var isVid =
+                    isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
+                var posterAttr =
+                    isVid && chosenImg && !isVideoUrl(chosenImg) ? ' poster="' + esc(chosenImg) + '"' : '';
                 var badge = b.badge_text || b.badge || '';
                 var title = b.title || "DT Brand's";
                 var sub = b.subtitle || '';
                 var ctaText = b.button_text || b.cta_text || 'Explore Collection';
                 var ctaLink = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
-                var mediaHtml = isVideoUrl(mediaUrl)
+                var mediaHtml = isVid
                     ? '<video src="' +
                       esc(mediaUrl) +
-                      '" class="coyu-video-poster" muted playsinline preload="metadata" loop style="width:100%;height:100%;object-fit:cover;"></video>'
+                      '"' +
+                      posterAttr +
+                      ' class="coyu-video-bg" autoplay muted playsinline webkit-playsinline preload="auto" loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +
                       '" alt="' +
