@@ -852,8 +852,12 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
             .replace(/\/+$/, '');
         if (!apiKey || !isSafeExternalUrl(baseUrl)) continue;
         const pKey = String(p.provider_key || '').toLowerCase();
-        const dailyBudgetUsd = Number(p.daily_budget_usd ?? 0);
-        if (!Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd <= 0) continue;
+        const rawDailyBudget = p.daily_budget_usd;
+        const dailyBudgetUsd =
+            rawDailyBudget === null || rawDailyBudget === undefined || rawDailyBudget === '' || Number(rawDailyBudget) === 0
+                ? 5
+                : Number(rawDailyBudget);
+        if (!Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd < 0) continue;
         try {
             const todayPrefix = `${new Date().toISOString().slice(0, 10)}%`;
             const tokRow = await env.DB.prepare(
@@ -1186,11 +1190,55 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             replyText =
                 'I have prepared direct handoff options to our Surat support team. You can log a support ticket below or chat directly on WhatsApp (+91 70463 63528).';
         } else {
-            facts.push(
-                'Supported self-service scopes: product search, approved policy docs, and signed-in order status.'
-            );
-            replyText =
-                'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), explain B2B MCQ & shipping rules, or track your signed-in order.';
+            const langChoice = lower.trim();
+            const langSwitchReplies = {
+                hindi: 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है — जैसे *"₹5000 के अंदर सिल्क साड़ी"*, *"बनारसी कलेक्शन"*, शिपिंग जानकारी, या अपना ऑर्डर ट्रैक करना है?',
+                'हिन्दी': 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
+                'हिंदी': 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
+                hinglish: 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — jaise *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?',
+                gujarati: 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — જેમ કે *"₹5000 ની અંદર સિલ્ક સાડી"*, શિપિંગ માહિતી, અથવા ઓર્ડર ટ્રેક કરવો છે?',
+                'ગુજરાતી': 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે?',
+                marathi: 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?',
+                bengali: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?',
+                bangla: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?',
+                tamil: 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?',
+                telugu: 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?',
+                kannada: 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?',
+                malayalam: 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?',
+                punjabi: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?',
+                odia: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?',
+                urdu: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟',
+                english: "Sure! I'll reply in **English**. Ask me for sarees by fabric/budget, shipping & B2B KYC policies, or your order status.",
+            };
+            const isGreeting = /^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|salaam|good\s*(morning|afternoon|evening))\b/i.test(lower);
+            const activeLangKey = String(ctx?.language || '').trim().toLowerCase();
+            if (langSwitchReplies[langChoice]) {
+                toolCalled = 'language_switch';
+                facts.push(`User switched conversation language to ${langChoice}.`);
+                replyText = langSwitchReplies[langChoice];
+            } else if (isGreeting) {
+                toolCalled = 'greeting';
+                facts.push('Friendly greeting.');
+                if (activeLangKey === 'hi-in') {
+                    replyText = 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?';
+                } else if (activeLangKey === 'gu-in') {
+                    replyText = 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું?';
+                } else {
+                    replyText = 'Namaste! Welcome to **DT Brand\'s & Jai Hanuman Tex** ✨ Tell me what you\'re looking for — e.g. *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, or your order status!';
+                }
+            } else {
+                facts.push(
+                    'Supported self-service scopes: product search, approved policy docs, and signed-in order status.'
+                );
+                if (activeLangKey === 'hi-in') {
+                    replyText = 'नमस्ते! मैं आपको बजट के हिसाब से सिल्क/बनारसी साड़ियाँ खोजने, शिपिंग व B2B KYC नियम बताने, और आपका ऑर्डर ट्रैक करने में मदद कर सकता हूँ।';
+                } else if (activeLangKey === 'gu-in') {
+                    replyText = 'નમસ્તે! હું આપને બજેટ પ્રમાણે સાડી શોધવામાં, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું.';
+                } else {
+                    replyText =
+                        'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), explain B2B MCQ & shipping rules, or track your signed-in order.';
+                }
+            }
         }
     }
 

@@ -1253,8 +1253,34 @@ class AiManager
                 $facts[] = 'Customer requested human support handoff.';
                 $replyText = 'I have prepared direct handoff options to our Surat support team. You can log a support ticket below or chat directly on WhatsApp (+91 70463 63528).';
             } else {
-                $facts[] = 'Supported self-service scopes: product search by fabric/budget, approved policy docs, and signed-in order status.';
-                $replyText = 'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), explain B2B MCQ & shipping rules, or track your signed-in order.';
+                $langChoice = trim($lower);
+                $langReplies = [
+                    'hindi' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है — जैसे *"₹5000 के अंदर सिल्क साड़ी"*, *"बनारसी कलेक्शन"*, शिपिंग जानकारी, या अपना ऑर्डर ट्रैक करना है?',
+                    'हिन्दी' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
+                    'हिंदी' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
+                    'hinglish' => 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai?',
+                    'gujarati' => 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે?',
+                    'marathi' => 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?',
+                    'tamil' => 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன்.',
+                    'telugu' => 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను.',
+                    'bengali' => 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব।',
+                    'punjabi' => 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ।',
+                    'kannada' => 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.',
+                    'malayalam' => 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം.',
+                    'english' => "Sure! I'll reply in **English**. Ask me for sarees by fabric/budget, shipping & B2B KYC policies, or your order status.",
+                ];
+                if (isset($langReplies[$langChoice])) {
+                    $toolCalled = 'language_switch';
+                    $facts[] = "User switched language to {$langChoice}.";
+                    $replyText = $langReplies[$langChoice];
+                } elseif (preg_match('/^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|good\s*(morning|afternoon|evening))\b/i', $lower)) {
+                    $toolCalled = 'greeting';
+                    $facts[] = 'Friendly greeting.';
+                    $replyText = "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!";
+                } else {
+                    $facts[] = 'Supported self-service scopes: product search by fabric/budget, approved policy docs, and signed-in order status.';
+                    $replyText = 'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), explain B2B MCQ & shipping rules, or track your signed-in order.';
+                }
             }
         }
 

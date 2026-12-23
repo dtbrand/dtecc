@@ -243,11 +243,11 @@
 
     function injectStyles() {
         var old = document.getElementById(STYLE_ID);
-        if (old && old.dataset.ver === '3') return;
+        if (old && old.dataset.ver === '4') return;
         if (old) old.remove();
         var st = document.createElement('style');
         st.id = STYLE_ID;
-        st.dataset.ver = '3';
+        st.dataset.ver = '4';
         st.textContent = [
             /* Force-hide ALL mobile bottom nav bars, floating pills & launchers when Concierge is open */
             'html.dt-ai-open,body.dt-ai-open{overflow:hidden!important;overscroll-behavior:none!important;}',
@@ -279,8 +279,8 @@
             '.dtcc-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent 0%,rgba(248,214,122,0.85) 50%,transparent 100%);pointer-events:none;}',
             '.dtcc-head-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1;}',
             '.dtcc-crest-wrap{position:relative;flex-shrink:0;}',
-            '.dtcc-crest{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#1F1A14 0%,#3A2D1B 100%);border:2px solid #D4AF37;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 2px rgba(212,175,55,0.22),0 3px 10px rgba(0,0,0,0.4);color:#F8D67A;font-weight:900;font-size:14px;}',
-            '.dtcc-crest img{width:100%;height:100%;object-fit:cover;display:block;}',
+            '.dtcc-crest{width:42px;height:42px;border-radius:50%;background:#FFFFFF;border:2px solid #D4AF37;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 2px rgba(212,175,55,0.28),0 3px 10px rgba(0,0,0,0.4);color:#181512;font-weight:900;font-size:14px;}',
+            '.dtcc-crest img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block;}',
             '.dtcc-online-dot{position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#22C55E;border:2px solid #181512;box-shadow:0 0 6px rgba(34,197,94,0.7);}',
             '.dtcc-title-col{min-width:0;}',
             '.dtcc-title{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:800;line-height:1.18;letter-spacing:-0.01em;color:#FAF5E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
@@ -315,10 +315,11 @@
             '.dtcc-row.is-user{align-items:flex-end;}',
             '.dtcc-row.is-bot{align-items:flex-start;}',
             '.dtcc-row.is-wide{align-items:stretch;}',
-            '.dt-ai-msg{position:relative;padding:9px 12px 7px;border-radius:14px;font-size:13.5px;line-height:1.48;max-width:min(84%,640px);word-wrap:break-word;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(24,21,18,0.08);}',
-            '.dt-ai-msg.is-bot{background:#FFFFFF;color:#181512;border:1px solid #EAE2CE;border-top-left-radius:3px;}',
-            '.dt-ai-msg.is-user{background:linear-gradient(135deg,#FCF5DE 0%,#F2E2B2 100%);color:#181512;border:1px solid #DFC98A;border-top-right-radius:3px;}',
-            '.dtcc-meta{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px;font-size:10px;color:#786C56;line-height:1;user-select:none;}',
+            '.dt-ai-msg{position:relative;padding:9px 12px 7px;border-radius:14px;font-size:13.5px;line-height:1.48;max-width:min(84%,640px);word-wrap:break-word;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(24,21,18,0.08)!important;}',
+            '.dt-ai-msg.is-bot{background:#FFFFFF!important;color:#181512!important;border:1px solid #EAE2CE!important;border-top-left-radius:3px!important;}',
+            '.dt-ai-msg.is-user{background:linear-gradient(135deg,#FCF5DE 0%,#F2E2B2 100%)!important;color:#181512!important;border:1.5px solid #D9C17D!important;border-top-right-radius:3px!important;}',
+            '.dt-ai-msg.is-user .dtcc-meta,.dt-ai-msg.is-bot .dtcc-meta{color:#5E523D!important;}',
+            '.dtcc-meta{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px;font-size:10px;color:#5E523D;line-height:1;user-select:none;}',
             '.dtcc-ticks{color:#8A681F;}',
             '.dtcc-price-tag{font-weight:800;color:#705114;background:rgba(212,175,55,0.18);padding:0 5px;border-radius:5px;}',
             '.dtcc-inline-link{color:#8A681F;font-weight:700;text-decoration:underline;word-break:break-all;}',
@@ -967,8 +968,8 @@
 
     function buildDrawerShell() {
         var drawer = document.getElementById('dtAiHelpDrawer');
-        if (!drawer || drawer.dataset.dtConciergeVer === '3') return drawer;
-        drawer.dataset.dtConciergeVer = '3';
+        if (!drawer || drawer.dataset.dtConciergeVer === '4') return drawer;
+        drawer.dataset.dtConciergeVer = '4';
         drawer.setAttribute('aria-modal', 'true');
 
         ensureBackdrop();
@@ -1304,6 +1305,31 @@
             );
 
             var queryForApi = text;
+            // Auto-switch UI language when user types an Indian language name directly (e.g. "Hindi", "Gujarati")
+            var langTriggers = [
+                [/^\s*(hindi|हिन्दी|हिंदी)\s*$/i, 'hi-IN'],
+                [/^\s*(hinglish)\s*$/i, 'hi-Latn'],
+                [/^\s*(gujarati|ગુજરાતી)\s*$/i, 'gu-IN'],
+                [/^\s*(marathi|मराठी)\s*$/i, 'mr-IN'],
+                [/^\s*(bengali|bangla|বাংলা)\s*$/i, 'bn-IN'],
+                [/^\s*(tamil|தமிழ்)\s*$/i, 'ta-IN'],
+                [/^\s*(telugu|తెలుగు)\s*$/i, 'te-IN'],
+                [/^\s*(kannada|ಕನ್ನಡ)\s*$/i, 'kn-IN'],
+                [/^\s*(malayalam|മലയാളം)\s*$/i, 'ml-IN'],
+                [/^\s*(punjabi|ਪੰਜਾਬੀ)\s*$/i, 'pa-IN'],
+                [/^\s*(odia|oriya|ଓଡ଼ିଆ)\s*$/i, 'or-IN'],
+                [/^\s*(urdu|اردو)\s*$/i, 'ur-IN'],
+                [/^\s*(english)\s*$/i, 'en-IN'],
+            ];
+            for (var li = 0; li < langTriggers.length; li++) {
+                if (langTriggers[li][0].test(text)) {
+                    _selectedLang = langTriggers[li][1];
+                    try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+                    var selEl = document.getElementById('dtccLangSelect');
+                    if (selEl) selEl.value = _selectedLang;
+                    break;
+                }
+            }
             if (att) {
                 var tag = att.kind === 'image' ? 'Photo' : att.kind === 'pdf' ? 'PDF' : 'Document';
                 queryForApi = text
