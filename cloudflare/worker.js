@@ -425,7 +425,7 @@ async function handlePersonalLinkRoute(request, url, env, code) {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ code: ${JSON.stringify(row.code)}, pin: document.getElementById('plPin').value.trim(), target: ${JSON.stringify(targetMode)} })
+                    body: JSON.stringify({ code: ${JSON.stringify(row.code).replace(/</g, '\\u003c')}, pin: document.getElementById('plPin').value.trim(), target: ${JSON.stringify(targetMode).replace(/</g, '\\u003c')} })
                 }).then(function(r){ return r.json(); }).then(function(d){
                     if (d && d.success && d.redirect_url) {
                         window.location.href = d.redirect_url;

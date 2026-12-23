@@ -4846,18 +4846,41 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
         const orderNumber = (url.searchParams.get('order_number') || '').trim().toUpperCase();
         if (!orderNumber) return jsonResponse({ success: false, message: 'order_number is required.' }, 400);
         const ord = await env.DB.prepare(
-            'SELECT order_number, payment_status, total_amount, utr_reference FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+            'SELECT id, order_number, customer_id, customer_phone, payment_status, payment_gateway, gateway_payment_id, fulfillment_status, total_amount, utr_reference, updated_at FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
         )
             .bind(orderNumber)
             .first();
         if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
-        return jsonResponse({
+
+        let isAuthorizedDetail = Boolean(session.isAdmin);
+        if (!isAuthorizedDetail && session.user?.id && Number(ord.customer_id) === Number(session.user.id)) {
+            isAuthorizedDetail = true;
+        }
+        const reqPhoneDigits = String(url.searchParams.get('phone') || '').replace(/\D+/g, '');
+        const ordPhoneDigits = String(ord.customer_phone || '').replace(/\D+/g, '');
+        if (
+            !isAuthorizedDetail &&
+            reqPhoneDigits.length >= 10 &&
+            ordPhoneDigits.length >= 10 &&
+            reqPhoneDigits.slice(-10) === ordPhoneDigits.slice(-10)
+        ) {
+            isAuthorizedDetail = true;
+        }
+
+        const resp = {
             success: true,
             order_number: ord.order_number,
-            payment_status: ord.payment_status,
-            amount: ord.total_amount,
-            utr_reference: ord.utr_reference || '',
-        });
+            payment_status: String(ord.payment_status || 'pending').toLowerCase(),
+            fulfillment_status: ord.fulfillment_status || 'unfulfilled',
+            gateway: ord.payment_gateway || 'direct_upi',
+            updated_at: ord.updated_at || '',
+        };
+        if (isAuthorizedDetail) {
+            resp.amount = Number(ord.total_amount || 0);
+            resp.utr_reference = ord.utr_reference || '';
+            resp.reference = ord.gateway_payment_id || ord.utr_reference || '';
+        }
+        return jsonResponse(resp);
     }
 
     if (path === '/api/payments/upi_verify.php') {
@@ -8552,6 +8575,17 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         400
                     );
                 }
+                const optedOutSet = await getOptedOutPhonesSet(env);
+                if (optedOutSet.has(normPhone)) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'recipient_opted_out',
+                            message: 'Recipient has opted out of WhatsApp messages. Respecting opt-out compliance.',
+                        },
+                        409
+                    );
+                }
                 const wamid = `wamid.${Date.now()}`;
                 await env.DB.prepare(
                     'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -8573,6 +8607,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const newSt = String(body.status || 'active')
                     .trim()
                     .toLowerCase();
+                if (!['active', 'pending', 'suspended', 'rejected'].includes(newSt)) {
+                    return jsonResponse(
+                        { success: false, error: 'Invalid lead status.', message: 'Invalid lead status.' },
+                        400
+                    );
+                }
                 if (lid <= 0) {
                     return jsonResponse(
                         { success: false, error: 'Valid lead ID is required.', message: 'Valid lead ID is required.' },

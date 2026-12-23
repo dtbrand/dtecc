@@ -83,7 +83,7 @@ switch ($action) {
         $password = $reqData['password'] ?? '';
         $res = Auth::adminLogin((string)$email, (string)$password);
         if (!$res['success']) {
-            http_response_code(401);
+            http_response_code(!empty($res['rate_limited']) ? 429 : 401);
         } else {
             $res['csrf_token'] = Auth::generateCsrfToken();
         }
@@ -156,7 +156,7 @@ switch ($action) {
         $new = $reqData['new_password'] ?? '';
         $res = Auth::changePassword($user['id'], (string)$current, (string)$new);
         if (!$res['success']) {
-            http_response_code(400);
+            http_response_code(!empty($res['rate_limited']) ? 429 : 400);
         }
         echo json_encode($res);
         break;
@@ -169,6 +169,9 @@ switch ($action) {
         }
         $identity = $reqData['identity'] ?? $reqData['phone'] ?? $reqData['email'] ?? '';
         $res = Auth::requestPasswordReset((string)$identity);
+        if (!empty($res['rate_limited'])) {
+            http_response_code(429);
+        }
         echo json_encode($res);
         break;
 
@@ -196,7 +199,7 @@ switch ($action) {
 
         $res = Auth::resetPassword($token, $newPassword, $identity);
         if (!$res['success']) {
-            http_response_code(400);
+            http_response_code(!empty($res['rate_limited']) ? 429 : 400);
         }
         echo json_encode($res);
         break;

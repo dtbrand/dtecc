@@ -66,7 +66,7 @@ class Auth
             try {
                 // Check if phone or email is already registered
                 $cleanDigits = preg_replace('/[^\d]/', '', $phone);
-                $last10 = strlen($cleanDigits) >= 10 ? substr($cleanDigits, -10) : $cleanDigits;
+                $last10 = strlen($cleanDigits) >= 10 ? substr($cleanDigits, -10) : '';
 
 
                 if ($last10 !== '') {
@@ -380,7 +380,7 @@ class Auth
             }
 
             $cleanPhone = preg_replace('/[^\d]/', '', $email);
-            $last10Phone = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
+            $last10Phone = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : '';
 
             if ($last10Phone !== '') {
                 $stmt = $pdo->prepare("SELECT * FROM `users` WHERE `email` = ? OR `phone` = ? OR `phone` LIKE ? LIMIT 1");
@@ -893,7 +893,7 @@ class Auth
                             pincode = ?,
                             address_type = ?,
                             is_default = ?
-                        WHERE id = ?
+                        WHERE id = ? AND customer_id = ?
                     ");
                     $upStmt->execute([
                         $recipientName,
@@ -905,7 +905,8 @@ class Auth
                         $pincode,
                         $type,
                         $isDefault,
-                        $existing['id']
+                        $existing['id'],
+                        $customerId
                     ]);
                     $addressId = (int)$existing['id'];
                 } else {
@@ -1122,10 +1123,11 @@ class Auth
                 $stmt->execute([$customerId]);
                 $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-                if ($row && !empty($row['password_hash'])) {
-                    if (!password_verify($currentPassword, $row['password_hash'])) {
-                        return ['success' => false, 'message' => 'Current password does not match.'];
-                    }
+                if (!$row) {
+                    return ['success' => false, 'message' => 'Account not found.'];
+                }
+                if (empty($row['password_hash']) || !password_verify($currentPassword, (string)$row['password_hash'])) {
+                    return ['success' => false, 'message' => 'Current password does not match.'];
                 }
 
                 $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
@@ -1165,7 +1167,7 @@ class Auth
         }
 
         $digits = preg_replace('/[^\d]/', '', $identity);
-        $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+        $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
         // High-entropy token hashed with SHA-256 before persistence
         $rawCode = bin2hex(random_bytes(16));
         $tokenHash = hash('sha256', $rawCode);
@@ -1252,7 +1254,7 @@ class Auth
                 $tokenHash = hash('sha256', $token);
                 $nowTs = date('Y-m-d H:i:s');
                 $digits = preg_replace('/[^\d]/', '', $identity);
-                $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+                $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
                 if ($last10 !== '' && strpos($identity, '@') === false) {
                     $stmt = $pdo->prepare("
                         SELECT id, reset_token FROM customers

@@ -318,6 +318,17 @@ try {
             exit;
         }
 
+        $optedOutPhones = array_flip(WhatsAppInboxService::getOptedOutPhones($pdo));
+        if (isset($optedOutPhones[$cleanPhone])) {
+            http_response_code(409);
+            echo json_encode([
+                'success' => false,
+                'error' => 'recipient_opted_out',
+                'message' => 'Recipient has opted out of WhatsApp messages. Respecting opt-out compliance.'
+            ]);
+            exit;
+        }
+
         $messageId = 'wam_' . bin2hex(random_bytes(8));
         $deliveryStatus = $metaConfigured ? 'queued_for_meta_cloud' : 'queued_manual_wa_me';
         $providerName = $metaConfigured ? 'whatsapp_cloud' : 'manual_wa_me';

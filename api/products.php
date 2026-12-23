@@ -58,9 +58,6 @@ try {
             $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
         }
         $userRole = $verified;
-    } elseif ($sessionRole !== '') {
-        $verified = ($sessionRole === 'wholesale' || $sessionRole === 'wholesaler') ? 'wholesale' : (($sessionRole === 'retailer' || $sessionRole === 'reseller') ? $sessionRole : 'customer');
-        $userRole = $verified;
     } else {
         $userRole = 'guest';
     }
@@ -448,10 +445,6 @@ try {
     ], JSON_PRETTY_PRINT);
 
 } catch (\Throwable $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Server Error: ' . $e->getMessage()
-    ], JSON_PRETTY_PRINT);
+    dt_api_error_response($e, 500, 'api/products.php');
 }
 

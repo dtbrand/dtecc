@@ -311,12 +311,31 @@ try {
     }
 
     if ($action === 'verify_personal_link') {
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'message' => 'POST method required.']);
+            exit;
+        }
         $code = trim((string)($data['code'] ?? ($_GET['code'] ?? '')));
         $pin = trim((string)($data['pin'] ?? ''));
         $pdoConn = Database::getConnection();
         if ($code === '' || $pdoConn === null || Database::isMockMode()) {
             http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Personal link code required.']);
+            exit;
+        }
+        require_once __DIR__ . '/../src/RateLimiter.php';
+        $pinIp = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $pinRateKey = $pinIp . ':' . strtolower($code);
+        $pinRate = \DTBrand\RateLimiter::check('plink_pin', $pinRateKey, 10, 5);
+        if (!$pinRate['allowed']) {
+            http_response_code(429);
+            echo json_encode([
+                'success' => false,
+                'rate_limited' => true,
+                'retry_after' => $pinRate['retry_after'],
+                'message' => "Too many passcode attempts. Please try again in {$pinRate['retry_after']} minute(s)."
+            ]);
             exit;
         }
         dt_b2b_ensure_extra_tables($pdoConn);
@@ -328,14 +347,22 @@ try {
             echo json_encode(['success' => false, 'message' => 'Personal link is paused or does not exist.']);
             exit;
         }
-        if (!empty($row['access_pin_hash']) && !password_verify($pin, (string)$row['access_pin_hash'])) {
+        if (!empty($row['access_pin_hash']) && ($pin === '' || !password_verify($pin, (string)$row['access_pin_hash']))) {
             http_response_code(401);
             echo json_encode(['success' => false, 'message' => 'Invalid private passcode.']);
             exit;
         }
+        \DTBrand\RateLimiter::clear('plink_pin', $pinRateKey);
         $pdoConn->prepare("UPDATE `personal_links` SET clicks_count = clicks_count + 1, last_visited_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$row['id']]);
         $_SESSION['dt_unlocked_link_' . $row['code']] = time() + 86400;
-        setcookie('dt_ref', (string)$row['code'], time() + 86400 * 30, '/', '', false, true);
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        setcookie('dt_ref', (string)$row['code'], [
+            'expires' => time() + 86400 * 30,
+            'path' => '/',
+            'secure' => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         $dest = strtolower(trim((string)($data['target'] ?? ''))) === 'register'
             ? '/account.php?tab=register&invite=' . rawurlencode((string)$row['code'])
             : '/shop.php?ref=' . rawurlencode((string)$row['code']);
