@@ -1008,6 +1008,9 @@ ${pdpBootstrapLines}
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(html, '</head>', `${themeStyleTag}\n${hydrationScript}`);
     }
+    if (!html.includes('dt-storefront-live.js')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=cf"></script>');
+    }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
     const b2bScript = await buildB2bHydrationScript(url, env, session, templateName, savedAddresses, personalLink);

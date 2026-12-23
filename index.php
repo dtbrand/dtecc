@@ -1378,6 +1378,7 @@ $total_products = count($products);
 
 <!-- ════════════ MASTER ENGINE SCRIPT ════════════ -->
 <script src="/assets/js/home.js?v=<?= @filemtime(__DIR__ . '/assets/js/home.js') ?: '3.3.0' ?>"></script>
+<script src="/assets/js/dt-storefront-live.js?v=<?= @filemtime(__DIR__ . '/assets/js/dt-storefront-live.js') ?: '3.3.0' ?>"></script>
 
 </body>
 </html>

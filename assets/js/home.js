@@ -2022,6 +2022,22 @@
         var sliderWrap = document.getElementById('coyuHeroVideoSlider');
         if (!sliderWrap) return;
 
+        if (sliderWrap._dtTimer) {
+            clearTimeout(sliderWrap._dtTimer);
+            sliderWrap._dtTimer = null;
+        }
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        if (sliderWrap._dtAbort) {
+            try {
+                sliderWrap._dtAbort.abort();
+            } catch {
+                /* ignore */
+            }
+        }
+        sliderWrap._dtAbort = controller;
+        var listenerOpts = controller ? { signal: controller.signal } : undefined;
+        var passiveOpts = controller ? { passive: true, signal: controller.signal } : { passive: true };
+
         var track = sliderWrap.querySelector('.coyu-video-track');
         var slides = sliderWrap.querySelectorAll('.coyu-video-slide');
         var indicators = sliderWrap.querySelectorAll('.coyu-indicator-bar');
@@ -2124,44 +2140,62 @@
 
         function startAutoSlideTimer(durationMs) {
             clearTimeout(slideTimer);
+            clearTimeout(sliderWrap._dtTimer);
             slideTimer = setTimeout(function () {
                 updateSlide(currentIndex + 1);
             }, durationMs || defaultDuration);
+            sliderWrap._dtTimer = slideTimer;
         }
 
         if (prevBtn) {
-            prevBtn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                updateSlide(currentIndex - 1);
-            });
+            prevBtn.addEventListener(
+                'click',
+                function (e) {
+                    e.stopPropagation();
+                    updateSlide(currentIndex - 1);
+                },
+                listenerOpts
+            );
         }
         if (nextBtn) {
-            nextBtn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                updateSlide(currentIndex + 1);
-            });
+            nextBtn.addEventListener(
+                'click',
+                function (e) {
+                    e.stopPropagation();
+                    updateSlide(currentIndex + 1);
+                },
+                listenerOpts
+            );
         }
 
         indicators.forEach(function (bar) {
-            bar.addEventListener('click', function () {
-                var targetIdx = parseInt(bar.getAttribute('data-index') || '0', 10);
-                updateSlide(targetIdx);
-            });
+            bar.addEventListener(
+                'click',
+                function () {
+                    var targetIdx = parseInt(bar.getAttribute('data-index') || '0', 10);
+                    updateSlide(targetIdx);
+                },
+                listenerOpts
+            );
         });
 
         if (soundBtn) {
-            soundBtn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                isMuted = !isMuted;
-                slides.forEach(function (s) {
-                    var v = s.querySelector('video');
-                    if (v) v.muted = isMuted;
-                });
-                soundBtn.innerHTML = isMuted
-                    ? '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>'
-                    : '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>';
-                window.showToast(isMuted ? 'Video Muted' : 'Sound Enabled');
-            });
+            soundBtn.addEventListener(
+                'click',
+                function (e) {
+                    e.stopPropagation();
+                    isMuted = !isMuted;
+                    slides.forEach(function (s) {
+                        var v = s.querySelector('video');
+                        if (v) v.muted = isMuted;
+                    });
+                    soundBtn.innerHTML = isMuted
+                        ? '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>'
+                        : '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>';
+                    window.showToast(isMuted ? 'Video Muted' : 'Sound Enabled');
+                },
+                listenerOpts
+            );
         }
 
         sliderWrap.addEventListener(
@@ -2169,7 +2203,7 @@
             function (e) {
                 touchStartX = e.changedTouches[0].screenX;
             },
-            { passive: true }
+            passiveOpts
         );
 
         sliderWrap.addEventListener(
@@ -2185,11 +2219,12 @@
                     }
                 }
             },
-            { passive: true }
+            passiveOpts
         );
 
         updateSlide(0);
     }
+    window.dtReinitHeroSlider = initCoyuHeroVideoSlider;
 
     function escHomeAttr(str) {
         return String(str || '')
