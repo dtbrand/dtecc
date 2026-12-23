@@ -457,11 +457,15 @@
             if (!endpoint) return;
 
             form.addEventListener('submit', async function (e) {
+                if (e.defaultPrevented) return; // Honor inline onsubmit="return confirm(...)" cancellations
                 e.preventDefault();
                 const body = {};
                 new FormData(form).forEach((v, k) => {
                     body[k] = typeof v === 'string' ? v : '';
                 });
+                if (endpoint === '/api/content.php' && body.action === 'toggle_status') {
+                    body.action = 'toggle_banner';
+                }
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -470,7 +474,13 @@
                         'X-CSRF-Token': window.DT_ADMIN_CSRF_TOKEN || '',
                     },
                     body: JSON.stringify(body),
-                }).then((r) => r.json());
+                })
+                    .then(async (r) => {
+                        const j = await r.json().catch(() => ({}));
+                        if (!r.ok && j.success === undefined) j.success = false;
+                        return j;
+                    })
+                    .catch(() => ({ success: false, message: 'Network error — change was NOT saved.' }));
                 notify((res && res.message) || 'Saved in D1!', res && res.success ? 'success' : 'error');
                 if (res && res.success) setTimeout(() => window.location.reload(), 450);
             });

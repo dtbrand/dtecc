@@ -2520,9 +2520,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="259c39b97adc17467c87f1816454427b" />
+<meta name="csrf-token" content="6c82f47655027c4583fed5636ccb45e4" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '259c39b97adc17467c87f1816454427b';
+window.DT_ADMIN_CSRF_TOKEN = '6c82f47655027c4583fed5636ccb45e4';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -4479,7 +4479,7 @@ function filterTables() {
 async function sysDbOptimize() {
     sysToast('Optimizing and defragmenting database tables…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'db_optimize', _csrf: '259c39b97adc17467c87f1816454427b' });
+        const data = await sysPost('/api/system.php', { action: 'db_optimize', _csrf: '6c82f47655027c4583fed5636ccb45e4' });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
     } catch(e) { sysToast('Optimize failed.', 'error'); }

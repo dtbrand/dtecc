@@ -236,7 +236,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
         .dt-banner-preview {
             height: 160px;
             background-size: cover;
-            background-position: center;
+            background-position: top center;
             position: relative;
             display: flex;
             align-items: flex-end;
@@ -448,7 +448,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                 <div class="adm-page-title-group">
                     <h1 class="adm-page-title" style="display:flex; align-items:center; gap:8px; margin:0; font-size:1.45rem; font-weight:800; color:#111827;">
                         <span>Promotional Banners &amp; Sliders</span>
-                        <span class="adm-badge gold" style="font-size:0.68rem;"><?php echo $activeBanners; ?> Active</span>
+                        <span class="adm-badge gold" id="bannerActiveBadge" style="font-size:0.68rem;"><?php echo $activeBanners; ?> Active</span>
                     </h1>
                     <p class="adm-page-subtitle" style="margin:4px 0 0 0; color:#64748B; font-size:0.82rem;">Configure homepage hero slides, festive promo strips, responsive banners, and deep-link click targets.</p>
                 </div>
@@ -463,7 +463,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                     </a>
                     <button type="button" class="dt-btn-gold" onclick="openBannerModal()">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#111827" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>+ Add New Banner</span>
+                        <span>Add New Banner</span>
                     </button>
                 </div>
             </div>
@@ -472,7 +472,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
             <div class="dt-kpi-grid">
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val"><?php echo $totalBanners; ?></div>
+                        <div class="dt-kpi-val" id="kpiTotalBanners"><?php echo $totalBanners; ?></div>
                         <div class="dt-kpi-lbl">Total Banners</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -481,7 +481,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val" style="color:#15803D;"><?php echo $activeBanners; ?></div>
+                        <div class="dt-kpi-val" id="kpiActiveBanners" style="color:#15803D;"><?php echo $activeBanners; ?></div>
                         <div class="dt-kpi-lbl">Active Live</div>
                     </div>
                     <div class="dt-kpi-icon" style="background:#DCFCE7; color:#15803D;">
@@ -490,7 +490,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val"><?php echo $heroBanners; ?></div>
+                        <div class="dt-kpi-val" id="kpiHeroBanners"><?php echo $heroBanners; ?></div>
                         <div class="dt-kpi-lbl">Hero Slides</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -499,7 +499,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val"><?php echo $promoBanners; ?></div>
+                        <div class="dt-kpi-val" id="kpiPromoBanners"><?php echo $promoBanners; ?></div>
                         <div class="dt-kpi-lbl">Promo Strips</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -510,15 +510,15 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
 
             <!-- Placement Filter Pills -->
             <div class="dt-pill-nav">
-                <a href="/admin/marketing/banners.php" class="dt-pill <?php echo $selectedPlacement === '' ? 'active' : ''; ?>">All Placements (<?php echo $totalBanners; ?>)</a>
-                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill <?php echo $selectedPlacement === 'hero' ? 'active' : ''; ?>">Hero Sliders (<?php echo $heroBanners; ?>)</a>
-                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill <?php echo $selectedPlacement === 'promo_strip' ? 'active' : ''; ?>">Promo Strips (<?php echo $promoBanners; ?>)</a>
+                <a href="/admin/marketing/banners.php" class="dt-pill <?php echo $selectedPlacement === '' ? 'active' : ''; ?>" id="pillAllCount">All Placements (<?php echo $totalBanners; ?>)</a>
+                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill <?php echo $selectedPlacement === 'hero' ? 'active' : ''; ?>" id="pillHeroCount">Hero Sliders (<?php echo $heroBanners; ?>)</a>
+                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill <?php echo $selectedPlacement === 'promo_strip' ? 'active' : ''; ?>" id="pillPromoCount">Promo Strips (<?php echo $promoBanners; ?>)</a>
                 <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill <?php echo $selectedPlacement === 'sidebar' ? 'active' : ''; ?>">Sidebar</a>
                 <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill <?php echo $selectedPlacement === 'popup' ? 'active' : ''; ?>">Promotional Popup</a>
             </div>
 
             <!-- Active Banners Grid -->
-            <div class="dt-banner-grid">
+            <div class="dt-banner-grid" id="dtBannerGrid">
                 <?php if (empty($banners)): ?>
                     <div style="grid-column: 1 / -1; background:#FFFFFF; border:1.5px dashed var(--dt-border); border-radius:12px; padding:36px; text-align:center; color:#64748B;">
                         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.8" style="margin-bottom:8px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
@@ -699,6 +699,158 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
 </div>
 
 <script>
+const DT_BANNER_PLACEMENT = <?php echo json_encode($selectedPlacement); ?>;
+let DT_LIVE_BANNERS = [];
+
+function dtBannerEsc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function dtBannerNotify(msg, type) {
+    if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+    else alert(msg);
+}
+
+function dtBannerCsrf() {
+    return window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
+}
+
+async function dtBannerApiPost(payload) {
+    const res = await fetch('/api/content.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': dtBannerCsrf()
+        },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data || data.success === false) {
+        throw new Error((data && data.message) || ('Request failed (HTTP ' + res.status + ')'));
+    }
+    return data;
+}
+
+function dtRenderBanners(allBanners) {
+    DT_LIVE_BANNERS = Array.isArray(allBanners) ? allBanners : [];
+    const activePlacement = new URLSearchParams(window.location.search).get('placement') || DT_BANNER_PLACEMENT || '';
+    const total = DT_LIVE_BANNERS.length;
+    const active = DT_LIVE_BANNERS.filter(b => (b.status || 'active') === 'active').length;
+    const hero = DT_LIVE_BANNERS.filter(b => (b.placement || 'hero') === 'hero').length;
+    const promo = DT_LIVE_BANNERS.filter(b => b.placement === 'promo_strip').length;
+
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText('kpiTotalBanners', String(total));
+    setText('kpiActiveBanners', String(active));
+    setText('kpiHeroBanners', String(hero));
+    setText('kpiPromoBanners', String(promo));
+    setText('bannerActiveBadge', active + ' Active');
+    setText('pillAllCount', 'All Placements (' + total + ')');
+    setText('pillHeroCount', 'Hero Sliders (' + hero + ')');
+    setText('pillPromoCount', 'Promo Strips (' + promo + ')');
+
+    const grid = document.getElementById('dtBannerGrid');
+    if (!grid) return;
+    const visible = activePlacement
+        ? DT_LIVE_BANNERS.filter(b => (b.placement || 'hero') === activePlacement)
+        : DT_LIVE_BANNERS;
+
+    if (visible.length === 0) {
+        grid.innerHTML =
+            '<div style="grid-column:1/-1;background:#FFFFFF;border:1.5px dashed var(--dt-border);border-radius:12px;padding:36px;text-align:center;color:#64748B;">' +
+            '<h4 style="margin:0 0 4px 0;color:#1E293B;">No banners found for this placement.</h4>' +
+            '<p style="margin:0;font-size:13px;">Click "Add New Banner" to create a live campaign in the database.</p></div>';
+        return;
+    }
+
+    grid.innerHTML = visible.map(b => {
+        const id = Number(b.id || 0);
+        const title = b.title || '';
+        const sub = b.subtitle || '';
+        const img = b.image_url || b.image || '/assets/images/product1.png';
+        const link = b.link_url || b.cta_link || b.cta_url || '/shop';
+        const placement = b.placement || 'hero';
+        const badge = b.badge_text || b.badge || '';
+        const bg = b.bg_color || '#181512';
+        const status = b.status || 'active';
+        const ord = Number(b.display_order || 0);
+        const isAct = status === 'active';
+        return (
+            '<div class="dt-banner-card" data-banner-id="' + id + '">' +
+                '<div class="dt-banner-preview" style="background-image:url(\'' + dtBannerEsc(img) + '\');background-color:' + dtBannerEsc(bg) + ';">' +
+                    '<div class="dt-banner-preview-content">' +
+                        (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
+                        '<h3 class="dt-banner-title">' + dtBannerEsc(title) + '</h3>' +
+                        (sub ? '<p class="dt-banner-sub">' + dtBannerEsc(sub) + '</p>' : '') +
+                    '</div>' +
+                '</div>' +
+                '<div class="dt-banner-meta">' +
+                    '<div class="dt-banner-props">' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Placement:</span><span class="adm-badge gold" style="font-size:10.5px;text-transform:uppercase;">' + dtBannerEsc(placement) + '</span></div>' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Display Order:</span><span style="font-weight:800;color:#8A681F;">#' + ord + '</span></div>' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Target URL:</span><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">' + dtBannerEsc(link) + '</code></div>' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Status:</span>' +
+                            (isAct
+                                ? '<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#15803D;font-size:11.5px;"><span style="width:7px;height:7px;border-radius:50%;background:#15803D;"></span> Active</span>'
+                                : '<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#94A3B8;font-size:11.5px;"><span style="width:7px;height:7px;border-radius:50%;background:#94A3B8;"></span> Inactive</span>') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="dt-banner-actions">' +
+                        '<button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick="dtToggleBanner(' + id + ',\'' + dtBannerEsc(status) + '\',this)">' + (isAct ? 'Deactivate' : 'Activate') + '</button>' +
+                        '<button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick="dtEditBannerById(' + id + ')">Edit</button>' +
+                        '<button type="button" class="dt-btn-danger" style="font-size:11.5px;" title="Delete banner" onclick="dtDeleteBanner(' + id + ',this)">' +
+                            '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
+    }).join('');
+}
+
+async function dtLoadLiveBanners() {
+    try {
+        const res = await fetch('/api/content.php?action=banners&all=1', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (data && data.success && Array.isArray(data.banners)) {
+            dtRenderBanners(data.banners);
+        }
+    } catch { /* keep current view if offline */ }
+}
+
+function dtEditBannerById(id) {
+    const found = DT_LIVE_BANNERS.find(b => Number(b.id) === Number(id));
+    if (found) openEditBannerModal(found);
+}
+
+async function dtToggleBanner(id, curStatus, btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const next = curStatus === 'active' ? 'inactive' : 'active';
+        const data = await dtBannerApiPost({ action: 'toggle_banner', id: Number(id), status: next });
+        dtBannerNotify(data.message || ('Banner marked ' + next + '.'), 'success');
+        await dtLoadLiveBanners();
+    } catch (err) {
+        dtBannerNotify(err.message || 'Could not update banner status.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function dtDeleteBanner(id, btn) {
+    if (!confirm('Are you sure you want to permanently delete banner #' + id + '?')) return;
+    if (btn) btn.disabled = true;
+    try {
+        const data = await dtBannerApiPost({ action: 'delete_banner', id: Number(id) });
+        dtBannerNotify(data.message || 'Banner deleted from database.', 'success');
+        await dtLoadLiveBanners();
+    } catch (err) {
+        dtBannerNotify(err.message || 'Could not delete banner.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
 function openBannerModal() {
     document.getElementById('modalHeading').innerHTML = '<span>Add Promotional Banner</span>';
     document.getElementById('formAction').value = 'create_banner';
@@ -707,7 +859,7 @@ function openBannerModal() {
     document.getElementById('inpSubtitle').value = '';
     document.getElementById('inpPlacement').value = 'hero';
     document.getElementById('inpBadge').value = '';
-    document.getElementById('inpImageUrl').value = '/assets/images/hero-banner.png';
+    document.getElementById('inpImageUrl').value = '/assets/images/product1.png';
     document.getElementById('inpMobImageUrl').value = '';
     document.getElementById('inpLinkUrl').value = '/shop';
     document.getElementById('inpBtnText').value = 'Explore Now';
@@ -724,11 +876,11 @@ function openEditBannerModal(banner) {
     document.getElementById('inpTitle').value = banner.title || '';
     document.getElementById('inpSubtitle').value = banner.subtitle || '';
     document.getElementById('inpPlacement').value = banner.placement || 'hero';
-    document.getElementById('inpBadge').value = banner.badge_text || '';
-    document.getElementById('inpImageUrl').value = banner.image_url || '';
-    document.getElementById('inpMobImageUrl').value = banner.image_mobile_url || '';
-    document.getElementById('inpLinkUrl').value = banner.link_url || '';
-    document.getElementById('inpBtnText').value = banner.button_text || 'Explore Now';
+    document.getElementById('inpBadge').value = banner.badge_text || banner.badge || '';
+    document.getElementById('inpImageUrl').value = banner.image_url || banner.image || '';
+    document.getElementById('inpMobImageUrl').value = banner.image_mobile_url || banner.image_mobile || '';
+    document.getElementById('inpLinkUrl').value = banner.link_url || banner.cta_link || banner.cta_url || '';
+    document.getElementById('inpBtnText').value = banner.button_text || banner.cta_text || 'Explore Now';
     document.getElementById('inpOrder').value = banner.display_order || '0';
     document.getElementById('inpStatus').value = banner.status || 'active';
     document.getElementById('btnSubmitModal').textContent = 'Update Banner';
@@ -738,6 +890,61 @@ function openEditBannerModal(banner) {
 function closeBannerModal() {
     document.getElementById('bannerModal').style.display = 'none';
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Hydrate real live DB banners immediately (replaces any static snapshot on Workers)
+    dtLoadLiveBanners();
+
+    // Wire Create / Edit modal form directly to /api/content.php
+    const form = document.getElementById('bannerForm');
+    if (form) {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const submitBtn = document.getElementById('btnSubmitModal');
+            if (submitBtn) submitBtn.disabled = true;
+            const payload = {
+                action: document.getElementById('formAction').value === 'update_banner' ? 'update_banner' : 'create_banner',
+                id: Number(document.getElementById('bannerId').value || 0),
+                title: document.getElementById('inpTitle').value.trim(),
+                subtitle: document.getElementById('inpSubtitle').value.trim(),
+                placement: document.getElementById('inpPlacement').value,
+                badge_text: document.getElementById('inpBadge').value.trim(),
+                image_url: document.getElementById('inpImageUrl').value.trim(),
+                image_mobile_url: document.getElementById('inpMobImageUrl').value.trim(),
+                link_url: document.getElementById('inpLinkUrl').value.trim(),
+                button_text: document.getElementById('inpBtnText').value.trim(),
+                display_order: Number(document.getElementById('inpOrder').value || 1),
+                status: document.getElementById('inpStatus').value
+            };
+            try {
+                const data = await dtBannerApiPost(payload);
+                dtBannerNotify(data.message || 'Banner saved to database.', 'success');
+                closeBannerModal();
+                await dtLoadLiveBanners();
+            } catch (err) {
+                dtBannerNotify(err.message || 'Could not save banner.', 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }, true);
+    }
+
+    // Intercept legacy inline delete/toggle PHP forms so they hit /api/content.php cleanly
+    document.querySelectorAll('.dt-banner-actions form').forEach(function(f) {
+        f.removeAttribute('onsubmit');
+        f.addEventListener('submit', function(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const act = f.querySelector('input[name="action"]')?.value || '';
+            const id = Number(f.querySelector('input[name="id"]')?.value || 0);
+            const cur = f.querySelector('input[name="current_status"]')?.value || 'active';
+            const btn = f.querySelector('button[type="submit"]');
+            if (act === 'delete_banner') dtDeleteBanner(id, btn);
+            else if (act === 'toggle_status' || act === 'toggle_banner') dtToggleBanner(id, cur, btn);
+        }, true);
+    });
+});
 </script>
 <script src="/admin/assets/js/admin.js?v=<?php echo time(); ?>"></script>
 </body>

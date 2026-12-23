@@ -10001,12 +10001,18 @@ export async function routeApiRequest(request, url, env, session) {
                     .run();
                 return jsonResponse({ success: true, id, message: 'Banner updated in D1.' });
             }
-            if (action === 'toggle_banner' && id > 0) {
+            if (action === 'toggle_banner' || action === 'toggle_status') {
+                if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const cur = await env.DB.prepare('SELECT status FROM banners WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
                 const next = String(body.status || (cur.status === 'active' ? 'inactive' : 'active')).toLowerCase();
                 await env.DB.prepare('UPDATE banners SET status = ? WHERE id = ?').bind(next, id).run();
                 return jsonResponse({ success: true, id, status: next, message: `Banner marked ${next}.` });
+            }
+            if (action === 'reorder_slide' && id > 0) {
+                const ord = Math.max(0, Number(body.display_order || 0));
+                await env.DB.prepare('UPDATE banners SET display_order = ? WHERE id = ?').bind(ord, id).run();
+                return jsonResponse({ success: true, id, display_order: ord, message: `Slide order set to ${ord}.` });
             }
             if (action === 'reorder_banners') {
                 const items = Array.isArray(body.items)
@@ -10023,8 +10029,13 @@ export async function routeApiRequest(request, url, env, session) {
                 return jsonResponse({ success: true, message: 'Banners reordered in D1.' });
             }
             if ((action === 'delete_banner' || action === 'delete_slide') && id > 0) {
-                await env.DB.prepare('DELETE FROM banners WHERE id = ?').bind(id).run();
-                return jsonResponse({ success: true, id, message: 'Banner deleted.' });
+                const res = await env.DB.prepare('DELETE FROM banners WHERE id = ?').bind(id).run();
+                return jsonResponse({
+                    success: true,
+                    id,
+                    deleted: Number(res?.meta?.changes || 0),
+                    message: 'Banner deleted from D1.',
+                });
             }
             if (action === 'create_announcement') {
                 const msg = String(body.message || '').trim();

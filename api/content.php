@@ -49,7 +49,10 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
     try {
         switch ($action) {
             case 'save_banner':
-                $bid = (int)($postData['id'] ?? 0);
+            case 'create_banner':
+            case 'update_banner':
+            case 'create_slide':
+                $bid = ($action === 'create_banner' || $action === 'create_slide') ? 0 : (int)($postData['id'] ?? 0);
                 $title = trim((string)($postData['title'] ?? ''));
                 if ($title === '') {
                     http_response_code(400);
@@ -57,12 +60,12 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     exit;
                 }
                 $subtitle = trim((string)($postData['subtitle'] ?? ''));
-                $ctaText = trim((string)($postData['cta_text'] ?? ($postData['cta'] ?? 'Explore')));
-                $ctaLink = trim((string)($postData['cta_link'] ?? ($postData['link'] ?? '/shop')));
-                $placement = trim((string)($postData['placement'] ?? ($postData['slot'] ?? 'hero')));
-                $deskImg = trim((string)($postData['image'] ?? ($postData['desk_img'] ?? '/assets/images/product1.png')));
-                $mobImg = trim((string)($postData['image_mobile'] ?? ($postData['mobile_img'] ?? $deskImg)));
-                $priority = max(1, (int)($postData['display_order'] ?? ($postData['priority'] ?? 1)));
+                $ctaText = trim((string)($postData['cta_text'] ?? ($postData['button_text'] ?? ($postData['cta'] ?? 'Explore'))));
+                $ctaLink = trim((string)($postData['cta_link'] ?? ($postData['link_url'] ?? ($postData['link'] ?? '/shop'))));
+                $placement = $action === 'create_slide' ? 'hero' : trim((string)($postData['placement'] ?? ($postData['slot'] ?? 'hero')));
+                $deskImg = trim((string)($postData['image'] ?? ($postData['image_url'] ?? ($postData['desk_img'] ?? '/assets/images/product1.png'))));
+                $mobImg = trim((string)($postData['image_mobile'] ?? ($postData['image_mobile_url'] ?? ($postData['mobile_img'] ?? $deskImg))));
+                $priority = max(0, (int)($postData['display_order'] ?? ($postData['priority'] ?? 1)));
                 $rawStatus = strtolower(trim((string)($postData['status'] ?? 'active')));
                 $status = (strpos($rawStatus, 'inactive') !== false || strpos($rawStatus, 'draft') !== false || strpos($rawStatus, 'hidden') !== false) ? 'inactive' : 'active';
 
@@ -74,10 +77,11 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     $st->execute([$placement, $title, $subtitle, $ctaText, $ctaLink, $ctaLink, $deskImg, $deskImg, $mobImg, $status, $priority]);
                     $bid = (int)$pdo->lastInsertId();
                 }
-                echo json_encode(['success' => true, 'id' => $bid, 'message' => 'Banner saved live to MariaDB.']);
+                echo json_encode(['success' => true, 'id' => $bid, 'message' => 'Banner saved live to database.']);
                 exit;
 
             case 'toggle_banner':
+            case 'toggle_status':
                 $bid = (int)($postData['id'] ?? 0);
                 if ($bid <= 0) {
                     http_response_code(400);
@@ -92,12 +96,15 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     echo json_encode(['success' => false, 'message' => 'Banner not found.']);
                     exit;
                 }
-                $next = $row['status'] === 'active' ? 'inactive' : 'active';
+                $next = isset($postData['status']) && in_array($postData['status'], ['active', 'inactive'], true)
+                    ? (string)$postData['status']
+                    : ($row['status'] === 'active' ? 'inactive' : 'active');
                 $pdo->prepare("UPDATE banners SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$next, $bid]);
                 echo json_encode(['success' => true, 'id' => $bid, 'status' => $next, 'message' => 'Banner status set to ' . $next . '.']);
                 exit;
 
             case 'delete_banner':
+            case 'delete_slide':
                 $bid = (int)($postData['id'] ?? 0);
                 if ($bid <= 0) {
                     http_response_code(400);
@@ -106,6 +113,18 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 }
                 $pdo->prepare("DELETE FROM banners WHERE id = ?")->execute([$bid]);
                 echo json_encode(['success' => true, 'id' => $bid, 'message' => 'Banner deleted from database.']);
+                exit;
+
+            case 'reorder_slide':
+                $bid = (int)($postData['id'] ?? 0);
+                $ord = max(0, (int)($postData['display_order'] ?? 0));
+                if ($bid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid slide ID required.']);
+                    exit;
+                }
+                $pdo->prepare("UPDATE banners SET display_order = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$ord, $bid]);
+                echo json_encode(['success' => true, 'id' => $bid, 'display_order' => $ord, 'message' => 'Slide order updated in database.']);
                 exit;
 
             case 'reorder_banners':
@@ -342,7 +361,9 @@ try {
 
         case 'banners':
             $placement = isset($_GET['placement']) && $_GET['placement'] !== '' ? (string)$_GET['placement'] : null;
-            $banners = ContentManager::getBanners(true, $placement);
+            $includeAll = !empty($_GET['all']) || !empty($_GET['include_inactive']);
+            $activeOnly = ($includeAll && dt_api_is_admin()) ? false : true;
+            $banners = ContentManager::getBanners($activeOnly, $placement);
             echo json_encode([
                 'success' => true,
                 'placement' => $placement ?? 'all',
@@ -352,7 +373,9 @@ try {
             break;
 
         case 'sliders':
-            $sliders = ContentManager::getHeroSliders(true);
+            $includeAll = !empty($_GET['all']) || !empty($_GET['include_inactive']);
+            $activeOnly = ($includeAll && dt_api_is_admin()) ? false : true;
+            $sliders = ContentManager::getHeroSliders($activeOnly);
             echo json_encode([
                 'success' => true,
                 'count' => count($sliders),

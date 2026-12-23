@@ -345,7 +345,7 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                         <span>Hero Slide Rotation Queue</span>
                     </h3>
-                    <span class="adm-badge gold" style="font-size:11px;"><?php echo count($heroSlides); ?> Slides in Database</span>
+                    <span class="adm-badge gold" id="sliderCountBadge" style="font-size:11px;"><?php echo count($heroSlides); ?> Slides in Database</span>
                 </div>
                 <div class="adm-table-responsive" style="overflow-x:auto;">
                     <table class="adm-table" style="width:100%; border-collapse:collapse;">
@@ -359,7 +359,7 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
                                 <th style="padding:10px 14px; text-align:right;">Actions</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="dtSlidersTbody">
                             <?php if (empty($heroSlides)): ?>
                                 <tr>
                                     <td colspan="6" style="padding:24px; text-align:center; color:#64748B;">No slides configured.</td>
@@ -436,7 +436,7 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
             <span>Add Hero Slide</span>
         </h3>
-        <form method="POST">
+        <form method="POST" id="addSlideForm">
             <input type="hidden" name="action" value="create_slide">
             <div style="display:flex; flex-direction:column; gap:12px;">
                 <div>
@@ -476,8 +476,144 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
 
 <script>
 let curSlide = 0;
-const totalSlides = <?php echo count($heroSlides); ?>;
+let totalSlides = <?php echo count($heroSlides); ?>;
 let autoPlayInterval = null;
+
+function dtSlideEsc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function dtSlideNotify(msg, type) {
+    if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+    else alert(msg);
+}
+function dtSlideCsrf() {
+    return window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
+}
+async function dtSlideApiPost(payload) {
+    const res = await fetch('/api/content.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': dtSlideCsrf() },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data || data.success === false) {
+        throw new Error((data && data.message) || ('Request failed (HTTP ' + res.status + ')'));
+    }
+    return data;
+}
+
+function dtRenderSliders(slides) {
+    const heroOnly = (Array.isArray(slides) ? slides : []).filter(s => (s.placement || 'hero') === 'hero' || s.placement === 'slider');
+    totalSlides = heroOnly.length;
+    curSlide = 0;
+    const badge = document.getElementById('sliderCountBadge');
+    if (badge) badge.textContent = heroOnly.length + ' Slides in Database';
+
+    const vp = document.getElementById('simViewport');
+    if (vp) {
+        vp.querySelectorAll('.dt-sim-slide, .dt-sim-empty').forEach(el => el.remove());
+        if (heroOnly.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dt-sim-empty';
+            empty.style.cssText = 'color:#FFF;text-align:center;';
+            empty.textContent = 'No hero slides in database. Click "+ Add Hero Slide" to create one.';
+            vp.appendChild(empty);
+        } else {
+            heroOnly.forEach((s, idx) => {
+                const img = s.image_url || s.image || '/assets/images/product1.png';
+                const div = document.createElement('div');
+                div.className = 'dt-sim-slide' + (idx === 0 ? ' active' : '');
+                div.id = 'simSlide-' + idx;
+                div.style.backgroundImage = "url('" + img.replace(/'/g, "\\'") + "')";
+                div.innerHTML =
+                    '<div class="dt-sim-content">' +
+                    ((s.badge_text || s.badge) ? '<span class="dt-sim-badge">' + dtSlideEsc(s.badge_text || s.badge) + '</span>' : '') +
+                    '<h2 class="dt-sim-title">' + dtSlideEsc(s.title || '') + '</h2>' +
+                    (s.subtitle ? '<p class="dt-sim-sub">' + dtSlideEsc(s.subtitle) + '</p>' : '') +
+                    '<a href="#" class="dt-sim-btn" onclick="return false;">' + dtSlideEsc(s.button_text || s.cta_text || 'Shop Now') + ' &rarr;</a>' +
+                    '</div>';
+                vp.appendChild(div);
+            });
+        }
+    }
+
+    const tbody = document.getElementById('dtSlidersTbody');
+    if (!tbody) return;
+    if (heroOnly.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748B;">No slides configured.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = heroOnly.map(s => {
+        const id = Number(s.id || 0);
+        const ord = Number(s.display_order || 0);
+        const img = s.image_url || s.image || '';
+        const link = s.link_url || s.cta_link || '/shop';
+        const status = s.status || 'active';
+        const isAct = status === 'active';
+        return (
+            '<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">' +
+            '<td style="padding:10px 14px;font-weight:800;color:#8A681F;">' +
+            '<input type="number" value="' + ord + '" min="0" max="99" style="width:48px;height:28px;text-align:center;border:1px solid #CBD5E1;border-radius:4px;font-weight:800;" onchange="dtReorderSlide(' + id + ',this.value)">' +
+            '</td>' +
+            '<td style="padding:10px 14px;"><div style="width:70px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url(\'' + dtSlideEsc(img) + '\');"></div></td>' +
+            '<td style="padding:10px 14px;"><div style="font-weight:700;color:#1E293B;">' + dtSlideEsc(s.title || '') + '</div><div style="font-size:11px;color:#64748B;">' + dtSlideEsc(s.subtitle || '') + '</div></td>' +
+            '<td style="padding:10px 14px;"><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">' + dtSlideEsc(link) + '</code></td>' +
+            '<td style="padding:10px 14px;">' + (isAct ? '<span class="adm-badge success" style="font-size:10.5px;">Active</span>' : '<span class="adm-badge" style="background:#F1F5F9;color:#64748B;font-size:10.5px;">Inactive</span>') + '</td>' +
+            '<td style="padding:10px 14px;text-align:right;"><div style="display:inline-flex;gap:6px;">' +
+            '<button type="button" class="dt-btn-pale" style="font-size:11px;padding:4px 8px;" onclick="dtToggleSlide(' + id + ',\'' + dtSlideEsc(status) + '\',this)">' + (isAct ? 'Disable' : 'Enable') + '</button>' +
+            '<button type="button" class="dt-btn-danger" style="font-size:11px;padding:4px 8px;" onclick="dtDeleteSlide(' + id + ',this)">Delete</button>' +
+            '</div></td></tr>'
+        );
+    }).join('');
+}
+
+async function dtLoadLiveSliders() {
+    try {
+        const res = await fetch('/api/content.php?action=banners&all=1', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (data && data.success && Array.isArray(data.banners)) {
+            dtRenderSliders(data.banners);
+        }
+    } catch { /* keep current view */ }
+}
+
+async function dtReorderSlide(id, ord) {
+    try {
+        const data = await dtSlideApiPost({ action: 'reorder_slide', id: Number(id), display_order: Number(ord || 0) });
+        dtSlideNotify(data.message || 'Slide order updated.', 'success');
+        await dtLoadLiveSliders();
+    } catch (err) {
+        dtSlideNotify(err.message || 'Could not reorder slide.', 'error');
+    }
+}
+
+async function dtToggleSlide(id, curStatus, btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const next = curStatus === 'active' ? 'inactive' : 'active';
+        const data = await dtSlideApiPost({ action: 'toggle_banner', id: Number(id), status: next });
+        dtSlideNotify(data.message || ('Slide marked ' + next + '.'), 'success');
+        await dtLoadLiveSliders();
+    } catch (err) {
+        dtSlideNotify(err.message || 'Could not toggle slide.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function dtDeleteSlide(id, btn) {
+    if (!confirm('Permanently delete hero slide #' + id + '?')) return;
+    if (btn) btn.disabled = true;
+    try {
+        const data = await dtSlideApiPost({ action: 'delete_slide', id: Number(id) });
+        dtSlideNotify(data.message || 'Slide deleted from database.', 'success');
+        await dtLoadLiveSliders();
+    } catch (err) {
+        dtSlideNotify(err.message || 'Could not delete slide.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
 
 function showSlide(idx) {
     if (totalSlides <= 0) return;
@@ -490,13 +626,8 @@ function showSlide(idx) {
     if (activeEl) activeEl.classList.add('active');
 }
 
-function nextSimSlide() {
-    showSlide(curSlide + 1);
-}
-
-function prevSimSlide() {
-    showSlide(curSlide - 1);
-}
+function nextSimSlide() { showSlide(curSlide + 1); }
+function prevSimSlide() { showSlide(curSlide - 1); }
 
 function startAutoPlay() {
     if (autoPlayInterval) clearInterval(autoPlayInterval);
@@ -515,15 +646,29 @@ function toggleViewportMode() {
     }
 }
 
-function openAddSlideModal() {
-    document.getElementById('slideModal').style.display = 'flex';
-}
-function closeAddSlideModal() {
-    document.getElementById('slideModal').style.display = 'none';
-}
+function openAddSlideModal() { document.getElementById('slideModal').style.display = 'flex'; }
+function closeAddSlideModal() { document.getElementById('slideModal').style.display = 'none'; }
 
 document.addEventListener('DOMContentLoaded', function() {
+    dtLoadLiveSliders();
     startAutoPlay();
+    const form = document.getElementById('addSlideForm');
+    if (form) {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const payload = { action: 'create_slide' };
+            new FormData(form).forEach((v, k) => { payload[k] = typeof v === 'string' ? v : ''; });
+            try {
+                const data = await dtSlideApiPost(payload);
+                dtSlideNotify(data.message || 'Hero slide created.', 'success');
+                closeAddSlideModal();
+                await dtLoadLiveSliders();
+            } catch (err) {
+                dtSlideNotify(err.message || 'Could not create slide.', 'error');
+            }
+        }, true);
+    }
 });
 </script>
 <script src="/admin/assets/js/admin.js?v=<?php echo time(); ?>"></script>
