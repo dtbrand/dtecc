@@ -2520,9 +2520,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="1b0dad55b01267ddf30e01eaabdc90b2" />
+<meta name="csrf-token" content="c6faac354ab67501e3d475c5ab655489" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '1b0dad55b01267ddf30e01eaabdc90b2';
+window.DT_ADMIN_CSRF_TOKEN = 'c6faac354ab67501e3d475c5ab655489';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3446,7 +3446,7 @@ window.showToast = window.showToast || function(msg, type) {
 <script>
 async function sysCronToggle(job, enabled) {
     try {
-        const data = await sysPost('/api/system.php', { action: 'cron_toggle', job, enabled: enabled ? 1 : 0, _csrf: '1b0dad55b01267ddf30e01eaabdc90b2' });
+        const data = await sysPost('/api/system.php', { action: 'cron_toggle', job, enabled: enabled ? 1 : 0, _csrf: 'c6faac354ab67501e3d475c5ab655489' });
         sysToast(data.message || 'Cron updated.', data.success ? 'success' : 'error');
     } catch (e) { sysToast('Toggle failed.', 'error'); }
 }

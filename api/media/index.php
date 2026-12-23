@@ -62,6 +62,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         // Keep disk-scanned files available if optional media_files table is unavailable
     }
 
+    usort($files, static function (array $a, array $b): int {
+        $ta = strtotime((string)($a['updated_at'] ?? $a['created_at'] ?? '')) ?: (int)($a['id'] ?? 0);
+        $tb = strtotime((string)($b['updated_at'] ?? $b['created_at'] ?? '')) ?: (int)($b['id'] ?? 0);
+        return $tb <=> $ta;
+    });
+
     echo json_encode(['success' => true, 'files' => $files], JSON_UNESCAPED_SLASHES);
     exit;
 }
