@@ -44,7 +44,8 @@ body.reels-modal-open .shop-smart-bottom-footer,
 body.mobile-search-open .shop-smart-bottom-footer,
 body.mobile-search-open #shopSmartBottomFooter,
 body.dt-search-active .shop-smart-bottom-footer,
-body.drawer-open .shop-smart-bottom-footer {
+body.drawer-open .shop-smart-bottom-footer,
+body.dt-ai-open .shop-smart-bottom-footer {
     transform: translateY(140%) !important;
     opacity: 0 !important;
     visibility: hidden !important;

@@ -870,6 +870,165 @@ class AiManager
     /**
      * Storefront / Partner / WhatsApp role-scoped assistant (English + Hinglish + Hindi).
      */
+    private function ensureChatTables(): bool
+    {
+        if (!$this->dbReady()) {
+            return false;
+        }
+        try {
+            $driver = strtolower((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $this->pdo->exec("CREATE TABLE IF NOT EXISTS ai_conversations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_key TEXT NOT NULL,
+                    user_role TEXT DEFAULT 'guest',
+                    customer_id INTEGER DEFAULT NULL,
+                    admin_id INTEGER DEFAULT NULL,
+                    channel TEXT DEFAULT 'storefront',
+                    title TEXT DEFAULT 'Assistant Thread',
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )");
+                $this->pdo->exec("CREATE TABLE IF NOT EXISTS ai_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    conversation_id INTEGER NOT NULL,
+                    sender TEXT NOT NULL DEFAULT 'user',
+                    body TEXT NOT NULL DEFAULT '',
+                    attachment_name TEXT DEFAULT '',
+                    attachment_type TEXT DEFAULT '',
+                    products_json TEXT DEFAULT '',
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )");
+            } else {
+                $this->pdo->exec("CREATE TABLE IF NOT EXISTS `ai_conversations` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `session_key` VARCHAR(128) NOT NULL,
+                    `user_role` VARCHAR(40) DEFAULT 'guest',
+                    `customer_id` INT DEFAULT NULL,
+                    `admin_id` INT DEFAULT NULL,
+                    `channel` VARCHAR(40) DEFAULT 'storefront',
+                    `title` VARCHAR(191) DEFAULT 'Assistant Thread',
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX `idx_ai_conv_sess` (`session_key`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                $this->pdo->exec("CREATE TABLE IF NOT EXISTS `ai_messages` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `conversation_id` INT NOT NULL,
+                    `sender` VARCHAR(20) NOT NULL DEFAULT 'user',
+                    `body` TEXT NOT NULL,
+                    `attachment_name` VARCHAR(255) DEFAULT '',
+                    `attachment_type` VARCHAR(40) DEFAULT '',
+                    `products_json` MEDIUMTEXT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX `idx_ai_msg_conv` (`conversation_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            }
+            return true;
+        } catch (\Throwable $e) {
+            error_log('AiManager ensureChatTables failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function getChatHistory(string $sessionKey, int $limit = 60): array
+    {
+        $sk = trim($sessionKey);
+        if ($sk === '' || !$this->ensureChatTables()) {
+            return ['success' => true, 'conversation_id' => null, 'messages' => []];
+        }
+        try {
+            $st = $this->pdo->prepare('SELECT id, title, updated_at FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$sk]);
+            $conv = $st->fetch(\PDO::FETCH_ASSOC);
+            if (!$conv) {
+                return ['success' => true, 'conversation_id' => null, 'messages' => []];
+            }
+            $convId = (int)$conv['id'];
+            $mst = $this->pdo->prepare('SELECT id, sender, body, attachment_name, attachment_type, products_json, created_at FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ' . max(1, min(100, $limit)));
+            $mst->execute([$convId]);
+            $rows = array_reverse($mst->fetchAll(\PDO::FETCH_ASSOC) ?: []);
+            $msgs = [];
+            foreach ($rows as $r) {
+                $prods = [];
+                if (!empty($r['products_json'])) {
+                    $dec = json_decode((string)$r['products_json'], true);
+                    if (is_array($dec)) {
+                        $prods = $dec;
+                    }
+                }
+                $msgs[] = [
+                    'id' => (int)($r['id'] ?? 0),
+                    'sender' => (string)($r['sender'] ?? 'bot'),
+                    'body' => (string)($r['body'] ?? ''),
+                    'attachment_name' => (string)($r['attachment_name'] ?? ''),
+                    'attachment_type' => (string)($r['attachment_type'] ?? ''),
+                    'products' => $prods,
+                    'created_at' => (string)($r['created_at'] ?? ''),
+                ];
+            }
+            return ['success' => true, 'conversation_id' => $convId, 'messages' => $msgs];
+        } catch (\Throwable $e) {
+            error_log('AiManager getChatHistory failed: ' . $e->getMessage());
+            return ['success' => true, 'conversation_id' => null, 'messages' => []];
+        }
+    }
+
+    public function clearChatHistory(string $sessionKey): array
+    {
+        $sk = trim($sessionKey);
+        if ($sk === '' || !$this->ensureChatTables()) {
+            return ['success' => true, 'cleared' => 0];
+        }
+        try {
+            $st = $this->pdo->prepare('SELECT id FROM ai_conversations WHERE session_key = ?');
+            $st->execute([$sk]);
+            $ids = $st->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+            $cleared = 0;
+            foreach ($ids as $cid) {
+                $cidInt = (int)$cid;
+                $delM = $this->pdo->prepare('DELETE FROM ai_messages WHERE conversation_id = ?');
+                $delM->execute([$cidInt]);
+                $cleared += $delM->rowCount();
+                $this->pdo->prepare('DELETE FROM ai_conversations WHERE id = ?')->execute([$cidInt]);
+            }
+            return ['success' => true, 'cleared' => $cleared];
+        } catch (\Throwable $e) {
+            error_log('AiManager clearChatHistory failed: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Could not clear chat history right now.'];
+        }
+    }
+
+    private function persistChatTurn(string $sessionKey, string $role, int $customerId, string $channel, string $userMsg, string $botReply, array $products, string $attName = '', string $attType = ''): ?int
+    {
+        $sk = trim($sessionKey);
+        if ($sk === '' || !$this->ensureChatTables()) {
+            return null;
+        }
+        try {
+            $st = $this->pdo->prepare('SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1');
+            $st->execute([$sk]);
+            $convId = (int)($st->fetchColumn() ?: 0);
+            $now = date('Y-m-d H:i:s');
+            if ($convId <= 0) {
+                $title = mb_substr($userMsg !== '' ? $userMsg : 'DT Concierge Chat', 0, 80);
+                $ins = $this->pdo->prepare('INSERT INTO ai_conversations (session_key, user_role, customer_id, channel, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $ins->execute([$sk, $role, $customerId ?: null, $channel, $title, $now, $now]);
+                $convId = (int)$this->pdo->lastInsertId();
+            } else {
+                $this->pdo->prepare('UPDATE ai_conversations SET updated_at = ?, user_role = ? WHERE id = ?')->execute([$now, $role, $convId]);
+            }
+            $insM = $this->pdo->prepare('INSERT INTO ai_messages (conversation_id, sender, body, attachment_name, attachment_type, products_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $insM->execute([$convId, 'user', $userMsg, mb_substr($attName, 0, 200), mb_substr($attType, 0, 32), '', $now]);
+            $prodsJson = !empty($products) ? json_encode($products, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '';
+            $insM->execute([$convId, 'bot', $botReply, '', '', $prodsJson ?: '', $now]);
+            return $convId;
+        } catch (\Throwable $e) {
+            error_log('AiManager persistChatTurn failed: ' . $e->getMessage());
+            return null;
+        }
+    }
+
     public function handleStorefrontHelp(string $message, array $ctx): array
     {
         $t0 = microtime(true);
@@ -1109,7 +1268,12 @@ class AiManager
         }
 
         $latencyMs = (int)max(1, round((microtime(true) - $t0) * 1000));
+        $sessionKey = trim((string)($ctx['session_key'] ?? ''));
+        $attName = trim((string)($ctx['attachment_name'] ?? ''));
+        $attType = trim((string)($ctx['attachment_type'] ?? ''));
+        $convId = $this->persistChatTurn($sessionKey, $role, $customerId, $channel, $cleanMsg, $replyText, $items, $attName, $attType);
         $this->logAction([
+            'conversation_id' => $convId,
             'channel' => $channel,
             'actor_role' => $role,
             'actor_id' => $customerId ?: null,
@@ -1125,6 +1289,7 @@ class AiManager
 
         return [
             'success' => true,
+            'conversation_id' => $convId,
             'reply' => $replyText,
             'tool_called' => $toolCalled,
             'llm_used' => $llmUsed,

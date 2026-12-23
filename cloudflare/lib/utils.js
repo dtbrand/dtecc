@@ -468,6 +468,16 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
+        `CREATE TABLE IF NOT EXISTS ai_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id INTEGER NOT NULL,
+            sender TEXT NOT NULL DEFAULT 'user',
+            body TEXT NOT NULL DEFAULT '',
+            attachment_name TEXT DEFAULT '',
+            attachment_type TEXT DEFAULT '',
+            products_json TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
         `CREATE TABLE IF NOT EXISTS ai_action_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER DEFAULT NULL,

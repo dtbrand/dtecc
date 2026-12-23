@@ -65,13 +65,22 @@ function dt_ai_resolve_public_actor(bool $isAdmin, ?array $user, ?\PDO $pdo): ar
 }
 
 // 1. Public Storefront / Role-Scoped Read & Help Endpoints
-if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)) {
+if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket', 'chat_history', 'clear_chat'], true)) {
     $isAdmin = dt_api_is_admin();
     $user = Auth::getCurrentUser();
     $pdoPublic = Database::getConnection();
     $actor = dt_ai_resolve_public_actor($isAdmin, $user, $pdoPublic);
     $role = $actor['role'];
     $customerId = $actor['customer_id'];
+    $sessionKey = $isAdmin
+        ? ('adm_' . (int)($_SESSION['admin_user']['id'] ?? 0))
+        : ($customerId > 0 ? ('cust_' . $customerId) : ('sess_' . substr(hash('sha256', (string)session_id()), 0, 24)));
+
+    if ($action === 'chat_history') {
+        $hist = $ai->getChatHistory($sessionKey, 60);
+        echo json_encode($hist + ['resolved_role' => $role], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
 
     if ($action === 'knowledge_public') {
         if ($pdoPublic === null || Database::isMockMode() || !$ai->hasKnowledgeStorage()) {
@@ -101,10 +110,19 @@ if (in_array($action, ['knowledge_public', 'help_chat', 'handoff_ticket'], true)
     }
     dt_api_require_csrf(null, is_array($jsonBody) ? $jsonBody : null);
 
+    if ($action === 'clear_chat') {
+        $clr = $ai->clearChatHistory($sessionKey);
+        echo json_encode($clr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     if ($action === 'help_chat') {
         $res = $ai->handleStorefrontHelp((string)($data['message'] ?? ''), [
             'role' => $role,
             'customer_id' => $customerId,
+            'session_key' => $sessionKey,
+            'attachment_name' => trim((string)($data['attachment_name'] ?? '')),
+            'attachment_type' => trim((string)($data['attachment_type'] ?? '')),
             'channel' => trim((string)($data['channel'] ?? 'storefront')) ?: 'storefront',
         ]);
         if (!empty($res['status_code'])) {

@@ -59,6 +59,7 @@ body.wishlist-open .pdp-mobile-bottom-bar,
 body.qv-open .pdp-mobile-bottom-bar,
 body.qv-modal-open .pdp-mobile-bottom-bar,
 body.reels-open .pdp-mobile-bottom-bar,
+body.dt-ai-open .pdp-mobile-bottom-bar,
 .pdp-mobile-bottom-bar.hide-for-modal {
     transform: translateY(120%) !important;
     opacity: 0 !important;

@@ -42,11 +42,13 @@ body.wishlist-open .home-smart-bottom-footer,
 body.drawer-open .home-smart-bottom-footer,
 body.menu-open .home-smart-bottom-footer,
 body.mf-open .home-smart-bottom-footer,
-body.sort-open .home-smart-bottom-footer {
+body.sort-open .home-smart-bottom-footer,
+body.dt-ai-open .home-smart-bottom-footer {
     transform: translateY(140%) !important;
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
+    display: none !important;
 }
 
 @media (max-width: 1024px) {

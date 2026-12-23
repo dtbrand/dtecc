@@ -1153,7 +1153,22 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     }
 
     const latencyMs = Math.max(1, Date.now() - t0);
+    let convId = null;
+    if (ctx?.session_key && env?.DB) {
+        convId = await persistAiChatTurn(env, {
+            sessionKey: String(ctx.session_key),
+            role,
+            customerId,
+            channel,
+            userMsg: cleanMsg,
+            botReply: replyText,
+            products: items,
+            attName: String(ctx.attachment_name || ''),
+            attType: String(ctx.attachment_type || ''),
+        });
+    }
     await logAiAction(env, {
+        conversation_id: convId,
         channel,
         actor_role: role,
         actor_id: customerId || null,
@@ -1170,6 +1185,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     return {
         status_code: 200,
         success: true,
+        conversation_id: convId,
         reply: replyText,
         tool_called: toolCalled,
         llm_used: llmUsed,
@@ -1180,6 +1196,100 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
         handoff_url: `https://api.whatsapp.com/send?phone=917046363528&text=${encodeURIComponent(`Namaste DT Brands Team, I need concierge help regarding: ${cleanMsg}`)}`,
         latency_ms: latencyMs,
     };
+}
+
+async function ensureAiChatTables(env) {
+    if (!env?.DB) return false;
+    try {
+        await env.DB.prepare(
+            `CREATE TABLE IF NOT EXISTS ai_conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_key TEXT NOT NULL,
+                user_role TEXT DEFAULT 'guest',
+                customer_id INTEGER DEFAULT NULL,
+                admin_id INTEGER DEFAULT NULL,
+                channel TEXT DEFAULT 'storefront',
+                title TEXT DEFAULT 'Assistant Thread',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )`
+        ).run();
+        await env.DB.prepare(
+            `CREATE TABLE IF NOT EXISTS ai_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                sender TEXT NOT NULL DEFAULT 'user',
+                body TEXT NOT NULL DEFAULT '',
+                attachment_name TEXT DEFAULT '',
+                attachment_type TEXT DEFAULT '',
+                products_json TEXT DEFAULT '',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )`
+        ).run();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function persistAiChatTurn(env, entry) {
+    if (!(await ensureAiChatTables(env))) return null;
+    try {
+        const existing = await env.DB.prepare(
+            'SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
+        )
+            .bind(entry.sessionKey)
+            .first();
+        let convId = Number(existing?.id || 0);
+        if (!convId) {
+            const ins = await env.DB.prepare(
+                'INSERT INTO ai_conversations (session_key, user_role, customer_id, channel, title) VALUES (?, ?, ?, ?, ?)'
+            )
+                .bind(
+                    entry.sessionKey,
+                    entry.role,
+                    entry.customerId || null,
+                    entry.channel || 'storefront',
+                    String(entry.userMsg || 'DT Concierge Chat').slice(0, 80)
+                )
+                .run();
+            convId = Number(ins.meta?.last_row_id || 0);
+        } else {
+            await env.DB.prepare(
+                'UPDATE ai_conversations SET updated_at = CURRENT_TIMESTAMP, user_role = ? WHERE id = ?'
+            )
+                .bind(entry.role, convId)
+                .run();
+        }
+        if (!convId) return null;
+        await env.DB.prepare(
+            'INSERT INTO ai_messages (conversation_id, sender, body, attachment_name, attachment_type, products_json) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+            .bind(
+                convId,
+                'user',
+                String(entry.userMsg || ''),
+                String(entry.attName || '').slice(0, 200),
+                String(entry.attType || '').slice(0, 32),
+                ''
+            )
+            .run();
+        await env.DB.prepare(
+            'INSERT INTO ai_messages (conversation_id, sender, body, attachment_name, attachment_type, products_json) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+            .bind(
+                convId,
+                'bot',
+                String(entry.botReply || ''),
+                '',
+                '',
+                Array.isArray(entry.products) && entry.products.length > 0 ? JSON.stringify(entry.products) : ''
+            )
+            .run();
+        return convId;
+    } catch {
+        return null;
+    }
 }
 
 export async function handleAiApi(request, url, env, session) {
@@ -1203,6 +1313,79 @@ export async function handleAiApi(request, url, env, session) {
                 .toLowerCase();
             role = ['wholesale', 'reseller', 'retailer'].includes(t) ? t : 'retail';
         }
+    }
+    const sessionKey = session?.isAdmin
+        ? `adm_${Number(session?.admin?.id || 0)}`
+        : customerId > 0
+          ? `cust_${customerId}`
+          : `sess_${String(session?.sid || '').slice(0, 32)}`;
+
+    if (action === 'chat_history') {
+        if (!sessionKey || sessionKey === 'sess_' || !(await ensureAiChatTables(env))) {
+            return jsonResponse({ success: true, conversation_id: null, messages: [], resolved_role: role });
+        }
+        const conv = await env.DB.prepare(
+            'SELECT id, title, updated_at FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
+        )
+            .bind(sessionKey)
+            .first()
+            .catch(() => null);
+        if (!conv) {
+            return jsonResponse({ success: true, conversation_id: null, messages: [], resolved_role: role });
+        }
+        const msgRes = await env.DB.prepare(
+            'SELECT id, sender, body, attachment_name, attachment_type, products_json, created_at FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 60'
+        )
+            .bind(conv.id)
+            .all()
+            .catch(() => ({ results: [] }));
+        const messages = (msgRes.results || []).reverse().map((m) => {
+            let products = [];
+            try {
+                if (m.products_json) {
+                    const p = JSON.parse(m.products_json);
+                    if (Array.isArray(p)) products = p;
+                }
+            } catch {
+                products = [];
+            }
+            return {
+                id: Number(m.id || 0),
+                sender: String(m.sender || 'bot'),
+                body: String(m.body || ''),
+                attachment_name: String(m.attachment_name || ''),
+                attachment_type: String(m.attachment_type || ''),
+                products,
+                created_at: String(m.created_at || ''),
+            };
+        });
+        return jsonResponse({ success: true, conversation_id: Number(conv.id), messages, resolved_role: role });
+    }
+
+    if (action === 'clear_chat') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'POST required for AI assistant actions.' }, 405);
+        }
+        if (!sessionKey || sessionKey === 'sess_' || !(await ensureAiChatTables(env))) {
+            return jsonResponse({ success: true, cleared: 0 });
+        }
+        const convs = await env.DB.prepare('SELECT id FROM ai_conversations WHERE session_key = ?')
+            .bind(sessionKey)
+            .all()
+            .catch(() => ({ results: [] }));
+        let cleared = 0;
+        for (const c of convs.results || []) {
+            const del = await env.DB.prepare('DELETE FROM ai_messages WHERE conversation_id = ?')
+                .bind(c.id)
+                .run()
+                .catch(() => null);
+            cleared += Number(del?.meta?.changes || 0);
+            await env.DB.prepare('DELETE FROM ai_conversations WHERE id = ?')
+                .bind(c.id)
+                .run()
+                .catch(() => null);
+        }
+        return jsonResponse({ success: true, cleared });
     }
 
     if (action === 'knowledge_public') {
@@ -1246,6 +1429,9 @@ export async function handleAiApi(request, url, env, session) {
         const res = await runStorefrontHelp(env, body.message || '', {
             role,
             customer_id: customerId,
+            session_key: sessionKey && sessionKey !== 'sess_' ? sessionKey : '',
+            attachment_name: body.attachment_name || '',
+            attachment_type: body.attachment_type || '',
             channel: body.channel || 'storefront',
         });
         const sc = res.status_code || 200;
