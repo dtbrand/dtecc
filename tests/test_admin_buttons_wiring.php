@@ -190,19 +190,28 @@ try {
 
     // 7. Static integrity checks on sidebar & notifications pages
     $sb = (string)file_get_contents($root . '/admin/includes/adminsidebar.php');
+    $admCss = (string)file_get_contents($root . '/admin/assets/css/admin.css');
     ab_assert(
         !str_contains($sb, '>1,542<')
         && !str_contains($sb, '>8</span>')
         && !str_contains($sb, '>6</span>')
         && !str_contains($sb, '$sb_notif_failed_count = 2;')
         && !str_contains($sb, '<ul class="adm-nav-sub">')
+        && !str_contains($sb, 'id="navItem-logout"')
+        && !str_contains($sb, 'points="6 9 12 15 18 9"')
         && str_contains($sb, 'id="admSubmenu-users"')
         && str_contains($sb, 'id="admSubmenu-audit"')
+        && str_contains($sb, 'PRODUCTS &amp; CATALOGUE')
+        && str_contains($sb, 'ORDERS &amp; FULFILLMENT')
+        && str_contains($sb, 'SETTINGS &amp; SYSTEM')
+        && str_contains($sb, 'adm-nav-sublabel')
+        && str_contains($admCss, '.adm-nav-sublabel')
+        && str_contains($admCss, 'list-style-type: none !important;')
         && str_contains($sb, '/admin/orders/cancelled.php')
         && str_contains($sb, '/admin/customers/addresses.php')
         && str_contains($sb, '/admin/notifications/whatsapp.php')
         && str_contains($sb, '/admin/catalogue/categories/bulk-actions.php'),
-        'adminsidebar.php removes fake badges, fixes submenu markup/toggles, and links missing module pages'
+        'adminsidebar.php removes fake badges/duplicate logout, enforces category-wise groups, consistent chevrons, and bullet-free CSS'
     );
 
     $mkt = (string)file_get_contents($root . '/admin/marketing/index.php');

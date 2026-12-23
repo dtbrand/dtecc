@@ -722,16 +722,23 @@ textarea:focus,
 .adm-nav-group {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+    padding-top: 6px;
+}
+
+.adm-nav-group + .adm-nav-group {
+    margin-top: 6px;
+    border-top: 1px solid rgba(212, 175, 55, 0.22);
+    padding-top: 10px;
 }
 
 .adm-nav-heading {
-    font-size: 0.6rem;
+    font-size: 0.62rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #a8a29e;
+    letter-spacing: 0.09em;
+    color: #8a681f;
     text-transform: uppercase;
-    padding: 8px 12px 2px;
+    padding: 4px 12px 4px;
     transition: opacity 0.2s ease;
 }
 
@@ -739,8 +746,19 @@ textarea:focus,
     display: none;
 }
 
+.adm-nav-list,
+.adm-nav-list > li,
+.adm-nav-submenu,
+.adm-nav-submenu > li,
+.adm-nav-sub,
+.adm-nav-sub > li {
+    list-style: none !important;
+    list-style-type: none !important;
+}
+
 .adm-nav-list {
-    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -985,14 +1003,33 @@ textarea:focus,
 }
 
 .adm-nav-submenu {
-    list-style: none;
-    margin: 4px 0 6px 14px;
-    padding: 6px 0 6px 10px;
-    border-left: 2px solid rgba(212, 175, 55, 0.5);
+    list-style: none !important;
+    margin: 4px 4px 8px 18px;
+    padding: 6px 6px 6px 10px;
+    border-left: 2px solid rgba(212, 175, 55, 0.45);
+    border-radius: 0 10px 10px 0;
+    background: rgba(250, 245, 232, 0.52);
     display: none;
     flex-direction: column;
-    gap: 4px;
-    animation: admSubmenuSlide 0.22s ease-out;
+    gap: 3px;
+    animation: admSubmenuSlide 0.2s ease-out;
+}
+
+.adm-nav-sublabel {
+    list-style: none !important;
+    font-size: 0.57rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #8a681f;
+    opacity: 0.85;
+    padding: 7px 10px 2px;
+    user-select: none;
+    pointer-events: none;
+}
+
+.adm-nav-submenu > li:first-child.adm-nav-sublabel {
+    padding-top: 2px;
 }
 
 @keyframes admSubmenuSlide {
@@ -1015,15 +1052,17 @@ textarea:focus,
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 12px;
-    border-radius: 6px;
-    font-size: 0.78rem;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 0.77rem;
     font-weight: 700;
     color: #181512 !important;
     text-decoration: none;
-    transition: all 0.18s ease;
+    transition: all 0.16s ease;
     border: 1px solid transparent;
     background: transparent;
+    box-sizing: border-box;
 }
 
 .adm-nav-subitem svg {

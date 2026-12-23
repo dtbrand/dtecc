@@ -39,9 +39,9 @@
 
     <!-- Scrollable Navigation Area -->
     <div class="adm-sidebar-scroll">
-        <!-- ── 1. MAIN ── -->
+        <!-- ── 1. OVERVIEW ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">MAIN</div>
+            <div class="adm-nav-heading">OVERVIEW</div>
             <ul class="adm-nav-list">
                 <li>
                     <a href="/admin" class="adm-nav-item " id="navItem-overview" onclick="if(typeof switchAdmTab==='function' && document.getElementById('tab-overview')) { switchAdmTab('overview'); return false; }" data-title="Dashboard">
@@ -107,11 +107,10 @@
             </ul>
         </div>
 
-        <!-- ── 2. COMMERCE ── -->
+        <!-- ── 2. PRODUCTS & CATALOGUE ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">COMMERCE</div>
+            <div class="adm-nav-heading">PRODUCTS &amp; CATALOGUE</div>
             <ul class="adm-nav-list">
-                <!-- PRODUCTS WITH REAL SVG SUBMENU -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/products/" class="adm-nav-item " id="navItem-products" data-title="Products (8 SKUs)">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
@@ -123,6 +122,7 @@
                     </a>
                     <!-- SUBMENU ITEMS LIST WITH CRISP SVG ICONS -->
                     <ul class="adm-nav-submenu " id="admSubmenu-products">
+                        <li class="adm-nav-sublabel">Catalog &amp; SKUs</li>
                         <li>
                             <a href="/admin/products/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -137,15 +137,9 @@
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/products/categories/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-                                <span>Categories</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/products/subcategories/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
-                                <span>Subcategories</span>
+                            <a href="/admin/products/variants/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line></svg>
+                                <span>Variants Matrix</span>
                             </a>
                         </li>
                         <li>
@@ -161,15 +155,22 @@
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/products/variants/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line></svg>
-                                <span>Variants Matrix</span>
-                            </a>
-                        </li>
-                        <li>
                             <a href="/admin/products/media/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                                 <span>Media Gallery</span>
+                            </a>
+                        </li>
+                        <li class="adm-nav-sublabel">Taxonomy &amp; Merchandising</li>
+                        <li>
+                            <a href="/admin/products/categories/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                                <span>Categories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/products/subcategories/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
+                                <span>Subcategories</span>
                             </a>
                         </li>
                         <li>
@@ -196,6 +197,7 @@
                                 <span>Reviews Moderation</span>
                             </a>
                         </li>
+                        <li class="adm-nav-sublabel">Import &amp; Export</li>
                         <li>
                             <a href="/admin/products/imports/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -203,15 +205,15 @@
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/products/exports/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                <span>Export Studio</span>
-                            </a>
-                        </li>
-                        <li>
                             <a href="/admin/products/imports/history.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                                 <span>Import History</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/products/exports/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <span>Export Studio</span>
                             </a>
                         </li>
                         <li>
@@ -222,8 +224,6 @@
                         </li>
                     </ul>
                 </li>
-
-                <!-- CATALOGUE WITH REAL SVG SUBMENU -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/catalogue/" class="adm-nav-item " id="navItem-catalogue" data-title="Catalogue (8 Categories)">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
@@ -320,123 +320,6 @@
                         </li>
                     </ul>
                 </li>
-
-                <!-- ORDERS WITH REAL SVG SUBMENU -->
-                <li class="adm-nav-has-sub open">
-                    <a href="/admin/orders/" class="adm-nav-item active" id="navItem-orders" data-title="Orders (0)">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-                        <span class="adm-nav-label">Orders</span>
-                        <span class="adm-nav-badge gold" id="admNavOrdersBadge">0</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu open" id="admSubmenu-orders">
-                        <li>
-                            <a href="/admin/orders/index.php" class="adm-nav-subitem active">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>All Orders</span>
-                                <span class="adm-nav-badge">0</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/create.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                <span>Create Order</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/pending.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                <span>Pending</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/confirmed.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg>
-                                <span>Confirmed</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/processing.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                                <span>Processing</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/packed.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-                                <span>Packed</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/shipped.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                <span>In Transit / Shipped</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/out-for-delivery.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-                                <span>Out for Delivery</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/delivered.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"></path></svg>
-                                <span>Delivered</span>
-                                                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/cancelled.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-                                <span>Cancelled</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/failed.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                <span>Failed Orders</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/returns.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-                                <span>RMA Returns</span>
-                                                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/returned.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
-                                <span>Returned Orders</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/refunds.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
-                                <span>Refunds Ledger</span>
-                                                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/refunded.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                                <span>Refunded Orders</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/ledger.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                <span>Orders Audit Ledger</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/orders/export.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                <span>Export Studio</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/pricing/" class="adm-nav-item " id="navItem-pricing" data-title="Multi-Tier Pricing">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
@@ -485,6 +368,59 @@
                     </ul>
                 </li>
                 <li class="adm-nav-has-sub ">
+                    <a href="/admin/inventory/" class="adm-nav-item " id="navItem-inventory" data-title="Warehouse Inventory">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>
+                        <span class="adm-nav-label">Inventory &amp; Stock</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu " id="admSubmenu-inventory">
+                        <li>
+                            <a href="/admin/inventory/index.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                                <span>Stock Overview</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/stock-in.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>Stock Inward</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/stock-out.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <span>Stock Outward</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/adjustment.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>
+                                <span>Reconciliation</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/low-stock.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                <span>Low Stock Alarms</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/ledger.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                <span>Movement Ledger</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/inventory/export.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>Export Stock CSV</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="adm-nav-has-sub ">
                     <a href="/admin/reviews/" class="adm-nav-item " id="navItem-reviews" data-title="Customer Reviews">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                         <span class="adm-nav-label">Reviews</span>
@@ -528,12 +464,265 @@
             </ul>
         </div>
 
-
-        <!-- ── 3. CUSTOMERS ── -->
+        <!-- ── 3. ORDERS & FULFILLMENT ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">CUSTOMERS</div>
+            <div class="adm-nav-heading">ORDERS &amp; FULFILLMENT</div>
             <ul class="adm-nav-list">
-                <!-- CUSTOMERS WITH REAL SVG SUBMENU -->
+                <li class="adm-nav-has-sub open">
+                    <a href="/admin/orders/" class="adm-nav-item active" id="navItem-orders" data-title="Orders (0)">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                        <span class="adm-nav-label">Orders</span>
+                        <span class="adm-nav-badge gold" id="admNavOrdersBadge">0</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu open" id="admSubmenu-orders">
+                        <li class="adm-nav-sublabel">Order Workflow</li>
+                        <li>
+                            <a href="/admin/orders/index.php" class="adm-nav-subitem active">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                <span>All Orders</span>
+                                <span class="adm-nav-badge">0</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/create.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                <span>Create Order</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/pending.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span>Pending</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/confirmed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg>
+                                <span>Confirmed</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/processing.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                                <span>Processing</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/packed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Packed</span>
+                            </a>
+                        </li>
+                        <li class="adm-nav-sublabel">Delivery &amp; Status</li>
+                        <li>
+                            <a href="/admin/orders/shipped.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                <span>In Transit / Shipped</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/out-for-delivery.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                                <span>Out for Delivery</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/delivered.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"></path></svg>
+                                <span>Delivered</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/cancelled.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                <span>Cancelled</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/failed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                <span>Failed Orders</span>
+                            </a>
+                        </li>
+                        <li class="adm-nav-sublabel">Returns &amp; Finance</li>
+                        <li>
+                            <a href="/admin/orders/returns.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                                <span>RMA Returns</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/returned.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+                                <span>Returned Orders</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/refunds.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
+                                <span>Refunds Ledger</span>
+                                                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/refunded.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                <span>Refunded Orders</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/ledger.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span>Orders Audit Ledger</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/orders/export.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>Export Studio</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="adm-nav-has-sub ">
+                    <a href="/admin/shipping/" class="adm-nav-item " id="navItem-shipping" data-title="Shipping Logistics">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                        <span class="adm-nav-label">Shipping Logistics</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu " id="admSubmenu-shipping">
+                        <li>
+                            <a href="/admin/shipping/index.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                                <span>All Shipments</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/zones.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+                                <span>Zones & Geography</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/rates.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                                <span>Freight Rates Matrix</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/methods.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                <span>Carrier Partners (API)</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/tracking.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                                <span>Live Tracking Console</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/labels.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                <span>Labels & Manifest</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/exceptions.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#DC2626" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                <span>Delivery Exceptions (NDR)</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/shipping/audit.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                <span>Shipping Audit & Health</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="adm-nav-has-sub ">
+                    <a href="/admin/payments/" class="adm-nav-item " id="navItem-payments" data-title="Payments & Gateways">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                        <span class="adm-nav-label">Payments &amp; Gateways</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu " id="admSubmenu-payments">
+                        <li>
+                            <a href="/admin/payments/index.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                <span>Transactions Ledger</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/failed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                <span>Failed &amp; Recovery</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/razorpay.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                                <span>Razorpay PG Studio</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/reconciliation.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span>Financial Reconciliation</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/pending.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <span>Pending UTR Verification</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/successful.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                <span>Verified Collections</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/refunds.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 4v6h6"></path><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                                <span>Refunds &amp; Chargebacks</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/webhooks.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                                <span>Webhook Events</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/payments/audit.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                <span>Security &amp; Audit</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/settings/payment.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                <span>Gateway Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+
+        <!-- ── 4. CUSTOMERS & CRM ── -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-heading">CUSTOMERS &amp; CRM</div>
+            <ul class="adm-nav-list">
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/customers/" class="adm-nav-item " id="navItem-customers" data-title="Customers Directory">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="10" r="3"></circle></svg>
@@ -650,198 +839,68 @@
                         </li>
                     </ul>
                 </li>
-            </ul>
-        </div>
-
-        <!-- ── 4. LOGISTICS & STOCK ── -->
-        <div class="adm-nav-group">
-            <div class="adm-nav-heading">LOGISTICS & STOCK</div>
-            <ul class="adm-nav-list">
-                <!-- INVENTORY & STOCK WITH SUBMENU -->
                 <li class="adm-nav-has-sub ">
-                    <a href="/admin/inventory/" class="adm-nav-item " id="navItem-inventory" data-title="Warehouse Inventory">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>
-                        <span class="adm-nav-label">Inventory &amp; Stock</span>
-                        <span class="adm-nav-badge gold">HUB</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                    <a href="/admin/notifications/" class="adm-nav-item " id="navItem-notifications" data-title="Notifications Suite">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        <span class="adm-nav-label">Notifications</span>
+                                                                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
                     </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-inventory">
+                    <ul class="adm-nav-submenu " id="admSubmenu-notifications">
                         <li>
-                            <a href="/admin/inventory/index.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                                <span>Stock Overview</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/stock-in.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                <span>Stock Inward</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/stock-out.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                <span>Stock Outward</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/adjustment.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>
-                                <span>Reconciliation</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/low-stock.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                <span>Low Stock Alarms</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/ledger.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                                <span>Movement Ledger</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/inventory/export.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                <span>Export Stock CSV</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-                <!-- SHIPPING LOGISTICS WITH EXPANDABLE SUBMENU -->
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/shipping/" class="adm-nav-item " id="navItem-shipping" data-title="Shipping Logistics">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                        <span class="adm-nav-label">Shipping Logistics</span>
-                        <span class="adm-nav-badge gold">LOGISTICS</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-shipping">
-                        <li>
-                            <a href="/admin/shipping/index.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                                <span>All Shipments</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/zones.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
-                                <span>Zones & Geography</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/rates.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-                                <span>Freight Rates Matrix</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/methods.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                                <span>Carrier Partners (API)</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/tracking.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-                                <span>Live Tracking Console</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/labels.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                                <span>Labels & Manifest</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/exceptions.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#DC2626" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                <span>Delivery Exceptions (NDR)</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/shipping/audit.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                <span>Shipping Audit & Health</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-                <!-- PAYMENTS & GATEWAYS WITH LUXURY SUBMENU -->
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/payments/" class="adm-nav-item " id="navItem-payments" data-title="Payments & Gateways">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                        <span class="adm-nav-label">Payments & Gateways</span>
-                        <span class="adm-nav-badge gold">ALL</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-payments">
-                        <li>
-                            <a href="/admin/payments/index.php" class="adm-nav-subitem ">
+                            <a href="/admin/notifications/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>Transactions Ledger</span>
+                                <span>Overview Hub</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/payments/failed.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                                <span>Failed &amp; Recovery</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/payments/razorpay.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                                <span>Razorpay PG Studio</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/payments/reconciliation.php" class="adm-nav-subitem ">
+                            <a href="/admin/notifications/templates.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                <span>Financial Reconciliation</span>
+                                <span>Templates Studio</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/payments/pending.php" class="adm-nav-subitem ">
+                            <a href="/admin/notifications/email.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                                <span>Transactional Email</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/notifications/sms.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                                <span>DLT SMS Gateway</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/notifications/whatsapp.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                <span>WhatsApp Logs</span>
+                            </a>
+                        </li>
+
+                        <li>
+                            <a href="/admin/notifications/push.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                                <span>Push &amp; Broadcast</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/notifications/logs.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                <span>Pending UTR Verification</span>
+                                <span>Delivery Logs</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/payments/successful.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                                <span>Verified Collections</span>
+                            <a href="/admin/notifications/failed.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                <span>Failed &amp; Dead-Letter</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/admin/payments/refunds.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 4v6h6"></path><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-                                <span>Refunds &amp; Chargebacks</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/payments/webhooks.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                                <span>Webhook Events</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/payments/audit.php" class="adm-nav-subitem ">
+                            <a href="/admin/notifications/providers.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                <span>Security &amp; Audit</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/settings/payment.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                                <span>Gateway Settings</span>
+                                <span>Gateway Providers</span>
                             </a>
                         </li>
                     </ul>
@@ -849,16 +908,14 @@
             </ul>
         </div>
 
-        <!-- ── 5. MARKETING & CMS ── -->
+        <!-- ── 5. MARKETING & CONTENT ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">MARKETING & CMS</div>
+            <div class="adm-nav-heading">MARKETING &amp; CONTENT</div>
             <ul class="adm-nav-list">
-                <!-- MARKETING & OFFERS WITH SECTION 26 SUBMENU -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/marketing/" class="adm-nav-item " id="navItem-marketing" data-title="Marketing & Offers">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                        <span class="adm-nav-label">Marketing & Offers</span>
-                        <span class="adm-nav-badge gold">PROMO</span>
+                        <span class="adm-nav-label">Marketing &amp; Offers</span>
                         <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
@@ -966,7 +1023,6 @@
                     <a href="/admin/cms/" class="adm-nav-item " id="navItem-cms" data-title="CMS & Storefront Pages">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                         <span class="adm-nav-label">CMS Pages</span>
-                        <span class="adm-nav-badge gold">PAGES</span>
                         <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
                             <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
@@ -1027,82 +1083,13 @@
                         </li>
                     </ul>
                 </li>
-                <!-- NOTIFICATIONS WITH SECTION 31 SUBMENU -->
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/notifications/" class="adm-nav-item " id="navItem-notifications" data-title="Notifications Suite">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                        <span class="adm-nav-label">Notifications</span>
-                                                    <span class="adm-nav-badge gold">HUB</span>
-                                                <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-notifications">
-                        <li>
-                            <a href="/admin/notifications/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>Overview Hub</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/templates.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                <span>Templates Studio</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/email.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                                <span>Transactional Email</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/sms.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                                <span>DLT SMS Gateway</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/whatsapp.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                <span>WhatsApp Logs</span>
-                            </a>
-                        </li>
-
-                        <li>
-                            <a href="/admin/notifications/push.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                                <span>Push &amp; Broadcast</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/logs.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                <span>Delivery Logs</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/failed.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                                <span>Failed &amp; Dead-Letter</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/notifications/providers.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                <span>Gateway Providers</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
             </ul>
         </div>
 
-        <!-- ── 6. SYSTEM & INTEL ── -->
+        <!-- ── 6. REPORTS & ANALYTICS ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">SYSTEM & INTEL</div>
+            <div class="adm-nav-heading">REPORTS &amp; ANALYTICS</div>
             <ul class="adm-nav-list">
-                <!-- REPORTS & ANALYTICS WITH SECTION 33 SUBMENU -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/reports/" class="adm-nav-item " id="navItem-reports">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1111,11 +1098,8 @@
                             <line x1="6" y1="20" x2="6" y2="14"></line>
                         </svg>
                         <span class="adm-nav-label">Reports &amp; Analytics</span>
-                        <span class="adm-nav-badge gold">PRO</span>
                         <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
                     </a>
                     <ul class="adm-nav-submenu " id="admSubmenu-reports">
@@ -1211,18 +1195,121 @@
                         </li>
                     </ul>
                 </li>
-                <!-- ADMIN SECURITY & ROLES WITH SECTION 34 SUBMENU -->
+            </ul>
+        </div>
+
+        <!-- ── 7. SETTINGS & SYSTEM ── -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-heading">SETTINGS &amp; SYSTEM</div>
+            <ul class="adm-nav-list">
+                <li class="adm-nav-has-sub ">
+                    <a href="/admin/settings/" class="adm-nav-item " id="navItem-settings" data-title="Store Settings & Configuration">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span class="adm-nav-label">Store Settings</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu " id="admSubmenu-settings">
+                        <li>
+                            <a href="/admin/settings/general.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                                <span>Store Profile &amp; General</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/settings/company.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                                <span>Company &amp; Legal Profile</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/settings/payment.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                <span>Payment Gateways Setup</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/settings/shipping.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                <span>Shipping Logistics Setup</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/settings/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                <span>Settings Overview Hub</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="adm-nav-has-sub ">
+                    <a href="/admin/integrations/" class="adm-nav-item " id="navItem-integrations">
+                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span class="adm-nav-label">Integrations</span>
+                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </span>
+                    </a>
+                    <ul class="adm-nav-submenu " id="admSubmenu-integrations">
+                        <li>
+                            <a href="/admin/integrations/" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                <span>Master Hub</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/payment.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                <span>Payment Gateways</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/shipping.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                <span>Shipping Logistics</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/messaging.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                <span>Messaging &amp; Alerts</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/webhooks.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                                <span>Webhooks Central</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/diagnostics.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                <span>Safe Diagnostics</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/integrations/logs.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span>Request Logs</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/users/" class="adm-nav-item " id="navItem-users" data-title="Admin Security & Roles">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                         </svg>
                         <span class="adm-nav-label">Admin Security</span>
-                        <span class="adm-nav-badge gold">RBAC</span>
                         <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
                     </a>
                     <ul class="adm-nav-submenu " id="admSubmenu-users">
@@ -1276,7 +1363,6 @@
                         </li>
                     </ul>
                 </li>
-                <!-- ENTERPRISE AUDIT LOGS WITH SECTION 35 SUBMENU -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/audit/" class="adm-nav-item " id="navItem-audit" data-title="Enterprise Audit Logs">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1287,11 +1373,8 @@
                             <polyline points="10 9 9 9 8 9"></polyline>
                         </svg>
                         <span class="adm-nav-label">Audit Logs</span>
-                        <span class="adm-nav-badge gold">AUDIT</span>
                         <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
+                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </span>
                     </a>
                     <ul class="adm-nav-submenu " id="admSubmenu-audit">
@@ -1317,110 +1400,6 @@
                             <a href="/admin/audit/orders.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                                 <span>Orders &amp; Payments</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-                <!-- INTEGRATIONS WITH SECTION 32 SUBMENU -->
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/integrations/" class="adm-nav-item " id="navItem-integrations">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                        </svg>
-                        <span class="adm-nav-label">Integrations</span>
-                        <span class="adm-nav-badge gold">API</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-integrations">
-                        <li>
-                            <a href="/admin/integrations/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>Master Hub</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/payment.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                <span>Payment Gateways</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/shipping.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                <span>Shipping Logistics</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/messaging.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                <span>Messaging &amp; Alerts</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/webhooks.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                                <span>Webhooks Central</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/diagnostics.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                                <span>Safe Diagnostics</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/integrations/logs.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                <span>Request Logs</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/settings/" class="adm-nav-item " id="navItem-settings" data-title="Store Settings & Configuration">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                        </svg>
-                        <span class="adm-nav-label">Store Settings</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-settings">
-                        <li>
-                            <a href="/admin/settings/general.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-                                <span>Store Profile &amp; General</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/settings/company.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                                <span>Company &amp; Legal Profile</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/settings/payment.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                <span>Payment Gateways Setup</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/settings/shipping.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                <span>Shipping Logistics Setup</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/settings/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>Settings Overview Hub</span>
                             </a>
                         </li>
                     </ul>
@@ -1520,7 +1499,6 @@
                         </li>
                     </ul>
                 </li>
-                <!-- ── DEVELOPER TOOLS (Section 37) ── -->
                 <li class="adm-nav-has-sub ">
                     <a href="/admin/developer/" class="adm-nav-item " id="navItem-developer" data-title="Developer Tools">
                         <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1589,19 +1567,9 @@
                         </li>
                     </ul>
                 </li>
-                <li>
-                    <a href="javascript:void(0);" class="adm-nav-item adm-nav-logout-link" id="navItem-logout" onclick="window.dtAdminLogout(event);" data-title="Sign Out / Logout">
-                        <svg class="adm-nav-icon adm-logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                            <polyline points="16 17 21 12 16 7"></polyline>
-                            <line x1="21" y1="12" x2="9" y2="12"></line>
-                        </svg>
-                        <span class="adm-nav-label">Sign Out</span>
-                        <span class="adm-nav-badge crimson">EXIT</span>
-                    </a>
-                </li>
             </ul>
         </div>
+
     </div>
 
     <!-- ══ SIDEBAR FOOTER: ADMIN IDENTITY & LOGOUT BUTTON ══ -->
@@ -1702,8 +1670,10 @@
         const parent = item.closest('.adm-nav-has-sub');
         if (parent) {
             const isOpen = parent.classList.contains('open');
+            const toggleLink = parent.querySelector(':scope > a');
             if (isOpen) {
                 parent.classList.remove('open');
+                if (toggleLink) toggleLink.setAttribute('aria-expanded', 'false');
                 const sub = parent.querySelector('.adm-nav-submenu');
                 if (sub) sub.classList.remove('open');
             } else {
@@ -1711,11 +1681,14 @@
                 document.querySelectorAll('.adm-nav-has-sub').forEach(function(li) {
                     if (li !== parent) {
                         li.classList.remove('open');
+                        const ol = li.querySelector(':scope > a');
+                        if (ol) ol.setAttribute('aria-expanded', 'false');
                         const otherSub = li.querySelector('.adm-nav-submenu');
                         if (otherSub) otherSub.classList.remove('open');
                     }
                 });
                 parent.classList.add('open');
+                if (toggleLink) toggleLink.setAttribute('aria-expanded', 'true');
                 const sub = parent.querySelector('.adm-nav-submenu');
                 if (sub) sub.classList.add('open');
             }
@@ -1759,10 +1732,15 @@
         checkResponsiveSidebar();
         window.addEventListener('resize', checkResponsiveSidebar);
 
-        // Bind Submenu Row Click for Mobile & Tablet
+        // Sync initial aria-expanded and bind Submenu Row Click for Mobile & Tablet
         document.querySelectorAll('.adm-nav-has-sub > a').forEach(function(link) {
+            const li = link.closest('.adm-nav-has-sub');
+            link.setAttribute('aria-expanded', li && li.classList.contains('open') ? 'true' : 'false');
             link.addEventListener('click', function(e) {
-                if (window.innerWidth <= 1024 || e.target.closest('.adm-nav-arrow-wrap') || (sidebar && sidebar.classList.contains('collapsed'))) {
+                if (e.target.closest('.adm-nav-arrow-wrap')) {
+                    return; // handled by inline toggleSidebarSubmenu (prevents double-toggle)
+                }
+                if (window.innerWidth <= 1024 || (sidebar && sidebar.classList.contains('collapsed'))) {
                     e.preventDefault();
                     window.toggleSidebarSubmenu(this);
                 }
@@ -2548,9 +2526,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="001b3446facab81424ed41a24cb51ee4cabcb4bc2207e624f9299d616e9ef639" />
+<meta name="csrf-token" content="c793f64be5f4d8e91f16537697227a000d0942743329f95beb1f658ac4ea18ea" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '001b3446facab81424ed41a24cb51ee4cabcb4bc2207e624f9299d616e9ef639';
+window.DT_ADMIN_CSRF_TOKEN = 'c793f64be5f4d8e91f16537697227a000d0942743329f95beb1f658ac4ea18ea';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
