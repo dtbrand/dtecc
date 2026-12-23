@@ -50,6 +50,8 @@ import {
     deleteCloudObject,
     getStorageStatus,
     sendTransactionalEmail,
+    sendSmsOtp,
+    sendMarketingEmailCampaign,
     storeCloudObject,
 } from './storage.js';
 import { buildAdminDashboardPayload } from './admin-data.js';
@@ -2596,6 +2598,139 @@ async function handleAuth(request, url, env, session) {
         const csrfToken = await signToken({ sid: session.sid, uid: user.id, exp: Date.now() + 86400000 }, secret);
         return jsonResponse({ success: true, user, csrf_token: csrfToken, message: 'Signed in successfully.' }, 200, {
             'set-cookie': buildCookieHeader(SESSION_COOKIE, token, 86400 * 7, true),
+        });
+    }
+
+    if (action === 'send_otp') {
+        const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
+            .trim()
+            .toLowerCase();
+        const identity = String(body.identity || body.phone || body.email || '').trim();
+        const purpose = String(body.purpose || 'verification').trim().toLowerCase().slice(0, 24);
+        if (!identity) {
+            return jsonResponse({ success: false, message: 'Email address or 10-digit mobile number is required.' }, 400);
+        }
+        const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        const rl = await checkRateLimit(env, `otp_send:${ip}:${identity.toLowerCase()}`, 5, 600);
+        if (rl.limited) {
+            return jsonResponse(
+                {
+                    success: false,
+                    rate_limited: true,
+                    retry_after: rl.retryAfter,
+                    message: `Too many OTP requests. Please wait ${rl.retryAfter}s before retrying.`,
+                },
+                429,
+                { 'retry-after': String(rl.retryAfter) }
+            );
+        }
+        const randArr = new Uint32Array(1);
+        crypto.getRandomValues(randArr);
+        const otp = String(100000 + (randArr[0] % 900000));
+        const otpHash = await hashPassword(otp);
+        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
+        await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
+        await env.DB.prepare(
+            'INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        )
+            .bind(otpKey, JSON.stringify({ otpHash, exp: Date.now() + 600000, attempts: 0, purpose }))
+            .run();
+
+        if (channel === 'email') {
+            if (!identity.includes('@')) {
+                return jsonResponse({ success: false, message: 'Valid email address is required for Email OTP.' }, 400);
+            }
+            const sendRes = await sendTransactionalEmail(env, {
+                to: identity,
+                subject: `Your DT Brand's Verification OTP: ${otp}`,
+                html: `<div style="font-family:Inter,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e5dec9;border-radius:14px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:18px 22px;font-weight:800;font-size:18px;">DT Brand's &amp; Jai Hanuman Tex</div><div style="padding:24px;color:#181512;"><p style="margin:0 0 12px;">Namaste,</p><p style="margin:0 0 16px;">Your one-time verification code for <strong>${escapeHtml(purpose)}</strong> is:</p><div style="background:#faf5e8;border:1.5px solid #d4af37;border-radius:10px;padding:14px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#181512;">${otp}</div><p style="font-size:12px;color:#6e624d;margin:16px 0 0;">Valid for 10 minutes. Never share this OTP with anyone.</p></div></div>`,
+                text: `Your DT Brand's ${purpose} OTP is ${otp}. Valid for 10 minutes. Do not share with anyone.`,
+                eventType: 'email_otp',
+            });
+            return jsonResponse(
+                {
+                    success: sendRes.status === 'sent',
+                    channel: 'email',
+                    provider: sendRes.provider,
+                    status: sendRes.status,
+                    message:
+                        sendRes.status === 'sent'
+                            ? "Verification OTP sent to your email from DT Brand's."
+                            : sendRes.note || 'Email sending domain is not yet configured in Cloudflare.',
+                },
+                sendRes.status === 'sent' ? 200 : 422
+            );
+        }
+
+        const smsRes = await sendSmsOtp(env, { phone: identity, otp, purpose, brandName: "DT Brand's" });
+        return jsonResponse(
+            {
+                success: smsRes.success,
+                channel: 'sms',
+                provider: smsRes.provider,
+                sender_id: smsRes.sender_id,
+                status: smsRes.status,
+                message: smsRes.success
+                    ? `Verification OTP sent via SMS (${smsRes.sender_id}).`
+                    : smsRes.note || 'SMS OTP provider secrets are not configured in Cloudflare Workers.',
+            },
+            smsRes.success ? 200 : 422
+        );
+    }
+
+    if (action === 'verify_otp') {
+        const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
+            .trim()
+            .toLowerCase();
+        const identity = String(body.identity || body.phone || body.email || '').trim();
+        const code = String(body.code || body.otp || '').trim();
+        if (!identity || !/^\d{6}$/.test(code)) {
+            return jsonResponse({ success: false, message: 'Identity and valid 6-digit OTP code are required.' }, 400);
+        }
+        const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        const rl = await checkRateLimit(env, `otp_verify:${ip}:${identity.toLowerCase()}`, 10, 600);
+        if (rl.limited) {
+            return jsonResponse(
+                { success: false, rate_limited: true, message: `Too many OTP attempts. Wait ${rl.retryAfter}s.` },
+                429
+            );
+        }
+        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
+        const row = await env.DB.prepare('SELECT value FROM app_config WHERE key = ? LIMIT 1')
+            .bind(otpKey)
+            .first()
+            .catch(() => null);
+        let parsed = null;
+        try {
+            parsed = row && row.value ? JSON.parse(row.value) : null;
+        } catch {
+            parsed = null;
+        }
+        if (!parsed || !parsed.otpHash || Date.now() > Number(parsed.exp || 0) || Number(parsed.attempts || 0) >= 5) {
+            return jsonResponse({ success: false, message: 'OTP is invalid or expired. Request a new code.' }, 400);
+        }
+        const ok = await verifyPassword(code, parsed.otpHash);
+        if (!ok) {
+            await env.DB.prepare(
+                'INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+            )
+                .bind(otpKey, JSON.stringify({ ...parsed, attempts: Number(parsed.attempts || 0) + 1 }))
+                .run();
+            return jsonResponse({ success: false, message: 'Incorrect OTP code. Please try again.' }, 400);
+        }
+        await env.DB.prepare('DELETE FROM app_config WHERE key = ?').bind(otpKey).run();
+        await clearRateLimit(env, `otp_verify:${ip}:${identity.toLowerCase()}`);
+        const secret = await getSigningSecret(env);
+        const verifiedToken = await signToken(
+            { verified: true, channel, identity: identity.toLowerCase(), exp: Date.now() + 900000 },
+            secret
+        );
+        return jsonResponse({
+            success: true,
+            verified: true,
+            channel,
+            verification_token: verifiedToken,
+            message: `${channel.toUpperCase()} OTP verified successfully.`,
         });
     }
 
@@ -6252,13 +6387,17 @@ function isWorkerNotificationProviderConfigured(env, channel, providerKey = '') 
         return Boolean(String(env.WA_ACCESS_TOKEN || '').trim() && String(env.WA_PHONE_NUMBER_ID || '').trim());
     }
     if (ch === 'sms') {
-        return Boolean(String(env.MSG91_AUTH_KEY || '').trim());
+        return Boolean(
+            (String(env.MSG91_AUTH_KEY || '').trim() && String(env.MSG91_TEMPLATE_ID || '').trim()) ||
+            String(env.FAST2SMS_API_KEY || '').trim()
+        );
     }
     if (ch === 'push') {
         return Boolean(String(env.FCM_SERVER_KEY || '').trim());
     }
     if (ch === 'email') {
         return Boolean(
+            env.EMAIL ||
             String(env.RESEND_API_KEY || env.MAILCHANNELS_API_KEY || env.SMTP_HOST || env.EMAIL_API_KEY || '').trim()
         );
     }
@@ -6300,6 +6439,7 @@ async function handleNotifications(request, url, env, session) {
         'mark_read',
         'create',
         'delete',
+        'email_marketing_send',
     ]);
     if (writeActions.has(action)) {
         if (request.method !== 'POST') {
@@ -6327,6 +6467,41 @@ async function handleNotifications(request, url, env, session) {
             "SELECT COUNT(*) AS total, SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued FROM email_outbox"
         ).first();
         return jsonResponse({ success: true, stats: stats || {}, email_services: getStorageStatus(env) });
+    }
+    if (action === 'email_marketing_status') {
+        const aud = await env.DB.prepare(
+            "SELECT COUNT(*) AS cnt FROM customers WHERE status = 'active' AND email LIKE '%@%'"
+        ).first();
+        return jsonResponse({
+            success: true,
+            audience_count: Number(aud?.cnt || 0),
+            services: getStorageStatus(env),
+            note: 'Cloudflare Email Service (`send_email`) handles transactional OTP & order emails. Bulk marketing campaigns require RESEND_API_KEY + EMAIL_FROM.',
+        });
+    }
+    if (action === 'email_marketing_send') {
+        const subject = String(body.subject || '').trim();
+        const html = String(body.html || body.content || '').trim();
+        const campaignName = String(body.campaign_name || body.title || 'DT Brand Campaign').trim();
+        const segment = String(body.segment || 'all').trim().toLowerCase();
+        if (!subject || !html) {
+            return jsonResponse({ success: false, message: 'Subject and email HTML/content are required.' }, 400);
+        }
+        const custRes = await env.DB.prepare(
+            segment === 'all'
+                ? "SELECT email FROM customers WHERE status = 'active' AND email LIKE '%@%' LIMIT 100"
+                : "SELECT email FROM customers WHERE status = 'active' AND LOWER(type) = ? AND email LIKE '%@%' LIMIT 100"
+        )
+            .bind(...(segment === 'all' ? [] : [segment]))
+            .all();
+        const emails = (custRes?.results || []).map((r) => r.email).filter(Boolean);
+        const result = await sendMarketingEmailCampaign(env, {
+            recipients: emails,
+            subject,
+            html,
+            campaignName,
+        });
+        return jsonResponse(result, result.status === 'unconfigured' ? 422 : result.success || result.partial ? 200 : 400);
     }
     if (action === 'templates') {
         const res = await env.DB.prepare('SELECT * FROM notification_templates ORDER BY id ASC').all();
@@ -8767,6 +8942,8 @@ async function verifyAdminCsrf(request, url, env, session) {
                 'register',
                 'forgot_password',
                 'reset_password',
+                'send_otp',
+                'verify_otp',
                 'admin_login',
                 'admin_setup',
                 'verify_personal_link',

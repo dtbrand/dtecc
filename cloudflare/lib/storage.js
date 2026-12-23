@@ -11,6 +11,10 @@ export function getStorageStatus(env) {
         r2: Boolean(env.MEDIA_BUCKET),
         email_binding: Boolean(env.EMAIL),
         email_api: Boolean(env.RESEND_API_KEY),
+        email_from_configured: Boolean(String(env.EMAIL_FROM || '').trim()),
+        sms_msg91: Boolean(String(env.MSG91_AUTH_KEY || '').trim()),
+        sms_fast2sms: Boolean(String(env.FAST2SMS_API_KEY || '').trim()),
+        sms_sender_id: String(env.MSG91_SENDER_ID || env.FAST2SMS_SENDER_ID || 'DTBRND').trim(),
     };
 }
 
@@ -252,5 +256,200 @@ export async function sendTransactionalEmail(
         provider,
         message_id: messageId,
         note: errorMessage || undefined,
+    };
+}
+
+/**
+ * Send a branded Mobile SMS OTP using TRAI DLT-registered Indian SMS providers:
+ *   1. MSG91 (env.MSG91_AUTH_KEY + env.MSG91_TEMPLATE_ID + env.MSG91_SENDER_ID)
+ *   2. Fast2SMS (env.FAST2SMS_API_KEY)
+ * Fails closed honestly with status='unconfigured' in D1 notifications_log when secrets are unset.
+ */
+export async function sendSmsOtp(
+    env,
+    { phone, otp, purpose = 'verification', brandName = "DT Brand's" }
+) {
+    const digits = String(phone || '').replace(/\D+/g, '');
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
+    if (!phone10) {
+        return { success: false, status: 'invalid_phone', message: 'Valid 10-digit Indian mobile number required.' };
+    }
+    const mobileIntl = `91${phone10}`;
+    const senderId = String(env?.MSG91_SENDER_ID || env?.FAST2SMS_SENDER_ID || 'DTBRND').trim().slice(0, 6);
+    let provider = 'sms_unconfigured';
+    let status = 'unconfigured';
+    let errorMessage = '';
+    let messageId = '';
+
+    const msg91Key = String(env?.MSG91_AUTH_KEY || '').trim();
+    const msg91Tpl = String(env?.MSG91_TEMPLATE_ID || '').trim();
+    const fast2Key = String(env?.FAST2SMS_API_KEY || '').trim();
+
+    if (msg91Key && msg91Tpl) {
+        provider = 'msg91_dlt';
+        try {
+            const resp = await fetch('https://control.msg91.com/api/v5/otp', {
+                method: 'POST',
+                headers: {
+                    authkey: msg91Key,
+                    'content-type': 'application/json',
+                },
+                body: JSON.stringify({
+                    template_id: msg91Tpl,
+                    mobile: mobileIntl,
+                    otp: String(otp),
+                    sender: senderId,
+                }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && String(data.type || '').toLowerCase() !== 'error') {
+                status = 'sent';
+                messageId = String(data.request_id || data.message || '');
+            } else {
+                status = 'failed';
+                errorMessage = String(data.message || `MSG91 HTTP ${resp.status}`);
+            }
+        } catch (err) {
+            status = 'failed';
+            errorMessage = err instanceof Error ? err.message : String(err);
+        }
+    } else if (fast2Key) {
+        provider = 'fast2sms';
+        try {
+            const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+                method: 'POST',
+                headers: {
+                    authorization: fast2Key,
+                    'content-type': 'application/json',
+                },
+                body: JSON.stringify({
+                    route: 'otp',
+                    variables_values: String(otp),
+                    numbers: phone10,
+                }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.return === true) {
+                status = 'sent';
+                messageId = String(data.request_id || '');
+            } else {
+                status = 'failed';
+                errorMessage = String((Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`);
+            }
+        } catch (err) {
+            status = 'failed';
+            errorMessage = err instanceof Error ? err.message : String(err);
+        }
+    } else {
+        errorMessage =
+            'Set MSG91_AUTH_KEY + MSG91_TEMPLATE_ID (TRAI DLT branded sender) or FAST2SMS_API_KEY secret in Cloudflare Workers.';
+    }
+
+    // Never log the plaintext OTP into notifications_log
+    const maskedLog = `Branded SMS OTP (${purpose}) dispatched via ${senderId}.`;
+    await env.DB.prepare(
+        `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message)
+         VALUES ('sms', ?, ?, ?, ?, ?, ?, ?)`
+    )
+        .bind(`+${mobileIntl}`, `otp_${purpose}`, `${brandName} OTP`, maskedLog, provider, status, errorMessage)
+        .run()
+        .catch(() => null);
+
+    return {
+        success: status === 'sent',
+        status,
+        provider,
+        sender_id: senderId,
+        message_id: messageId,
+        note: errorMessage || undefined,
+    };
+}
+
+/**
+ * Send Email Marketing campaign via Resend API (`env.RESEND_API_KEY`),
+ * keeping Cloudflare Email Service (`send_email` binding) strictly reserved for transactional email.
+ */
+export async function sendMarketingEmailCampaign(
+    env,
+    { recipients = [], subject, html, text = '', from = '', campaignName = 'DT Brand Campaign' }
+) {
+    const cleanFrom = String(from || env?.EMAIL_FROM || '').trim();
+    const resendKey = String(env?.RESEND_API_KEY || '').trim();
+    const validEmails = [...new Set(recipients.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+
+    if (validEmails.length === 0) {
+        return { success: false, status: 'empty_audience', sent: 0, failed: 0, message: 'No valid recipient emails found.' };
+    }
+    if (!resendKey || !cleanFrom) {
+        return {
+            success: false,
+            status: 'unconfigured',
+            provider: 'resend_marketing',
+            recipients_count: validEmails.length,
+            sent: 0,
+            failed: 0,
+            message:
+                'Configure RESEND_API_KEY secret and EMAIL_FROM var in Cloudflare Workers for bulk email marketing (Cloudflare send_email binding is transactional-only).',
+        };
+    }
+
+    let sent = 0;
+    let failed = 0;
+    const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">DT Brand's &amp; Jai Hanuman Tex, Surat • To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
+    const fullHtml = `${html}${footerHtml}`;
+    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\nDT Brand's & Jai Hanuman Tex, Surat. Reply UNSUBSCRIBE to opt out.`;
+
+    for (const email of validEmails.slice(0, 100)) {
+        let status = 'failed';
+        let messageId = '';
+        let errMsg = '';
+        try {
+            const resp = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                    authorization: `Bearer ${resendKey}`,
+                    'content-type': 'application/json',
+                },
+                body: JSON.stringify({
+                    from: `DT Brand's <${cleanFrom}>`,
+                    to: [email],
+                    subject,
+                    html: fullHtml,
+                    text: fullText,
+                }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok) {
+                status = 'sent';
+                messageId = String(data.id || '');
+                sent++;
+            } else {
+                errMsg = String(data.message || `HTTP ${resp.status}`);
+                failed++;
+            }
+        } catch (err) {
+            errMsg = err instanceof Error ? err.message : String(err);
+            failed++;
+        }
+
+        await env.DB.prepare(
+            `INSERT INTO email_outbox (to_email, from_email, subject, html_body, text_body, event_type, order_number, provider, status, provider_message_id, error_message)
+             VALUES (?, ?, ?, ?, ?, 'marketing_campaign', ?, 'resend_marketing', ?, ?, ?)`
+        )
+            .bind(email, cleanFrom, subject, fullHtml, fullText, campaignName, status, messageId, errMsg)
+            .run()
+            .catch(() => null);
+    }
+
+    return {
+        success: sent > 0 && failed === 0,
+        partial: sent > 0 && failed > 0,
+        status: sent > 0 ? (failed > 0 ? 'partial' : 'sent') : 'failed',
+        provider: 'resend_marketing',
+        campaign_name: campaignName,
+        recipients_count: Math.min(validEmails.length, 100),
+        sent,
+        failed,
+        message: `Email marketing campaign "${campaignName}" processed: ${sent} sent, ${failed} failed.`,
     };
 }
