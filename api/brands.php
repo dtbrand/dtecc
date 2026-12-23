@@ -57,8 +57,9 @@ function handle_brand_logo_upload(string $slugPrefix = 'brand'): array {
     if ($uploadedFile['error'] !== UPLOAD_ERR_OK || empty($uploadedFile['tmp_name'])) {
         return ['url' => '', 'error' => 'Invalid or incomplete brand logo upload.', 'status' => 400];
     }
-    if (!empty($uploadedFile['size']) && (int)$uploadedFile['size'] > 5 * 1024 * 1024) {
-        return ['url' => '', 'error' => 'Brand logo exceeds 5 MB maximum upload limit.', 'status' => 413];
+    $brandCapMb = (int)(getenv('DT_MAX_UPLOAD_MB') ?: 0);
+    if ($brandCapMb > 0 && !empty($uploadedFile['size']) && (int)$uploadedFile['size'] > $brandCapMb * 1024 * 1024) {
+        return ['url' => '', 'error' => 'Brand logo exceeds ' . $brandCapMb . ' MB maximum upload limit.', 'status' => 413];
     }
 
     $uploadDir = dirname(__DIR__) . '/assets/images/brands';

@@ -280,45 +280,54 @@ window.DT_CATALOGUE = {
         reader.readAsDataURL(file);
 
         if (img) img.dataset.uploading = '1';
-        const fd = new FormData();
-        fd.append('file', file);
-        const upCsrf =
-            window.DT_ADMIN_CSRF_TOKEN ||
-            window.DT_CSRF_TOKEN ||
-            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
-            '';
-        fetch('/api/upload.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: upCsrf ? { 'X-CSRF-Token': upCsrf } : {},
-            body: fd,
-        })
-            .then(async (r) => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
-            .then(({ ok, res }) => {
-                const uploadedUrl =
-                    (res && (res.url || res.path || res.image_url)) ||
-                    (res && Array.isArray(res.files) && res.files[0] && (res.files[0].url || res.files[0])) ||
-                    '';
-                if (ok && res && res.success && uploadedUrl) {
-                    if (img) {
-                        img.src = uploadedUrl;
-                        img.dataset.uploadedUrl = uploadedUrl;
-                        img.dataset.uploading = '0';
-                    }
-                    if (comp) {
-                        if (comp.tagName === 'INPUT') comp.value = uploadedUrl;
-                        else if (comp.tagName === 'IMG') comp.src = uploadedUrl;
-                    }
-                    self.showToast('Image uploaded and attached.');
-                } else {
-                    if (img) img.dataset.uploading = '0';
-                    self.showToast((res && res.message) || 'Image preview loaded (upload failed).');
-                }
+        const prep =
+            typeof window.dtOptimizeMediaFile === 'function'
+                ? window.dtOptimizeMediaFile(file)
+                : Promise.resolve({ file: file, optimized: false, savedPct: 0 });
+        prep.then((opt) => {
+            const fd = new FormData();
+            fd.append('file', opt.file || file);
+            const upCsrf =
+                window.DT_ADMIN_CSRF_TOKEN ||
+                window.DT_CSRF_TOKEN ||
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                '';
+            return fetch('/api/upload.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: upCsrf ? { 'X-CSRF-Token': upCsrf } : {},
+                body: fd,
             })
-            .catch(() => {
-                if (img) img.dataset.uploading = '0';
-                self.showToast('Upload connection failed; local preview only.');
-            });
+                .then(async (r) => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+                .then(({ ok, res }) => {
+                    const uploadedUrl =
+                        (res && (res.url || res.path || res.image_url)) ||
+                        (res && Array.isArray(res.files) && res.files[0] && (res.files[0].url || res.files[0])) ||
+                        '';
+                    if (ok && res && res.success && uploadedUrl) {
+                        if (img) {
+                            img.src = uploadedUrl;
+                            img.dataset.uploadedUrl = uploadedUrl;
+                            img.dataset.uploading = '0';
+                        }
+                        if (comp) {
+                            if (comp.tagName === 'INPUT') comp.value = uploadedUrl;
+                            else if (comp.tagName === 'IMG') comp.src = uploadedUrl;
+                        }
+                        self.showToast(
+                            opt.optimized && opt.savedPct > 0
+                                ? `Image optimized (-${opt.savedPct}%) and uploaded.`
+                                : 'Image uploaded and attached.'
+                        );
+                    } else {
+                        if (img) img.dataset.uploading = '0';
+                        self.showToast((res && res.message) || 'Image preview loaded (upload failed).');
+                    }
+                });
+        }).catch(() => {
+            if (img) img.dataset.uploading = '0';
+            self.showToast('Upload connection failed; local preview only.');
+        });
     },
 
     // Auto Slug Generator

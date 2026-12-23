@@ -17,9 +17,8 @@
 
     // api/upload.php allows exactly these, so the browser refuses the rest up
     // front instead of after a wasted upload.
-    var IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    var IMAGE_MAX = 10 * 1024 * 1024; // 10 MB  — $maxBytes for images
-    var VIDEO_MAX = 25 * 1024 * 1024; // 25 MB  — $maxBytes for video
+    var IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'];
+    var VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
     function toast(msg) {
         if (typeof window.showToast === 'function') {
@@ -37,53 +36,61 @@
         });
     }
 
-    /** POST one file to the upload endpoint. Resolves with the stored URL. */
+    /** POST one file (auto-optimizing images client-side first) to /api/upload.php. */
     function dtUpload(file) {
-        var fd = new FormData();
-        fd.append('file', file);
-        return fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) {
-                return r.json().catch(function () {
-                    throw new Error(
-                        r.status === 401 || r.status === 403
-                            ? 'You are signed out of the admin — sign in again and retry.'
-                            : 'The server did not return a valid response (HTTP ' + r.status + ').'
-                    );
-                });
-            })
-            .then(function (res) {
-                if (!res || !res.success || !res.url) {
-                    throw new Error(res && res.message ? res.message : 'The server rejected the file.');
-                }
-                return res.url;
+        var prep =
+            typeof window.dtOptimizeMediaFile === 'function'
+                ? window.dtOptimizeMediaFile(file)
+                : Promise.resolve({ file: file, optimized: false, savedPct: 0 });
+        return prep
+            .then(function (opt) {
+                var fd = new FormData();
+                fd.append('file', opt.file || file);
+                return fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            throw new Error(
+                                r.status === 401 || r.status === 403
+                                    ? 'You are signed out of the admin — sign in again and retry.'
+                                    : 'The server did not return a valid response (HTTP ' + r.status + ').'
+                            );
+                        });
+                    })
+                    .then(function (res) {
+                        if (!res || !res.success || !res.url) {
+                            throw new Error(res && res.message ? res.message : 'The server rejected the file.');
+                        }
+                        if (opt.optimized && opt.savedPct > 0) {
+                            toast(
+                                'Optimized ' +
+                                    sizeLabel(opt.originalSize) +
+                                    ' -> ' +
+                                    sizeLabel(opt.optimizedSize) +
+                                    ' (-' +
+                                    opt.savedPct +
+                                    '%)'
+                            );
+                        }
+                        return res.url;
+                    });
             });
     }
     window.dtUploadMedia = dtUpload;
     function rejectImage(file) {
         if (IMAGE_TYPES.indexOf(file.type) === -1) {
-            return file.name + ': only JPG, PNG, WebP or GIF can be stored.';
-        }
-        if (file.size > IMAGE_MAX) {
-            return file.name + ' is ' + sizeLabel(file.size) + ' — the limit is 10 MB.';
+            return file.name + ': only JPG, PNG, WebP, AVIF, BMP or GIF can be stored.';
         }
         return '';
     }
 
     function rejectVideo(file) {
-        // The server's allowlist holds one video type. The old gate said "50MB"
-        // in the message while testing for 60 MB, against an endpoint that
-        // refuses anything over 25 MB and refuses .mov and .webm outright —
-        // which is most of why video upload looked broken.
-        if (file.type !== 'video/mp4') {
+        if (VIDEO_TYPES.indexOf(file.type) === -1) {
             return (
                 file.name +
-                ': only MP4 video can be stored (' +
+                ': only MP4, WebM or MOV video can be stored (' +
                 (file.type || 'unknown type') +
                 ' is refused by the server).'
             );
-        }
-        if (file.size > VIDEO_MAX) {
-            return file.name + ' is ' + sizeLabel(file.size) + ' — the limit is 25 MB.';
         }
         return '';
     }

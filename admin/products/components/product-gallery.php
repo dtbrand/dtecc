@@ -130,11 +130,11 @@ $mainPhotoUrl = !empty($prod['primary_image']) ? $prod['primary_image'] : (!empt
                         <div class="dt-video-dropzone" id="videoDropzone" onclick="document.getElementById('productVideoFileInput').click();">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8A681F" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
                             <span style="font-size:11.5px; font-weight:700; color:#181512;">Upload Product Video</span>
-                            <span style="font-size:10px; color:#646970;">(MP4 up to 25MB)</span>
+                            <span style="font-size:10px; color:#646970;">(MP4, WebM, MOV — no app cap)</span>
                         </div>
 
                         <!-- Hidden Multi-Video File Input -->
-                        <input type="file" id="productVideoFileInput" accept="video/mp4" multiple style="display:none;" onchange="handleProductVideoUpload(this.files)">
+                        <input type="file" id="productVideoFileInput" accept="video/mp4,video/webm,video/quicktime" multiple style="display:none;" onchange="handleProductVideoUpload(this.files)">
                     </div>
 
                     <!-- TAB 2: Video / Instagram Reels / YouTube URL Embed -->
@@ -186,3 +186,4 @@ $mainPhotoUrl = !empty($prod['primary_image']) ? $prod['primary_image'] : (!empt
 
     </div>
 </div>
+<script src="/admin/assets/js/media-optimizer.js?v=<?= time() ?>"></script>

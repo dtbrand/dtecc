@@ -37,11 +37,14 @@ try {
     }
 
     $allowedMimes = [
-        'image/jpeg' => 'jpg',
-        'image/png'  => 'png',
-        'image/webp' => 'webp',
-        'image/gif'  => 'gif',
-        'video/mp4'  => 'mp4',
+        'image/jpeg'      => 'jpg',
+        'image/png'       => 'png',
+        'image/webp'      => 'webp',
+        'image/gif'       => 'gif',
+        'image/avif'      => 'avif',
+        'video/mp4'       => 'mp4',
+        'video/webm'      => 'webm',
+        'video/quicktime' => 'mov',
     ];
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mimeType = $finfo ? finfo_file($finfo, $uploadedFile['tmp_name']) : '';
@@ -53,14 +56,16 @@ try {
         exit;
     }
 
-    // Limit file size (max 25MB for videos, 10MB for images)
-    $maxBytes = strpos($mimeType, 'video') !== false ? 26214400 : 10485760;
-    if ($uploadedFile['size'] > $maxBytes) {
+    // Optional operator-configurable cap via DT_MAX_UPLOAD_MB env var.
+    // Default (0) removes artificial app-level 10MB/25MB rejections; actual
+    // ceiling is governed only by PHP upload_max_filesize / post_max_size.
+    $envCapMb = (int)(getenv('DT_MAX_UPLOAD_MB') ?: 0);
+    if ($envCapMb > 0 && $uploadedFile['size'] > $envCapMb * 1048576) {
         http_response_code(413);
         echo json_encode([
             'success' => false,
             'code' => 'PAYLOAD_TOO_LARGE',
-            'message' => 'File size exceeds maximum allowed limit.'
+            'message' => 'File size exceeds configured limit (' . $envCapMb . ' MB).'
         ]);
         exit;
     }
@@ -94,16 +99,81 @@ try {
         ]));
     }
 
+    $originalSize = (int)$uploadedFile['size'];
+    $optimized = false;
     $destination = $uploadDir . '/' . $safeName;
     if (move_uploaded_file($uploadedFile['tmp_name'], $destination)) {
+        // Server-side GD image auto-optimization (JPEG/PNG -> crisp WebP max 1920px)
+        if (
+            in_array($mimeType, ['image/jpeg', 'image/png'], true) &&
+            function_exists('imagewebp') &&
+            function_exists('imagecreatetruecolor')
+        ) {
+            try {
+                $srcImg = $mimeType === 'image/jpeg' ? @imagecreatefromjpeg($destination) : @imagecreatefrompng($destination);
+                if ($srcImg !== false) {
+                    $sw = imagesx($srcImg);
+                    $sh = imagesy($srcImg);
+                    $maxDim = 1920;
+                    $outImg = $srcImg;
+                    if ($sw > $maxDim || $sh > $maxDim) {
+                        $ratio = min($maxDim / $sw, $maxDim / $sh);
+                        $nw = max(1, (int)round($sw * $ratio));
+                        $nh = max(1, (int)round($sh * $ratio));
+                        $resized = imagecreatetruecolor($nw, $nh);
+                        if ($resized !== false) {
+                            if ($mimeType === 'image/png') {
+                                imagealphablending($resized, false);
+                                imagesavealpha($resized, true);
+                                $trans = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+                                imagefilledrectangle($resized, 0, 0, $nw, $nh, $trans);
+                            }
+                            imagecopyresampled($resized, $srcImg, 0, 0, 0, 0, $nw, $nh, $sw, $sh);
+                            $outImg = $resized;
+                        }
+                    } elseif ($mimeType === 'image/png') {
+                        imagepalettetotruecolor($srcImg);
+                        imagealphablending($srcImg, true);
+                        imagesavealpha($srcImg, true);
+                    }
+                    $webpName = preg_replace('/\.[^.]+$/', '.webp', $safeName);
+                    $webpDest = $uploadDir . '/' . $webpName;
+                    if (@imagewebp($outImg, $webpDest, 82) && is_file($webpDest)) {
+                        $newSize = (int)@filesize($webpDest);
+                        if ($newSize > 0 && $newSize < $originalSize) {
+                            @unlink($destination);
+                            $destination = $webpDest;
+                            $safeName = $webpName;
+                            $mimeType = 'image/webp';
+                            $optimized = true;
+                        } else {
+                            @unlink($webpDest);
+                        }
+                    }
+                    if ($outImg !== $srcImg) {
+                        imagedestroy($outImg);
+                    }
+                    imagedestroy($srcImg);
+                }
+            } catch (\Throwable $optErr) {
+                // Keep original safely if GD cannot decode a specific image
+            }
+        }
+        $finalSize = (int)(@filesize($destination) ?: $originalSize);
+        $savedPct = $originalSize > 0 ? max(0, (int)round((1 - ($finalSize / $originalSize)) * 100)) : 0;
         $publicUrl = '/assets/images/uploads/' . $safeName;
         echo json_encode([
             'success' => true,
             'url' => $publicUrl,
             'filename' => $safeName,
             'mime' => $mimeType,
-            'size' => $uploadedFile['size'],
-            'message' => 'File uploaded successfully!'
+            'size' => $finalSize,
+            'original_size' => $originalSize,
+            'optimized' => $optimized,
+            'saved_percent' => $savedPct,
+            'message' => $optimized
+                ? "Uploaded & optimized (-{$savedPct}% size)!"
+                : 'File uploaded successfully!'
         ], JSON_PRETTY_PRINT);
     } else {
         http_response_code(500);

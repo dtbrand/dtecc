@@ -2520,9 +2520,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="12e10ffa9d672245ab51b62fc0a5a56d" />
+<meta name="csrf-token" content="fb21d7a330bcaa53aec5d30141bc96f4" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '12e10ffa9d672245ab51b62fc0a5a56d';
+window.DT_ADMIN_CSRF_TOKEN = 'fb21d7a330bcaa53aec5d30141bc96f4';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3268,7 +3268,7 @@ window.showToast = window.showToast || function(msg, type) {
 async function sysRunBackup() {
     sysToast('Initiating database snapshot backup…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: '12e10ffa9d672245ab51b62fc0a5a56d' });
+        const data = await sysPost('/api/system.php', { action: 'backup_run', _csrf: 'fb21d7a330bcaa53aec5d30141bc96f4' });
         sysToast(data.message || 'Backup started.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
     } catch (e) { sysToast('Backup failed.', 'error'); }
@@ -3303,7 +3303,7 @@ async function sysExecuteDeleteBackup() {
             action: 'backup_delete',
             file,
             password: pwd,
-            _csrf: '12e10ffa9d672245ab51b62fc0a5a56d'
+            _csrf: 'fb21d7a330bcaa53aec5d30141bc96f4'
         });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 1400);

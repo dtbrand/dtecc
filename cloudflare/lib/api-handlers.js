@@ -6115,6 +6115,8 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             'image/avif': 'avif',
             'application/pdf': 'pdf',
             'video/mp4': 'mp4',
+            'video/webm': 'webm',
+            'video/quicktime': 'mov',
             'application/json': 'json',
         };
         const cleanMime = String(contentType || '')
@@ -6160,20 +6162,18 @@ async function handleMediaAndStorage(request, url, env, session, path) {
                     success: false,
                     code: 'PAYLOAD_TOO_LARGE',
                     message:
-                        'File exceeds the 24MB Cloudflare KV storage limit. Bind R2 (MEDIA_BUCKET) for larger files.',
+                        'File exceeds the 24MB Cloudflare KV hardware limit. Images are auto-optimized to WebP; bind R2 (MEDIA_BUCKET) for larger videos.',
                 },
                 413
             );
         }
-        const maxTypeBytes = cleanMime.startsWith('video/') ? 26214400 : 10485760;
-        if (bytes.byteLength > maxTypeBytes) {
+        const envCapMb = Number(env.MAX_UPLOAD_MB || 0);
+        if (envCapMb > 0 && bytes.byteLength > envCapMb * 1048576) {
             return jsonResponse(
                 {
                     success: false,
                     code: 'PAYLOAD_TOO_LARGE',
-                    message: cleanMime.startsWith('video/')
-                        ? 'Video exceeds the 25MB maximum upload limit.'
-                        : 'File exceeds the 10MB maximum upload limit.',
+                    message: `File exceeds the configured ${envCapMb}MB upload limit.`,
                 },
                 413
             );

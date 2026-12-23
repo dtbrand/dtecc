@@ -52,8 +52,8 @@ $active_subnav = "media";
                         <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     </div>
                     <h3>Click to choose photos or videos (or drop them here)</h3>
-                    <p style="font-size:0.8rem; color:#7A7266; margin-top:4px;">Supported: WebP, PNG, JPG, GIF, MP4. Max 10 MB per image, 25 MB per video.</p>
-                    <input type="file" id="mFile" style="display:none;" multiple accept="image/*,video/mp4">
+                    <p style="font-size:0.8rem; color:#7A7266; margin-top:4px;">Supported: WebP, PNG, JPG, AVIF, GIF, MP4, WebM, MOV. Photos auto-optimize to crisp WebP before upload (no app-level size cap; 24 MB KV limit without R2).</p>
+                    <input type="file" id="mFile" style="display:none;" multiple accept="image/*,video/mp4,video/webm,video/quicktime">
                 </div>
                 <div id="uploadResults" style="margin-top:14px;"></div>
             </div>
@@ -87,20 +87,28 @@ function handleFiles(fileList) {
     Array.from(fileList).forEach(file => uploadOne(file));
 }
 
-function uploadOne(file) {
+async function uploadOne(file) {
     const row = document.createElement('div');
     row.className = 'upload-result';
-    row.textContent = 'Uploading ' + file.name + '...';
+    row.textContent = 'Optimizing & uploading ' + file.name + '...';
     results.prepend(row);
 
+    const opt = typeof window.dtOptimizeMediaFile === 'function'
+        ? await window.dtOptimizeMediaFile(file)
+        : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', opt.file || file);
     fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(r => r.json().then(data => ({ status: r.status, data })))
         .then(({ status, data }) => {
             if (status >= 200 && status < 300 && data && data.success) {
+                const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
+                const note = opt.optimized && opt.savedPct > 0
+                    ? ' [Optimized ' + fmt(opt.originalSize) + ' -> ' + fmt(opt.optimizedSize) + ', -' + opt.savedPct + '%]'
+                    : (data.optimized && data.saved_percent > 0 ? ' [Optimized -' + data.saved_percent + '%]' : '');
                 row.className = 'upload-result ok';
-                row.textContent = 'Uploaded: ' + file.name + ' -> ' + data.url;
+                row.textContent = 'Uploaded: ' + file.name + note + ' -> ' + data.url;
             } else {
                 row.className = 'upload-result err';
                 row.textContent = 'Failed: ' + file.name + ' — ' + ((data && data.message) || ('HTTP ' + status));
@@ -112,6 +120,7 @@ function uploadOne(file) {
         });
 }
 </script>
+<script src="/admin/assets/js/media-optimizer.js?v=<?php echo time(); ?>"></script>
 <script src="/admin/assets/js/admin.js?v=<?php echo time(); ?>"></script>
 </body>
 </html>

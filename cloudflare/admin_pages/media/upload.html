@@ -2647,9 +2647,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="1c160dd9be76d03fdc5f236b3abfe0e2a0e28db982330c830f42f1785e0d2f01" />
+<meta name="csrf-token" content="95c6fdcbcc20b2de95eb162d45090e61f89bb259861fcc01ce5126e18d156bb8" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '1c160dd9be76d03fdc5f236b3abfe0e2a0e28db982330c830f42f1785e0d2f01';
+window.DT_ADMIN_CSRF_TOKEN = '95c6fdcbcc20b2de95eb162d45090e61f89bb259861fcc01ce5126e18d156bb8';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3238,12 +3238,12 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                         </div>
                         <h3>Select or Drop Files</h3>
-                        <p>Supported formats: WebP, PNG, JPG, GIF, and MP4. Images can be up to 10 MB, and videos can be up to 25 MB.</p>
+                        <p>Supported: WebP, PNG, JPG, AVIF, GIF, MP4, WebM, MOV. Photos are auto-optimized to crisp WebP before upload with no app-level size cap. (Cloudflare KV stores up to 24 MB per file unless R2 is bound.)</p>
                         <button type="button" class="dt-btn dt-btn-gold" id="dtBrowseButton">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                             <span>Browse Files</span>
                         </button>
-                        <input type="file" id="dtMediaInput" hidden multiple accept="image/*,video/mp4">
+                        <input type="file" id="dtMediaInput" hidden multiple accept="image/*,video/mp4,video/webm,video/quicktime">
                     </div>
                 </section>
 
@@ -3336,19 +3336,23 @@ function dtHandleUploadFiles(fileList) {
     });
 }
 
-function dtUploadOne(file) {
+async function dtUploadOne(file) {
     if (dtUploadEmpty) {
         dtUploadEmpty.remove();
     }
 
     const row = document.createElement('div');
     row.className = 'dt-upload-row';
-    row.innerHTML = '<div><div class="dt-upload-name"></div><div class="dt-upload-message">Uploading...</div></div><div class="dt-upload-actions"></div>';
+    row.innerHTML = '<div><div class="dt-upload-name"></div><div class="dt-upload-message">Optimizing &amp; uploading...</div></div><div class="dt-upload-actions"></div>';
     row.querySelector('.dt-upload-name').textContent = file.name;
     dtUploadResults.prepend(row);
 
+    const opt = typeof window.dtOptimizeMediaFile === 'function'
+        ? await window.dtOptimizeMediaFile(file)
+        : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', opt.file || file);
 
     fetch('/api/upload.php', {
         method: 'POST',
@@ -3364,12 +3368,16 @@ function dtUploadOne(file) {
         });
     }).then(function (payload) {
         row.classList.add('ok');
-        row.querySelector('.dt-upload-message').textContent = payload.url || 'Uploaded successfully.';
+        const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
+        const note = opt.optimized && opt.savedPct > 0
+            ? ' (Optimized ' + fmt(opt.originalSize) + ' -> ' + fmt(opt.optimizedSize) + ', -' + opt.savedPct + '%)'
+            : (payload.optimized && payload.saved_percent > 0 ? ' (Server optimized -' + payload.saved_percent + '%)' : '');
+        row.querySelector('.dt-upload-message').textContent = (payload.url || 'Uploaded successfully.') + note;
         row.querySelector('.dt-upload-actions').innerHTML =
             '<a class="dt-btn dt-btn-dark" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>View</span></a>' +
             '<a class="dt-btn dt-btn-pale" href="/admin/media/gallery.php"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>Gallery</span></a>';
         row.querySelector('.dt-upload-actions a').href = payload.url;
-        dtUploadToast('Uploaded ' + file.name + '.', false);
+        dtUploadToast('Uploaded ' + file.name + note + '.', false);
     }).catch(function (error) {
         row.classList.add('err');
         row.querySelector('.dt-upload-message').textContent = error.message || 'Upload failed.';
@@ -3406,6 +3414,7 @@ dtDropzone.addEventListener('drop', function (event) {
     }
 });
 </script>
+<script src="/admin/assets/js/media-optimizer.js?v=cf"></script>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 </body>
 </html>
