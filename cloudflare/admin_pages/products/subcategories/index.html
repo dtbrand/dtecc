@@ -2427,7 +2427,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2552,9 +2552,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="ecd74b333d84484f62c59944eac29d39a85b06f57ef76d0a32117978119be45d" />
+<meta name="csrf-token" content="e3dc51233f2e9bbbb7a9c59e76e751a2fc3d7600aef5ea092c5e4e742c2d61cd" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'ecd74b333d84484f62c59944eac29d39a85b06f57ef76d0a32117978119be45d';
+window.DT_ADMIN_CSRF_TOKEN = 'e3dc51233f2e9bbbb7a9c59e76e751a2fc3d7600aef5ea092c5e4e742c2d61cd';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3272,16 +3272,18 @@ function deleteSubcat(id, name) {
         params.append('action', 'delete_subcategory');
         params.append('id', id);
         fetch('/api/categories.php', { method: 'POST', body: params, credentials: 'same-origin' })
-            .then(r => r.json())
-            .then(data => {
-                if (data && data.success === false) {
-                    if (typeof window.showToast === 'function') window.showToast(data.message || 'Could not delete', 'error');
+            .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+            .then(({ ok, data }) => {
+                if (!ok || !data || data.success === false) {
+                    if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not delete subcategory.', 'error');
                     return;
                 }
                 if (typeof window.showToast === 'function') window.showToast('Subcategory deleted.', 'success');
                 setTimeout(() => window.location.reload(), 400);
             })
-            .catch(() => window.location.reload());
+            .catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error deleting subcategory.', 'error');
+            });
     };
 
     if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {

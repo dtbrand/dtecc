@@ -2395,7 +2395,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2520,9 +2520,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="2411c29cceb9b9f3311680a3227a946e0cbdf3c22aec487b8f11aa60fb772161" />
+<meta name="csrf-token" content="b320af9fb2cc6ae29ddd9e3f1c16f69c4007133f113b435f5ac802c6777c8716" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '2411c29cceb9b9f3311680a3227a946e0cbdf3c22aec487b8f11aa60fb772161';
+window.DT_ADMIN_CSRF_TOKEN = 'b320af9fb2cc6ae29ddd9e3f1c16f69c4007133f113b435f5ac802c6777c8716';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3109,8 +3109,8 @@ window.showToast = window.showToast || function(msg, type) {
                         <div class="sys-storage-bar warn" data-pct="79"></div>
                     </div>
                     <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748B;font-weight:600;flex-wrap:wrap;gap:8px;">
-                        <span>Used: <strong style="color:#111827;">177.94 GB</strong></span>
-                        <span>Free: <strong style="color:#15803D;">47.52 GB</strong></span>
+                        <span>Used: <strong style="color:#111827;">177.98 GB</strong></span>
+                        <span>Free: <strong style="color:#15803D;">47.48 GB</strong></span>
                         <span>Total: <strong style="color:#111827;">225.47 GB</strong></span>
                     </div>
                 </div>

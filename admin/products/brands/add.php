@@ -124,9 +124,21 @@ function submitAddBrand(ev) {
     }
 
     fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(() => { window.location.href = '/admin/products/brands/'; })
-        .catch(() => { window.location.href = '/admin/products/brands/'; });
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                const msg = (data && data.message) || 'Could not create brand. Please retry.';
+                if (typeof window.showToast === 'function') window.showToast(msg, 'error');
+                else alert(msg);
+                return;
+            }
+            window.location.href = '/admin/products/brands/';
+        })
+        .catch(() => {
+            const msg = 'Network error creating brand. Changes were NOT saved.';
+            if (typeof window.showToast === 'function') window.showToast(msg, 'error');
+            else alert(msg);
+        });
     return false;
 }
 </script>

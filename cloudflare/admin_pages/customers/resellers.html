@@ -2398,7 +2398,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2523,9 +2523,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="09fbe642155475da41fd453c4ef9ccae4f3a0f6b031fc5f73744fe3f31ccea5c" />
+<meta name="csrf-token" content="60567fc90777f7533fb5e3cdab70fbf0e42e4592f868b081559052811498a862" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '09fbe642155475da41fd453c4ef9ccae4f3a0f6b031fc5f73744fe3f31ccea5c';
+window.DT_ADMIN_CSRF_TOKEN = '60567fc90777f7533fb5e3cdab70fbf0e42e4592f868b081559052811498a862';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3563,7 +3563,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script>
-    window.dbCustomersData = [{"id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","email":"radhika@example.com","type":"wholesale","city":"Surat","state":"Gujarat","tier":"Standard","gstin":"","pan":"","credit_limit":0,"outstanding_balance":0,"total_orders":0,"lifetime_spend":0,"commission_rate":15,"created_at":"2026-12-23 22:17:53","status":"active"}];
+    window.dbCustomersData = [{"id":1,"name":"Radhika Sarees Emporium","phone":"9876543210","email":"radhika@example.com","type":"wholesale","city":"Surat","state":"Gujarat","tier":"Standard","gstin":"","pan":"","credit_limit":0,"outstanding_balance":0,"total_orders":0,"lifetime_spend":0,"commission_rate":15,"created_at":"2026-12-23 22:26:12","status":"active"}];
 </script>
 <script src="/admin/customers/assets/js/customers.js?v=cf"></script>
 <script src="/admin/customers/assets/js/customer-list.js?v=cf"></script>

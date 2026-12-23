@@ -2435,7 +2435,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2560,9 +2560,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="c9275dad04a3941d4d5ac1b1fd4b2d9f533be2c4735609eefd89918d42abafb9" />
+<meta name="csrf-token" content="e7f4e4795040ee3f0196ad9c81f6f10ea02deeda5170fab299bbe867107fa87c" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'c9275dad04a3941d4d5ac1b1fd4b2d9f533be2c4735609eefd89918d42abafb9';
+window.DT_ADMIN_CSRF_TOKEN = 'e7f4e4795040ee3f0196ad9c81f6f10ea02deeda5170fab299bbe867107fa87c';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3429,16 +3429,22 @@ function handleBulkReviewAction() {
         return;
     }
 
-    const doBulk = function() {
-        let done = 0;
-        ids.forEach(id => {
+    const doBulk = async function() {
+        let failed = 0;
+        await Promise.all(ids.map(async id => {
             const params = new URLSearchParams();
             params.append('action', action === 'unapprove' ? 'reject' : action);
             params.append('id', id);
-            fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' })
-                .then(() => { if (++done === ids.length) window.location.reload(); })
-                .catch(() => { if (++done === ids.length) window.location.reload(); });
-        });
+            try {
+                const r = await fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok || !d || d.success === false) failed++;
+            } catch { failed++; }
+        }));
+        if (failed > 0 && typeof window.showToast === 'function') {
+            window.showToast(failed + ' review(s) failed to update.', 'error');
+        }
+        if (failed < ids.length) window.location.reload();
     };
 
     if (action === 'delete') {
@@ -3521,9 +3527,18 @@ function submitReply() {
     params.append('id', id);
     params.append('reply', reply);
     fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(() => window.location.reload())
-        .catch(() => window.location.reload());
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not save reply.', 'error');
+                return;
+            }
+            if (typeof window.showToast === 'function') window.showToast('Reply saved.', 'success');
+            window.location.reload();
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error saving reply.', 'error');
+        });
 }
 </script>
 <script src="/admin/assets/js/admin.js?v=cf"></script>

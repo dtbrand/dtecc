@@ -523,11 +523,10 @@ function submitEditBrandModal() {
         })
         .catch(err => {
             console.error(err);
-            window.location.reload();
+            if (typeof window.showToast === 'function') {
+                window.showToast('Network error updating brand. Changes were NOT saved.', 'error');
+            }
         });
-}
-
-function closeAddBrandModal() {
     const m = document.getElementById('addBrandModal');
     if (m) m.style.display = 'none';
 }
@@ -579,7 +578,9 @@ function submitNewBrand() {
         })
         .catch(err => {
             console.error(err);
-            window.location.reload();
+            if (typeof window.showToast === 'function') {
+                window.showToast('Network error creating brand. Changes were NOT saved.', 'error');
+            }
         });
 }
 
@@ -589,11 +590,18 @@ function deleteBrandRow(id) {
         formData.append('action', 'delete');
         formData.append('id', id);
         fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
-            .then(() => {
+            .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+            .then(({ ok, data }) => {
+                if (!ok || !data || data.success === false) {
+                    if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not delete brand.', 'error');
+                    return;
+                }
                 if (typeof window.showToast === 'function') window.showToast('Brand deleted.', 'success');
                 setTimeout(() => window.location.reload(), 400);
             })
-            .catch(() => window.location.reload());
+            .catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error deleting brand.', 'error');
+            });
     };
 
     if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {

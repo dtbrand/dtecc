@@ -436,7 +436,9 @@ function deleteAttrRow(id) {
                 if (typeof window.showToast === 'function') window.showToast('Attribute deleted successfully.', 'success');
                 setTimeout(() => window.location.reload(), 400);
             })
-            .catch(() => window.location.reload());
+            .catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error deleting attribute.', 'error');
+            });
     };
 
     if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {
@@ -489,7 +491,9 @@ function saveEditedAttribute() {
             }
             window.location.reload();
         })
-        .catch(() => window.location.reload());
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error updating attribute. Changes were NOT saved.', 'error');
+        });
 }
 
 function toggleSelectAllAttrs(master) {

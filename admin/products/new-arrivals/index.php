@@ -567,17 +567,23 @@ function handleCuratedBulkAction() {
         return;
     }
     if (action === 'remove') {
-        const doRemoval = function() {
-            let done = 0;
-            selected.forEach(id => {
+        const doRemoval = async function() {
+            let failed = 0;
+            await Promise.all(selected.map(async id => {
                 const params = new URLSearchParams();
                 params.append('action', 'quick_edit');
                 params.append('id', id);
                 params.append('is_new_arrival', '0');
-                fetch('/api/products.php', { method: 'POST', body: params, credentials: 'same-origin' })
-                    .then(() => { if (++done === selected.length) window.location.reload(); })
-                    .catch(() => { if (++done === selected.length) window.location.reload(); });
-            });
+                try {
+                    const r = await fetch('/api/products.php', { method: 'POST', body: params, credentials: 'same-origin' });
+                    const d = await r.json().catch(() => ({}));
+                    if (!r.ok || !d || d.success === false) failed++;
+                } catch { failed++; }
+            }));
+            if (failed > 0 && typeof window.showToast === 'function') {
+                window.showToast(failed + ' product(s) failed to update.', 'error');
+            }
+            if (failed < selected.length) window.location.reload();
         };
 
         if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {

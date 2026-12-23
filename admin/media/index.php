@@ -128,31 +128,16 @@ $storageFormatted = $totalBytes >= 1048576
                         <span>Upload New Media</span>
                     </a>
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
+                <div id="dtMediaLibraryGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
                     <?php foreach ($filesList as $f): ?>
-                        <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="<?= htmlspecialchars($f['url']) ?>" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
+                        <div class="dt-media-card" data-media-name="<?= htmlspecialchars($f['name'], ENT_QUOTES, 'UTF-8') ?>" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                            <img src="<?= htmlspecialchars($f['url'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="<?= htmlspecialchars($f['name']) ?>"><?= htmlspecialchars($f['name']) ?></div>
+                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="<?= htmlspecialchars($f['name'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($f['name'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;"><?= number_format($f['size'] / 1024, 1) ?> KB • <?= strtoupper($f['ext']) ?></div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('<?= htmlspecialchars($f['url']) ?>'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="<?= htmlspecialchars($f['url']) ?>" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
-                    <?php foreach ($filesList as $f): ?>
-                        <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="<?= htmlspecialchars($f['url']) ?>" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="<?= htmlspecialchars($f['name']) ?>"><?= htmlspecialchars($f['name']) ?></div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;"><?= number_format($f['size'] / 1024, 1) ?> KB • <?= strtoupper($f['ext']) ?></div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('<?= htmlspecialchars($f['url']) ?>'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="<?= htmlspecialchars($f['url']) ?>" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('<?= htmlspecialchars($f['url'], ENT_QUOTES, 'UTF-8') ?>')">Copy URL</button>
+                                    <a href="<?= htmlspecialchars($f['url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
@@ -164,7 +149,78 @@ $storageFormatted = $totalBytes >= 1048576
     </div>
 </div>
 <script>
-function showToastSafe(m, type) { if (typeof window.showToast === "function") window.showToast(m, type); else console.warn(m); }
+function showToastSafe(m, type) { if (typeof window.showToast === 'function') window.showToast(m, type); else console.warn(m); }
+function dtMediaEsc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function dtMediaCopyUrl(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToastSafe('Copied link to clipboard!', 'success')).catch(() => showToastSafe('Could not copy link.', 'error'));
+    } else {
+        showToastSafe(url, 'info');
+    }
+}
+async function dtMediaDelete(fileKey, btn) {
+    if (!fileKey || !confirm('Permanently delete "' + fileKey + '"?')) return;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/media/delete.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ file_key: fileKey, filename: fileKey })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data || data.success === false) {
+            showToastSafe((data && data.message) || 'Delete failed.', 'error');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        const card = btn && btn.closest('.dt-media-card');
+        if (card) card.remove();
+        showToastSafe('Media file deleted.', 'success');
+    } catch {
+        showToastSafe('Network error deleting media file.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+document.addEventListener('DOMContentLoaded', async function() {
+    const grid = document.getElementById('dtMediaLibraryGrid');
+    if (!grid) return;
+    try {
+        const res = await fetch('/api/media/index.php', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!data || !data.success || !Array.isArray(data.files) || data.files.length === 0) return;
+        const seen = new Set(Array.from(grid.querySelectorAll('[data-media-name]')).map(el => el.getAttribute('data-media-name')));
+        const frag = document.createDocumentFragment();
+        data.files.forEach(function(f) {
+            const url = f.public_url || f.url || '';
+            const key = f.file_key || f.filename || f.name || '';
+            const name = f.filename || f.name || key || 'media';
+            if (!url || seen.has(name)) return;
+            seen.add(name);
+            const sizeKb = f.size_bytes ? (Number(f.size_bytes) / 1024).toFixed(1) + ' KB' : '';
+            const ext = String(name.includes('.') ? name.split('.').pop() : (f.mime_type || 'IMG')).toUpperCase();
+            const card = document.createElement('div');
+            card.className = 'dt-media-card';
+            card.setAttribute('data-media-name', name);
+            card.style.cssText = 'border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center;';
+            card.innerHTML =
+                '<img src="' + dtMediaEsc(url) + '" onerror="this.src=\'/assets/images/product1.png\';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">' +
+                '<div style="padding:8px 6px;">' +
+                '<div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="' + dtMediaEsc(name) + '">' + dtMediaEsc(name) + '</div>' +
+                '<div style="font-size:0.65rem; color:#64748b; margin-top:2px;">' + dtMediaEsc((sizeKb ? sizeKb + ' • ' : '') + ext) + '</div>' +
+                '<div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">' +
+                '<button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl(\'' + dtMediaEsc(url) + '\')">Copy</button>' +
+                '<a href="' + dtMediaEsc(url) + '" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>' +
+                '<button type="button" style="padding:2px 6px; font-size:0.65rem; border:1px solid #FCA5A5; background:#FEF2F2; color:#B91C1C; border-radius:4px; cursor:pointer;" onclick="dtMediaDelete(\'' + dtMediaEsc(key) + '\', this)">Delete</button>' +
+                '</div></div>';
+            frag.appendChild(card);
+        });
+        grid.prepend(frag);
+    } catch { /* keep static disk assets visible */ }
+});
 </script>
 <script src="/admin/assets/js/admin.js?v=<?php echo time(); ?>"></script>
 </body>

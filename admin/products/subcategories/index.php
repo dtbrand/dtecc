@@ -217,16 +217,18 @@ function deleteSubcat(id, name) {
         params.append('action', 'delete_subcategory');
         params.append('id', id);
         fetch('/api/categories.php', { method: 'POST', body: params, credentials: 'same-origin' })
-            .then(r => r.json())
-            .then(data => {
-                if (data && data.success === false) {
-                    if (typeof window.showToast === 'function') window.showToast(data.message || 'Could not delete', 'error');
+            .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+            .then(({ ok, data }) => {
+                if (!ok || !data || data.success === false) {
+                    if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not delete subcategory.', 'error');
                     return;
                 }
                 if (typeof window.showToast === 'function') window.showToast('Subcategory deleted.', 'success');
                 setTimeout(() => window.location.reload(), 400);
             })
-            .catch(() => window.location.reload());
+            .catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error deleting subcategory.', 'error');
+            });
     };
 
     if (window.DTProducts && typeof window.DTProducts.confirmModal === 'function') {

@@ -2396,7 +2396,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2521,9 +2521,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="762767e2dab89851cd2afab56c2186b5f1c2cfbd223c8b873cb4906cbad5c6b7" />
+<meta name="csrf-token" content="4571400a9f6d1399bd812366118cc6f4fb83c1fc852a038df98908808777da8f" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '762767e2dab89851cd2afab56c2186b5f1c2cfbd223c8b873cb4906cbad5c6b7';
+window.DT_ADMIN_CSRF_TOKEN = '4571400a9f6d1399bd812366118cc6f4fb83c1fc852a038df98908808777da8f';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3159,533 +3159,267 @@ window.showToast = window.showToast || function(msg, type) {
                         <span>Upload New Media</span>
                     </a>
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                <div id="dtMediaLibraryGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
+                                            <div class="dt-media-card" data-media-name="banner-wholesale.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/banner-wholesale.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="banner-wholesale.png">banner-wholesale.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">436.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/banner-wholesale.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/banner-wholesale.png')">Copy URL</button>
                                     <a href="/assets/images/banner-wholesale.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="brand-logo.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/brand-logo.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="brand-logo.png">brand-logo.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">259.1 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/brand-logo.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/brand-logo.png')">Copy URL</button>
                                     <a href="/assets/images/brand-logo.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="hero-banner-mobile.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/hero-banner-mobile.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="hero-banner-mobile.png">hero-banner-mobile.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">592.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/hero-banner-mobile.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/hero-banner-mobile.png')">Copy URL</button>
                                     <a href="/assets/images/hero-banner-mobile.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="hero-banner.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/hero-banner.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="hero-banner.png">hero-banner.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">506.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/hero-banner.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/hero-banner.png')">Copy URL</button>
                                     <a href="/assets/images/hero-banner.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="logo.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/logo.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="logo.png">logo.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">259.1 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/logo.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/logo.png')">Copy URL</button>
                                     <a href="/assets/images/logo.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="no-image.svg" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/no-image.svg" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="no-image.svg">no-image.svg</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • SVG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/no-image.svg'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/no-image.svg')">Copy URL</button>
                                     <a href="/assets/images/no-image.svg" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="placeholder-product.svg" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/placeholder-product.svg" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="placeholder-product.svg">placeholder-product.svg</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • SVG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/placeholder-product.svg'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/placeholder-product.svg')">Copy URL</button>
                                     <a href="/assets/images/placeholder-product.svg" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product1.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product1.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product1.png">product1.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">506.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product1.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product1.png')">Copy URL</button>
                                     <a href="/assets/images/product1.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product1.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product1.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product1.webp">product1.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">93.4 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product1.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product1.webp')">Copy URL</button>
                                     <a href="/assets/images/product1.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product2.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product2.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product2.png">product2.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">592.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product2.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product2.png')">Copy URL</button>
                                     <a href="/assets/images/product2.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product2.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product2.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product2.webp">product2.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">113.1 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product2.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product2.webp')">Copy URL</button>
                                     <a href="/assets/images/product2.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product3.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product3.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product3.png">product3.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">436.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product3.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product3.png')">Copy URL</button>
                                     <a href="/assets/images/product3.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product3.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product3.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product3.webp">product3.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">121.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product3.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product3.webp')">Copy URL</button>
                                     <a href="/assets/images/product3.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product4.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product4.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product4.png">product4.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">556.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product4.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product4.png')">Copy URL</button>
                                     <a href="/assets/images/product4.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product4.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product4.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product4.webp">product4.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">100.8 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product4.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product4.webp')">Copy URL</button>
                                     <a href="/assets/images/product4.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product5.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product5.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product5.png">product5.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">497.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product5.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product5.png')">Copy URL</button>
                                     <a href="/assets/images/product5.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product5.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product5.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product5.webp">product5.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">83.0 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product5.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product5.webp')">Copy URL</button>
                                     <a href="/assets/images/product5.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product6.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product6.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product6.png">product6.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">636.6 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product6.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product6.png')">Copy URL</button>
                                     <a href="/assets/images/product6.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product6.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product6.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product6.webp">product6.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">177.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product6.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product6.webp')">Copy URL</button>
                                     <a href="/assets/images/product6.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product7.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product7.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product7.png">product7.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">620.6 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product7.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product7.png')">Copy URL</button>
                                     <a href="/assets/images/product7.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product7.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product7.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product7.webp">product7.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">161.4 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product7.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product7.webp')">Copy URL</button>
                                     <a href="/assets/images/product7.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product8.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product8.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product8.png">product8.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">615.2 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product8.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product8.png')">Copy URL</button>
                                     <a href="/assets/images/product8.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="product8.webp" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/product8.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product8.webp">product8.webp</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">99.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product8.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/product8.webp')">Copy URL</button>
                                     <a href="/assets/images/product8.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
                         </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
+                                            <div class="dt-media-card" data-media-name="profile.png" style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
                             <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
                             <div style="padding:8px 6px;">
                                 <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="profile.png">profile.png</div>
                                 <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/profile.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/profile.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                    </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:14px;">
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/banner-wholesale.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="banner-wholesale.png">banner-wholesale.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">436.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/banner-wholesale.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/banner-wholesale.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/brand-logo.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="brand-logo.png">brand-logo.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">259.1 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/brand-logo.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/brand-logo.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/hero-banner-mobile.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="hero-banner-mobile.png">hero-banner-mobile.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">592.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/hero-banner-mobile.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/hero-banner-mobile.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/hero-banner.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="hero-banner.png">hero-banner.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">506.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/hero-banner.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/hero-banner.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/logo.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="logo.png">logo.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">259.1 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/logo.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/logo.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/no-image.svg" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="no-image.svg">no-image.svg</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • SVG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/no-image.svg'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/no-image.svg" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/placeholder-product.svg" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="placeholder-product.svg">placeholder-product.svg</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • SVG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/placeholder-product.svg'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/placeholder-product.svg" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product1.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product1.png">product1.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">506.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product1.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product1.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product1.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product1.webp">product1.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">93.4 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product1.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product1.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product2.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product2.png">product2.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">592.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product2.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product2.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product2.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product2.webp">product2.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">113.1 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product2.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product2.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product3.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product3.png">product3.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">436.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product3.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product3.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product3.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product3.webp">product3.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">121.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product3.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product3.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product4.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product4.png">product4.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">556.9 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product4.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product4.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product4.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product4.webp">product4.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">100.8 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product4.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product4.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product5.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product5.png">product5.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">497.5 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product5.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product5.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product5.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product5.webp">product5.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">83.0 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product5.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product5.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product6.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product6.png">product6.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">636.6 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product6.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product6.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product6.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product6.webp">product6.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">177.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product6.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product6.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product7.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product7.png">product7.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">620.6 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product7.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product7.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product7.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product7.webp">product7.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">161.4 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product7.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product7.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product8.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product8.png">product8.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">615.2 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product8.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product8.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/product8.webp" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="product8.webp">product8.webp</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">99.6 KB • WEBP</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/product8.webp'); window.showToast('Copied link to clipboard!');">Copy URL</button>
-                                    <a href="/assets/images/product8.webp" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
-                                </div>
-                            </div>
-                        </div>
-                                            <div style="border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center; transition:transform 0.15s ease;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='translateY(0)'">
-                            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">
-                            <div style="padding:8px 6px;">
-                                <div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="profile.png">profile.png</div>
-                                <div style="font-size:0.65rem; color:#64748b; margin-top:2px;">1.3 KB • PNG</div>
-                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center;">
-                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="navigator.clipboard.writeText('/assets/images/profile.png'); window.showToast('Copied link to clipboard!');">Copy URL</button>
+                                <div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                    <button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl('/assets/images/profile.png')">Copy URL</button>
                                     <a href="/assets/images/profile.png" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>
                                 </div>
                             </div>
@@ -3750,7 +3484,78 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 <script>
-function showToastSafe(m, type) { if (typeof window.showToast === "function") window.showToast(m, type); else console.warn(m); }
+function showToastSafe(m, type) { if (typeof window.showToast === 'function') window.showToast(m, type); else console.warn(m); }
+function dtMediaEsc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function dtMediaCopyUrl(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToastSafe('Copied link to clipboard!', 'success')).catch(() => showToastSafe('Could not copy link.', 'error'));
+    } else {
+        showToastSafe(url, 'info');
+    }
+}
+async function dtMediaDelete(fileKey, btn) {
+    if (!fileKey || !confirm('Permanently delete "' + fileKey + '"?')) return;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/media/delete.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ file_key: fileKey, filename: fileKey })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data || data.success === false) {
+            showToastSafe((data && data.message) || 'Delete failed.', 'error');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        const card = btn && btn.closest('.dt-media-card');
+        if (card) card.remove();
+        showToastSafe('Media file deleted.', 'success');
+    } catch {
+        showToastSafe('Network error deleting media file.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+document.addEventListener('DOMContentLoaded', async function() {
+    const grid = document.getElementById('dtMediaLibraryGrid');
+    if (!grid) return;
+    try {
+        const res = await fetch('/api/media/index.php', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!data || !data.success || !Array.isArray(data.files) || data.files.length === 0) return;
+        const seen = new Set(Array.from(grid.querySelectorAll('[data-media-name]')).map(el => el.getAttribute('data-media-name')));
+        const frag = document.createDocumentFragment();
+        data.files.forEach(function(f) {
+            const url = f.public_url || f.url || '';
+            const key = f.file_key || f.filename || f.name || '';
+            const name = f.filename || f.name || key || 'media';
+            if (!url || seen.has(name)) return;
+            seen.add(name);
+            const sizeKb = f.size_bytes ? (Number(f.size_bytes) / 1024).toFixed(1) + ' KB' : '';
+            const ext = String(name.includes('.') ? name.split('.').pop() : (f.mime_type || 'IMG')).toUpperCase();
+            const card = document.createElement('div');
+            card.className = 'dt-media-card';
+            card.setAttribute('data-media-name', name);
+            card.style.cssText = 'border:1px solid #E5E1D7; border-radius:8px; overflow:hidden; background:#FAF8F4; text-align:center;';
+            card.innerHTML =
+                '<img src="' + dtMediaEsc(url) + '" onerror="this.src=\'/assets/images/product1.png\';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">' +
+                '<div style="padding:8px 6px;">' +
+                '<div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="' + dtMediaEsc(name) + '">' + dtMediaEsc(name) + '</div>' +
+                '<div style="font-size:0.65rem; color:#64748b; margin-top:2px;">' + dtMediaEsc((sizeKb ? sizeKb + ' • ' : '') + ext) + '</div>' +
+                '<div style="margin-top:6px; display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">' +
+                '<button type="button" class="adm-btn-secondary" style="padding:2px 6px; font-size:0.65rem;" onclick="dtMediaCopyUrl(\'' + dtMediaEsc(url) + '\')">Copy</button>' +
+                '<a href="' + dtMediaEsc(url) + '" target="_blank" class="adm-btn-primary" style="padding:2px 6px; font-size:0.65rem; text-decoration:none;">View</a>' +
+                '<button type="button" style="padding:2px 6px; font-size:0.65rem; border:1px solid #FCA5A5; background:#FEF2F2; color:#B91C1C; border-radius:4px; cursor:pointer;" onclick="dtMediaDelete(\'' + dtMediaEsc(key) + '\', this)">Delete</button>' +
+                '</div></div>';
+            frag.appendChild(card);
+        });
+        grid.prepend(frag);
+    } catch { /* keep static disk assets visible */ }
+});
 </script>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 </body>

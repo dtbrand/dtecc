@@ -2417,7 +2417,7 @@
             </button>
 
             <!-- Notification Bell -->
-            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else if(typeof window.showToast==='function'){ window.showToast('All caught up — live D1 alerts synced.'); }">
+            <button type="button" class="adm-hdr-btn" id="admHeaderBellBtn" title="Notifications" onclick="if(typeof window.dtOpenHeaderAlerts==='function'){ window.dtOpenHeaderAlerts(event); } else { window.location.href='/admin/notifications/'; }">
                 <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                 <span class="adm-hdr-badge" id="admHeaderBellBadge" style="display:none;">0</span>
             </button>
@@ -2542,9 +2542,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="92839ab65021bd6f977fa73e0195ddd2b0efc48946d8f60fba33914c208e7ed5" />
+<meta name="csrf-token" content="3f873d3e23deb1d0d9ce7345f011337a3961679136df65125093571b8c3747ae" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '92839ab65021bd6f977fa73e0195ddd2b0efc48946d8f60fba33914c208e7ed5';
+window.DT_ADMIN_CSRF_TOKEN = '3f873d3e23deb1d0d9ce7345f011337a3961679136df65125093571b8c3747ae';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token

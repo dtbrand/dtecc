@@ -446,16 +446,22 @@ function handleBulkReviewAction() {
         return;
     }
 
-    const doBulk = function() {
-        let done = 0;
-        ids.forEach(id => {
+    const doBulk = async function() {
+        let failed = 0;
+        await Promise.all(ids.map(async id => {
             const params = new URLSearchParams();
             params.append('action', action === 'unapprove' ? 'reject' : action);
             params.append('id', id);
-            fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' })
-                .then(() => { if (++done === ids.length) window.location.reload(); })
-                .catch(() => { if (++done === ids.length) window.location.reload(); });
-        });
+            try {
+                const r = await fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok || !d || d.success === false) failed++;
+            } catch { failed++; }
+        }));
+        if (failed > 0 && typeof window.showToast === 'function') {
+            window.showToast(failed + ' review(s) failed to update.', 'error');
+        }
+        if (failed < ids.length) window.location.reload();
     };
 
     if (action === 'delete') {
@@ -538,9 +544,18 @@ function submitReply() {
     params.append('id', id);
     params.append('reply', reply);
     fetch('/api/reviews.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(() => window.location.reload())
-        .catch(() => window.location.reload());
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not save reply.', 'error');
+                return;
+            }
+            if (typeof window.showToast === 'function') window.showToast('Reply saved.', 'success');
+            window.location.reload();
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error saving reply.', 'error');
+        });
 }
 </script>
 <script src="/admin/assets/js/admin.js?v=<?php echo time(); ?>"></script>

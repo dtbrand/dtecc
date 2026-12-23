@@ -94,15 +94,17 @@ function submitAddSubcat(ev) {
     params.append('name', name);
     params.append('category_id', parentId);
     fetch('/api/categories.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(data => {
-            if (data && data.success === false) {
-                if (typeof window.showToast === 'function') window.showToast(data.message || 'Could not save');
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not save subcategory.', 'error');
                 return;
             }
             window.location.href = '/admin/products/subcategories/';
         })
-        .catch(() => { window.location.href = '/admin/products/subcategories/'; });
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error saving subcategory. Changes were NOT saved.', 'error');
+        });
     return false;
 }
 </script>
