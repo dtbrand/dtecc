@@ -278,29 +278,132 @@ async function sysRunBackup() {
 }
 
 /* ══════════════════════════════════════════
-   HEALTH CHECK — POLL
+   HEALTH CHECK — POLL & LIVE HYDRATION
 ══════════════════════════════════════════ */
+function sysEscapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sysNormalizeHealthStatus(status) {
+    const s = String(status || 'unknown').toLowerCase();
+    if (s === 'pass' || s === 'healthy' || s === 'ok') return 'pass';
+    if (s === 'warn' || s === 'warning' || s === 'degraded') return 'warn';
+    if (s === 'fail' || s === 'critical' || s === 'error') return 'fail';
+    return 'unknown';
+}
+
+function sysRenderHealthPillarCard(p) {
+    const cls = sysNormalizeHealthStatus(p.status);
+    const hasLat = typeof p.latency === 'number' && Number.isFinite(p.latency);
+    const latency = hasLat ? Math.round(p.latency) : null;
+    const latPct = latency === null ? 0 : Math.min(100, Math.round((latency / 500) * 100));
+    const latColor =
+        latency === null ? '#64748B' : latency < 50 ? '#15803D' : latency < 200 ? '#D4AF37' : '#DC2626';
+    const bdColor =
+        cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
+    const bgColor =
+        cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
+    const rawName = String(p.name || 'service');
+    const title = rawName.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const desc = p.description ? String(p.description) : 'Live runtime health check';
+    return `
+        <div class="sys-health-card sys-health-card-detail ${cls}" data-pillar="${sysEscapeHtml(rawName)}" style="background:${bgColor};border:1.5px solid ${bdColor};">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="sys-health-icon ${cls}" style="width:36px;height:36px;border-radius:10px;">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+                    </div>
+                    <div style="min-width:0;">
+                        <div style="font-size:13.5px;font-weight:800;color:#111827;letter-spacing:-.01em;">${sysEscapeHtml(title)}</div>
+                        <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:1px;">${sysEscapeHtml(desc)}</div>
+                    </div>
+                </div>
+                <span class="sys-health-badge ${cls}" style="flex-shrink:0;">${cls.toUpperCase()}</span>
+            </div>
+            <div class="sys-health-value sys-health-value-text">${sysEscapeHtml(p.value ?? '—')}</div>
+            ${p.threshold ? `<div style="font-size:11px;color:#64748B;margin-bottom:4px;">Threshold: ${sysEscapeHtml(p.threshold)}</div>` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+                <div style="font-size:10.5px;color:#94A3B8;font-weight:600;">Response time</div>
+                <div class="sys-health-meta" style="font-size:11px;font-weight:800;color:${latColor};margin-top:0;">${latency === null ? '—' : `${latency} ms`}</div>
+            </div>
+            <div class="sys-latency-bar-outer">
+                <div class="sys-latency-bar-inner" style="width:${latPct}%;background:${latColor};"></div>
+            </div>
+            ${p.error ? `<div style="margin-top:10px;padding:8px 10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:7px;font-size:11px;color:#DC2626;font-weight:600;">${sysEscapeHtml(p.error)}</div>` : ''}
+        </div>
+    `;
+}
+
 async function sysRefreshHealth() {
     const grid = document.getElementById('sysHealthGrid');
     if (!grid) return;
     try {
-        const data = await fetch('/api/system.php?action=health').then((r) => r.json());
-        if (data.success && data.pillars) {
+        const res = await fetch('/api/system.php?action=health', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !Array.isArray(data.pillars) || data.pillars.length === 0) return;
+
+        const existingNames = Array.from(grid.querySelectorAll('[data-pillar]')).map((el) =>
+            el.getAttribute('data-pillar')
+        );
+        const liveNames = data.pillars.map((p) => String(p.name || ''));
+        const sameSet =
+            existingNames.length === liveNames.length &&
+            liveNames.every((n) => existingNames.includes(n));
+
+        if (!sameSet) {
+            grid.innerHTML = data.pillars.map(sysRenderHealthPillarCard).join('');
+        } else {
             data.pillars.forEach((p) => {
-                const card = document.querySelector(`.sys-health-card[data-pillar="${p.name}"]`);
+                const cls = sysNormalizeHealthStatus(p.status);
+                const card = grid.querySelector(`.sys-health-card[data-pillar="${p.name}"]`);
                 if (!card) return;
-                card.className = `sys-health-card ${p.status}`;
+                card.className = `sys-health-card sys-health-card-detail ${cls}`;
+                card.style.borderColor =
+                    cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
+                card.style.background =
+                    cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
                 const badge = card.querySelector('.sys-health-badge');
                 if (badge) {
-                    badge.className = `sys-health-badge ${p.status}`;
-                    badge.textContent = p.status.toUpperCase();
+                    badge.className = `sys-health-badge ${cls}`;
+                    badge.textContent = cls.toUpperCase();
                 }
                 const val = card.querySelector('.sys-health-value');
                 if (val && p.value != null) val.textContent = p.value;
                 const meta = card.querySelector('.sys-health-meta');
-                if (meta && p.latency) meta.textContent = 'Latency: ' + p.latency + ' ms';
+                if (meta && typeof p.latency === 'number') meta.textContent = `${Math.round(p.latency)} ms`;
             });
         }
+
+        const passCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'pass').length;
+        const warnCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'warn').length;
+        const failCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'fail').length;
+        const overall = failCount > 0 ? 'fail' : warnCount > 0 ? 'warn' : 'pass';
+        const banner = document.getElementById('sysOverallBanner');
+        const titleEl = document.getElementById('sysOverallTitle');
+        const metaEl = document.getElementById('sysOverallMeta');
+        if (banner) banner.className = `sys-overall-banner ${overall}`;
+        if (titleEl) {
+            titleEl.textContent =
+                overall === 'pass'
+                    ? '100% Operational — All Systems Go'
+                    : overall === 'warn'
+                      ? 'Degraded Performance — Attention Required'
+                      : 'CRITICAL FAILURE — Immediate Action Required';
+        }
+        if (metaEl) {
+            const parts = [`<span style="color:#15803D;font-weight:700;">${passCount} Passed</span>`];
+            if (warnCount > 0) parts.push(`<span style="color:#B45309;font-weight:700;">${warnCount} Warning</span>`);
+            if (failCount > 0) parts.push(`<span style="color:#DC2626;font-weight:700;">${failCount} Failed</span>`);
+            metaEl.innerHTML = `Live check: ${sysEscapeHtml(new Date().toLocaleTimeString())} &nbsp;|&nbsp; ${parts.join(' &nbsp;|&nbsp; ')}`;
+        }
+        const stamp = document.getElementById('healthLastRefresh');
+        if (stamp) stamp.textContent = `Refreshed: ${new Date().toLocaleTimeString()}`;
     } catch {
         /* ignore transient health poll errors */
     }
@@ -332,8 +435,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Auto refresh health every 30 s if health grid is present
+    // Hydrate live health immediately and refresh every 30 s if health grid is present
     if (document.getElementById('sysHealthGrid')) {
+        sysRefreshHealth();
         setInterval(sysRefreshHealth, 30000);
     }
 

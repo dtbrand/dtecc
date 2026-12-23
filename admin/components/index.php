@@ -136,18 +136,25 @@ $sampleApiResponse = [
 
     <style>
         .cmp-showcase-wrap {
-            padding: 24px;
+            width: 100%;
             max-width: 1400px;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 16px;
             margin: 0 auto;
+            overflow-x: hidden;
         }
         .cmp-header {
             background: linear-gradient(135deg, #181512 0%, #2A241E 100%);
             border: 1.5px solid #8A681F;
             border-radius: 14px;
-            padding: 24px 30px;
-            margin-bottom: 24px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
             color: #FAF5E8;
             box-shadow: 0 10px 25px -5px rgba(0,0,0,0.35);
+            box-sizing: border-box;
+            max-width: 100%;
+            min-width: 0;
         }
         .cmp-badge-gold {
             display: inline-flex;
@@ -164,19 +171,23 @@ $sampleApiResponse = [
         }
         .cmp-stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 28px;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+            gap: 12px;
+            margin-bottom: 22px;
+            width: 100%;
+            box-sizing: border-box;
         }
         .cmp-stat-card {
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 10px;
-            padding: 16px 20px;
+            padding: 14px 16px;
             box-shadow: 0 2px 6px rgba(0,0,0,0.03);
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
+            min-width: 0;
+            box-sizing: border-box;
         }
         .cmp-stat-icon {
             width: 44px;
@@ -215,10 +226,14 @@ $sampleApiResponse = [
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.04);
             transition: border-color 0.2s;
+            box-sizing: border-box;
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: auto;
         }
         .cmp-card:hover {
             border-color: #D4AF37;
@@ -375,7 +390,7 @@ $sampleApiResponse = [
 
                         <!-- Live Search & Filter Bar Demonstration -->
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-                            <div style="flex:1; min-width:280px; max-width:400px;">
+                            <div style="flex:1; min-width:min(100%, 240px); max-width:400px;">
                                 <?= UIComponent::searchBox('demo-search-input', 'Search records by retailer or order ID...', '') ?>
                             </div>
                             <div>
@@ -538,7 +553,7 @@ $sampleApiResponse = [
                     </div>
 
                     <!-- 15. AuditTimeline & 16. ActivityFeed -->
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:20px;">
                         <div class="cmp-card">
                             <div class="cmp-card-header">
                                 <div>
@@ -591,7 +606,7 @@ $sampleApiResponse = [
                         </div>
                         <?php
                         $formFields = '
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap:14px;">
                             <div>
                                 <label style="display:block; font-size:0.82rem; font-weight:700; color:#111827; margin-bottom:4px;">Lot Identifier</label>
                                 <input type="text" class="co-input" value="LOT-2026-BANARASI-09" readonly>

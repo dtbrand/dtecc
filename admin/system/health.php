@@ -45,12 +45,16 @@ $iconMap = [
     <link rel="stylesheet" href="/admin/assets/css/admin.css?v=<?= time() ?>">
     <link rel="stylesheet" href="/admin/system/system.css?v=<?= time() ?>">
     <style>
-    .sys-overall-banner { display:flex;align-items:center;gap:16px;padding:20px 24px;border-radius:14px;margin-bottom:20px; }
+    .sys-overall-banner { display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:16px 18px;border-radius:14px;margin-bottom:18px; }
     .sys-overall-banner.pass { background:linear-gradient(135deg,#DCFCE7,#BBF7D0);border:1.5px solid #86EFAC; }
     .sys-overall-banner.warn { background:linear-gradient(135deg,#FEF3C7,#FDE68A);border:1.5px solid #FCD34D; }
     .sys-overall-banner.fail { background:linear-gradient(135deg,#FEF2F2,#FECACA);border:1.5px solid #FCA5A5; }
     .sys-latency-bar-outer { height:6px;background:#E2E8F0;border-radius:99px;overflow:hidden;margin-top:6px; }
     .sys-latency-bar-inner { height:100%;border-radius:99px;transition:width .6s ease; }
+    .sys-health-grid-detail { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-bottom:20px; }
+    .sys-health-value-text { font-family:inherit;font-size:clamp(0.98rem,2.4vw,1.15rem);font-weight:800;color:#111827;line-height:1.3;letter-spacing:-.015em;margin-bottom:4px;overflow-wrap:anywhere; }
+    .sys-health-card-detail { border-radius:14px;padding:16px;box-sizing:border-box;min-width:0; }
+    .sys-health-card-detail .sys-health-icon { margin-bottom:0;flex-shrink:0; }
     </style>
 </head>
 <body class="sys-root">
@@ -81,7 +85,7 @@ $iconMap = [
             </div>
 
             <!-- Overall Banner -->
-            <div class="sys-overall-banner <?= $overallClass ?>">
+            <div class="sys-overall-banner <?= $overallClass ?>" id="sysOverallBanner">
                 <div style="width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                     <?php if ($overall === 'pass'): ?>
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
@@ -91,8 +95,8 @@ $iconMap = [
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                     <?php endif; ?>
                 </div>
-                <div style="flex:1;">
-                    <div style="font-size:17px;font-weight:900;color:#111827;letter-spacing:-.02em;margin-bottom:4px;">
+                <div style="flex:1;min-width:200px;">
+                    <div id="sysOverallTitle" style="font-size:clamp(15px,2.8vw,17px);font-weight:900;color:#111827;letter-spacing:-.02em;margin-bottom:4px;">
                         <?= match($overall) {
                             'pass'  => '100% Operational — All Systems Go',
                             'warn'  => 'Degraded Performance — Attention Required',
@@ -100,7 +104,7 @@ $iconMap = [
                             default => 'Health Status Unknown'
                         } ?>
                     </div>
-                    <div style="font-size:12px;color:#475569;font-weight:500;">
+                    <div id="sysOverallMeta" style="font-size:12px;color:#475569;font-weight:500;">
                         Last checked: <?= htmlspecialchars($checkedAt) ?>
                         &nbsp;|&nbsp;
                         <span style="color:#15803D;font-weight:700;"><?= $passCount ?> Passed</span>
@@ -112,7 +116,7 @@ $iconMap = [
             </div>
 
             <!-- Detailed Pillar Cards -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:20px;" id="sysHealthGrid">
+            <div class="sys-health-grid-detail" id="sysHealthGrid">
                 <?php foreach ($pillars as $p):
                     $cls      = $p['status'] ?? 'unknown';
                     $latency  = (int)($p['latency'] ?? 0);
@@ -122,28 +126,28 @@ $iconMap = [
                     $bdColor  = match($cls) { 'pass'=>'#86EFAC', 'warn'=>'#FCD34D', 'fail'=>'#FCA5A5', default=>'#E2E8F0' };
                     $bgColor  = match($cls) { 'pass'=>'#F0FDF4', 'warn'=>'#FFFBEB', 'fail'=>'#FFF5F5', default=>'#F8FAFC' };
                 ?>
-                <div style="background:<?= $bgColor ?>;border:1.5px solid <?= $bdColor ?>;border-radius:14px;padding:18px;">
-                    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <div class="sys-health-icon <?= $cls ?>" style="width:38px;height:38px;border-radius:10px;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><?= $icon ?></svg>
+                <div class="sys-health-card sys-health-card-detail <?= $cls ?>" data-pillar="<?= htmlspecialchars((string)$p['name']) ?>" style="background:<?= $bgColor ?>;border:1.5px solid <?= $bdColor ?>;">
+                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                            <div class="sys-health-icon <?= $cls ?>" style="width:36px;height:36px;border-radius:10px;">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><?= $icon ?></svg>
                             </div>
-                            <div>
-                                <div style="font-size:14px;font-weight:800;color:#111827;letter-spacing:-.01em;"><?= htmlspecialchars(ucwords(str_replace('_',' ',$p['name']))) ?></div>
+                            <div style="min-width:0;">
+                                <div style="font-size:13.5px;font-weight:800;color:#111827;letter-spacing:-.01em;"><?= htmlspecialchars(ucwords(str_replace('_',' ',$p['name']))) ?></div>
                                 <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:1px;"><?= htmlspecialchars($p['description'] ?? '') ?></div>
                             </div>
                         </div>
                         <span class="sys-health-badge <?= $cls ?>" style="flex-shrink:0;"><?= strtoupper($cls) ?></span>
                     </div>
 
-                    <div style="font-size:22px;font-weight:900;color:#111827;font-family:monospace;margin-bottom:4px;"><?= htmlspecialchars((string)($p['value'] ?? '—')) ?></div>
+                    <div class="sys-health-value sys-health-value-text"><?= htmlspecialchars((string)($p['value'] ?? '—')) ?></div>
                     <?php if (!empty($p['threshold'])): ?>
                     <div style="font-size:11px;color:#64748B;margin-bottom:4px;">Threshold: <?= htmlspecialchars((string)$p['threshold']) ?></div>
                     <?php endif; ?>
 
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
                         <div style="font-size:10.5px;color:#94A3B8;font-weight:600;">Response time</div>
-                        <div style="font-size:11px;font-weight:800;color:<?= $latColor ?>;"><?= $latency ?> ms</div>
+                        <div class="sys-health-meta" style="font-size:11px;font-weight:800;color:<?= $latColor ?>;margin-top:0;"><?= $latency ?> ms</div>
                     </div>
                     <div class="sys-latency-bar-outer">
                         <div class="sys-latency-bar-inner" style="width:<?= $latPct ?>%;background:<?= $latColor ?>;"></div>
@@ -178,17 +182,5 @@ $iconMap = [
 </div>
 <script src="/admin/assets/js/admin.js?v=<?= time() ?>"></script>
 <script src="/admin/system/system.js?v=<?= time() ?>"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    setInterval(async function() {
-        try {
-            const data = await sysGet('/api/system.php?action=health');
-            if (data && data.pillars) {
-                document.getElementById('healthLastRefresh').textContent = 'Refreshed: ' + new Date().toLocaleTimeString();
-            }
-        } catch(e) {}
-    }, 30000);
-});
-</script>
 </body>
 </html>

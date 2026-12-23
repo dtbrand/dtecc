@@ -2520,9 +2520,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="3cd7020caee9e7cd00d217a71193d229" />
+<meta name="csrf-token" content="75ffefc15fa97455f72c83185df18a3a" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = '3cd7020caee9e7cd00d217a71193d229';
+window.DT_ADMIN_CSRF_TOKEN = '75ffefc15fa97455f72c83185df18a3a';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3270,7 +3270,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     action: 'maintenance_toggle',
                     enable: pendingMaintenanceEnable ? 1 : 0,
                     password: pwd,
-                    _csrf: '3cd7020caee9e7cd00d217a71193d229'
+                    _csrf: '75ffefc15fa97455f72c83185df18a3a'
                 });
                 sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
                 if (data.success) setTimeout(() => location.reload(), 1400);
@@ -3286,7 +3286,7 @@ async function saveMaintConfig() {
         maintenance_message:  document.getElementById('maintMessage').value,
         maintenance_eta:      document.getElementById('maintEta').value,
         maintenance_bypass:   document.getElementById('maintBypassIps').value,
-        _csrf: '3cd7020caee9e7cd00d217a71193d229'
+        _csrf: '75ffefc15fa97455f72c83185df18a3a'
     });
     sysToast(data.message || 'Saved.', data.success ? 'success' : 'error');
 }
