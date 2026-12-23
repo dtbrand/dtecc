@@ -8224,28 +8224,51 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'secret_ref',
             ],
             email: ['host', 'port', 'encryption', 'username', 'password', 'from_email', 'from_name', 'secret_ref'],
-            sms: ['api_key', 'auth_key', 'sender_id', 'dlt_entity_id', 'route', 'secret_ref'],
+            resend_email: ['api_key', 'from_email', 'from_name', 'mode'],
+            sms: ['api_key', 'auth_key', 'sender_id', 'dlt_entity_id', 'template_id', 'route', 'secret_ref'],
+            msg91_sms: ['auth_key', 'template_id', 'sender_id', 'dlt_entity_id', 'mode'],
+            fast2sms: ['api_key', 'sender_id', 'template_id', 'route', 'mode'],
+            google_oauth: ['client_id', 'redirect_uri', 'mode'],
+            firebase_auth: ['web_api_key', 'auth_domain', 'project_id', 'mode'],
             sentry: ['dsn_env_var', 'environment', 'traces_sample_rate'],
             cloudflare_d1: ['database_name', 'mode'],
             cloudflare_kv: ['namespace_binding', 'ttl_seconds'],
         };
+        const DEFAULT_INTEGRATION_META = [
+            { key: 'razorpay', name: 'Razorpay Payments', category: 'payment', description: 'Cards, UPI, NetBanking & Webhooks with HMAC verification.' },
+            { key: 'cashfree', name: 'Cashfree Payments', category: 'payment', description: 'Indian payment gateway with instant settlement & webhooks.' },
+            { key: 'delhivery', name: 'Delhivery Express', category: 'shipping', description: 'Surface & Express parcel AWB creation, rates & live tracking.' },
+            { key: 'bluedart', name: 'BlueDart Courier', category: 'shipping', description: 'Air & surface priority shipping with automated tracking.' },
+            { key: 'shiprocket', name: 'Shiprocket Aggregator', category: 'shipping', description: 'Multi-courier aggregator for labels, pickup & NDR.' },
+            { key: 'tci', name: 'TCI Freight (B2B)', category: 'shipping', description: 'Bulk B2B saree bales & godown-to-godown transport tracking.' },
+            { key: 'whatsapp_cloud', name: 'WhatsApp Business Cloud (Meta)', category: 'messaging', description: 'Official Meta WABA Cloud API for order alerts, OTP & Team Inbox.' },
+            { key: 'resend_email', name: 'Resend Email & Marketing', category: 'messaging', description: 'Transactional Email OTP & bulk email marketing campaigns.' },
+            { key: 'msg91_sms', name: 'MSG91 Branded SMS OTP (DLT)', category: 'messaging', description: 'TRAI DLT-registered Indian brand sender (DTBRND) OTP SMS.' },
+            { key: 'fast2sms', name: 'Fast2SMS OTP Gateway', category: 'messaging', description: 'Fast Indian OTP SMS delivery fallback.' },
+            { key: 'email', name: 'SMTP / Custom Mail Server', category: 'messaging', description: 'Hostinger or Google Workspace SMTP mail configuration.' },
+            { key: 'google_oauth', name: 'Google Sign-In (OAuth 2.0)', category: 'auth', description: 'Continue with Google one-tap login & verified email signup.' },
+            { key: 'firebase_auth', name: 'Google Firebase Phone OTP', category: 'auth', description: 'Google-managed mobile SMS OTP verification.' },
+        ];
         const INTEGRATIONS_SECRET_RE =
             /(secret|token|password|passphrase|private_key|api_key|key_secret|auth_key|access_token)/i;
         const maskIntegrationRow = (row) => {
             if (!row || typeof row !== 'object') return {};
+            const key = String(row.integration_key || row.slug || '').toLowerCase();
             let parsed = {};
             try {
                 parsed = JSON.parse(row.config_json || '{}') || {};
             } catch {
                 parsed = {};
             }
+            const allowedKeys = INTEGRATIONS_ALLOWLIST[key] || Object.keys(parsed);
             const masked = {};
             for (const [k, v] of Object.entries(parsed)) {
                 masked[k] = INTEGRATIONS_SECRET_RE.test(k) && v ? maskSecret(String(v)) : v;
             }
             return {
                 ...row,
-                slug: row.integration_key,
+                slug: key,
+                allowed_keys: allowedKeys,
                 config: masked,
                 config_json: JSON.stringify(masked),
             };
@@ -8338,7 +8361,8 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
                     .bind(slug)
                     .first();
-                if (!row) {
+                const meta = DEFAULT_INTEGRATION_META.find((m) => m.key === slug);
+                if (!row && !meta) {
                     return jsonResponse({ success: false, message: `Integration '${slug}' not found.` }, 404);
                 }
                 const rawIncoming =
@@ -8351,7 +8375,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                           );
                 let existingCfg = {};
                 try {
-                    existingCfg = JSON.parse(row.config_json || '{}') || {};
+                    existingCfg = JSON.parse(row?.config_json || '{}') || {};
                 } catch {
                     existingCfg = {};
                 }
@@ -8408,14 +8432,32 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         merged[k] = typeof v === 'boolean' || typeof v === 'number' ? v : sVal;
                     }
                 }
-                await env.DB.prepare(
-                    'UPDATE integrations SET config_json = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
-                )
-                    .bind(JSON.stringify(merged), slug)
-                    .run();
+                const hasAnyVal = Object.values(merged).some((val) => String(val ?? '').trim() !== '');
+                if (row) {
+                    await env.DB.prepare(
+                        'UPDATE integrations SET config_json = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
+                    )
+                        .bind(JSON.stringify(merged), hasAnyVal ? 'configured' : 'unconfigured', slug)
+                        .run();
+                } else {
+                    await env.DB.prepare(
+                        'INSERT INTO integrations (integration_key, name, category, description, config_json, is_enabled, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+                    )
+                        .bind(
+                            slug,
+                            meta.name,
+                            meta.category,
+                            meta.description,
+                            JSON.stringify(merged),
+                            hasAnyVal ? 1 : 0,
+                            hasAnyVal ? 'configured' : 'unconfigured'
+                        )
+                        .run();
+                }
                 return jsonResponse({
                     success: true,
                     slug,
+                    status: hasAnyVal ? 'configured' : 'unconfigured',
                     saved_keys: Object.keys(merged),
                     message: 'Integration settings saved.',
                 });
@@ -8441,20 +8483,48 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                       .bind(slug)
                       .first()
                 : null;
-            if (slug && !item) {
+            const meta = DEFAULT_INTEGRATION_META.find((m) => m.key === slug);
+            if (slug && !item && !meta) {
                 return jsonResponse({ success: false, message: 'Integration not found.' }, 404);
             }
+            const baseRow = item || (meta ? { integration_key: meta.key, name: meta.name, category: meta.category, description: meta.description, config_json: '{}', is_enabled: 0, status: 'unconfigured' } : null);
             return jsonResponse({
                 success: true,
-                integration: item ? maskIntegrationRow(item) : null,
-                status: item?.status || 'snapshot',
+                integration: baseRow ? maskIntegrationRow(baseRow) : null,
+                status: baseRow?.status || 'snapshot',
                 read_only: true,
             });
         }
         const rows = await env.DB.prepare('SELECT * FROM integrations ORDER BY id ASC').all();
+        const existingMap = new Map();
+        for (const r of rows.results || []) {
+            existingMap.set(String(r.integration_key || '').toLowerCase(), r);
+        }
+        const mergedList = [];
+        for (const m of DEFAULT_INTEGRATION_META) {
+            if (existingMap.has(m.key)) {
+                mergedList.push(maskIntegrationRow(existingMap.get(m.key)));
+                existingMap.delete(m.key);
+            } else {
+                mergedList.push(
+                    maskIntegrationRow({
+                        integration_key: m.key,
+                        name: m.name,
+                        category: m.category,
+                        description: m.description,
+                        config_json: '{}',
+                        is_enabled: 0,
+                        status: 'unconfigured',
+                    })
+                );
+            }
+        }
+        for (const leftover of existingMap.values()) {
+            mergedList.push(maskIntegrationRow(leftover));
+        }
         return jsonResponse({
             success: true,
-            integrations: (rows.results || []).map(maskIntegrationRow),
+            integrations: mergedList,
             services: getStorageStatus(env),
         });
     }

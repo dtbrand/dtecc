@@ -2522,9 +2522,9 @@
     </div>
 </div>
 
-<meta name="csrf-token" content="d2f0a5eab32eb6a4cfcc8d7971fa4e58cbb6dc1300efa0c446f759ea68cd4c3f" />
+<meta name="csrf-token" content="06ea89d6b2b7fa4e028b4ad6b1fdc0ec408cdfd0915f18fced3e30848229d25c" />
 <script>
-window.DT_ADMIN_CSRF_TOKEN = 'd2f0a5eab32eb6a4cfcc8d7971fa4e58cbb6dc1300efa0c446f759ea68cd4c3f';
+window.DT_ADMIN_CSRF_TOKEN = '06ea89d6b2b7fa4e028b4ad6b1fdc0ec408cdfd0915f18fced3e30848229d25c';
 window.DT_CSRF_TOKEN = window.DT_ADMIN_CSRF_TOKEN;
 
 // Defensive global fetch CSRF interceptor so every inline/legacy admin POST carries X-CSRF-Token
@@ -3177,24 +3177,25 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- Category Filter Tabs -->
             <div class="itg-tabs-row">
                 <div class="itg-filter-pills">
-                    <a href="?cat=all" class="itg-pill active">
+                    <a href="?cat=all" class="itg-pill active" data-itg-cat="all">
                         <span>All Integrations</span>
                         <span style="opacity:0.8; font-size:0.75rem;">(7)</span>
                     </a>
-                    <a href="?cat=payment" class="itg-pill ">
+                    <a href="?cat=payment" class="itg-pill " data-itg-cat="payment">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                         <span>Payment</span>
-                        <span style="opacity:0.8; font-size:0.75rem;">(2)</span>
                     </a>
-                    <a href="?cat=shipping" class="itg-pill ">
+                    <a href="?cat=shipping" class="itg-pill " data-itg-cat="shipping">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                         <span>Shipping &amp; Logistics</span>
-                        <span style="opacity:0.8; font-size:0.75rem;">(2)</span>
                     </a>
-                    <a href="?cat=messaging" class="itg-pill ">
+                    <a href="?cat=messaging" class="itg-pill " data-itg-cat="messaging">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                        <span>Messaging &amp; Alerts</span>
-                        <span style="opacity:0.8; font-size:0.75rem;">(1)</span>
+                        <span>WhatsApp, Email &amp; SMS</span>
+                    </a>
+                    <a href="?cat=auth" class="itg-pill " data-itg-cat="auth">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        <span>Google &amp; Firebase Auth</span>
                     </a>
                 </div>
 
@@ -3205,7 +3206,7 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
 
             <!-- Integrations Grid -->
-            <div class="itg-cards-grid">
+            <div class="itg-cards-grid" id="itgCardsGrid">
                                                         <div class="itg-card" id="card-cloudflare_d1">
                         <div>
                             <div class="itg-card-header">
@@ -3697,5 +3698,80 @@ window.showToast = window.showToast || function(msg, type) {
 
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 <script src="/admin/integrations/integrations.js?v=cf"></script>
+<script>
+(function () {
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    var params = new URLSearchParams(window.location.search);
+    var activeCat = (params.get('cat') || 'all').toLowerCase();
+    document.querySelectorAll('.itg-pill[data-itg-cat]').forEach(function (el) {
+        el.classList.toggle('active', el.getAttribute('data-itg-cat') === activeCat);
+    });
+    fetch('/api/integrations.php', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+            if (!data || !data.success || !Array.isArray(data.integrations)) return;
+            var grid = document.getElementById('itgCardsGrid');
+            if (!grid) return;
+            var list = data.integrations.filter(function (it) {
+                return activeCat === 'all' || String(it.category || '').toLowerCase() === activeCat;
+            });
+            if (list.length === 0) {
+                grid.innerHTML = '<div style="padding:24px;color:#64748B;">No integrations in this category yet.</div>';
+                return;
+            }
+            grid.innerHTML = list.map(function (it) {
+                var slug = esc(it.slug || it.integration_key || '');
+                var name = esc(it.name || slug);
+                var cat = esc(String(it.category || '').toUpperCase());
+                var desc = esc(it.description || '');
+                var enabled = Number(it.is_enabled || 0) === 1;
+                var status = String(it.status || 'unconfigured').toLowerCase();
+                var configured = status === 'configured' || status === 'active' || status === 'connected';
+                var badgeCls = enabled ? 'active' : 'inactive';
+                var safeNameJs = name.replace(/'/g, "\\'");
+                return (
+                    '<div class="itg-card" id="card-' + slug + '">' +
+                        '<div>' +
+                            '<div class="itg-card-header">' +
+                                '<div class="itg-card-brand">' +
+                                    '<div class="itg-avatar">' +
+                                        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' +
+                                    '</div>' +
+                                    '<div>' +
+                                        '<div class="itg-card-cat">' + cat + '</div>' +
+                                        '<div class="itg-card-title">' + name + '</div>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div id="badge-' + slug + '" class="itg-status-badge ' + badgeCls + '">' +
+                                    (enabled ? '<span class="itg-pulse-dot"></span> Active' : (configured ? 'Saved' : 'Setup Needed')) +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="itg-card-desc">' + desc + '</div>' +
+                            '<div class="itg-metrics-row">' +
+                                '<div class="itg-metric-item"><span class="itg-metric-label">Status</span><span class="itg-metric-val" style="color:' + (configured ? '#15803D' : '#B45309') + ';">' + (configured ? 'Configured' : 'Needs Keys') + '</span></div>' +
+                                '<div class="itg-metric-item"><span class="itg-metric-label">Fields</span><span class="itg-metric-val">' + ((it.allowed_keys && it.allowed_keys.length) || 0) + ' Keys</span></div>' +
+                                '<div class="itg-metric-item"><span class="itg-metric-label">Latency</span><span class="itg-metric-val latency" id="latency-' + slug + '">' + (it.last_ping_latency_ms || 0) + ' ms</span></div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="itg-card-actions">' +
+                            '<div style="display:flex;align-items:center;gap:8px;">' +
+                                '<label class="itg-switch"><input type="checkbox"' + (enabled ? ' checked' : '') + ' onchange="toggleIntegration(\'' + slug + '\', this.checked)"><span class="itg-slider"></span></label>' +
+                                '<button type="button" class="dt-btn dt-btn-gold" style="height:32px;font-size:11px;padding:0 12px;" onclick="testIntegrationConnection(\'' + slug + '\', this)"><span>Test</span></button>' +
+                            '</div>' +
+                            '<div style="display:flex;align-items:center;gap:6px;">' +
+                                '<button type="button" class="dt-btn dt-btn-dark" style="height:32px;font-size:11px;padding:0 12px;" onclick="openConfigModal(\'' + slug + '\', \'' + safeNameJs + '\')"><span>Add / Edit Keys</span></button>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+        })
+        .catch(function () { /* keep SSR view */ });
+})();
+</script>
 </body>
 </html>

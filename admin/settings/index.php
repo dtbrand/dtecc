@@ -209,9 +209,9 @@ if ($pdo !== null && !Database::isMockMode()) {
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                         </div>
                     </div>
-                    <div class="adm-kpi-val">Meta Connected</div>
+                    <div class="adm-kpi-val" id="dtSettingsWaStatus">Check API Hub</div>
                     <div class="adm-kpi-bottom">
-                        <span class="adm-kpi-delta up"><?= htmlspecialchars($dbSettings['whatsapp_number'] ?? '+91 70463 63528') ?></span>
+                        <a href="/admin/integrations/messaging.php" class="adm-kpi-delta up" style="text-decoration:none;">Configure WhatsApp API &rarr;</a>
                     </div>
                 </div>
             </div>
@@ -249,6 +249,40 @@ if ($pdo !== null && !Database::isMockMode()) {
                         </div>
                     </div>
                 </form>
+            </div>
+
+            <!-- All API Keys & External Integrations Quick Hub -->
+            <div class="adm-card" style="margin-top:20px;">
+                <div class="adm-card-head">
+                    <h3 class="adm-card-title"><span>API Keys &amp; External Integrations Hub</span></h3>
+                    <a href="/admin/integrations/" class="dt-btn dt-btn-gold" style="text-decoration:none;padding:7px 14px;font-size:12px;font-weight:800;">Open All APIs &rarr;</a>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:16px;">
+                    <a href="/admin/integrations/payment.php" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Payment Gateways API</div>
+                        <div style="font-size:11.5px;color:#64748B;">Razorpay, Cashfree, UPI &amp; Webhook secrets</div>
+                    </a>
+                    <a href="/admin/integrations/shipping.php" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Shipping &amp; Courier APIs</div>
+                        <div style="font-size:11.5px;color:#64748B;">Delhivery, BlueDart, Shiprocket &amp; TCI Freight</div>
+                    </a>
+                    <a href="/admin/integrations/messaging.php" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">WhatsApp Cloud API (Meta)</div>
+                        <div style="font-size:11.5px;color:#64748B;">Access Token, Phone ID, WABA ID &amp; Verify Token</div>
+                    </a>
+                    <a href="/admin/integrations/?cat=messaging" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Email OTP &amp; Marketing</div>
+                        <div style="font-size:11.5px;color:#64748B;">Resend API, SMTP &amp; Cloudflare Email Service</div>
+                    </a>
+                    <a href="/admin/integrations/?cat=messaging" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">SMS Branded OTP (DLT)</div>
+                        <div style="font-size:11.5px;color:#64748B;">MSG91 (DTBRND) &amp; Fast2SMS API keys</div>
+                    </a>
+                    <a href="/admin/integrations/?cat=auth" style="display:block;padding:14px;border:1.5px solid #E5DEC9;border-radius:12px;background:#FAF8F4;text-decoration:none;color:#111827;">
+                        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">Google Sign-In &amp; Firebase OTP</div>
+                        <div style="font-size:11.5px;color:#64748B;">OAuth Client ID &amp; Firebase Phone Auth keys</div>
+                    </a>
+                </div>
             </div>
         </main>
         <?php include_once __DIR__ . '/../includes/adminfooter.php'; ?>

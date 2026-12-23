@@ -178,23 +178,50 @@
             '<div style="text-align:center; padding: 24px;"><span class="itg-pulse-dot"></span> Loading credentials...</div>';
         modal.style.display = 'flex';
 
-        fetch(`/api/integrations.php?action=detail&slug=${encodeURIComponent(slug)}`)
+        fetch(`/api/integrations.php?action=detail&slug=${encodeURIComponent(slug)}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+        })
             .then((res) => res.json())
             .then((data) => {
                 if (data.success && data.integration) {
                     const config = data.integration.config || {};
+                    const allowed = Array.isArray(data.integration.allowed_keys) && data.integration.allowed_keys.length
+                        ? data.integration.allowed_keys
+                        : Object.keys(config);
+                    const allKeys = [...new Set([...allowed, ...Object.keys(config)])];
+                    const hints = {
+                        client_id: 'e.g. 123456.apps.googleusercontent.com',
+                        web_api_key: 'Firebase Web API Key (AIza...)',
+                        auth_domain: 'e.g. dt-brands.firebaseapp.com',
+                        project_id: 'e.g. dt-brands-prod',
+                        from_email: 'e.g. noreply@yourdomain.com',
+                        from_name: "DT Brand's & Jai Hanuman Tex",
+                        sender_id: '6-char DLT Sender ID (e.g. DTBRND)',
+                        template_id: 'TRAI DLT Template ID',
+                        dlt_entity_id: 'TRAI DLT Entity ID',
+                        phone_number_id: 'Meta WhatsApp Phone Number ID',
+                        waba_id: 'Meta WhatsApp Business Account ID',
+                        webhook_verify_token: 'Custom Webhook Verify Token',
+                        key_id: 'e.g. rzp_live_...',
+                        app_id: 'Cashfree App ID',
+                        mode: 'live or sandbox',
+                    };
                     let html = '';
-                    for (const [k, v] of Object.entries(config)) {
+                    for (const k of allKeys) {
+                        const v = config[k] == null ? '' : config[k];
+                        const isSecretKey = /(secret|token|password|api_key|key_secret|auth_key|access_token)/i.test(k);
                         const isMasked = typeof v === 'string' && v.includes('••••');
                         const safeKey = escHtml(k);
                         const safeVal = escHtml(v);
+                        const safeHint = escHtml(hints[k] || `Enter ${k.replace(/_/g, ' ')}`);
                         const label = escHtml(k.replace(/_/g, ' ').toUpperCase());
                         html += `
-                    <div style="margin-bottom:14px;">
-                        <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">
-                            ${label} ${isMasked ? '<span style="color:#B45309; font-size:0.7rem;">(Protected Secret)</span>' : ''}
+                    <div style="margin-bottom:13px;">
+                        <label style="display:block; font-size:0.74rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                            ${label} ${isMasked ? '<span style="color:#B45309; font-size:0.69rem;">(Saved Secret — leave unchanged to keep)</span>' : isSecretKey ? '<span style="color:#64748B; font-size:0.69rem;">(Secret)</span>' : ''}
                         </label>
-                        <input type="text" name="config[${safeKey}]" value="${safeVal}" class="dt-input-field ${isMasked ? 'itg-secret-field' : ''}" style="width:100%;" />
+                        <input type="${isSecretKey && !isMasked ? 'password' : 'text'}" name="config[${safeKey}]" value="${safeVal}" placeholder="${safeHint}" autocomplete="off" class="dt-input-field ${isMasked ? 'itg-secret-field' : ''}" style="width:100%; height:38px; padding:0 11px; border:1.5px solid #CBD5E1; border-radius:8px; box-sizing:border-box;" />
                     </div>`;
                     }
                     container.innerHTML = html || '<div style="color:#64748B;">No configurable keys available.</div>';
