@@ -1043,11 +1043,18 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 `${masked.title} ${masked.category_name || ''} ${masked.fabric || ''} ${masked.weave || ''} ${masked.sku || ''}`.toLowerCase();
             const hits = tokens.filter((tok) => hay.includes(tok)).length;
             if (tokens.length === 0 || hits > 0 || maxBudget !== null) {
+                const imgCand =
+                    masked.image ||
+                    masked.thumbnail ||
+                    (Array.isArray(masked.images) && masked.images[0]) ||
+                    '/assets/images/product1.png';
                 candidates.push({
                     id: Number(masked.id),
                     sku: String(masked.sku || ''),
                     title: String(masked.title || ''),
                     category: String(masked.category_name || ''),
+                    fabric: String(masked.fabric || ''),
+                    image: String(imgCand),
                     selling_type: String(masked.selling_type || 'single_piece'),
                     price,
                     stock_qty: Number(masked.stock_qty || 0),

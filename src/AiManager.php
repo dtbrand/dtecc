@@ -1016,11 +1016,17 @@ class AiManager
                     }
                 }
                 if (empty($tokens) || $score > 0 || $maxBudget !== null) {
+                    $imgCandidate = (string)($masked['image'] ?? ($masked['thumbnail'] ?? ''));
+                    if ($imgCandidate === '' && !empty($masked['images']) && is_array($masked['images'])) {
+                        $imgCandidate = (string)($masked['images'][0] ?? '');
+                    }
                     $candidates[] = [
                         'id' => (int)$masked['id'],
                         'sku' => (string)($masked['sku'] ?? ''),
                         'title' => (string)($masked['title'] ?? $masked['name'] ?? ''),
                         'category' => (string)($masked['category'] ?? ''),
+                        'fabric' => (string)($masked['fabric'] ?? ''),
+                        'image' => $imgCandidate !== '' ? $imgCandidate : '/assets/images/product1.png',
                         'selling_type' => (string)($masked['selling_type'] ?? 'single_piece'),
                         'price' => $price,
                         'stock_qty' => (int)($masked['stock_qty'] ?? 0),
