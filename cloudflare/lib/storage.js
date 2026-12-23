@@ -15,6 +15,8 @@ export function getStorageStatus(env) {
         sms_msg91: Boolean(String(env.MSG91_AUTH_KEY || '').trim()),
         sms_fast2sms: Boolean(String(env.FAST2SMS_API_KEY || '').trim()),
         sms_sender_id: String(env.MSG91_SENDER_ID || env.FAST2SMS_SENDER_ID || 'DTBRND').trim(),
+        google_signin: Boolean(String(env.GOOGLE_CLIENT_ID || '').trim()),
+        firebase_phone_auth: Boolean(String(env.FIREBASE_WEB_API_KEY || '').trim()),
     };
 }
 

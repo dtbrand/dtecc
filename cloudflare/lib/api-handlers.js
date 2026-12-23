@@ -2601,6 +2601,176 @@ async function handleAuth(request, url, env, session) {
         });
     }
 
+    if (action === 'google_config') {
+        const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+        const firebaseWebApiKey = String(env.FIREBASE_WEB_API_KEY || '').trim();
+        return jsonResponse({
+            success: true,
+            google_signin_enabled: Boolean(googleClientId),
+            google_client_id: googleClientId,
+            firebase_phone_enabled: Boolean(firebaseWebApiKey),
+            firebase_auth_domain: String(env.FIREBASE_AUTH_DOMAIN || '').trim(),
+            firebase_project_id: String(env.FIREBASE_PROJECT_ID || '').trim(),
+        });
+    }
+
+    if (action === 'google_login') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'POST method required.' }, 405);
+        }
+        const expectedClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+        if (!expectedClientId) {
+            return jsonResponse(
+                {
+                    success: false,
+                    status: 'unconfigured',
+                    message:
+                        'Set GOOGLE_CLIENT_ID in Cloudflare Worker Variables to enable Continue with Google Sign-In.',
+                },
+                422
+            );
+        }
+        const credential = String(body.credential || body.id_token || '').trim();
+        if (!credential) {
+            return jsonResponse({ success: false, message: 'Google ID token credential is required.' }, 400);
+        }
+        let gData = null;
+        try {
+            const resp = await fetch(
+                `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+            );
+            if (!resp.ok) {
+                return jsonResponse({ success: false, message: 'Invalid or expired Google credential.' }, 401);
+            }
+            gData = await resp.json();
+        } catch {
+            return jsonResponse({ success: false, message: 'Could not verify Google token right now.' }, 502);
+        }
+        const audOk = String(gData?.aud || '') === expectedClientId;
+        const issOk = ['accounts.google.com', 'https://accounts.google.com'].includes(String(gData?.iss || ''));
+        const emailVerified = gData?.email_verified === true || String(gData?.email_verified || '') === 'true';
+        const notExpired = Number(gData?.exp || 0) * 1000 > Date.now();
+        const gEmail = String(gData?.email || '')
+            .trim()
+            .toLowerCase();
+        if (!audOk || !issOk || !emailVerified || !notExpired || !gEmail.includes('@')) {
+            return jsonResponse(
+                { success: false, message: 'Google account verification failed (invalid audience or unverified email).' },
+                401
+            );
+        }
+        const gName = String(gData?.name || gEmail.split('@')[0] || 'DT Member')
+            .trim()
+            .slice(0, 120);
+        let row = await env.DB.prepare('SELECT * FROM customers WHERE LOWER(email) = ? LIMIT 1')
+            .bind(gEmail)
+            .first();
+        if (row) {
+            const curStatus = String(row.status || 'active').toLowerCase();
+            if (curStatus !== 'active') {
+                return jsonResponse(
+                    {
+                        success: false,
+                        status: curStatus,
+                        pending_approval: curStatus === 'pending',
+                        message: `Your account is currently ${curStatus}. Please await admin approval or contact DT Brand's on WhatsApp.`,
+                    },
+                    403
+                );
+            }
+        } else {
+            // New Google Sign-In accounts always start as active retail (never auto-wholesale/admin)
+            const randPass = new Uint8Array(18);
+            crypto.getRandomValues(randPass);
+            const dummyHash = await hashPassword(
+                Array.from(randPass, (b) => b.toString(16).padStart(2, '0')).join('')
+            );
+            const ins = await env.DB.prepare(
+                "INSERT INTO customers (name, phone, email, password_hash, type, status) VALUES (?, '', ?, ?, 'retail', 'active')"
+            )
+                .bind(gName, gEmail, dummyHash)
+                .run();
+            const newId = Number(ins.meta?.last_row_id || 0);
+            row = await env.DB.prepare('SELECT * FROM customers WHERE id = ? LIMIT 1').bind(newId).first();
+        }
+        const user = formatAuthUser(row);
+        const personalLink = await ensurePersonalLinkForUser(env, user, url.origin).catch(() => null);
+        const secret = await getSigningSecret(env);
+        const token = await signToken({ uid: user.id, exp: Date.now() + 86400000 * 7 }, secret);
+        const csrfToken = await signToken({ sid: session.sid, uid: user.id, exp: Date.now() + 86400000 }, secret);
+        return jsonResponse(
+            {
+                success: true,
+                provider: 'google_oauth',
+                user,
+                personal_link: personalLink,
+                csrf_token: csrfToken,
+                message: `Signed in as ${user.name} via Google.`,
+            },
+            200,
+            { 'set-cookie': buildCookieHeader(SESSION_COOKIE, token, 86400 * 7, true) }
+        );
+    }
+
+    if (action === 'firebase_phone_verify') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'POST method required.' }, 405);
+        }
+        const fbKey = String(env.FIREBASE_WEB_API_KEY || '').trim();
+        if (!fbKey) {
+            return jsonResponse(
+                {
+                    success: false,
+                    status: 'unconfigured',
+                    message:
+                        'Set FIREBASE_WEB_API_KEY in Cloudflare Worker Variables to enable Google Firebase Phone SMS OTP verification.',
+                },
+                422
+            );
+        }
+        const idToken = String(body.id_token || body.idToken || '').trim();
+        if (!idToken) {
+            return jsonResponse({ success: false, message: 'Firebase ID token is required.' }, 400);
+        }
+        let fbUser = null;
+        try {
+            const resp = await fetch(
+                `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbKey)}`,
+                {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ idToken }),
+                }
+            );
+            const data = await resp.json().catch(() => ({}));
+            fbUser = resp.ok && Array.isArray(data?.users) ? data.users[0] : null;
+        } catch {
+            return jsonResponse({ success: false, message: 'Could not verify Firebase phone token right now.' }, 502);
+        }
+        const verifiedPhone = String(fbUser?.phoneNumber || '').trim();
+        const phone10 = normalizePhone10(verifiedPhone);
+        if (!verifiedPhone || !phone10) {
+            return jsonResponse(
+                { success: false, message: 'Firebase token does not contain a verified phone number.' },
+                401
+            );
+        }
+        const secret = await getSigningSecret(env);
+        const verifiedToken = await signToken(
+            { verified: true, channel: 'firebase_sms', identity: phone10, phone: verifiedPhone, exp: Date.now() + 900000 },
+            secret
+        );
+        return jsonResponse({
+            success: true,
+            verified: true,
+            provider: 'firebase_phone_auth',
+            phone: verifiedPhone,
+            phone10,
+            verification_token: verifiedToken,
+            message: 'Mobile number verified via Google Firebase Authentication.',
+        });
+    }
+
     if (action === 'send_otp') {
         const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
             .trim()
@@ -8944,6 +9114,8 @@ async function verifyAdminCsrf(request, url, env, session) {
                 'reset_password',
                 'send_otp',
                 'verify_otp',
+                'google_login',
+                'firebase_phone_verify',
                 'admin_login',
                 'admin_setup',
                 'verify_personal_link',
