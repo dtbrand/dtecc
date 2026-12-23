@@ -10001,7 +10001,7 @@ export async function routeApiRequest(request, url, env, session) {
                     .run();
                 return jsonResponse({ success: true, id, message: 'Banner updated in D1.' });
             }
-            if (action === 'toggle_banner' || action === 'toggle_status') {
+            if (action === 'toggle_banner') {
                 if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const cur = await env.DB.prepare('SELECT status FROM banners WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
@@ -10058,6 +10058,15 @@ export async function routeApiRequest(request, url, env, session) {
                     { success: true, id: Number(ins.meta?.last_row_id || 0), message: 'Announcement saved in D1.' },
                     201
                 );
+            }
+            if (action === 'toggle_announcement' && id > 0) {
+                const cur = await env.DB.prepare('SELECT status FROM announcements WHERE id = ? LIMIT 1')
+                    .bind(id)
+                    .first();
+                if (!cur) return jsonResponse({ success: false, message: 'Announcement not found.' }, 404);
+                const next = String(body.status || (cur.status === 'active' ? 'inactive' : 'active')).toLowerCase();
+                await env.DB.prepare('UPDATE announcements SET status = ? WHERE id = ?').bind(next, id).run();
+                return jsonResponse({ success: true, id, status: next, message: `Announcement marked ${next}.` });
             }
             if (action === 'delete_announcement' && id > 0) {
                 await env.DB.prepare('DELETE FROM announcements WHERE id = ?').bind(id).run();
@@ -10259,6 +10268,44 @@ export async function routeApiRequest(request, url, env, session) {
                 await env.DB.prepare('DELETE FROM social_channels WHERE id = ?').bind(id).run();
                 return jsonResponse({ success: true, message: 'Social channel removed.' });
             }
+            if (action === 'save_orders') {
+                const ordersObj = body.order && typeof body.order === 'object' ? body.order : {};
+                let updated = 0;
+                for (const [secId, ordVal] of Object.entries(ordersObj)) {
+                    const sid = Number(secId);
+                    if (sid > 0) {
+                        await env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?')
+                            .bind(Math.max(0, Number(ordVal || 0)), sid)
+                            .run();
+                        updated++;
+                    }
+                }
+                return jsonResponse({ success: true, updated, message: 'Homepage section order saved in D1.' });
+            }
+            if (action === 'add_product' || action === 'remove_product') {
+                const pid = Number(body.product_id || id || 0);
+                const cType = String(body.type || 'featured').toLowerCase();
+                const colMap = {
+                    featured: 'is_featured',
+                    bestseller: 'is_bestseller',
+                    new_arrival: 'is_new_arrival',
+                    trending: 'is_featured',
+                };
+                const col = colMap[cType] || 'is_featured';
+                if (pid <= 0) return jsonResponse({ success: false, message: 'Valid product_id required.' }, 400);
+                const val = action === 'add_product' ? 1 : 0;
+                await env.DB.prepare(`UPDATE products SET ${col} = ? WHERE id = ?`).bind(val, pid).run();
+                return jsonResponse({
+                    success: true,
+                    product_id: pid,
+                    type: cType,
+                    pinned: val,
+                    message:
+                        val === 1
+                            ? `Product #${pid} pinned to ${cType} reel in D1.`
+                            : `Product #${pid} removed from ${cType} reel.`,
+                });
+            }
             if (action === 'toggle_status' && id > 0) {
                 const tbl =
                     body.target === 'announcement'
@@ -10266,9 +10313,16 @@ export async function routeApiRequest(request, url, env, session) {
                         : body.target === 'collection'
                           ? 'curated_collections'
                           : 'banners';
-                const next = body.current_status === 'active' ? 'inactive' : 'active';
+                const cur = await env.DB.prepare(`SELECT status FROM ${tbl} WHERE id = ? LIMIT 1`).bind(id).first();
+                if (!cur) return jsonResponse({ success: false, message: 'Record not found.' }, 404);
+                const next =
+                    body.status && ['active', 'inactive'].includes(String(body.status).toLowerCase())
+                        ? String(body.status).toLowerCase()
+                        : String(cur.status || 'active') === 'active'
+                          ? 'inactive'
+                          : 'active';
                 await env.DB.prepare(`UPDATE ${tbl} SET status = ? WHERE id = ?`).bind(next, id).run();
-                return jsonResponse({ success: true, id, status: next, message: 'Status updated.' });
+                return jsonResponse({ success: true, id, status: next, message: `Status updated to ${next}.` });
             }
             if (action === 'save_merchandising') {
                 const catName = String(body.category || 'default').trim();

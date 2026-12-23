@@ -207,7 +207,7 @@ $sampleVars = [
                     </a>
                     <button type="button" class="dt-btn-gold" onclick="openAddTemplateModal()">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#111827" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>+ Add Template</span>
+                        <span>Add Template</span>
                     </button>
                 </div>
             </div>

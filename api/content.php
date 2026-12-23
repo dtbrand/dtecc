@@ -81,7 +81,6 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                 exit;
 
             case 'toggle_banner':
-            case 'toggle_status':
                 $bid = (int)($postData['id'] ?? 0);
                 if ($bid <= 0) {
                     http_response_code(400);
@@ -101,6 +100,195 @@ if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     : ($row['status'] === 'active' ? 'inactive' : 'active');
                 $pdo->prepare("UPDATE banners SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$next, $bid]);
                 echo json_encode(['success' => true, 'id' => $bid, 'status' => $next, 'message' => 'Banner status set to ' . $next . '.']);
+                exit;
+
+            case 'toggle_status':
+                $tid = (int)($postData['id'] ?? 0);
+                if ($tid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid record ID required.']);
+                    exit;
+                }
+                $target = strtolower(trim((string)($postData['target'] ?? 'banner')));
+                $tbl = $target === 'announcement' ? 'announcements' : ($target === 'collection' ? 'curated_collections' : 'banners');
+                $cur = $pdo->prepare("SELECT status FROM `{$tbl}` WHERE id = ? LIMIT 1");
+                $cur->execute([$tid]);
+                $row = $cur->fetch(\PDO::FETCH_ASSOC);
+                if (!$row) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Record not found.']);
+                    exit;
+                }
+                $next = isset($postData['status']) && in_array($postData['status'], ['active', 'inactive'], true)
+                    ? (string)$postData['status']
+                    : ((string)($row['status'] ?? 'active') === 'active' ? 'inactive' : 'active');
+                $pdo->prepare("UPDATE `{$tbl}` SET status = ? WHERE id = ?")->execute([$next, $tid]);
+                echo json_encode(['success' => true, 'id' => $tid, 'status' => $next, 'message' => 'Status updated to ' . $next . '.']);
+                exit;
+
+            case 'create_announcement':
+                $msg = trim((string)($postData['message'] ?? ''));
+                if ($msg === '') {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Announcement message is required.']);
+                    exit;
+                }
+                $pdo->prepare("INSERT INTO announcements (title, message, link_url, bg_color, text_color, placement, status, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+                    ->execute([
+                        trim((string)($postData['title'] ?? '')),
+                        $msg,
+                        trim((string)($postData['link_url'] ?? '/shop')),
+                        trim((string)($postData['bg_color'] ?? '#8A681F')),
+                        trim((string)($postData['text_color'] ?? '#FFFFFF')),
+                        trim((string)($postData['placement'] ?? 'top_bar')),
+                        trim((string)($postData['status'] ?? 'active')),
+                        (int)($postData['display_order'] ?? 1),
+                    ]);
+                echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'message' => 'Announcement saved.']);
+                exit;
+
+            case 'toggle_announcement':
+                $aid = (int)($postData['id'] ?? 0);
+                if ($aid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid announcement ID required.']);
+                    exit;
+                }
+                $cur = $pdo->prepare("SELECT status FROM announcements WHERE id = ? LIMIT 1");
+                $cur->execute([$aid]);
+                $row = $cur->fetch(\PDO::FETCH_ASSOC);
+                if (!$row) {
+                    http_response_code(404);
+                    echo json_encode(['success' => false, 'message' => 'Announcement not found.']);
+                    exit;
+                }
+                $next = ((string)($row['status'] ?? 'active') === 'active') ? 'inactive' : 'active';
+                $pdo->prepare("UPDATE announcements SET status = ? WHERE id = ?")->execute([$next, $aid]);
+                echo json_encode(['success' => true, 'id' => $aid, 'status' => $next, 'message' => 'Announcement marked ' . $next . '.']);
+                exit;
+
+            case 'delete_announcement':
+                $aid = (int)($postData['id'] ?? 0);
+                if ($aid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid announcement ID required.']);
+                    exit;
+                }
+                $pdo->prepare("DELETE FROM announcements WHERE id = ?")->execute([$aid]);
+                echo json_encode(['success' => true, 'id' => $aid, 'message' => 'Announcement deleted.']);
+                exit;
+
+            case 'create_collection':
+                $cTitle = trim((string)($postData['title'] ?? ''));
+                if ($cTitle === '') {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Collection title is required.']);
+                    exit;
+                }
+                $cSlug = strtolower(trim((string)preg_replace('/[^a-z0-9]+/i', '-', (string)($postData['slug'] ?? $cTitle)), '-')) ?: ('col-' . time());
+                $cIds = $postData['product_ids_json'] ?? json_encode($postData['product_ids'] ?? []);
+                $pdo->prepare("INSERT INTO curated_collections (title, slug, description, image_url, product_ids_json, status, display_order) VALUES (?, ?, ?, ?, ?, ?, ?)")
+                    ->execute([
+                        $cTitle,
+                        $cSlug,
+                        trim((string)($postData['description'] ?? '')),
+                        trim((string)($postData['image_url'] ?? '/assets/images/product1.png')),
+                        is_string($cIds) ? $cIds : '[]',
+                        trim((string)($postData['status'] ?? 'active')),
+                        (int)($postData['display_order'] ?? 1),
+                    ]);
+                echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'slug' => $cSlug, 'message' => 'Collection created.']);
+                exit;
+
+            case 'create_section':
+                $sTitle = trim((string)($postData['title'] ?? ''));
+                $sKey = strtolower(trim((string)preg_replace('/[^a-z0-9_]+/i', '_', (string)($postData['section_key'] ?? $sTitle)), '_')) ?: ('sec_' . time());
+                $pdo->prepare("INSERT INTO homepage_sections (section_key, title, subtitle, display_order, is_active) VALUES (?, ?, ?, ?, 1)")
+                    ->execute([$sKey, $sTitle !== '' ? $sTitle : $sKey, trim((string)($postData['subtitle'] ?? '')), (int)($postData['display_order'] ?? 1)]);
+                echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'message' => 'Homepage section created.']);
+                exit;
+
+            case 'toggle_active':
+                $sid = (int)($postData['id'] ?? 0);
+                if ($sid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid section ID required.']);
+                    exit;
+                }
+                $nextActive = ((string)($postData['current_active'] ?? '1') === '1') ? 0 : 1;
+                $pdo->prepare("UPDATE homepage_sections SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$nextActive, $sid]);
+                echo json_encode(['success' => true, 'id' => $sid, 'is_active' => $nextActive, 'message' => 'Section visibility updated.']);
+                exit;
+
+            case 'save_orders':
+                $orders = $postData['order'] ?? [];
+                if (is_array($orders)) {
+                    foreach ($orders as $secId => $ordVal) {
+                        $sid = (int)$secId;
+                        if ($sid > 0) {
+                            $pdo->prepare("UPDATE homepage_sections SET display_order = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([max(0, (int)$ordVal), $sid]);
+                        }
+                    }
+                }
+                echo json_encode(['success' => true, 'message' => 'Homepage section order saved.']);
+                exit;
+
+            case 'create_template':
+                $tTitle = trim((string)($postData['title'] ?? 'Template'));
+                $tKey = strtolower(trim((string)preg_replace('/[^a-z0-9_-]+/i', '-', (string)($postData['template_key'] ?? $tTitle)), '-')) ?: ('tpl-' . time());
+                $pdo->prepare("INSERT INTO share_templates (template_key, channel, title, content_body, status) VALUES (?, ?, ?, ?, ?)")
+                    ->execute([$tKey, trim((string)($postData['channel'] ?? 'whatsapp')), $tTitle, (string)($postData['content_body'] ?? ($postData['content'] ?? '')), trim((string)($postData['status'] ?? 'active'))]);
+                echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'template_key' => $tKey, 'message' => 'Share template created.']);
+                exit;
+
+            case 'delete_template':
+                $tid = (int)($postData['id'] ?? 0);
+                if ($tid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid template ID required.']);
+                    exit;
+                }
+                $pdo->prepare("DELETE FROM share_templates WHERE id = ?")->execute([$tid]);
+                echo json_encode(['success' => true, 'id' => $tid, 'message' => 'Share template deleted.']);
+                exit;
+
+            case 'create_channel':
+                $pdo->prepare("INSERT INTO social_channels (platform, title, handle, url, display_order, status) VALUES (?, ?, ?, ?, ?, 'active')")
+                    ->execute([
+                        trim((string)($postData['platform'] ?? 'whatsapp')),
+                        trim((string)($postData['title'] ?? 'Channel')),
+                        trim((string)($postData['handle'] ?? '')),
+                        trim((string)($postData['url'] ?? '')),
+                        (int)($postData['display_order'] ?? 1),
+                    ]);
+                echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'message' => 'Social channel added.']);
+                exit;
+
+            case 'delete_channel':
+                $cid = (int)($postData['id'] ?? 0);
+                if ($cid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid channel ID required.']);
+                    exit;
+                }
+                $pdo->prepare("DELETE FROM social_channels WHERE id = ?")->execute([$cid]);
+                echo json_encode(['success' => true, 'id' => $cid, 'message' => 'Social channel deleted.']);
+                exit;
+
+            case 'add_product':
+            case 'remove_product':
+                $pid = (int)($postData['product_id'] ?? ($postData['id'] ?? 0));
+                $cType = strtolower(trim((string)($postData['type'] ?? 'featured')));
+                $colMap = ['featured' => 'is_featured', 'bestseller' => 'is_bestseller', 'new_arrival' => 'is_new_arrival', 'trending' => 'is_featured'];
+                $col = $colMap[$cType] ?? 'is_featured';
+                if ($pid <= 0) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Valid product_id required.']);
+                    exit;
+                }
+                $val = $action === 'add_product' ? 1 : 0;
+                $pdo->prepare("UPDATE products SET `{$col}` = ? WHERE id = ?")->execute([$val, $pid]);
+                echo json_encode(['success' => true, 'product_id' => $pid, 'type' => $cType, 'pinned' => $val, 'message' => $val === 1 ? "Product #{$pid} pinned to {$cType} reel." : "Product #{$pid} removed from {$cType} reel."]);
                 exit;
 
             case 'delete_banner':

@@ -461,10 +461,28 @@
                 e.preventDefault();
                 const body = {};
                 new FormData(form).forEach((v, k) => {
-                    body[k] = typeof v === 'string' ? v : '';
+                    const val = typeof v === 'string' ? v : '';
+                    const bracket = k.match(/^([^[\]]+)\[([^\]]+)\]$/);
+                    if (bracket) {
+                        if (!body[bracket[1]] || typeof body[bracket[1]] !== 'object') body[bracket[1]] = {};
+                        body[bracket[1]][bracket[2]] = val;
+                    } else {
+                        body[k] = val;
+                    }
                 });
                 if (endpoint === '/api/content.php' && body.action === 'toggle_status') {
-                    body.action = 'toggle_banner';
+                    body.target = path.includes('/announcements')
+                        ? 'announcement'
+                        : path.includes('/collections')
+                          ? 'collection'
+                          : 'banner';
+                }
+                if (
+                    endpoint === '/api/content.php' &&
+                    (body.action === 'add_product' || body.action === 'remove_product') &&
+                    !body.type
+                ) {
+                    body.type = new URLSearchParams(window.location.search).get('type') || 'featured';
                 }
                 const res = await fetch(endpoint, {
                     method: 'POST',
@@ -482,7 +500,10 @@
                     })
                     .catch(() => ({ success: false, message: 'Network error — change was NOT saved.' }));
                 notify((res && res.message) || 'Saved in D1!', res && res.success ? 'success' : 'error');
-                if (res && res.success) setTimeout(() => window.location.reload(), 450);
+                if (res && res.success) {
+                    const hydrated = await hydrateMarketingLive();
+                    if (!hydrated) setTimeout(() => window.location.reload(), 450);
+                }
             });
         });
     }
@@ -1972,6 +1993,424 @@
         });
     }
 
+    function escHtml(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    async function dtEdgePostJson(endpoint, payload) {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': window.DT_ADMIN_CSRF_TOKEN || '',
+            },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data || data.success === false) {
+            throw new Error((data && data.message) || `Request failed (HTTP ${res.status})`);
+        }
+        return data;
+    }
+
+    async function hydrateMarketingLive() {
+        const path = window.location.pathname;
+        // Banners & sliders manage their own native live hydration directly in-page
+        if (path.includes('/admin/marketing/banners') || path.includes('/admin/marketing/sliders')) {
+            return false;
+        }
+        const isAnn = path.includes('/admin/marketing/announcements');
+        const isCol = path.includes('/admin/marketing/collections');
+        const isSoc = path.includes('/admin/marketing/social');
+        const isTpl = path.includes('/admin/marketing/share-templates');
+        const isHp = path.includes('/admin/marketing/homepage');
+        const isSeo = path.includes('/admin/marketing/seo');
+        const isCur = path.includes('/admin/marketing/curation');
+        const isCoupons = path.endsWith('/admin/marketing/') || path.endsWith('/admin/marketing/index.php');
+        const isPendingPay = path.includes('/admin/payments/pending');
+
+        if (!isAnn && !isCol && !isSoc && !isTpl && !isHp && !isSeo && !isCur && !isCoupons && !isPendingPay) {
+            return false;
+        }
+
+        try {
+            if (isCoupons) {
+                const tbody = document.querySelector('table tbody');
+                if (!tbody) return false;
+                const r = await fetch('/api/coupons.php', { credentials: 'same-origin', cache: 'no-store' });
+                if (!r.ok) return false;
+                const d = await r.json().catch(() => null);
+                const rows = (d && (d.coupons || d.data)) || [];
+                if (!Array.isArray(rows)) return false;
+                tbody.innerHTML =
+                    rows.length === 0
+                        ? '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No coupons in database.</td></tr>'
+                        : rows
+                              .map((c) => {
+                                  const id = Number(c.id || 0);
+                                  const code = escHtml(c.code || '');
+                                  const val = Number(c.discount_value || c.value || 0);
+                                  const dtype = String(c.discount_type || c.type || 'percent');
+                                  const label = dtype.includes('percent') ? `${val}% OFF` : `₹${val} OFF`;
+                                  const st = escHtml(c.status || 'active');
+                                  return `<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">
+                                      <td style="padding:10px 14px;font-weight:800;color:#8A681F;"><code>${code}</code></td>
+                                      <td style="padding:10px 14px;font-weight:700;">${escHtml(label)}</td>
+                                      <td style="padding:10px 14px;">₹${Number(c.min_order_amount || 0)}</td>
+                                      <td style="padding:10px 14px;">${Number(c.usage_count || c.used_count || 0)} / ${escHtml(c.usage_limit || '∞')}</td>
+                                      <td style="padding:10px 14px;">${escHtml(c.expires_at || 'No expiry')}</td>
+                                      <td style="padding:10px 14px;"><span class="adm-badge ${st === 'active' ? 'success' : ''}">${st}</span></td>
+                                      <td style="padding:10px 14px;text-align:right;"><button type="button" class="dt-btn-danger" data-edge-del-coupon="${id}" style="font-size:11px;padding:4px 8px;">Delete</button></td>
+                                  </tr>`;
+                              })
+                              .join('');
+                tbody.querySelectorAll('[data-edge-del-coupon]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const cid = Number(btn.getAttribute('data-edge-del-coupon'));
+                        if (!confirm(`Delete coupon #${cid}?`)) return;
+                        try {
+                            await dtEdgePostJson('/api/coupons.php', { action: 'delete_coupon', id: cid });
+                            notify('Coupon deleted.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isCur) {
+                const grid = document.querySelector('.dt-product-grid');
+                if (!grid) return false;
+                const cType = new URLSearchParams(window.location.search).get('type') || 'featured';
+                const colMap = {
+                    featured: 'is_featured',
+                    bestseller: 'is_bestseller',
+                    new_arrival: 'is_new_arrival',
+                    trending: 'is_featured',
+                };
+                const flagCol = colMap[cType] || 'is_featured';
+                const r = await fetch('/api/products.php?per_page=200', {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                });
+                if (!r.ok) return false;
+                const d = await r.json().catch(() => null);
+                const list = ((d && (d.products || d.data)) || []).filter((p) => Number(p[flagCol] || 0) === 1);
+                grid.innerHTML =
+                    list.length === 0
+                        ? '<div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;border:1.5px dashed #EAE5D9;border-radius:10px;">No products pinned in this reel yet.</div>'
+                        : list
+                              .map((p) => {
+                                  const pid = Number(p.id || 0);
+                                  const img = escHtml(p.primary_image || p.image_url || '/assets/images/product1.png');
+                                  return `<div class="dt-prod-card" style="background:#FFF;border:1.5px solid #EAE5D9;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;">
+                                      <img src="${img}" style="width:100%;height:140px;object-fit:cover;object-position:top center;" onerror="this.src='/assets/images/product1.png';">
+                                      <div style="padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                                          <div><div style="font-weight:800;font-size:12.5px;color:#111827;">${escHtml(p.title || '')}</div><div style="font-size:11px;color:#8A681F;font-weight:700;">₹${Number(p.retail_price || 0).toLocaleString('en-IN')}</div></div>
+                                          <button type="button" class="dt-btn-danger" data-edge-unpin="${pid}" style="width:100%;font-size:11px;">Remove from Reel</button>
+                                      </div>
+                                  </div>`;
+                              })
+                              .join('');
+                grid.querySelectorAll('[data-edge-unpin]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const pid = Number(btn.getAttribute('data-edge-unpin'));
+                        try {
+                            await dtEdgePostJson('/api/content.php', {
+                                action: 'remove_product',
+                                product_id: pid,
+                                type: cType,
+                            });
+                            notify(`Removed product #${pid} from ${cType} reel.`, 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isPendingPay) {
+                const tbody = document.querySelector('table tbody');
+                if (!tbody) return false;
+                const r = await fetch('/api/payments.php?status=pending', {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                });
+                if (!r.ok) return false;
+                const d = await r.json().catch(() => null);
+                const txs = (d && (d.transactions || d.payments || d.data)) || [];
+                if (!Array.isArray(txs)) return false;
+                const pendingOnly = txs.filter(
+                    (t) =>
+                        String(t.status || '')
+                            .toLowerCase()
+                            .includes('pending') ||
+                        String(t.status || '')
+                            .toLowerCase()
+                            .includes('await')
+                );
+                if (pendingOnly.length === 0) {
+                    tbody.innerHTML =
+                        '<tr><td colspan="8" style="text-align:center;padding:35px;color:#64748B;">All payments verified! Zero pending items in queue.</td></tr>';
+                }
+                return true;
+            }
+
+            // Content API backed marketing pages
+            const r = await fetch('/api/content.php?all=1', { credentials: 'same-origin', cache: 'no-store' });
+            if (!r.ok) return false;
+            const d = await r.json().catch(() => null);
+            if (!d || !d.success) return false;
+
+            if (isAnn) {
+                const tbody = document.querySelector('table tbody');
+                if (!tbody) return false;
+                const items = Array.isArray(d.announcements) ? d.announcements : [];
+                tbody.innerHTML =
+                    items.length === 0
+                        ? '<tr><td colspan="7" style="padding:24px;text-align:center;color:#64748B;">No announcements created.</td></tr>'
+                        : items
+                              .map((a) => {
+                                  const id = Number(a.id || 0);
+                                  const st = String(a.status || 'active');
+                                  const isAct = st === 'active';
+                                  return `<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">
+                                      <td style="padding:10px 14px;font-weight:800;color:#8A681F;">#${id}</td>
+                                      <td style="padding:10px 14px;"><div style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;background:${escHtml(a.bg_color || '#8A681F')};color:${escHtml(a.text_color || '#FFF')};">Sample</div></td>
+                                      <td style="padding:10px 14px;"><div style="font-weight:700;color:#1E293B;">${a.title ? `<strong>${escHtml(a.title)}:</strong> ` : ''}${escHtml(a.message || '')}</div></td>
+                                      <td style="padding:10px 14px;">${a.link_url ? `<code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">${escHtml(a.link_url)}</code>` : '<span style="color:#94A3B8;font-size:11px;">None</span>'}</td>
+                                      <td style="padding:10px 14px;"><span class="adm-badge gold" style="font-size:10px;">${escHtml(a.placement || 'top_bar')}</span></td>
+                                      <td style="padding:10px 14px;"><span class="adm-badge ${isAct ? 'success' : ''}" style="font-size:10.5px;">${isAct ? 'Active' : 'Inactive'}</span></td>
+                                      <td style="padding:10px 14px;text-align:right;"><div style="display:inline-flex;gap:6px;">
+                                          <button type="button" class="dt-btn-pale" data-edge-toggle-ann="${id}" style="font-size:11px;padding:4px 8px;">${isAct ? 'Disable' : 'Enable'}</button>
+                                          <button type="button" class="dt-btn-danger" data-edge-del-ann="${id}" style="font-size:11px;padding:4px 8px;">Delete</button>
+                                      </div></td>
+                                  </tr>`;
+                              })
+                              .join('');
+                tbody.querySelectorAll('[data-edge-toggle-ann]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-toggle-ann'));
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'toggle_announcement', id });
+                            notify('Announcement status updated.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                tbody.querySelectorAll('[data-edge-del-ann]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-del-ann'));
+                        if (!confirm(`Delete announcement #${id}?`)) return;
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'delete_announcement', id });
+                            notify('Announcement deleted.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isCol) {
+                const tbody = document.querySelector('table tbody');
+                if (!tbody) return false;
+                const items = Array.isArray(d.collections) ? d.collections : [];
+                tbody.innerHTML =
+                    items.length === 0
+                        ? '<tr><td colspan="7" style="padding:24px;text-align:center;color:#64748B;">No collections in database.</td></tr>'
+                        : items
+                              .map((col) => {
+                                  const id = Number(col.id || 0);
+                                  const st = String(col.status || 'active');
+                                  const isAct = st === 'active';
+                                  let pCount = 0;
+                                  try {
+                                      const arr = JSON.parse(col.product_ids_json || '[]');
+                                      if (Array.isArray(arr)) pCount = arr.length;
+                                  } catch {
+                                      pCount = 0;
+                                  }
+                                  return `<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">
+                                      <td style="padding:10px 14px;font-weight:800;color:#8A681F;">#${Number(col.display_order || 0)}</td>
+                                      <td style="padding:10px 14px;"><div style="width:60px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url('${escHtml(col.image_url || '/assets/images/product1.png')}');"></div></td>
+                                      <td style="padding:10px 14px;"><div style="font-weight:800;color:#1E293B;">${escHtml(col.title || '')}</div><div style="font-size:11px;color:#64748B;">${escHtml(col.description || '')}</div></td>
+                                      <td style="padding:10px 14px;"><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">/collections/${escHtml(col.slug || '')}</code></td>
+                                      <td style="padding:10px 14px;font-weight:700;">${pCount}</td>
+                                      <td style="padding:10px 14px;"><span class="adm-badge ${isAct ? 'success' : ''}" style="font-size:10.5px;">${isAct ? 'Active' : 'Inactive'}</span></td>
+                                      <td style="padding:10px 14px;text-align:right;"><div style="display:inline-flex;gap:6px;">
+                                          <button type="button" class="dt-btn-pale" data-edge-toggle-col="${id}" style="font-size:11px;padding:4px 8px;">${isAct ? 'Disable' : 'Enable'}</button>
+                                          <button type="button" class="dt-btn-danger" data-edge-del-col="${id}" style="font-size:11px;padding:4px 8px;">Delete</button>
+                                      </div></td>
+                                  </tr>`;
+                              })
+                              .join('');
+                tbody.querySelectorAll('[data-edge-toggle-col]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-toggle-col'));
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'toggle_collection', id });
+                            notify('Collection status updated.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                tbody.querySelectorAll('[data-edge-del-col]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-del-col'));
+                        if (!confirm(`Delete collection #${id}?`)) return;
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'delete_collection', id });
+                            notify('Collection deleted.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isSoc) {
+                const firstCard = document.querySelector('.dt-channel-card');
+                const container = firstCard && firstCard.parentElement;
+                if (!container) return false;
+                const items = Array.isArray(d.social_channels) ? d.social_channels : [];
+                container.innerHTML =
+                    items.length === 0
+                        ? '<div style="padding:24px;text-align:center;color:#64748B;border:1.5px dashed #EAE5D9;border-radius:10px;">No social channels configured.</div>'
+                        : items
+                              .map((c) => {
+                                  const id = Number(c.id || 0);
+                                  const key = escHtml(c.channel_key || c.platform || 'social');
+                                  const url = escHtml(c.url || '#');
+                                  return `<div class="dt-channel-card">
+                                      <div style="flex:1;">
+                                          <div style="display:flex;align-items:center;gap:8px;"><h4 style="margin:0;font-size:14px;font-weight:800;color:#111827;">${escHtml(c.title || '')}</h4><span class="adm-badge gold" style="font-size:10px;text-transform:uppercase;">${key}</span></div>
+                                          <div style="font-size:12px;color:#475569;margin-top:2px;"><strong>Handle:</strong> ${escHtml(c.handle || 'Direct Link')} &bull; <code style="font-size:11px;">${url}</code></div>
+                                      </div>
+                                      <div style="display:flex;align-items:center;gap:8px;">
+                                          <a href="${url}" target="_blank" class="dt-btn-pale" style="font-size:11.5px;">Verify Link</a>
+                                          <button type="button" class="dt-btn-danger" data-edge-del-chan="${id}" style="font-size:11.5px;">Delete</button>
+                                      </div>
+                                  </div>`;
+                              })
+                              .join('');
+                container.querySelectorAll('[data-edge-del-chan]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-del-chan'));
+                        if (!confirm(`Delete social channel #${id}?`)) return;
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'delete_channel', id });
+                            notify('Social channel deleted.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isTpl) {
+                const delBtn = document.querySelector('input[name="action"][value="delete_template"]');
+                const card = delBtn && delBtn.closest('.adm-card');
+                const grid = card && card.parentElement;
+                if (!grid) return false;
+                const items = Array.isArray(d.share_templates) ? d.share_templates : [];
+                grid.innerHTML =
+                    items.length === 0
+                        ? '<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748B;">No share templates in database.</div>'
+                        : items
+                              .map((t) => {
+                                  const id = Number(t.id || 0);
+                                  const body = String(t.content_body || '');
+                                  const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(body);
+                                  return `<div class="adm-card" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+                                      <div>
+                                          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+                                              <div><h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">${escHtml(t.title || '')}</h3><code style="font-size:11px;color:#64748B;">${escHtml(t.template_key || '')}</code></div>
+                                              <span class="adm-badge gold" style="font-size:10.5px;text-transform:uppercase;">${escHtml(t.channel || 'whatsapp')}</span>
+                                          </div>
+                                          <div style="background:#E5DDD5;padding:12px;border-radius:8px;border:1px solid #D1D5DB;"><div class="dt-wa-bubble">${escHtml(body)}</div></div>
+                                      </div>
+                                      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #F1F5F9;padding-top:10px;">
+                                          <a href="${waUrl}" target="_blank" class="dt-btn-emerald" style="font-size:11px;">Test on WhatsApp</a>
+                                          <button type="button" class="dt-btn-danger" data-edge-del-tpl="${id}" style="font-size:11px;">Delete</button>
+                                      </div>
+                                  </div>`;
+                              })
+                              .join('');
+                grid.querySelectorAll('[data-edge-del-tpl]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = Number(btn.getAttribute('data-edge-del-tpl'));
+                        if (!confirm(`Delete share template #${id}?`)) return;
+                        try {
+                            await dtEdgePostJson('/api/content.php', { action: 'delete_template', id });
+                            notify('Share template deleted.', 'success');
+                            hydrateMarketingLive();
+                        } catch (e) {
+                            notify(e.message, 'error');
+                        }
+                    });
+                });
+                return true;
+            }
+
+            if (isHp && Array.isArray(d.homepage_sections)) {
+                const badge = document.querySelector('.adm-page-title .adm-badge');
+                if (badge) badge.textContent = `${d.homepage_sections.length} Sections`;
+                d.homepage_sections.forEach((sec) => {
+                    const ordInput = document.querySelector(`input[name="order[${sec.id}]"]`);
+                    if (ordInput) ordInput.value = String(sec.display_order || 0);
+                    const toggleForm = document.getElementById(`formToggle-${sec.id}`);
+                    if (toggleForm) {
+                        const cur = toggleForm.querySelector('input[name="current_active"]');
+                        if (cur) cur.value = Number(sec.is_active) === 1 ? '1' : '0';
+                        const btn = document.querySelector(`button[form="formToggle-${sec.id}"]`);
+                        if (btn) btn.textContent = Number(sec.is_active) === 1 ? 'Disable' : 'Enable';
+                    }
+                });
+                return true;
+            }
+
+            if (isSeo && Array.isArray(d.seo)) {
+                const routeEl = document.querySelector('input[name="page_route"], select[name="page_route"]');
+                const curRoute = routeEl ? routeEl.value : '/';
+                const match = d.seo.find((s) => String(s.page_route || '') === curRoute);
+                if (match) {
+                    const setV = (sel, v) => {
+                        const el = document.querySelector(sel);
+                        if (el && v != null) el.value = String(v);
+                    };
+                    setV('[name="meta_title"]', match.meta_title);
+                    setV('[name="meta_description"]', match.meta_description);
+                    setV('[name="meta_keywords"]', match.meta_keywords);
+                }
+                return true;
+            }
+            return false;
+        } catch {
+            return false;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         if (window.location.pathname.includes('/admin/login')) {
             initLoginBridge();
@@ -1981,6 +2420,7 @@
         wireLegacyForms();
         hydrateSidebarAndStatus();
         hydrateDetailPage();
+        hydrateMarketingLive();
         initCommandPaletteAndStatusBar();
         initLiveAutoSync();
     });
