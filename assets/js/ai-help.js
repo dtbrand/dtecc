@@ -1380,6 +1380,12 @@
                     return;
                 }
 
+                if (data.detected_language) {
+                    _selectedLang = String(data.detected_language);
+                    try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+                    var selSync = document.getElementById('dtccLangSelect');
+                    if (selSync) selSync.value = _selectedLang;
+                }
                 var botHtml = '<div class="dt-ai-msg is-bot"><div>' + formatRichText(data.reply || '') + '</div>';
                 if (att) {
                     var waShare =

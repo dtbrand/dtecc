@@ -1240,135 +1240,212 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             replyText = `Matching active items for your tier (${role}):\n- ${summaryLines.join('\n- ')}`;
         }
     } else {
-        const docs =
-            (
-                await env.DB.prepare(
-                    isAdmin
-                        ? 'SELECT * FROM ai_knowledge_docs WHERE is_active = 1 ORDER BY id ASC'
-                        : "SELECT * FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC"
-                )
-                    .bind(...(isAdmin ? [] : [role === 'guest' ? 'retail' : role]))
-                    .all()
-                    .catch(() => ({ results: [] }))
-            ).results || [];
-        const kwSynonyms = [
-            { match: ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], doc: ['return', 'refund', 'exchange'] },
-            { match: ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'time', 'days', 'kab'], doc: ['shipping', 'delivery', 'dispatch'] },
-            { match: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], doc: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller'] },
-            { match: ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash'], doc: ['payment', 'upi', 'cod', 'razorpay'] },
-            { match: ['whatsapp', 'support', 'contact', 'number', 'phone'], doc: ['whatsapp', 'support'] },
+        const activeLangKeyInit = String(ctx?.language || '').trim().toLowerCase();
+        // 1. Check language switch FIRST so "Hindi me baat kro" / "English me baat kro" / "Gujarat me baat kro"
+        //    NEVER falsely trigger human handoff ("baat")!
+        const langSwitchPatterns = [
+            { code: 'hi-IN', rx: /\b(?:hindi|हिन्दी|हिंदी)\b/i, reply: 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको क्या चाहिए — *"₹5000 के अंदर सिल्क साड़ी"*, ब्रांड जानकारी, शिपिंग या ऑर्डर ट्रैकिंग?' },
+            { code: 'hi-Latn', rx: /\b(?:hinglish)\b/i, reply: 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?' },
+            { code: 'gu-IN', rx: /\b(?:gujarati|gujarat|ગુજરાતી)\b/i, reply: 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — શિપિંગ, કલેક્શન કે ઓર્ડર ટ્રેકિંગ?' },
+            { code: 'mr-IN', rx: /\b(?:marathi|मराठी)\b/i, reply: 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?' },
+            { code: 'bn-IN', rx: /\b(?:bengali|bangla|বাংলা)\b/i, reply: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?' },
+            { code: 'ta-IN', rx: /\b(?:tamil|தமிழ்)\b/i, reply: 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?' },
+            { code: 'te-IN', rx: /\b(?:telugu|తెలుగు)\b/i, reply: 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?' },
+            { code: 'kn-IN', rx: /\b(?:kannada|ಕನ್ನಡ)\b/i, reply: 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?' },
+            { code: 'ml-IN', rx: /\b(?:malayalam|മലയാളം)\b/i, reply: 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?' },
+            { code: 'pa-IN', rx: /\b(?:punjabi|ਪੰਜਾਬੀ)\b/i, reply: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?' },
+            { code: 'or-IN', rx: /\b(?:odia|oriya|ଓଡ଼ିଆ)\b/i, reply: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?' },
+            { code: 'ur-IN', rx: /\b(?:urdu|اردو)\b/i, reply: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟' },
+            { code: 'en-IN', rx: /\b(?:english|angrezi)\b/i, reply: "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand's info, shipping, or your order status." },
         ];
-        const matched = docs.filter((d) => {
-            const hay = `${d.title || ''} ${d.category || ''} ${d.content || ''}`.toLowerCase();
-            return kwSynonyms.some(
-                (g) => g.match.some((m) => lower.includes(m)) && g.doc.some((dk) => hay.includes(dk))
+        const isLangRequest =
+            /\b(baat\s*k[ar]o|baat\s*kar|bolo|boli|bolna|talk\s*in|speak\s*in|reply\s*in|switch\s*to|change\s*lang|language|bhasha|mein|me\b|in\b)/i.test(
+                lower
+            ) || langSwitchPatterns.some((lp) => lower.trim().match(lp.rx) && lower.trim().length <= 16);
+        const matchedLang = isLangRequest ? langSwitchPatterns.find((lp) => lp.rx.test(lower)) : null;
+
+        // 2. Explicit human agent / escalation check BEFORE KB lookup so "Need human support agent"
+        //    never accidentally returns the Payment Methods doc!
+        const isExplicitHuman =
+            /\b(human|real\s*person|live\s*agent|support\s*agent|customer\s*care|complaint|damage|damaged|fraud|scam|call\s*me|phone\s*call|insaan\s*se|owner\s*se\s*baat|team\s*se\s*baat|agent\s*se\s*baat|sir\s*se\s*baat|manager)\b/i.test(
+                lower
             );
-        });
-        if (matched.length > 0) {
-            facts.push(`${matched[0].title}: ${matched[0].content}`);
-            replyText = `**${matched[0].title}**\n${matched[0].content}`;
-        } else if (/\b(agent|human|help|complaint|refund|damage|problem|baat|call)\b/i.test(lower)) {
+
+        if (matchedLang) {
+            toolCalled = 'language_switch';
+            ctx.detected_language = matchedLang.code;
+            ctx.language = matchedLang.code;
+            facts.push(`User switched conversation language to ${matchedLang.code}.`);
+            replyText = matchedLang.reply;
+        } else if (isExplicitHuman) {
+            toolCalled = 'human_handoff';
             handoffSuggested = true;
-            facts.push('Customer requested human support handoff.');
-            replyText =
-                'I have prepared direct handoff options to our Surat support team. You can log a support ticket below or chat directly on WhatsApp (+91 70463 63528).';
-        } else {
-            const langChoice = lower.trim();
-            const langSwitchReplies = {
-                hindi: 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है — जैसे *"₹5000 के अंदर सिल्क साड़ी"*, *"बनारसी कलेक्शन"*, शिपिंग जानकारी, या अपना ऑर्डर ट्रैक करना है?',
-                'हिन्दी': 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
-                'हिंदी': 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
-                hinglish: 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — jaise *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?',
-                gujarati: 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — જેમ કે *"₹5000 ની અંદર સિલ્ક સાડી"*, શિપિંગ માહિતી, અથવા ઓર્ડર ટ્રેક કરવો છે?',
-                'ગુજરાતી': 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે?',
-                marathi: 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?',
-                bengali: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?',
-                bangla: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?',
-                tamil: 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?',
-                telugu: 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?',
-                kannada: 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?',
-                malayalam: 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?',
-                punjabi: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?',
-                odia: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?',
-                urdu: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟',
-                english: "Sure! I'll reply in **English**. Ask me for sarees by fabric/budget, shipping & B2B KYC policies, or your order status.",
-            };
-            const isGreeting = /^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|salaam|good\s*(morning|afternoon|evening))\b/i.test(lower);
-            const isHowAreYou = /\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho)\b/i.test(lower);
-            const isBrandAbout = /\b(about|brand|company|who\s*are\s*you|dt\s*brand|jai\s*hanuman|surat|address|location|shop\s*address|owner)\b/i.test(lower);
-            const isExchange = /\b(change|exchange|replace|return|badal|badalna)\b/i.test(lower);
-            const isThanks = /\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye)\b/i.test(lower);
-            const activeLangKey = String(ctx?.language || '').trim().toLowerCase();
-            if (langSwitchReplies[langChoice]) {
-                toolCalled = 'language_switch';
-                facts.push(`User switched conversation language to ${langChoice}.`);
-                replyText = langSwitchReplies[langChoice];
-            } else if (isHowAreYou) {
-                toolCalled = 'small_talk';
-                facts.push('Friendly wellbeing check.');
-                if (activeLangKey === 'hi-in') {
-                    replyText = 'मैं बिल्कुल ठीक हूँ, धन्यवाद! 😊 बताइए आज आपके लिए कौन सी साड़ी या कलेक्शन दिखाऊँ — या शिपिंग/ऑर्डर से जुड़ा कोई सवाल है?';
-                } else if (activeLangKey === 'gu-in') {
-                    replyText = 'હું એકદમ મજામાં છું, આભાર! 😊 જણાવો આજે કઈ સાડી અથવા કલેક્શન બતાવું?';
-                } else if (activeLangKey === 'hi-latn') {
-                    replyText = 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi sarees"*, shipping ya order status?';
-                } else {
-                    replyText = "I'm doing great, thank you! 😊 How can I help you today — silk sarees by budget, Banarasi collection, shipping, or order tracking?";
-                }
-            } else if (isBrandAbout) {
-                toolCalled = 'brand_info';
-                facts.push("DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house offering direct depot dispatch across India for retail, reseller, retailer, and wholesale accounts. Official WhatsApp: +91 70463 63528.");
-                if (activeLangKey === 'hi-in') {
-                    replyText = '**DT Brand\'s & Jai Hanuman Tex** सूरत स्थित एथनिक वियर व सिल्क साड़ी ब्रांड है। हम सीधे सूरत डिपो से Retail, Reseller, Retailer और Wholesale ऑर्डर पूरे भारत में डिस्पैच करते हैं।\n\nआधिकारिक WhatsApp: +91 70463 63528';
-                } else if (activeLangKey === 'hi-latn') {
-                    replyText = '**DT Brand\'s & Jai Hanuman Tex** Surat-based ethnic wear aur silk saree brand hai. Hum direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528';
-                } else {
-                    replyText = "**DT Brand's & Jai Hanuman Tex** is a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
-                }
-            } else if (isExchange) {
-                toolCalled = 'exchange_policy';
-                handoffSuggested = true;
-                facts.push('For product change, exchange, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).');
-                if (activeLangKey === 'hi-in') {
-                    replyText = 'प्रोडक्ट **Change / Exchange** या रिटर्न के लिए कृपया अपना **Order Number** और पैकेट खोलने का फोटो/वीडियो हमारे WhatsApp (+91 70463 63528) पर शेयर करें या नीचे **Support Ticket** लॉग करें।';
-                } else if (activeLangKey === 'hi-latn') {
-                    replyText = 'Product **Change / Exchange** ya return ke liye apna **Order Number** aur photo/video hamare official WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!';
-                } else {
-                    replyText = 'For a **change, exchange, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below so our Surat team can assist right away.';
-                }
-            } else if (isThanks) {
-                toolCalled = 'small_talk';
-                facts.push('Polite thank you / closing.');
-                if (activeLangKey === 'hi-in') {
-                    replyText = 'आपका बहुत-बहुत धन्यवाद! 🙏 कभी भी साड़ी, शिपिंग या ऑर्डर के लिए पूछ सकते हैं।';
-                } else {
-                    replyText = "Thank you for visiting **DT Brand's & Jai Hanuman Tex**! 🙏 Feel free to ask anytime about sarees, shipping, or your order.";
-                }
-            } else if (isGreeting) {
-                toolCalled = 'greeting';
-                facts.push('Friendly greeting.');
-                if (activeLangKey === 'hi-in') {
-                    replyText = 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?';
-                } else if (activeLangKey === 'gu-in') {
-                    replyText = 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું?';
-                } else if (activeLangKey === 'hi-latn') {
-                    replyText = 'Namaste! **DT Brand\'s & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?';
-                } else {
-                    replyText = 'Namaste! Welcome to **DT Brand\'s & Jai Hanuman Tex** ✨ Tell me what you\'re looking for — e.g. *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, or your order status!';
-                }
+            facts.push('Customer requested human support handoff. Official WhatsApp: +91 70463 63528.');
+            if (activeLangKeyInit === 'hi-in') {
+                replyText = 'बिल्कुल! मैंने आपको हमारी **Surat Support Team** से सीधे जुड़ने के विकल्प नीचे दे दिए हैं — आप WhatsApp (+91 70463 63528) पर तुरंत चैट कर सकते हैं या **Support Ticket** लॉग कर सकते हैं। 🙏';
+            } else if (activeLangKeyInit === 'gu-in') {
+                replyText = 'ચોક્કસ! મેં અમારી **Surat Support Team** સાથે સીધો સંપર્ક કરવાના બટનો નીચે આપ્યા છે — WhatsApp (+91 70463 63528) અથવા **Support Ticket** પસંદ કરો. 🙏';
+            } else if (activeLangKeyInit === 'hi-latn') {
+                replyText = 'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein. Team turant reply karegi! 🙏';
             } else {
-                facts.push(
-                    'Supported self-service scopes: product search, approved policy docs, and signed-in order status.'
+                replyText = "Of course! I've added direct handoff options to our **Surat support team** below. You can chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.";
+            }
+        } else {
+            const docs =
+                (
+                    await env.DB.prepare(
+                        isAdmin
+                            ? 'SELECT * FROM ai_knowledge_docs WHERE is_active = 1 ORDER BY id ASC'
+                            : "SELECT * FROM ai_knowledge_docs WHERE is_active = 1 AND (role_scope = 'all' OR role_scope = ?) ORDER BY id ASC"
+                    )
+                        .bind(...(isAdmin ? [] : [role === 'guest' ? 'retail' : role]))
+                        .all()
+                        .catch(() => ({ results: [] }))
+                ).results || [];
+            // Note: bare 'support' removed so generic questions don't falsely return payment docs
+            const kwSynonyms = [
+                { match: ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], doc: ['return', 'refund', 'exchange'] },
+                { match: ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'kitne din', 'kab milega', 'delivery time'], doc: ['shipping', 'delivery', 'dispatch'] },
+                { match: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], doc: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller'] },
+                { match: ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash on delivery'], doc: ['payment', 'upi', 'cod', 'razorpay'] },
+                { match: ['whatsapp number', 'contact number', 'phone number'], doc: ['whatsapp'] },
+            ];
+            const matched = docs.filter((d) => {
+                const hay = `${d.title || ''} ${d.category || ''} ${d.content || ''}`.toLowerCase();
+                return kwSynonyms.some(
+                    (g) => g.match.some((m) => lower.includes(m)) && g.doc.some((dk) => hay.includes(dk))
                 );
-                if (activeLangKey === 'hi-in') {
-                    replyText = 'मैं सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, शिपिंग व एक्सचेंज नियम, और आपका ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया साड़ी का नाम, बजट या ऑर्डर नंबर लिखें।';
-                } else if (activeLangKey === 'gu-in') {
-                    replyText = 'હું આપને બજેટ પ્રમાણે સાડી શોધવામાં, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું.';
-                } else if (activeLangKey === 'hi-latn') {
-                    replyText = 'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **DT Brand\'s info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Apna sawal thoda clear likhein ya niche quick buttons try karein!';
+            });
+            if (matched.length > 0) {
+                facts.push(`${matched[0].title}: ${matched[0].content}`);
+                replyText = `**${matched[0].title}**\n${matched[0].content}`;
+            } else {
+                const activeLangKey = activeLangKeyInit;
+                const isGreeting = /^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|salaam|good\s*(morning|afternoon|evening|night)|radhe\s*radhe|jai\s*shree)/i.test(lower);
+                const isHowAreYou = /\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho|kaisa\s*hai)\b/i.test(lower);
+                const isOrigin = /\b(kha\s*se|kaha\s*se|kahan\s*se|kahaan\s*se|kidhar\s*se|where\s*are\s*you\s*from|where\s*from|kahan\s*ka|surat\s*kahan|city|address|location|dukaan|shop\s*address)\b/i.test(lower);
+                const isBrandAbout = /\b(about|brand|company|who\s*are\s*you|kaun\s*ho|tum\s*kaun|naam\s*kya|your\s*name|dt\s*brand|jai\s*hanuman|owner)\b/i.test(lower);
+                const isCatalogOverview = /\b(kya\s*milta|what\s*do\s*you\s*sell|sab\s*kuch|all\s*products|categories|collection|range|price\s*range|starting\s*price|sabse\s*sasta|rate|rates|kya\s*kya\s*hai)\b/i.test(lower);
+                const isTrust = /\b(trust|real|fake|original|genuine|safe|verified|bharosa|asli|nakli|quality)\b/i.test(lower);
+                const isOffer = /\b(discount|offer|coupon|sale|promo|kam\s*karo|bargain|sasta)\b/i.test(lower);
+                const isExchange = /\b(change|exchange|replace|return|badal|badalna|cancel)\b/i.test(lower);
+                const isThanks = /\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye|accha|bahut\s*accha|badiya|nice|great|awesome|wah|super|ok+|okay|theek\s*hai)\b/i.test(lower);
+
+                if (isHowAreYou) {
+                    toolCalled = 'small_talk';
+                    facts.push('Friendly wellbeing check.');
+                    if (activeLangKey === 'hi-in') {
+                        replyText = 'मैं बिल्कुल ठीक हूँ, शुक्रिया! 😊 आप कैसे हैं? बताइए आज कौन सी साड़ी दिखाऊँ या क्या मदद करूँ?';
+                    } else if (activeLangKey === 'gu-in') {
+                        replyText = 'હું એકદમ મજામાં છું, આભાર! 😊 તમે કેમ છો? જણાવો આજે કઈ સાડી બતાવું?';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?';
+                    } else {
+                        replyText = "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.";
+                    }
+                } else if (isOrigin) {
+                    toolCalled = 'brand_location';
+                    facts.push("DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.");
+                    if (activeLangKey === 'hi-in') {
+                        replyText = 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s & Jai Hanuman Tex** सीधे सूरत डिपो से पूरे भारत में Retail और Wholesale ऑर्डर डिस्पैच करता है। ✨\n\nआधिकारिक WhatsApp: +91 70463 63528';
+                    } else if (activeLangKey === 'gu-in') {
+                        replyText = 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s & Jai Hanuman Tex** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s & Jai Hanuman Tex** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528';
+                    } else {
+                        replyText = "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's & Jai Hanuman Tex** dispatches directly from our Surat depot across India for retail, reseller, and wholesale buyers. ✨";
+                    }
+                } else if (isBrandAbout) {
+                    toolCalled = 'brand_info';
+                    facts.push("DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house offering direct depot dispatch across India for retail, reseller, retailer, and wholesale accounts. Official WhatsApp: +91 70463 63528.");
+                    if (activeLangKey === 'hi-in') {
+                        replyText = '**DT Brand\'s & Jai Hanuman Tex** सूरत स्थित एथनिक वियर व सिल्क साड़ी ब्रांड है। हम सीधे सूरत डिपो से Retail, Reseller, Retailer और Wholesale ऑर्डर पूरे भारत में डिस्पैच करते हैं।\n\nWhatsApp: +91 70463 63528';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Main **DT Brand\'s & Jai Hanuman Tex** ka AI Concierge hoon! Hum Surat-based silk saree aur ethnic wear house hain — direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528';
+                    } else {
+                        replyText = "I'm the concierge for **DT Brand's & Jai Hanuman Tex**, a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
+                    }
+                } else if (isCatalogOverview) {
+                    toolCalled = 'catalog_overview';
+                    const stat = await env.DB.prepare(
+                        "SELECT COUNT(*) AS cnt, MIN(retail_price) AS min_p, MAX(retail_price) AS max_p FROM products WHERE status != 'draft'"
+                    )
+                        .first()
+                        .catch(() => ({ cnt: 0, min_p: 0, max_p: 0 }));
+                    const catRows = (
+                        await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 12')
+                            .all()
+                            .catch(() => ({ results: [] }))
+                    ).results || [];
+                    const catNames = catRows.map((c) => String(c.name || '')).filter(Boolean).join(', ');
+                    const minP = Number(stat?.min_p || 0);
+                    const maxP = Number(stat?.max_p || 0);
+                    const cnt = Number(stat?.cnt || 0);
+                    facts.push(`Active catalogue has ${cnt} products (${catNames || 'Silk Sarees, Ethnic Wear'}). Price range: ₹${minP} to ₹${maxP}.`);
+                    if (activeLangKey === 'hi-in') {
+                        replyText = `हमारे पास अभी **${cnt} एक्टिव प्रोडक्ट्स** उपलब्ध हैं!\n**कैटेगरी:** ${catNames || 'सिल्क साड़ी, बनारसी, एथनिक वियर'}\n**प्राइस रेंज:** ₹${minP.toLocaleString('en-IN')} से ₹${maxP.toLocaleString('en-IN')} तक\n\nऊपर **Catalog** टैब खोलें या लिखें जैसे *"₹3000 के अंदर साड़ी"*!`;
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = `Hamare paas abhi **${cnt} active products** live hain! ✨\n**Categories:** ${catNames || 'Silk Sarees, Banarasi, Kurtis'}\n**Price Range:** ₹${minP.toLocaleString('en-IN')} se ₹${maxP.toLocaleString('en-IN')} tak\n\nUpar **Catalog** tab khol sakte hain ya likhein *"silk saree under ₹3000"*!`;
+                    } else {
+                        replyText = `We currently have **${cnt} active products** live! ✨\n**Categories:** ${catNames || 'Silk Sarees, Banarasi, Ethnic Wear'}\n**Price Range:** ₹${minP.toLocaleString('en-IN')} – ₹${maxP.toLocaleString('en-IN')}\n\nOpen the **Catalog** tab above or ask for *"silk saree under ₹3000"*!`;
+                    }
+                } else if (isTrust) {
+                    toolCalled = 'trust_info';
+                    facts.push("DT Brand's & Jai Hanuman Tex uses server-verified payments (Razorpay, Cashfree, UPI, eligible COD) and dispatches directly from Surat with live tracking and WhatsApp support (+91 70463 63528).");
+                    replyText = activeLangKey === 'hi-latn'
+                        ? "Bilkul bharosa kar sakte hain! 🙏 **DT Brand's & Jai Hanuman Tex** direct Surat depot se dispatch karta hai, server-verified **Razorpay / Cashfree / UPI / eligible COD** payments leta hai, aur har order par live tracking + WhatsApp support (+91 70463 63528) milta hai."
+                        : "You can shop with complete confidence! 🙏 **DT Brand's & Jai Hanuman Tex** dispatches directly from Surat with server-verified payments (Razorpay, Cashfree, UPI & eligible COD), live courier tracking, and WhatsApp support (+91 70463 63528).";
+                } else if (isOffer) {
+                    toolCalled = 'offers_info';
+                    facts.push('Check checkout for active coupons. Approved Wholesale and Retailer accounts automatically receive tiered trade rates.');
+                    replyText = activeLangKey === 'hi-latn'
+                        ? 'Active **offers / coupons** checkout page par apply hote hain! Agar aap **Reseller ya Wholesale** bulk order lena chahte hain, to B2B KYC apply karein — wholesale rates automatically unlock ho jaate hain.'
+                        : 'Available **coupons & offers** apply directly at checkout. For bulk or trade orders, register for a **Wholesale / Reseller** account to unlock approved tiered pricing automatically.';
+                } else if (isExchange) {
+                    toolCalled = 'exchange_policy';
+                    handoffSuggested = true;
+                    facts.push('For product change, exchange, cancel, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).');
+                    if (activeLangKey === 'hi-in') {
+                        replyText = 'प्रोडक्ट **Change / Exchange / Cancel** या रिटर्न के लिए अपना **Order Number** और फोटो/अनबॉक्सिंग वीडियो WhatsApp (+91 70463 63528) पर भेजें या नीचे **Support Ticket** लॉग करें।';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Product **Change / Exchange / Cancel** ya return ke liye apna **Order Number** aur photo/video hamare WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!';
+                    } else {
+                        replyText = 'For a **change, exchange, cancel, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below.';
+                    }
+                } else if (isThanks) {
+                    toolCalled = 'small_talk';
+                    facts.push('Polite acknowledgement or closing.');
+                    replyText = activeLangKey === 'hi-in'
+                        ? 'जी, आपका बहुत-बहुत धन्यवाद! 🙏 कभी भी कुछ पूछना हो तो बेझिझक मैसेज करें।'
+                        : activeLangKey === 'hi-latn'
+                          ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
+                          : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
+                } else if (isGreeting) {
+                    toolCalled = 'greeting';
+                    facts.push('Friendly greeting.');
+                    if (activeLangKey === 'hi-in') {
+                        replyText = 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?';
+                    } else if (activeLangKey === 'gu-in') {
+                        replyText = 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું?';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Namaste! **DT Brand\'s & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?';
+                    } else {
+                        replyText = 'Namaste! Welcome to **DT Brand\'s & Jai Hanuman Tex** ✨ Tell me what you\'re looking for — e.g. *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, or your order status!';
+                    }
                 } else {
-                    replyText =
-                        'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), share DT Brand\'s info, explain shipping/exchange & B2B KYC rules, or track your signed-in order.';
+                    facts.push(
+                        'Supported self-service scopes: live product search, catalog overview, DT Brand\'s Surat info, shipping/exchange/B2B KYC policies, and signed-in order status.'
+                    );
+                    if (activeLangKey === 'hi-in') {
+                        replyText = 'मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें या नीचे दिए बटन चुनें!';
+                    } else if (activeLangKey === 'gu-in') {
+                        replyText = 'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું.';
+                    } else if (activeLangKey === 'hi-latn') {
+                        replyText = 'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **kya milta hai / price range**, **DT Brand\'s Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?';
+                    } else {
+                        replyText =
+                            'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share our live catalog & price range, explain DT Brand\'s Surat info, shipping/exchange & B2B KYC rules, or track your order.';
+                    }
                 }
             }
         }
@@ -1378,11 +1455,36 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let providerKey = 'deterministic';
     let modelId = '';
     let tokensUsed = 0;
+    let recentHistoryText = '';
+    if (ctx?.session_key && env?.DB) {
+        try {
+            const cRow = await env.DB.prepare(
+                'SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
+            )
+                .bind(String(ctx.session_key))
+                .first();
+            if (cRow?.id) {
+                const hRows = (
+                    await env.DB.prepare(
+                        'SELECT sender, body FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 6'
+                    )
+                        .bind(cRow.id)
+                        .all()
+                ).results || [];
+                recentHistoryText = hRows
+                    .reverse()
+                    .map((m) => `${m.sender === 'bot' ? 'Assistant' : 'Customer'}: ${String(m.body || '').slice(0, 180)}`)
+                    .join('\n');
+            }
+        } catch {
+            recentHistoryText = '';
+        }
+    }
     const langInstruction = resolveLanguageInstruction(ctx?.language || '');
     const llm = await callActiveLlmGrounded(
         env,
-        `You are DT Brand's & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise and natural for voice readout.${langInstruction}`,
-        `USER ROLE: ${role}\nUSER QUERY: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
+        `You are a warm, human-like stylist & concierge for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers short, helpful, and natural for voice readout.${langInstruction}`,
+        `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
     );
     if (llm) {
         replyText = llm.text;
@@ -1430,6 +1532,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
         tool_called: toolCalled,
         llm_used: llmUsed,
         provider: providerKey,
+        detected_language: ctx?.detected_language || null,
         products: items,
         order: orderInfo,
         handoff_suggested: handoffSuggested,

@@ -1375,103 +1375,129 @@ class AiManager
                 $replyText = "Matching active items for your tier ({$role}):\n- " . implode("\n- ", $summaryLines);
             }
         } else {
-            // Knowledge base retrieval with synonym expansion + conversational intents
-            $docs = $this->getKnowledgeDocs($isAdmin ? 'admin' : $role);
-            $kwGroups = [
-                ['match' => ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], 'doc' => ['return', 'refund', 'exchange']],
-                ['match' => ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'time', 'days', 'kab'], 'doc' => ['shipping', 'delivery', 'dispatch']],
-                ['match' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], 'doc' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller']],
-                ['match' => ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash'], 'doc' => ['payment', 'upi', 'cod', 'razorpay']],
-                ['match' => ['whatsapp', 'support', 'contact', 'number', 'phone'], 'doc' => ['whatsapp', 'support']],
+            $activeLangKey = strtolower(trim((string)($ctx['language'] ?? '')));
+            $langPatterns = [
+                ['code' => 'hi-IN', 'rx' => '/\b(?:hindi|हिन्दी|हिंदी)\b/iu', 'reply' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको क्या चाहिए — *"₹5000 के अंदर सिल्क साड़ी"*, ब्रांड जानकारी, शिपिंग या ऑर्डर ट्रैकिंग?'],
+                ['code' => 'hi-Latn', 'rx' => '/\b(?:hinglish)\b/i', 'reply' => 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?'],
+                ['code' => 'gu-IN', 'rx' => '/\b(?:gujarati|gujarat|ગુજરાતી)\b/iu', 'reply' => 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — શિપિંગ, કલેક્શન કે ઓર્ડર ટ્રેકિંગ?'],
+                ['code' => 'mr-IN', 'rx' => '/\b(?:marathi|मराठी)\b/iu', 'reply' => 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?'],
+                ['code' => 'bn-IN', 'rx' => '/\b(?:bengali|bangla|বাংলা)\b/iu', 'reply' => 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?'],
+                ['code' => 'ta-IN', 'rx' => '/\b(?:tamil|தமிழ்)\b/iu', 'reply' => 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?'],
+                ['code' => 'te-IN', 'rx' => '/\b(?:telugu|తెలుగు)\b/iu', 'reply' => 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?'],
+                ['code' => 'kn-IN', 'rx' => '/\b(?:kannada|ಕನ್ನಡ)\b/iu', 'reply' => 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?'],
+                ['code' => 'ml-IN', 'rx' => '/\b(?:malayalam|മലയാളം)\b/iu', 'reply' => 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?'],
+                ['code' => 'pa-IN', 'rx' => '/\b(?:punjabi|ਪੰਜਾਬੀ)\b/iu', 'reply' => 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?'],
+                ['code' => 'or-IN', 'rx' => '/\b(?:odia|oriya|ଓଡ଼ିଆ)\b/iu', 'reply' => 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?'],
+                ['code' => 'ur-IN', 'rx' => '/\b(?:urdu|اردو)\b/iu', 'reply' => 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟'],
+                ['code' => 'en-IN', 'rx' => '/\b(?:english|angrezi)\b/i', 'reply' => "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand's info, shipping, or your order status."],
             ];
-            $matchedDocs = [];
-            foreach ($docs as $d) {
-                $hay = strtolower(($d['title'] ?? '') . ' ' . ($d['category'] ?? '') . ' ' . ($d['content'] ?? ''));
-                foreach ($kwGroups as $g) {
-                    $mHit = false;
-                    foreach ($g['match'] as $m) {
-                        if (str_contains($lower, $m)) {
-                            $mHit = true;
-                            break;
+            $isLangReq = (bool)preg_match('/\b(baat\s*k[ar]o|baat\s*kar|bolo|boli|bolna|talk\s*in|speak\s*in|reply\s*in|switch\s*to|change\s*lang|language|bhasha|mein|me\b|in\b)/i', $lower);
+            $matchedLang = null;
+            foreach ($langPatterns as $lp) {
+                if (preg_match($lp['rx'], $lower) && ($isLangReq || mb_strlen(trim($lower)) <= 16)) {
+                    $matchedLang = $lp;
+                    break;
+                }
+            }
+            $isExplicitHuman = (bool)preg_match('/\b(human|real\s*person|live\s*agent|support\s*agent|customer\s*care|complaint|damage|damaged|fraud|scam|call\s*me|phone\s*call|insaan\s*se|owner\s*se\s*baat|team\s*se\s*baat|agent\s*se\s*baat|sir\s*se\s*baat|manager)\b/i', $lower);
+
+            if ($matchedLang !== null) {
+                $toolCalled = 'language_switch';
+                $ctx['language'] = $matchedLang['code'];
+                $ctx['detected_language'] = $matchedLang['code'];
+                $facts[] = "User switched language to {$matchedLang['code']}.";
+                $replyText = $matchedLang['reply'];
+            } elseif ($isExplicitHuman) {
+                $toolCalled = 'human_handoff';
+                $handoffSuggested = true;
+                $facts[] = 'Customer requested human support handoff. Official WhatsApp: +91 70463 63528.';
+                $replyText = $activeLangKey === 'hi-in'
+                    ? 'बिल्कुल! मैंने आपको हमारी **Surat Support Team** से सीधे जुड़ने के विकल्प नीचे दे दिए हैं — WhatsApp (+91 70463 63528) पर चैट करें या **Support Ticket** लॉग करें। 🙏'
+                    : ($activeLangKey === 'hi-latn'
+                        ? 'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein. Team turant reply karegi! 🙏'
+                        : "Of course! I've added direct handoff options to our **Surat support team** below. You can chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.");
+            } else {
+                // Knowledge base retrieval with synonym expansion (bare 'support' excluded so payment doc isn't falsely triggered)
+                $docs = $this->getKnowledgeDocs($isAdmin ? 'admin' : $role);
+                $kwGroups = [
+                    ['match' => ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], 'doc' => ['return', 'refund', 'exchange']],
+                    ['match' => ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'kitne din', 'kab milega', 'delivery time'], 'doc' => ['shipping', 'delivery', 'dispatch']],
+                    ['match' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], 'doc' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller']],
+                    ['match' => ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash on delivery'], 'doc' => ['payment', 'upi', 'cod', 'razorpay']],
+                    ['match' => ['whatsapp number', 'contact number', 'phone number'], 'doc' => ['whatsapp']],
+                ];
+                $matchedDocs = [];
+                foreach ($docs as $d) {
+                    $hay = strtolower(($d['title'] ?? '') . ' ' . ($d['category'] ?? '') . ' ' . ($d['content'] ?? ''));
+                    foreach ($kwGroups as $g) {
+                        $mHit = false;
+                        foreach ($g['match'] as $m) {
+                            if (str_contains($lower, $m)) {
+                                $mHit = true;
+                                break;
+                            }
                         }
-                    }
-                    if (!$mHit) {
-                        continue;
-                    }
-                    foreach ($g['doc'] as $dk) {
-                        if (str_contains($hay, $dk)) {
-                            $matchedDocs[] = $d;
-                            break 2;
+                        if (!$mHit) {
+                            continue;
+                        }
+                        foreach ($g['doc'] as $dk) {
+                            if (str_contains($hay, $dk)) {
+                                $matchedDocs[] = $d;
+                                break 2;
+                            }
                         }
                     }
                 }
-            }
-            if (!empty($matchedDocs)) {
-                $top = $matchedDocs[0];
-                $facts[] = $top['title'] . ': ' . $top['content'];
-                $replyText = "**{$top['title']}**\n{$top['content']}";
-            } elseif (preg_match('/\b(agent|human|help|complaint|refund|damage|problem|baat|call)\b/i', $lower)) {
-                $handoffSuggested = true;
-                $facts[] = 'Customer requested human support handoff.';
-                $replyText = 'I have prepared direct handoff options to our Surat support team. You can log a support ticket below or chat directly on WhatsApp (+91 70463 63528).';
-            } else {
-                $langChoice = trim($lower);
-                $activeLangKey = strtolower(trim((string)($ctx['language'] ?? '')));
-                $langReplies = [
-                    'hindi' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है — जैसे *"₹5000 के अंदर सिल्क साड़ी"*, *"बनारसी कलेक्शन"*, शिपिंग जानकारी, या अपना ऑर्डर ट्रैक करना है?',
-                    'हिन्दी' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
-                    'हिंदी' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
-                    'hinglish' => 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai?',
-                    'gujarati' => 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે?',
-                    'marathi' => 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?',
-                    'tamil' => 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன்.',
-                    'telugu' => 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను.',
-                    'bengali' => 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব।',
-                    'punjabi' => 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ।',
-                    'kannada' => 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.',
-                    'malayalam' => 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം.',
-                    'english' => "Sure! I'll reply in **English**. Ask me for sarees by fabric/budget, shipping & B2B KYC policies, or your order status.",
-                ];
-                if (isset($langReplies[$langChoice])) {
-                    $toolCalled = 'language_switch';
-                    $facts[] = "User switched language to {$langChoice}.";
-                    $replyText = $langReplies[$langChoice];
-                } elseif (preg_match('/\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho)\b/i', $lower)) {
+                if (!empty($matchedDocs)) {
+                    $top = $matchedDocs[0];
+                    $facts[] = $top['title'] . ': ' . $top['content'];
+                    $replyText = "**{$top['title']}**\n{$top['content']}";
+                } elseif (preg_match('/\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho|kaisa\s*hai)\b/i', $lower)) {
                     $toolCalled = 'small_talk';
                     $facts[] = 'Friendly wellbeing check.';
                     $replyText = $activeLangKey === 'hi-in'
-                        ? 'मैं बिल्कुल ठीक हूँ, धन्यवाद! 😊 बताइए आज कौन सी साड़ी दिखाऊँ — या शिपिंग/ऑर्डर से जुड़ा कोई सवाल है?'
+                        ? 'मैं बिल्कुल ठीक हूँ, शुक्रिया! 😊 आप कैसे हैं? बताइए आज कौन सी साड़ी दिखाऊँ या क्या मदद करूँ?'
                         : ($activeLangKey === 'hi-latn'
-                            ? 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi sarees"*, shipping ya order status?'
-                            : "I'm doing great, thank you! 😊 How can I help you today — silk sarees by budget, Banarasi collection, shipping, or order tracking?");
-                } elseif (preg_match('/\b(about|brand|company|who\s*are\s*you|dt\s*brand|jai\s*hanuman|surat|address|location|shop\s*address|owner)\b/i', $lower)) {
+                            ? 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?'
+                            : "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.");
+                } elseif (preg_match('/\b(kha\s*se|kaha\s*se|kahan\s*se|kahaan\s*se|kidhar\s*se|where\s*are\s*you\s*from|where\s*from|kahan\s*ka|city|address|location|dukaan|shop\s*address)\b/i', $lower)) {
+                    $toolCalled = 'brand_location';
+                    $facts[] = "DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.";
+                    $replyText = $activeLangKey === 'hi-in'
+                        ? 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s & Jai Hanuman Tex** सीधे सूरत डिपो से पूरे भारत में Retail और Wholesale ऑर्डर डिस्पैच करता है। ✨'
+                        : ($activeLangKey === 'hi-latn'
+                            ? "Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand's & Jai Hanuman Tex** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528"
+                            : "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's & Jai Hanuman Tex** dispatches directly from our Surat depot across India for retail, reseller, and wholesale buyers. ✨");
+                } elseif (preg_match('/\b(about|brand|company|who\s*are\s*you|kaun\s*ho|tum\s*kaun|naam\s*kya|your\s*name|dt\s*brand|jai\s*hanuman|owner)\b/i', $lower)) {
                     $toolCalled = 'brand_info';
                     $facts[] = "DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India. Official WhatsApp: +91 70463 63528.";
                     $replyText = $activeLangKey === 'hi-latn'
-                        ? "**DT Brand's & Jai Hanuman Tex** Surat-based ethnic wear aur silk saree brand hai. Hum direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528"
-                        : "**DT Brand's & Jai Hanuman Tex** is a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
-                } elseif (preg_match('/\b(change|exchange|replace|return|badal|badalna)\b/i', $lower)) {
+                        ? "Main **DT Brand's & Jai Hanuman Tex** ka AI Concierge hoon! Hum Surat-based silk saree aur ethnic wear house hain — direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528"
+                        : "I'm the concierge for **DT Brand's & Jai Hanuman Tex**, a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
+                } elseif (preg_match('/\b(change|exchange|replace|return|badal|badalna|cancel)\b/i', $lower)) {
                     $toolCalled = 'exchange_policy';
                     $handoffSuggested = true;
-                    $facts[] = 'For product change, exchange, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).';
+                    $facts[] = 'For product change, exchange, cancel, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).';
                     $replyText = $activeLangKey === 'hi-latn'
-                        ? "Product **Change / Exchange** ya return ke liye apna **Order Number** aur photo/video hamare official WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!"
-                        : 'For a **change, exchange, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below so our Surat team can assist right away.';
-                } elseif (preg_match('/\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye)\b/i', $lower)) {
+                        ? 'Product **Change / Exchange / Cancel** ya return ke liye apna **Order Number** aur photo/video hamare official WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!'
+                        : 'For a **change, exchange, cancel, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below.';
+                } elseif (preg_match('/\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye|accha|bahut\s*accha|badiya|nice|great|awesome|wah|super|ok+|okay|theek\s*hai)\b/i', $lower)) {
                     $toolCalled = 'small_talk';
-                    $facts[] = 'Polite thank you / closing.';
-                    $replyText = "Thank you for visiting **DT Brand's & Jai Hanuman Tex**! 🙏 Feel free to ask anytime about sarees, shipping, or your order.";
-                } elseif (preg_match('/^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|good\s*(morning|afternoon|evening))\b/i', $lower)) {
+                    $facts[] = 'Polite acknowledgement or closing.';
+                    $replyText = $activeLangKey === 'hi-latn'
+                        ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
+                        : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
+                } elseif (preg_match('/^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|good\s*(morning|afternoon|evening|night)|radhe\s*radhe|jai\s*shree)/i', $lower)) {
                     $toolCalled = 'greeting';
                     $facts[] = 'Friendly greeting.';
                     $replyText = $activeLangKey === 'hi-latn'
                         ? "Namaste! **DT Brand's & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, ya order status?"
                         : "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!";
                 } else {
-                    $facts[] = 'Supported self-service scopes: product search by fabric/budget, brand info, approved policy docs, and signed-in order status.';
+                    $facts[] = 'Supported self-service scopes: live product search, DT Brand\'s Surat info, shipping/exchange/B2B KYC policies, and signed-in order status.';
                     $replyText = $activeLangKey === 'hi-latn'
-                        ? "Main aapki madad kar sakta hoon **sarees search** (*\"silk saree under ₹5000\"*), **DT Brand's info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Apna sawal thoda clear likhein ya niche quick buttons try karein!"
-                        : 'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), share DT Brand\'s info, explain shipping/exchange & B2B KYC rules, or track your signed-in order.';
+                        ? "Main aapki madad kar sakta hoon **sarees search** (*\"silk saree under ₹5000\"*), **DT Brand's Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?"
+                        : 'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share DT Brand\'s Surat info, explain shipping/exchange & B2B KYC rules, or track your order.';
                 }
             }
         }
@@ -1499,8 +1525,8 @@ class AiManager
         $langCode = strtolower(trim((string)($ctx['language'] ?? '')));
         $langInstr = isset($langMap[$langCode]) ? "\nRESPONSE LANGUAGE: Reply strictly in {$langMap[$langCode]}. Keep SKUs, order numbers and ₹ amounts accurate." : '';
         $llm = $this->callLlmGrounded(
-            'You are DT Brand\'s & Jai Hanuman Tex helpful commerce concierge. Use ONLY the verified FACTS below. Never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers concise and natural for voice readout.' . $langInstr,
-            "USER ROLE: {$role}\nUSER QUERY: {$cleanMsg}\nVERIFIED FACTS:\n" . implode("\n", $facts)
+            'You are a warm, human-like stylist & concierge for DT Brand\'s & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers short, helpful, and natural for voice readout.' . $langInstr,
+            "USER ROLE: {$role}\nCURRENT MESSAGE: {$cleanMsg}\nVERIFIED FACTS:\n" . implode("\n", $facts)
         );
         if ($llm !== null) {
             $replyText = $llm['text'];
@@ -1537,6 +1563,7 @@ class AiManager
             'tool_called' => $toolCalled,
             'llm_used' => $llmUsed,
             'provider' => $providerKey,
+            'detected_language' => $ctx['detected_language'] ?? null,
             'products' => $items,
             'order' => $orderInfo,
             'handoff_suggested' => $handoffSuggested,
