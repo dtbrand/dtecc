@@ -9304,8 +9304,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 if (!slug) {
                     return jsonResponse({ success: false, message: 'Integration slug is required.' }, 400);
                 }
-                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
-                    .bind(slug)
+                const lookupSlug = slug === 'whatsapp' ? 'whatsapp_cloud' : slug;
+                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? OR integration_key = ? LIMIT 1')
+                    .bind(slug, lookupSlug)
                     .first();
                 if (!row) {
                     return jsonResponse({ success: false, message: `Unknown integration '${slug}'.` }, 404);
@@ -9632,8 +9633,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         400
                     );
                 }
-                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
-                    .bind(slug)
+                const lookupSlug = slug === 'whatsapp' ? 'whatsapp_cloud' : slug;
+                const row = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? OR integration_key = ? LIMIT 1')
+                    .bind(slug, lookupSlug)
                     .first();
                 const meta = DEFAULT_INTEGRATION_META.find((m) => m.key === slug);
                 if (!row && !meta) {

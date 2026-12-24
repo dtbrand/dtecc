@@ -73,6 +73,9 @@
                                 valEl.textContent = 'Just now';
                             } else if (lbl.includes('latency') && valEl) {
                                 valEl.textContent = `${ms} ms`;
+                            } else if (lbl === 'status' && valEl) {
+                                valEl.textContent = 'Connected';
+                                valEl.style.color = '#15803D';
                             }
                         });
                     }
@@ -689,8 +692,10 @@
                     lastDiv.textContent = `Last activity: ${fmtTs(it.last_event_at)} (${it.last_event_status || 'OK'})`;
                 }
             });
-            const hdrCount = tables[0].closest('div')?.previousElementSibling?.querySelector('span');
-            if (hdrCount) {
+            const hdrCount = tables[0]
+                .closest('div')
+                ?.parentElement?.querySelector('span[style*="font-weight:700"]');
+            if (hdrCount && /Endpoints/i.test(hdrCount.textContent || '')) {
                 hdrCount.textContent = `${activeCount}/${trs.length} Active Endpoints`;
                 hdrCount.style.color = activeCount > 0 ? '#15803D' : '#B45309';
             }

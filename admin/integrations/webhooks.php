@@ -68,7 +68,7 @@ $webhooksList = [
     ],
     [
         'name' => 'WhatsApp Cloud API Status Webhook',
-        'slug' => 'whatsapp',
+        'slug' => 'whatsapp_cloud',
         'endpoint' => $baseOrigin . '/api/webhooks/whatsapp.php',
         'events' => ['messages.sent', 'messages.delivered', 'messages.read', 'messages.failed'],
         'signature' => 'X-Hub-Signature-256 (Protected: ••••••••••••••••)',
