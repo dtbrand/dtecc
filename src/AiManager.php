@@ -1487,17 +1487,62 @@ class AiManager
                     $replyText = $activeLangKey === 'hi-latn'
                         ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
                         : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
+                } elseif (preg_match('/^(na+|nahi+|no+|nope|nako|naa|illai|ledu|illa)$/i', trim($lower))) {
+                    $toolCalled = 'small_talk';
+                    $facts[] = 'Customer declined politely.';
+                    $ackNoMap = [
+                        'en-in' => "No problem at all! 😊 Let me know whenever you'd like to explore sarees, check shipping/exchange rules, or track an order.",
+                        'hi-latn' => 'Koi baat nahi ji! 😊 Jab bhi saree dekhni ho, shipping poochhna ho, ya order track karna ho, bataiyega!',
+                        'hi-in' => 'कोई बात नहीं जी! 😊 जब भी साड़ी देखनी हो या ऑर्डर ट्रैक करना हो, बताइएगा!',
+                        'gu-in' => 'કંઈ વાંધો નહીં જી! 😊 જ્યારે પણ સાડી જોવી હોય ત્યારે જણાવજો!',
+                        'mr-in' => 'काही हरकत नाही जी! 😊 जेव्हा कधी साडी पाहायची असेल किंवा ऑर्डर ट्रॅक करायची असेल, नक्की सांगा!',
+                        'bn-in' => 'কোনো সমস্যা নেই! 😊 যখনই প্রয়োজন হবে জানাবেন!',
+                        'ta-in' => 'பரவாயில்லை! 😊 எப்போது வேண்டுமானாலும் கேளுங்கள்!',
+                        'te-in' => 'పర్వాలేదు! 😊 ఎప్పుడైనా అడగండి!',
+                        'kn-in' => 'ಪರವಾಗಿಲ್ಲ! 😊 ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಿ!',
+                        'ml-in' => 'സാരമില്ല! 😊 എപ്പോൾ വേണമെങ്കിലും ചോദിക്കൂ!',
+                        'pa-in' => 'ਕੋਈ ਗੱਲ ਨਹੀਂ ਜੀ! 😊 ਜਦੋਂ ਵੀ ਲੋੜ ਹੋਵੇ ਦੱਸਿਓ!',
+                        'or-in' => 'କିଛି ଅସୁବିଧା ନାହିଁ! 😊 ଯେତେବେଳେ ବି ଚାହିଁବେ ଜଣାଇବେ!',
+                        'ur-in' => 'کوئی بات نہیں جی! 😊 جب بھی ضرورت ہو بتائیے گا!',
+                    ];
+                    $replyText = $ackNoMap[$activeLangKey] ?? $ackNoMap['en-in'];
                 } elseif (preg_match('/^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|good\s*(morning|afternoon|evening|night)|radhe\s*radhe|jai\s*shree)/i', $lower)) {
                     $toolCalled = 'greeting';
                     $facts[] = 'Friendly greeting.';
-                    $replyText = $activeLangKey === 'hi-latn'
-                        ? "Namaste! **DT Brand's & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, ya order status?"
-                        : "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!";
+                    $greetMap = [
+                        'en-in' => "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!",
+                        'hi-latn' => "Namaste! **DT Brand's & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, ya order status?",
+                        'hi-in' => 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?',
+                        'gu-in' => 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું?',
+                        'mr-in' => 'नमस्कार! **DT Brand\'s & Jai Hanuman Tex** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?',
+                        'bn-in' => 'নমস্কার! **DT Brand\'s & Jai Hanuman Tex**-এ আপনাকে স্বাগতম ✨ বলুন কীভাবে সাহায্য করতে পারি?',
+                        'ta-in' => 'வணக்கம்! **DT Brand\'s & Jai Hanuman Tex**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும்?',
+                        'te-in' => 'నమస్కారం! **DT Brand\'s & Jai Hanuman Tex** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి?',
+                        'kn-in' => 'ನಮಸ್ಕಾರ! **DT Brand\'s & Jai Hanuman Tex** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?',
+                        'ml-in' => 'നമസ്കാരം! **DT Brand\'s & Jai Hanuman Tex**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം?',
+                        'pa-in' => 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand\'s & Jai Hanuman Tex** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਕੀ ਮਦਦ ਕਰਾਂ?',
+                        'or-in' => 'ନମସ୍କାର! **DT Brand\'s & Jai Hanuman Tex** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ କିପରି ସାହାଯ୍ୟ କରିବି?',
+                        'ur-in' => 'آداب! **DT Brand\'s & Jai Hanuman Tex** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں؟',
+                    ];
+                    $replyText = $greetMap[$activeLangKey] ?? $greetMap['en-in'];
                 } else {
                     $facts[] = 'Supported self-service scopes: live product search, DT Brand\'s Surat info, shipping/exchange/B2B KYC policies, and signed-in order status.';
-                    $replyText = $activeLangKey === 'hi-latn'
-                        ? "Main aapki madad kar sakta hoon **sarees search** (*\"silk saree under ₹5000\"*), **DT Brand's Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?"
-                        : 'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share DT Brand\'s Surat info, explain shipping/exchange & B2B KYC rules, or track your order.';
+                    $fbMap = [
+                        'en-in' => 'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share DT Brand\'s Surat info, explain shipping/exchange & B2B KYC rules, or track your order.',
+                        'hi-latn' => "Main aapki madad kar sakta hoon **sarees search** (*\"silk saree under ₹5000\"*), **DT Brand's Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?",
+                        'hi-in' => 'मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें!',
+                        'gu-in' => 'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું. જણાવો શું જાણવું છે?',
+                        'mr-in' => 'मी तुम्हाला सिल्क/बनारसी साड्या शोधण्यात, **DT Brand\'s** ची माहिती, किंमत रेंज, शिपिंग/एक्सचेंज नियम आणि ऑर्डर ट्रॅक करण्यात मदत करू शकतो. सांगा काय जाणून घ्यायचे आहे?',
+                        'bn-in' => 'আমি আপনাকে সিল্ক/বেনারসি শাড়ি খোঁজা, দাম/কালেকশন, শিপিং/এক্সচেঞ্জ নিয়ম এবং অর্ডার ট্র্যাক করতে সাহায্য করতে পারি।',
+                        'ta-in' => 'சில்க்/பனாரசி புடவைகள், விலை/கலெக்ஷன், ஷிப்பிங்/எக்ஸ்சேஞ்ச் விதிகள் மற்றும் ஆர்டர் டிராக்கிங்கில் நான் உதவ முடியும்.',
+                        'te-in' => 'సిల్క్/బనారసీ చీరలు, ధర/కలెక్షన్, షిప్పింగ్/ఎక్స్ఛేంజ్ నియమాలు మరియు ఆర్డర్ ట్రాకింగ్‌లో నేను సహాయం చేయగలను.',
+                        'kn-in' => 'ಸಿಲ್ಕ್/ಬನಾರಸಿ ಸೀರೆಗಳು, ಬೆಲೆ/ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್/ಎಕ್ಸ್‌ಚೇಂಜ್ ನಿಯಮಗಳು ಮತ್ತು ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್‌ನಲ್ಲಿ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ.',
+                        'ml-in' => 'സിൽക്ക്/ബനാറസി സാരികൾ, വില/കളക്ഷൻ, ഷിപ്പിംഗ്/എക്സ്ചേഞ്ച് നിയമങ്ങൾ, ഓർഡർ ട്രാക്കിംഗ് എന്നിവയിൽ എനിക്ക് സഹായിക്കാനാകും.',
+                        'pa-in' => 'ਮੈਂ ਸਿਲਕ/ਬਨਾਰਸੀ ਸਾੜ੍ਹੀਆਂ, ਕੀਮਤ/ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ/ਐਕਸਚੇਂਜ ਨਿਯਮਾਂ ਅਤੇ ਆਰਡਰ ਟਰੈਕਿੰਗ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
+                        'or-in' => 'ମୁଁ ସିଲ୍କ/ବନାରସୀ ଶାଢ଼ୀ, ଦାମ/କଲେକ୍ସନ, ଶିପିଂ/ଏକ୍ସଚେଞ୍ଜ ନିୟମ ଏବଂ ଅର୍ଡର ଟ୍ରାକିଂରେ ସାହାଯ୍ୟ କରିପାରିବି।',
+                        'ur-in' => 'میں سلک/بنارسی ساڑھیاں تلاش کرنے، قیمت/کلیکشن، شپنگ/ایکسچینج اصول اور آرڈر ٹریکنگ میں مدد کر سکتا ہوں۔',
+                    ];
+                    $replyText = $fbMap[$activeLangKey] ?? $fbMap['en-in'];
                 }
             }
         }

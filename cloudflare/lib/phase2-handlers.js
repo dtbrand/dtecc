@@ -161,6 +161,105 @@ function resolveLanguageInstruction(rawLang) {
     return `\nRESPONSE LANGUAGE: Reply strictly in ${label}. Keep SKU codes, order numbers, and ₹ numbers accurate.`;
 }
 
+const LOCALIZED_REPLIES = {
+    greeting: {
+        'en-in': "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!",
+        'hi-latn': 'Namaste! **DT Brand\'s & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?',
+        'hi-in': 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?',
+        'gu-in': 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું — સિલ્ક સાડી, બનારસી કલેક્શન, શિપિંગ કે ઓર્ડર ટ્રેકિંગ?',
+        'mr-in': 'नमस्कार! **DT Brand\'s & Jai Hanuman Tex** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?',
+        'bn-in': 'নমস্কার! **DT Brand\'s & Jai Hanuman Tex**-এ আপনাকে স্বাগতম ✨ বলুন আমি কীভাবে সাহায্য করতে পারি — সিল্ক শাড়ি, বেনারসি কালেকশন, শিপিং বা অর্ডার ট্র্যাকিং?',
+        'ta-in': 'வணக்கம்! **DT Brand\'s & Jai Hanuman Tex**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும் — சில்க் புடவை, பனாரசி கலெக்ஷன், ஷிப்பிங் அல்லது ஆர்டர் டிராக்கிங்?',
+        'te-in': 'నమస్కారం! **DT Brand\'s & Jai Hanuman Tex** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి — సిల్క్ చీరలు, బనారసీ కలెక్షన్, షిప్పింగ్ లేదా ఆర్డర్ ట్రాకింగ్?',
+        'kn-in': 'ನಮಸ್ಕಾರ! **DT Brand\'s & Jai Hanuman Tex** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು — ಸಿಲ್ಕ್ ಸೀರೆಗಳು, ಬನಾರಸಿ ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್?',
+        'ml-in': 'നമസ്കാരം! **DT Brand\'s & Jai Hanuman Tex**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം — സിൽക്ക് സാരികൾ, ബനാറസി കളക്ഷൻ, ഷിപ്പിംഗ് അല്ലെങ്കിൽ ഓർഡർ ട്രാക്കിംഗ്?',
+        'pa-in': 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand\'s & Jai Hanuman Tex** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰਾਂ — ਸਿਲਕ ਸਾੜ੍ਹੀ, ਬਨਾਰਸੀ ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ ਜਾਂ ਆਰਡਰ ਟਰੈਕਿੰਗ?',
+        'or-in': 'ନମସ୍କାର! **DT Brand\'s & Jai Hanuman Tex** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି — ସିଲ୍କ ଶାଢ଼ୀ, ବନାରସୀ କଲେକ୍ସନ, ଶିପିଂ କିମ୍ବା ଅର୍ଡର ଟ୍ରାକିଂ?',
+        'ur-in': 'آداب! **DT Brand\'s & Jai Hanuman Tex** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں — سلک ساڑھی، بنارسی کلیکشن، شپنگ یا آرڈر ٹریکنگ؟',
+    },
+    small_talk: {
+        'en-in': "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.",
+        'hi-latn': 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?',
+        'hi-in': 'मैं बिल्कुल ठीक हूँ, शुक्रिया! 😊 आप कैसे हैं? बताइए आज कौन सी साड़ी दिखाऊँ?',
+        'gu-in': 'હું એકદમ મજામાં છું, આભાર! 😊 તમે કેમ છો? જણાવો આજે કઈ સાડી બતાવું?',
+        'mr-in': 'मी एकदम छान आहे, धन्यवाद! 😊 तुम्ही कसे आहात? सांगा आज कोणती साडी दाखवू?',
+        'bn-in': 'আমি একদম ভালো আছি, ধন্যবাদ! 😊 আপনি কেমন আছেন? বলুন আজ কোন শাড়ি দেখাব?',
+        'ta-in': 'நான் நன்றாக இருக்கிறேன், நன்றி! 😊 நீங்கள் எப்படி இருக்கிறீர்கள்? இன்று எந்த புடவை காட்டட்டும்?',
+        'te-in': 'నేను బాగున్నాను, ధన్యవాదాలు! 😊 మీరు ఎలా ఉన్నారు? ఈరోజు ఏ చీర చూపించమంటారు?',
+        'kn-in': 'ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ, ಧನ್ಯವಾದಗಳು! 😊 ನೀವು ಹೇಗಿದ್ದೀರಿ? ಇಂದು ಯಾವ ಸೀರೆ ತೋರಿಸಲಿ?',
+        'ml-in': 'ഞാൻ സുഖമായിരിക്കുന്നു, നന്ദി! 😊 നിങ്ങൾ എങ്ങനെയിരിക്കുന്നു? ഇന്ന് ഏത് സാരി കാണിക്കാം?',
+        'pa-in': 'ਮੈਂ ਬਿਲਕੁਲ ਠੀਕ ਹਾਂ, ਧੰਨਵਾਦ! 😊 ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ? ਦੱਸੋ ਅੱਜ ਕਿਹੜੀ ਸਾੜ੍ਹੀ ਦਿਖਾਵਾਂ?',
+        'or-in': 'ମୁଁ ବହୁତ ଭଲ ଅଛି, ଧନ୍ୟବାଦ! 😊 ଆପଣ କେମିତି ଅଛନ୍ତି? ଆଜି କେଉଁ ଶାଢ଼ୀ ଦେଖାଇବି?',
+        'ur-in': 'میں بالکل ٹھیک ہوں، شکریہ! 😊 آپ کیسے ہیں؟ بتائیے آج کون سی ساڑھی دکھاؤں؟',
+    },
+    brand_location: {
+        'en-in': "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's & Jai Hanuman Tex** dispatches directly from our Surat depot across India. ✨",
+        'hi-latn': 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s & Jai Hanuman Tex** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528',
+        'hi-in': 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s & Jai Hanuman Tex** सीधे सूरत डिपो से पूरे भारत में डिस्पैच करता है। ✨',
+        'gu-in': 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s & Jai Hanuman Tex** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨',
+        'mr-in': 'आम्ही **सूरत, गुजरात** (भारताचे टेक्सटाईल हब) येथून आहोत! **DT Brand\'s & Jai Hanuman Tex** थेट सूरत डेपोमधून संपूर्ण भारतात डिस्पॅच करते. ✨',
+        'bn-in': 'আমরা **সুরাট, গুজরাট** (ভারতের টেক্সটাইল হাব) থেকে! **DT Brand\'s & Jai Hanuman Tex** সরাসরি সুরাট ডিপো থেকে সারা ভারতে ডিসপ্যাচ করে। ✨',
+        'ta-in': 'நாங்கள் **சூரத், குஜராத்** (இந்தியாவின் டெக்ஸ்டைல் ஹப்) இருந்து செயல்படுகிறோம்! **DT Brand\'s & Jai Hanuman Tex** இந்தியா முழுவதும் நேரடி டிஸ்பாட்ச் செய்கிறது. ✨',
+        'te-in': 'మేము **సూరత్, గుజరాత్** (భారత టెక్స్‌టైల్ హబ్) నుండి! **DT Brand\'s & Jai Hanuman Tex** దేశవ్యాప్తంగా నేరుగా డిస్పాచ్ చేస్తుంది. ✨',
+        'kn-in': 'ನಾವು **ಸೂರತ್, ಗುಜರಾತ್** ನಿಂದ! **DT Brand\'s & Jai Hanuman Tex** ಭಾರತದಾದ್ಯಂತ ನೇರ ಡಿಸ್ಪ್ಯಾಚ್ ನೀಡುತ್ತದೆ. ✨',
+        'ml-in': 'ഞങ്ങൾ **സൂറത്ത്, ഗുജറാത്ത്** നിന്നാണ്! **DT Brand\'s & Jai Hanuman Tex** ഇന്ത്യ മുഴുവൻ നേരിട്ട് ഡിസ്പാച്ച് ചെയ്യുന്നു. ✨',
+        'pa-in': 'ਅਸੀਂ **ਸੂਰਤ, ਗੁਜਰਾਤ** ਤੋਂ ਹਾਂ! **DT Brand\'s & Jai Hanuman Tex** ਪੂਰੇ ਭਾਰਤ ਵਿੱਚ ਸਿੱਧਾ ਡਿਸਪੈਚ ਦਿੰਦਾ ਹੈ। ✨',
+        'or-in': 'ଆମେ **ସୁରତ, ଗୁଜରାଟ** ରୁ! **DT Brand\'s & Jai Hanuman Tex** ସାରା ଭାରତକୁ ସିଧାସଳଖ ଡିସପ୍ୟାଚ୍ କରେ। ✨',
+        'ur-in': 'ہم **سورت، گجرات** (انڈیا کے ٹیکسٹائل حب) سے ہیں! **DT Brand\'s & Jai Hanuman Tex** پورے بھارت میں براہِ راست ڈسپیچ کرتا ہے۔ ✨',
+    },
+    human_handoff: {
+        'en-in': "Of course! I've added direct handoff options to our **Surat support team** below. Chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.",
+        'hi-latn': 'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein! 🙏',
+        'hi-in': 'बिल्कुल! हमारी **Surat Support Team** से सीधे जुड़ने के बटन नीचे हैं — **WhatsApp (+91 70463 63528)** या **Support Ticket**। 🙏',
+        'gu-in': 'ચોક્કસ! અમારી **Surat Support Team** સાથે સીધા સંપર્ક માટે નીચેના બટનો વાપરો — **WhatsApp (+91 70463 63528)** અથવા **Support Ticket**. 🙏',
+        'mr-in': 'नक्कीच! आमच्या **Surat Support Team** शी थेट जोडण्यासाठी खालील **WhatsApp (+91 70463 63528)** किंवा **Support Ticket** बटण वापरा. 🙏',
+        'bn-in': 'অবশ্যই! আমাদের **Surat Support Team**-এর সাথে সরাসরি যোগাযোগের জন্য নিচে **WhatsApp (+91 70463 63528)** বা **Support Ticket** বাটন ব্যবহার করুন। 🙏',
+        'ta-in': 'கண்டிப்பாக! எங்கள் **Surat Support Team**-ஐ தொடர்புகொள்ள கீழே உள்ள **WhatsApp (+91 70463 63528)** அல்லது **Support Ticket** பொத்தானைப் பயன்படுத்தவும். 🙏',
+        'te-in': 'ఖచ్చితంగా! మా **Surat Support Team** ను సంప్రదించడానికి కింది **WhatsApp (+91 70463 63528)** లేదా **Support Ticket** బటన్‌ను ఉపయోగించండి. 🙏',
+        'kn-in': 'ಖಂಡಿತ! ನಮ್ಮ **Surat Support Team** ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಕೆಳಗಿನ **WhatsApp (+91 70463 63528)** ಅಥವಾ **Support Ticket** ಬಳಸಿ. 🙏',
+        'ml-in': 'തീർച്ചയായും! ഞങ്ങളുടെ **Surat Support Team**-മായി ബന്ധപ്പെടാൻ താഴെയുള്ള **WhatsApp (+91 70463 63528)** അല്ലെങ്കിൽ **Support Ticket** ഉപയോഗിക്കൂ. 🙏',
+        'pa-in': 'ਬਿਲਕੁਲ! ਸਾਡੀ **Surat Support Team** ਨਾਲ ਜੁੜਨ ਲਈ ਹੇਠਾਂ **WhatsApp (+91 70463 63528)** ਜਾਂ **Support Ticket** ਵਰਤੋ। 🙏',
+        'or-in': 'ନିଶ୍ଚୟ! ଆମର **Surat Support Team** ସହ ଯୋଗାଯୋଗ ପାଇଁ ତଳେ ଥିବା **WhatsApp (+91 70463 63528)** କିମ୍ବା **Support Ticket** ବ୍ୟବହାର କରନ୍ତୁ। 🙏',
+        'ur-in': 'بالکل! ہماری **Surat Support Team** سے رابطے کے لیے نیچے **WhatsApp (+91 70463 63528)** یا **Support Ticket** استعمال کریں۔ 🙏',
+    },
+    ack_no: {
+        'en-in': "No problem at all! 😊 Let me know whenever you'd like to explore sarees, check shipping/exchange rules, or track an order.",
+        'hi-latn': 'Koi baat nahi ji! 😊 Jab bhi saree dekhni ho, shipping poochhna ho, ya order track karna ho, bataiyega!',
+        'hi-in': 'कोई बात नहीं जी! 😊 जब भी साड़ी देखनी हो, शिपिंग पूछनी हो या ऑर्डर ट्रैक करना हो, बताइएगा!',
+        'gu-in': 'કંઈ વાંધો નહીં જી! 😊 જ્યારે પણ સાડી જોવી હોય કે ઓર્ડર ટ્રેક કરવો હોય, જણાવજો!',
+        'mr-in': 'काही हरकत नाही जी! 😊 जेव्हा कधी साडी पाहायची असेल किंवा ऑर्डर ट्रॅक करायची असेल, नक्की सांगा!',
+        'bn-in': 'কোনো সমস্যা নেই! 😊 যখনই শাড়ি দেখতে চান বা অর্ডার ট্র্যাক করতে চান, জানাবেন!',
+        'ta-in': 'பரவாயில்லை! 😊 புடவை பார்க்கவோ ஆர்டர் டிராக் செய்யவோ எப்போது வேண்டுமானாலும் கேளுங்கள்!',
+        'te-in': 'పర్వాలేదు! 😊 చీరలు చూడాలన్నా లేదా ఆర్డర్ ట్రాక్ చేయాలన్నా ఎప్పుడైనా అడగండి!',
+        'kn-in': 'ಪರವಾಗಿಲ್ಲ! 😊 ಸೀರೆ ನೋಡಬೇಕಾದರೆ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಬೇಕಾದರೆ ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಿ!',
+        'ml-in': 'സാരമില്ല! 😊 സാരി കാണണമെന്നോ ഓർഡർ ട്രാക്ക് ചെയ്യണമെന്നോ എപ്പോൾ വേണമെങ്കിലും ചോദിക്കൂ!',
+        'pa-in': 'ਕੋਈ ਗੱਲ ਨਹੀਂ ਜੀ! 😊 ਜਦੋਂ ਵੀ ਸਾੜ੍ਹੀ ਦੇਖਣੀ ਹੋਵੇ ਜਾਂ ਆਰਡਰ ਟਰੈਕ ਕਰਨਾ ਹੋਵੇ, ਦੱਸਿਓ!',
+        'or-in': 'କିଛି ଅସୁବିଧା ନାହିଁ! 😊 ଯେତେବେଳେ ବି ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହିଁବେ, ଜଣାଇବେ!',
+        'ur-in': 'کوئی بات نہیں جی! 😊 جب بھی ساڑھی دیکھنی ہو یا آرڈر ٹریک کرنا ہو، بتائیے گا!',
+    },
+    fallback: {
+        'en-in': 'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share our live catalog & price range, explain DT Brand\'s Surat info, shipping/exchange & B2B KYC rules, or track your order.',
+        'hi-latn': 'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **kya milta hai / price range**, **DT Brand\'s Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?',
+        'hi-in': 'मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें!',
+        'gu-in': 'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું. જણાવો શું જાણવું છે?',
+        'mr-in': 'मी तुम्हाला सिल्क/बनारसी साड्या शोधण्यात, **DT Brand\'s** ची माहिती, किंमत रेंज, शिपिंग/एक्सचेंज नियम आणि ऑर्डर ट्रॅक करण्यात मदत करू शकतो. सांगा काय जाणून घ्यायचे आहे?',
+        'bn-in': 'আমি আপনাকে সিল্ক/বেনারসি শাড়ি খোঁজা, দাম/কালেকশন, শিপিং/এক্সচেঞ্জ নিয়ম এবং অর্ডার ট্র্যাক করতে সাহায্য করতে পারি। কী জানতে চান বলুন!',
+        'ta-in': 'சில்க்/பனாரசி புடவைகள், விலை/கலெக்ஷன், ஷிப்பிங்/எக்ஸ்சேஞ்ச் விதிகள் மற்றும் ஆர்டர் டிராக்கிங்கில் நான் உதவ முடியும். என்ன தெரிந்துகொள்ள வேண்டும்?',
+        'te-in': 'సిల్క్/బనారసీ చీరలు, ధర/కలెక్షన్, షిప్పింగ్/ఎక్స్ఛేంజ్ నియమాలు మరియు ఆర్డర్ ట్రాకింగ్‌లో నేను సహాయం చేయగలను. మీకు ఏం కావాలి?',
+        'kn-in': 'ಸಿಲ್ಕ್/ಬನಾರಸಿ ಸೀರೆಗಳು, ಬೆಲೆ/ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್/ಎಕ್ಸ್‌ಚೇಂಜ್ ನಿಯಮಗಳು ಮತ್ತು ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್‌ನಲ್ಲಿ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ. ನಿಮಗೆ ಏನು ಬೇಕು?',
+        'ml-in': 'സിൽക്ക്/ബനാറസി സാരികൾ, വില/കളക്ഷൻ, ഷിപ്പിംഗ്/എക്സ്ചേഞ്ച് നിയമങ്ങൾ, ഓർഡർ ട്രാക്കിംഗ് എന്നിവയിൽ എനിക്ക് സഹായിക്കാനാകും. എന്താണ് അറിയേണ്ടത്?',
+        'pa-in': 'ਮੈਂ ਸਿਲਕ/ਬਨਾਰਸੀ ਸਾੜ੍ਹੀਆਂ, ਕੀਮਤ/ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ/ਐਕਸਚੇਂਜ ਨਿਯਮਾਂ ਅਤੇ ਆਰਡਰ ਟਰੈਕਿੰਗ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ। ਦੱਸੋ ਕੀ ਜਾਣਨਾ ਹੈ?',
+        'or-in': 'ମୁଁ ସିଲ୍କ/ବନାରସୀ ଶାଢ଼ୀ, ଦାମ/କଲେକ୍ସନ, ଶିପିଂ/ଏକ୍ସଚେଞ୍ଜ ନିୟମ ଏବଂ ଅର୍ଡର ଟ୍ରାକିଂରେ ସାହାଯ୍ୟ କରିପାରିବି। କଣ ଜାଣିବାକୁ ଚାହାନ୍ତି?',
+        'ur-in': 'میں سلک/بنارسی ساڑھیاں تلاش کرنے، قیمت/کلیکشن، شپنگ/ایکسچینج اصول اور آرڈر ٹریکنگ میں مدد کر سکتا ہوں۔ بتائیے کیا جاننا ہے؟',
+    },
+};
+
+function getLocalizedReply(bucket, langKey) {
+    const map = LOCALIZED_REPLIES[bucket] || LOCALIZED_REPLIES.fallback;
+    const k = String(langKey || '').trim().toLowerCase();
+    return map[k] || map['en-in'];
+}
+
 function nowSql() {
     return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
@@ -1281,15 +1380,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             toolCalled = 'human_handoff';
             handoffSuggested = true;
             facts.push('Customer requested human support handoff. Official WhatsApp: +91 70463 63528.');
-            if (activeLangKeyInit === 'hi-in') {
-                replyText = 'बिल्कुल! मैंने आपको हमारी **Surat Support Team** से सीधे जुड़ने के विकल्प नीचे दे दिए हैं — आप WhatsApp (+91 70463 63528) पर तुरंत चैट कर सकते हैं या **Support Ticket** लॉग कर सकते हैं। 🙏';
-            } else if (activeLangKeyInit === 'gu-in') {
-                replyText = 'ચોક્કસ! મેં અમારી **Surat Support Team** સાથે સીધો સંપર્ક કરવાના બટનો નીચે આપ્યા છે — WhatsApp (+91 70463 63528) અથવા **Support Ticket** પસંદ કરો. 🙏';
-            } else if (activeLangKeyInit === 'hi-latn') {
-                replyText = 'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein. Team turant reply karegi! 🙏';
-            } else {
-                replyText = "Of course! I've added direct handoff options to our **Surat support team** below. You can chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.";
-            }
+            replyText = getLocalizedReply('human_handoff', activeLangKeyInit);
         } else {
             const docs =
                 (
@@ -1331,30 +1422,15 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 const isExchange = /\b(change|exchange|replace|return|badal|badalna|cancel)\b/i.test(lower);
                 const isThanks = /\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye|accha|bahut\s*accha|badiya|nice|great|awesome|wah|super|ok+|okay|theek\s*hai)\b/i.test(lower);
 
+                const isShortNo = /^(na+|nahi+|no+|nope|nako|naa|illai|ledu|illa)$/i.test(lower.trim());
                 if (isHowAreYou) {
                     toolCalled = 'small_talk';
                     facts.push('Friendly wellbeing check.');
-                    if (activeLangKey === 'hi-in') {
-                        replyText = 'मैं बिल्कुल ठीक हूँ, शुक्रिया! 😊 आप कैसे हैं? बताइए आज कौन सी साड़ी दिखाऊँ या क्या मदद करूँ?';
-                    } else if (activeLangKey === 'gu-in') {
-                        replyText = 'હું એકદમ મજામાં છું, આભાર! 😊 તમે કેમ છો? જણાવો આજે કઈ સાડી બતાવું?';
-                    } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?';
-                    } else {
-                        replyText = "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.";
-                    }
+                    replyText = getLocalizedReply('small_talk', activeLangKey);
                 } else if (isOrigin) {
                     toolCalled = 'brand_location';
                     facts.push("DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.");
-                    if (activeLangKey === 'hi-in') {
-                        replyText = 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s & Jai Hanuman Tex** सीधे सूरत डिपो से पूरे भारत में Retail और Wholesale ऑर्डर डिस्पैच करता है। ✨\n\nआधिकारिक WhatsApp: +91 70463 63528';
-                    } else if (activeLangKey === 'gu-in') {
-                        replyText = 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s & Jai Hanuman Tex** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨';
-                    } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s & Jai Hanuman Tex** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528';
-                    } else {
-                        replyText = "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's & Jai Hanuman Tex** dispatches directly from our Surat depot across India for retail, reseller, and wholesale buyers. ✨";
-                    }
+                    replyText = getLocalizedReply('brand_location', activeLangKey);
                 } else if (isBrandAbout) {
                     toolCalled = 'brand_info';
                     facts.push("DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house offering direct depot dispatch across India for retail, reseller, retailer, and wholesale accounts. Official WhatsApp: +91 70463 63528.");
@@ -1420,32 +1496,19 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                         : activeLangKey === 'hi-latn'
                           ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
                           : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
+                } else if (isShortNo) {
+                    toolCalled = 'small_talk';
+                    facts.push('Customer declined politely.');
+                    replyText = getLocalizedReply('ack_no', activeLangKey);
                 } else if (isGreeting) {
                     toolCalled = 'greeting';
                     facts.push('Friendly greeting.');
-                    if (activeLangKey === 'hi-in') {
-                        replyText = 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?';
-                    } else if (activeLangKey === 'gu-in') {
-                        replyText = 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું?';
-                    } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Namaste! **DT Brand\'s & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?';
-                    } else {
-                        replyText = 'Namaste! Welcome to **DT Brand\'s & Jai Hanuman Tex** ✨ Tell me what you\'re looking for — e.g. *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, or your order status!';
-                    }
+                    replyText = getLocalizedReply('greeting', activeLangKey);
                 } else {
                     facts.push(
                         'Supported self-service scopes: live product search, catalog overview, DT Brand\'s Surat info, shipping/exchange/B2B KYC policies, and signed-in order status.'
                     );
-                    if (activeLangKey === 'hi-in') {
-                        replyText = 'मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें या नीचे दिए बटन चुनें!';
-                    } else if (activeLangKey === 'gu-in') {
-                        replyText = 'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું.';
-                    } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **kya milta hai / price range**, **DT Brand\'s Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?';
-                    } else {
-                        replyText =
-                            'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share our live catalog & price range, explain DT Brand\'s Surat info, shipping/exchange & B2B KYC rules, or track your order.';
-                    }
+                    replyText = getLocalizedReply('fallback', activeLangKey);
                 }
             }
         }

@@ -53,30 +53,53 @@
     ];
 
     function cleanForSpeech(raw) {
+        var lang = String(_selectedLang || 'hi-Latn').toLowerCase();
+        var rsWord = lang === 'hi-in' || lang === 'mr-in' ? ' रुपये ' : lang === 'gu-in' ? ' રૂપિયા ' : ' rupees ';
         return String(raw || '')
-            .replace(/\*\*|\*/g, '')
+            .replace(/\*\*|\*|`|_/g, '')
             .replace(/https?:\/\/\S+/g, '')
-            .replace(/₹\s?/g, 'rupees ')
-            .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
+            .replace(/₹\s?/g, rsWord)
+            .replace(/[•|—–]/g, ', ')
+            .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '')
             .replace(/\s+/g, ' ')
             .trim();
     }
 
+    var _cachedVoices = [];
+    function refreshVoices() {
+        try {
+            if (window.speechSynthesis) {
+                var v = window.speechSynthesis.getVoices() || [];
+                if (v.length > 0) _cachedVoices = v;
+            }
+        } catch { /* ignore */ }
+        return _cachedVoices;
+    }
+    try {
+        if (window.speechSynthesis) {
+            refreshVoices();
+            window.speechSynthesis.onvoiceschanged = refreshVoices;
+        }
+    } catch { /* ignore */ }
+
     function pickBestVoice(langCode) {
         if (!window.speechSynthesis) return null;
-        var voices = window.speechSynthesis.getVoices() || [];
+        var voices = refreshVoices();
         if (voices.length === 0) return null;
         var target = (langCode === 'hi-Latn' ? 'hi-in' : String(langCode || 'en-in')).toLowerCase();
         var base = target.split('-')[0];
+        var indicBases = ['hi', 'mr', 'gu', 'bn', 'ta', 'te', 'kn', 'ml', 'pa', 'or', 'ur'];
+        var isIndic = indicBases.indexOf(base) !== -1;
         var scored = voices
             .map(function (v) {
-                var vl = String(v.lang || '').toLowerCase();
+                var vl = String(v.lang || '').toLowerCase().replace('_', '-');
                 var vn = String(v.name || '').toLowerCase();
                 var s = 0;
-                if (vl === target) s += 100;
-                else if (vl.startsWith(base)) s += 60;
-                else if (base === 'hi' && vl === 'en-in') s += 30;
-                if (/(natural|neural|google|wavenet|microsoft|lekha|aditi|rishi)/i.test(vn)) s += 25;
+                if (vl === target) s += 120;
+                else if (vl.startsWith(base + '-') || vl === base) s += 80;
+                else if (isIndic && vl === 'hi-in') s += 45;
+                else if (vl === 'en-in') s += 30;
+                if (/(natural|neural|google|wavenet|microsoft|lekha|aditi|rishi|heera|kalpana|swara|madhur|neerja|prabhat|aarohi|manohar|dhwani|niranjan)/i.test(vn)) s += 25;
                 if (v.localService === false) s += 10;
                 return { v: v, s: s };
             })
@@ -90,18 +113,27 @@
         } catch { /* ignore */ }
     }
 
-    function speakText(rawText) {
+    function speakText(rawText, isRetry) {
         if (!window.speechSynthesis) return;
         stopSpeaking();
         var text = cleanForSpeech(rawText);
         if (!text) return;
+        var voices = refreshVoices();
+        if (voices.length === 0 && !isRetry) {
+            setTimeout(function () { speakText(rawText, true); }, 250);
+            return;
+        }
         try {
             var utt = new SpeechSynthesisUtterance(text);
             var targetLang = _selectedLang === 'hi-Latn' ? 'hi-IN' : _selectedLang;
-            utt.lang = targetLang;
             var best = pickBestVoice(targetLang);
-            if (best) utt.voice = best;
-            utt.rate = 0.98;
+            if (best) {
+                utt.voice = best;
+                utt.lang = best.lang || targetLang;
+            } else {
+                utt.lang = targetLang;
+            }
+            utt.rate = 0.96;
             utt.pitch = 1.02;
             window.speechSynthesis.speak(utt);
         } catch { /* ignore */ }
@@ -127,7 +159,7 @@
         stopSpeaking();
         var rec = new SR();
         _recognition = rec;
-        rec.lang = _selectedLang === 'hi-Latn' ? 'en-IN' : _selectedLang;
+        rec.lang = _selectedLang === 'hi-Latn' ? 'hi-IN' : _selectedLang;
         rec.interimResults = true;
         rec.maxAlternatives = 1;
         rec.onstart = function () {
