@@ -638,58 +638,10 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                     <input type="hidden" name="pdp_selected_type" id="pdpSelectedType" value="single_piece_mcq" />
                 </div>
             <?php else: ?>
-                <!-- Single Piece Mode: Colour Swatches & Size Grid (Guest, Customer, Reseller, Retailer) -->
-                <?php if ($pColors !== []): ?>
-                <div class="pdp-color-section">
-                    <div class="pdp-section-header">
-                        <span class="pdp-label-head">SELECT COLOUR: <strong class="pdp-selected-txt" id="pdpSelectedColorName"><?= htmlspecialchars($pColors[0]) ?></strong></span>
-                    </div>
-                    <div class="pdp-color-swatches" id="pdpColorSwatches">
-                        <?php foreach ($pColors as $idx => $c): ?>
-                        <button
-                            type="button"
-                            class="pdp-color-btn <?= $idx === 0 ? 'active' : '' ?>"
-                            data-color="<?= htmlspecialchars($c) ?>"
-                            style="background-color: <?= htmlspecialchars($pdpSwatch($c)) ?>;"
-                            title="<?= htmlspecialchars($c) ?>"
-                            aria-label="<?= htmlspecialchars($c) ?>"
-                            onclick="selectPdpColor(this)"
-                        >
-                            <span class="pdp-color-inner-dot"></span>
-                        </button>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <!-- Single Piece Mode: Size Selector -->
-                <?php if ($pSizes !== []): ?>
-                <div class="pdp-size-section">
-                    <div class="pdp-section-header">
-                        <span class="pdp-label-head">SELECT SIZE</span>
-                        <button type="button" class="pdp-size-guide-link" onclick="openSizeGuideModal()">
-                            <svg class="pdp-ruler-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21.3 8.7 8.7 21.3c-1 1-2.6 1-3.6 0l-2.4-2.4c-1-1-1-2.6 0-3.6L15.3 2.7c1-1 2.6-1 3.6 0l2.4 2.4c1 1 1 2.6 0 3.6Z"></path>
-                                <path d="m14.5 5.5-2.5 2.5"></path>
-                                <path d="m11.5 8.5-1.5 1.5"></path>
-                                <path d="m8.5 11.5-2.5 2.5"></path>
-                                <path d="m5.5 14.5-1.5 1.5"></path>
-                            </svg>
-                            <span>VIEW SIZE CHART</span>
-                        </button>
-                    </div>
-                    <div class="pdp-size-grid" id="pdpSizeGrid">
-                        <?php foreach ($pSizes as $idx => $s): ?>
-                        <button type="button" class="pdp-size-btn <?= $idx === 0 ? 'active' : '' ?>" data-size="<?= htmlspecialchars($s) ?>" onclick="selectPdpSize(this)">
-                            <?= htmlspecialchars($s) ?>
-                        </button>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <?php endif; ?>
+                <!-- Color, Size & Quantity now open inside the luxury footer Action Sheet popup -->
             <?php endif; ?>
 
-            <!-- Actions (Quantity, Add to Bag, Buy Now) -->
+            <!-- Actions (Instant WhatsApp Order & Restock / Trade Access gates — Add to Bag & Buy Now live ONLY in sticky footer bar) -->
             <div class="pdp-actions-container">
                 <?php if ($isFullSetProduct && !$isTradeRole): ?>
                 <div style="font-size:11.5px; color:#64748B; font-weight:600; text-align:center; padding:6px 0;">
@@ -705,41 +657,6 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                     <span>Ask about restock on WhatsApp</span>
                 </a>
                 <?php else: ?>
-                <div class="pdp-qty-row">
-                    <span style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em;">
-                        <?= $isFullSetProduct ? 'Quantity (Sets):' : ($isWholesale ? 'Quantity (Pieces):' : 'Quantity:') ?>
-                    </span>
-                    <div class="pdp-qty-box">
-                        <button class="pdp-qty-btn" onclick="updatePdpQty(-1)">−</button>
-                        <span class="pdp-qty-num" id="pdpQtyVal"><?= ($isWholesale && !$isFullSetProduct) ? max(1, (int)($product['wholesaler_mcq'] ?? 1)) : 1 ?></span>
-                        <button class="pdp-qty-btn" onclick="updatePdpQty(1)">+</button>
-                    </div>
-                    <?php if ($isFullSetProduct): ?>
-                    <span style="font-size:0.72rem; font-weight:700; color:#8A681F;" id="pdpTotalPiecesBadge"><?= $fullSetPieces ?> physical pieces</span>
-                    <?php elseif ($isWholesale): ?>
-                    <span style="font-size:0.72rem; font-weight:700; color:#8A681F;" id="pdpTotalPiecesBadge"><?= max(1, (int)($product['wholesaler_mcq'] ?? 1)) ?> pieces (1 MCQ Lot)</span>
-                    <?php elseif ($pStockQty > 0): ?>
-                    <span style="font-size:0.72rem; font-weight:700; color:#15803D;"><?= (int)$pStockQty ?> in stock</span>
-                    <?php endif; ?>
-                </div>
-
-                <div class="pdp-btn-row">
-                    <button class="pdp-atc-btn dt-btn dt-btn-gold" onclick="handlePdpAddToCart()">
-                        <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                        <span><?= $isFullSetProduct ? 'Add Full Set To Bag' : ($isWholesale ? 'Add MCQ Lot To Bag' : 'Add To Bag') ?></span>
-                    </button>
-
-                    <button class="pdp-buy-btn dt-btn dt-btn-dark" onclick="handlePdpBuyNow()">
-                        <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        <span><?= $isFullSetProduct ? 'Buy Full Set Now' : ($isWholesale ? 'Buy MCQ Lot Now' : 'Buy Now') ?></span>
-                    </button>
-
-                    <button type="button" class="pdp-wish-btn dt-btn dt-btn-pale" id="pdpMainWishBtn" onclick="if(typeof window.dtToggleWishlist==='function'){window.dtToggleWishlist(<?= (int)$product['id'] ?>);}else if(typeof window.toggleWishlistProduct==='function'){window.toggleWishlistProduct(<?= (int)$product['id'] ?>);}" title="Save to Wishlist">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="pdp-wish-svg"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                        <span class="pdp-wish-text">Save to Wishlist</span>
-                    </button>
-                </div>
-
                 <!-- Direct WhatsApp Order Checkout Trigger -->
                 <button
                     type="button"
