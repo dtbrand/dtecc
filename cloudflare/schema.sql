@@ -217,6 +217,11 @@ CREATE TABLE IF NOT EXISTS curated_collections (
     title TEXT NOT NULL,
     slug TEXT NOT NULL UNIQUE,
     description TEXT DEFAULT '',
+    tagline TEXT DEFAULT '',
+    badge TEXT DEFAULT '',
+    is_featured INTEGER DEFAULT 0,
+    start_date TEXT DEFAULT '',
+    end_date TEXT DEFAULT '',
     product_ids_json TEXT DEFAULT '[]',
     image_url TEXT DEFAULT '/assets/images/product1.png',
     status TEXT DEFAULT 'active',
@@ -468,9 +473,12 @@ CREATE TABLE IF NOT EXISTS orders (
     cancelled_reason TEXT DEFAULT NULL,
     tracking_number TEXT DEFAULT '',
     courier_name TEXT DEFAULT 'Delhivery Express',
+    payment_gateway TEXT DEFAULT '',
+    gateway_payment_id TEXT DEFAULT '',
     utr_reference TEXT DEFAULT '',
     notes TEXT DEFAULT '',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS order_items (
@@ -664,6 +672,7 @@ CREATE TABLE IF NOT EXISTS integrations (
     integration_key TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     category TEXT DEFAULT 'gateway',
+    description TEXT DEFAULT '',
     is_enabled INTEGER DEFAULT 0,
     webhook_url TEXT DEFAULT '',
     config_json TEXT DEFAULT '{}',
