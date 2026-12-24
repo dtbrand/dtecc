@@ -3904,6 +3904,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#008069" stroke-width="2.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                         <span>WhatsApp Team Inbox</span>
                         <span class="adm-badge gold" id="inboxMetaStateBadge" style="font-size:0.68rem;">Connecting...</span>
+                        <a href="/admin/ai/" id="inboxAiStateBadge" class="adm-badge" style="font-size:0.66rem; text-decoration:none; display:none; background:#F1F5F9; color:#334155;" title="AI Provider Status">AI: Checking...</a>
                     </h1>
                 </div>
                 <div class="adm-page-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -4143,7 +4144,7 @@ window.showToast = window.showToast || function(msg, type) {
     <img id="waLightboxImg" src="" alt="WhatsApp media preview">
 </div>
 
-<script src="/admin/assets/js/admin.js?v=wabiz2"></script>
+<script src="/admin/assets/js/admin.js?v=wabiz3"></script>
 <script>
 let waInboxFilter = 'all';
 let waActiveConv = null;
@@ -4388,6 +4389,23 @@ async function waInboxLoadList(showToastOnDone) {
             badge.textContent = data.meta_configured ? 'Meta Cloud Live' : 'Manual wa.me Outbox';
             badge.style.background = data.meta_configured ? '#DCFCE7' : '';
             badge.style.color = data.meta_configured ? '#166534' : '';
+        }
+        const aiBadge = document.getElementById('inboxAiStateBadge');
+        if (aiBadge && data.ai_status) {
+            const st = data.ai_status;
+            aiBadge.style.display = 'inline-flex';
+            if (st.configured && st.last_status !== 'error') {
+                aiBadge.textContent = `AI: ${st.provider_key || 'Ready'}`;
+                aiBadge.style.background = '#DCFCE7';
+                aiBadge.style.color = '#166534';
+                aiBadge.title = `Model: ${st.model_id || 'auto'} • Status: ${st.last_status || 'ok'}`;
+            } else {
+                const reason = st.last_error || (st.configured ? st.last_status : 'Missing API key');
+                aiBadge.textContent = `AI Fallback (${st.provider_key || 'none'})`;
+                aiBadge.style.background = '#FEF3C7';
+                aiBadge.style.color = '#92400E';
+                aiBadge.title = `${reason} — Click to configure in AI Command Center`;
+            }
         }
         if (typeof data.inbound_count === 'number') waUpdateInboundBanner(data.inbound_count);
         if (!res.ok || !data.success) {

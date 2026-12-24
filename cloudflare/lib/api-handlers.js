@@ -57,6 +57,7 @@ import {
 } from './storage.js';
 import { buildAdminDashboardPayload } from './admin-data.js';
 import {
+    buildInvoicePdfBytes,
     getOptedOutPhonesSet,
     handleAiApi,
     handleAutoAuditApi,
@@ -10351,6 +10352,36 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 url.searchParams.get('download') === '1',
                 url.searchParams.get('filename') || ''
             );
+        }
+        if (request.method === 'GET' && action === 'order_invoice_pdf') {
+            const ordNo = String(url.searchParams.get('order_number') || '').trim();
+            if (!ordNo) {
+                return jsonResponse({ success: false, message: 'order_number is required.' }, 400);
+            }
+            const order = await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1')
+                .bind(ordNo)
+                .first();
+            if (!order) {
+                return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            }
+            const items =
+                (
+                    await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC')
+                        .bind(Number(order.id))
+                        .all()
+                        .catch(() => ({ results: [] }))
+                ).results || [];
+            const pdfBytes = buildInvoicePdfBytes(order, items);
+            const safeFn = `Invoice-${String(order.order_number || order.id).replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+            return new Response(pdfBytes, {
+                status: 200,
+                headers: {
+                    'content-type': 'application/pdf',
+                    'content-disposition': `${url.searchParams.get('download') === '1' ? 'attachment' : 'inline'}; filename="${safeFn}"`,
+                    'cache-control': 'private, no-store',
+                    'x-content-type-options': 'nosniff',
+                },
+            });
         }
         const waCfg = await resolveWhatsAppCloudConfig(env);
         const metaConfigured = waCfg.configured;

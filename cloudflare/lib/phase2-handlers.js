@@ -920,6 +920,16 @@ function resolveProviderKeyFromEnvOrRow(env, row) {
         const ev = String(env[envVar]).trim();
         if (ev && !ev.includes('••••') && !ev.toLowerCase().includes('replace')) return ev;
     }
+    const pKey = String(row?.provider_key || '').trim().toLowerCase();
+    const allow = AI_PROVIDER_ALLOWLIST[pKey];
+    if (allow && Array.isArray(allow.env_vars)) {
+        for (const v of allow.env_vars) {
+            if (v && env?.[v]) {
+                const ev = String(env[v]).trim();
+                if (ev && !ev.includes('••••') && !ev.toLowerCase().includes('replace')) return ev;
+            }
+        }
+    }
     try {
         const cfg = JSON.parse(row?.config_json || '{}') || {};
         const k = String(cfg.api_key || '').trim();
@@ -978,7 +988,7 @@ function detectIndianLangFromText(raw) {
     if (/[\u0600-\u06FF]/.test(t)) return 'ur-in';
     if (/[\u0900-\u097F]/.test(t)) return 'hi-in';
     if (
-        /\b(kya|hai|hain|kaise|kese|kya\s*haal|batao|bata|dikhao|dikha|mera|meri|mere|kitna|kitne|chahiye|nahi|nhi|haan|han|accha|achha|kab|kahan|kha\s*se|bhai|ji|bol|bolo|rate|kuch|bhejo|bhej|milega|milegi|sasta|mehnga|aap|tum|hum|mein|me\s*batao|kaise\s*ho|theek|shukriya|dhanyavad|namaste|kem\s*cho|saari|saree\s*dikhao|order\s*kahan)\b/i.test(
+        /\b(kya|hai|hain|kaise|kese|kya\s*haal|batao|bata|batana|dikhao|dikha|mera|meri|mere|kitna|kitne|chahiye|chaiye|nahi|nhi|haan|han|accha|achha|kab|kahan|kha\s*se|kidhar|kyu|kyun|huaa?|aaya|gaya|dekh|bhej|bhejo|bhai|ji|bol|bolo|rate|kuch|milega|milegi|sasta|mehnga|aap|tum|hum|mein|me\s*batao|kaise\s*ho|theek|shukriya|dhanyavad|namaste|kem\s*cho|saari|saree\s*dikhao|order\s*kahan|hisab|kharcha|paisa|samajh|karo|dijiye|yaar|madam)\b/i.test(
             t
         )
     ) {
@@ -1037,12 +1047,19 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt, opts = {}) {
             } catch {
                 discovered = [];
             }
-            const rawList = [
-                ...(configuredModel && configuredModel.toLowerCase() !== 'auto' ? [configuredModel] : []),
-                ...NVIDIA_AUTO_MODELS,
-                ...discovered.slice(0, 6),
-            ];
-            candidateModels = [...new Set(rawList.filter(Boolean))].slice(0, fastMode ? 2 : 4);
+            const rawList = fastMode
+                ? [
+                      'meta/llama-3.1-8b-instruct',
+                      ...(configuredModel && configuredModel.toLowerCase() !== 'auto' ? [configuredModel] : []),
+                      ...NVIDIA_AUTO_MODELS,
+                      ...discovered.slice(0, 6),
+                  ]
+                : [
+                      ...(configuredModel && configuredModel.toLowerCase() !== 'auto' ? [configuredModel] : []),
+                      ...NVIDIA_AUTO_MODELS,
+                      ...discovered.slice(0, 6),
+                  ];
+            candidateModels = [...new Set(rawList.filter(Boolean))].slice(0, fastMode ? 3 : 4);
         }
         let lastErrText = '';
         for (const model of candidateModels) {
@@ -1083,7 +1100,7 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt, opts = {}) {
                     method: 'POST',
                     headers,
                     body: JSON.stringify(payload),
-                    signal: AbortSignal.timeout(fastMode ? 6500 : pKey === 'nvidia' ? 10000 : 15000),
+                    signal: AbortSignal.timeout(fastMode ? 7500 : pKey === 'nvidia' ? 10000 : 15000),
                 });
                 if (!res.ok) {
                     const rawErr = await res.text().catch(() => '');
@@ -3625,10 +3642,33 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         )
             .first()
             .catch(() => null)) || { c: 0 };
+        const aiProvRow = await env.DB.prepare(
+            'SELECT provider_key, model_id, is_enabled, api_key_env_var, config_json, last_status, last_error, last_checked_at FROM ai_providers WHERE is_enabled = 1 ORDER BY is_default DESC, id ASC LIMIT 1'
+        )
+            .first()
+            .catch(() => null);
+        const aiKeyPresent = aiProvRow ? Boolean(resolveProviderKeyFromEnvOrRow(env, aiProvRow)) : false;
         return jsonResponse({
             success: true,
             meta_configured: metaConfigured,
             inbound_count: Number(inboundRow.c || 0),
+            ai_status: aiProvRow
+                ? {
+                      configured: aiKeyPresent,
+                      provider_key: String(aiProvRow.provider_key || ''),
+                      model_id: String(aiProvRow.model_id || ''),
+                      last_status: String(aiProvRow.last_status || (aiKeyPresent ? 'unknown' : 'no_key')),
+                      last_error: String(aiProvRow.last_error || '').slice(0, 180),
+                      last_checked_at: String(aiProvRow.last_checked_at || ''),
+                  }
+                : {
+                      configured: false,
+                      provider_key: '',
+                      model_id: '',
+                      last_status: 'no_provider',
+                      last_error: 'No AI provider enabled in Admin → AI Command Center.',
+                      last_checked_at: '',
+                  },
             conversations: list,
             counts: {
                 total: Number(counts.total || 0),
@@ -3790,6 +3830,455 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
     return null;
 }
 
+function pdfEscapeText(str) {
+    return String(str || '')
+        .replace(/₹/g, 'Rs. ')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+export function buildInvoicePdfBytes(order, items = []) {
+    const o = order || {};
+    const cmds = [];
+    const text = (x, y, size, font, str) => {
+        cmds.push(`BT /${font} ${size} Tf ${x} ${y} Td (${pdfEscapeText(str)}) Tj ET`);
+    };
+    const rect = (x, y, w, h, rgb) => {
+        cmds.push(`${rgb} rg ${x} ${y} ${w} ${h} re f 0 0 0 rg`);
+    };
+    const line = (x1, y1, x2, y2, w = 0.7) => {
+        cmds.push(`${w} w 0.8 0.82 0.85 RG ${x1} ${y1} m ${x2} ${y2} l S 0 0 0 RG`);
+    };
+
+    // Header band (deep emerald)
+    rect(0, 742, 595, 100, '0.03 0.37 0.33');
+    cmds.push('1 1 1 rg');
+    text(40, 800, 18, 'F2', "DT BRAND'S & JAI HANUMAN TEX");
+    text(40, 782, 9.5, 'F1', 'Surat, Gujarat (India Textile Hub) | Official WhatsApp: +91 70463 63528');
+    text(40, 767, 9, 'F1', 'https://dt.dt-brands.workers.dev');
+    text(440, 800, 15, 'F2', 'TAX INVOICE');
+    text(440, 782, 9, 'F1', `Order: ${o.order_number || ''}`);
+    text(440, 767, 8.5, 'F1', `Date: ${String(o.created_at || '').slice(0, 10)}`);
+    cmds.push('0 0 0 rg');
+
+    // Bill To & Order Details
+    let y = 716;
+    text(40, y, 9.5, 'F2', 'BILL TO');
+    text(340, y, 9.5, 'F2', 'ORDER & DISPATCH');
+    y -= 15;
+    text(40, y, 10, 'F2', String(o.customer_name || 'Valued Customer'));
+    text(340, y, 9, 'F1', `Status: ${String(o.fulfillment_status || 'processing').toUpperCase()}`);
+    y -= 13;
+    text(40, y, 9, 'F1', `Phone: ${o.customer_phone || ''}`);
+    text(340, y, 9, 'F1', `Payment: ${String(o.payment_status || 'pending').toUpperCase()} (${String(o.payment_method || 'upi').toUpperCase()})`);
+    y -= 13;
+    const addr = [o.shipping_address, o.city, o.state, o.pincode].filter(Boolean).join(', ');
+    text(40, y, 8.5, 'F1', addr.slice(0, 56) || 'Surat Dispatch');
+    text(340, y, 9, 'F1', `Courier: ${o.courier_name || 'Delhivery Express'}`);
+    y -= 13;
+    if (o.billing_firm || o.billing_gstin) {
+        text(40, y, 8.5, 'F1', `Firm: ${o.billing_firm || '-'} | GSTIN: ${o.billing_gstin || '-'}`);
+    }
+    text(340, y, 9, 'F1', `AWB: ${o.tracking_number || 'Pending dispatch'}`);
+    y -= 16;
+    line(40, y, 555, y, 1);
+
+    // Table header
+    y -= 18;
+    rect(40, y - 5, 515, 20, '0.94 0.95 0.96');
+    text(46, y + 1, 9, 'F2', '#');
+    text(68, y + 1, 9, 'F2', 'ITEM / SKU');
+    text(345, y + 1, 9, 'F2', 'QTY');
+    text(405, y + 1, 9, 'F2', 'RATE (Rs.)');
+    text(485, y + 1, 9, 'F2', 'TOTAL (Rs.)');
+    y -= 20;
+
+    const list = Array.isArray(items) && items.length ? items : [{ product_title: `Order ${o.order_number || ''}`, sku: 'ORDER', quantity: 1, unit_price: o.subtotal || o.total_amount || 0, total_price: o.subtotal || o.total_amount || 0 }];
+    let idx = 1;
+    for (const it of list.slice(0, 22)) {
+        const title = `${String(it.product_title || 'Item').slice(0, 38)} (${String(it.sku || '')})`;
+        text(46, y, 8.8, 'F1', String(idx++));
+        text(68, y, 8.8, 'F1', title);
+        text(348, y, 8.8, 'F1', String(Number(it.quantity || 1)));
+        text(405, y, 8.8, 'F1', Number(it.unit_price || 0).toFixed(2));
+        text(485, y, 8.8, 'F1', Number(it.total_price || 0).toFixed(2));
+        y -= 16;
+        line(40, y + 5, 555, y + 5, 0.4);
+        if (y < 170) break;
+    }
+
+    // Totals block
+    y -= 12;
+    const totRow = (label, val, bold = false) => {
+        text(370, y, bold ? 10.5 : 9.2, bold ? 'F2' : 'F1', label);
+        text(485, y, bold ? 10.5 : 9.2, bold ? 'F2' : 'F1', `Rs. ${Number(val || 0).toFixed(2)}`);
+        y -= bold ? 18 : 14;
+    };
+    totRow('Subtotal:', o.subtotal || o.total_amount || 0);
+    if (Number(o.discount || 0) > 0) totRow('Discount:', -Number(o.discount || 0));
+    totRow(`GST (${Number(o.gst_rate || 5)}%):`, o.gst_amount || 0);
+    totRow('Shipping:', o.shipping_fee || 0);
+    line(365, y + 8, 555, y + 8, 0.9);
+    y -= 4;
+    rect(365, y - 6, 190, 22, '0.92 0.98 0.95');
+    totRow('GRAND TOTAL:', o.total_amount || 0, true);
+
+    // Footer
+    line(40, 92, 555, 92, 0.7);
+    text(40, 74, 8.2, 'F1', "This is a computer-generated invoice from DT Brand's & Jai Hanuman Tex, Surat.");
+    text(40, 60, 8.2, 'F1', 'For returns, exchange or dispatch help, reply on WhatsApp: +91 70463 63528');
+
+    const streamStr = cmds.join('\n');
+    const objs = [
+        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
+        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj\n',
+        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n',
+        `6 0 obj << /Length ${streamStr.length} >> stream\n${streamStr}\nendstream endobj\n`,
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const oStr of objs) {
+        offsets.push(pdf.length);
+        pdf += oStr;
+    }
+    const xrefPos = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objs.length; i++) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return new TextEncoder().encode(pdf);
+}
+
+async function lookupVerifiedWaOrders(env, conv, limit = 10) {
+    const cid = Number(conv?.customer_id || 0);
+    const last10 = normalizePhone10(conv?.phone || '');
+    const binds = [];
+    const conds = [];
+    if (cid > 0) {
+        conds.push('customer_id = ?');
+        binds.push(cid);
+    }
+    if (last10.length === 10) {
+        conds.push("REPLACE(REPLACE(REPLACE(COALESCE(customer_phone,''),' ',''),'-',''),'+','') LIKE ?");
+        binds.push(`%${last10}`);
+    }
+    if (!conds.length) return [];
+    const rows =
+        (
+            await env.DB.prepare(
+                `SELECT * FROM orders WHERE ${conds.join(' OR ')} ORDER BY id DESC LIMIT ?`
+            )
+                .bind(...binds, Math.max(1, Math.min(50, limit)))
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    return rows;
+}
+
+function resolvePublicMediaUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '';
+    if (/^https:\/\//i.test(u)) return u;
+    if (u.startsWith('/')) return `https://dt.dt-brands.workers.dev${u}`;
+    return '';
+}
+
+function pickProductPriceForRole(p, role) {
+    const r = String(role || 'retail').toLowerCase();
+    if (r === 'wholesale' && Number(p.wholesale_sale_price || p.wholesale_price || 0) > 0) {
+        return Number(p.wholesale_sale_price || p.wholesale_price);
+    }
+    if (r === 'reseller' && Number(p.reseller_sale_price || p.reseller_price || 0) > 0) {
+        return Number(p.reseller_sale_price || p.reseller_price);
+    }
+    if (r === 'retailer' && Number(p.retailer_sale_price || p.retail_price || 0) > 0) {
+        return Number(p.retailer_sale_price || p.retail_price);
+    }
+    return Number(p.customer_sale_price || p.sale_price || p.customer_price || p.retail_price || 0);
+}
+
+async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang) {
+    const lower = String(txt || '').toLowerCase().trim();
+    const isHiLatn = detectedLang === 'hi-latn';
+    const role = String(conv?.channel_role || 'retail').toLowerCase();
+
+    // 1. PDF BILL / INVOICE SEND (strictly phone/account verified!)
+    if (/\b(bill|invoice|pdf|receipt|gst\s*bill|pakka\s*bill|tax\s*invoice|bill\s*bhej|invoice\s*bhej)\b/i.test(lower)) {
+        const orders = await lookupVerifiedWaOrders(env, conv, 20);
+        const ordMatch = String(txt).match(/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i);
+        const target = ordMatch
+            ? orders.find((o) => String(o.order_number || '').toUpperCase() === ordMatch[0].toUpperCase())
+            : orders[0];
+        if (!target) {
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                isHiLatn
+                    ? 'Aapke is WhatsApp number par abhi koi order bill nahi mila. Order ID ya registered mobile number check karke bataiye, ya help ke liye +91 70463 63528 par message karein.'
+                    : 'No order invoice was found for this WhatsApp number. Please confirm your *Order ID* or check the number used at checkout.',
+                { sender_type: 'bot', is_ai_generated: true }
+            );
+            return true;
+        }
+        const items =
+            (
+                await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC')
+                    .bind(Number(target.id))
+                    .all()
+                    .catch(() => ({ results: [] }))
+            ).results || [];
+        const pdfBytes = buildInvoicePdfBytes(target, items);
+        const fileName = `Invoice-${String(target.order_number || target.id).replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+        const pdfFile = new File([pdfBytes], fileName, { type: 'application/pdf' });
+        const up = await uploadMetaWhatsAppMedia(env, pdfFile, 'application/pdf');
+        const cap =
+            `🧾 *Invoice — ${target.order_number}*\n` +
+            `Amount: *₹${Number(target.total_amount || 0).toLocaleString('en-IN')}* | Payment: *${String(target.payment_status || 'pending').toUpperCase()}*\n` +
+            `Status: *${target.fulfillment_status || 'processing'}*${target.tracking_number ? ` | AWB: \`${target.tracking_number}\`` : ''}`;
+        if (up.ok && up.mediaId) {
+            await sendInboxReplyD1(env, Number(conv.id), cap, {
+                sender_type: 'bot',
+                is_ai_generated: true,
+                media_type: 'document',
+                media_id: up.mediaId,
+                media_mime: 'application/pdf',
+                media_filename: fileName,
+            });
+        } else {
+            const fallbackUrl = `/api/whatsapp.php?action=order_invoice_pdf&order_number=${encodeURIComponent(target.order_number)}`;
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                `${cap}\n\n_(Meta PDF upload pending: ${up.error || 'gateway busy'})_`,
+                {
+                    sender_type: 'bot',
+                    is_ai_generated: true,
+                    media_type: 'document',
+                    media_url: fallbackUrl,
+                    media_mime: 'application/pdf',
+                    media_filename: fileName,
+                }
+            );
+        }
+        return true;
+    }
+
+    // 2. TOTAL PURCHASE / SPEND / ACCOUNT SUMMARY / REVENUE (strictly scoped to THIS sender!)
+    if (
+        /\b(total\s*purchase|purchase\s*amount|total\s*spend|total\s*amount|kitna\s*kharcha|kharcha|hisab|ledger|revenue|lifetime|summary|kitne\s*order|mera\s*total|my\s*total|my\s*spend|account\s*summary|mera\s*account)\b/i.test(
+            lower
+        )
+    ) {
+        const orders = await lookupVerifiedWaOrders(env, conv, 50);
+        const totalOrders = orders.length;
+        const totalPurchase = orders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+        const paidAmt = orders
+            .filter((o) => String(o.payment_status || '').toLowerCase() === 'paid')
+            .reduce((s, o) => s + Number(o.total_amount || 0), 0);
+        const pendingAmt = Math.max(0, totalPurchase - paidAmt);
+        const latest = orders[0];
+        const revNote = /\brevenue\b/i.test(lower)
+            ? isHiLatn
+                ? '\n\n_(Note: Security ke liye store-wide revenue sirf Admin Dashboard me dikhta hai — upar aapka personal purchase summary hai.)_'
+                : '\n\n_(Note: For security, store-wide revenue stays inside the Admin Dashboard; above is your verified personal purchase summary.)_'
+            : '';
+        const msg =
+            totalOrders === 0
+                ? isHiLatn
+                    ? `Abhi aapke number (*+${conv.phone}*) par koi order nahi mila. Account tier: *${role.toUpperCase()}*.${revNote}`
+                    : `No orders are linked to *+${conv.phone}* yet. Account tier: *${role.toUpperCase()}*.${revNote}`
+                : (isHiLatn
+                      ? `📊 *Aapka Verified Purchase Summary*\n`
+                      : `📊 *Your Verified Purchase Summary*\n`) +
+                  `• *Account:* ${conv.contact_name || '+' + conv.phone} (${role.toUpperCase()})\n` +
+                  `• *Total Orders:* ${totalOrders}\n` +
+                  `• *Total Purchase:* ₹${totalPurchase.toLocaleString('en-IN')}\n` +
+                  `• *Paid:* ₹${paidAmt.toLocaleString('en-IN')} | *Pending:* ₹${pendingAmt.toLocaleString('en-IN')}\n` +
+                  `• *Latest Order:* *${latest.order_number}* (${latest.fulfillment_status || 'processing'}${latest.tracking_number ? `, AWB: \`${latest.tracking_number}\`` : ''})\n\n` +
+                  (isHiLatn
+                      ? `💡 PDF bill ke liye *bill* likhein ya live tracking ke liye *track* likhein!`
+                      : `💡 Reply *bill* for your PDF invoice or *track* for live courier status!`) +
+                  revNote;
+        await sendInboxReplyD1(env, Number(conv.id), msg, { sender_type: 'bot', is_ai_generated: true });
+        return true;
+    }
+
+    // 3. ORDER TRACKING / ORDER ID / AWB / DISPATCH
+    if (
+        /\b(dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+|track|tracking|awb|parcel|shipment|dispatch|kahan\s*pahuncha|mera\s*order|order\s*id|order\s*status|order\s*detail|order\s*kahan|orders)\b/i.test(
+            lower
+        )
+    ) {
+        const orders = await lookupVerifiedWaOrders(env, conv, 10);
+        const ordMatch = String(txt).match(/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i);
+        if (orders.length === 0) {
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                isHiLatn
+                    ? `Abhi *+${conv.phone}* par koi order nahi mila. Agar aapne dusre number se order kiya hai to us number se message karein ya team (+91 70463 63528) se contact karein.`
+                    : `I couldn't find any orders linked to *+${conv.phone}*. If you ordered from another number, please message from that number or reach our team on +91 70463 63528.`,
+                { sender_type: 'bot', is_ai_generated: true }
+            );
+            return true;
+        }
+        const matched = ordMatch
+            ? orders.filter((o) => String(o.order_number || '').toUpperCase() === ordMatch[0].toUpperCase())
+            : orders.slice(0, 3);
+        if (ordMatch && matched.length === 0) {
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                isHiLatn
+                    ? `Order *${ordMatch[0].toUpperCase()}* aapke number (+${conv.phone}) se match nahi hua. Security ke liye hum sirf registered number ke orders share karte hain.`
+                    : `Order *${ordMatch[0].toUpperCase()}* does not match your WhatsApp number (+${conv.phone}). For security, we only share orders belonging to the registered mobile number.`,
+                { sender_type: 'bot', is_ai_generated: true }
+            );
+            return true;
+        }
+        const lines = matched.map((o) => {
+            const awb = String(o.tracking_number || '').trim();
+            const trackUrl = awb ? `\n  Track: https://www.delhivery.com/track-v2/package/${encodeURIComponent(awb)}` : '';
+            return `• *${o.order_number}* — ${String(o.fulfillment_status || 'processing').toUpperCase()}\n  ₹${Number(o.total_amount || 0).toLocaleString('en-IN')} | Payment: ${o.payment_status || 'pending'} | ${o.courier_name || 'Delhivery'}${awb ? `\n  AWB: \`${awb}\`` : ''}${trackUrl}`;
+        });
+        const reply =
+            (isHiLatn ? `📦 *Aapke Orders (${matched.length}):*\n` : `📦 *Your Orders (${matched.length}):*\n`) +
+            lines.join('\n\n') +
+            (isHiLatn
+                ? `\n\n🧾 PDF bill chahiye? Bas *bill* likhkar bhej dein!`
+                : `\n\n🧾 Need your GST/order PDF bill? Just reply *bill*!`);
+        await sendInboxReplyD1(env, Number(conv.id), reply, { sender_type: 'bot', is_ai_generated: true });
+        return true;
+    }
+
+    // 4. PRODUCT SEARCH + REAL PHOTOS SEND (role-scoped pricing!)
+    if (
+        /\b(saree|sarees|saari|kurti|kurtis|banarasi|kanjivaram|paithani|organza|georgette|cotton|silk|lehenga|dupatta|catalog|catalogue|collection|photo|photos|image|dikhao|dikha|new\s*arrival|best\s*seller|kya\s*milta|kya\s*bechte|price|rate|rates|under\s*\d+)\b/i.test(
+            lower
+        )
+    ) {
+        const budgetMatch = lower.match(/(?:under|below|less\s*than|ke\s*andar|tak|budget|max)\s*(?:rs\.?|₹|inr)?\s*(\d{3,6})/);
+        const maxBudget = budgetMatch ? Number(budgetMatch[1]) : 0;
+        const stopWords = new Set(['saree','sarees','saari','photo','photos','image','dikhao','dikha','please','plz','send','bhej','bhejo','mujhe','chahiye','price','rate','rates','under','below','budget','kya','milta','bechte','hai','new','arrival','best','seller','catalog','catalogue','collection','me','ka','ki','ke']);
+        const tokens = lower
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .split(/\s+/)
+            .filter((w) => w.length >= 3 && !stopWords.has(w) && !/^\d+$/.test(w))
+            .slice(0, 3);
+        const clauses = ["LOWER(COALESCE(status,'active')) != 'draft'"];
+        const binds = [];
+        for (const tk of tokens) {
+            clauses.push("(LOWER(title) LIKE ? OR LOWER(COALESCE(fabric,'')) LIKE ? OR LOWER(COALESCE(category_name,'')) LIKE ?)");
+            binds.push(`%${tk}%`, `%${tk}%`, `%${tk}%`);
+        }
+        let prods =
+            (
+                await env.DB.prepare(
+                    `SELECT id, sku, title, fabric, category_name, stock_qty, primary_image, retail_price, customer_price, customer_sale_price, sale_price, retailer_sale_price, reseller_price, reseller_sale_price, wholesale_price, wholesale_sale_price FROM products WHERE ${clauses.join(' AND ')} ORDER BY is_featured DESC, id DESC LIMIT 12`
+                )
+                    .bind(...binds)
+                    .all()
+                    .catch(() => ({ results: [] }))
+            ).results || [];
+        if (prods.length === 0 && tokens.length > 0) {
+            prods =
+                (
+                    await env.DB.prepare(
+                        "SELECT id, sku, title, fabric, category_name, stock_qty, primary_image, retail_price, customer_price, customer_sale_price, sale_price, retailer_sale_price, reseller_price, reseller_sale_price, wholesale_price, wholesale_sale_price FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft' ORDER BY is_featured DESC, id DESC LIMIT 6"
+                    )
+                        .all()
+                        .catch(() => ({ results: [] }))
+                ).results || [];
+        }
+        const priced = prods
+            .map((p) => ({ ...p, _price: pickProductPriceForRole(p, role) }))
+            .filter((p) => (maxBudget > 0 ? p._price <= maxBudget : true))
+            .slice(0, 3);
+        if (priced.length === 0) {
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                maxBudget > 0
+                    ? `Abhi ₹${maxBudget.toLocaleString('en-IN')} ke andar koi product match nahi hua. Live catalogue dekhein: https://dt.dt-brands.workers.dev/shop`
+                    : 'Hamara live catalogue yahan dekhein: https://dt.dt-brands.workers.dev/shop',
+                { sender_type: 'bot', is_ai_generated: true }
+            );
+            return true;
+        }
+        const lines = priced.map(
+            (p) =>
+                `• *${p.title}* (${p.fabric || p.category_name})\n  *₹${p._price.toLocaleString('en-IN')}* (${role}) • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}\n  https://dt.dt-brands.workers.dev/product.php?id=${p.id}`
+        );
+        const intro = isHiLatn
+            ? `✨ *Aapke liye live collection (${role.toUpperCase()} rate):*\n\n`
+            : `✨ *Live Collection (${role.toUpperCase()} rates):*\n\n`;
+        await sendInboxReplyD1(env, Number(conv.id), `${intro}${lines.join('\n\n')}`, {
+            sender_type: 'bot',
+            is_ai_generated: true,
+        });
+        for (const p of priced.slice(0, 2)) {
+            const imgUrl = resolvePublicMediaUrl(p.primary_image);
+            if (!imgUrl) continue;
+            await sendInboxReplyD1(
+                env,
+                Number(conv.id),
+                `*${p.title}* — ₹${p._price.toLocaleString('en-IN')} (${p.fabric || 'Silk'})`,
+                {
+                    sender_type: 'bot',
+                    is_ai_generated: true,
+                    media_type: 'image',
+                    media_url: imgUrl,
+                    media_mime: 'image/jpeg',
+                    media_filename: `${p.sku || 'product'}.jpg`,
+                }
+            ).catch(() => null);
+        }
+        return true;
+    }
+
+    // 5. SUPPORT TICKET / RETURN / EXCHANGE / DAMAGE / COMPLAINT
+    if (/\b(return|refund|exchange|damage|damaged|defect|defective|broken|complaint|wrong\s*item|issue|problem|galat|kharab|toota|badal)\b/i.test(lower)) {
+        const cid = Number(conv.customer_id || 0);
+        let ticketCode = '';
+        if (cid > 0 && lower.length >= 10) {
+            ticketCode = `DT-SUP-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+            const orders = await lookupVerifiedWaOrders(env, conv, 1);
+            await env.DB.prepare(
+                "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'WhatsApp Support', ?, 'Open', ?, ?)"
+            )
+                .bind(
+                    ticketCode,
+                    cid,
+                    role,
+                    String(orders[0]?.order_number || ''),
+                    String(txt).slice(0, 600),
+                    nowSql(),
+                    nowSql()
+                )
+                .run()
+                .catch(() => {
+                    ticketCode = '';
+                });
+        }
+        const msg = ticketCode
+            ? `🙏 *Support Ticket Created:* \`${ticketCode}\`\nHamari Surat team jald hi contact karegi. Unboxing photo/video yahi WhatsApp par bhej dein! Direct desk: +91 70463 63528`
+            : isHiLatn
+              ? '🙏 Return / Exchange / Issue ke liye apna *Order ID* aur *unboxing photo/video* yahi bhej dijiye — hamari Surat team (+91 70463 63528) turant help karegi!'
+              : '🙏 For *return, exchange, or any issue*, please send your *Order ID* with an *unboxing photo/video* right here — our Surat team (+91 70463 63528) will assist right away!';
+        await sendInboxReplyD1(env, Number(conv.id), msg, { sender_type: 'bot', is_ai_generated: true });
+        return true;
+    }
+
+    return false;
+}
+
 export async function handleWhatsAppWebhookEvents(env, eventData) {
     let messagesProcessed = 0;
     let statusesProcessed = 0;
@@ -3901,34 +4390,50 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                         String(conv.status || 'open') !== 'closed' &&
                         !(await isAiKillSwitchActive(env))
                     ) {
-                        const waHistRows =
-                            (
-                                await env.DB.prepare(
-                                    'SELECT direction, sender_type, body FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 8'
-                                )
-                                    .bind(Number(conv.id))
-                                    .all()
-                                    .catch(() => ({ results: [] }))
-                            ).results || [];
-                        const waHistText = waHistRows
-                            .reverse()
-                            .slice(0, -1)
-                            .map((h) => `${h.direction === 'inbound' ? 'Customer' : h.sender_type === 'bot' ? 'Assistant' : 'Agent'}: ${String(h.body || '').slice(0, 180)}`)
-                            .join('\n');
                         const detectedLang = detectIndianLangFromText(txt);
-                        const aiRes = await runStorefrontHelp(env, txt, {
-                            role: conv.channel_role || 'retail',
-                            customer_id: Number(conv.customer_id || 0),
-                            channel: 'whatsapp',
-                            session_key: `wa:${Number(conv.id)}`,
-                            language: detectedLang,
-                            wa_history_text: waHistText,
-                        });
-                        if (aiRes?.success && aiRes?.reply) {
-                            await sendInboxReplyD1(env, Number(conv.id), aiRes.reply, {
-                                sender_type: 'bot',
-                                is_ai_generated: true,
+                        const handledSmart = await tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang);
+                        if (!handledSmart) {
+                            const waHistRows =
+                                (
+                                    await env.DB.prepare(
+                                        'SELECT direction, sender_type, body FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 8'
+                                    )
+                                        .bind(Number(conv.id))
+                                        .all()
+                                        .catch(() => ({ results: [] }))
+                                ).results || [];
+                            const lastBotMsg = String(
+                                waHistRows.find((h) => h.direction === 'outbound' && h.sender_type === 'bot')?.body || ''
+                            ).trim();
+                            const waHistText = waHistRows
+                                .reverse()
+                                .slice(0, -1)
+                                .map((h) => `${h.direction === 'inbound' ? 'Customer' : h.sender_type === 'bot' ? 'Assistant' : 'Agent'}: ${String(h.body || '').slice(0, 180)}`)
+                                .join('\n');
+                            const aiRes = await runStorefrontHelp(env, txt, {
+                                role: conv.channel_role || 'retail',
+                                customer_id: Number(conv.customer_id || 0),
+                                channel: 'whatsapp',
+                                session_key: `wa:${Number(conv.id)}`,
+                                language: detectedLang,
+                                wa_history_text: waHistText,
                             });
+                            let replyOut = String(aiRes?.reply || '').trim();
+                            // Anti-repeat guard when LLM is unavailable: never send the exact same canned line twice in a row
+                            if (!aiRes?.llm_used && replyOut && replyOut === lastBotMsg) {
+                                const nm = String(conv.contact_name || '').split(/\s+/)[0] || '';
+                                const hi = nm ? `${nm} ji` : 'ji';
+                                replyOut =
+                                    detectedLang === 'hi-latn'
+                                        ? `Ji ${hi}, bataiye aapko kya chahiye? Seedha likh sakte hain: *track* (order status), *bill* (PDF invoice), *total* (purchase summary), ya *saree* (live photos & rates).`
+                                        : `Sure ${hi}! Just reply with what you need: *track* (order status), *bill* (PDF invoice), *total* (purchase summary), or *saree* (live photos & rates).`;
+                            }
+                            if (replyOut) {
+                                await sendInboxReplyD1(env, Number(conv.id), replyOut, {
+                                    sender_type: 'bot',
+                                    is_ai_generated: true,
+                                });
+                            }
                         }
                     }
                 }
