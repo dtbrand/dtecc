@@ -3414,9 +3414,23 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
 export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verification' } = {}) {
     const cfg = await resolveWhatsAppCloudConfig(env);
     const otpPhoneId = cfg.otpPhoneNumberId || cfg.phoneNumberId;
+    // If Meta webhook flagged #131042 (billing/payment hold) on dedicated OTP WABA, automatically fall back to working main WABA!
+    let otpBillingHold = false;
+    if (env?.DB && cfg.otpPhoneNumberId && cfg.phoneNumberId && cfg.otpPhoneNumberId !== cfg.phoneNumberId) {
+        const holdRow = await env.DB.prepare(
+            "SELECT value_text, value FROM settings WHERE key_name = 'wa_otp_billing_hold_phone_id' LIMIT 1"
+        )
+            .first()
+            .catch(() => null);
+        const holdVal = String(holdRow?.value_text || holdRow?.value || '').trim();
+        if (holdVal && holdVal === cfg.otpPhoneNumberId) {
+            otpBillingHold = true;
+        }
+    }
+    const activeOtpPhoneId = otpBillingHold ? cfg.phoneNumberId : otpPhoneId;
     const digits = String(to || '').replace(/\D+/g, '');
     const normTo = digits.length === 10 ? `91${digits}` : digits;
-    if (!cfg.accessToken || !otpPhoneId) {
+    if (!cfg.accessToken || !activeOtpPhoneId) {
         return {
             ok: false,
             configured: false,
@@ -3434,13 +3448,13 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
     const attempts = [];
     let res = { ok: false, configured: true, provider: 'whatsapp_cloud', status: 'failed', error: 'No attempt succeeded.' };
     let modeUsed = '';
-    let phoneIdUsed = otpPhoneId;
+    let phoneIdUsed = activeOtpPhoneId;
 
     // Try 1: Approved AUTHENTICATION template (body + COPY_CODE button, then body-only) across normalized lang codes
     for (const tryLang of langCandidates) {
         const withBtn = await sendMetaWhatsAppMessage(env, {
             to: normTo,
-            overridePhoneNumberId: otpPhoneId,
+            overridePhoneNumberId: activeOtpPhoneId,
             templateName: tplName,
             templateLang: tryLang,
             templateComponents: [
@@ -3455,21 +3469,21 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
         });
         if (withBtn.ok) {
             res = withBtn;
-            modeUsed = `template:${tplName}(${tryLang},btn)`;
+            modeUsed = `template:${tplName}(${tryLang},btn)${otpBillingHold ? ':main_auto_fallback' : ''}`;
             break;
         }
         attempts.push(`tpl(${tryLang},btn):${withBtn.error}`);
 
         const bodyOnly = await sendMetaWhatsAppMessage(env, {
             to: normTo,
-            overridePhoneNumberId: otpPhoneId,
+            overridePhoneNumberId: activeOtpPhoneId,
             templateName: tplName,
             templateLang: tryLang,
             templateComponents: [{ type: 'body', parameters: [{ type: 'text', text: cleanCode }] }],
         });
         if (bodyOnly.ok) {
             res = bodyOnly;
-            modeUsed = `template:${tplName}(${tryLang},body)`;
+            modeUsed = `template:${tplName}(${tryLang},body)${otpBillingHold ? ':main_auto_fallback' : ''}`;
             break;
         }
         attempts.push(`tpl(${tryLang},body):${bodyOnly.error}`);
@@ -3479,23 +3493,23 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
         }
     }
 
-    // Try 2: Plain OTP text from dedicated OTP number (works if 24h window open)
+    // Try 2: Plain OTP text from active OTP number (works if 24h window open)
     if (!res.ok) {
         const textRes = await sendMetaWhatsAppMessage(env, {
             to: normTo,
-            overridePhoneNumberId: otpPhoneId,
+            overridePhoneNumberId: activeOtpPhoneId,
             text: `DT Brand's Verification OTP for ${purpose}: ${cleanCode}\n\nValid for 10 minutes. Do not share this code with anyone.`,
         });
         if (textRes.ok) {
             res = textRes;
-            modeUsed = 'text_otp_number';
+            modeUsed = otpBillingHold ? 'text_main_billing_fallback' : 'text_otp_number';
         } else {
             attempts.push(`text(otp):${textRes.error}`);
         }
     }
 
     // Try 3: Fallback to main WhatsApp number (e.g. if dedicated OTP # is unverified/pending/outside 24h window)
-    if (!res.ok && cfg.phoneNumberId && cfg.phoneNumberId !== otpPhoneId) {
+    if (!res.ok && cfg.phoneNumberId && cfg.phoneNumberId !== activeOtpPhoneId) {
         const mainTextRes = await sendMetaWhatsAppMessage(env, {
             to: normTo,
             overridePhoneNumberId: cfg.phoneNumberId,
@@ -5182,8 +5196,29 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                     .first()
                     .catch(() => null);
                 const errMsg = String(stObj.errors?.[0]?.title || stObj.errors?.[0]?.message || '');
-                const errCode = stObj.errors?.[0]?.code ? `[#${stObj.errors[0].code}] ` : '';
+                const errNum = Number(stObj.errors?.[0]?.code || 0);
+                const errCode = errNum ? `[#${errNum}] ` : '';
                 const fullErr = `${errCode}${errMsg}`.trim().slice(0, 300);
+                // Auto-flag billing hold (#131042) on dedicated OTP Phone Number ID so future OTPs route cleanly via working main number!
+                if (errNum === 131042 && val.metadata?.phone_number_id) {
+                    const failPhId = String(val.metadata.phone_number_id).trim();
+                    await env.DB.prepare(
+                        "INSERT INTO settings (key_name, value, value_text) VALUES ('wa_otp_billing_hold_phone_id', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                    )
+                        .bind(failPhId, failPhId)
+                        .run()
+                        .catch(() => null);
+                } else if (next === 'delivered' || next === 'read') {
+                    const okPhId = String(val.metadata?.phone_number_id || '').trim();
+                    if (okPhId) {
+                        await env.DB.prepare(
+                            "DELETE FROM settings WHERE key_name = 'wa_otp_billing_hold_phone_id' AND (value = ? OR value_text = ?)"
+                        )
+                            .bind(okPhId, okPhId)
+                            .run()
+                            .catch(() => null);
+                    }
+                }
                 await env.DB.prepare('UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != "" THEN ? ELSE error_message END WHERE template_key = ?')
                     .bind(next, fullErr, fullErr, pid)
                     .run()

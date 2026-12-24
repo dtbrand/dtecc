@@ -2624,7 +2624,7 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                                         <span id="regOtpVerifiedBadge" style="display:none; font-size:0.69rem; font-weight:800; color:#15803D; background:#DCFCE7; padding:2px 8px; border-radius:999px;">&#x2713; Verified</span>
                                     </div>
                                     <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                                        <button type="button" class="dt-btn dt-btn-pale" id="regSendOtpBtn" onclick="sendWhatsAppAuthOtp('register')" style="width:auto; height:36px; padding:0 12px; font-size:0.75rem; border-color:#86EFAC; color:#15803D; background:#fff; white-space:nowrap;">Send WhatsApp OTP</button>
+                                        <button type="button" class="dt-btn dt-btn-gold" id="regSendOtpBtn" onclick="sendWhatsAppAuthOtp('register')" style="width:auto; height:36px; padding:0 13px; font-size:0.75rem; font-weight:800; background:#15803D; color:#FFFFFF; border:1px solid #15803D; white-space:nowrap;">Send WhatsApp OTP</button>
                                         <input type="text" id="regOtpCode" class="ac-text-input no-icon" placeholder="6-digit OTP" maxlength="6" inputmode="numeric" style="flex:1; min-width:105px; height:36px; letter-spacing:2px; font-weight:800; background:#fff;">
                                         <button type="button" class="dt-btn dt-btn-gold" id="regVerifyOtpBtn" onclick="verifyRegWhatsAppOtp()" style="width:auto; height:36px; padding:0 12px; font-size:0.75rem; white-space:nowrap;">Verify</button>
                                     </div>

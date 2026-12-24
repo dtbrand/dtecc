@@ -11227,6 +11227,8 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     ['wa_otp_require_register', body.require_register_otp ? '1' : '0'],
                     ['wa_otp_require_login', body.require_login_otp ? '1' : '0'],
                 ];
+                // Clear any previous billing-hold flag when admin updates OTP Phone Number ID
+                await env.DB.prepare("DELETE FROM settings WHERE key_name = 'wa_otp_billing_hold_phone_id'").run().catch(() => null);
                 for (const [k, v] of pairs) {
                     await env.DB.prepare(
                         'INSERT INTO settings (key_name, value, value_text) VALUES (?, ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text'
