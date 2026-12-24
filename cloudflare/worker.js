@@ -1165,13 +1165,30 @@ ${pdpBootstrapLines}
         }
     }
 
+    const pwaHeadTags = [
+        !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
+            ? '<link rel="manifest" href="/manifest.json">'
+            : '',
+        !html.includes('name="theme-color"')
+            ? '<meta name="theme-color" content="#181512">'
+            : '',
+        !html.includes('apple-touch-icon')
+            ? '<link rel="apple-touch-icon" href="/assets/images/icon-192.png">'
+            : '',
+        !html.includes('apple-mobile-web-app-capable')
+            ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+            : '',
+    ]
+        .filter(Boolean)
+        .join('\n');
+
     const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(
             html,
             '</head>',
-            `${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
+            `${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
         );
     }
     if (!html.includes('dt-storefront-live.js')) {
@@ -1331,6 +1348,18 @@ export default {
             // 1. Storefront static assets, favicon & robots.txt
             if (path === '/favicon.ico') {
                 return env.ASSETS.fetch(new Request(new URL('/assets/images/logo.png', url.origin), { method: 'GET' }));
+            }
+            if (path === '/sw.js') {
+                const swRes = await env.ASSETS.fetch(request);
+                const swText = await swRes.text();
+                return new Response(swText, {
+                    status: swRes.ok ? 200 : 404,
+                    headers: {
+                        'content-type': 'application/javascript; charset=utf-8',
+                        'service-worker-allowed': '/',
+                        'cache-control': 'no-cache, must-revalidate',
+                    },
+                });
             }
             if (path.startsWith('/assets/') || path === '/manifest.json') {
                 return env.ASSETS.fetch(request);

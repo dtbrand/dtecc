@@ -1,22 +1,33 @@
 {
+  "id": "/",
   "name": "DT Brand's & Jai Hanuman Tex",
-  "short_name": "DT Brand",
+  "short_name": "DT Brand's",
   "description": "Premium Handloom Ethnic Wear, Direct Surat Wholesale & Reseller B2B Platform",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#181512",
-  "theme_color": "#8A681F",
+  "theme_color": "#181512",
+  "categories": ["shopping", "fashion"],
   "icons": [
     {
-      "src": "/assets/images/logo.png",
+      "src": "/assets/images/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/assets/images/logo.png",
+      "src": "/assets/images/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

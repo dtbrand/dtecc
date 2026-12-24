@@ -80,7 +80,7 @@ if (fs.existsSync(liveHydratorSrc)) {
     fs.copyFileSync(liveHydratorSrc, path.join(adminAssetsDestDir, 'assets', 'js', 'admin-live-hydrator.js'));
 }
 
-for (const file of ['manifest.json', 'robots.txt']) {
+for (const file of ['manifest.json', 'robots.txt', 'sw.js']) {
     const src = path.join(rootDir, file);
     if (fs.existsSync(src)) {
         fs.copyFileSync(src, path.join(publicDir, file));
