@@ -3176,6 +3176,28 @@ export async function upsertWaConversation(env, rawPhone, hints = {}) {
     return await env.DB.prepare('SELECT * FROM wa_conversations WHERE phone = ? LIMIT 1').bind(phone).first();
 }
 
+function normalizeMetaLangCode(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return 'en_US';
+    const low = s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    if (low === 'english us' || low === 'en us' || low === 'english united states') return 'en_US';
+    if (low === 'english uk' || low === 'en gb' || low === 'english united kingdom') return 'en_GB';
+    if (low === 'english india' || low === 'en in') return 'en_IN';
+    if (low === 'english' || low === 'en') return 'en';
+    if (low === 'hindi' || low === 'hi' || low === 'hi in') return 'hi';
+    if (low === 'gujarati' || low === 'gu' || low === 'gu in') return 'gu';
+    if (low === 'marathi' || low === 'mr' || low === 'mr in') return 'mr';
+    if (low === 'tamil' || low === 'ta' || low === 'ta in') return 'ta';
+    if (low === 'telugu' || low === 'te' || low === 'te in') return 'te';
+    if (low === 'bengali' || low === 'bn' || low === 'bn in') return 'bn';
+    if (/^[a-z]{2}(_[A-Z]{2})?$/.test(s)) return s;
+    if (/^[a-z]{2}[-_][a-z]{2}$/i.test(s)) {
+        const [l, r] = s.split(/[-_]/);
+        return `${l.toLowerCase()}_${r.toUpperCase()}`;
+    }
+    return 'en_US';
+}
+
 export async function resolveWhatsAppCloudConfig(env) {
     let cfg = {};
     try {
@@ -3206,7 +3228,7 @@ export async function resolveWhatsAppCloudConfig(env) {
     let otpPhoneNumberId = cleanVal(cfg.otp_phone_number_id || env.WA_OTP_PHONE_NUMBER_ID);
     let otpWabaId = cleanVal(cfg.otp_waba_id || env.WA_OTP_WABA_ID || wabaId);
     let otpTemplateName = cleanVal(cfg.otp_template_name || env.WA_OTP_TEMPLATE_NAME || 'dt_auth_otp');
-    let otpTemplateLang = cleanVal(cfg.otp_template_lang || env.WA_OTP_TEMPLATE_LANG || 'en_US');
+    let otpTemplateLang = normalizeMetaLangCode(cfg.otp_template_lang || env.WA_OTP_TEMPLATE_LANG || 'en_US');
     let requireRegisterOtp = false;
     let requireLoginOtp = false;
     if (env?.DB) {
@@ -3223,7 +3245,7 @@ export async function resolveWhatsAppCloudConfig(env) {
             if (!otpPhoneNumberId) otpPhoneNumberId = cleanVal(sm.wa_otp_phone_number_id);
             if (!cleanVal(cfg.otp_waba_id) && sm.wa_otp_waba_id) otpWabaId = cleanVal(sm.wa_otp_waba_id);
             if (!cleanVal(cfg.otp_template_name) && sm.wa_otp_template_name) otpTemplateName = cleanVal(sm.wa_otp_template_name);
-            if (!cleanVal(cfg.otp_template_lang) && sm.wa_otp_template_lang) otpTemplateLang = cleanVal(sm.wa_otp_template_lang);
+            if (!cleanVal(cfg.otp_template_lang) && sm.wa_otp_template_lang) otpTemplateLang = normalizeMetaLangCode(sm.wa_otp_template_lang);
             if (otpPhoneNumberId) {
                 requireRegisterOtp = sm.wa_otp_require_register !== '0' && sm.wa_otp_require_register !== 'false';
                 requireLoginOtp = sm.wa_otp_require_login !== '0' && sm.wa_otp_require_login !== 'false';
@@ -3406,27 +3428,58 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
     }
     const cleanCode = String(code || '').trim();
     const tplName = String(cfg.otpTemplateName || 'dt_auth_otp').trim();
-    const tplLang = String(cfg.otpTemplateLang || 'en_US').trim();
+    const primaryLang = normalizeMetaLangCode(cfg.otpTemplateLang || 'en_US');
+    const langCandidates = [...new Set([primaryLang, primaryLang === 'en_US' ? 'en' : 'en_US'])];
 
-    // 1. Official Meta AUTHENTICATION Template (works outside 24h window, COPY_CODE button!)
-    let res = await sendMetaWhatsAppMessage(env, {
-        to: normTo,
-        overridePhoneNumberId: otpPhoneId,
-        templateName: tplName,
-        templateLang: tplLang,
-        templateComponents: [
-            { type: 'body', parameters: [{ type: 'text', text: cleanCode }] },
-            {
-                type: 'button',
-                sub_type: 'url',
-                index: '0',
-                parameters: [{ type: 'text', text: cleanCode }],
-            },
-        ],
-    });
-    let modeUsed = `template:${tplName}`;
+    const attempts = [];
+    let res = { ok: false, configured: true, provider: 'whatsapp_cloud', status: 'failed', error: 'No attempt succeeded.' };
+    let modeUsed = '';
+    let phoneIdUsed = otpPhoneId;
 
-    // 2. Fallback to plain OTP text from the dedicated OTP number if template isn't approved yet
+    // Try 1: Approved AUTHENTICATION template (body + COPY_CODE button, then body-only) across normalized lang codes
+    for (const tryLang of langCandidates) {
+        const withBtn = await sendMetaWhatsAppMessage(env, {
+            to: normTo,
+            overridePhoneNumberId: otpPhoneId,
+            templateName: tplName,
+            templateLang: tryLang,
+            templateComponents: [
+                { type: 'body', parameters: [{ type: 'text', text: cleanCode }] },
+                {
+                    type: 'button',
+                    sub_type: 'url',
+                    index: '0',
+                    parameters: [{ type: 'text', text: cleanCode }],
+                },
+            ],
+        });
+        if (withBtn.ok) {
+            res = withBtn;
+            modeUsed = `template:${tplName}(${tryLang},btn)`;
+            break;
+        }
+        attempts.push(`tpl(${tryLang},btn):${withBtn.error}`);
+
+        const bodyOnly = await sendMetaWhatsAppMessage(env, {
+            to: normTo,
+            overridePhoneNumberId: otpPhoneId,
+            templateName: tplName,
+            templateLang: tryLang,
+            templateComponents: [{ type: 'body', parameters: [{ type: 'text', text: cleanCode }] }],
+        });
+        if (bodyOnly.ok) {
+            res = bodyOnly;
+            modeUsed = `template:${tplName}(${tryLang},body)`;
+            break;
+        }
+        attempts.push(`tpl(${tryLang},body):${bodyOnly.error}`);
+        // Only retry alternate language if translation/template-name mismatch (#132001)
+        if (Number(withBtn.errorCode || 0) !== 132001 && Number(bodyOnly.errorCode || 0) !== 132001) {
+            break;
+        }
+    }
+
+    // Try 2: Plain OTP text from dedicated OTP number (works if 24h window open)
     if (!res.ok) {
         const textRes = await sendMetaWhatsAppMessage(env, {
             to: normTo,
@@ -3435,8 +3488,31 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
         });
         if (textRes.ok) {
             res = textRes;
-            modeUsed = 'text_fallback';
+            modeUsed = 'text_otp_number';
+        } else {
+            attempts.push(`text(otp):${textRes.error}`);
         }
+    }
+
+    // Try 3: Fallback to main WhatsApp number (e.g. if dedicated OTP # is unverified/pending/outside 24h window)
+    if (!res.ok && cfg.phoneNumberId && cfg.phoneNumberId !== otpPhoneId) {
+        const mainTextRes = await sendMetaWhatsAppMessage(env, {
+            to: normTo,
+            overridePhoneNumberId: cfg.phoneNumberId,
+            text: `DT Brand's Verification OTP for ${purpose}: ${cleanCode}\n\nValid for 10 minutes. Do not share this code with anyone.`,
+        });
+        if (mainTextRes.ok) {
+            res = mainTextRes;
+            phoneIdUsed = cfg.phoneNumberId;
+            modeUsed = 'text_main_fallback';
+        } else {
+            attempts.push(`text(main):${mainTextRes.error}`);
+        }
+    }
+
+    const diagErr = res.ok ? '' : attempts.slice(0, 3).join(' | ').slice(0, 320);
+    if (!res.ok && diagErr) {
+        res = { ...res, error: diagErr };
     }
 
     if (env?.DB) {
@@ -3448,10 +3524,10 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
                 `+${normTo}`,
                 String(res.messageId || `otp_${Date.now()}`),
                 `OTP (${purpose})`,
-                `[OTP REDACTED] Sent via ${cfg.otpPhoneNumberId ? 'Dedicated OTP #' : 'Main #'} (${modeUsed})`,
+                `[OTP REDACTED] Sent via ${phoneIdUsed === cfg.otpPhoneNumberId ? 'Dedicated OTP #' : 'Main #'} (${modeUsed || 'failed'})`,
                 res.provider || 'whatsapp_cloud',
                 res.status || 'failed',
-                res.ok ? '' : String(res.error || '').slice(0, 300)
+                diagErr
             )
             .run()
             .catch(() => null);
@@ -3459,8 +3535,8 @@ export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verificati
     return {
         ...res,
         mode_used: modeUsed,
-        used_dedicated_number: Boolean(cfg.otpPhoneNumberId),
-        phone_number_id_used: otpPhoneId,
+        used_dedicated_number: Boolean(cfg.otpPhoneNumberId && phoneIdUsed === cfg.otpPhoneNumberId),
+        phone_number_id_used: phoneIdUsed,
     };
 }
 
@@ -3479,7 +3555,7 @@ export async function submitMetaOtpTemplate(env, { name = '', lang = '' } = {}) 
         .toLowerCase()
         .replace(/[^a-z0-9_]/g, '_')
         .slice(0, 64) || 'dt_auth_otp';
-    const cleanLang = String(lang || cfg.otpTemplateLang || 'en_US').trim() || 'en_US';
+    const cleanLang = normalizeMetaLangCode(lang || cfg.otpTemplateLang || 'en_US');
     const payload = {
         name: cleanName,
         language: cleanLang,

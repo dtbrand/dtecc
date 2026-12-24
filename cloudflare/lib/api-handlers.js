@@ -3076,7 +3076,7 @@ async function handleAuth(request, url, env, session) {
             );
         }
         const row = await findCustomerByIdentity(env, identity);
-        if (row && (!row.status || row.status === 'active')) {
+        if (row && String(row.status || 'active').toLowerCase() !== 'suspended' && String(row.status || 'active').toLowerCase() !== 'banned') {
             const randArr = new Uint32Array(1);
             crypto.getRandomValues(randArr);
             const code = String(100000 + (randArr[0] % 900000));
@@ -11215,11 +11215,13 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             }
 
             if (postAct === 'otp_save_config') {
+                const rawLang = String(body.otp_template_lang || 'en_US').trim();
+                const normLang = /^english\s*\(?us\)?$/i.test(rawLang) ? 'en_US' : /^english\s*\(?uk\)?$/i.test(rawLang) ? 'en_GB' : /^english\s*\(?india\)?$/i.test(rawLang) ? 'en_IN' : /^english$/i.test(rawLang) ? 'en' : /^hindi$/i.test(rawLang) ? 'hi' : /^gujarati$/i.test(rawLang) ? 'gu' : (rawLang.replace(/[^a-zA-Z_]/g, '').slice(0, 16) || 'en_US');
                 const pairs = [
                     ['wa_otp_phone_number_id', String(body.otp_phone_number_id || '').replace(/[^0-9]/g, '').slice(0, 40)],
                     ['wa_otp_waba_id', String(body.otp_waba_id || '').replace(/[^0-9]/g, '').slice(0, 40)],
                     ['wa_otp_template_name', String(body.otp_template_name || 'dt_auth_otp').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 64) || 'dt_auth_otp'],
-                    ['wa_otp_template_lang', String(body.otp_template_lang || 'en_US').trim().replace(/[^a-zA-Z_]/g, '').slice(0, 16) || 'en_US'],
+                    ['wa_otp_template_lang', normLang],
                     ['wa_otp_require_register', body.require_register_otp ? '1' : '0'],
                     ['wa_otp_require_login', body.require_login_otp ? '1' : '0'],
                 ];

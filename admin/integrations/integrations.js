@@ -361,6 +361,19 @@
                         const safeVal = escHtml(v);
                         const safeHint = escHtml(hints[k] || `Enter ${k.replace(/_/g, ' ')}`);
                         const label = escHtml(labels[k] || k.replace(/_/g, ' ').toUpperCase());
+                        if (isWhatsApp && k === 'otp_template_lang') {
+                            const rawL = String(v || 'en_US').trim();
+                            const curLang = /^english\s*\(?us\)?$/i.test(rawL) ? 'en_US' : /^english\s*\(?uk\)?$/i.test(rawL) ? 'en_GB' : /^english\s*\(?india\)?$/i.test(rawL) ? 'en_IN' : /^english$/i.test(rawL) ? 'en' : /^hindi$/i.test(rawL) ? 'hi' : /^gujarati$/i.test(rawL) ? 'gu' : rawL;
+                            const langOpts = [['en_US','en_US — English (US)'],['en','en — English'],['en_IN','en_IN — English (India)'],['en_GB','en_GB — English (UK)'],['hi','hi — Hindi'],['gu','gu — Gujarati']];
+                            html += `
+                    <div style="margin-bottom:13px;">
+                        <label style="display:block; font-size:0.74rem; font-weight:700; color:#334155; margin-bottom:4px;">${label}</label>
+                        <select name="config[${safeKey}]" class="dt-input-field" style="width:100%; height:38px; padding:0 11px; border:1.5px solid #CBD5E1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                            ${langOpts.map(([code, lbl]) => `<option value="${code}" ${curLang === code ? 'selected' : ''}>${lbl}</option>`).join('')}
+                        </select>
+                    </div>`;
+                            continue;
+                        }
                         if (k === 'mode') {
                             const curMode = String(v || 'live').toLowerCase() === 'sandbox' ? 'sandbox' : 'live';
                             html += `

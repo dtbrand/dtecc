@@ -3342,8 +3342,15 @@ window.showToast = window.showToast || function(msg, type) {
                                 <input type="text" id="otpTplNameInput" class="wa-input" value="dt_auth_otp" placeholder="dt_auth_otp" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
                             </div>
                             <div>
-                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Template Language</label>
-                                <input type="text" id="otpTplLangInput" class="wa-input" value="en_US" placeholder="en_US" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Template Language (Meta Locale Code)</label>
+                                <select id="otpTplLangInput" class="wa-select" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                                    <option value="en_US">en_US — English (US)</option>
+                                    <option value="en">en — English</option>
+                                    <option value="en_IN">en_IN — English (India)</option>
+                                    <option value="en_GB">en_GB — English (UK)</option>
+                                    <option value="hi">hi — Hindi</option>
+                                    <option value="gu">gu — Gujarati</option>
+                                </select>
                             </div>
                         </div>
                         <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:11px 13px; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
