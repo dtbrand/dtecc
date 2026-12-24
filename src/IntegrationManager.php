@@ -48,7 +48,7 @@ class IntegrationManager
     private const ALLOWED_CONFIG_SCHEMAS = [
         'razorpay' => ['api_key', 'api_secret', 'key_id', 'key_secret', 'webhook_secret', 'mode', 'auto_capture', 'currency', 'secret_ref'],
         'cashfree' => ['app_id', 'api_key', 'api_secret', 'secret_key', 'webhook_secret', 'mode', 'currency', 'secret_ref'],
-        'delhivery' => ['api_token', 'pickup_location', 'client_name', 'shipping_mode', 'mode', 'webhook_secret', 'api_key', 'token', 'surface_mode', 'secret_ref'],
+        'delhivery' => ['api_token', 'pickup_location', 'client_name', 'shipping_mode', 'mode', 'webhook_secret', 'd1_client_id', 'd1_client_secret', 'd1_auth_url', 'd1_realm', 'd1_client_cms', 'd1_mcp_url', 'api_key', 'token', 'surface_mode', 'secret_ref'],
         'bluedart' => ['api_key', 'license_key', 'login_id', 'customer_code', 'origin_area', 'mode', 'secret_ref'],
         'tci' => ['api_key', 'token', 'account_id', 'customer_code', 'mode', 'secret_ref'],
         'shiprocket' => ['email', 'api_key', 'token', 'pickup_location', 'channel_id', 'secret_ref'],

@@ -188,7 +188,20 @@
                     const config = data.integration.config || {};
                     const isDelhivery = String(slug || '').toLowerCase() === 'delhivery';
                     const allowed = isDelhivery
-                        ? ['api_token', 'pickup_location', 'client_name', 'shipping_mode', 'mode', 'webhook_secret']
+                        ? [
+                              'api_token',
+                              'pickup_location',
+                              'client_name',
+                              'shipping_mode',
+                              'mode',
+                              'webhook_secret',
+                              'd1_client_id',
+                              'd1_client_secret',
+                              'd1_auth_url',
+                              'd1_realm',
+                              'd1_client_cms',
+                              'd1_mcp_url',
+                          ]
                         : Array.isArray(data.integration.allowed_keys) && data.integration.allowed_keys.length
                           ? data.integration.allowed_keys
                           : Object.keys(config);
@@ -200,12 +213,24 @@
                         pickup_location: 'PICKUP LOCATION (WAREHOUSE NAME)',
                         shipping_mode: 'SHIPPING MODE',
                         webhook_secret: 'WEBHOOK SECRET (OPTIONAL)',
+                        d1_client_id: 'MCP CLIENT ID (D1_CLIENT_ID)',
+                        d1_client_secret: 'MCP CLIENT SECRET (D1_CLIENT_SECRET)',
+                        d1_auth_url: 'MCP AUTH URL (D1_AUTH_URL)',
+                        d1_realm: 'MCP REALM (D1_REALM)',
+                        d1_client_cms: 'MCP CLIENT CMS (D1_CLIENT_CMS)',
+                        d1_mcp_url: 'MCP SERVER URL (D1_MCP_URL)',
                     };
                     const hints = {
                         api_token: 'Paste token from one.delhivery.com → Settings → API Setup',
                         pickup_location: 'Exact registered warehouse name (e.g. DT BRANDS SURAT)',
                         client_name: 'Registered company / client name on Delhivery One',
                         webhook_secret: 'Optional push-tracking secret for /api/webhooks/delhivery.php',
+                        d1_client_id: 'e.g. ucp-service-cli',
+                        d1_client_secret: 'Paste D1_CLIENT_SECRET from API and MCP Setup',
+                        d1_auth_url: 'https://ucp-auth.delhivery.com/holyknight',
+                        d1_realm: 'e.g. ucp-XXXXXXXXXXXX',
+                        d1_client_cms: 'e.g. cms::client::...',
+                        d1_mcp_url: 'https://mcp-client.delhivery.com/mcp',
                         client_id: 'e.g. 123456.apps.googleusercontent.com',
                         web_api_key: 'Firebase Web API Key (AIza...)',
                         auth_domain: 'e.g. dt-brands.firebaseapp.com',
@@ -236,6 +261,13 @@
                     </div>`;
                     }
                     for (const k of allKeys) {
+                        if (isDelhivery && k === 'd1_client_id') {
+                            html += `
+                    <div style="margin:18px 0 12px; padding:9px 12px; border-radius:8px; background:#F1F5F9; border:1px solid #CBD5E1; font-size:0.74rem; color:#334155;">
+                        <strong style="color:#0F172A;">Delhivery One MCP Server (Optional)</strong><br />
+                        <span style="color:#475569;">From <strong>one.delhivery.com &rarr; Settings &rarr; API and MCP Setup</strong>. Never share or commit <code>D1_CLIENT_SECRET</code> publicly.</span>
+                    </div>`;
+                        }
                         let v = config[k] == null ? '' : config[k];
                         if (isDelhivery && k === 'api_token' && !v) {
                             v = config.token || config.api_key || '';

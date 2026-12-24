@@ -8225,6 +8225,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'shipping_mode',
                 'mode',
                 'webhook_secret',
+                'd1_client_id',
+                'd1_client_secret',
+                'd1_auth_url',
+                'd1_realm',
+                'd1_client_cms',
+                'd1_mcp_url',
                 'api_key',
                 'token',
                 'surface_mode',
@@ -8398,6 +8404,47 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         if (resp.ok) {
                             const j = await resp.json().catch(() => ({}));
                             const codes = Array.isArray(j?.delivery_codes) ? j.delivery_codes.length : 0;
+                            let mcpNote = '';
+                            let mcpStatus = 'not_configured';
+                            const mcpClientId = String(cfg.d1_client_id || '').trim();
+                            const mcpSecret = String(cfg.d1_client_secret || '').trim();
+                            const mcpAuthBase = String(cfg.d1_auth_url || '').trim().replace(/\/+$/, '');
+                            const mcpRealm = String(cfg.d1_realm || '').trim();
+                            if (mcpClientId && mcpSecret && mcpAuthBase && mcpRealm) {
+                                try {
+                                    const au = new URL(mcpAuthBase);
+                                    if (au.protocol === 'https:' && au.hostname === 'ucp-auth.delhivery.com') {
+                                        const tCtrl = new AbortController();
+                                        const tTimer = setTimeout(() => tCtrl.abort(), 6000);
+                                        const tokUrl = `${mcpAuthBase}/realms/${encodeURIComponent(mcpRealm)}/protocol/openid-connect/token`;
+                                        const tokBody = new URLSearchParams({
+                                            grant_type: 'client_credentials',
+                                            client_id: mcpClientId,
+                                            client_secret: mcpSecret,
+                                        });
+                                        const tokRes = await fetch(tokUrl, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                            body: tokBody.toString(),
+                                            signal: tCtrl.signal,
+                                        });
+                                        clearTimeout(tTimer);
+                                        if (tokRes.ok) {
+                                            mcpStatus = 'connected';
+                                            mcpNote = ' • MCP OAuth connected!';
+                                        } else {
+                                            mcpStatus = `auth_failed_${tokRes.status}`;
+                                            mcpNote = ` • MCP OAuth returned HTTP ${tokRes.status} (check D1_CLIENT_SECRET/D1_REALM).`;
+                                        }
+                                    } else {
+                                        mcpStatus = 'blocked_host';
+                                        mcpNote = ' • MCP Auth URL must use https://ucp-auth.delhivery.com.';
+                                    }
+                                } catch {
+                                    mcpStatus = 'unreachable';
+                                    mcpNote = ' • MCP OAuth endpoint unreachable.';
+                                }
+                            }
                             await env.DB.prepare(
                                 "UPDATE integrations SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE integration_key = 'delhivery'"
                             ).run();
@@ -8407,10 +8454,11 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 status: 'connected',
                                 mode: dlvMode,
                                 configured: true,
+                                mcp_status: mcpStatus,
                                 http_status: resp.status,
                                 probe_ms: pMs,
                                 endpoint: probeUrl,
-                                message: `Delhivery One (${dlvMode}) connected! Surat hub (395002) returned ${codes} serviceable record(s) in ${pMs}ms.`,
+                                message: `Delhivery One (${dlvMode}) connected! Surat hub (395002) returned ${codes} serviceable record(s) in ${pMs}ms.${mcpNote}`,
                             });
                         }
                         const errMsg =
