@@ -3137,6 +3137,10 @@ window.showToast = window.showToast || function(msg, type) {
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                     <span>Cloud API Gateway</span>
                 </a>
+                            <a href="/admin/whatsapp/templates.php?tab=otp" id="waTabBtnOtp" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;" onclick="return switchWaStudioTab('otp', event)">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    <span>OTP Number &amp; Auth Template</span>
+                </a>
             </div>
 
             <!-- TAB 1: MESSAGE TEMPLATES & LIVE HSM COMPOSER -->
@@ -3311,6 +3315,82 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
             </div>
 
+        <!-- TAB 3: DEDICATED WHATSAPP OTP NUMBER & AUTH TEMPLATE STUDIO -->
+            <div id="waPanelOtp" style="display:none;">
+                <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:16px; margin-bottom:20px;" class="wa-grid-split">
+                    <div class="adm-card" style="background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:18px; margin-bottom:0;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #F1F5F9;">
+                            <div>
+                                <h3 style="margin:0; font-size:15px; font-weight:800; color:#111827;">Dedicated WhatsApp OTP Number</h3>
+                                <div style="font-size:11.5px; color:#64748B; margin-top:2px;">Reuses your saved Access Token, App Secret &amp; API Version from Integrations.</div>
+                            </div>
+                            <span id="otpDedicatedBadge" class="adm-badge gold" style="font-size:11px;">Loading...</span>
+                        </div>
+                        <div class="wa-form-two-col" style="margin-bottom:12px;">
+                            <div>
+                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">OTP Phone Number ID *</label>
+                                <input type="text" id="otpPhoneIdInput" class="wa-input" placeholder="Separate Meta Phone Number ID for OTP" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                            </div>
+                            <div>
+                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">OTP WABA ID (Optional)</label>
+                                <input type="text" id="otpWabaIdInput" class="wa-input" placeholder="Same as main WABA ID if blank" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                            </div>
+                        </div>
+                        <div class="wa-form-two-col" style="margin-bottom:14px;">
+                            <div>
+                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Auth Template Name</label>
+                                <input type="text" id="otpTplNameInput" class="wa-input" value="dt_auth_otp" placeholder="dt_auth_otp" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                            </div>
+                            <div>
+                                <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Template Language</label>
+                                <input type="text" id="otpTplLangInput" class="wa-input" value="en_US" placeholder="en_US" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px; box-sizing:border-box;">
+                            </div>
+                        </div>
+                        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:11px 13px; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
+                            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; color:#111827; cursor:pointer;">
+                                <input type="checkbox" id="otpReqRegisterChk" style="accent-color:#15803D; width:16px; height:16px;">
+                                <span>Require WhatsApp OTP on New Registration (cannot register without OTP)</span>
+                            </label>
+                            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; color:#111827; cursor:pointer;">
+                                <input type="checkbox" id="otpReqLoginChk" style="accent-color:#15803D; width:16px; height:16px;">
+                                <span>Require WhatsApp OTP on Sign In (password + OTP or OTP-only login)</span>
+                            </label>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="wa-btn-emerald" onclick="waOtpSaveConfig()">Save OTP Settings</button>
+                            <button type="button" class="wa-btn-gold" onclick="waOtpSubmitTemplate()">Create &amp; Submit OTP Template to Meta</button>
+                            <button type="button" class="wa-btn-pale" onclick="waOtpCheckStatus()">Check Approval Status</button>
+                        </div>
+                    </div>
+
+                    <div class="adm-card" style="background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:18px; margin-bottom:0; display:flex; flex-direction:column; gap:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid #F1F5F9;">
+                            <h3 style="margin:0; font-size:14.5px; font-weight:800; color:#111827;">Approval Status &amp; Live Test</h3>
+                            <span id="otpTplStatusBadge" class="adm-badge" style="background:#F1F5F9; color:#334155; font-size:11px;">Unknown</span>
+                        </div>
+                        <div id="otpTplStatusNote" style="font-size:12px; color:#475569; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px 12px; line-height:1.45;">
+                            Click <strong>Create &amp; Submit OTP Template to Meta</strong> to register a real Meta <code>AUTHENTICATION</code> template with a <strong>Copy Code</strong> button and 10-minute expiry.
+                        </div>
+                        <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; padding:12px;">
+                            <div style="font-size:11px; font-weight:800; color:#047857; margin-bottom:4px;">META AUTHENTICATION PREVIEW</div>
+                            <div style="background:#fff; border-radius:8px; padding:10px 12px; font-size:12.5px; color:#111827; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
+                                <strong>482910</strong> is your verification code. For your security, do not share this code.<br>
+                                <span style="font-size:11px; color:#64748B;">This code expires in 10 minutes.</span>
+                                <div style="margin-top:8px; padding-top:6px; border-top:1px solid #E2E8F0; text-align:center; color:#008069; font-weight:700; font-size:12px;">&#x1F4CB; Copy Code</div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Send Live Test OTP</label>
+                            <div style="display:flex; gap:8px;">
+                                <input type="text" id="otpTestPhoneInput" class="wa-input" placeholder="10-digit WhatsApp number" style="flex:1; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:13px;">
+                                <button type="button" class="wa-btn-emerald" id="btnOtpSendTest" onclick="waOtpSendTest()" style="padding:0 14px; font-size:12px;">Send Test OTP</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        
         </main>
         <!-- ══ Desktop Wholesaler-Style Status Bar ══ -->
 <footer class="adm-desktop-footer">
@@ -3374,29 +3454,138 @@ window.showToast = window.showToast || function(msg, type) {
 <script>
 function switchWaStudioTab(tabName, ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
-    const t = tabName === 'gateway' ? 'gateway' : 'templates';
+    const t = tabName === 'gateway' ? 'gateway' : tabName === 'otp' ? 'otp' : 'templates';
     const pTpl = document.getElementById('waPanelTemplates');
     const pGtw = document.getElementById('waPanelGateway');
+    const pOtp = document.getElementById('waPanelOtp');
     const bTpl = document.getElementById('waTabBtnTemplates');
     const bGtw = document.getElementById('waTabBtnGateway');
+    const bOtp = document.getElementById('waTabBtnOtp');
     if (pTpl) pTpl.style.display = t === 'templates' ? '' : 'none';
     if (pGtw) pGtw.style.display = t === 'gateway' ? '' : 'none';
+    if (pOtp) pOtp.style.display = t === 'otp' ? '' : 'none';
     if (bTpl) bTpl.className = t === 'templates' ? 'wa-btn-emerald' : 'wa-btn-pale';
     if (bGtw) bGtw.className = t === 'gateway' ? 'wa-btn-emerald' : 'wa-btn-pale';
+    if (bOtp) bOtp.className = t === 'otp' ? 'wa-btn-emerald' : 'wa-btn-pale';
     try {
         const u = new URL(window.location.href);
-        if (t === 'gateway') u.searchParams.set('tab', 'gateway');
+        if (t === 'gateway' || t === 'otp') u.searchParams.set('tab', t);
         else u.searchParams.delete('tab');
         window.history.replaceState(null, '', u.pathname + u.search);
     } catch (_) {}
+    if (t === 'otp') waOtpLoadStatus();
     return false;
+}
+
+function waOtpCsrfHeaders() {
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const h = { 'Content-Type': 'application/json' };
+    if (csrf) h['X-CSRF-Token'] = csrf;
+    return h;
+}
+
+async function waOtpLoadStatus() {
+    try {
+        const res = await fetch('/api/whatsapp.php?action=otp_status', { credentials: 'same-origin', cache: 'no-store' });
+        const d = await res.json().catch(() => ({}));
+        if (!d.success) return;
+        document.getElementById('otpPhoneIdInput').value = d.otp_phone_number_id || '';
+        document.getElementById('otpWabaIdInput').value = d.otp_waba_id || '';
+        document.getElementById('otpTplNameInput').value = d.otp_template_name || 'dt_auth_otp';
+        document.getElementById('otpTplLangInput').value = d.otp_template_lang || 'en_US';
+        document.getElementById('otpReqRegisterChk').checked = Boolean(d.require_register_otp);
+        document.getElementById('otpReqLoginChk').checked = Boolean(d.require_login_otp);
+        const dedBadge = document.getElementById('otpDedicatedBadge');
+        if (dedBadge) {
+            dedBadge.textContent = d.otp_phone_number_id ? `Dedicated # (${d.otp_phone_number_id.slice(-4)})` : 'Using Main # (Fallback)';
+            dedBadge.style.background = d.otp_phone_number_id ? '#DCFCE7' : '#FEF3C7';
+            dedBadge.style.color = d.otp_phone_number_id ? '#166534' : '#92400E';
+        }
+        const tst = d.template_status || {};
+        const stBadge = document.getElementById('otpTplStatusBadge');
+        const stCode = String(tst.status || 'UNKNOWN').toUpperCase();
+        if (stBadge) {
+            stBadge.textContent = stCode;
+            stBadge.style.background = stCode === 'APPROVED' ? '#DCFCE7' : stCode === 'PENDING' ? '#FEF3C7' : stCode === 'REJECTED' ? '#FEE2E2' : '#F1F5F9';
+            stBadge.style.color = stCode === 'APPROVED' ? '#166534' : stCode === 'PENDING' ? '#92400E' : stCode === 'REJECTED' ? '#B91C1C' : '#334155';
+        }
+        if (tst.message) document.getElementById('otpTplStatusNote').textContent = tst.message;
+    } catch (_) {}
+}
+
+async function waOtpSaveConfig() {
+    const payload = {
+        action: 'otp_save_config',
+        otp_phone_number_id: document.getElementById('otpPhoneIdInput').value.trim(),
+        otp_waba_id: document.getElementById('otpWabaIdInput').value.trim(),
+        otp_template_name: document.getElementById('otpTplNameInput').value.trim(),
+        otp_template_lang: document.getElementById('otpTplLangInput').value.trim(),
+        require_register_otp: document.getElementById('otpReqRegisterChk').checked,
+        require_login_otp: document.getElementById('otpReqLoginChk').checked,
+    };
+    const res = await fetch('/api/whatsapp.php', { method: 'POST', credentials: 'same-origin', headers: waOtpCsrfHeaders(), body: JSON.stringify(payload) });
+    const d = await res.json().catch(() => ({}));
+    DTWhatsApp.showToast(d.message || (res.ok ? 'Saved!' : 'Save failed'), res.ok ? 'success' : 'error');
+    if (res.ok) waOtpLoadStatus();
+}
+
+async function waOtpSubmitTemplate() {
+    await waOtpSaveConfig();
+    const res = await fetch('/api/whatsapp.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: waOtpCsrfHeaders(),
+        body: JSON.stringify({
+            action: 'otp_submit_template',
+            template_name: document.getElementById('otpTplNameInput').value.trim(),
+            template_lang: document.getElementById('otpTplLangInput').value.trim(),
+        }),
+    });
+    const d = await res.json().catch(() => ({}));
+    DTWhatsApp.showToast(d.message || (d.ok ? 'Submitted!' : 'Submission failed'), d.ok ? 'success' : 'error');
+    waOtpLoadStatus();
+}
+
+async function waOtpCheckStatus() {
+    const res = await fetch('/api/whatsapp.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: waOtpCsrfHeaders(),
+        body: JSON.stringify({
+            action: 'otp_check_template',
+            template_name: document.getElementById('otpTplNameInput').value.trim(),
+        }),
+    });
+    const d = await res.json().catch(() => ({}));
+    DTWhatsApp.showToast(d.message || 'Checked', d.ok ? 'success' : 'error');
+    waOtpLoadStatus();
+}
+
+async function waOtpSendTest() {
+    const ph = document.getElementById('otpTestPhoneInput').value.trim();
+    if (!ph) return DTWhatsApp.showToast('Enter a 10-digit WhatsApp number.', 'error');
+    const btn = document.getElementById('btnOtpSendTest');
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/whatsapp.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: waOtpCsrfHeaders(),
+            body: JSON.stringify({ action: 'otp_send_test', phone: ph }),
+        });
+        const d = await res.json().catch(() => ({}));
+        DTWhatsApp.showToast(d.message || (d.success ? 'Test OTP sent!' : 'Failed'), d.success ? 'success' : 'error');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
     try {
         const sp = new URLSearchParams(window.location.search);
-        if (sp.get('tab') === 'gateway') {
-            switchWaStudioTab('gateway');
+        const tab = sp.get('tab');
+        if (tab === 'gateway' || tab === 'otp') {
+            switchWaStudioTab(tab);
         }
     } catch (_) {}
 });
@@ -3434,6 +3623,7 @@ function handleSendTestMessage(e) {
         const metaRef = opt ? (opt.getAttribute('data-meta') || '').trim() : '';
         if (metaRef) params.append('template_name', metaRef);
     }
+
     const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const hdrs = { 'Content-Type': 'application/x-www-form-urlencoded' };
     if (csrf) hdrs['X-CSRF-Token'] = csrf;

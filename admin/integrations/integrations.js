@@ -250,9 +250,16 @@
                           : Object.keys(config);
                     const allKeys = isDelhivery
                         ? allowed
-                        : [...new Set([...allowed, ...Object.keys(config)])];
+                        : isWhatsApp
+                          ? [...new Set([...allowed, 'catalog_id', 'otp_phone_number_id', 'otp_waba_id', 'otp_template_name', 'otp_template_lang', ...Object.keys(config)])]
+                          : [...new Set([...allowed, ...Object.keys(config)])];
                     const labels = {
                         api_token: 'DELHIVERY ONE API TOKEN',
+                        catalog_id: 'META COMMERCE CATALOG ID (OPTIONAL)',
+                        otp_phone_number_id: 'OTP PHONE NUMBER ID (DEDICATED OTP NUMBER)',
+                        otp_waba_id: 'OTP WABA ID (OPTIONAL — SAME AS MAIN IF BLANK)',
+                        otp_template_name: 'OTP AUTH TEMPLATE NAME',
+                        otp_template_lang: 'OTP TEMPLATE LANGUAGE',
                         pickup_location: 'PICKUP LOCATION (WAREHOUSE NAME)',
                         shipping_mode: 'SHIPPING MODE',
                         webhook_secret: 'WEBHOOK SECRET (OPTIONAL)',
@@ -285,6 +292,11 @@
                         dlt_entity_id: 'TRAI DLT Entity ID',
                         phone_number_id: 'Meta WhatsApp Phone Number ID',
                         waba_id: 'Meta WhatsApp Business Account ID',
+                        catalog_id: 'Optional: Meta Commerce Catalog ID (enables native WhatsApp Cart slider)',
+                        otp_phone_number_id: 'Separate Meta Phone Number ID dedicated ONLY to Register / Login / Reset OTP',
+                        otp_waba_id: 'Optional: WABA ID for OTP number (reuses main WABA ID if left blank)',
+                        otp_template_name: 'Approved Meta AUTHENTICATION template name (default: dt_auth_otp)',
+                        otp_template_lang: 'Template language code (default: en_US)',
                         api_version: 'e.g. v21.0 (default)',
                         app_secret: 'Meta App Settings → Basic → App Secret (for X-Hub-Signature-256)',
                         webhook_verify_token: 'Any custom secret — paste same token in Meta Webhook Verify Token',
@@ -307,6 +319,7 @@
                     }
                     if (isWhatsApp) {
                         const waWhUrl = `${window.location.origin}/api/webhooks/whatsapp.php`;
+                        const waFeedUrl = `${window.location.origin}/api/whatsapp/catalog-feed.xml`;
                         html += `
                     <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; padding:11px 13px; margin-bottom:14px; font-size:0.75rem; line-height:1.48; color:#065F46;">
                         <div style="font-weight:800; color:#047857; margin-bottom:4px;">Meta WhatsApp Cloud API &amp; Webhook Setup</div>
@@ -314,9 +327,17 @@
                         <div>2. Set a custom <strong>WEBHOOK VERIFY TOKEN</strong> below, save, then paste the <strong>exact same token</strong> in Meta &rarr; <strong>Verify and save</strong>.</div>
                         <div>3. Add your <strong>APP SECRET</strong> (Meta &rarr; App Settings &rarr; Basic) so incoming webhooks pass <code>X-Hub-Signature-256</code> verification.</div>
                         <div>4. Subscribe to webhook field: <code>messages</code>.</div>
+                        <div>5. Product Catalog Feed URL (paste in Meta Commerce Manager &rarr; Data Sources): <code style="background:#D1FAE5; padding:1px 4px; border-radius:4px; word-break:break-all;">${escHtml(waFeedUrl)}</code></div>
                     </div>`;
                     }
                     for (const k of allKeys) {
+                        if (isWhatsApp && k === 'otp_phone_number_id') {
+                            html += `
+                    <div style="margin:16px 0 10px; padding:9px 12px; border-radius:8px; background:#EFF6FF; border:1px solid #BFDBFE; font-size:0.74rem; color:#1E40AF;">
+                        <strong style="color:#1E3A8A;">Dedicated WhatsApp OTP Number (Optional)</strong><br />
+                        <span style="color:#1D4ED8;">Reuses the same Access Token, App Secret &amp; API Version above. Manage template approval &amp; mandatory Register/Login toggles in <a href="/admin/whatsapp/templates.php?tab=otp" style="font-weight:700; color:#1E3A8A; text-decoration:underline;">OTP Studio &nearr;</a></span>
+                    </div>`;
+                        }
                         if (isDelhivery && k === 'd1_client_id') {
                             html += `
                     <div style="margin:18px 0 12px; padding:9px 12px; border-radius:8px; background:#F1F5F9; border:1px solid #CBD5E1; font-size:0.74rem; color:#334155;">

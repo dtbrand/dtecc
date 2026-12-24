@@ -3203,13 +3203,34 @@ export async function resolveWhatsAppCloudConfig(env) {
     const verNum = verMatch ? Number(verMatch[1]) : 0;
     const apiVersion = verMatch && verNum >= 17 && verNum <= 24 ? rawVer : 'v21.0';
     let catalogId = cleanVal(cfg.catalog_id || env.WA_CATALOG_ID || env.WHATSAPP_CATALOG_ID);
-    if (!catalogId && env?.DB) {
-        const sRow = await env.DB.prepare(
-            "SELECT value_text, value FROM settings WHERE key_name = 'whatsapp_catalog_id' LIMIT 1"
-        )
-            .first()
-            .catch(() => null);
-        catalogId = cleanVal(sRow?.value_text || sRow?.value || '');
+    let otpPhoneNumberId = cleanVal(cfg.otp_phone_number_id || env.WA_OTP_PHONE_NUMBER_ID);
+    let otpWabaId = cleanVal(cfg.otp_waba_id || env.WA_OTP_WABA_ID || wabaId);
+    let otpTemplateName = cleanVal(cfg.otp_template_name || env.WA_OTP_TEMPLATE_NAME || 'dt_auth_otp');
+    let otpTemplateLang = cleanVal(cfg.otp_template_lang || env.WA_OTP_TEMPLATE_LANG || 'en_US');
+    let requireRegisterOtp = false;
+    let requireLoginOtp = false;
+    if (env?.DB) {
+        try {
+            const sRows =
+                (
+                    await env.DB.prepare(
+                        "SELECT key_name, value, value_text FROM settings WHERE key_name IN ('whatsapp_catalog_id','wa_otp_phone_number_id','wa_otp_waba_id','wa_otp_template_name','wa_otp_template_lang','wa_otp_require_register','wa_otp_require_login')"
+                    ).all()
+                ).results || [];
+            const sm = {};
+            for (const sr of sRows) sm[sr.key_name] = String(sr.value_text ?? sr.value ?? '').trim();
+            if (!catalogId) catalogId = cleanVal(sm.whatsapp_catalog_id);
+            if (!otpPhoneNumberId) otpPhoneNumberId = cleanVal(sm.wa_otp_phone_number_id);
+            if (!cleanVal(cfg.otp_waba_id) && sm.wa_otp_waba_id) otpWabaId = cleanVal(sm.wa_otp_waba_id);
+            if (!cleanVal(cfg.otp_template_name) && sm.wa_otp_template_name) otpTemplateName = cleanVal(sm.wa_otp_template_name);
+            if (!cleanVal(cfg.otp_template_lang) && sm.wa_otp_template_lang) otpTemplateLang = cleanVal(sm.wa_otp_template_lang);
+            if (otpPhoneNumberId) {
+                requireRegisterOtp = sm.wa_otp_require_register !== '0' && sm.wa_otp_require_register !== 'false';
+                requireLoginOtp = sm.wa_otp_require_login !== '0' && sm.wa_otp_require_login !== 'false';
+            }
+        } catch {
+            // ignore
+        }
     }
     return {
         accessToken,
@@ -3219,7 +3240,14 @@ export async function resolveWhatsAppCloudConfig(env) {
         verifyToken,
         apiVersion,
         catalogId,
+        otpPhoneNumberId,
+        otpWabaId,
+        otpTemplateName,
+        otpTemplateLang,
+        requireRegisterOtp,
+        requireLoginOtp,
         configured: Boolean(accessToken && phoneNumberId),
+        otpConfigured: Boolean(accessToken && (otpPhoneNumberId || phoneNumberId)),
     };
 }
 
@@ -3238,7 +3266,8 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             httpStatus: 400,
         };
     }
-    if (!cfg.configured) {
+    const targetPhoneNumberId = String(opts.overridePhoneNumberId || cfg.phoneNumberId || '').trim();
+    if (!cfg.accessToken || !targetPhoneNumberId) {
         return {
             ok: false,
             configured: false,
@@ -3257,6 +3286,19 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
     const mediaFilename = String(opts.mediaFilename || '').trim().slice(0, 120);
     let payload;
     if (tplName) {
+        const components = Array.isArray(opts.templateComponents)
+            ? opts.templateComponents
+            : Array.isArray(opts.templateParams) && opts.templateParams.length > 0
+              ? [
+                    {
+                        type: 'body',
+                        parameters: opts.templateParams.map((p) => ({
+                            type: 'text',
+                            text: String(p ?? '').slice(0, 1024),
+                        })),
+                    },
+                ]
+              : undefined;
         payload = {
             messaging_product: 'whatsapp',
             to: normTo,
@@ -3264,19 +3306,7 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             template: {
                 name: tplName,
                 language: { code: String(opts.templateLang || 'en_US').trim() || 'en_US' },
-                ...(Array.isArray(opts.templateParams) && opts.templateParams.length > 0
-                    ? {
-                          components: [
-                              {
-                                  type: 'body',
-                                  parameters: opts.templateParams.map((p) => ({
-                                      type: 'text',
-                                      text: String(p ?? '').slice(0, 1024),
-                                  })),
-                              },
-                          ],
-                      }
-                    : {}),
+                ...(components && components.length > 0 ? { components } : {}),
             },
         };
     } else if (opts.interactive && typeof opts.interactive === 'object') {
@@ -3308,7 +3338,7 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
 
     try {
         const resp = await fetch(
-            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}/messages`,
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(targetPhoneNumberId)}/messages`,
             {
                 method: 'POST',
                 headers: {
@@ -3356,6 +3386,220 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             error: String(err?.message || 'Meta Cloud API request failed').slice(0, 240),
             httpStatus: 502,
         };
+    }
+}
+
+export async function sendMetaWhatsAppOtp(env, { to, code, purpose = 'verification' } = {}) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    const otpPhoneId = cfg.otpPhoneNumberId || cfg.phoneNumberId;
+    const digits = String(to || '').replace(/\D+/g, '');
+    const normTo = digits.length === 10 ? `91${digits}` : digits;
+    if (!cfg.accessToken || !otpPhoneId) {
+        return {
+            ok: false,
+            configured: false,
+            provider: 'manual_wa_me',
+            status: 'failed',
+            error: 'WhatsApp Access Token or OTP Phone Number ID is not configured.',
+            httpStatus: 422,
+        };
+    }
+    const cleanCode = String(code || '').trim();
+    const tplName = String(cfg.otpTemplateName || 'dt_auth_otp').trim();
+    const tplLang = String(cfg.otpTemplateLang || 'en_US').trim();
+
+    // 1. Official Meta AUTHENTICATION Template (works outside 24h window, COPY_CODE button!)
+    let res = await sendMetaWhatsAppMessage(env, {
+        to: normTo,
+        overridePhoneNumberId: otpPhoneId,
+        templateName: tplName,
+        templateLang: tplLang,
+        templateComponents: [
+            { type: 'body', parameters: [{ type: 'text', text: cleanCode }] },
+            {
+                type: 'button',
+                sub_type: 'url',
+                index: '0',
+                parameters: [{ type: 'text', text: cleanCode }],
+            },
+        ],
+    });
+    let modeUsed = `template:${tplName}`;
+
+    // 2. Fallback to plain OTP text from the dedicated OTP number if template isn't approved yet
+    if (!res.ok) {
+        const textRes = await sendMetaWhatsAppMessage(env, {
+            to: normTo,
+            overridePhoneNumberId: otpPhoneId,
+            text: `DT Brand's Verification OTP for ${purpose}: ${cleanCode}\n\nValid for 10 minutes. Do not share this code with anyone.`,
+        });
+        if (textRes.ok) {
+            res = textRes;
+            modeUsed = 'text_fallback';
+        }
+    }
+
+    if (env?.DB) {
+        await env.DB.prepare(
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+            .bind(
+                'whatsapp',
+                `+${normTo}`,
+                String(res.messageId || `otp_${Date.now()}`),
+                `OTP (${purpose})`,
+                `[OTP REDACTED] Sent via ${cfg.otpPhoneNumberId ? 'Dedicated OTP #' : 'Main #'} (${modeUsed})`,
+                res.provider || 'whatsapp_cloud',
+                res.status || 'failed',
+                res.ok ? '' : String(res.error || '').slice(0, 300)
+            )
+            .run()
+            .catch(() => null);
+    }
+    return {
+        ...res,
+        mode_used: modeUsed,
+        used_dedicated_number: Boolean(cfg.otpPhoneNumberId),
+        phone_number_id_used: otpPhoneId,
+    };
+}
+
+export async function submitMetaOtpTemplate(env, { name = '', lang = '' } = {}) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    const targetWaba = cfg.otpWabaId || cfg.wabaId;
+    if (!cfg.accessToken || !targetWaba) {
+        return {
+            ok: false,
+            message: 'Save Access Token and WABA ID (or OTP WABA ID) in Integrations first.',
+            httpStatus: 422,
+        };
+    }
+    const cleanName = String(name || cfg.otpTemplateName || 'dt_auth_otp')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_')
+        .slice(0, 64) || 'dt_auth_otp';
+    const cleanLang = String(lang || cfg.otpTemplateLang || 'en_US').trim() || 'en_US';
+    const payload = {
+        name: cleanName,
+        language: cleanLang,
+        category: 'AUTHENTICATION',
+        components: [
+            {
+                type: 'BODY',
+                add_security_recommendation: true,
+            },
+            {
+                type: 'FOOTER',
+                code_expiration_minutes: 10,
+            },
+            {
+                type: 'BUTTONS',
+                buttons: [
+                    {
+                        type: 'OTP',
+                        otp_type: 'COPY_CODE',
+                        text: 'Copy Code',
+                    },
+                ],
+            },
+        ],
+    };
+    try {
+        const resp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(targetWaba)}/message_templates`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${cfg.accessToken}`,
+                },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(12000),
+            }
+        );
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            return {
+                ok: false,
+                meta_error: j?.error || null,
+                message: String(j?.error?.error_user_msg || j?.error?.message || `Meta Graph HTTP ${resp.status}`),
+                httpStatus: resp.status >= 400 && resp.status < 500 ? resp.status : 502,
+            };
+        }
+        const tplStatus = String(j.status || 'PENDING').toUpperCase();
+        await env.DB.prepare(
+            "INSERT INTO notification_templates (template_key, channel, category, title, subject, content, status) VALUES (?, 'whatsapp', 'AUTHENTICATION', ?, ?, ?, ?) ON CONFLICT(template_key) DO UPDATE SET category = 'AUTHENTICATION', status = excluded.status, subject = excluded.subject, content = excluded.content"
+        )
+            .bind(
+                cleanName,
+                `WhatsApp OTP (${cleanName})`,
+                `${cleanName} [${tplStatus}]`,
+                '{{1}} is your verification code. For your security, do not share this code. (Expires in 10 minutes)',
+                tplStatus.toLowerCase()
+            )
+            .run()
+            .catch(() => null);
+        await env.DB.prepare(
+            "INSERT INTO settings (key_name, value, value_text) VALUES ('wa_otp_template_name', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+        )
+            .bind(cleanName, cleanName)
+            .run()
+            .catch(() => null);
+        return {
+            ok: true,
+            template_id: String(j.id || ''),
+            template_name: cleanName,
+            language: cleanLang,
+            status: tplStatus,
+            waba_id: targetWaba,
+            message: `OTP template "${cleanName}" submitted to Meta (${tplStatus})! Once APPROVED, WhatsApp OTP sends instantly.`,
+        };
+    } catch (err) {
+        return { ok: false, message: String(err?.message || 'Meta submission failed'), httpStatus: 502 };
+    }
+}
+
+export async function getMetaOtpTemplateStatus(env, { name = '' } = {}) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    const targetWaba = cfg.otpWabaId || cfg.wabaId;
+    const cleanName = String(name || cfg.otpTemplateName || 'dt_auth_otp').trim();
+    if (!cfg.accessToken || !targetWaba) {
+        return { ok: false, status: 'UNCONFIGURED', message: 'Access Token / WABA ID not configured.' };
+    }
+    try {
+        const resp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(targetWaba)}/message_templates?name=${encodeURIComponent(cleanName)}&limit=5`,
+            {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' },
+                signal: AbortSignal.timeout(9000),
+            }
+        );
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            return {
+                ok: false,
+                status: 'ERROR',
+                message: String(j?.error?.message || `Meta Graph HTTP ${resp.status}`),
+            };
+        }
+        const match = (Array.isArray(j?.data) ? j.data : []).find((t) => String(t.name || '') === cleanName);
+        if (!match) {
+            return { ok: true, status: 'NOT_FOUND', template_name: cleanName, message: `Template "${cleanName}" is not created on WABA ${targetWaba} yet.` };
+        }
+        return {
+            ok: true,
+            status: String(match.status || 'UNKNOWN').toUpperCase(),
+            category: String(match.category || ''),
+            language: String(match.language || ''),
+            template_id: String(match.id || ''),
+            template_name: cleanName,
+            rejected_reason: String(match.rejected_reason || ''),
+            message: `Template "${cleanName}" status: ${String(match.status || 'UNKNOWN').toUpperCase()}${match.rejected_reason && match.rejected_reason !== 'NONE' ? ' (' + match.rejected_reason + ')' : ''}`,
+        };
+    } catch (err) {
+        return { ok: false, status: 'ERROR', message: String(err?.message || 'Status lookup failed') };
     }
 }
 
