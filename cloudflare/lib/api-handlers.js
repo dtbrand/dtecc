@@ -5041,14 +5041,49 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
     if (path.startsWith('/api/webhooks/') || path.includes('_webhook.php')) {
         const provider = path.split('/').pop().replace('_webhook.php', '').replace('.php', '').toLowerCase();
 
-        if (provider === 'whatsapp' && request.method === 'GET') {
-            const mode = url.searchParams.get('hub.mode') || '';
-            const token = url.searchParams.get('hub.verify_token') || '';
-            const challenge = url.searchParams.get('hub.challenge') || '';
+        if (provider === 'whatsapp' && (request.method === 'GET' || request.method === 'HEAD')) {
+            const mode = (url.searchParams.get('hub.mode') || url.searchParams.get('hub_mode') || '').trim();
+            const token = (
+                url.searchParams.get('hub.verify_token') ||
+                url.searchParams.get('hub_verify_token') ||
+                ''
+            ).trim();
+            const challenge = url.searchParams.get('hub.challenge') || url.searchParams.get('hub_challenge') || '';
             const waCfg = await resolveWhatsAppCloudConfig(env);
-            const expectedToken = waCfg.verifyToken;
-            if (mode === 'subscribe' && expectedToken && token === expectedToken) {
-                return new Response(challenge, { status: 200 });
+            const expectedToken = String(waCfg.verifyToken || '').trim();
+            const matched = Boolean(mode === 'subscribe' && expectedToken && token === expectedToken);
+            const ua = String(request.headers.get('user-agent') || '').slice(0, 120);
+            try {
+                await env.DB.prepare(
+                    'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'whatsapp',
+                        `verify.${request.method.toLowerCase()}`,
+                        matched ? 200 : 403,
+                        matched ? 1 : 0,
+                        JSON.stringify({
+                            mode,
+                            has_token: Boolean(token),
+                            expected_set: Boolean(expectedToken),
+                            token_len: token.length,
+                            expected_len: expectedToken.length,
+                            has_challenge: Boolean(challenge),
+                            ua,
+                        })
+                    )
+                    .run();
+            } catch {
+                // Non-fatal diagnostic log
+            }
+            if (matched) {
+                return new Response(request.method === 'HEAD' ? null : challenge, {
+                    status: 200,
+                    headers: {
+                        'content-type': 'text/plain',
+                        'cache-control': 'no-store',
+                    },
+                });
             }
             return jsonResponse({ success: false, message: 'WhatsApp webhook verification failed.' }, 403);
         }
