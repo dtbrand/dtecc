@@ -1440,7 +1440,8 @@ try {
             exit;
         }
         $existingAwb = trim((string)($ord['tracking_number'] ?? ''));
-        if ($existingAwb !== '' && $existingAwb !== '-' && empty($data['force_recreate'])) {
+        $isFakePlaceholder = (bool)preg_match('/^(LOCAL-DISPATCH-|DELH[0-9A-F]{8,}$|DLV-[0-9A-F]{6,}$)/i', $existingAwb);
+        if ($existingAwb !== '' && $existingAwb !== '-' && !$isFakePlaceholder && empty($data['force_recreate'])) {
             echo json_encode(['success' => true, 'already_created' => true, 'waybill' => $existingAwb, 'awb' => $existingAwb, 'message' => "AWB {$existingAwb} is already assigned."]);
             exit;
         }

@@ -73,19 +73,69 @@
         },
 
         autoGenerateAWB: function () {
-            const orderId =
-                String(document.getElementById('modalOrderIdText')?.textContent || 'ORD')
-                    .replace(/[^A-Za-z0-9]/g, '')
-                    .slice(-8) || 'ORD';
-            const localRef = `LOCAL-DISPATCH-${orderId}`;
-            const trackingEl = document.getElementById('modalTrackingInput');
-            if (trackingEl) trackingEl.value = localRef;
-
-            if (window.DT_ORDERS) {
-                window.DT_ORDERS.showToast(
-                    `Assigned local dispatch reference ${localRef} (enter courier AWB if booked with external carrier).`
-                );
+            const orderId = String(document.getElementById('modalOrderIdText')?.textContent || '').trim();
+            if (!orderId) {
+                if (window.DT_ORDERS) window.DT_ORDERS.showToast('No order selected for AWB generation.');
+                return;
             }
+            const trackingEl = document.getElementById('modalTrackingInput');
+            const carrierEl = document.getElementById('modalCarrierSelect');
+            const statusEl = document.getElementById('modalNewStatus');
+            const prevVal = trackingEl ? trackingEl.value : '';
+            if (trackingEl) {
+                trackingEl.value = 'Connecting to Delhivery One...';
+                trackingEl.disabled = true;
+            }
+            dtAdminFetch('/api/shipping.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'create_delhivery_shipment',
+                    order_id: orderId,
+                }),
+            })
+                .then((r) => r.json().then((j) => ({ ok: r.ok, data: j })))
+                .then(({ ok, data }) => {
+                    if (trackingEl) trackingEl.disabled = false;
+                    if (ok && data && data.success && data.waybill) {
+                        if (trackingEl) trackingEl.value = data.waybill;
+                        if (carrierEl) carrierEl.value = 'Delhivery Express';
+                        if (statusEl && (!statusEl.value || ['pending', 'confirmed', 'processing'].includes(statusEl.value))) {
+                            statusEl.value = 'packed';
+                        }
+                        if (window.DT_ORDERS && Array.isArray(window.DT_ORDERS.orders)) {
+                            const match = window.DT_ORDERS.orders.find((o) => String(o.id) === orderId);
+                            if (match) {
+                                match.tracking = data.waybill;
+                                match.shipping = 'Delhivery Express';
+                                match.status = data.fulfillment_status || 'packed';
+                            }
+                        }
+                        if (window.DT_ORDERS) {
+                            window.DT_ORDERS.showToast(
+                                data.message || `Real Delhivery AWB ${data.waybill} created & synced to one.delhivery.com!`,
+                                'success'
+                            );
+                        }
+                    } else {
+                        if (trackingEl) trackingEl.value = prevVal.startsWith('LOCAL-DISPATCH-') ? '' : prevVal;
+                        if (window.DT_ORDERS) {
+                            window.DT_ORDERS.showToast(
+                                (data && (data.message || data.error)) || 'Delhivery AWB generation failed.',
+                                'error'
+                            );
+                        }
+                    }
+                })
+                .catch((err) => {
+                    if (trackingEl) {
+                        trackingEl.disabled = false;
+                        trackingEl.value = prevVal.startsWith('LOCAL-DISPATCH-') ? '' : prevVal;
+                    }
+                    if (window.DT_ORDERS) {
+                        window.DT_ORDERS.showToast(`Network error creating Delhivery AWB: ${err.message}`, 'error');
+                    }
+                });
         },
 
         confirmStatusUpdate: function () {

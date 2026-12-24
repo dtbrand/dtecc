@@ -6612,7 +6612,11 @@ async function handleShipping(request, url, env, session, path) {
             return jsonResponse({ success: false, message: 'Cannot generate AWB for a cancelled order.' }, 409);
         }
         const existingAwb = String(ord.tracking_number || '').trim();
-        if (existingAwb && existingAwb !== '-' && !body.force_recreate) {
+        const isFakePlaceholder =
+            /^LOCAL-DISPATCH-/i.test(existingAwb) ||
+            /^DELH[0-9A-F]{8,}$/i.test(existingAwb) ||
+            /^DLV-[0-9A-F]{6,}$/i.test(existingAwb);
+        if (existingAwb && existingAwb !== '-' && !isFakePlaceholder && !body.force_recreate) {
             return jsonResponse({
                 success: true,
                 already_created: true,

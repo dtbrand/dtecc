@@ -1654,7 +1654,9 @@
                 const rawPay = String(order.payment_method || order.payment || currentOrder.payment_method || currentOrder.payment || '').toLowerCase();
                 const isCod = rawPay.includes('cod') || rawPay.includes('cash on delivery');
                 const amtNum = Number(order.amount || order.total || currentOrder.total || 0);
-                const realAwb = order.tracking && order.tracking !== '-' && order.tracking !== '—' ? String(order.tracking).trim() : '';
+                const rawTrkStr = String(order.tracking || '').trim();
+                const isFakeLocalAwb = /^LOCAL-DISPATCH-/i.test(rawTrkStr) || /^DELH[0-9A-F]{8,}$/i.test(rawTrkStr) || /^DLV-[0-9A-F]{6,}$/i.test(rawTrkStr);
+                const realAwb = rawTrkStr && rawTrkStr !== '-' && rawTrkStr !== '—' && !isFakeLocalAwb ? rawTrkStr : '';
                 const payBadgeHtml = isCod
                     ? `<span style="font-size:10.5px; font-weight:800; border:2px solid #B91C1C; padding:3px 10px; border-radius:4px; background:#FEF2F2; color:#991B1B; letter-spacing:0.5px; display:inline-block;">COD${amtNum > 0 ? ' • ₹' + Math.round(amtNum).toLocaleString('en-IN') : ''}</span>`
                     : `<span style="font-size:10.5px; font-weight:800; border:2px solid #181512; padding:3px 10px; border-radius:4px; background:#181512; color:#FFFFFF; letter-spacing:0.5px; display:inline-block;">PREPAID</span>`;
