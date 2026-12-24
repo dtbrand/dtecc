@@ -2913,7 +2913,8 @@ async function handleAuth(request, url, env, session) {
         crypto.getRandomValues(randArr);
         const otp = String(100000 + (randArr[0] % 900000));
         const otpHash = await hashPassword(otp);
-        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
+        const otpKeyId = channel === 'email' ? identity.toLowerCase() : (normalizePhone10(identity) || identity.toLowerCase());
+        const otpKey = `otp:${channel}:${otpKeyId}`;
         await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
         await env.DB.prepare(
             'INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
@@ -3014,7 +3015,8 @@ async function handleAuth(request, url, env, session) {
                 429
             );
         }
-        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
+        const otpKeyId = channel === 'email' ? identity.toLowerCase() : (normalizePhone10(identity) || identity.toLowerCase());
+        const otpKey = `otp:${channel}:${otpKeyId}`;
         const row = await env.DB.prepare('SELECT value FROM app_config WHERE key = ? LIMIT 1')
             .bind(otpKey)
             .first()
@@ -3041,7 +3043,7 @@ async function handleAuth(request, url, env, session) {
         await clearRateLimit(env, `otp_verify:${ip}:${identity.toLowerCase()}`);
         const secret = await getSigningSecret(env);
         const verifiedToken = await signToken(
-            { verified: true, channel, identity: identity.toLowerCase(), exp: Date.now() + 900000 },
+            { verified: true, channel, identity: otpKeyId, exp: Date.now() + 900000 },
             secret
         );
         return jsonResponse({
