@@ -1078,6 +1078,7 @@ CREATE TABLE IF NOT EXISTS wa_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_wa_msg_conv ON wa_messages(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_wa_msg_pid ON wa_messages(provider_msg_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_msg_pid_uniq ON wa_messages(provider_msg_id) WHERE provider_msg_id IS NOT NULL AND provider_msg_id != '';
 
 CREATE TABLE IF NOT EXISTS theme_versions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

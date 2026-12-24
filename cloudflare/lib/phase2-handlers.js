@@ -4223,6 +4223,96 @@ export async function sendInteractiveCategoryCatalog(env, conv, opts = {}) {
     });
 }
 
+async function sendProductCarouselMessage(env, conv, products, headerBodyText, role, senderType = 'bot') {
+    // Dedupe by product id so the same saree never repeats inside a slider
+    const seen = new Set();
+    const uniqueProds = [];
+    for (const p of products || []) {
+        const pid = Number(p.id || 0);
+        if (!pid || seen.has(pid)) continue;
+        seen.add(pid);
+        uniqueProds.push(p);
+    }
+    const cardCandidates = uniqueProds
+        .map((p) => {
+            const imgUrl = resolvePublicMediaUrl(p.primary_image);
+            const pr = Number(p._price ?? pickProductPriceForRole(p, role));
+            return { p, imgUrl, pr };
+        })
+        .filter((x) => Boolean(x.imgUrl))
+        .slice(0, 10);
+
+    // Tier 1: True Meta WhatsApp Cloud API Horizontal Swipe Carousel (2 to 10 cards, cta_url!)
+    if (cardCandidates.length >= 2) {
+        const cards = cardCandidates.map(({ p, imgUrl, pr }, idx) => ({
+            card_index: idx,
+            type: 'cta_url',
+            header: {
+                type: 'image',
+                image: { link: imgUrl },
+            },
+            body: {
+                text: `*${String(p.title || 'Saree').slice(0, 48)}*\n₹${pr.toLocaleString('en-IN')} (${String(role || 'retail').toUpperCase()}) • ${String(p.fabric || p.category_name || 'Silk').slice(0, 28)} • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}`.slice(0, 160),
+            },
+            action: {
+                name: 'cta_url',
+                parameters: {
+                    display_text: 'View & Order',
+                    url: `https://dt.dt-brands.workers.dev/product.php?id=${Number(p.id)}`,
+                },
+            },
+        }));
+        const summaryLines = cardCandidates.map(
+            ({ p, pr }) => `• *${p.title}* — ₹${pr.toLocaleString('en-IN')} (${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'})`
+        );
+        const displaySummary = `${headerBodyText}\n\n${summaryLines.join('\n')}`;
+        const carRes = await sendInboxReplyD1(env, Number(conv.id), displaySummary, {
+            sender_type: senderType,
+            is_ai_generated: senderType === 'bot',
+            interactive: {
+                type: 'carousel',
+                body: { text: String(headerBodyText || 'Swipe left/right to explore our latest collection!').slice(0, 1024) },
+                action: { cards },
+            },
+        });
+        if (carRes.success) return carRes;
+    }
+
+    // Tier 2 (if only 1 image or carousel rejected by Meta): single crisp CTA card — NO stacked multi-photo spam!
+    const first = cardCandidates[0];
+    if (first) {
+        const cap =
+            `*${first.p.title}*\n` +
+            `₹${first.pr.toLocaleString('en-IN')} (${String(role || 'retail').toUpperCase()}) • ${first.p.fabric || first.p.category_name || 'Silk'} • ${Number(first.p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}`;
+        return sendInboxReplyD1(env, Number(conv.id), `${cap}\nhttps://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`, {
+            sender_type: senderType,
+            is_ai_generated: senderType === 'bot',
+            interactive: {
+                type: 'cta_url',
+                header: { type: 'image', image: { link: first.imgUrl } },
+                body: { text: cap.slice(0, 1024) },
+                footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                action: {
+                    name: 'cta_url',
+                    parameters: {
+                        display_text: 'View & Order',
+                        url: `https://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`,
+                    },
+                },
+            },
+        });
+    }
+
+    const lines = uniqueProds.slice(0, 5).map(
+        (p) =>
+            `• *${p.title}* — ₹${Number(p._price ?? pickProductPriceForRole(p, role)).toLocaleString('en-IN')}\n  https://dt.dt-brands.workers.dev/product.php?id=${p.id}`
+    );
+    return sendInboxReplyD1(env, Number(conv.id), `${headerBodyText}\n\n${lines.join('\n\n')}`, {
+        sender_type: senderType,
+        is_ai_generated: senderType === 'bot',
+    });
+}
+
 export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, roleInput = '', senderType = 'bot') {
     const role = String(roleInput || conv?.channel_role || 'retail').toLowerCase();
     const catClean = String(rawCatSlug || '')
@@ -4287,35 +4377,19 @@ export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, rol
         if (nativeRes.success) return nativeRes;
     }
 
-    // 2. Works RIGHT NOW (zero Meta Commerce review required): send up to 3 real product photos + interactive action buttons!
-    const topItems = picked.slice(0, 3);
-    for (const p of topItems) {
-        const pr = pickProductPriceForRole(p, role);
-        const imgUrl = resolvePublicMediaUrl(p.primary_image);
-        const cap =
-            `*${p.title}*\n` +
-            `₹${pr.toLocaleString('en-IN')} (${role.toUpperCase()}) • ${p.fabric || catLabel} • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}\n` +
-            `https://dt.dt-brands.workers.dev/product.php?id=${p.id}`;
-        if (imgUrl) {
-            await sendInboxReplyD1(env, Number(conv.id), cap, {
-                sender_type: senderType,
-                is_ai_generated: senderType === 'bot',
-                media_type: 'image',
-                media_url: imgUrl,
-                media_mime: 'image/jpeg',
-                media_filename: `${p.sku || 'product'}.jpg`,
-            }).catch(() => null);
-        } else {
-            await sendInboxReplyD1(env, Number(conv.id), cap, {
-                sender_type: senderType,
-                is_ai_generated: senderType === 'bot',
-            }).catch(() => null);
-        }
-    }
+    // 2. Works RIGHT NOW (zero Meta Commerce review required): TRUE HORIZONTAL SWIPE CAROUSEL!
+    await sendProductCarouselMessage(
+        env,
+        conv,
+        picked,
+        `✨ *${catLabel}* — Swipe left/right to explore! Tap *View & Order* on any saree.`,
+        role,
+        senderType
+    );
     return sendInboxReplyD1(
         env,
         Number(conv.id),
-        `Showing *${catLabel}* (${topItems.length} of ${matched.length || picked.length}). Choose next action:`,
+        `More in *${catLabel}* — pick an option below:`,
         {
             sender_type: senderType,
             is_ai_generated: senderType === 'bot',
@@ -4551,7 +4625,7 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
         const priced = prods
             .map((p) => ({ ...p, _price: pickProductPriceForRole(p, role) }))
             .filter((p) => (maxBudget > 0 ? p._price <= maxBudget : true))
-            .slice(0, 3);
+            .slice(0, 10);
         if (priced.length === 0) {
             await sendInboxReplyD1(
                 env,
@@ -4563,34 +4637,10 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
             );
             return true;
         }
-        const lines = priced.map(
-            (p) =>
-                `• *${p.title}* (${p.fabric || p.category_name})\n  *₹${p._price.toLocaleString('en-IN')}* (${role}) • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}\n  https://dt.dt-brands.workers.dev/product.php?id=${p.id}`
-        );
         const intro = isHiLatn
-            ? `✨ *Aapke liye live collection (${role.toUpperCase()} rate):*\n\n`
-            : `✨ *Live Collection (${role.toUpperCase()} rates):*\n\n`;
-        await sendInboxReplyD1(env, Number(conv.id), `${intro}${lines.join('\n\n')}`, {
-            sender_type: 'bot',
-            is_ai_generated: true,
-        });
-        for (const p of priced.slice(0, 2)) {
-            const imgUrl = resolvePublicMediaUrl(p.primary_image);
-            if (!imgUrl) continue;
-            await sendInboxReplyD1(
-                env,
-                Number(conv.id),
-                `*${p.title}* — ₹${p._price.toLocaleString('en-IN')} (${p.fabric || 'Silk'})`,
-                {
-                    sender_type: 'bot',
-                    is_ai_generated: true,
-                    media_type: 'image',
-                    media_url: imgUrl,
-                    media_mime: 'image/jpeg',
-                    media_filename: `${p.sku || 'product'}.jpg`,
-                }
-            ).catch(() => null);
-        }
+            ? `✨ *Aapke liye live collection (${role.toUpperCase()} rate)* — left/right swipe karke dekhein:`
+            : `✨ *Live Collection (${role.toUpperCase()} rates)* — swipe left/right to explore:`;
+        await sendProductCarouselMessage(env, conv, priced, intro, role, 'bot');
         return true;
     }
 
@@ -4720,11 +4770,16 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                 });
                 const now = nowSql();
                 const isStop = mType === 'text' && /^(stop|unsubscribe|opt[\s_-]?out|cancel messages)$/i.test(txt);
-                await env.DB.prepare(
-                    "INSERT INTO wa_messages (conversation_id, direction, sender_type, body, media_url, media_mime, media_type, media_id, media_filename, provider, provider_msg_id, delivery_status, is_ai_generated, created_at) VALUES (?, 'inbound', 'customer', ?, ?, ?, ?, ?, ?, 'whatsapp_cloud', ?, 'received', 0, ?)"
+                // ATOMIC dedup via UNIQUE partial index on provider_msg_id:
+                // Prevents duplicate replies even if Meta delivers identical webhooks concurrently!
+                const insRes = await env.DB.prepare(
+                    "INSERT OR IGNORE INTO wa_messages (conversation_id, direction, sender_type, body, media_url, media_mime, media_type, media_id, media_filename, provider, provider_msg_id, delivery_status, is_ai_generated, created_at) VALUES (?, 'inbound', 'customer', ?, ?, ?, ?, ?, ?, 'whatsapp_cloud', ?, 'received', 0, ?)"
                 )
                     .bind(Number(conv.id), txt, mediaUrl, mediaMime, mediaType, mediaId, mediaFilename, pid, now)
                     .run();
+                if (pid && Number(insRes?.meta?.changes || 0) === 0) {
+                    continue;
+                }
                 if (isStop) {
                     await env.DB.prepare(
                         "UPDATE wa_conversations SET opt_in_status = 'opted_out', opt_in_source = 'inbound_stop_keyword', bot_enabled = 0, unread_count = unread_count + 1, last_message_preview = ?, last_message_at = ?, updated_at = ? WHERE id = ?"

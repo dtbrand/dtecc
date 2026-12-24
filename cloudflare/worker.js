@@ -1639,7 +1639,7 @@ export default {
 
             // 5. Complete REST & Legacy API Mapping (/api & /api/*)
             if (path === '/api' || path.startsWith('/api/')) {
-                return routeApiRequest(request, url, env, session);
+                return routeApiRequest(request, url, env, session, ctx);
             }
 
             // 5.5 Clean Server-Side Logout & Login Redirect Routes

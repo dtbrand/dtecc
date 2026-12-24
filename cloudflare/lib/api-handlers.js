@@ -5051,7 +5051,7 @@ async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
     }
 }
 
-async function handlePaymentsAndWebhooks(request, url, env, session, path) {
+async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) {
     if (path.startsWith('/api/webhooks/') || path.includes('_webhook.php')) {
         const provider = path.split('/').pop().replace('_webhook.php', '').replace('.php', '').toLowerCase();
 
@@ -5300,6 +5300,20 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
         }
         let waStats = {};
         if (provider === 'whatsapp') {
+            if (ctx && typeof ctx.waitUntil === 'function') {
+                // Return 200 OK in <80ms so Meta NEVER retries while carousel/AI replies are sending!
+                const bgTask = (async () => {
+                    await handleWhatsAppWebhookEvents(env, body).catch(() => null);
+                    await env.DB.prepare(
+                        'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
+                    )
+                        .bind(provider, eventType, rawText.slice(0, 4000))
+                        .run()
+                        .catch(() => null);
+                })();
+                ctx.waitUntil(bgTask);
+                return jsonResponse({ success: true, provider, received: true, queued_async: true });
+            }
             waStats = await handleWhatsAppWebhookEvents(env, body).catch(() => ({}));
         }
         await env.DB.prepare(
@@ -11306,7 +11320,7 @@ async function verifyAdminCsrf(request, url, env, session) {
     return null;
 }
 
-export async function routeApiRequest(request, url, env, session) {
+export async function routeApiRequest(request, url, env, session, ctx) {
     const path = url.pathname;
     if (request.method === 'OPTIONS') {
         return new Response(null, { status: 204 });
@@ -13554,7 +13568,7 @@ export async function routeApiRequest(request, url, env, session) {
         return handleOrders(request, url, env, session);
     }
     if (path.startsWith('/api/payment') || path.startsWith('/api/webhooks/')) {
-        return handlePaymentsAndWebhooks(request, url, env, session, path);
+        return handlePaymentsAndWebhooks(request, url, env, session, path, ctx);
     }
     if (path.startsWith('/api/shipping')) {
         return handleShipping(request, url, env, session, path);
