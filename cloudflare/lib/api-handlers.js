@@ -6085,7 +6085,24 @@ async function handleShipping(request, url, env, session, path) {
             tci: env.TCI_API_KEY || env.TCI_CARGO_TOKEN || '',
             dtdc: env.DTDC_API_KEY || env.DTDC_TOKEN || '',
         };
-        const hasCred = Boolean(String(carrierSecretMap[carrierCode] || '').trim());
+        let carrierToken = String(carrierSecretMap[carrierCode] || '').trim();
+        if (!carrierToken && carrierCode === 'delhivery') {
+            carrierToken = String(env.DELHIVERY_API_TOKEN || '').trim();
+            if (!carrierToken) {
+                const dlvRow = await env.DB.prepare(
+                    "SELECT config_json FROM integrations WHERE integration_key = 'delhivery' LIMIT 1"
+                )
+                    .first()
+                    .catch(() => null);
+                try {
+                    const dlvCfg = JSON.parse(dlvRow?.config_json || '{}') || {};
+                    carrierToken = String(dlvCfg.api_token || dlvCfg.token || dlvCfg.api_key || '').trim();
+                } catch {
+                    carrierToken = '';
+                }
+            }
+        }
+        const hasCred = Boolean(carrierToken);
         if (!hasCred) {
             return jsonResponse(
                 {
@@ -8201,7 +8218,18 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'currency',
                 'secret_ref',
             ],
-            delhivery: ['api_key', 'token', 'client_name', 'pickup_location', 'mode', 'surface_mode', 'secret_ref'],
+            delhivery: [
+                'api_token',
+                'pickup_location',
+                'client_name',
+                'shipping_mode',
+                'mode',
+                'webhook_secret',
+                'api_key',
+                'token',
+                'surface_mode',
+                'secret_ref',
+            ],
             bluedart: ['api_key', 'license_key', 'login_id', 'customer_code', 'origin_area', 'mode', 'secret_ref'],
             tci: ['api_key', 'token', 'account_id', 'customer_code', 'mode', 'secret_ref'],
             shiprocket: ['email', 'api_key', 'token', 'pickup_location', 'channel_id', 'secret_ref'],
@@ -8318,14 +8346,109 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     cfg = {};
                 }
                 const storageInfo = getStorageStatus(env);
+                const dlvToken =
+                    slug === 'delhivery'
+                        ? String(
+                              cfg.api_token ||
+                                  cfg.token ||
+                                  cfg.api_key ||
+                                  env.DELHIVERY_API_TOKEN ||
+                                  env.DELHIVERY_TOKEN ||
+                                  env.DELHIVERY_API_KEY ||
+                                  ''
+                          ).trim()
+                        : '';
                 const hasEnvCred =
                     (slug === 'razorpay' && Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)) ||
                     (slug === 'cashfree' && Boolean(env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY)) ||
+                    (slug === 'delhivery' && Boolean(dlvToken)) ||
                     (slug === 'whatsapp_cloud' && Boolean(env.WA_ACCESS_TOKEN || cfg.access_token)) ||
                     (slug === 'cloudflare_d1' && Boolean(env.DB)) ||
                     (slug === 'cloudflare_kv' && Boolean(storageInfo.kv)) ||
                     Object.keys(cfg).some((k) => Boolean(cfg[k]));
                 await env.DB.prepare('SELECT 1 AS ok').first();
+
+                // Real live Delhivery One API probe via official Pincode Serviceability endpoint
+                if (slug === 'delhivery' && dlvToken && !dlvToken.includes('fixture')) {
+                    const dlvMode =
+                        String(cfg.mode || 'live')
+                            .trim()
+                            .toLowerCase() === 'sandbox'
+                            ? 'sandbox'
+                            : 'live';
+                    const dlvBase =
+                        dlvMode === 'sandbox'
+                            ? 'https://staging-express.delhivery.com'
+                            : 'https://track.delhivery.com';
+                    const probeUrl = `${dlvBase}/c/api/pin-codes/json/?filter_codes=395002`;
+                    const pStart = Date.now();
+                    try {
+                        const ctrl = new AbortController();
+                        const timer = setTimeout(() => ctrl.abort(), 8000);
+                        const resp = await fetch(probeUrl, {
+                            method: 'GET',
+                            headers: {
+                                Authorization: `Token ${dlvToken}`,
+                                Accept: 'application/json',
+                            },
+                            signal: ctrl.signal,
+                        });
+                        clearTimeout(timer);
+                        const pMs = Date.now() - pStart;
+                        if (resp.ok) {
+                            const j = await resp.json().catch(() => ({}));
+                            const codes = Array.isArray(j?.delivery_codes) ? j.delivery_codes.length : 0;
+                            await env.DB.prepare(
+                                "UPDATE integrations SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE integration_key = 'delhivery'"
+                            ).run();
+                            return jsonResponse({
+                                success: true,
+                                slug,
+                                status: 'connected',
+                                mode: dlvMode,
+                                configured: true,
+                                http_status: resp.status,
+                                probe_ms: pMs,
+                                endpoint: probeUrl,
+                                message: `Delhivery One (${dlvMode}) connected! Surat hub (395002) returned ${codes} serviceable record(s) in ${pMs}ms.`,
+                            });
+                        }
+                        const errMsg =
+                            resp.status === 401 || resp.status === 403
+                                ? `Delhivery One rejected the API Token (HTTP ${resp.status}). Copy your active token from one.delhivery.com → Settings → API Setup.`
+                                : `Delhivery One returned HTTP ${resp.status} (${dlvMode}). Verify mode (live vs sandbox) and token.`;
+                        return jsonResponse(
+                            {
+                                success: false,
+                                slug,
+                                status: 'auth_failed',
+                                mode: dlvMode,
+                                configured: true,
+                                http_status: resp.status,
+                                probe_ms: pMs,
+                                endpoint: probeUrl,
+                                message: errMsg,
+                            },
+                            resp.status >= 400 && resp.status < 500 ? resp.status : 502
+                        );
+                    } catch (err) {
+                        const pMs = Date.now() - pStart;
+                        return jsonResponse(
+                            {
+                                success: false,
+                                slug,
+                                status: 'unreachable',
+                                mode: dlvMode,
+                                configured: true,
+                                probe_ms: pMs,
+                                endpoint: probeUrl,
+                                message: `Could not reach Delhivery One (${dlvMode}): ${String(err?.message || 'timeout')}`,
+                            },
+                            502
+                        );
+                    }
+                }
+
                 const elapsedMs = Date.now() - t0;
                 const liveStatus = hasEnvCred ? 'configured' : 'unconfigured';
                 await env.DB.prepare(
@@ -8402,6 +8525,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     }
                     if (
                         k === 'mode' &&
+                        String(v ?? '').trim() !== '' &&
                         !['sandbox', 'test', 'live', 'production', 'production_hardened'].includes(
                             String(v || '')
                                 .trim()

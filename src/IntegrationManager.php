@@ -48,7 +48,7 @@ class IntegrationManager
     private const ALLOWED_CONFIG_SCHEMAS = [
         'razorpay' => ['api_key', 'api_secret', 'key_id', 'key_secret', 'webhook_secret', 'mode', 'auto_capture', 'currency', 'secret_ref'],
         'cashfree' => ['app_id', 'api_key', 'api_secret', 'secret_key', 'webhook_secret', 'mode', 'currency', 'secret_ref'],
-        'delhivery' => ['api_key', 'token', 'client_name', 'pickup_location', 'mode', 'surface_mode', 'secret_ref'],
+        'delhivery' => ['api_token', 'pickup_location', 'client_name', 'shipping_mode', 'mode', 'webhook_secret', 'api_key', 'token', 'surface_mode', 'secret_ref'],
         'bluedart' => ['api_key', 'license_key', 'login_id', 'customer_code', 'origin_area', 'mode', 'secret_ref'],
         'tci' => ['api_key', 'token', 'account_id', 'customer_code', 'mode', 'secret_ref'],
         'shiprocket' => ['email', 'api_key', 'token', 'pickup_location', 'channel_id', 'secret_ref'],
@@ -357,7 +357,7 @@ class IntegrationManager
         return match ($slug) {
             'razorpay' => $nonEmptyCred($rawConfig, ['api_key', 'key_id']) || $envNonEmpty(['RAZORPAY_KEY_ID']),
             'cashfree' => $nonEmptyCred($rawConfig, ['app_id', 'api_key']) || $envNonEmpty(['CASHFREE_APP_ID']),
-            'delhivery' => $nonEmptyCred($rawConfig, ['api_key', 'token']) || $envNonEmpty(['DELHIVERY_API_KEY', 'DELHIVERY_TOKEN']),
+            'delhivery' => $nonEmptyCred($rawConfig, ['api_token', 'token', 'api_key']) || $envNonEmpty(['DELHIVERY_API_TOKEN', 'DELHIVERY_TOKEN', 'DELHIVERY_API_KEY']),
             'bluedart' => $nonEmptyCred($rawConfig, ['api_key', 'license_key']) || $envNonEmpty(['BLUEDART_API_KEY', 'BLUEDART_LICENSE_KEY']),
             'tci' => $nonEmptyCred($rawConfig, ['api_key', 'token']) || $envNonEmpty(['TCI_API_KEY', 'TCI_CARGO_TOKEN']),
             'whatsapp' => $nonEmptyCred($rawConfig, ['access_token', 'phone_number_id']) || $envNonEmpty(['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_TOKEN']),
@@ -389,10 +389,14 @@ class IntegrationManager
             ];
         }
 
+        $dlvRaw = $slug === 'delhivery' ? $this->getRawConfig('delhivery') : [];
+        $dlvBase = strtolower(trim((string)($dlvRaw['mode'] ?? 'live'))) === 'sandbox'
+            ? 'https://staging-express.delhivery.com'
+            : 'https://track.delhivery.com';
         $endpointMap = [
             'razorpay' => 'https://api.razorpay.com/v1/',
             'cashfree' => 'https://api.cashfree.com/pg/',
-            'delhivery' => 'https://track.delhivery.com/api/kinko/v1/',
+            'delhivery' => $dlvBase . '/c/api/pin-codes/json/?filter_codes=395002',
             'bluedart' => 'https://api.bluedart.com/servlet/RoutingServlet',
             'tci' => 'https://tcifreight.in/api/v2/tracking',
             'whatsapp' => 'https://graph.facebook.com/v19.0/',

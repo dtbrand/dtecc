@@ -786,7 +786,7 @@ try {
         require_once __DIR__ . '/_guard.php';
         dt_api_require_admin('view shipping carriers');
         $carrierEnvKeys = [
-            'delhivery' => ['DELHIVERY_API_KEY', 'DELHIVERY_TOKEN'],
+            'delhivery' => ['DELHIVERY_API_TOKEN', 'DELHIVERY_TOKEN', 'DELHIVERY_API_KEY'],
             'bluedart' => ['BLUEDART_API_KEY', 'BLUEDART_LICENSE_KEY'],
             'tci' => ['TCI_API_KEY', 'TCI_CARGO_TOKEN'],
             'dtdc' => ['DTDC_API_KEY', 'DTDC_TOKEN'],
@@ -803,7 +803,7 @@ try {
                 'carrier_code' => 'delhivery',
                 'carrier_name' => 'Delhivery Express Surface & Air',
                 'carrier_type' => 'express',
-                'api_endpoint' => 'https://track.delhivery.com/api/v1/',
+                'api_endpoint' => 'https://track.delhivery.com/c/api/pin-codes/json/',
                 'sla_description' => '19,000+ Pincodes | SLA: 2–4 Business Days | Full COD & Prepaid',
                 'is_active' => 0,
                 'is_configured' => 0,
@@ -923,7 +923,7 @@ try {
 
         $carrierCode = strtolower(trim((string)($data['carrier_code'] ?? 'delhivery')));
         $carrierEnvKeys = [
-            'delhivery' => ['DELHIVERY_API_KEY', 'DELHIVERY_TOKEN'],
+            'delhivery' => ['DELHIVERY_API_TOKEN', 'DELHIVERY_TOKEN', 'DELHIVERY_API_KEY'],
             'bluedart' => ['BLUEDART_API_KEY', 'BLUEDART_LICENSE_KEY'],
             'tci' => ['TCI_API_KEY', 'TCI_CARGO_TOKEN'],
             'dtdc' => ['DTDC_API_KEY', 'DTDC_TOKEN'],
@@ -946,6 +946,16 @@ try {
                     if ($tok !== '' && !empty($cRow['is_configured'])) {
                         $hasCredential = true;
                     }
+                }
+            } catch (\Throwable $e) {}
+        }
+        if (!$hasCredential && $carrierCode === 'delhivery' && $pdo !== null && !Database::isMockMode()) {
+            try {
+                $iJson = $pdo->query("SELECT config_json FROM `integrations` WHERE slug = 'delhivery' LIMIT 1")->fetchColumn();
+                $iCfg = $iJson ? (json_decode((string)$iJson, true) ?: []) : [];
+                $tok = trim((string)($iCfg['api_token'] ?? ($iCfg['token'] ?? ($iCfg['api_key'] ?? ''))));
+                if ($tok !== '' && strpos($tok, '•') === false) {
+                    $hasCredential = true;
                 }
             } catch (\Throwable $e) {}
         }

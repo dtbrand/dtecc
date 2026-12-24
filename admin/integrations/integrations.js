@@ -186,11 +186,26 @@
             .then((data) => {
                 if (data.success && data.integration) {
                     const config = data.integration.config || {};
-                    const allowed = Array.isArray(data.integration.allowed_keys) && data.integration.allowed_keys.length
-                        ? data.integration.allowed_keys
-                        : Object.keys(config);
-                    const allKeys = [...new Set([...allowed, ...Object.keys(config)])];
+                    const isDelhivery = String(slug || '').toLowerCase() === 'delhivery';
+                    const allowed = isDelhivery
+                        ? ['api_token', 'pickup_location', 'client_name', 'shipping_mode', 'mode', 'webhook_secret']
+                        : Array.isArray(data.integration.allowed_keys) && data.integration.allowed_keys.length
+                          ? data.integration.allowed_keys
+                          : Object.keys(config);
+                    const allKeys = isDelhivery
+                        ? allowed
+                        : [...new Set([...allowed, ...Object.keys(config)])];
+                    const labels = {
+                        api_token: 'DELHIVERY ONE API TOKEN',
+                        pickup_location: 'PICKUP LOCATION (WAREHOUSE NAME)',
+                        shipping_mode: 'SHIPPING MODE',
+                        webhook_secret: 'WEBHOOK SECRET (OPTIONAL)',
+                    };
                     const hints = {
+                        api_token: 'Paste token from one.delhivery.com → Settings → API Setup',
+                        pickup_location: 'Exact registered warehouse name (e.g. DT BRANDS SURAT)',
+                        client_name: 'Registered company / client name on Delhivery One',
+                        webhook_secret: 'Optional push-tracking secret for /api/webhooks/delhivery.php',
                         client_id: 'e.g. 123456.apps.googleusercontent.com',
                         web_api_key: 'Firebase Web API Key (AIza...)',
                         auth_domain: 'e.g. dt-brands.firebaseapp.com',
@@ -208,14 +223,59 @@
                         mode: 'live or sandbox',
                     };
                     let html = '';
+                    if (isDelhivery) {
+                        const whUrl = `${window.location.origin}/api/webhooks/delhivery.php`;
+                        html += `
+                    <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:11px 13px; margin-bottom:14px; font-size:0.75rem; line-height:1.48; color:#78350F;">
+                        <div style="font-weight:800; color:#92400E; margin-bottom:4px;">Delhivery One Official Setup</div>
+                        <div>1. Open <a href="https://one.delhivery.com/" target="_blank" rel="noopener noreferrer" style="color:#B45309; font-weight:700; text-decoration:underline;">one.delhivery.com</a> &rarr; <strong>Settings &rarr; API Setup</strong> and copy your static token.</div>
+                        <div>2. Header format used automatically: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px;">Authorization: Token &lt;API_TOKEN&gt;</code></div>
+                        <div>3. Live endpoint: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px;">track.delhivery.com</code> &bull; Sandbox: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px;">staging-express.delhivery.com</code></div>
+                        <div style="margin-top:4px;">Webhook URL: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px; word-break:break-all;">${escHtml(whUrl)}</code></div>
+                        <div style="margin-top:4px;"><a href="https://ucp.delhivery.com/developer-portal/documents" target="_blank" rel="noopener noreferrer" style="color:#B45309; font-weight:700; text-decoration:underline;">Open Delhivery Developer Portal Docs &nearr;</a></div>
+                    </div>`;
+                    }
                     for (const k of allKeys) {
-                        const v = config[k] == null ? '' : config[k];
+                        let v = config[k] == null ? '' : config[k];
+                        if (isDelhivery && k === 'api_token' && !v) {
+                            v = config.token || config.api_key || '';
+                        }
+                        if (isDelhivery && k === 'shipping_mode' && !v) {
+                            v = config.surface_mode || 'Surface';
+                        }
+                        if (k === 'mode' && !v) {
+                            v = 'live';
+                        }
                         const isSecretKey = /(secret|token|password|api_key|key_secret|auth_key|access_token)/i.test(k);
                         const isMasked = typeof v === 'string' && v.includes('••••');
                         const safeKey = escHtml(k);
                         const safeVal = escHtml(v);
                         const safeHint = escHtml(hints[k] || `Enter ${k.replace(/_/g, ' ')}`);
-                        const label = escHtml(k.replace(/_/g, ' ').toUpperCase());
+                        const label = escHtml(labels[k] || k.replace(/_/g, ' ').toUpperCase());
+                        if (k === 'mode') {
+                            const curMode = String(v || 'live').toLowerCase() === 'sandbox' ? 'sandbox' : 'live';
+                            html += `
+                    <div style="margin-bottom:13px;">
+                        <label style="display:block; font-size:0.74rem; font-weight:700; color:#334155; margin-bottom:4px;">${label}</label>
+                        <select name="config[${safeKey}]" class="dt-input-field" style="width:100%; height:38px; padding:0 11px; border:1.5px solid #CBD5E1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                            <option value="live" ${curMode === 'live' ? 'selected' : ''}>${isDelhivery ? 'Live (Production — track.delhivery.com)' : 'Live (Production)'}</option>
+                            <option value="sandbox" ${curMode === 'sandbox' ? 'selected' : ''}>${isDelhivery ? 'Sandbox (Staging — staging-express.delhivery.com)' : 'Sandbox (Test)'}</option>
+                        </select>
+                    </div>`;
+                            continue;
+                        }
+                        if (isDelhivery && k === 'shipping_mode') {
+                            const curShip = String(v || 'Surface').toLowerCase() === 'express' ? 'Express' : 'Surface';
+                            html += `
+                    <div style="margin-bottom:13px;">
+                        <label style="display:block; font-size:0.74rem; font-weight:700; color:#334155; margin-bottom:4px;">${label}</label>
+                        <select name="config[${safeKey}]" class="dt-input-field" style="width:100%; height:38px; padding:0 11px; border:1.5px solid #CBD5E1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                            <option value="Surface" ${curShip === 'Surface' ? 'selected' : ''}>Surface (Standard &amp; Heavy B2B)</option>
+                            <option value="Express" ${curShip === 'Express' ? 'selected' : ''}>Express (Fast Air)</option>
+                        </select>
+                    </div>`;
+                            continue;
+                        }
                         html += `
                     <div style="margin-bottom:13px;">
                         <label style="display:block; font-size:0.74rem; font-weight:700; color:#334155; margin-bottom:4px;">
