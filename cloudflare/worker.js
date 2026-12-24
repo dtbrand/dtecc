@@ -1418,7 +1418,7 @@ async function handleProductPage(url, env, session) {
 }
 
 export default {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
         const url = new URL(request.url);
         const path = url.pathname;
 
@@ -1565,6 +1565,73 @@ export default {
             // Fast-path static admin assets before session parsing
             if (path.startsWith('/admin/') && ADMIN_STATIC_EXT_RE.test(path)) {
                 return env.ASSETS.fetch(request);
+            }
+
+            // Fast-path Meta WhatsApp webhook GET/HEAD verification before heavy schema/session init
+            if (
+                (request.method === 'GET' || request.method === 'HEAD') &&
+                (path === '/api/webhooks/whatsapp.php' ||
+                    path === '/api/webhooks/whatsapp.php/' ||
+                    path === '/api/webhooks/whatsapp' ||
+                    path === '/api/webhooks/whatsapp/')
+            ) {
+                const mode = (url.searchParams.get('hub.mode') || url.searchParams.get('hub_mode') || '').trim();
+                const token = (
+                    url.searchParams.get('hub.verify_token') ||
+                    url.searchParams.get('hub_verify_token') ||
+                    ''
+                ).trim();
+                const challenge = url.searchParams.get('hub.challenge') || url.searchParams.get('hub_challenge') || '';
+                let expectedToken = String(env.WHATSAPP_VERIFY_TOKEN || env.WA_VERIFY_TOKEN || '').trim();
+                if (!expectedToken && env.DB) {
+                    try {
+                        const row = await env.DB.prepare(
+                            "SELECT config_json FROM integrations WHERE integration_key IN ('whatsapp_cloud', 'whatsapp') ORDER BY CASE WHEN integration_key = 'whatsapp_cloud' THEN 0 ELSE 1 END LIMIT 1"
+                        ).first();
+                        const cfg = row?.config_json ? JSON.parse(row.config_json) : {};
+                        const cand = String(cfg?.webhook_verify_token || '').trim();
+                        if (cand && !cand.includes('••••') && !cand.toLowerCase().includes('replace')) {
+                            expectedToken = cand;
+                        }
+                    } catch {
+                        expectedToken = '';
+                    }
+                }
+                const matched = Boolean(mode === 'subscribe' && expectedToken && token === expectedToken);
+                if (env.DB) {
+                    const logTask = env.DB.prepare(
+                        'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, ?, ?, ?)'
+                    )
+                        .bind(
+                            'whatsapp',
+                            `verify.${request.method.toLowerCase()}`,
+                            matched ? 200 : 403,
+                            matched ? 1 : 0,
+                            JSON.stringify({
+                                mode,
+                                has_token: Boolean(token),
+                                expected_set: Boolean(expectedToken),
+                                token_len: token.length,
+                                expected_len: expectedToken.length,
+                                has_challenge: Boolean(challenge),
+                                ua: String(request.headers.get('user-agent') || '').slice(0, 120),
+                                fast_path: true,
+                            })
+                        )
+                        .run()
+                        .catch(() => null);
+                    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(logTask);
+                }
+                if (matched) {
+                    return new Response(request.method === 'HEAD' ? null : challenge, {
+                        status: 200,
+                        headers: {
+                            'content-type': 'text/plain',
+                            'cache-control': 'no-store',
+                        },
+                    });
+                }
+                return jsonResponse({ success: false, message: 'WhatsApp webhook verification failed.' }, 403);
             }
 
             await ensureRuntimeSchema(env);
