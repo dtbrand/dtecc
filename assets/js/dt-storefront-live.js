@@ -321,7 +321,7 @@
 
         // 2. Remove stale/deleted DOM product cards across Home, Shop, PDP (Similar/Related/Recent), Popups
         var cardSel =
-            '.product-card, .recently-viewed-card, .rec-card, .related-card, .similar-card, .home-reseller-card, .home-ws-card, [data-product-id]';
+            '.product-card, .recently-viewed-card, .rec-card, .related-card, .similar-card, .pdp-rel-card, .home-reseller-card, .home-ws-card, [data-product-id]';
         document.querySelectorAll(cardSel).forEach(function (el) {
             var pid = Number(el.getAttribute('data-product-id') || 0);
             if (!pid) {
@@ -353,7 +353,7 @@
 
         // 3. Also prune standalone cards inside Recently Viewed / Related / Similar tracks
         document
-            .querySelectorAll('#recentlyViewedTrack > *, #relatedTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *')
+            .querySelectorAll('#recentlyViewedTrack > *, #relatedTrack > *, #pdpRelTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *')
             .forEach(function (node) {
                 var a = node.matches && node.matches('a[href*="product.php?id="]')
                     ? node
@@ -367,7 +367,7 @@
         var rvTrack = document.getElementById('recentlyViewedTrack');
         var rvSec = document.getElementById('section-recently-viewed');
         if (rvTrack && rvSec && rvTrack.children.length === 0) rvSec.style.display = 'none';
-        document.querySelectorAll('.pdp-related-section, .related-products-section, .similar-products-section').forEach(function (sec) {
+        document.querySelectorAll('#pdpRelatedSection, .pdp-related-section, .related-products-section, .similar-products-section').forEach(function (sec) {
             if (sec.querySelectorAll('a[href*="product.php?id="], [data-product-id]').length === 0) {
                 sec.style.display = 'none';
             }

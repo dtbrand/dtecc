@@ -296,7 +296,7 @@
             '.dt-ai-launcher{position:fixed;right:18px;bottom:84px;z-index:9980;display:inline-flex!important;align-items:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#181512 0%,#2E251A 55%,#181512 100%);color:#FAF5E8;font-family:"Inter","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;font-weight:800;letter-spacing:-0.01em;cursor:pointer;box-shadow:0 10px 28px rgba(24,21,18,0.42),0 0 0 1px rgba(212,175,55,0.22),inset 0 1px 0 rgba(248,214,122,0.35);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease;}',
             '.dt-ai-launcher:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 14px 32px rgba(24,21,18,0.52),0 0 14px rgba(212,175,55,0.38);}',
             '.dt-ai-launcher::before{content:"";width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,0.28);flex-shrink:0;}',
-            '@media(max-width:640px){.dt-ai-launcher{bottom:84px;right:12px;height:44px;padding:0 15px;font-size:12.5px;}}',
+            '@media(max-width:640px){.dt-ai-launcher{bottom:136px;right:10px;height:38px;padding:0 12px;font-size:11.5px;}}',
 
             /* Backdrop above all site chrome */
             '.dtcc-backdrop{position:fixed;inset:0;z-index:10000000!important;background:rgba(15,12,9,0.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .22s ease;}',

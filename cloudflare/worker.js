@@ -1049,6 +1049,34 @@ ${pdpBootstrapLines}
     if (pdpProduct) {
         const pdpJson = safeJsonInline(pdpProduct);
         const pdpVidsJson = safeJsonInline(pdpVideos);
+        const pdpImgs =
+            Array.isArray(pdpProduct.images) && pdpProduct.images.length > 0
+                ? pdpProduct.images.map((u) => String(u || '').trim()).filter(Boolean)
+                : [String(pdpProduct.image || '/assets/images/no-image.svg')];
+        const pdpHeroSlidesHtml = pdpImgs
+            .map(
+                (src, idx) =>
+                    `<div class="pdp-slide" data-idx="${idx}"><img src="${escapeHtml(src)}" alt="${escapeHtml(String(pdpProduct.title || pdpProduct.name || "DT Brand's Product"))} - View ${idx + 1}" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy"'} /></div>`
+            )
+            .join('');
+        const pdpMainImg = pdpImgs[0] || '/assets/images/no-image.svg';
+
+        // Build LIVE "You May Also Admire" cards strictly from active D1 products (zero deleted products!)
+        const relatedProds = products
+            .filter((p) => Number(p.id) !== Number(pdpProduct.id) && String(p.status || 'in_stock').toLowerCase() !== 'draft')
+            .slice(0, 8);
+        const relCardsHtml = relatedProds
+            .map((rp) => {
+                const rpPrice = Number(rp.effective_price || rp.price || rp.retail_price || 0);
+                const rpMrp = Number(rp.old_price || rp.mrp || 0);
+                const rpDisc = rpMrp > rpPrice && rpPrice > 0 ? Math.round(((rpMrp - rpPrice) / rpMrp) * 100) : 0;
+                const rpImg = String(rp.image || rp.primary_image || '/assets/images/no-image.svg');
+                const rpTitle = String(rp.title || rp.name || 'Saree');
+                const rpCat = String(rp.category || rp.category_name || '');
+                return `<a href="/product.php?id=${Number(rp.id)}" class="pdp-rel-card" data-product-id="${Number(rp.id)}"><div class="pdp-rel-img-wrap"><div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div><img src="${escapeHtml(rpImg)}" alt="${escapeHtml(rpTitle)}" loading="lazy" decoding="async" /></div><div class="pdp-rel-body"><div class="pdp-rel-cat-row">${rpCat ? `<span class="pdp-rel-cat">${escapeHtml(rpCat)}</span>` : ''}${rpDisc > 0 ? `<span class="pdp-rel-disc-pill">${rpDisc}% OFF</span>` : ''}</div><h3 class="pdp-rel-title">${escapeHtml(rpTitle)}</h3><div class="pdp-rel-price-row"><span class="pdp-rel-price">₹${rpPrice.toLocaleString('en-IN')}</span>${rpMrp > rpPrice ? `<span class="pdp-rel-mrp">₹${rpMrp.toLocaleString('en-IN')}</span>` : ''}</div></div></a>`;
+            })
+            .join('');
+
         html = html
             .replace(
                 /window\.currentProductData\s*=\s*[\s\S]*?window\.currentPdpProduct\s*=\s*window\.currentProductData\s*;/,
@@ -1058,8 +1086,44 @@ ${pdpBootstrapLines}
             .replace(/window\.pdpVideosData\s*=\s*\[[^\r\n]*\];/, () => `window.pdpVideosData = ${pdpVidsJson};`)
             .replace(
                 /window\.totalSlidesCount\s*=\s*\d+\s*;/,
-                () => `window.totalSlidesCount = ${Math.max(1, (pdpProduct.images || []).length)};`
+                () => `window.totalSlidesCount = ${Math.max(1, pdpImgs.length)};`
+            )
+            .replace(
+                /<div class="pdp-slider-track" id="pdpSliderTrack">[\s\S]*?<\/div>\s*(?=<!--\s*3D Luxury|<!--\s*Slide Index|<div class="pdp-slide-counter")/i,
+                () => `<div class="pdp-slider-track" id="pdpSliderTrack">${pdpHeroSlidesHtml}</div>\n`
+            )
+            .replace(
+                /<div class="pdp-slide-counter" id="pdpSlideCounter">[\s\S]*?<\/div>/i,
+                () => `<div class="pdp-slide-counter" id="pdpSlideCounter">1 / ${pdpImgs.length}</div>`
+            )
+            .replace(
+                /(<img\b[^>]*id="pdpWaModalImg"[^>]*src=")[^"]*(")/i,
+                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
+            )
+            .replace(
+                /(<img\b[^>]*src=")[^"]*("[^>]*id="pdpWaModalImg")/i,
+                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
+            )
+            .replace(
+                /(<meta\s+property="og:image"\s+content=")[^"]*(")/i,
+                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
             );
+
+        if (relatedProds.length === 0) {
+            html = html.replace(
+                /<section\s+class="pdp-bottom-section"\s+id="pdpRelatedSection">/i,
+                '<section class="pdp-bottom-section" id="pdpRelatedSection" style="display:none;">'
+            );
+            html = html.replace(
+                /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*<div class="pdp-rel-dots")/i,
+                () => '<div class="pdp-rel-track" id="pdpRelTrack"></div>'
+            );
+        } else {
+            html = html.replace(
+                /<div class="pdp-rel-track" id="pdpRelTrack">[\s\S]*?<\/div>(?=\s*<\/div>\s*(?:<div class="pdp-rel-dots"|<\/section>))/i,
+                () => `<div class="pdp-rel-track" id="pdpRelTrack">${relCardsHtml}</div>`
+            );
+        }
     }
 
     // Edge SSR live D1 banners & announcements into index.html so old/deleted slides never flash
