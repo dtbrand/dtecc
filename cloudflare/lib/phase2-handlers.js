@@ -1175,19 +1175,143 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     const items = [];
     let orderInfo = null;
     let handoffSuggested = false;
+    let quickReplies = [];
     const facts = [];
     let replyText = '';
+    const activeLangEarly = String(ctx?.language || '').trim().toLowerCase();
 
-    const ordMatch = cleanMsg.match(/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i);
-    if (ordMatch || /\b(track|status|order|mera order|dispatch|awb|parcel|shipment)\b/i.test(lower)) {
-        toolCalled = 'order_tracking';
-        const ordNo = ordMatch ? ordMatch[0].trim().toUpperCase() : '';
-        if (customerId <= 0 && !isAdmin) {
-            facts.push('Customer is not signed in.');
+    // Load last 6 thread messages early for multi-turn flows (Order ID -> Phone, Product follow-up, LLM context)
+    let recentHistoryRows = [];
+    let recentHistoryText = '';
+    if (ctx?.session_key && env?.DB) {
+        try {
+            const cRow = await env.DB.prepare(
+                'SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
+            )
+                .bind(String(ctx.session_key))
+                .first();
+            if (cRow?.id) {
+                const hRows =
+                    (
+                        await env.DB.prepare(
+                            'SELECT sender, body FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 6'
+                        )
+                            .bind(cRow.id)
+                            .all()
+                    ).results || [];
+                recentHistoryRows = hRows.reverse();
+                recentHistoryText = recentHistoryRows
+                    .map((m) => `${m.sender === 'bot' ? 'Assistant' : 'Customer'}: ${String(m.body || '').slice(0, 200)}`)
+                    .join('\n');
+            }
+        } catch {
+            recentHistoryRows = [];
+            recentHistoryText = '';
+        }
+    }
+
+    const extractOrderId = (s) => {
+        const m = String(s || '').match(/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i);
+        return m ? m[0].trim().toUpperCase() : '';
+    };
+    const extractPhone10 = (s) => {
+        const m = String(s || '').match(/(?:\+?91[\s-]?)?([6-9]\d{9})\b/);
+        return m ? m[1] : '';
+    };
+
+    const ordInMsg = extractOrderId(cleanMsg);
+    const phoneInMsg = extractPhone10(cleanMsg);
+    // Recover Order ID from previous user message if user is replying with just their phone number
+    let ordFromHistory = '';
+    if (!ordInMsg && phoneInMsg && recentHistoryRows.length > 0) {
+        for (let i = recentHistoryRows.length - 1; i >= 0; i--) {
+            if (recentHistoryRows[i].sender === 'user') {
+                const prevOrd = extractOrderId(recentHistoryRows[i].body);
+                if (prevOrd) {
+                    ordFromHistory = prevOrd;
+                    break;
+                }
+            }
+        }
+    }
+    const ordNo = ordInMsg || ordFromHistory;
+    const isAccountQuery =
+        /\b(my\s*account|mera\s*account|account\s*detail|account\s*info|my\s*profile|mera\s*profile|my\s*tier|membership|kyc\s*status|login\s*status|mera\s*naam|meri\s*detail)\b/i.test(
+            lower
+        );
+    const isTrackQuery =
+        Boolean(ordNo) ||
+        /\b(track|tracking|status|order|mera\s*order|dispatch|awb|parcel|shipment|kahan\s*pahuncha|order\s*detail)\b/i.test(
+            lower
+        );
+
+    if (isAccountQuery) {
+        toolCalled = 'account_overview';
+        if (isAdmin) {
+            facts.push(`Signed in as Admin (${role}).`);
             replyText =
-                'For your privacy and security, please sign in at your Account page before checking live order or dispatch tracking. You can also connect with our official WhatsApp concierge (+91 70463 63528).';
-            handoffSuggested = true;
-        } else if (!ordNo && customerId > 0) {
+                activeLangEarly === 'hi-in'
+                    ? 'आप अभी **Admin अकाउंट** से साइन-इन हैं। ऑर्डर, ग्राहक KYC और सेटिंग्स के लिए **Admin Panel** (`/admin/`) खोलें।'
+                    : activeLangEarly === 'hi-latn'
+                      ? 'Aap abhi **Admin account** se sign-in hain! Store orders, B2B KYC aur AI settings ke liye `/admin/` khol sakte hain.'
+                      : "You're currently signed in as an **Admin**. Open `/admin/` to manage orders, B2B KYC approvals, catalogue, and AI settings.";
+            quickReplies = ['Recent Orders', 'Low Stock', 'Shipping & Delivery', "About DT Brand's"];
+        } else if (customerId <= 0) {
+            facts.push('Guest shopper — not signed in. Account types: Retail, Reseller, Retailer, Wholesale.');
+            replyText =
+                activeLangEarly === 'hi-in'
+                    ? 'अभी आप **Guest** मोड में हैं। अपना अकाउंट, सेव्ड एड्रेस, ऑर्डर हिस्ट्री और B2B KYC स्टेटस देखने के लिए कृपया `/account.php` पर **Sign In** करें।\n\n• **Retail:** सिंगल पीस तुरंत ऑर्डर\n• **Reseller / Retailer / Wholesale:** KYC अप्रूवल पर खास ट्रेड रेट'
+                    : activeLangEarly === 'hi-latn'
+                      ? 'Abhi aap **Guest mode** me hain! Apna **profile, order history, saved address aur B2B KYC status** dekhne ke liye `/account.php` par **Sign In / Register** karein.\n\n• **Retail:** Single-piece order turant\n• **Reseller / Retailer / Wholesale:** KYC approval ke baad special trade rates unlocked!'
+                      : "You're browsing as a **Guest**. Sign in or register at `/account.php` to view your **profile, order history, saved addresses, and B2B KYC status**.\n\n• **Retail:** Instant single-piece shopping\n• **Reseller / Retailer / Wholesale:** Special trade rates after KYC approval";
+            quickReplies = ['Track My Order', 'B2B & KYC Info', 'Browse Silk Sarees', 'WhatsApp Support'];
+        } else {
+            const cust = await env.DB.prepare(
+                "SELECT id, name, email, phone, type, city, state, status, lifetime_spend FROM customers WHERE id = ? AND LOWER(COALESCE(status,'')) = 'active' LIMIT 1"
+            )
+                .bind(customerId)
+                .first()
+                .catch(() => null);
+            if (cust) {
+                const ordAgg = await env.DB.prepare(
+                    'SELECT COUNT(*) AS cnt FROM orders WHERE customer_id = ?'
+                )
+                    .bind(customerId)
+                    .first()
+                    .catch(() => ({ cnt: 0 }));
+                const ownOrds = (
+                    await env.DB.prepare(
+                        'SELECT order_number, fulfillment_status, payment_status, total_amount FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 2'
+                    )
+                        .bind(customerId)
+                        .all()
+                        .catch(() => ({ results: [] }))
+                ).results || [];
+                const maskPh = cust.phone ? `••••••${String(cust.phone).replace(/\D+/g, '').slice(-4)}` : 'Not added';
+                const rawEm = String(cust.email || '').trim();
+                const emParts = rawEm.includes('@') ? rawEm.split('@') : [];
+                const maskEm = emParts.length === 2 ? `${emParts[0].slice(0, 2)}***@${emParts[1]}` : 'Not added';
+                const totalOrds = Number(ordAgg?.cnt || 0);
+                const spend = Number(cust.lifetime_spend || 0);
+                const recentTxt = ownOrds.length
+                    ? `\n\n**Your Recent Orders:**\n${ownOrds.map((o) => `• **${o.order_number}** — ${o.fulfillment_status || 'processing'} | Pay: ${o.payment_status} | ₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`).join('\n')}`
+                    : '';
+                facts.push(JSON.stringify({ name: cust.name, tier: cust.type, status: cust.status, total_orders: totalOrds, city: cust.city, state: cust.state, recent_orders: ownOrds }));
+                replyText =
+                    activeLangEarly === 'hi-in'
+                        ? `**आपका वेरिफ़ाइड अकाउंट विवरण**\n• **नाम:** ${cust.name || 'Customer'}\n• **टियर / रोल:** ${String(cust.type || 'retail').toUpperCase()}\n• **स्टेटस:** ${cust.status || 'active'}\n• **मोबाइल:** ${maskPh}\n• **ईमेल:** ${maskEm}\n• **शहर:** ${[cust.city, cust.state].filter(Boolean).join(', ') || '—'}\n• **कुल ऑर्डर:** ${totalOrds}\n• **कुल खर्च:** ₹${spend.toLocaleString('en-IN')}${recentTxt}`
+                        : activeLangEarly === 'hi-latn'
+                          ? `**Aapka Verified Account Detail**\n• **Naam:** ${cust.name || 'Customer'}\n• **Tier / Role:** ${String(cust.type || 'retail').toUpperCase()}\n• **Status:** ${cust.status || 'active'}\n• **Mobile:** ${maskPh}\n• **Email:** ${maskEm}\n• **Location:** ${[cust.city, cust.state].filter(Boolean).join(', ') || '—'}\n• **Total Orders:** ${totalOrds}\n• **Lifetime Spend:** ₹${spend.toLocaleString('en-IN')}${recentTxt}`
+                          : `**Your Verified Account Details**\n• **Name:** ${cust.name || 'Customer'}\n• **Tier / Role:** ${String(cust.type || 'retail').toUpperCase()}\n• **Status:** ${cust.status || 'active'}\n• **Mobile:** ${maskPh}\n• **Email:** ${maskEm}\n• **Location:** ${[cust.city, cust.state].filter(Boolean).join(', ') || '—'}\n• **Total Orders:** ${totalOrds}\n• **Lifetime Spend:** ₹${spend.toLocaleString('en-IN')}${recentTxt}`;
+            } else {
+                replyText =
+                    'For security, private account details are only shown for **active, signed-in accounts**. Please sign in at `/account.php` or contact WhatsApp support (+91 70463 63528) if your account is pending KYC approval.';
+            }
+            quickReplies = ['Track My Order', 'Browse Silk Sarees', 'B2B & KYC Info', 'Return / Exchange'];
+        }
+    } else if (isTrackQuery) {
+        toolCalled = 'order_tracking';
+        if (!ordNo && customerId > 0) {
             const recent =
                 (
                     await env.DB.prepare(
@@ -1198,40 +1322,96 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                         .catch(() => ({ results: [] }))
                 ).results || [];
             if (recent.length === 0) {
-                replyText = 'There are no recent orders on your signed-in account yet.';
+                replyText =
+                    activeLangEarly === 'hi-latn'
+                        ? 'Abhi aapke account par koi order nahi mila. Agar aapne guest ya dusre number se order kiya hai to **Order ID + 10-digit Mobile Number** bhejein (jaise: `DT-ORD-1001 9876543210`).'
+                        : 'There are no recent orders on your signed-in account yet. If you ordered with another phone number, send your **Order ID + 10-digit Mobile Number** (e.g. `DT-ORD-1001 9876543210`).';
+                quickReplies = ['Browse Silk Sarees', 'My Account', 'WhatsApp Support'];
             } else {
                 const lines = recent.map(
                     (ro) =>
-                        `${ro.order_number}: ${ro.order_status} (Payment: ${ro.payment_status}, Dispatch: ${ro.fulfillment_status}, Total: ₹${Number(ro.total_amount || 0).toLocaleString('en-IN')})${ro.tracking_number ? ` | AWB: ${ro.tracking_number}` : ''}`
+                        `• **${ro.order_number}** — ${ro.order_status} | Payment: ${ro.payment_status} | ₹${Number(ro.total_amount || 0).toLocaleString('en-IN')}${ro.tracking_number ? ` | AWB: \`${ro.tracking_number}\`` : ''}`
                 );
                 orderInfo = recent[0];
                 facts.push(...lines);
-                replyText = `Here are your latest orders:\n- ${lines.join('\n- ')}`;
+                replyText = `**Your Latest Orders (${recent.length}):**\n${lines.join('\n')}\n\nSend any **Order ID** for full courier details!`;
+                quickReplies = [recent[0].order_number, 'Shipping & Delivery', 'Return / Exchange'];
             }
+        } else if (!ordNo) {
+            // Guest with no Order ID yet: ask clearly for BOTH Order ID + registered mobile!
+            facts.push('Need Order ID and 10-digit registered mobile number to verify and show live tracking.');
+            replyText =
+                activeLangEarly === 'hi-in'
+                    ? 'अपना ऑर्डर ट्रैक करने के लिए कृपया यह **2 जानकारी** भेजें:\n1. **Order ID** (जैसे: `DT-ORD-1001`)\n2. **Registered 10-digit Mobile Number**\n\nउदाहरण: `DT-ORD-1001 9876543210`\nया सीधे `/account.php` पर साइन-इन करें!'
+                    : activeLangEarly === 'hi-latn'
+                      ? 'Order track karne ke liye bas ye **2 details** bhej dijiye:\n1. **Order ID** (jaise: `DT-ORD-1001`)\n2. **Registered 10-digit Mobile Number**\n\nExample: `DT-ORD-1001 9876543210`\n*(Ya `/account.php` par sign-in karein to saare orders turant dikhenge!)*'
+                      : 'To track your order securely, please share these **2 details**:\n1. **Order ID** (e.g. `DT-ORD-1001`)\n2. **Registered 10-digit Mobile Number**\n\nExample: `DT-ORD-1001 9876543210`\n*(Or sign in at `/account.php` to view all your orders instantly!)*';
+            quickReplies = ['Shipping & Delivery', 'My Account', 'WhatsApp Support'];
         } else {
-            const row = ordNo
-                ? await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = ? LIMIT 1')
-                      .bind(ordNo)
-                      .first()
-                      .catch(() => null)
-                : null;
-            const ownerOk = row && (isAdmin || (customerId > 0 && Number(row.customer_id || 0) === customerId));
-            if (!ownerOk) {
-                replyText =
-                    'We could not find an accessible order matching that reference on your account. Please verify the order number or reach our support team.';
-                handoffSuggested = true;
+            const row = await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = ? LIMIT 1')
+                .bind(ordNo)
+                .first()
+                .catch(() => null);
+            const isOwner = row && (isAdmin || (customerId > 0 && Number(row.customer_id || 0) === customerId));
+            const rowPh10 = row ? normalizePhone10(String(row.customer_phone || '')) : '';
+            const phoneVerified = Boolean(row && phoneInMsg && rowPh10 && phoneInMsg === rowPh10);
+
+            if (!isOwner && !phoneVerified) {
+                if (!phoneInMsg) {
+                    // Ask cleanly for mobile number without leaking whether the order exists!
+                    facts.push(`Customer gave Order ID ${ordNo} without registered mobile number.`);
+                    replyText =
+                        activeLangEarly === 'hi-in'
+                            ? `सुरक्षा के लिए **${ordNo}** के साथ जुड़ा **10-digit Mobile Number** भेजें ताकि मैं तुरंत लाइव ट्रैकिंग दिखा सकूँ।`
+                            : activeLangEarly === 'hi-latn'
+                              ? `Security verification ke liye **${ordNo}** ka registered **10-digit Mobile Number** bhej dijiye — main turant live tracking aur AWB details dikha dunga!`
+                              : `For privacy verification, please reply with the **registered 10-digit mobile number** for **${ordNo}** so I can show live tracking & courier details.`;
+                    quickReplies = ['My Account', 'WhatsApp Support'];
+                } else {
+                    replyText =
+                        activeLangEarly === 'hi-latn'
+                            ? 'Is **Order ID aur Mobile Number** se koi matching order nahi mila. Kripya dono dobara check karein ya **WhatsApp Support** se madad lein.'
+                            : 'We could not find an order matching that **Order ID and mobile number**. Please double-check both or reach our Surat support team below.';
+                    handoffSuggested = true;
+                    quickReplies = ['Track My Order', 'WhatsApp Support'];
+                }
             } else {
+                const itemsRes = await env.DB.prepare(
+                    'SELECT product_name, quantity, unit_price FROM order_items WHERE order_id = ? LIMIT 6'
+                )
+                    .bind(Number(row.id))
+                    .all()
+                    .catch(() => ({ results: [] }));
+                const payTx = await env.DB.prepare(
+                    'SELECT gateway, status, amount, created_at FROM payment_transactions WHERE UPPER(order_number) = ? ORDER BY id DESC LIMIT 1'
+                )
+                    .bind(String(row.order_number || '').toUpperCase())
+                    .first()
+                    .catch(() => null);
+                const ordItemLines = (itemsRes.results || []).map(
+                    (it) => `• ${it.product_name || 'Item'} × ${Number(it.quantity || 1)} (₹${Number(it.unit_price || 0).toLocaleString('en-IN')})`
+                );
                 orderInfo = {
                     order_number: row.order_number,
                     order_status: row.fulfillment_status || 'processing',
                     payment_status: row.payment_status,
                     fulfillment_status: row.fulfillment_status,
+                    payment_gateway: payTx?.gateway || '',
                     courier_name: row.courier_name || '',
                     tracking_number: row.tracking_number || '',
                     total_amount: Number(row.total_amount || 0),
                 };
                 facts.push(JSON.stringify(orderInfo));
-                replyText = `Order ${row.order_number} is currently '${orderInfo.order_status}' (Payment: ${row.payment_status}, Fulfillment: ${row.fulfillment_status}, Total: ₹${Number(row.total_amount || 0).toLocaleString('en-IN')}).${row.tracking_number ? ` Courier: ${row.courier_name} (AWB: ${row.tracking_number}).` : ''}`;
+                replyText =
+                    `**Order ${row.order_number}**\n` +
+                    `• **Status:** ${orderInfo.order_status}\n` +
+                    `• **Payment:** ${row.payment_status}${payTx?.gateway ? ` via ${String(payTx.gateway).toUpperCase()}` : ''}\n` +
+                    `• **Total:** ₹${Number(row.total_amount || 0).toLocaleString('en-IN')}\n` +
+                    (row.tracking_number
+                        ? `• **Courier:** ${row.courier_name || 'Partner Courier'}\n• **AWB / Tracking #:** \`${row.tracking_number}\`\n`
+                        : `• **Dispatch:** Packing / awaiting courier pickup\n`) +
+                    (ordItemLines.length > 0 ? `\n**Items:**\n${ordItemLines.join('\n')}` : '');
+                quickReplies = ['Return / Exchange', 'Shipping & Delivery', 'WhatsApp Support'];
             }
         }
     } else if (
@@ -1433,13 +1613,45 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     replyText = getLocalizedReply('brand_location', activeLangKey);
                 } else if (isBrandAbout) {
                     toolCalled = 'brand_info';
-                    facts.push("DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house offering direct depot dispatch across India for retail, reseller, retailer, and wholesale accounts. Official WhatsApp: +91 70463 63528.");
+                    const bStat = await env.DB.prepare(
+                        "SELECT COUNT(*) AS cnt, MIN(retail_price) AS min_p, MAX(retail_price) AS max_p FROM products WHERE status != 'draft'"
+                    )
+                        .first()
+                        .catch(() => ({ cnt: 0, min_p: 0, max_p: 0 }));
+                    const bCats = (
+                        await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 10')
+                            .all()
+                            .catch(() => ({ results: [] }))
+                    ).results || [];
+                    const catList = bCats.map((c) => String(c.name || '')).filter(Boolean).join(', ') || 'Kanjivaram Silk, Banarasi Silk, Paithani, Organza, Georgette, Cotton, Designer Kurtis';
+                    const liveCnt = Number(bStat?.cnt || 0);
+                    facts.push(
+                        `DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub). Products/makes: ${catList} (${liveCnt} active items, starting ₹${Number(bStat?.min_p || 0)}). Serves Retail, Reseller, Retailer & Wholesale buyers with direct Surat depot Pan-India dispatch. Payments: Razorpay, Cashfree, UPI QR, eligible COD. Official WhatsApp: +91 70463 63528.`
+                    );
                     if (activeLangKey === 'hi-in') {
-                        replyText = '**DT Brand\'s & Jai Hanuman Tex** सूरत स्थित एथनिक वियर व सिल्क साड़ी ब्रांड है। हम सीधे सूरत डिपो से Retail, Reseller, Retailer और Wholesale ऑर्डर पूरे भारत में डिस्पैच करते हैं।\n\nWhatsApp: +91 70463 63528';
+                        replyText =
+                            `**DT Brand's & Jai Hanuman Tex के बारे में**\n` +
+                            `• **कहाँ से हैं:** सूरत, गुजरात (India का Textile Hub)\n` +
+                            `• **हम क्या बनाते व बेचते हैं:** ${catList} (${liveCnt} लाइव प्रोडक्ट्स)\n` +
+                            `• **कैसे काम करता है:** सीधे सूरत डिपो से पूरे भारत में Retail, Reseller, Retailer और Wholesale डिस्पैच (बिना किसी मिडलमैन के)\n` +
+                            `• **सुरक्षित पेमेंट:** Razorpay, Cashfree, Direct UPI QR और eligible COD\n` +
+                            `• **सपोर्ट WhatsApp:** +91 70463 63528`;
                     } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Main **DT Brand\'s & Jai Hanuman Tex** ka AI Concierge hoon! Hum Surat-based silk saree aur ethnic wear house hain — direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528';
+                        replyText =
+                            `**DT Brand's & Jai Hanuman Tex — Full Brand Profile**\n` +
+                            `• **Kahan se hain:** Surat, Gujarat (India ka Textile Hub)\n` +
+                            `• **Kya banate aur bechte hain:** ${catList} (${liveCnt} live products)\n` +
+                            `• **Kaise kaam karta hai:** Direct Surat depot se poore India me Retail, Reseller, Retailer aur Wholesale dispatch\n` +
+                            `• **Safe Payments:** Razorpay, Cashfree, Direct UPI QR & eligible COD\n` +
+                            `• **Official WhatsApp:** +91 70463 63528`;
                     } else {
-                        replyText = "I'm the concierge for **DT Brand's & Jai Hanuman Tex**, a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
+                        replyText =
+                            `**About DT Brand's & Jai Hanuman Tex**\n` +
+                            `• **Origin:** Surat, Gujarat (India's Textile Hub)\n` +
+                            `• **What We Make & Offer:** ${catList} (${liveCnt} active products)\n` +
+                            `• **How We Serve:** Direct Surat depot Pan-India dispatch for Retail, Reseller, Retailer & Wholesale accounts\n` +
+                            `• **Verified Payments:** Razorpay, Cashfree, Direct UPI QR & eligible COD\n` +
+                            `• **Official WhatsApp:** +91 70463 63528`;
                     }
                 } else if (isCatalogOverview) {
                     toolCalled = 'catalog_overview';
@@ -1518,35 +1730,10 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let providerKey = 'deterministic';
     let modelId = '';
     let tokensUsed = 0;
-    let recentHistoryText = '';
-    if (ctx?.session_key && env?.DB) {
-        try {
-            const cRow = await env.DB.prepare(
-                'SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
-            )
-                .bind(String(ctx.session_key))
-                .first();
-            if (cRow?.id) {
-                const hRows = (
-                    await env.DB.prepare(
-                        'SELECT sender, body FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 6'
-                    )
-                        .bind(cRow.id)
-                        .all()
-                ).results || [];
-                recentHistoryText = hRows
-                    .reverse()
-                    .map((m) => `${m.sender === 'bot' ? 'Assistant' : 'Customer'}: ${String(m.body || '').slice(0, 180)}`)
-                    .join('\n');
-            }
-        } catch {
-            recentHistoryText = '';
-        }
-    }
     const langInstruction = resolveLanguageInstruction(ctx?.language || '');
     const llm = await callActiveLlmGrounded(
         env,
-        `You are a warm, human-like stylist & concierge for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers short, helpful, and natural for voice readout.${langInstruction}`,
+        `You are a warm, ChatGPT/Gemini-quality stylist & concierge for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a real friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Ask helpful follow-up questions (e.g., budget, occasion, Order ID + mobile when needed).${langInstruction}`,
         `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
     );
     if (llm) {
@@ -1587,6 +1774,18 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
         latency_ms: latencyMs,
     });
 
+    if (quickReplies.length === 0) {
+        if (toolCalled === 'catalog_search') {
+            quickReplies = ['Silk saree under ₹2000', 'Banarasi sarees', 'Shipping & Delivery', 'Wholesale / B2B Info'];
+        } else if (toolCalled === 'brand_info' || toolCalled === 'brand_location') {
+            quickReplies = ['Kya milta hai?', 'Track My Order', 'Shipping & Delivery', 'B2B & KYC Info'];
+        } else if (toolCalled === 'human_handoff' || toolCalled === 'exchange_policy') {
+            quickReplies = ['Track My Order', 'Shipping & Delivery', 'Browse Silk Sarees'];
+        } else {
+            quickReplies = ['Track My Order', 'Kya milta hai?', 'Shipping & Delivery', 'My Account', "About DT Brand's"];
+        }
+    }
+
     return {
         status_code: 200,
         success: true,
@@ -1596,6 +1795,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
         llm_used: llmUsed,
         provider: providerKey,
         detected_language: ctx?.detected_language || null,
+        quick_replies: quickReplies,
         products: items,
         order: orderInfo,
         handoff_suggested: handoffSuggested,

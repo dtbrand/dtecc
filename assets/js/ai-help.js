@@ -186,7 +186,7 @@
             _isRecording = false;
             if (micBtn) micBtn.classList.remove('is-recording');
             var sub = document.getElementById('dtccStatusSub');
-            if (sub) { sub.textContent = 'AI Concierge • Jai Hanuman Tex'; sub.classList.remove('is-typing'); }
+            if (sub) { sub.textContent = 'online • DT Brand\'s Surat'; sub.classList.remove('is-typing'); }
             if (inp && inp.value.trim()) {
                 window.DT_AI_HELP.send();
             }
@@ -275,11 +275,11 @@
 
     function injectStyles() {
         var old = document.getElementById(STYLE_ID);
-        if (old && old.dataset.ver === '4') return;
+        if (old && old.dataset.ver === '5') return;
         if (old) old.remove();
         var st = document.createElement('style');
         st.id = STYLE_ID;
-        st.dataset.ver = '4';
+        st.dataset.ver = '5';
         st.textContent = [
             /* Force-hide ALL mobile bottom nav bars, floating pills & launchers when Concierge is open */
             'html.dt-ai-open,body.dt-ai-open{overflow:hidden!important;overscroll-behavior:none!important;}',
@@ -309,15 +309,22 @@
             /* DT Brand's Signature Obsidian & Royal Gold Header */
             '.dtcc-head{flex-shrink:0;position:relative;background:linear-gradient(135deg,#120F0D 0%,#261E14 54%,#15110E 100%);color:#FAF5E8;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1.5px solid rgba(212,175,55,0.55);box-shadow:0 4px 18px rgba(0,0,0,0.28);}',
             '.dtcc-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent 0%,rgba(248,214,122,0.85) 50%,transparent 100%);pointer-events:none;}',
-            '.dtcc-head-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1;}',
-            '.dtcc-crest-wrap{position:relative;flex-shrink:0;}',
-            '.dtcc-crest{width:42px;height:42px;border-radius:50%;background:#FFFFFF;border:2px solid #D4AF37;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 2px rgba(212,175,55,0.28),0 3px 10px rgba(0,0,0,0.4);color:#181512;font-weight:900;font-size:14px;}',
-            '.dtcc-crest img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block;}',
-            '.dtcc-online-dot{position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#22C55E;border:2px solid #181512;box-shadow:0 0 6px rgba(34,197,94,0.7);}',
+            '@keyframes dtccHaloSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}',
+            '@keyframes dtccSparkPulse{0%,100%{transform:scale(1);opacity:.95;}50%{transform:scale(1.12);opacity:1;filter:drop-shadow(0 0 6px rgba(248,214,122,0.9));}}',
+            '@keyframes dtccGoldShimmer{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}',
+            '@keyframes dtccMsgIn{from{opacity:0;transform:translateY(8px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}',
+            '.dtcc-head-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1;}',
+            '.dtcc-crest-wrap{position:relative;flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;}',
+            '.dtcc-crest-ring{position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37 0deg,#FFF2B2 55deg,#E5E7EB 115deg,#9CA3AF 170deg,#D4AF37 230deg,#F9FAFB 295deg,#8A681F 340deg,#D4AF37 360deg);animation:dtccHaloSpin 3.6s linear infinite;pointer-events:none;box-shadow:0 0 10px rgba(212,175,55,0.35),0 0 6px rgba(229,231,235,0.28);}',
+            '.dtcc-crest{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#3A2E1A 0%,#14110E 75%);border:1.5px solid #14110E;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:inset 0 1px 4px rgba(248,214,122,0.35),0 3px 10px rgba(0,0,0,0.45);}',
+            '.dtcc-crest-svg{width:30px;height:30px;display:block;animation:dtccSparkPulse 2.8s ease-in-out infinite;}',
+            '.dtcc-online-dot{position:absolute;right:0;bottom:0;z-index:2;width:11px;height:11px;border-radius:50%;background:#22C55E;border:2px solid #14110E;box-shadow:0 0 8px rgba(34,197,94,0.85);}',
             '.dtcc-title-col{min-width:0;}',
-            '.dtcc-title{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:800;line-height:1.18;letter-spacing:-0.01em;color:#FAF5E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '.dtcc-title{display:flex;align-items:center;gap:5px;font-size:14.5px;font-weight:800;line-height:1.18;letter-spacing:-0.01em;color:#FAF5E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '.dtcc-title-gold{background:linear-gradient(90deg,#F5D061 0%,#E5E7EB 22%,#FFF7D1 40%,#9CA3AF 58%,#D4AF37 76%,#F9FAFB 90%,#F5D061 100%);background-size:240% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#F5D061;font-weight:900;letter-spacing:0.015em;animation:dtccGoldShimmer 2.8s linear infinite;}',
             '.dtcc-title-accent{color:#F3D27A;}',
             '.dtcc-verified{width:15px;height:15px;flex-shrink:0;color:#D4AF37;}',
+            '.dt-ai-row{animation:dtccMsgIn .22s cubic-bezier(.16,1,.3,1);}',
             '.dtcc-sub{font-size:11px;color:#CFC3A8;font-weight:500;line-height:1.25;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
             '.dtcc-sub.is-typing{color:#F8D67A;font-weight:700;}',
             '.dtcc-head-actions{display:flex;align-items:center;gap:4px;flex-shrink:0;}',
@@ -405,6 +412,9 @@
 
             /* Handoff Buttons */
             '.dtcc-handoff-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}',
+            '.dtcc-inline-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}',
+            '.dtcc-inline-chip{background:#FFFDF7;color:#181512;border:1px solid #D4AF37;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .16s ease;}',
+            '.dtcc-inline-chip:hover{background:#D4AF37;color:#181512;}',
             '.dt-ai-handoff-link,.dt-ai-handoff-btn{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;font-size:11.5px;font-weight:800;text-decoration:none;cursor:pointer;transition:transform .15s ease;}',
             '.dt-ai-handoff-link{background:#15803D;border:1px solid #166534;color:#FFFFFF!important;}',
             '.dt-ai-handoff-btn{background:#FAF5E8;border:1.5px solid #B8860B;color:#705114;}',
@@ -1019,12 +1029,21 @@
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
             '</button>' +
             '<div class="dtcc-crest-wrap">' +
-            '<div class="dtcc-crest"><img src="/assets/images/logo.png" alt="DT Brand\'s" onerror="this.remove();this.parentNode.textContent=\'DT\';"></div>' +
+            '<span class="dtcc-crest-ring" aria-hidden="true"></span>' +
+            '<div class="dtcc-crest" aria-label="DT AI Assistant">' +
+            '<svg class="dtcc-crest-svg" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+            '<defs><linearGradient id="dtAiGoldGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFF2B2"/><stop offset="45%" stop-color="#D4AF37"/><stop offset="78%" stop-color="#E5E7EB"/><stop offset="100%" stop-color="#9CA3AF"/></linearGradient></defs>' +
+            '<path d="M20 3.5L22.2 9.6L28 11.6L22.2 13.6L20 19.7L17.8 13.6L12 11.6L17.8 9.6L20 3.5Z" fill="url(#dtAiGoldGrad)"/>' +
+            '<path d="M31.5 14.5L32.5 17.2L35.2 18.2L32.5 19.2L31.5 22L30.5 19.2L27.8 18.2L30.5 17.2L31.5 14.5Z" fill="#E5E7EB"/>' +
+            '<text x="20" y="31.5" text-anchor="middle" font-family="Inter,Plus Jakarta Sans,sans-serif" font-size="12.5" font-weight="900" letter-spacing="0.4" fill="url(#dtAiGoldGrad)">AI</text>' +
+            '<text x="20" y="37.2" text-anchor="middle" font-family="Inter,Plus Jakarta Sans,sans-serif" font-size="4.3" font-weight="800" letter-spacing="0.5" fill="#E5E7EB">ASSISTANT</text>' +
+            '</svg>' +
+            '</div>' +
             '<span class="dtcc-online-dot"></span>' +
             '</div>' +
             '<div class="dtcc-title-col">' +
-            '<div class="dtcc-title"><span>DT <span class="dtcc-title-accent">Brand\'s</span></span><svg class="dtcc-verified" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 2.1 3.1-.3 1 3 2.8 1.5-.8 3.1.8 3.1-2.8 1.5-1 3-3.1-.3L12 22l-2.4-2.1-3.1.3-1-3-2.8-1.5.8-3.1-.8-3.1 2.8-1.5 1-3 3.1.3L12 2zm-1.1 13.4l5.2-5.2-1.4-1.4-3.8 3.8-1.8-1.8-1.4 1.4 3.2 3.2z"/></svg></div>' +
-            '<div class="dtcc-sub" id="dtccStatusSub">AI Concierge • Jai Hanuman Tex</div>' +
+            '<div class="dtcc-title"><span class="dtcc-title-gold">AI Assistant</span><svg class="dtcc-verified" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 2.1 3.1-.3 1 3 2.8 1.5-.8 3.1.8 3.1-2.8 1.5-1 3-3.1-.3L12 22l-2.4-2.1-3.1.3-1-3-2.8-1.5.8-3.1-.8-3.1 2.8-1.5 1-3 3.1.3L12 2zm-1.1 13.4l5.2-5.2-1.4-1.4-3.8 3.8-1.8-1.8-1.4 1.4 3.2 3.2z"/></svg></div>' +
+            '<div class="dtcc-sub" id="dtccStatusSub">online • DT Brand\'s Surat</div>' +
             '</div>' +
             '</div>' +
             '<div class="dtcc-head-actions">' +
@@ -1193,6 +1212,12 @@
         });
 
         drawer.addEventListener('click', function (ev) {
+            var qrBtn = ev.target && ev.target.closest ? ev.target.closest('.dtcc-inline-chip') : null;
+            if (qrBtn) {
+                var qt = qrBtn.getAttribute('data-qr-text') || '';
+                if (qt && window.DT_AI_HELP) window.DT_AI_HELP.askQuick(qt);
+                return;
+            }
             var imgWrap = ev.target.closest('[data-lb-src]');
             if (imgWrap) {
                 openLightbox(imgWrap.getAttribute('data-lb-src'), imgWrap.getAttribute('data-lb-name'));
@@ -1458,6 +1483,17 @@
 
                 var hasProds = Array.isArray(data.products) && data.products.length > 0;
                 if (hasProds) botHtml += renderProductCarousel(data.products);
+                if (Array.isArray(data.quick_replies) && data.quick_replies.length > 0) {
+                    botHtml +=
+                        '<div class="dtcc-inline-chips">' +
+                        data.quick_replies
+                            .slice(0, 5)
+                            .map(function (qr) {
+                                return '<button type="button" class="dtcc-inline-chip" data-qr-text="' + esc(qr) + '">' + esc(qr) + '</button>';
+                            })
+                            .join('') +
+                        '</div>';
+                }
                 appendMessageRow(botHtml, 'bot', hasProds ? 'is-wide' : '');
                 if (_autoSpeak && data.reply) {
                     speakText(data.reply);
