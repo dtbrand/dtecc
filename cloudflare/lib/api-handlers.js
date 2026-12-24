@@ -49,6 +49,7 @@ import {
     createCloudBackup,
     deleteCloudObject,
     getStorageStatus,
+    resolveIntegrationConfig,
     sendTransactionalEmail,
     sendSmsOtp,
     sendMarketingEmailCampaign,
@@ -2620,15 +2621,17 @@ async function handleAuth(request, url, env, session) {
     }
 
     if (action === 'google_config') {
-        const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
-        const firebaseWebApiKey = String(env.FIREBASE_WEB_API_KEY || '').trim();
+        const gDb = await resolveIntegrationConfig(env, ['google_oauth']);
+        const fbDb = await resolveIntegrationConfig(env, ['firebase_auth']);
+        const googleClientId = String(env.GOOGLE_CLIENT_ID || gDb.client_id || '').trim();
+        const firebaseWebApiKey = String(env.FIREBASE_WEB_API_KEY || fbDb.web_api_key || '').trim();
         return jsonResponse({
             success: true,
             google_signin_enabled: Boolean(googleClientId),
             google_client_id: googleClientId,
             firebase_phone_enabled: Boolean(firebaseWebApiKey),
-            firebase_auth_domain: String(env.FIREBASE_AUTH_DOMAIN || '').trim(),
-            firebase_project_id: String(env.FIREBASE_PROJECT_ID || '').trim(),
+            firebase_auth_domain: String(env.FIREBASE_AUTH_DOMAIN || fbDb.auth_domain || '').trim(),
+            firebase_project_id: String(env.FIREBASE_PROJECT_ID || fbDb.project_id || '').trim(),
         });
     }
 
@@ -2636,7 +2639,8 @@ async function handleAuth(request, url, env, session) {
         if (request.method !== 'POST') {
             return jsonResponse({ success: false, message: 'POST method required.' }, 405);
         }
-        const expectedClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
+        const gDb = await resolveIntegrationConfig(env, ['google_oauth']);
+        const expectedClientId = String(env.GOOGLE_CLIENT_ID || gDb.client_id || '').trim();
         if (!expectedClientId) {
             return jsonResponse(
                 {
@@ -2734,7 +2738,8 @@ async function handleAuth(request, url, env, session) {
         if (request.method !== 'POST') {
             return jsonResponse({ success: false, message: 'POST method required.' }, 405);
         }
-        const fbKey = String(env.FIREBASE_WEB_API_KEY || '').trim();
+        const fbDb = await resolveIntegrationConfig(env, ['firebase_auth']);
+        const fbKey = String(env.FIREBASE_WEB_API_KEY || fbDb.web_api_key || '').trim();
         if (!fbKey) {
             return jsonResponse(
                 {
@@ -5105,7 +5110,8 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             )
                 .first()
                 .catch(() => null);
-            const secret = env.RAZORPAY_WEBHOOK_SECRET || settingSecret?.value || '';
+            const rzpDb = await resolveIntegrationConfig(env, ['razorpay']);
+            const secret = env.RAZORPAY_WEBHOOK_SECRET || rzpDb.webhook_secret || settingSecret?.value || '';
             if (!secret) {
                 await env.DB.prepare(
                     'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 503, 0, ?)'
@@ -5182,7 +5188,8 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
         if (provider === 'cashfree') {
             const sig = request.headers.get('x-webhook-signature') || '';
             const ts = request.headers.get('x-webhook-timestamp') || '';
-            const secret = env.CASHFREE_WEBHOOK_SECRET || '';
+            const cfDb = await resolveIntegrationConfig(env, ['cashfree']);
+            const secret = env.CASHFREE_WEBHOOK_SECRET || cfDb.webhook_secret || cfDb.secret_key || cfDb.api_secret || '';
             if (!secret) {
                 await env.DB.prepare(
                     'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 503, 0, ?)'
@@ -5703,11 +5710,13 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
         const rzpOrder = String(body.razorpay_order_id || '').trim();
         const rzpPayment = String(body.razorpay_payment_id || '').trim();
         const rzpSig = String(body.razorpay_signature || '').trim();
-        if (!env.RAZORPAY_KEY_SECRET) {
+        const rzpDb = await resolveIntegrationConfig(env, ['razorpay']);
+        const rzpSecret = String(env.RAZORPAY_KEY_SECRET || rzpDb.api_secret || rzpDb.key_secret || '').trim();
+        if (!rzpSecret) {
             return jsonResponse(
                 {
                     success: false,
-                    message: 'Razorpay API secret not configured in Cloudflare Workers secrets.',
+                    message: 'Razorpay API secret not configured in Admin → Integrations → Payment or Worker secrets.',
                 },
                 503
             );
@@ -5732,7 +5741,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
                 400
             );
         }
-        const ok = await verifyHmacHex(`${rzpOrder}|${rzpPayment}`, env.RAZORPAY_KEY_SECRET, rzpSig);
+        const ok = await verifyHmacHex(`${rzpOrder}|${rzpPayment}`, rzpSecret, rzpSig);
         if (!ok) return jsonResponse({ success: false, message: 'Invalid payment signature.' }, 400);
         await env.DB.prepare(
             "UPDATE orders SET payment_status = 'paid', gateway_payment_id = ? WHERE id = ? AND LOWER(COALESCE(payment_status, 'pending')) NOT IN ('paid', 'refunded')"

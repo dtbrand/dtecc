@@ -150,16 +150,59 @@ export async function createCloudBackup(env, actor = 'admin') {
     return { ...saved, record_counts: Object.fromEntries(tables.map((t) => [t, snapshot.tables[t].length])) };
 }
 
+export async function resolveIntegrationConfig(env, keys = []) {
+    const clean = (v) => {
+        const s = String(v ?? '').trim();
+        if (!s || s.includes('••••') || s.toLowerCase().includes('replace')) return '';
+        return s;
+    };
+    const merged = {};
+    const list = Array.isArray(keys) ? keys.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean) : [];
+    if (!list.length || !env?.DB) return merged;
+    try {
+        const placeholders = list.map(() => '?').join(', ');
+        const res = await env.DB.prepare(
+            `SELECT integration_key, config_json FROM integrations WHERE LOWER(integration_key) IN (${placeholders})`
+        )
+            .bind(...list)
+            .all();
+        const byKey = new Map();
+        for (const row of res?.results || []) {
+            try {
+                byKey.set(String(row.integration_key || '').toLowerCase(), JSON.parse(row.config_json || '{}') || {});
+            } catch {
+                byKey.set(String(row.integration_key || '').toLowerCase(), {});
+            }
+        }
+        for (let i = list.length - 1; i >= 0; i--) {
+            const obj = byKey.get(list[i]);
+            if (!obj || typeof obj !== 'object') continue;
+            for (const [k, v] of Object.entries(obj)) {
+                const cv = clean(v);
+                if (cv) merged[k] = cv;
+            }
+        }
+    } catch {
+        // Non-fatal; callers fall back to env vars
+    }
+    return merged;
+}
+
 /**
  * Dispatch transactional email via Cloudflare Email Service (`env.EMAIL`),
- * fallback Resend API (`env.RESEND_API_KEY`), and always record in D1 `email_outbox`
- * & `notifications_log`.
+ * fallback Resend API (`env.RESEND_API_KEY` or D1 `integrations.resend_email`),
+ * and always record in D1 `email_outbox` & `notifications_log`.
  */
 export async function sendTransactionalEmail(
     env,
     { to, from = '', subject, html, text = '', eventType = 'transactional', orderNumber = '' }
 ) {
-    const cleanFrom = String(from || env?.EMAIL_FROM || '').trim();
+    const resendDb =
+        !env?.EMAIL || !env?.EMAIL_FROM || !env?.RESEND_API_KEY
+            ? await resolveIntegrationConfig(env, ['resend_email', 'email'])
+            : {};
+    const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
+    const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
     const cleanTo = String(to || '').trim();
     const cleanText =
         text ||
@@ -196,13 +239,13 @@ export async function sendTransactionalEmail(
             status = 'failed';
             errorMessage = err instanceof Error ? err.message : String(err);
         }
-    } else if (env.RESEND_API_KEY) {
+    } else if (resendKey) {
         provider = 'resend_api';
         try {
             const resp = await fetch('https://api.resend.com/emails', {
                 method: 'POST',
                 headers: {
-                    authorization: `Bearer ${env.RESEND_API_KEY}`,
+                    authorization: `Bearer ${resendKey}`,
                     'content-type': 'application/json',
                 },
                 body: JSON.stringify({ from: cleanFrom, to: [cleanTo], subject, html, text: cleanText }),
@@ -277,15 +320,21 @@ export async function sendSmsOtp(
         return { success: false, status: 'invalid_phone', message: 'Valid 10-digit Indian mobile number required.' };
     }
     const mobileIntl = `91${phone10}`;
-    const senderId = String(env?.MSG91_SENDER_ID || env?.FAST2SMS_SENDER_ID || 'DTBRND').trim().slice(0, 6);
+    const msg91Db = await resolveIntegrationConfig(env, ['msg91_sms', 'sms']);
+    const fast2Db = await resolveIntegrationConfig(env, ['fast2sms', 'sms']);
+    const senderId = String(
+        env?.MSG91_SENDER_ID || msg91Db.sender_id || env?.FAST2SMS_SENDER_ID || fast2Db.sender_id || 'DTBRND'
+    )
+        .trim()
+        .slice(0, 6);
     let provider = 'sms_unconfigured';
     let status = 'unconfigured';
     let errorMessage = '';
     let messageId = '';
 
-    const msg91Key = String(env?.MSG91_AUTH_KEY || '').trim();
-    const msg91Tpl = String(env?.MSG91_TEMPLATE_ID || '').trim();
-    const fast2Key = String(env?.FAST2SMS_API_KEY || '').trim();
+    const msg91Key = String(env?.MSG91_AUTH_KEY || msg91Db.auth_key || msg91Db.api_key || '').trim();
+    const msg91Tpl = String(env?.MSG91_TEMPLATE_ID || msg91Db.template_id || '').trim();
+    const fast2Key = String(env?.FAST2SMS_API_KEY || fast2Db.api_key || '').trim();
 
     if (msg91Key && msg91Tpl) {
         provider = 'msg91_dlt';
@@ -375,8 +424,10 @@ export async function sendMarketingEmailCampaign(
     env,
     { recipients = [], subject, html, text = '', from = '', campaignName = 'DT Brand Campaign' }
 ) {
-    const cleanFrom = String(from || env?.EMAIL_FROM || '').trim();
-    const resendKey = String(env?.RESEND_API_KEY || '').trim();
+    const resendDb =
+        !env?.RESEND_API_KEY || !env?.EMAIL_FROM ? await resolveIntegrationConfig(env, ['resend_email', 'email']) : {};
+    const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
+    const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
     const validEmails = [...new Set(recipients.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
 
     if (validEmails.length === 0) {
