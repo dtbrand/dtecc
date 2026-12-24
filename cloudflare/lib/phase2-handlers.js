@@ -3189,35 +3189,53 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
         };
     }
     const tplName = String(opts.templateName || '').trim();
-    const payload = tplName
-        ? {
-              messaging_product: 'whatsapp',
-              to: normTo,
-              type: 'template',
-              template: {
-                  name: tplName,
-                  language: { code: String(opts.templateLang || 'en_US').trim() || 'en_US' },
-                  ...(Array.isArray(opts.templateParams) && opts.templateParams.length > 0
-                      ? {
-                            components: [
-                                {
-                                    type: 'body',
-                                    parameters: opts.templateParams.map((p) => ({
-                                        type: 'text',
-                                        text: String(p ?? '').slice(0, 1024),
-                                    })),
-                                },
-                            ],
-                        }
-                      : {}),
-              },
-          }
-        : {
-              messaging_product: 'whatsapp',
-              to: normTo,
-              type: 'text',
-              text: { body: String(opts.text || '').trim().slice(0, 4096), preview_url: Boolean(opts.previewUrl) },
-          };
+    const mediaType = String(opts.mediaType || '').trim().toLowerCase();
+    const mediaUrl = String(opts.mediaUrl || '').trim();
+    const mediaId = String(opts.mediaId || '').trim();
+    const mediaCaption = String(opts.text || opts.caption || '').trim().slice(0, 1024);
+    const mediaFilename = String(opts.mediaFilename || '').trim().slice(0, 120);
+    let payload;
+    if (tplName) {
+        payload = {
+            messaging_product: 'whatsapp',
+            to: normTo,
+            type: 'template',
+            template: {
+                name: tplName,
+                language: { code: String(opts.templateLang || 'en_US').trim() || 'en_US' },
+                ...(Array.isArray(opts.templateParams) && opts.templateParams.length > 0
+                    ? {
+                          components: [
+                              {
+                                  type: 'body',
+                                  parameters: opts.templateParams.map((p) => ({
+                                      type: 'text',
+                                      text: String(p ?? '').slice(0, 1024),
+                                  })),
+                              },
+                          ],
+                      }
+                    : {}),
+            },
+        };
+    } else if (['image', 'video', 'audio', 'document'].includes(mediaType) && (mediaId || mediaUrl)) {
+        const mediaObj = mediaId ? { id: mediaId } : { link: mediaUrl };
+        if (mediaCaption && mediaType !== 'audio') mediaObj.caption = mediaCaption;
+        if (mediaFilename && mediaType === 'document') mediaObj.filename = mediaFilename;
+        payload = {
+            messaging_product: 'whatsapp',
+            to: normTo,
+            type: mediaType,
+            [mediaType]: mediaObj,
+        };
+    } else {
+        payload = {
+            messaging_product: 'whatsapp',
+            to: normTo,
+            type: 'text',
+            text: { body: String(opts.text || '').trim().slice(0, 4096), preview_url: Boolean(opts.previewUrl) },
+        };
+    }
 
     try {
         const resp = await fetch(
@@ -3272,9 +3290,132 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
     }
 }
 
+export async function proxyMetaWhatsAppMedia(env, mediaId, download = false, filename = '') {
+    const cleanId = String(mediaId || '').trim();
+    if (!cleanId || !/^[a-zA-Z0-9._\-]{4,120}$/.test(cleanId)) {
+        return jsonResponse({ success: false, message: 'Invalid media_id.' }, 400);
+    }
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    if (!cfg.configured) {
+        return jsonResponse({ success: false, message: 'Meta WhatsApp Cloud API is not configured.' }, 422);
+    }
+    try {
+        const metaResp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cleanId)}`,
+            {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' },
+                signal: AbortSignal.timeout(9000),
+            }
+        );
+        const mj = await metaResp.json().catch(() => ({}));
+        if (!metaResp.ok || !mj?.url) {
+            return jsonResponse(
+                { success: false, message: String(mj?.error?.message || `Media lookup failed (${metaResp.status}).`) },
+                metaResp.status >= 400 && metaResp.status < 500 ? metaResp.status : 502
+            );
+        }
+        const dlResp = await fetch(String(mj.url), {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${cfg.accessToken}` },
+            signal: AbortSignal.timeout(15000),
+        });
+        if (!dlResp.ok) {
+            return jsonResponse({ success: false, message: `Meta media download failed (${dlResp.status}).` }, 502);
+        }
+        const cType = String(dlResp.headers.get('content-type') || mj.mime_type || 'application/octet-stream');
+        const headers = {
+            'content-type': cType,
+            'cache-control': 'private, max-age=300',
+            'x-content-type-options': 'nosniff',
+        };
+        if (download) {
+            const safeName =
+                String(filename || `whatsapp-media-${cleanId}`)
+                    .replace(/[\r\n"\\\/]+/g, '_')
+                    .slice(0, 120) || 'attachment';
+            headers['content-disposition'] = `attachment; filename="${safeName}"`;
+        }
+        return new Response(dlResp.body, {
+            status: 200,
+            headers,
+        });
+    } catch (err) {
+        return jsonResponse({ success: false, message: `Media proxy error: ${String(err?.message || 'timeout')}` }, 502);
+    }
+}
+
+export async function uploadMetaWhatsAppMedia(env, fileObj) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    if (!cfg.configured) {
+        return { ok: false, error: 'Meta WhatsApp Cloud API is not configured.', httpStatus: 422 };
+    }
+    if (!fileObj || typeof fileObj.arrayBuffer !== 'function') {
+        return { ok: false, error: 'No media file attached.', httpStatus: 400 };
+    }
+    const origName = String(fileObj.name || 'attachment').slice(0, 120);
+    let mime = String(fileObj.type || '').trim();
+    if (!mime || mime === 'application/octet-stream') {
+        const lower = origName.toLowerCase();
+        if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) mime = 'image/jpeg';
+        else if (lower.endsWith('.png')) mime = 'image/png';
+        else if (lower.endsWith('.webp')) mime = 'image/webp';
+        else if (lower.endsWith('.mp4')) mime = 'video/mp4';
+        else if (lower.endsWith('.3gp')) mime = 'video/3gpp';
+        else if (lower.endsWith('.ogg') || lower.endsWith('.opus')) mime = 'audio/ogg';
+        else if (lower.endsWith('.mp3')) mime = 'audio/mpeg';
+        else if (lower.endsWith('.m4a')) mime = 'audio/mp4';
+        else if (lower.endsWith('.aac')) mime = 'audio/aac';
+        else if (lower.endsWith('.amr')) mime = 'audio/amr';
+        else if (lower.endsWith('.pdf')) mime = 'application/pdf';
+        else if (lower.endsWith('.doc')) mime = 'application/msword';
+        else if (lower.endsWith('.docx')) mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        else if (lower.endsWith('.xls')) mime = 'application/vnd.ms-excel';
+        else if (lower.endsWith('.xlsx')) mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        else if (lower.endsWith('.txt')) mime = 'text/plain';
+        else mime = 'application/octet-stream';
+    }
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', mime);
+    form.append('file', fileObj, origName);
+    try {
+        const resp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}/media`,
+            {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${cfg.accessToken}` },
+                body: form,
+                signal: AbortSignal.timeout(20000),
+            }
+        );
+        const j = await resp.json().catch(() => ({}));
+        if (resp.ok && j?.id) {
+            return { ok: true, mediaId: String(j.id), mime, filename: String(fileObj.name || 'attachment') };
+        }
+        return {
+            ok: false,
+            error: String(j?.error?.message || `Meta media upload failed (${resp.status}).`),
+            httpStatus: resp.status,
+        };
+    } catch (err) {
+        return { ok: false, error: String(err?.message || 'Upload timeout'), httpStatus: 502 };
+    }
+}
+
 async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const cleanBody = String(bodyText || '').trim();
-    if (!cleanBody) return { status_code: 400, success: false, message: 'Message body is required.' };
+    const mediaType = String(opts.media_type || '').trim().toLowerCase();
+    const mediaUrl = String(opts.media_url || '').trim();
+    const mediaId = String(opts.media_id || '').trim();
+    const mediaMime = String(opts.media_mime || '').trim();
+    const mediaFilename = String(opts.media_filename || '').trim();
+    const hasMedia = Boolean(['image', 'video', 'audio', 'document'].includes(mediaType) && (mediaUrl || mediaId));
+    if (!cleanBody && !hasMedia) {
+        return { status_code: 400, success: false, message: 'Message text or media attachment is required.' };
+    }
+    const labelMap = { image: '📷 Photo', video: '🎥 Video', audio: '🎵 Audio', document: `📄 ${mediaFilename || 'Document'}` };
+    const displayBody = cleanBody || labelMap[mediaType] || 'Attachment';
     const conv = await env.DB.prepare('SELECT * FROM wa_conversations WHERE id = ? LIMIT 1').bind(convId).first();
     if (!conv) return { status_code: 404, success: false, message: 'Conversation not found.' };
     const senderType = String(opts.sender_type || 'agent');
@@ -3298,6 +3439,10 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const sendRes = await sendMetaWhatsAppMessage(env, {
         to: conv.phone,
         text: cleanBody,
+        mediaType: hasMedia ? mediaType : '',
+        mediaUrl: hasMedia ? mediaUrl : '',
+        mediaId: hasMedia ? mediaId : '',
+        mediaFilename: hasMedia ? mediaFilename : '',
         templateName: String(opts.template_name || '').trim(),
         templateLang: String(opts.template_lang || 'en_US').trim(),
         templateParams: Array.isArray(opts.template_params) ? opts.template_params : undefined,
@@ -3307,17 +3452,23 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const providerMsgId = sendRes.messageId || `wam_${randomHex(8)}`;
     const deliveryStatus = sendRes.status;
     const errMsg = sendRes.ok ? '' : String(sendRes.error || '');
+    const storedMediaUrl = hasMedia ? (mediaId ? `/api/whatsapp.php?action=media&media_id=${encodeURIComponent(mediaId)}` : mediaUrl) : '';
 
     const now = nowSql();
     await env.DB.prepare(
-        'INSERT INTO wa_messages (conversation_id, direction, sender_type, sender_id, body, provider, provider_msg_id, delivery_status, is_ai_generated, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO wa_messages (conversation_id, direction, sender_type, sender_id, body, media_url, media_mime, media_type, media_id, media_filename, provider, provider_msg_id, delivery_status, is_ai_generated, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )
         .bind(
             convId,
             'outbound',
             senderType,
             opts.sender_id || null,
-            cleanBody,
+            displayBody,
+            storedMediaUrl,
+            mediaMime,
+            hasMedia ? mediaType : '',
+            mediaId,
+            mediaFilename,
             provider,
             providerMsgId,
             deliveryStatus,
@@ -3334,7 +3485,7 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
             `+${conv.phone}`,
             providerMsgId,
             String(conv.contact_name || 'Inbox Reply').slice(0, 120),
-            cleanBody.slice(0, 240),
+            displayBody.slice(0, 240),
             provider,
             deliveryStatus,
             errMsg.slice(0, 300)
@@ -3344,7 +3495,7 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     await env.DB.prepare(
         'UPDATE wa_conversations SET unread_count = 0, last_message_preview = ?, last_message_at = ?, updated_at = ? WHERE id = ?'
     )
-        .bind(cleanBody.slice(0, 220), now, now, convId)
+        .bind(displayBody.slice(0, 220), now, now, convId)
         .run();
 
     return {
@@ -3414,9 +3565,15 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         )
             .first()
             .catch(() => null)) || { total: 0, open_cnt: 0, unread_cnt: 0, optout_cnt: 0 };
+        const inboundRow = (await env.DB.prepare(
+            "SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'"
+        )
+            .first()
+            .catch(() => null)) || { c: 0 };
         return jsonResponse({
             success: true,
             meta_configured: metaConfigured,
+            inbound_count: Number(inboundRow.c || 0),
             conversations: list,
             counts: {
                 total: Number(counts.total || 0),
@@ -3438,6 +3595,11 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
                     .bind(convId)
                     .all()
             ).results || [];
+        const inboundRow = (await env.DB.prepare(
+            "SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'"
+        )
+            .first()
+            .catch(() => null)) || { c: 0 };
         let ordersCount = 0;
         if (conv.customer_id) {
             const o = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE customer_id = ?')
@@ -3446,9 +3608,12 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
                 .catch(() => ({ c: 0 }));
             ordersCount = Number(o?.c || 0);
         }
+        const threadInboundCount = messages.filter((m) => m.direction === 'inbound').length;
         return jsonResponse({
             success: true,
             meta_configured: metaConfigured,
+            inbound_count: Number(inboundRow.c || 0),
+            thread_inbound_count: threadInboundCount,
             conversation: conv,
             messages,
             customer_orders_count: ordersCount,
@@ -3475,6 +3640,11 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
             sender_id: adminId,
             is_ai_generated: Boolean(body.is_ai_generated),
             service_override: Boolean(body.service_override),
+            media_type: body.media_type || '',
+            media_url: body.media_url || '',
+            media_id: body.media_id || '',
+            media_mime: body.media_mime || '',
+            media_filename: body.media_filename || '',
             template_name: body.template_name || '',
             template_lang: body.template_lang || 'en_US',
             template_params: Array.isArray(body.template_params) ? body.template_params : undefined,
@@ -3564,9 +3734,63 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
             for (const msg of val.messages || []) {
                 const from = normalizeWaPhoneFull(msg.from || '');
                 const pid = String(msg.id || '').trim();
-                const txt = String(
-                    msg.text?.body || msg.button?.text || msg.interactive?.button_reply?.title || ''
+                const mType = String(msg.type || 'text').toLowerCase();
+                let mediaType = '';
+                let mediaId = '';
+                let mediaMime = '';
+                let mediaFilename = '';
+                let mediaUrl = '';
+                let txt = String(
+                    msg.text?.body ||
+                        msg.button?.text ||
+                        msg.interactive?.button_reply?.title ||
+                        msg.interactive?.list_reply?.title ||
+                        ''
                 ).trim();
+                if (mType === 'image' && msg.image?.id) {
+                    mediaType = 'image';
+                    mediaId = String(msg.image.id);
+                    mediaMime = String(msg.image.mime_type || 'image/jpeg');
+                    txt = String(msg.image.caption || '').trim() || '📷 Photo';
+                } else if (mType === 'video' && msg.video?.id) {
+                    mediaType = 'video';
+                    mediaId = String(msg.video.id);
+                    mediaMime = String(msg.video.mime_type || 'video/mp4');
+                    txt = String(msg.video.caption || '').trim() || '🎥 Video';
+                } else if ((mType === 'audio' || mType === 'voice') && (msg.audio?.id || msg.voice?.id)) {
+                    const aud = msg.audio || msg.voice;
+                    mediaType = 'audio';
+                    mediaId = String(aud.id);
+                    mediaMime = String(aud.mime_type || 'audio/ogg');
+                    txt = aud.voice ? '🎤 Voice message' : '🎵 Audio';
+                } else if (mType === 'document' && msg.document?.id) {
+                    mediaType = 'document';
+                    mediaId = String(msg.document.id);
+                    mediaMime = String(msg.document.mime_type || 'application/pdf');
+                    mediaFilename = String(msg.document.filename || 'document').slice(0, 120);
+                    txt = String(msg.document.caption || '').trim() || `📄 ${mediaFilename}`;
+                } else if (mType === 'sticker' && msg.sticker?.id) {
+                    mediaType = 'image';
+                    mediaId = String(msg.sticker.id);
+                    mediaMime = String(msg.sticker.mime_type || 'image/webp');
+                    txt = '🏷️ Sticker';
+                } else if (mType === 'location' && msg.location) {
+                    const lat = msg.location.latitude;
+                    const lng = msg.location.longitude;
+                    const lName = [msg.location.name, msg.location.address].filter(Boolean).join(', ');
+                    mediaType = 'location';
+                    mediaUrl = `https://maps.google.com/?q=${encodeURIComponent(`${lat},${lng}`)}`;
+                    txt = lName ? `📍 ${lName}` : `📍 Location (${lat}, ${lng})`;
+                } else if (mType === 'contacts' && Array.isArray(msg.contacts) && msg.contacts[0]) {
+                    const cn = msg.contacts[0];
+                    const cPhone = cn.phones?.[0]?.phone || '';
+                    txt = `👤 Contact: ${cn.name?.formatted_name || 'Shared Contact'}${cPhone ? ' (' + cPhone + ')' : ''}`;
+                } else if (mType === 'reaction' && msg.reaction?.emoji) {
+                    txt = `${msg.reaction.emoji} reacted to a message`;
+                }
+                if (mediaId) {
+                    mediaUrl = `/api/whatsapp.php?action=media&media_id=${encodeURIComponent(mediaId)}`;
+                }
                 if (!from || !txt) continue;
                 if (pid) {
                     const dup = await env.DB.prepare('SELECT id FROM wa_messages WHERE provider_msg_id = ? LIMIT 1')
@@ -3581,11 +3805,11 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                     opt_in_source: 'inbound_whatsapp',
                 });
                 const now = nowSql();
-                const isStop = /^(stop|unsubscribe|opt[\s_-]?out|cancel messages)$/i.test(txt);
+                const isStop = mType === 'text' && /^(stop|unsubscribe|opt[\s_-]?out|cancel messages)$/i.test(txt);
                 await env.DB.prepare(
-                    "INSERT INTO wa_messages (conversation_id, direction, sender_type, body, provider, provider_msg_id, delivery_status, is_ai_generated, created_at) VALUES (?, 'inbound', 'customer', ?, 'whatsapp_cloud', ?, 'received', 0, ?)"
+                    "INSERT INTO wa_messages (conversation_id, direction, sender_type, body, media_url, media_mime, media_type, media_id, media_filename, provider, provider_msg_id, delivery_status, is_ai_generated, created_at) VALUES (?, 'inbound', 'customer', ?, ?, ?, ?, ?, ?, 'whatsapp_cloud', ?, 'received', 0, ?)"
                 )
-                    .bind(Number(conv.id), txt, pid, now)
+                    .bind(Number(conv.id), txt, mediaUrl, mediaMime, mediaType, mediaId, mediaFilename, pid, now)
                     .run();
                 if (isStop) {
                     await env.DB.prepare(
@@ -3600,6 +3824,7 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                         .bind(txt.slice(0, 220), now, now, Number(conv.id))
                         .run();
                     if (
+                        !mediaType &&
                         Number(conv.bot_enabled || 1) === 1 &&
                         !conv.assigned_admin_id &&
                         String(conv.status || 'open') !== 'closed' &&

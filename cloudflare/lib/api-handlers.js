@@ -65,8 +65,10 @@ import {
     handleWhatsAppInboxAction,
     handleWhatsAppWebhookEvents,
     maskSecret,
+    proxyMetaWhatsAppMedia,
     resolveWhatsAppCloudConfig,
     sendMetaWhatsAppMessage,
+    uploadMetaWhatsAppMedia,
 } from './phase2-handlers.js';
 
 const FREE_SHIPPING_THRESHOLD = 1999;
@@ -10342,6 +10344,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const action = String(url.searchParams.get('action') || '')
             .trim()
             .toLowerCase();
+        if (request.method === 'GET' && action === 'media') {
+            return proxyMetaWhatsAppMedia(
+                env,
+                url.searchParams.get('media_id') || '',
+                url.searchParams.get('download') === '1',
+                url.searchParams.get('filename') || ''
+            );
+        }
         const waCfg = await resolveWhatsAppCloudConfig(env);
         const metaConfigured = waCfg.configured;
 
@@ -10524,6 +10534,68 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         }
 
         if (request.method === 'POST') {
+            const cType = String(request.headers.get('content-type') || '').toLowerCase();
+            if (action === 'inbox_send_media' || cType.includes('multipart/form-data')) {
+                let form;
+                try {
+                    form = await request.formData();
+                } catch {
+                    return jsonResponse({ success: false, message: 'Invalid multipart media upload.' }, 400);
+                }
+                const formAct = String(form.get('action') || action || 'inbox_send_media')
+                    .trim()
+                    .toLowerCase();
+                if (formAct !== 'inbox_send_media') {
+                    return jsonResponse({ success: false, message: 'Unsupported multipart action.' }, 400);
+                }
+                const convId = Number(form.get('conversation_id') || 0);
+                const caption = String(form.get('caption') || form.get('message') || '').trim();
+                const fileObj = form.get('file');
+                const serviceOverride = String(form.get('service_override') || '') === '1';
+                if (convId <= 0) {
+                    return jsonResponse({ success: false, message: 'conversation_id is required.' }, 400);
+                }
+                if (!fileObj || typeof fileObj.arrayBuffer !== 'function' || !fileObj.size) {
+                    return jsonResponse({ success: false, message: 'Please choose a photo, video, audio, or file.' }, 400);
+                }
+                const rawMime = String(fileObj.type || '').toLowerCase();
+                const rawName = String(fileObj.name || 'attachment').slice(0, 120);
+                let mediaType = 'document';
+                if (rawMime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(rawName)) {
+                    mediaType = 'image';
+                } else if (rawMime.startsWith('video/') || /\.(mp4|3gp|mov|webm)$/i.test(rawName)) {
+                    mediaType = 'video';
+                } else if (rawMime.startsWith('audio/') || /\.(mp3|ogg|opus|m4a|aac|amr|wav)$/i.test(rawName)) {
+                    mediaType = 'audio';
+                }
+                const upRes = await uploadMetaWhatsAppMedia(env, fileObj);
+                if (!upRes.ok) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'meta_media_upload_failed',
+                            message: upRes.error || 'Could not upload media to Meta WhatsApp Cloud API.',
+                        },
+                        upRes.httpStatus >= 400 && upRes.httpStatus < 500 ? upRes.httpStatus : 502
+                    );
+                }
+                const inboxRes = await handleWhatsAppInboxAction(
+                    env,
+                    session,
+                    {
+                        conversation_id: convId,
+                        message: caption,
+                        media_type: mediaType,
+                        media_id: upRes.mediaId,
+                        media_mime: upRes.mime || rawMime,
+                        media_filename: upRes.filename || rawName,
+                        service_override: serviceOverride,
+                    },
+                    'inbox_reply',
+                    metaConfigured
+                );
+                if (inboxRes) return inboxRes;
+            }
             const body = await readRequestBody(request);
             const postAct = String(body.action || '')
                 .trim()

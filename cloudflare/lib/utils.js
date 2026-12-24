@@ -413,6 +413,9 @@ export async function ensureRuntimeSchema(env) {
             error_message TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
+        "ALTER TABLE wa_messages ADD COLUMN media_type TEXT DEFAULT ''",
+        "ALTER TABLE wa_messages ADD COLUMN media_id TEXT DEFAULT ''",
+        "ALTER TABLE wa_messages ADD COLUMN media_filename TEXT DEFAULT ''",
         `CREATE TABLE IF NOT EXISTS theme_versions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             version_code TEXT NOT NULL UNIQUE,
