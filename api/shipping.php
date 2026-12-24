@@ -1275,6 +1275,251 @@ try {
         exit;
     }
 
+    // ── 15. REAL DELHIVERY ONE COURIER ACTIONS (ADMIN + CSRF) ──
+    if (in_array($action, ['create_delhivery_shipment', 'schedule_delhivery_pickup', 'sync_delhivery_tracking', 'cancel_delhivery_shipment', 'delhivery_packing_slip'], true)) {
+        require_once __DIR__ . '/_guard.php';
+        dt_api_require_admin('manage Delhivery One shipments');
+        $pdo = Database::getConnection();
+        $dlvCfg = [];
+        if ($pdo !== null && !Database::isMockMode()) {
+            try {
+                $cfgJson = $pdo->query("SELECT config_json FROM `integrations` WHERE slug = 'delhivery' LIMIT 1")->fetchColumn();
+                $dlvCfg = $cfgJson ? (json_decode((string)$cfgJson, true) ?: []) : [];
+            } catch (\Throwable $e) {
+                $dlvCfg = [];
+            }
+        }
+        $dlvToken = trim((string)($dlvCfg['api_token'] ?? ($dlvCfg['token'] ?? ($dlvCfg['api_key'] ?? (getenv('DELHIVERY_API_TOKEN') ?: (getenv('DELHIVERY_TOKEN') ?: (getenv('DELHIVERY_API_KEY') ?: '')))))));
+        if ($dlvToken === '' || strpos($dlvToken, '•') !== false) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Delhivery One API Token is not configured. Open Admin → Integrations → Delhivery → Masked Keys.']);
+            exit;
+        }
+        $dlvMode = strtolower(trim((string)($dlvCfg['mode'] ?? 'live'))) === 'sandbox' ? 'sandbox' : 'live';
+        $dlvBase = $dlvMode === 'sandbox' ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
+
+        $dlvHttp = static function (string $url, string $method = 'GET', ?string $body = null, string $contentType = 'application/json') use ($dlvToken): array {
+            if (!function_exists('curl_init')) {
+                return ['status' => 503, 'ct' => '', 'body' => '', 'err' => 'PHP cURL extension is unavailable'];
+            }
+            $ch = curl_init($url);
+            $hdrs = ["Authorization: Token {$dlvToken}", 'Accept: application/json,application/pdf'];
+            if ($body !== null) {
+                $hdrs[] = "Content-Type: {$contentType}";
+            }
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CUSTOMREQUEST => $method,
+                CURLOPT_HTTPHEADER => $hdrs,
+                CURLOPT_TIMEOUT => 14,
+                CURLOPT_CONNECTTIMEOUT => 6,
+            ]);
+            if ($body !== null) {
+                curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+            }
+            $resBody = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $ct = (string)(curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: '');
+            $err = curl_error($ch);
+            curl_close($ch);
+            return ['status' => $status, 'ct' => $ct, 'body' => (string)$resBody, 'err' => $err];
+        };
+
+        if ($action === 'delhivery_packing_slip') {
+            $awb = trim((string)($data['awb'] ?? ($_GET['awb'] ?? '')));
+            if (!preg_match('/^[A-Za-z0-9_-]{4,40}$/', $awb)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Valid AWB / waybill is required.']);
+                exit;
+            }
+            $res = $dlvHttp($dlvBase . '/api/p/packing_slip?wbns=' . rawurlencode($awb) . '&pdf=true', 'GET');
+            if ($res['status'] >= 200 && $res['status'] < 300 && stripos($res['ct'], 'pdf') !== false) {
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: inline; filename="delhivery-label-' . $awb . '.pdf"');
+                header('Cache-Control: no-store');
+                echo $res['body'];
+                exit;
+            }
+            $j = json_decode($res['body'], true) ?: [];
+            $pkg = $j['packages'][0] ?? null;
+            if ($pkg && !empty($pkg['pdf_download_link']) && strpos((string)$pkg['pdf_download_link'], 'https://') === 0) {
+                header('Location: ' . $pkg['pdf_download_link'], true, 302);
+                exit;
+            }
+            http_response_code($pkg ? 200 : 404);
+            echo json_encode(['success' => (bool)$pkg, 'awb' => $awb, 'packing_slip' => $pkg ?: $j, 'message' => $pkg ? 'Loaded packing slip metadata.' : 'Delhivery PDF label unavailable; use Print 4x6 Label.']);
+            exit;
+        }
+
+        if ($action === 'cancel_delhivery_shipment') {
+            $awb = trim((string)($data['awb'] ?? ($data['waybill'] ?? '')));
+            if (!preg_match('/^[A-Za-z0-9_-]{4,40}$/', $awb)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Valid AWB / waybill is required.']);
+                exit;
+            }
+            $res = $dlvHttp($dlvBase . '/api/p/edit', 'POST', json_encode(['waybill' => $awb, 'cancellation' => 'true']));
+            $j = json_decode($res['body'], true) ?: [];
+            $ok = $res['status'] >= 200 && $res['status'] < 300 && (($j['status'] ?? true) !== false);
+            if ($ok && $pdo !== null && !Database::isMockMode()) {
+                try {
+                    $pdo->prepare("UPDATE `shipments` SET status = 'cancelled' WHERE tracking_number = ?")->execute([$awb]);
+                    $pdo->prepare("UPDATE `orders` SET tracking_number = '' WHERE tracking_number = ?")->execute([$awb]);
+                } catch (\Throwable $e) {}
+            }
+            http_response_code($ok ? 200 : 422);
+            echo json_encode(['success' => $ok, 'awb' => $awb, 'message' => $ok ? "AWB {$awb} cancelled on Delhivery One." : (string)($j['rmk'] ?? ($j['message'] ?? 'Delhivery rejected cancellation.'))]);
+            exit;
+        }
+
+        if ($action === 'schedule_delhivery_pickup') {
+            $pickupLoc = trim((string)($data['pickup_location'] ?? ($dlvCfg['pickup_location'] ?? '')));
+            if ($pickupLoc === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Pickup location (warehouse name) is required.']);
+                exit;
+            }
+            $pDate = trim((string)($data['pickup_date'] ?? date('Y-m-d', strtotime('+1 day'))));
+            $pTime = trim((string)($data['pickup_time'] ?? '14:00:00'));
+            $pCnt = max(1, (int)($data['expected_package_count'] ?? 1));
+            $res = $dlvHttp($dlvBase . '/fm/request/new/', 'POST', json_encode([
+                'pickup_time' => $pTime,
+                'pickup_date' => $pDate,
+                'pickup_location' => $pickupLoc,
+                'expected_package_count' => $pCnt,
+            ]));
+            $j = json_decode($res['body'], true) ?: [];
+            $ok = $res['status'] >= 200 && $res['status'] < 300 && empty($j['error']);
+            http_response_code($ok ? 200 : 422);
+            echo json_encode(['success' => $ok, 'pickup_id' => $j['pickup_id'] ?? null, 'message' => $ok ? "Delhivery pickup scheduled for {$pDate} at {$pTime}." : (string)($j['message'] ?? ($j['error'] ?? 'Pickup request rejected.'))]);
+            exit;
+        }
+
+        $orderRef = trim((string)($data['order_id'] ?? ($data['order_number'] ?? '')));
+        $ord = null;
+        if ($orderRef !== '' && $pdo !== null && !Database::isMockMode()) {
+            try {
+                if (ctype_digit($orderRef)) {
+                    $st = $pdo->prepare("SELECT * FROM `orders` WHERE id = ? LIMIT 1");
+                    $st->execute([(int)$orderRef]);
+                    $ord = $st->fetch(\PDO::FETCH_ASSOC) ?: null;
+                }
+                if (!$ord) {
+                    $st = $pdo->prepare("SELECT * FROM `orders` WHERE UPPER(order_number) = UPPER(?) LIMIT 1");
+                    $st->execute([$orderRef]);
+                    $ord = $st->fetch(\PDO::FETCH_ASSOC) ?: null;
+                }
+            } catch (\Throwable $e) {}
+        }
+
+        if ($action === 'sync_delhivery_tracking') {
+            $awb = trim((string)($data['awb'] ?? ($data['tracking_number'] ?? ($ord['tracking_number'] ?? ''))));
+            if ($awb === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'No AWB / tracking number found.']);
+                exit;
+            }
+            $res = $dlvHttp($dlvBase . '/api/v1/packages/json/?waybill=' . rawurlencode($awb), 'GET');
+            $j = json_decode($res['body'], true) ?: [];
+            $ship = $j['ShipmentData'][0]['Shipment'] ?? null;
+            if ($res['status'] < 200 || $res['status'] >= 300 || !$ship) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'awb' => $awb, 'message' => (string)($j['Error'] ?? "Tracking unavailable for AWB {$awb}.")]);
+                exit;
+            }
+            $liveSt = trim((string)($ship['Status']['Status'] ?? 'In Transit'));
+            $loc = trim((string)($ship['Status']['StatusLocation'] ?? ''));
+            echo json_encode(['success' => true, 'awb' => $awb, 'courier_status' => $liveSt, 'location' => $loc, 'message' => "AWB {$awb}: {$liveSt}" . ($loc !== '' ? " • {$loc}" : '')]);
+            exit;
+        }
+
+        // create_delhivery_shipment
+        if (!$ord) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Order not found.']);
+            exit;
+        }
+        $existingAwb = trim((string)($ord['tracking_number'] ?? ''));
+        if ($existingAwb !== '' && $existingAwb !== '-' && empty($data['force_recreate'])) {
+            echo json_encode(['success' => true, 'already_created' => true, 'waybill' => $existingAwb, 'awb' => $existingAwb, 'message' => "AWB {$existingAwb} is already assigned."]);
+            exit;
+        }
+        $pickupLoc = trim((string)($data['pickup_location'] ?? ($dlvCfg['pickup_location'] ?? '')));
+        if ($pickupLoc === '') {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Pickup Location (warehouse name) is missing in Delhivery integration settings.']);
+            exit;
+        }
+        $addr = trim((string)($ord['shipping_address'] ?? ''));
+        preg_match('/\b([1-9]\d{5})\b/', $addr, $pm);
+        $pin = trim((string)($data['pincode'] ?? ($pm[1] ?? '')));
+        if (!preg_match('/^[1-9]\d{5}$/', $pin)) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Order shipping address is missing a valid 6-digit pincode.']);
+            exit;
+        }
+        $phone = preg_replace('/\D+/', '', (string)($ord['customer_phone'] ?? ''));
+        $phone = strlen($phone) >= 10 ? substr($phone, -10) : $phone;
+        $isCod = stripos((string)($ord['payment_method'] ?? ''), 'cod') !== false || stripos((string)($ord['payment_method'] ?? ''), 'cash on delivery') !== false;
+        $totalAmt = (float)($ord['total_amount'] ?? 0);
+        $shipMode = strtolower(trim((string)($data['shipping_mode'] ?? ($dlvCfg['shipping_mode'] ?? 'Surface')))) === 'express' ? 'Express' : 'Surface';
+        $cmu = [
+            'pickup_location' => ['name' => $pickupLoc],
+            'shipments' => [[
+                'name' => substr((string)($ord['customer_name'] ?? 'Customer'), 0, 80),
+                'add' => substr($addr, 0, 250),
+                'pin' => $pin,
+                'city' => (string)($ord['shipping_city'] ?? ''),
+                'state' => (string)($ord['shipping_state'] ?? ''),
+                'country' => 'India',
+                'phone' => $phone,
+                'order' => (string)($ord['order_number'] ?? ('DT-' . $ord['id'])),
+                'payment_mode' => $isCod ? 'COD' : 'Prepaid',
+                'return_pin' => '395002',
+                'return_city' => 'Surat',
+                'return_state' => 'Gujarat',
+                'return_country' => 'India',
+                'products_desc' => 'DT Brands Ethnic Wear',
+                'hsn_code' => '5407',
+                'cod_amount' => $isCod ? $totalAmt : 0,
+                'order_date' => substr((string)($ord['created_at'] ?? date('Y-m-d')), 0, 10),
+                'total_amount' => $totalAmt,
+                'seller_name' => substr((string)($dlvCfg['client_name'] ?? "DT Brand's"), 0, 80),
+                'quantity' => '1',
+                'shipment_length' => max(1, (int)($data['length_cm'] ?? 30)),
+                'shipment_width' => max(1, (int)($data['breadth_cm'] ?? 25)),
+                'shipment_height' => max(1, (int)($data['height_cm'] ?? 5)),
+                'weight' => max(100, (int)($data['weight_grams'] ?? 500)),
+                'shipping_mode' => $shipMode,
+                'address_type' => 'home',
+            ]],
+        ];
+        $res = $dlvHttp($dlvBase . '/api/cmu/create.json', 'POST', 'format=json&data=' . rawurlencode(json_encode($cmu)), 'application/x-www-form-urlencoded');
+        $j = json_decode($res['body'], true) ?: [];
+        $pkg = $j['packages'][0] ?? null;
+        $waybill = trim((string)($pkg['waybill'] ?? ''));
+        if ($res['status'] < 200 || $res['status'] >= 300 || $waybill === '' || (($j['success'] ?? true) === false && strtolower((string)($pkg['status'] ?? '')) !== 'success')) {
+            $rmk = is_array($pkg['remarks'] ?? null) ? implode('; ', $pkg['remarks']) : (string)($pkg['remarks'] ?? ($j['rmk'] ?? ($j['error'] ?? 'Delhivery CMU rejected shipment.')));
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => "Delhivery rejected order: {$rmk}"]);
+            exit;
+        }
+        if ($pdo !== null && !Database::isMockMode()) {
+            try {
+                $pdo->prepare("UPDATE `orders` SET tracking_number = ?, courier_name = 'Delhivery Express', fulfillment_status = 'packed' WHERE id = ?")->execute([$waybill, (int)$ord['id']]);
+            } catch (\Throwable $e) {}
+        }
+        echo json_encode([
+            'success' => true,
+            'waybill' => $waybill,
+            'awb' => $waybill,
+            'tracking_url' => 'https://www.delhivery.com/track/package/' . rawurlencode($waybill),
+            'label_url' => '/admin/orders/shipping-label.php?id=' . rawurlencode((string)($ord['order_number'] ?? $ord['id'])),
+            'message' => "Delhivery AWB {$waybill} generated!",
+        ]);
+        exit;
+    }
+
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid shipping action']);
     exit;

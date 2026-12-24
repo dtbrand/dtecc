@@ -51,8 +51,10 @@ if (!$selectedOrder && !empty($orderList)) {
     $selectedOrder = $orderList[0];
 }
 
-$orderNum = $selectedOrder['order_number'] ?? ('DTB-' . str_pad((string)($selectedOrder['id'] ?? 1001), 6, '0', STR_PAD_LEFT));
-$awb = !empty($selectedOrder['tracking_number']) ? $selectedOrder['tracking_number'] : ('DELH' . strtoupper(substr(md5($orderNum), 0, 10)));
+$orderNum = $selectedOrder['order_number'] ?? ('DTB-' . str_pad((string)($selectedOrder['id'] ?? 0), 6, '0', STR_PAD_LEFT));
+$rawTracking = trim((string)($selectedOrder['tracking_number'] ?? ''));
+$hasRealAwb = ($rawTracking !== '' && $rawTracking !== '-' && $rawTracking !== '—');
+$awb = $hasRealAwb ? $rawTracking : 'PENDING AWB';
 $courier = !empty($selectedOrder['courier_name']) ? $selectedOrder['courier_name'] : 'Delhivery Express Surface';
 $buyerName = $selectedOrder['customer_name'] ?? 'Trade Partner';
 $buyerPhone = $selectedOrder['customer_phone'] ?? '+91 98251 00000';
@@ -247,22 +249,36 @@ $rupeeSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
             </div>
 
             <!-- Selector Toolbar -->
-            <div class="adm-card dt-label-controls" style="margin-bottom:20px; padding:14px 18px; background:#FAF8F4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div style="display:flex; align-items:center; gap:10px;">
+            <div class="adm-card dt-label-controls" style="margin-bottom:14px; padding:14px 18px; background:#FAF8F4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <label style="font-size:12px; font-weight:700; color:#374151;">Select Consignment Order:</label>
-                    <select onchange="location.href='/admin/shipping/labels.php?order_id=' + this.value;" style="border:1px solid #D1D5DB; border-radius:6px; padding:6px 12px; font-size:12.5px; font-weight:700; color:#111827; background:#FFFFFF;">
+                    <select id="dtLabelOrderSelect" onchange="location.href='/admin/shipping/labels.php?order_id=' + encodeURIComponent(this.value);" style="border:1px solid #D1D5DB; border-radius:6px; padding:6px 12px; font-size:12.5px; font-weight:700; color:#111827; background:#FFFFFF;">
                         <?php foreach ($orderList as $ol): ?>
                             <?php $oid = $ol['id']; $onum = $ol['order_number'] ?? ('DTB-' . $oid); ?>
-                            <option value="<?= $oid ?>" <?= ((string)$oid === (string)($selectedOrder['id'] ?? '') || $onum === ($selectedOrder['order_number'] ?? '')) ? 'selected' : '' ?>>
+                            <option value="<?= htmlspecialchars((string)$oid) ?>" <?= ((string)$oid === (string)($selectedOrder['id'] ?? '') || $onum === ($selectedOrder['order_number'] ?? '')) ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($onum) ?> — <?= htmlspecialchars($ol['customer_name'] ?? 'Customer') ?> (₹<?= number_format((float)($ol['total_amount'] ?? 0), 2) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div style="font-size:12px; font-weight:700; color:#8A681F; display:inline-flex; align-items:center; gap:6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
-                    <span>Courier Manifest Ready</span>
+                <div id="dtLabelManifestBadge" style="font-size:12px; font-weight:800; color:<?= $hasRealAwb ? '#15803D' : '#B45309' ?>; display:inline-flex; align-items:center; gap:6px;">
+                    <span><?= $hasRealAwb ? 'Delhivery AWB Ready' : 'AWB Pending — Click Generate' ?></span>
                 </div>
+            </div>
+
+            <!-- Real Delhivery One Action Toolbar -->
+            <div class="adm-card dt-label-controls" style="margin-bottom:20px; padding:12px 18px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label style="font-size:11.5px; font-weight:700; color:#475569;">Weight (g):
+                        <input id="dtPkgWeight" type="number" min="100" step="50" value="500" style="width:76px; height:32px; padding:0 8px; border:1px solid #CBD5E1; border-radius:6px; font-weight:700;" />
+                    </label>
+                    <button type="button" class="dt-btn dt-btn-dark" id="dtBtnGenAwb" style="height:32px; font-size:11.5px;" onclick="window.dtLabelGenAwb(this)">Auto-Generate Delhivery AWB</button>
+                    <button type="button" class="dt-btn dt-btn-gold" id="dtBtnOfficialPdf" style="height:32px; font-size:11.5px;" onclick="window.dtLabelOpenPdf()">Official Delhivery PDF</button>
+                    <button type="button" class="dt-btn dt-btn-pale" id="dtBtnSyncTrack" style="height:32px; font-size:11.5px;" onclick="window.dtLabelSyncTrack(this)">Sync Tracking</button>
+                    <button type="button" class="dt-btn dt-btn-pale" id="dtBtnSchedPickup" style="height:32px; font-size:11.5px;" onclick="window.dtLabelSchedulePickup(this)">Schedule Pickup</button>
+                    <button type="button" class="dt-btn dt-btn-pale" id="dtBtnCancelAwb" style="height:32px; font-size:11.5px; color:#B91C1C; border-color:#FECACA;" onclick="window.dtLabelCancelAwb(this)">Cancel AWB</button>
+                </div>
+                <div id="dtLabelActionMsg" style="width:100%; display:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700;"></div>
             </div>
 
             <!-- Print Preview Section -->
@@ -285,8 +301,8 @@ $rupeeSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
 
                     <!-- Dispatch Barcode -->
                     <div class="dt-barcode-box">
-                        <div class="dt-barcode-sim"></div>
-                        <div class="dt-barcode-text"><?= htmlspecialchars($awb) ?></div>
+                        <div id="dtBarcodeGraphic" style="font-family:'Libre Barcode 39 Text',monospace; font-size:54px; line-height:1; color:#111827; letter-spacing:0;"><?= $hasRealAwb ? ('*' . htmlspecialchars($awb) . '*') : '—' ?></div>
+                        <div class="dt-barcode-text" id="dtLabelAwbText"><?= htmlspecialchars($awb) ?></div>
                         <div style="font-size:10px; color:#4B5563; font-weight:600;">AWB / WAYBILL TRACKING IDENTIFIER</div>
                     </div>
 
@@ -351,5 +367,159 @@ $rupeeSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
     </div>
 </div>
 <script src="/admin/assets/js/admin.js?v=<?= @filemtime(__DIR__ . '/../assets/js/admin.js') ?: '3.2.1' ?>"></script>
+<script>
+(function () {
+    var activeOrderRef = <?= json_encode((string)($selectedOrder['order_number'] ?? ($selectedOrder['id'] ?? ''))) ?>;
+    var activeAwb = <?= json_encode($hasRealAwb ? $awb : '') ?>;
+    var allOrders = [];
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function msg(text, ok) {
+        var el = document.getElementById('dtLabelActionMsg');
+        if (!el) return;
+        el.style.display = 'block';
+        el.style.background = ok ? '#ECFDF5' : '#FEF2F2';
+        el.style.border = ok ? '1px solid #BBF7D0' : '1px solid #FECACA';
+        el.style.color = ok ? '#166534' : '#991B1B';
+        el.textContent = text;
+    }
+    function csrfHdr() {
+        var tok = document.querySelector('meta[name="csrf-token"]')?.content || window.DT_CSRF_TOKEN || '';
+        return { 'Content-Type': 'application/json', 'X-CSRF-Token': tok };
+    }
+    function paintOrder(o) {
+        if (!o) return;
+        activeOrderRef = String(o.order_number || o.id || '');
+        var trk = String(o.tracking_number || '').trim();
+        activeAwb = trk && trk !== '-' && trk !== '—' ? trk : '';
+        var awbText = document.getElementById('dtLabelAwbText');
+        var bc = document.getElementById('dtBarcodeGraphic');
+        var badge = document.getElementById('dtLabelManifestBadge');
+        if (awbText) awbText.textContent = activeAwb || 'PENDING AWB';
+        if (bc) bc.textContent = activeAwb ? '*' + activeAwb + '*' : '—';
+        if (badge) {
+            badge.style.color = activeAwb ? '#15803D' : '#B45309';
+            badge.textContent = activeAwb ? 'Delhivery AWB Ready' : 'AWB Pending — Click Generate';
+        }
+        var addr = String(o.shipping_address || '');
+        var pm = addr.match(/\b\d{6}\b/);
+        var pay = String(o.payment_method || '').toLowerCase();
+        var isCod = pay.indexOf('cod') !== -1 || pay.indexOf('cash on delivery') !== -1;
+        var area = document.getElementById('thermalLabelPrintArea');
+        if (area) {
+            var cells = area.querySelectorAll('.dt-label-cell');
+            if (cells[0]) { var pinDiv = cells[0].querySelector('div'); if (pinDiv) pinDiv.textContent = pm ? pm[0] : '—'; }
+            if (cells[1]) { var refDiv = cells[1].querySelector('div'); if (refDiv) refDiv.textContent = activeOrderRef; }
+            var tag = area.querySelector('.dt-label-tag');
+            if (tag) {
+                tag.textContent = isCod ? 'CASH ON DELIVERY' : 'PREPAID';
+                tag.style.background = isCod ? '#FEF2F2' : '#F0FDF4';
+                tag.style.color = isCod ? '#991B1B' : '#166534';
+            }
+        }
+    }
+
+    // Hydrate live orders from D1/DB so exported Cloudflare pages never show stale or fake AWBs
+    fetch('/api/shipping.php?action=labels', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (d) {
+            if (!d || !d.success || !Array.isArray(d.orders) || !d.orders.length) return;
+            allOrders = d.orders;
+            var sel = document.getElementById('dtLabelOrderSelect');
+            var qp = new URLSearchParams(location.search).get('order_id') || '';
+            if (sel) {
+                sel.innerHTML = allOrders.map(function (o) {
+                    var onum = o.order_number || ('DTB-' + o.id);
+                    var selected = qp ? (String(o.id) === qp || String(o.order_number) === qp) : false;
+                    return '<option value="' + esc(o.id) + '"' + (selected ? ' selected' : '') + '>' +
+                        esc(onum) + ' — ' + esc(o.customer_name || 'Customer') +
+                        ' (₹' + Number(o.total_amount || 0).toFixed(2) + ')</option>';
+                }).join('');
+                sel.onchange = function () {
+                    var pick = allOrders.find(function (x) { return String(x.id) === String(sel.value); });
+                    if (pick) paintOrder(pick);
+                };
+            }
+            var initial = qp
+                ? allOrders.find(function (x) { return String(x.id) === qp || String(x.order_number) === qp; })
+                : allOrders[0];
+            if (initial) paintOrder(initial);
+        })
+        .catch(function () {});
+
+    window.dtLabelGenAwb = function (btn) {
+        if (!activeOrderRef) return msg('Select an order first.', false);
+        var w = parseInt(String(document.getElementById('dtPkgWeight')?.value || 500), 10) || 500;
+        var orig = btn.textContent;
+        btn.disabled = true; btn.textContent = 'Generating...';
+        fetch('/api/shipping.php', {
+            method: 'POST', credentials: 'same-origin', headers: csrfHdr(),
+            body: JSON.stringify({ action: 'create_delhivery_shipment', order_id: activeOrderRef, weight_grams: w })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) {
+              msg((res.data && res.data.message) || 'AWB request completed.', res.ok && res.data.success);
+              if (res.ok && res.data && res.data.waybill) {
+                  activeAwb = res.data.waybill;
+                  var pick = allOrders.find(function (x) { return String(x.order_number) === activeOrderRef || String(x.id) === activeOrderRef; });
+                  if (pick) { pick.tracking_number = activeAwb; paintOrder(pick); }
+                  else {
+                      var at = document.getElementById('dtLabelAwbText');
+                      var bc = document.getElementById('dtBarcodeGraphic');
+                      if (at) at.textContent = activeAwb;
+                      if (bc) bc.textContent = '*' + activeAwb + '*';
+                  }
+              }
+          }).catch(function (e) { msg('Network error: ' + e.message, false); })
+            .finally(function () { btn.disabled = false; btn.textContent = orig; });
+    };
+    window.dtLabelOpenPdf = function () {
+        if (!activeAwb) return msg('Generate a real Delhivery AWB first before opening the official PDF label.', false);
+        window.open('/api/shipping.php?action=delhivery_packing_slip&awb=' + encodeURIComponent(activeAwb), '_blank', 'noopener');
+    };
+    window.dtLabelSyncTrack = function (btn) {
+        if (!activeAwb) return msg('No real AWB assigned yet.', false);
+        var orig = btn.textContent; btn.disabled = true; btn.textContent = 'Syncing...';
+        fetch('/api/shipping.php', {
+            method: 'POST', credentials: 'same-origin', headers: csrfHdr(),
+            body: JSON.stringify({ action: 'sync_delhivery_tracking', order_id: activeOrderRef, awb: activeAwb })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) { msg((res.data && res.data.message) || 'Tracking sync done.', res.ok && res.data.success); })
+          .catch(function (e) { msg('Network error: ' + e.message, false); })
+          .finally(function () { btn.disabled = false; btn.textContent = orig; });
+    };
+    window.dtLabelSchedulePickup = function (btn) {
+        var orig = btn.textContent; btn.disabled = true; btn.textContent = 'Scheduling...';
+        fetch('/api/shipping.php', {
+            method: 'POST', credentials: 'same-origin', headers: csrfHdr(),
+            body: JSON.stringify({ action: 'schedule_delhivery_pickup', expected_package_count: 1 })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) { msg((res.data && res.data.message) || 'Pickup request done.', res.ok && res.data.success); })
+          .catch(function (e) { msg('Network error: ' + e.message, false); })
+          .finally(function () { btn.disabled = false; btn.textContent = orig; });
+    };
+    window.dtLabelCancelAwb = function (btn) {
+        if (!activeAwb) return msg('No active AWB to cancel.', false);
+        if (!confirm('Cancel Delhivery shipment AWB ' + activeAwb + '?')) return;
+        var orig = btn.textContent; btn.disabled = true; btn.textContent = 'Cancelling...';
+        fetch('/api/shipping.php', {
+            method: 'POST', credentials: 'same-origin', headers: csrfHdr(),
+            body: JSON.stringify({ action: 'cancel_delhivery_shipment', awb: activeAwb })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) {
+              msg((res.data && res.data.message) || 'Cancel request done.', res.ok && res.data.success);
+              if (res.ok && res.data && res.data.success) {
+                  activeAwb = '';
+                  var pick = allOrders.find(function (x) { return String(x.order_number) === activeOrderRef || String(x.id) === activeOrderRef; });
+                  if (pick) { pick.tracking_number = ''; paintOrder(pick); }
+              }
+          }).catch(function (e) { msg('Network error: ' + e.message, false); })
+            .finally(function () { btn.disabled = false; btn.textContent = orig; });
+    };
+})();
+</script>
 </body>
 </html>

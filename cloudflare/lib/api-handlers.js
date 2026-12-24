@@ -6044,9 +6044,87 @@ async function handleShipping(request, url, env, session, path) {
             month: 'short',
         });
         const couriers = ['Delhivery Surface', 'BlueDart Air', 'DTDC Express', 'TCI Freight (B2B)'];
+
+        // Enrich with live Delhivery One Pincode Serviceability when token is configured
+        try {
+            const dlvRow = await env.DB.prepare(
+                "SELECT config_json FROM integrations WHERE integration_key = 'delhivery' LIMIT 1"
+            )
+                .first()
+                .catch(() => null);
+            const dlvCfg = dlvRow?.config_json ? JSON.parse(dlvRow.config_json) : {};
+            const dlvToken = String(
+                dlvCfg.api_token ||
+                    dlvCfg.token ||
+                    dlvCfg.api_key ||
+                    env.DELHIVERY_API_TOKEN ||
+                    env.DELHIVERY_TOKEN ||
+                    env.DELHIVERY_API_KEY ||
+                    ''
+            ).trim();
+            if (dlvToken && !dlvToken.includes('fixture')) {
+                const dlvBase =
+                    String(dlvCfg.mode || 'live').toLowerCase() === 'sandbox'
+                        ? 'https://staging-express.delhivery.com'
+                        : 'https://track.delhivery.com';
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 5000);
+                const dRes = await fetch(`${dlvBase}/c/api/pin-codes/json/?filter_codes=${pincode}`, {
+                    method: 'GET',
+                    headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json' },
+                    signal: ctrl.signal,
+                });
+                clearTimeout(timer);
+                if (dRes.ok) {
+                    const dj = await dRes.json().catch(() => ({}));
+                    const pc = dj?.delivery_codes?.[0]?.postal_code;
+                    if (pc) {
+                        const codOk = String(pc.cod || '').toUpperCase() === 'Y';
+                        const preOk = String(pc.pre_paid || '').toUpperCase() === 'Y';
+                        const pickOk = String(pc.pickup || '').toUpperCase() === 'Y';
+                        const liveCity = String(pc.city || '').trim();
+                        const liveState = String(pc.state_code || state).trim();
+                        return jsonResponse({
+                            success: true,
+                            serviceable: codOk || preOk,
+                            delhivery_verified: true,
+                            pincode,
+                            city: liveCity,
+                            zone,
+                            state: liveCity ? `${liveCity}, ${liveState}` : liveState,
+                            region,
+                            est_days: estDays,
+                            estimated_days: estDays,
+                            estimated_delivery_date: delDate,
+                            origin_hub: dlvCfg.pickup_location || 'Surat Mill Depot (395002)',
+                            shipping_rate: rate,
+                            free_above: FREE_SHIPPING_THRESHOLD,
+                            cod_available: codOk,
+                            prepaid_available: preOk,
+                            pickup_available: pickOk,
+                            couriers,
+                            supported_couriers: couriers,
+                        });
+                    }
+                    return jsonResponse({
+                        success: true,
+                        serviceable: false,
+                        delhivery_verified: true,
+                        pincode,
+                        message: `Pincode ${pincode} is currently not serviceable on Delhivery One.`,
+                        cod_available: false,
+                        prepaid_available: false,
+                    });
+                }
+            }
+        } catch {
+            /* Graceful fallback to zone estimator below */
+        }
+
         return jsonResponse({
             success: true,
             serviceable: true,
+            delhivery_verified: false,
             pincode,
             zone,
             state,
@@ -6211,7 +6289,9 @@ async function handleShipping(request, url, env, session, path) {
     if (
         action === 'create_delhivery_shipment' ||
         action === 'schedule_delhivery_pickup' ||
-        action === 'sync_delhivery_tracking'
+        action === 'sync_delhivery_tracking' ||
+        action === 'cancel_delhivery_shipment' ||
+        action === 'delhivery_packing_slip'
     ) {
         // Resolve live Delhivery One credentials from D1 integrations (or Worker secret env)
         const dlvRow = await env.DB.prepare(
@@ -6252,6 +6332,126 @@ async function handleShipping(request, url, env, session, path) {
                 : 'live';
         const dlvBase =
             dlvMode === 'sandbox' ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
+
+        if (action === 'delhivery_packing_slip') {
+            const awb = String(body.awb || url.searchParams.get('awb') || body.waybill || url.searchParams.get('waybill') || '').trim();
+            if (!/^[A-Za-z0-9_-]{4,40}$/.test(awb)) {
+                return jsonResponse({ success: false, message: 'Valid AWB / waybill is required.' }, 400);
+            }
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 12000);
+                const slipUrl = `${dlvBase}/api/p/packing_slip?wbns=${encodeURIComponent(awb)}&pdf=true`;
+                const resp = await fetch(slipUrl, {
+                    method: 'GET',
+                    headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json,application/pdf' },
+                    signal: ctrl.signal,
+                });
+                clearTimeout(timer);
+                const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+                if (resp.ok && ct.includes('pdf')) {
+                    const pdfBuf = await resp.arrayBuffer();
+                    return new Response(pdfBuf, {
+                        status: 200,
+                        headers: {
+                            'content-type': 'application/pdf',
+                            'content-disposition': `inline; filename="delhivery-label-${awb}.pdf"`,
+                            'cache-control': 'no-store',
+                        },
+                    });
+                }
+                const j = await resp.json().catch(() => ({}));
+                const pkg = Array.isArray(j?.packages) && j.packages[0] ? j.packages[0] : null;
+                if (resp.ok && pkg && pkg.pdf_download_link) {
+                    const safePdfUrl = String(pkg.pdf_download_link);
+                    if (safePdfUrl.startsWith('https://')) {
+                        return Response.redirect(safePdfUrl, 302);
+                    }
+                }
+                return jsonResponse(
+                    {
+                        success: resp.ok && Boolean(pkg),
+                        awb,
+                        packing_slip: pkg || j,
+                        message: pkg
+                            ? `Loaded Delhivery packing slip metadata for AWB ${awb}.`
+                            : `Delhivery PDF label unavailable (HTTP ${resp.status}). Use Print 4x6 Label on this page.`,
+                    },
+                    resp.ok && pkg ? 200 : 404
+                );
+            } catch (err) {
+                return jsonResponse(
+                    { success: false, message: `Could not reach Delhivery packing slip API: ${String(err?.message || 'timeout')}` },
+                    502
+                );
+            }
+        }
+
+        if (action === 'cancel_delhivery_shipment') {
+            const awb = String(body.awb || body.waybill || '').trim();
+            if (!/^[A-Za-z0-9_-]{4,40}$/.test(awb)) {
+                return jsonResponse({ success: false, message: 'Valid AWB / waybill is required.' }, 400);
+            }
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 12000);
+                const resp = await fetch(`${dlvBase}/api/p/edit`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Token ${dlvToken}`,
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                    },
+                    body: JSON.stringify({ waybill: awb, cancellation: 'true' }),
+                    signal: ctrl.signal,
+                });
+                clearTimeout(timer);
+                const j = await resp.json().catch(() => ({}));
+                const ok = resp.ok && j?.status !== false;
+                await env.DB.prepare(
+                    'INSERT INTO shipping_audit_logs (event_type, carrier, awb_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'cancel_delhivery_shipment',
+                        'delhivery',
+                        awb,
+                        session.admin.email,
+                        ok ? `Cancelled AWB ${awb}` : `Cancel failed: ${String(j?.rmk || j?.message || resp.status)}`,
+                        resp.status
+                    )
+                    .run()
+                    .catch(() => null);
+                if (!ok) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            awb,
+                            http_status: resp.status,
+                            message: String(j?.rmk || j?.message || `Delhivery rejected cancellation (HTTP ${resp.status}).`),
+                        },
+                        resp.status >= 400 && resp.status < 500 ? resp.status : 502
+                    );
+                }
+                await env.DB.prepare("UPDATE shipments SET status = 'cancelled' WHERE tracking_number = ?")
+                    .bind(awb)
+                    .run()
+                    .catch(() => null);
+                await env.DB.prepare("UPDATE orders SET tracking_number = '', updated_at = CURRENT_TIMESTAMP WHERE tracking_number = ?")
+                    .bind(awb)
+                    .run()
+                    .catch(() => null);
+                return jsonResponse({
+                    success: true,
+                    awb,
+                    message: `AWB ${awb} cancelled on Delhivery One and cleared from order.`,
+                });
+            } catch (err) {
+                return jsonResponse(
+                    { success: false, message: `Cancel request failed: ${String(err?.message || 'timeout')}` },
+                    502
+                );
+            }
+        }
 
         if (action === 'schedule_delhivery_pickup') {
             const pickupLoc = String(body.pickup_location || dlvCfg.pickup_location || '').trim();

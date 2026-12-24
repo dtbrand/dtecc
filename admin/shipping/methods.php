@@ -21,19 +21,32 @@ $active_nav = "shipping";
 $active_subnav = "methods";
 
 $pdo = Database::getConnection();
+$dlvDbConfigured = false;
+if ($pdo !== null && !Database::isMockMode()) {
+    try {
+        $dlvRow = $pdo->query("SELECT config_json FROM `integrations` WHERE slug = 'delhivery' LIMIT 1")->fetchColumn();
+        $dlvCfg = $dlvRow ? (json_decode((string)$dlvRow, true) ?: []) : [];
+        $dlvTok = trim((string)($dlvCfg['api_token'] ?? ($dlvCfg['token'] ?? ($dlvCfg['api_key'] ?? ''))));
+        if ($dlvTok !== '' && strpos($dlvTok, '•') === false) {
+            $dlvDbConfigured = true;
+        }
+    } catch (\Throwable $e) {}
+}
+$dlvEnvToken = trim((string)(getenv('DELHIVERY_API_TOKEN') ?: (getenv('DELHIVERY_TOKEN') ?: (getenv('DELHIVERY_API_KEY') ?: ''))));
+$dlvReady = $dlvDbConfigured || $dlvEnvToken !== '';
 $carriers = [
     'delhivery' => [
         'carrier_code' => 'delhivery',
         'carrier_name' => 'Delhivery Express Surface & Air',
         'carrier_type' => 'Express Surface / Air Parcel',
-        'api_endpoint' => 'https://track.delhivery.com/api/v1/',
-        'env_var' => 'DELHIVERY_API_TOKEN',
+        'api_endpoint' => 'https://track.delhivery.com/c/api/pin-codes/json/',
+        'env_var' => 'DELHIVERY_API_TOKEN (or Admin → Integrations)',
         'sla' => '19,000+ Pincodes | SLA: 2–4 Business Days | Full COD & Prepaid',
-        'is_configured' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 1 : 0,
-        'connection_status' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 'Configured' : 'Not Configured',
+        'is_configured' => $dlvReady ? 1 : 0,
+        'connection_status' => $dlvReady ? 'Configured' : 'Not Configured',
         'last_success' => '—',
-        'last_error' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? 'None' : 'Credentials not configured',
-        'mask' => trim((string)(getenv('DELHIVERY_API_TOKEN') ?: '')) !== '' ? '••••••••••••' : 'Not set'
+        'last_error' => $dlvReady ? 'None' : 'Credentials not configured',
+        'mask' => $dlvReady ? '••••••••••••' : 'Not set'
     ],
     'bluedart' => [
         'carrier_code' => 'bluedart',

@@ -220,7 +220,9 @@ $rupeeSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke=
                         <tbody>
                             <?php foreach ($shipmentsList as $sh): ?>
                                 <?php
-                                $tracking = !empty($sh['tracking_number']) ? $sh['tracking_number'] : (!empty($sh['awb_number']) ? $sh['awb_number'] : ('DLV-' . strtoupper(substr(md5($sh['id'] ?? 1), 0, 9))));
+                                $rawTrk = trim((string)(!empty($sh['tracking_number']) ? $sh['tracking_number'] : ($sh['awb_number'] ?? '')));
+                                $hasTrk = ($rawTrk !== '' && $rawTrk !== '-' && $rawTrk !== '—');
+                                $tracking = $hasTrk ? $rawTrk : 'PENDING AWB';
                                 $orderNum = $sh['order_number'] ?? ('#ORD-' . ($sh['id'] ?? 1001));
                                 $courier = !empty($sh['courier_name']) ? $sh['courier_name'] : (!empty($sh['courier_partner']) ? $sh['courier_partner'] : 'Delhivery Express');
                                 $customer = $sh['customer_name'] ?? ($sh['customer'] ?? 'Direct Customer');
@@ -230,7 +232,7 @@ $rupeeSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke=
                                 $orderTotal = (float)($sh['total_amount'] ?? 0);
                                 $orderId = (int)($sh['id'] ?? 0);
 
-                                $externalTrackUrl = 'https://track.delhivery.com/?wbn=' . urlencode($tracking);
+                                $externalTrackUrl = $hasTrk ? ('https://www.delhivery.com/track/package/' . urlencode($tracking)) : '#';
                                 if (stripos($courier, 'bluedart') !== false) {
                                     $externalTrackUrl = 'https://www.bluedart.com/tracking';
                                 } elseif (stripos($courier, 'tci') !== false) {
