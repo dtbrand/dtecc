@@ -646,6 +646,56 @@ $current_subnav = "inbox";
             overflow: hidden;
         }
         .wa-stage-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .wa-stage-warn {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 6px 14px;
+            background: #FFFBEB;
+            border-bottom: 1px solid #FDE68A;
+            font-size: 11.4px;
+            color: #92400E;
+        }
+        .wa-stage-warn label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 700;
+            color: #78350F;
+            cursor: pointer;
+            background: #FEF3C7;
+            border: 1px solid #FCD34D;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .wa-upload-prog-wrap {
+            width: 100%;
+            min-width: 190px;
+            margin-top: 6px;
+        }
+        .wa-upload-prog-track {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(0, 128, 105, 0.16);
+            overflow: hidden;
+        }
+        .wa-upload-prog-fill {
+            height: 100%;
+            width: 0%;
+            background: #00A884;
+            border-radius: 999px;
+            transition: width 0.12s linear;
+        }
+        .wa-upload-prog-label {
+            font-size: 10.5px;
+            color: #008069;
+            font-weight: 700;
+            margin-top: 3px;
+        }
+        .wa-bubble-v2.pending { opacity: 0.88; }
         .wa-emoji-tray {
             display: none;
             gap: 4px;
@@ -916,6 +966,13 @@ $current_subnav = "inbox";
                             </div>
                             <button type="button" onclick="waClearStagedFile()" title="Remove attachment" style="border:none; background:#FFFFFF; color:#B91C1C; width:28px; height:28px; border-radius:50%; cursor:pointer; font-size:16px; font-weight:700; display:flex; align-items:center; justify-content:center;">&times;</button>
                         </div>
+                        <div id="waStageWarn" class="wa-stage-warn">
+                            <span id="waStageWarnText"></span>
+                            <label id="waSendAsDocWrap" style="display:none;">
+                                <input type="checkbox" id="waSendAsDocChk" onchange="waUpdateStageWarn()">
+                                <span>Send as Document (&le;100 MB)</span>
+                            </label>
+                        </div>
 
                         <div id="waEmojiTray" class="wa-emoji-tray"></div>
 
@@ -982,9 +1039,16 @@ $current_subnav = "inbox";
 let waInboxFilter = 'all';
 let waActiveConv = null;
 let waStagedFile = null;
+let waStagedOriginalSize = 0;
 let waStagedObjectUrl = '';
 let waInboundGlobalCount = null;
 let waSending = false;
+let waLastMsgId = 0;
+let waLastDayKey = '';
+let waLastMsgDir = '';
+let waSyncInFlight = false;
+let waListInFlight = false;
+let waTempSeq = 0;
 
 const WA_AVATAR_COLORS = ['#008069', '#0284C7', '#7C3AED', '#B45309', '#BE123C', '#0F766E', '#4338CA', '#15803D'];
 const WA_EMOJIS = ['😊','🙏','👍','❤️','🎉','✅','📦','🚚','💰','✨','🔥','📞','💬','🧾','⭐','👌','🤝','💎'];
@@ -1089,8 +1153,8 @@ function waTickSvg(dst) {
     if (dst === 'failed') {
         return '<span class="wa-tick failed" title="Failed">&#x2715;</span>';
     }
-    if (dst === 'queued') {
-        return '<span class="wa-tick sent" title="Queued">&#x23F1;</span>';
+    if (dst === 'queued' || dst === 'sending') {
+        return '<span class="wa-tick sent" title="Sending"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg></span>';
     }
     return '';
 }
@@ -1203,185 +1267,339 @@ function waInboxCloseMobile() {
 }
 
 async function waInboxLoadList(showToastOnDone) {
-    const q = (document.getElementById('waInboxSearch')?.value || '').trim();
-    const res = await fetch('/api/whatsapp.php?action=inbox_list&status=' + encodeURIComponent(waInboxFilter) + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', cache: 'no-store' });
-    const data = await res.json().catch(() => ({}));
-    const body = document.getElementById('waInboxListBody');
-    const badge = document.getElementById('inboxMetaStateBadge');
-    if (badge) {
-        badge.textContent = data.meta_configured ? 'Meta Cloud Live' : 'Manual wa.me Outbox';
-        badge.style.background = data.meta_configured ? '#DCFCE7' : '';
-        badge.style.color = data.meta_configured ? '#166534' : '';
-    }
-    if (typeof data.inbound_count === 'number') waUpdateInboundBanner(data.inbound_count);
-    if (!res.ok || !data.success) {
-        body.innerHTML = `<div style="padding:22px; text-align:center; color:#DC2626; font-size:12.5px;">${waEsc(data.message || 'Inbox unavailable')}</div>`;
-        return;
-    }
-    const c = data.counts || {};
-    document.getElementById('cntAll').textContent = `(${c.total || 0})`;
-    document.getElementById('cntOpen').textContent = `(${c.open || 0})`;
-    document.getElementById('cntUnread').textContent = `(${c.unread || 0})`;
-    document.getElementById('waListSummary').textContent = `${c.total || 0} thread${Number(c.total || 0) === 1 ? '' : 's'}`;
+    if (waListInFlight && !showToastOnDone) return;
+    waListInFlight = true;
+    try {
+        const q = (document.getElementById('waInboxSearch')?.value || '').trim();
+        const res = await fetch('/api/whatsapp.php?action=inbox_list&status=' + encodeURIComponent(waInboxFilter) + '&q=' + encodeURIComponent(q), { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        const body = document.getElementById('waInboxListBody');
+        const badge = document.getElementById('inboxMetaStateBadge');
+        if (badge) {
+            badge.textContent = data.meta_configured ? 'Meta Cloud Live' : 'Manual wa.me Outbox';
+            badge.style.background = data.meta_configured ? '#DCFCE7' : '';
+            badge.style.color = data.meta_configured ? '#166534' : '';
+        }
+        if (typeof data.inbound_count === 'number') waUpdateInboundBanner(data.inbound_count);
+        if (!res.ok || !data.success) {
+            body.innerHTML = `<div style="padding:22px; text-align:center; color:#DC2626; font-size:12.5px;">${waEsc(data.message || 'Inbox unavailable')}</div>`;
+            return;
+        }
+        const c = data.counts || {};
+        document.getElementById('cntAll').textContent = `(${c.total || 0})`;
+        document.getElementById('cntOpen').textContent = `(${c.open || 0})`;
+        document.getElementById('cntUnread').textContent = `(${c.unread || 0})`;
+        document.getElementById('waListSummary').textContent = `${c.total || 0} thread${Number(c.total || 0) === 1 ? '' : 's'}`;
 
-    const rows = data.conversations || [];
-    if (!rows.length) {
-        body.innerHTML = '<div style="padding:28px 16px; text-align:center; color:#667781; font-size:12.5px;">No conversations match this filter.</div>';
-        return;
+        const rows = data.conversations || [];
+        if (!rows.length) {
+            body.innerHTML = '<div style="padding:28px 16px; text-align:center; color:#667781; font-size:12.5px;">No conversations match this filter.</div>';
+            return;
+        }
+        body.innerHTML = rows.map(r => {
+            const bg = waAvatarColor(r.phone || r.contact_name);
+            const init = waInitials(r.contact_name, r.phone);
+            const unread = Number(r.unread_count || 0);
+            const optedOut = String(r.opt_in_status || '').toLowerCase() === 'opted_out';
+            const preview = String(r.last_message_preview || 'No messages yet').replace(/\*\*/g, '').replace(/`/g, '');
+            return `
+            <button type="button" class="wa-chat-row ${waActiveConv && Number(waActiveConv.id) === Number(r.id) ? 'active' : ''}" onclick="waInboxOpenThread(${Number(r.id)})">
+                <div class="wa-avatar" style="background:${bg};">
+                    ${waEsc(init)}
+                    <span class="wa-avatar-dot ${optedOut ? 'off' : ''}" title="${optedOut ? 'Opted out' : 'Opted in / active'}"></span>
+                </div>
+                <div class="wa-chat-row-main">
+                    <div class="wa-chat-row-top">
+                        <span class="wa-chat-name">${waEsc(r.contact_name || '+' + r.phone)}</span>
+                        <span class="wa-chat-time ${unread > 0 ? 'unread' : ''}">${waEsc(waShortTime(r.last_message_at || r.updated_at))}</span>
+                    </div>
+                    <div class="wa-chat-row-bot">
+                        <span class="wa-chat-preview">${waEsc(preview)}</span>
+                        ${unread > 0 ? `<span class="wa-unread-pill">${unread}</span>` : ''}
+                    </div>
+                    <div class="wa-chat-tags">
+                        <span style="font-size:10.5px;color:#667781;">+${waEsc(r.phone)}</span>
+                        <span class="wa-mini-tag">${waEsc(r.channel_role || 'retail')}</span>
+                        <span class="wa-mini-tag ${optedOut ? 'out' : r.opt_in_status === 'opted_in' ? 'in' : ''}">${waEsc(String(r.opt_in_status || 'unknown').replace('_', ' '))}</span>
+                    </div>
+                </div>
+            </button>`;
+        }).join('');
+        if (showToastOnDone && typeof window.showToast === 'function') window.showToast('Inbox refreshed');
+    } finally {
+        waListInFlight = false;
     }
-    body.innerHTML = rows.map(r => {
-        const bg = waAvatarColor(r.phone || r.contact_name);
-        const init = waInitials(r.contact_name, r.phone);
-        const unread = Number(r.unread_count || 0);
-        const optedOut = String(r.opt_in_status || '').toLowerCase() === 'opted_out';
-        const preview = String(r.last_message_preview || 'No messages yet').replace(/\*\*/g, '').replace(/`/g, '');
-        return `
-        <button type="button" class="wa-chat-row ${waActiveConv && Number(waActiveConv.id) === Number(r.id) ? 'active' : ''}" onclick="waInboxOpenThread(${Number(r.id)})">
-            <div class="wa-avatar" style="background:${bg};">
-                ${waEsc(init)}
-                <span class="wa-avatar-dot ${optedOut ? 'off' : ''}" title="${optedOut ? 'Opted out' : 'Opted in / active'}"></span>
-            </div>
-            <div class="wa-chat-row-main">
-                <div class="wa-chat-row-top">
-                    <span class="wa-chat-name">${waEsc(r.contact_name || '+' + r.phone)}</span>
-                    <span class="wa-chat-time ${unread > 0 ? 'unread' : ''}">${waEsc(waShortTime(r.last_message_at || r.updated_at))}</span>
-                </div>
-                <div class="wa-chat-row-bot">
-                    <span class="wa-chat-preview">${waEsc(preview)}</span>
-                    ${unread > 0 ? `<span class="wa-unread-pill">${unread}</span>` : ''}
-                </div>
-                <div class="wa-chat-tags">
-                    <span style="font-size:10.5px;color:#667781;">+${waEsc(r.phone)}</span>
-                    <span class="wa-mini-tag">${waEsc(r.channel_role || 'retail')}</span>
-                    <span class="wa-mini-tag ${optedOut ? 'out' : r.opt_in_status === 'opted_in' ? 'in' : ''}">${waEsc(String(r.opt_in_status || 'unknown').replace('_', ' '))}</span>
-                </div>
-            </div>
-        </button>`;
-    }).join('');
-    if (showToastOnDone && typeof window.showToast === 'function') window.showToast('Inbox refreshed');
 }
 
-async function waInboxOpenThread(id, silent = false) {
-    const res = await fetch('/api/whatsapp.php?action=inbox_thread&conversation_id=' + Number(id), { credentials: 'same-origin', cache: 'no-store' });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.success) {
-        if (!silent && typeof window.showToast === 'function') window.showToast(data.message || 'Could not load thread', 'error');
-        return;
+function waBuildMsgRowHtml(m, isFirst) {
+    const dir = m.direction === 'inbound' ? 'inbound' : 'outbound';
+    const dst = String(m.delivery_status || '').toLowerCase();
+    const media = waRenderMediaBlock(m);
+    const hideText = media.hasMedia && waIsPlaceholderBody(m.body, m.media_type, m.media_filename);
+    const textHtml = hideText ? '' : `<div class="wa-bubble-text">${waFormatBody(m.body)}</div>`;
+    const errHtml = m.error_message ? `<div class="wa-bubble-err">${waEsc(m.error_message)}</div>` : '';
+    const senderLabel = m.sender_type === 'customer' ? '' : (m.sender_type + (Number(m.is_ai_generated) ? ' · AI' : ''));
+    const dataAttr = m.id ? `data-msg-id="${Number(m.id)}"` : (m._tempId ? `data-temp-id="${waEsc(m._tempId)}"` : '');
+    const progHtml = m._showProgress
+        ? `<div class="wa-upload-prog-wrap"><div class="wa-upload-prog-track"><div class="wa-upload-prog-fill"></div></div><div class="wa-upload-prog-label">Preparing upload…</div></div>`
+        : '';
+    return `
+    <div class="wa-msg-row ${dir}" ${dataAttr}>
+        <div class="wa-bubble-v2 ${isFirst ? 'first' : ''} ${m._tempId ? 'pending' : ''}">
+            ${media.html}
+            ${textHtml}
+            ${progHtml}
+            ${errHtml}
+            <div class="wa-bubble-foot">
+                ${senderLabel ? `<span class="wa-sender-tag">${waEsc(senderLabel)}</span>` : ''}
+                <span class="wa-msg-time">${waEsc(waShortTime(m.created_at) || 'Now')}</span>
+                ${dir === 'outbound' ? `<span class="wa-tick-slot">${waTickSvg(dst)}</span>` : ''}
+            </div>
+        </div>
+    </div>`;
+}
+
+function waAppendMessageRow(m) {
+    const stream = document.getElementById('waMsgStream');
+    if (!stream) return;
+    const empty = stream.querySelector('.wa-empty-state');
+    if (empty) empty.remove();
+    if (m.id && stream.querySelector(`.wa-msg-row[data-msg-id="${Number(m.id)}"]`)) return;
+    const dk = waDayKey(m.created_at) || new Date().toISOString().slice(0, 10);
+    if (dk && dk !== waLastDayKey) {
+        stream.insertAdjacentHTML('beforeend', `<div class="wa-date-pill">${waEsc(waDayLabel(dk))}</div>`);
+        waLastDayKey = dk;
+        waLastMsgDir = '';
     }
-    if (typeof data.inbound_count === 'number') waUpdateInboundBanner(data.inbound_count);
+    const dir = m.direction === 'inbound' ? 'inbound' : 'outbound';
+    const isFirst = dir !== waLastMsgDir;
+    waLastMsgDir = dir;
+    stream.insertAdjacentHTML('beforeend', waBuildMsgRowHtml(m, isFirst));
+    if (Number(m.id || 0) > waLastMsgId) waLastMsgId = Number(m.id);
+}
 
-    waActiveConv = data.conversation;
-    document.getElementById('waBizShell')?.classList.add('thread-open');
-    document.getElementById('waThreadControls').style.display = 'flex';
-    document.getElementById('waReplyBox').style.display = 'flex';
+function waPatchMessageStatuses(statuses) {
+    const stream = document.getElementById('waMsgStream');
+    if (!stream || !Array.isArray(statuses)) return;
+    for (const st of statuses) {
+        const row = stream.querySelector(`.wa-msg-row[data-msg-id="${Number(st.id)}"]`);
+        if (!row) continue;
+        const slot = row.querySelector('.wa-tick-slot');
+        const dst = String(st.delivery_status || '').toLowerCase();
+        if (slot && slot.dataset.status !== dst) {
+            slot.dataset.status = dst;
+            slot.innerHTML = waTickSvg(dst);
+        }
+        const bubble = row.querySelector('.wa-bubble-v2');
+        const existingErr = bubble?.querySelector('.wa-bubble-err');
+        if (st.error_message) {
+            if (existingErr) {
+                existingErr.textContent = st.error_message;
+            } else if (bubble) {
+                const foot = bubble.querySelector('.wa-bubble-foot');
+                const errEl = document.createElement('div');
+                errEl.className = 'wa-bubble-err';
+                errEl.textContent = st.error_message;
+                bubble.insertBefore(errEl, foot || null);
+            }
+        }
+    }
+}
 
+function waUpdateHeaderFromConv(conv, ordersCount) {
     const av = document.getElementById('waActiveAvatar');
     av.style.display = 'flex';
-    av.style.background = waAvatarColor(waActiveConv.phone || waActiveConv.contact_name);
-    av.textContent = waInitials(waActiveConv.contact_name, waActiveConv.phone);
+    av.style.background = waAvatarColor(conv.phone || conv.contact_name);
+    av.textContent = waInitials(conv.contact_name, conv.phone);
 
-    document.getElementById('waActiveTitle').textContent = waActiveConv.contact_name || ('+' + waActiveConv.phone);
-    document.getElementById('waActiveSub').textContent = `+${waActiveConv.phone} • ${waActiveConv.channel_role || 'retail'} • ${data.customer_orders_count || 0} order(s) • ${waActiveConv.status}`;
+    document.getElementById('waActiveTitle').textContent = conv.contact_name || ('+' + conv.phone);
+    const ordPart = typeof ordersCount === 'number' ? ` • ${ordersCount} order(s)` : '';
+    document.getElementById('waActiveSub').textContent = `+${conv.phone} • ${conv.channel_role || 'retail'}${ordPart} • ${conv.status}`;
 
     const btnBot = document.getElementById('btnClaimHuman');
-    const botOn = Number(waActiveConv.bot_enabled) === 1;
+    const botOn = Number(conv.bot_enabled) === 1;
     btnBot.textContent = botOn ? 'AI Bot On' : 'Human Locked';
     btnBot.className = 'wa-hdr-pill ' + (botOn ? 'emerald' : 'amber');
 
     const btnOpt = document.getElementById('btnToggleOptIn');
-    const optedOut = waActiveConv.opt_in_status === 'opted_out';
+    const optedOut = conv.opt_in_status === 'opted_out';
     btnOpt.textContent = optedOut ? 'Opted Out' : 'Opted In';
     btnOpt.className = 'wa-hdr-pill ' + (optedOut ? 'danger' : 'emerald');
 
-    document.getElementById('btnCloseThread').textContent = waActiveConv.status === 'closed' ? 'Reopen' : 'Close';
-    document.getElementById('waInternalNotes').value = waActiveConv.notes || '';
-    document.getElementById('waNotesDot').style.display = waActiveConv.notes ? 'block' : 'none';
-    document.getElementById('waManualDeepLink').href = data.wa_me_link || '#';
+    document.getElementById('btnCloseThread').textContent = conv.status === 'closed' ? 'Reopen' : 'Close';
+    document.getElementById('waNotesDot').style.display = conv.notes ? 'block' : 'none';
+}
 
-    const msgs = data.messages || [];
-    const stream = document.getElementById('waMsgStream');
-    const wasNearBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 120;
-    const prevScroll = stream.scrollTop;
-
-    if (!msgs.length) {
-        stream.innerHTML = '<div class="wa-empty-state"><div style="font-size:13px;">No messages in this conversation yet. Type below or attach a photo, video, audio or PDF.</div></div>';
-    } else {
-        let lastDay = '';
-        let lastDir = '';
-        let html = '';
-        for (const m of msgs) {
-            const dk = waDayKey(m.created_at);
-            if (dk && dk !== lastDay) {
-                html += `<div class="wa-date-pill">${waEsc(waDayLabel(dk))}</div>`;
-                lastDay = dk;
-                lastDir = '';
-            }
-            const dir = m.direction === 'inbound' ? 'inbound' : 'outbound';
-            const isFirst = dir !== lastDir;
-            lastDir = dir;
-            const dst = String(m.delivery_status || '').toLowerCase();
-            const media = waRenderMediaBlock(m);
-            const hideText = media.hasMedia && waIsPlaceholderBody(m.body, m.media_type, m.media_filename);
-            const textHtml = hideText ? '' : `<div class="wa-bubble-text">${waFormatBody(m.body)}</div>`;
-            const errHtml = m.error_message ? `<div class="wa-bubble-err">${waEsc(m.error_message)}</div>` : '';
-            const senderLabel = m.sender_type === 'customer' ? '' : (m.sender_type + (Number(m.is_ai_generated) ? ' · AI' : ''));
-            html += `
-            <div class="wa-msg-row ${dir}">
-                <div class="wa-bubble-v2 ${isFirst ? 'first' : ''}">
-                    ${media.html}
-                    ${textHtml}
-                    ${errHtml}
-                    <div class="wa-bubble-foot">
-                        ${senderLabel ? `<span class="wa-sender-tag">${waEsc(senderLabel)}</span>` : ''}
-                        <span>${waEsc(waShortTime(m.created_at))}</span>
-                        ${dir === 'outbound' ? waTickSvg(dst) : ''}
-                    </div>
-                </div>
-            </div>`;
+async function waInboxOpenThread(id, silent = false) {
+    const targetId = Number(id);
+    if (!targetId) return;
+    if (silent && waSyncInFlight) return;
+    const isSameConv = waActiveConv && Number(waActiveConv.id) === targetId;
+    const useIncremental = Boolean(silent && isSameConv && waLastMsgId > 0);
+    waSyncInFlight = true;
+    try {
+        const url = `/api/whatsapp.php?action=inbox_thread&conversation_id=${targetId}${useIncremental ? '&since_id=' + waLastMsgId : ''}`;
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+            if (!silent && typeof window.showToast === 'function') window.showToast(data.message || 'Could not load thread', 'error');
+            return;
         }
-        stream.innerHTML = html;
-    }
+        if (typeof data.inbound_count === 'number') waUpdateInboundBanner(data.inbound_count);
 
-    if (!silent || wasNearBottom) {
-        stream.scrollTop = stream.scrollHeight;
-    } else {
-        stream.scrollTop = prevScroll;
-    }
+        const prevUnread = Number(data.conversation?.unread_count || 0);
+        waActiveConv = data.conversation;
+        document.getElementById('waBizShell')?.classList.add('thread-open');
+        document.getElementById('waThreadControls').style.display = 'flex';
+        document.getElementById('waReplyBox').style.display = 'flex';
+        waUpdateHeaderFromConv(waActiveConv, data.customer_orders_count);
+        if (!silent) {
+            document.getElementById('waInternalNotes').value = waActiveConv.notes || '';
+        }
+        document.getElementById('waManualDeepLink').href = data.wa_me_link || '#';
 
-    if (!silent) {
-        waApiCall({ action: 'inbox_update', conversation_id: waActiveConv.id, mark_read: true }).then(() => waInboxLoadList());
+        const stream = document.getElementById('waMsgStream');
+        const wasNearBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 140;
+        const msgs = data.messages || [];
+
+        if (useIncremental) {
+            // Zero-flicker incremental patch: NEVER wipe innerHTML so playing video/audio is never interrupted!
+            let appended = false;
+            for (const m of msgs) {
+                waAppendMessageRow(m);
+                appended = true;
+            }
+            if (Array.isArray(data.statuses)) waPatchMessageStatuses(data.statuses);
+            if (appended && wasNearBottom) stream.scrollTop = stream.scrollHeight;
+            if (appended) waInboxLoadList();
+        } else {
+            waLastMsgId = 0;
+            waLastDayKey = '';
+            waLastMsgDir = '';
+            if (!msgs.length) {
+                stream.innerHTML = '<div class="wa-empty-state"><div style="font-size:13px;">No messages in this conversation yet. Type below or attach a photo, video, audio or PDF.</div></div>';
+            } else {
+                stream.innerHTML = '';
+                for (const m of msgs) waAppendMessageRow(m);
+            }
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        if (!silent && prevUnread > 0) {
+            waApiCall({ action: 'inbox_update', conversation_id: waActiveConv.id, mark_read: true }).then(() => waInboxLoadList());
+        }
+    } finally {
+        waSyncInFlight = false;
     }
 }
 
-function waStageFile(file) {
+async function waCompressImageForWhatsApp(file) {
+    const t = String(file?.type || '').toLowerCase();
+    if (!t.startsWith('image/') || t === 'image/gif' || t === 'image/webp' && file.size < 450 * 1024) return file;
+    if (file.size <= 550 * 1024) return file;
+    try {
+        const bitmap = await createImageBitmap(file);
+        const maxSide = 1600;
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.84));
+        if (blob && blob.size > 0 && blob.size < file.size) {
+            const safeBase = String(file.name || 'photo').replace(/\.[^.]+$/, '');
+            return new File([blob], `${safeBase}.jpg`, { type: 'image/jpeg' });
+        }
+    } catch (_) {}
+    return file;
+}
+
+function waUpdateStageWarn() {
+    const warn = document.getElementById('waStageWarn');
+    const warnTxt = document.getElementById('waStageWarnText');
+    const docWrap = document.getElementById('waSendAsDocWrap');
+    const docChk = document.getElementById('waSendAsDocChk');
+    if (!warn || !waStagedFile) {
+        if (warn) warn.style.display = 'none';
+        return;
+    }
+    const t = String(waStagedFile.type || '').toLowerCase();
+    const isVideo = t.startsWith('video/') || /\.(mp4|3gp|mov|webm)$/i.test(waStagedFile.name || '');
+    const isAudio = t.startsWith('audio/') || /\.(mp3|ogg|opus|m4a|aac|amr|wav)$/i.test(waStagedFile.name || '');
+    const isImg = t.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(waStagedFile.name || '');
+    const mb = waStagedFile.size / 1048576;
+
+    if ((isVideo || isAudio) && mb > 16) {
+        warn.style.display = 'flex';
+        docWrap.style.display = 'inline-flex';
+        if (docChk.checked) {
+            warn.style.background = '#ECFDF5';
+            warn.style.borderColor = '#A7F3D0';
+            warn.style.color = '#065F46';
+            warnTxt.textContent = `Ready to send ${mb.toFixed(1)} MB as a WhatsApp Document (≤100 MB limit).`;
+        } else {
+            warn.style.background = '#FFFBEB';
+            warn.style.borderColor = '#FDE68A';
+            warn.style.color = '#92400E';
+            warnTxt.textContent = `Meta caps inline WhatsApp ${isVideo ? 'video' : 'audio'} at 16 MB (${mb.toFixed(1)} MB selected).`;
+        }
+    } else if (isImg && mb > 5) {
+        warn.style.display = 'flex';
+        docWrap.style.display = 'inline-flex';
+        warnTxt.textContent = `Photo is ${mb.toFixed(1)} MB (Meta image cap is 5 MB). Tick Document to send full quality.`;
+    } else if (mb > 100) {
+        warn.style.display = 'flex';
+        docWrap.style.display = 'none';
+        warnTxt.textContent = `File is ${mb.toFixed(1)} MB — exceeds Meta's 100 MB maximum.`;
+    } else {
+        warn.style.display = 'none';
+        docWrap.style.display = 'none';
+    }
+}
+
+async function waStageFile(file) {
     if (!file) return;
     waClearStagedFile();
-    waStagedFile = file;
+    waStagedOriginalSize = file.size || 0;
+    const processed = await waCompressImageForWhatsApp(file);
+    waStagedFile = processed;
     const bar = document.getElementById('waStageBar');
     const thumb = document.getElementById('waStageThumb');
     const nameEl = document.getElementById('waStageName');
     const metaEl = document.getElementById('waStageMeta');
-    const t = String(file.type || '').toLowerCase();
+    const docChk = document.getElementById('waSendAsDocChk');
+    const t = String(processed.type || '').toLowerCase();
+    const isVideo = t.startsWith('video/') || /\.(mp4|3gp|mov|webm)$/i.test(processed.name || '');
+    const isAudio = t.startsWith('audio/') || /\.(mp3|ogg|opus|m4a|aac|amr|wav)$/i.test(processed.name || '');
+    if (docChk) docChk.checked = (isVideo || isAudio) && processed.size > 16 * 1024 * 1024;
     if (t.startsWith('image/')) {
-        waStagedObjectUrl = URL.createObjectURL(file);
+        waStagedObjectUrl = URL.createObjectURL(processed);
         thumb.innerHTML = `<img src="${waStagedObjectUrl}" alt="preview">`;
-    } else if (t.startsWith('video/')) {
+    } else if (isVideo) {
         thumb.textContent = 'VIDEO';
-    } else if (t.startsWith('audio/')) {
+    } else if (isAudio) {
         thumb.textContent = 'AUDIO';
     } else {
-        const ext = (String(file.name || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+        const ext = (String(processed.name || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
         thumb.textContent = ext;
     }
-    nameEl.textContent = file.name || 'attachment';
-    metaEl.textContent = `${waFormatSize(file.size)} • ${file.type || 'File attachment'}`;
+    nameEl.textContent = processed.name || 'attachment';
+    const savedTag = waStagedOriginalSize > processed.size * 1.1
+        ? ` (optimized from ${waFormatSize(waStagedOriginalSize)})`
+        : '';
+    metaEl.textContent = `${waFormatSize(processed.size)}${savedTag} • ${processed.type || 'File attachment'}`;
     bar.style.display = 'flex';
+    waUpdateStageWarn();
     document.getElementById('waReplyText').placeholder = 'Add a caption...';
     document.getElementById('waReplyText').focus();
 }
 
 function waClearStagedFile() {
     waStagedFile = null;
+    waStagedOriginalSize = 0;
     if (waStagedObjectUrl) {
         URL.revokeObjectURL(waStagedObjectUrl);
         waStagedObjectUrl = '';
@@ -1390,6 +1608,10 @@ function waClearStagedFile() {
     if (input) input.value = '';
     const bar = document.getElementById('waStageBar');
     if (bar) bar.style.display = 'none';
+    const warn = document.getElementById('waStageWarn');
+    if (warn) warn.style.display = 'none';
+    const docChk = document.getElementById('waSendAsDocChk');
+    if (docChk) docChk.checked = false;
     const txt = document.getElementById('waReplyText');
     if (txt) txt.placeholder = 'Type a message';
 }
@@ -1444,6 +1666,56 @@ function waCloseLightbox() {
     document.getElementById('waLightboxImg').src = '';
 }
 
+function waUploadMediaWithProgress(formData, onProgress) {
+    return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/whatsapp.php?action=inbox_send_media', true);
+        xhr.withCredentials = true;
+        const csrf = waGetCsrf();
+        if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
+        xhr.upload.onprogress = function(ev) {
+            if (ev.lengthComputable && typeof onProgress === 'function') {
+                onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)), ev.loaded, ev.total);
+            }
+        };
+        xhr.onload = function() {
+            let json = {};
+            try { json = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+            resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json });
+        };
+        xhr.onerror = function() {
+            resolve({ ok: false, status: 0, json: { message: 'Network upload error. Please try again.' } });
+        };
+        xhr.send(formData);
+    });
+}
+
+function waReplaceTempBubble(tempId, realMsg, errMessage) {
+    const stream = document.getElementById('waMsgStream');
+    if (!stream) return;
+    const tempEl = stream.querySelector(`.wa-msg-row[data-temp-id="${tempId}"]`);
+    if (realMsg && realMsg.id) {
+        if (tempEl) tempEl.remove();
+        waAppendMessageRow(realMsg);
+        stream.scrollTop = stream.scrollHeight;
+        return;
+    }
+    if (tempEl) {
+        const bubble = tempEl.querySelector('.wa-bubble-v2');
+        bubble?.classList.remove('pending');
+        const prog = tempEl.querySelector('.wa-upload-prog-wrap');
+        if (prog) prog.remove();
+        const tickSlot = tempEl.querySelector('.wa-tick-slot');
+        if (tickSlot) tickSlot.innerHTML = waTickSvg('failed');
+        if (errMessage && bubble) {
+            const errEl = document.createElement('div');
+            errEl.className = 'wa-bubble-err';
+            errEl.textContent = errMessage;
+            bubble.insertBefore(errEl, bubble.querySelector('.wa-bubble-foot'));
+        }
+    }
+}
+
 async function waInboxSendReply() {
     if (!waActiveConv || waSending) return;
     const box = document.getElementById('waReplyText');
@@ -1451,47 +1723,101 @@ async function waInboxSendReply() {
     if (!msg && !waStagedFile) return;
 
     const btn = document.getElementById('waSendReplyBtn');
+    const convId = Number(waActiveConv.id);
+    const stream = document.getElementById('waMsgStream');
+    const tempId = 'tmp_' + (++waTempSeq);
+    const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    if (waStagedFile) {
+        const fileToSend = waStagedFile;
+        const sendAsDoc = Boolean(document.getElementById('waSendAsDocChk')?.checked);
+        const fType = String(fileToSend.type || '').toLowerCase();
+        const isImg = fType.startsWith('image/');
+        const isVid = fType.startsWith('video/');
+        const isAud = fType.startsWith('audio/');
+        const maxCapMb = sendAsDoc ? 100 : (isImg ? 5 : (isVid || isAud) ? 16 : 100);
+        if (fileToSend.size > maxCapMb * 1024 * 1024) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(`File exceeds ${maxCapMb} MB limit. Tick "Send as Document (≤100 MB)" first.`, 'error');
+            }
+            return;
+        }
+
+        const fd = new FormData();
+        fd.append('action', 'inbox_send_media');
+        fd.append('conversation_id', String(convId));
+        fd.append('caption', msg);
+        if (sendAsDoc) fd.append('send_as_document', '1');
+        fd.append('file', fileToSend, fileToSend.name || 'attachment');
+
+        // Instant optimistic bubble with live upload progress bar
+        waAppendMessageRow({
+            _tempId: tempId,
+            _showProgress: true,
+            direction: 'outbound',
+            sender_type: 'agent',
+            body: msg || (isImg ? '📷 Photo' : isVid ? '🎥 Video' : isAud ? '🎵 Audio' : `📄 ${fileToSend.name}`),
+            delivery_status: 'sending',
+            created_at: nowIso,
+        });
+        stream.scrollTop = stream.scrollHeight;
+        waClearStagedFile();
+        box.value = '';
+        box.style.height = 'auto';
+        document.getElementById('waEmojiTray').style.display = 'none';
+
+        waSending = true;
+        btn.disabled = true;
+        try {
+            const out = await waUploadMediaWithProgress(fd, (pct, loaded, total) => {
+                const el = stream.querySelector(`.wa-msg-row[data-temp-id="${tempId}"]`);
+                if (!el) return;
+                const fill = el.querySelector('.wa-upload-prog-fill');
+                const lbl = el.querySelector('.wa-upload-prog-label');
+                if (fill) fill.style.width = pct + '%';
+                if (lbl) lbl.textContent = pct >= 99 ? 'Sending via Meta Cloud…' : `Uploading ${pct}% (${waFormatSize(loaded)} / ${waFormatSize(total)})`;
+            });
+            if (!out.ok || !out.json.success) {
+                waReplaceTempBubble(tempId, null, out.json.message || 'Media send failed');
+                if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Media send failed', 'error');
+                return;
+            }
+            waReplaceTempBubble(tempId, out.json.message_row || null);
+            if (!out.json.message_row) await waInboxOpenThread(convId, true);
+            waInboxLoadList();
+        } finally {
+            waSending = false;
+            btn.disabled = false;
+        }
+        return;
+    }
+
+    // Instant optimistic text bubble (0ms perceived send!)
+    waAppendMessageRow({
+        _tempId: tempId,
+        direction: 'outbound',
+        sender_type: 'agent',
+        body: msg,
+        delivery_status: 'sending',
+        created_at: nowIso,
+    });
+    stream.scrollTop = stream.scrollHeight;
+    box.value = '';
+    box.style.height = 'auto';
+    document.getElementById('waEmojiTray').style.display = 'none';
+
     waSending = true;
     btn.disabled = true;
     try {
-        if (waStagedFile) {
-            const fd = new FormData();
-            fd.append('action', 'inbox_send_media');
-            fd.append('conversation_id', String(waActiveConv.id));
-            fd.append('caption', msg);
-            fd.append('file', waStagedFile, waStagedFile.name || 'attachment');
-            const headers = {};
-            const csrf = waGetCsrf();
-            if (csrf) headers['X-CSRF-Token'] = csrf;
-            const res = await fetch('/api/whatsapp.php?action=inbox_send_media', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers,
-                body: fd,
-            });
-            const json = await res.json().catch(() => ({}));
-            if (!res.ok || !json.success) {
-                if (typeof window.showToast === 'function') window.showToast(json.message || 'Media send failed', 'error');
-                return;
-            }
-            waClearStagedFile();
-            box.value = '';
-            box.style.height = 'auto';
-            document.getElementById('waEmojiTray').style.display = 'none';
-            if (typeof window.showToast === 'function') window.showToast(json.message || 'Media sent');
-            await waInboxOpenThread(waActiveConv.id);
-        } else {
-            const out = await waApiCall({ action: 'inbox_reply', conversation_id: waActiveConv.id, message: msg });
-            if (!out.ok || !out.json.success) {
-                if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Send failed', 'error');
-                return;
-            }
-            box.value = '';
-            box.style.height = 'auto';
-            document.getElementById('waEmojiTray').style.display = 'none';
-            if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Reply sent');
-            await waInboxOpenThread(waActiveConv.id);
+        const out = await waApiCall({ action: 'inbox_reply', conversation_id: convId, message: msg });
+        if (!out.ok || !out.json.success) {
+            waReplaceTempBubble(tempId, null, out.json.message || 'Send failed');
+            if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Send failed', 'error');
+            return;
         }
+        waReplaceTempBubble(tempId, out.json.message_row || null);
+        if (!out.json.message_row) await waInboxOpenThread(convId, true);
+        waInboxLoadList();
     } finally {
         waSending = false;
         btn.disabled = false;
@@ -1611,11 +1937,23 @@ document.addEventListener('DOMContentLoaded', async function() {
             }
         }
     } catch (_) {}
+    // Fast adaptive real-time sync (2.5s when active, paused when hidden, instant on focus)
+    let pollTick = 0;
     setInterval(function() {
         if (document.visibilityState !== 'visible') return;
-        waInboxLoadList();
+        pollTick++;
         if (waActiveConv && waActiveConv.id) waInboxOpenThread(waActiveConv.id, true);
-    }, 10000);
+        if (pollTick % 2 === 0 || !waActiveConv) waInboxLoadList();
+    }, 2500);
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+            waInboxLoadList();
+            if (waActiveConv && waActiveConv.id) waInboxOpenThread(waActiveConv.id, true);
+        }
+    });
+    window.addEventListener('focus', function() {
+        if (waActiveConv && waActiveConv.id) waInboxOpenThread(waActiveConv.id, true);
+    });
 });
 </script>
 </body>

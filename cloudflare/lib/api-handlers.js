@@ -10560,15 +10560,38 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 }
                 const rawMime = String(fileObj.type || '').toLowerCase();
                 const rawName = String(fileObj.name || 'attachment').slice(0, 120);
+                const sendAsDoc = String(form.get('send_as_document') || '') === '1';
                 let mediaType = 'document';
-                if (rawMime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(rawName)) {
-                    mediaType = 'image';
-                } else if (rawMime.startsWith('video/') || /\.(mp4|3gp|mov|webm)$/i.test(rawName)) {
-                    mediaType = 'video';
-                } else if (rawMime.startsWith('audio/') || /\.(mp3|ogg|opus|m4a|aac|amr|wav)$/i.test(rawName)) {
-                    mediaType = 'audio';
+                if (!sendAsDoc) {
+                    if (rawMime.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(rawName)) {
+                        mediaType = 'image';
+                    } else if (rawMime.startsWith('video/') || /\.(mp4|3gp|mov|webm)$/i.test(rawName)) {
+                        mediaType = 'video';
+                    } else if (rawMime.startsWith('audio/') || /\.(mp3|ogg|opus|m4a|aac|amr|wav)$/i.test(rawName)) {
+                        mediaType = 'audio';
+                    }
                 }
-                const upRes = await uploadMetaWhatsAppMedia(env, fileObj);
+                const metaMaxBytes =
+                    mediaType === 'image' ? 5 * 1024 * 1024 : mediaType === 'document' ? 100 * 1024 * 1024 : 16 * 1024 * 1024;
+                if (fileObj.size > metaMaxBytes) {
+                    const mb = (fileObj.size / 1048576).toFixed(1);
+                    const capMb = Math.round(metaMaxBytes / 1048576);
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'meta_media_too_large',
+                            message:
+                                mediaType === 'video'
+                                    ? `Video is ${mb} MB (Meta WhatsApp inline video cap is 16 MB). Click "Send as Document (≤100 MB)" to send it right now!`
+                                    : `File is ${mb} MB — Meta WhatsApp ${mediaType} limit is ${capMb} MB.`,
+                        },
+                        413
+                    );
+                }
+                const overrideMime = sendAsDoc && (rawMime.startsWith('video/') || rawMime.startsWith('audio/'))
+                    ? 'application/octet-stream'
+                    : '';
+                const upRes = await uploadMetaWhatsAppMedia(env, fileObj, overrideMime);
                 if (!upRes.ok) {
                     return jsonResponse(
                         {

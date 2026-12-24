@@ -964,7 +964,32 @@ async function logAiAction(env, entry) {
         .catch(() => null);
 }
 
-async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
+function detectIndianLangFromText(raw) {
+    const t = String(raw || '').trim();
+    if (!t) return '';
+    if (/[\u0A80-\u0AFF]/.test(t)) return 'gu-in';
+    if (/[\u0980-\u09FF]/.test(t)) return 'bn-in';
+    if (/[\u0B80-\u0BFF]/.test(t)) return 'ta-in';
+    if (/[\u0C00-\u0C7F]/.test(t)) return 'te-in';
+    if (/[\u0C80-\u0CFF]/.test(t)) return 'kn-in';
+    if (/[\u0D00-\u0D7F]/.test(t)) return 'ml-in';
+    if (/[\u0A00-\u0A7F]/.test(t)) return 'pa-in';
+    if (/[\u0B00-\u0B7F]/.test(t)) return 'or-in';
+    if (/[\u0600-\u06FF]/.test(t)) return 'ur-in';
+    if (/[\u0900-\u097F]/.test(t)) return 'hi-in';
+    if (
+        /\b(kya|hai|hain|kaise|kese|kya\s*haal|batao|bata|dikhao|dikha|mera|meri|mere|kitna|kitne|chahiye|nahi|nhi|haan|han|accha|achha|kab|kahan|kha\s*se|bhai|ji|bol|bolo|rate|kuch|bhejo|bhej|milega|milegi|sasta|mehnga|aap|tum|hum|mein|me\s*batao|kaise\s*ho|theek|shukriya|dhanyavad|namaste|kem\s*cho|saari|saree\s*dikhao|order\s*kahan)\b/i.test(
+            t
+        )
+    ) {
+        return 'hi-latn';
+    }
+    return '';
+}
+
+async function callActiveLlmGrounded(env, systemPrompt, userPrompt, opts = {}) {
+    const fastMode = Boolean(opts.fastMode);
+    const maxTokOverride = Number(opts.maxTokens || 0);
     const rows =
         (
             await env.DB.prepare('SELECT * FROM ai_providers WHERE is_enabled = 1 ORDER BY is_default DESC, id ASC')
@@ -997,7 +1022,8 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
             continue;
         }
         const configuredModel = String(p.model_id || 'gpt-4o-mini').trim();
-        const maxTok = Math.max(128, Math.min(2048, Number(p.max_tokens_per_call || 512)));
+        const baseMaxTok = Math.max(128, Math.min(2048, Number(p.max_tokens_per_call || 512)));
+        const maxTok = maxTokOverride > 0 ? Math.min(baseMaxTok, maxTokOverride) : baseMaxTok;
         let candidateModels = [configuredModel || 'gpt-4o-mini'];
         if (pKey === 'nvidia') {
             let discovered = [];
@@ -1016,7 +1042,7 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
                 ...NVIDIA_AUTO_MODELS,
                 ...discovered.slice(0, 6),
             ];
-            candidateModels = [...new Set(rawList.filter(Boolean))].slice(0, 4);
+            candidateModels = [...new Set(rawList.filter(Boolean))].slice(0, fastMode ? 2 : 4);
         }
         let lastErrText = '';
         for (const model of candidateModels) {
@@ -1057,7 +1083,7 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
                     method: 'POST',
                     headers,
                     body: JSON.stringify(payload),
-                    signal: AbortSignal.timeout(pKey === 'nvidia' ? 10000 : 15000),
+                    signal: AbortSignal.timeout(fastMode ? 6500 : pKey === 'nvidia' ? 10000 : 15000),
                 });
                 if (!res.ok) {
                     const rawErr = await res.text().catch(() => '');
@@ -1178,12 +1204,15 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let quickReplies = [];
     const facts = [];
     let replyText = '';
-    const activeLangEarly = String(ctx?.language || '').trim().toLowerCase();
+    const activeLangEarly = String(ctx?.language || '').trim().toLowerCase() || (channel === 'whatsapp' ? detectIndianLangFromText(cleanMsg) : '');
 
-    // Load last 6 thread messages early for multi-turn flows (Order ID -> Phone, Product follow-up, LLM context)
+    // Load last 6–8 thread messages early for multi-turn flows (Order ID -> Phone, Product follow-up, LLM context)
     let recentHistoryRows = [];
     let recentHistoryText = '';
-    if (ctx?.session_key && env?.DB) {
+    if (ctx?.wa_history_text) {
+        recentHistoryText = String(ctx.wa_history_text).slice(0, 1600);
+    }
+    if (ctx?.session_key && env?.DB && !recentHistoryText) {
         try {
             const cRow = await env.DB.prepare(
                 'SELECT id FROM ai_conversations WHERE session_key = ? ORDER BY id DESC LIMIT 1'
@@ -1519,7 +1548,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             replyText = `Matching active items for your tier (${role}):\n- ${summaryLines.join('\n- ')}`;
         }
     } else {
-        const activeLangKeyInit = String(ctx?.language || '').trim().toLowerCase();
+        const activeLangKeyInit = activeLangEarly || String(ctx?.language || '').trim().toLowerCase();
         // 1. Check language switch FIRST so "Hindi me baat kro" / "English me baat kro" / "Gujarat me baat kro"
         //    NEVER falsely trigger human handoff ("baat")!
         const langSwitchPatterns = [
@@ -1596,7 +1625,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 const isHowAreYou = /\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho|kaisa\s*hai)\b/i.test(lower);
                 const isOrigin = /\b(kha\s*se|kaha\s*se|kahan\s*se|kahaan\s*se|kidhar\s*se|where\s*are\s*you\s*from|where\s*from|kahan\s*ka|surat\s*kahan|city|address|location|dukaan|shop\s*address)\b/i.test(lower);
                 const isBrandAbout = /\b(about|brand|company|who\s*are\s*you|kaun\s*ho|tum\s*kaun|naam\s*kya|your\s*name|dt\s*brand|jai\s*hanuman|owner)\b/i.test(lower);
-                const isCatalogOverview = /\b(kya\s*milta|what\s*do\s*you\s*sell|sab\s*kuch|all\s*products|categories|collection|range|price\s*range|starting\s*price|sabse\s*sasta|rate|rates|kya\s*kya\s*hai)\b/i.test(lower);
+                const isCatalogOverview = /\b(kya\s*milta|kya\s*hai\b|kya\s*bechte|what\s*do\s*you\s*sell|sab\s*kuch|all\s*products|categories|collection|range|price\s*range|starting\s*price|sabse\s*sasta|rate|rates|kya\s*kya\s*hai)\b/i.test(lower);
                 const isTrust = /\b(trust|real|fake|original|genuine|safe|verified|bharosa|asli|nakli|quality)\b/i.test(lower);
                 const isOffer = /\b(discount|offer|coupon|sale|promo|kam\s*karo|bargain|sasta)\b/i.test(lower);
                 const isExchange = /\b(change|exchange|replace|return|badal|badalna|cancel)\b/i.test(lower);
@@ -1671,11 +1700,11 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     const cnt = Number(stat?.cnt || 0);
                     facts.push(`Active catalogue has ${cnt} products (${catNames || 'Silk Sarees, Ethnic Wear'}). Price range: ₹${minP} to ₹${maxP}.`);
                     if (activeLangKey === 'hi-in') {
-                        replyText = `हमारे पास अभी **${cnt} एक्टिव प्रोडक्ट्स** उपलब्ध हैं!\n**कैटेगरी:** ${catNames || 'सिल्क साड़ी, बनारसी, एथनिक वियर'}\n**प्राइस रेंज:** ₹${minP.toLocaleString('en-IN')} से ₹${maxP.toLocaleString('en-IN')} तक\n\nऊपर **Catalog** टैब खोलें या लिखें जैसे *"₹3000 के अंदर साड़ी"*!`;
+                        replyText = `नमस्ते! हमारे पास **${cnt} लाइव प्रोडक्ट्स** हैं (${catNames || 'सिल्क साड़ी, बनारसी'}) — कीमत ₹${minP.toLocaleString('en-IN')} से ₹${maxP.toLocaleString('en-IN')}। कौन सी साड़ी या बजट देख रहे हैं?`;
                     } else if (activeLangKey === 'hi-latn') {
-                        replyText = `Hamare paas abhi **${cnt} active products** live hain! ✨\n**Categories:** ${catNames || 'Silk Sarees, Banarasi, Kurtis'}\n**Price Range:** ₹${minP.toLocaleString('en-IN')} se ₹${maxP.toLocaleString('en-IN')} tak\n\nUpar **Catalog** tab khol sakte hain ya likhein *"silk saree under ₹3000"*!`;
+                        replyText = `Humare paas **${cnt} live products** hain — ${catNames || 'Silk Sarees, Banarasi, Kurtis'} (₹${minP.toLocaleString('en-IN')} – ₹${maxP.toLocaleString('en-IN')}). Kaunsi saree ya budget dekhna hai?`;
                     } else {
-                        replyText = `We currently have **${cnt} active products** live! ✨\n**Categories:** ${catNames || 'Silk Sarees, Banarasi, Ethnic Wear'}\n**Price Range:** ₹${minP.toLocaleString('en-IN')} – ₹${maxP.toLocaleString('en-IN')}\n\nOpen the **Catalog** tab above or ask for *"silk saree under ₹3000"*!`;
+                        replyText = `We have **${cnt} live products** — ${catNames || 'Silk Sarees, Banarasi, Ethnic Wear'} (₹${minP.toLocaleString('en-IN')} – ₹${maxP.toLocaleString('en-IN')}). Which style or budget are you looking for?`;
                     }
                 } else if (isTrust) {
                     toolCalled = 'trust_info';
@@ -1730,11 +1759,16 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let providerKey = 'deterministic';
     let modelId = '';
     let tokensUsed = 0;
-    const langInstruction = resolveLanguageInstruction(ctx?.language || '');
+    const effectiveLang = activeLangEarly || String(ctx?.language || '').trim().toLowerCase();
+    const langInstruction = resolveLanguageInstruction(effectiveLang);
+    const isWaChannel = channel === 'whatsapp';
     const llm = await callActiveLlmGrounded(
         env,
-        `You are a warm, natural Indian female stylist at DT Brand's & Jai Hanuman Tex (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros, zero repeating what the user already said. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.${langInstruction}`,
-        `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
+        isWaChannel
+            ? `You are a warm, smart, natural Indian female stylist chatting on WhatsApp for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Reply like a real human on WhatsApp: crisp (1–2 short lines, max 45 words), helpful, direct, match the customer's exact language/tone (Hinglish if they say "kya hai"/"kaise ho", English if English, Hindi/Gujarati script if they use it). Never paste giant canned menus, never repeat yourself, and ONLY state verified FACTS (never invent prices, order statuses, or fake discounts).${langInstruction}`
+            : `You are a warm, natural Indian female stylist at DT Brand's & Jai Hanuman Tex (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros, zero repeating what the user already said. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.${langInstruction}`,
+        `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`,
+        isWaChannel ? { fastMode: true, maxTokens: 240 } : {}
     );
     if (llm) {
         replyText = llm.text;
@@ -3345,7 +3379,7 @@ export async function proxyMetaWhatsAppMedia(env, mediaId, download = false, fil
     }
 }
 
-export async function uploadMetaWhatsAppMedia(env, fileObj) {
+export async function uploadMetaWhatsAppMedia(env, fileObj, overrideMime = '') {
     const cfg = await resolveWhatsAppCloudConfig(env);
     if (!cfg.configured) {
         return { ok: false, error: 'Meta WhatsApp Cloud API is not configured.', httpStatus: 422 };
@@ -3354,7 +3388,7 @@ export async function uploadMetaWhatsAppMedia(env, fileObj) {
         return { ok: false, error: 'No media file attached.', httpStatus: 400 };
     }
     const origName = String(fileObj.name || 'attachment').slice(0, 120);
-    let mime = String(fileObj.type || '').trim();
+    let mime = String(overrideMime || fileObj.type || '').trim();
     if (!mime || mime === 'application/octet-stream') {
         const lower = origName.toLowerCase();
         if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) mime = 'image/jpeg';
@@ -3386,7 +3420,7 @@ export async function uploadMetaWhatsAppMedia(env, fileObj) {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${cfg.accessToken}` },
                 body: form,
-                signal: AbortSignal.timeout(20000),
+                signal: AbortSignal.timeout(90000),
             }
         );
         const j = await resp.json().catch(() => ({}));
@@ -3455,7 +3489,7 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const storedMediaUrl = hasMedia ? (mediaId ? `/api/whatsapp.php?action=media&media_id=${encodeURIComponent(mediaId)}` : mediaUrl) : '';
 
     const now = nowSql();
-    await env.DB.prepare(
+    const insMsg = await env.DB.prepare(
         'INSERT INTO wa_messages (conversation_id, direction, sender_type, sender_id, body, media_url, media_mime, media_type, media_id, media_filename, provider, provider_msg_id, delivery_status, is_ai_generated, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )
         .bind(
@@ -3477,6 +3511,26 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
             now
         )
         .run();
+    const insertedId = Number(insMsg?.meta?.last_row_id || 0);
+    const messageRow = {
+        id: insertedId,
+        conversation_id: convId,
+        direction: 'outbound',
+        sender_type: senderType,
+        sender_id: opts.sender_id || null,
+        body: displayBody,
+        media_url: storedMediaUrl,
+        media_mime: mediaMime,
+        media_type: hasMedia ? mediaType : '',
+        media_id: mediaId,
+        media_filename: mediaFilename,
+        provider,
+        provider_msg_id: providerMsgId,
+        delivery_status: deliveryStatus,
+        is_ai_generated: opts.is_ai_generated ? 1 : 0,
+        error_message: errMsg,
+        created_at: now,
+    };
     await env.DB.prepare(
         'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )
@@ -3507,6 +3561,7 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         provider_msg_id: providerMsgId,
         delivery_status: deliveryStatus,
         error_message: errMsg,
+        message_row: messageRow,
         wa_me_link: `https://api.whatsapp.com/send?phone=${conv.phone}&text=${encodeURIComponent(cleanBody)}`,
         message:
             deliveryStatus === 'sent'
@@ -3586,22 +3641,36 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
 
     if (action === 'inbox_thread') {
         const convId = Number(body.conversation_id || 0);
+        const sinceId = Math.max(0, Number(body.since_id || 0));
         if (convId <= 0) return jsonResponse({ success: false, message: 'conversation_id is required.' }, 400);
         const conv = await env.DB.prepare('SELECT * FROM wa_conversations WHERE id = ? LIMIT 1').bind(convId).first();
         if (!conv) return jsonResponse({ success: false, message: 'Conversation not found.' }, 404);
-        const messages =
-            (
+        const messages = sinceId > 0
+            ? (
+                await env.DB.prepare('SELECT * FROM wa_messages WHERE conversation_id = ? AND id > ? ORDER BY id ASC LIMIT 100')
+                    .bind(convId, sinceId)
+                    .all()
+            ).results || []
+            : (
                 await env.DB.prepare('SELECT * FROM wa_messages WHERE conversation_id = ? ORDER BY id ASC LIMIT 200')
                     .bind(convId)
                     .all()
             ).results || [];
+        const statuses = sinceId > 0
+            ? (
+                await env.DB.prepare('SELECT id, delivery_status, error_message FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 40')
+                    .bind(convId)
+                    .all()
+                    .catch(() => ({ results: [] }))
+            ).results || []
+            : [];
         const inboundRow = (await env.DB.prepare(
             "SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'"
         )
             .first()
             .catch(() => null)) || { c: 0 };
         let ordersCount = 0;
-        if (conv.customer_id) {
+        if (sinceId === 0 && conv.customer_id) {
             const o = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE customer_id = ?')
                 .bind(Number(conv.customer_id))
                 .first()
@@ -3611,12 +3680,14 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         const threadInboundCount = messages.filter((m) => m.direction === 'inbound').length;
         return jsonResponse({
             success: true,
+            incremental: sinceId > 0,
             meta_configured: metaConfigured,
             inbound_count: Number(inboundRow.c || 0),
             thread_inbound_count: threadInboundCount,
             conversation: conv,
             messages,
-            customer_orders_count: ordersCount,
+            statuses,
+            customer_orders_count: sinceId > 0 ? undefined : ordersCount,
             wa_me_link: `https://api.whatsapp.com/send?phone=${conv.phone}`,
         });
     }
@@ -3830,10 +3901,28 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                         String(conv.status || 'open') !== 'closed' &&
                         !(await isAiKillSwitchActive(env))
                     ) {
+                        const waHistRows =
+                            (
+                                await env.DB.prepare(
+                                    'SELECT direction, sender_type, body FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 8'
+                                )
+                                    .bind(Number(conv.id))
+                                    .all()
+                                    .catch(() => ({ results: [] }))
+                            ).results || [];
+                        const waHistText = waHistRows
+                            .reverse()
+                            .slice(0, -1)
+                            .map((h) => `${h.direction === 'inbound' ? 'Customer' : h.sender_type === 'bot' ? 'Assistant' : 'Agent'}: ${String(h.body || '').slice(0, 180)}`)
+                            .join('\n');
+                        const detectedLang = detectIndianLangFromText(txt);
                         const aiRes = await runStorefrontHelp(env, txt, {
                             role: conv.channel_role || 'retail',
                             customer_id: Number(conv.customer_id || 0),
                             channel: 'whatsapp',
+                            session_key: `wa:${Number(conv.id)}`,
+                            language: detectedLang,
+                            wa_history_text: waHistText,
                         });
                         if (aiRes?.success && aiRes?.reply) {
                             await sendInboxReplyD1(env, Number(conv.id), aiRes.reply, {
