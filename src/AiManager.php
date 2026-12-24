@@ -20,12 +20,22 @@ class AiManager
     private static ?self $instance = null;
     private ?PDO $pdo = null;
 
+    private const NVIDIA_AUTO_MODELS = [
+        'meta/llama-3.3-70b-instruct',
+        'nvidia/llama-3.1-nemotron-70b-instruct',
+        'meta/llama-3.1-70b-instruct',
+        'qwen/qwen2.5-72b-instruct',
+        'google/gemma-2-27b-it',
+        'mistralai/mixtral-8x22b-instruct-v0.1',
+        'meta/llama-3.1-8b-instruct',
+    ];
+
     private const PROVIDER_ALLOWLIST = [
         'nvidia' => [
             'base_url' => 'https://integrate.api.nvidia.com/v1',
             'env_vars' => ['NVIDIA_API_KEY'],
-            'default_model' => 'meta/llama-3.3-70b-instruct',
-            'display_name' => 'NVIDIA NIM API (Llama / Nemotron)',
+            'default_model' => 'auto',
+            'display_name' => 'NVIDIA NIM API (All Models Auto)',
         ],
         'openai' => [
             'base_url' => 'https://api.openai.com/v1',
@@ -484,7 +494,7 @@ class AiManager
         if (!$this->isSafeExternalUrl($baseUrl, $key)) {
             return ['success' => false, 'status_code' => 400, 'message' => 'Base URL must match the approved public HTTPS endpoint for ' . $key . '.'];
         }
-        $modelId = preg_replace('/[^a-zA-Z0-9._:-]/', '', trim((string)($input['model_id'] ?? ($existing['model_id'] ?? ''))));
+        $modelId = preg_replace('/[^a-zA-Z0-9._:\/-]/', '', trim((string)($input['model_id'] ?? ($existing['model_id'] ?? ''))));
         $envVar = trim((string)($input['api_key_env_var'] ?? ($existing['api_key_env_var'] ?? '')));
         if ($envVar !== '' && !in_array($envVar, $spec['env_vars'], true)) {
             return ['success' => false, 'status_code' => 400, 'message' => 'Unallowlisted api_key_env_var for ' . $key . '.'];
@@ -805,9 +815,30 @@ class AiManager
         $key = (string)$provider['provider_key'];
         $apiKey = $this->resolveProviderApiKey($provider);
         $baseUrl = rtrim((string)$provider['base_url'], '/');
-        $model = trim((string)($provider['model_id'] ?? ''));
+        $configuredModel = trim((string)($provider['model_id'] ?? ''));
         $resolvedTarget = $baseUrl !== '' ? $this->resolveAndValidateExternalUrl($baseUrl, $key) : null;
-        if ($apiKey === '' || $model === '' || $resolvedTarget === null) {
+        if ($apiKey === '' || $resolvedTarget === null) {
+            return null;
+        }
+        $candidateModels = [$configuredModel !== '' ? $configuredModel : 'gpt-4o-mini'];
+        if ($key === 'nvidia') {
+            $discovered = [];
+            $pCfg = json_decode((string)($provider['config_json'] ?? '{}'), true);
+            if (is_array($pCfg) && !empty($pCfg['available_models']) && is_array($pCfg['available_models'])) {
+                foreach ($pCfg['available_models'] as $dm) {
+                    $dmStr = trim((string)$dm);
+                    if ($dmStr !== '' && !preg_match('/embed|rerank|guard|reward|whisper|tts|bge|nvclip|parse|ocr/i', $dmStr)) {
+                        $discovered[] = $dmStr;
+                    }
+                }
+            }
+            $rawCandidates = [];
+            if ($configuredModel !== '' && strtolower($configuredModel) !== 'auto') {
+                $rawCandidates[] = $configuredModel;
+            }
+            $rawCandidates = array_merge($rawCandidates, self::NVIDIA_AUTO_MODELS, array_slice($discovered, 0, 6));
+            $candidateModels = array_slice(array_values(array_unique($rawCandidates)), 0, 4);
+        } elseif ($configuredModel === '') {
             return null;
         }
         // Default 0/NULL daily_budget_usd safely to $5/day cap (matches Worker); negative values are rejected in saveProvider()
@@ -835,117 +866,127 @@ class AiManager
         }
 
         $maxTokens = max(128, min(2048, (int)($provider['max_tokens_per_call'] ?? 700)));
-        $headers = ['Content-Type: application/json'];
-        $url = '';
-        $payload = [];
+        $lastErrMsg = '';
+        foreach ($candidateModels as $model) {
+            $headers = ['Content-Type: application/json'];
+            $url = '';
+            $payload = [];
 
-        if ($key === 'gemini') {
-            $url = $baseUrl . '/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
-            $payload = [
-                'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
-                'contents' => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
-                'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => $maxTokens],
-            ];
-        } elseif ($key === 'anthropic') {
-            $url = $baseUrl . '/messages';
-            $headers[] = 'x-api-key: ' . $apiKey;
-            $headers[] = 'anthropic-version: 2023-06-01';
-            $payload = [
-                'model' => $model,
-                'max_tokens' => $maxTokens,
-                'temperature' => 0.2,
-                'system' => $systemPrompt,
-                'messages' => [['role' => 'user', 'content' => $userPrompt]],
-            ];
-        } else {
-            $url = $baseUrl . '/chat/completions';
-            $headers[] = 'Authorization: Bearer ' . $apiKey;
-            $payload = [
-                'model' => $model,
-                'temperature' => 0.2,
-                'max_tokens' => $maxTokens,
-                'messages' => [
-                    ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user', 'content' => $userPrompt],
-                ],
-            ];
-        }
-
-        $t0 = microtime(true);
-        $ch = curl_init($url);
-        $curlOpts = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ];
-        if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
-            $curlOpts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
-            $curlOpts[CURLOPT_REDIR_PROTOCOLS] = 0;
-        }
-        if ($resolvedTarget['ip'] !== '') {
-            $curlOpts[CURLOPT_RESOLVE] = ["{$resolvedTarget['host']}:443:{$resolvedTarget['ip']}"];
-        }
-        curl_setopt_array($ch, $curlOpts);
-        $raw = curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
-        $latencyMs = (int)max(1, round((microtime(true) - $t0) * 1000));
-        if ($raw === false || $code < 200 || $code >= 300) {
-            $errMsg = '';
-            if ($curlErr !== '') {
-                $errMsg = substr(str_replace($apiKey, '[redacted]', $curlErr), 0, 150);
-            } elseif (is_string($raw) && $raw !== '') {
-                $decErr = json_decode($raw, true);
-                $cand = is_array($decErr) ? ($decErr['error']['message'] ?? ($decErr['detail'] ?? ($decErr['message'] ?? ''))) : '';
-                $detail = is_string($cand) ? trim(preg_replace('/\s+/', ' ', str_replace($apiKey, '[redacted]', $cand))) : '';
-                $errMsg = $detail !== '' ? "HTTP {$code}: " . substr($detail, 0, 150) : "HTTP {$code}";
+            if ($key === 'gemini') {
+                $url = $baseUrl . '/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
+                $payload = [
+                    'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
+                    'contents' => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
+                    'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => $maxTokens],
+                ];
+            } elseif ($key === 'anthropic') {
+                $url = $baseUrl . '/messages';
+                $headers[] = 'x-api-key: ' . $apiKey;
+                $headers[] = 'anthropic-version: 2023-06-01';
+                $payload = [
+                    'model' => $model,
+                    'max_tokens' => $maxTokens,
+                    'temperature' => 0.2,
+                    'system' => $systemPrompt,
+                    'messages' => [['role' => 'user', 'content' => $userPrompt]],
+                ];
             } else {
-                $errMsg = "HTTP {$code}";
+                $url = $baseUrl . '/chat/completions';
+                $headers[] = 'Authorization: Bearer ' . $apiKey;
+                $payload = [
+                    'model' => $model,
+                    'temperature' => 0.2,
+                    'max_tokens' => $maxTokens,
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user', 'content' => $userPrompt],
+                    ],
+                ];
+            }
+
+            $t0 = microtime(true);
+            $ch = curl_init($url);
+            $curlOpts = [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_TIMEOUT => $key === 'nvidia' ? 10 : 15,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ];
+            if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+                $curlOpts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+                $curlOpts[CURLOPT_REDIR_PROTOCOLS] = 0;
+            }
+            if ($resolvedTarget['ip'] !== '') {
+                $curlOpts[CURLOPT_RESOLVE] = ["{$resolvedTarget['host']}:443:{$resolvedTarget['ip']}"];
+            }
+            curl_setopt_array($ch, $curlOpts);
+            $raw = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+            $latencyMs = (int)max(1, round((microtime(true) - $t0) * 1000));
+            if ($raw === false || $code < 200 || $code >= 300) {
+                if ($curlErr !== '') {
+                    $lastErrMsg = "{$model}: " . substr(str_replace($apiKey, '[redacted]', $curlErr), 0, 120);
+                } elseif (is_string($raw) && $raw !== '') {
+                    $decErr = json_decode($raw, true);
+                    $cand = is_array($decErr) ? ($decErr['error']['message'] ?? ($decErr['detail'] ?? ($decErr['message'] ?? ''))) : '';
+                    $detail = is_string($cand) ? trim(preg_replace('/\s+/', ' ', str_replace($apiKey, '[redacted]', $cand))) : '';
+                    $lastErrMsg = $detail !== '' ? "HTTP {$code} ({$model}): " . substr($detail, 0, 140) : "HTTP {$code} ({$model})";
+                } else {
+                    $lastErrMsg = "HTTP {$code} ({$model})";
+                }
+                if ($code === 401 || $code === 403) {
+                    break;
+                }
+                continue;
+            }
+            $dec = json_decode((string)$raw, true);
+            if (!is_array($dec)) {
+                $lastErrMsg = "Invalid JSON from {$model}";
+                continue;
+            }
+            $text = '';
+            $tokens = 0;
+            if ($key === 'gemini') {
+                $text = (string)($dec['candidates'][0]['content']['parts'][0]['text'] ?? '');
+                $tokens = (int)($dec['usageMetadata']['totalTokenCount'] ?? 0);
+            } elseif ($key === 'anthropic') {
+                $text = (string)($dec['content'][0]['text'] ?? '');
+                $tokens = (int)(($dec['usage']['input_tokens'] ?? 0) + ($dec['usage']['output_tokens'] ?? 0));
+            } else {
+                $rawContent = $dec['choices'][0]['message']['content'] ?? '';
+                if (is_string($rawContent)) {
+                    $text = $rawContent;
+                } elseif (is_array($rawContent)) {
+                    $text = implode('', array_map(static fn ($p) => is_array($p) ? (string)($p['text'] ?? '') : '', $rawContent));
+                }
+                $tokens = (int)($dec['usage']['total_tokens'] ?? 0);
+            }
+            if (trim($text) === '') {
+                $lastErrMsg = "Empty reply from {$model}";
+                continue;
             }
             try {
-                $this->pdo->prepare("UPDATE ai_providers SET last_status = 'error', last_error = ?, last_checked_at = ? WHERE provider_key = ?")
-                    ->execute([$errMsg, date('Y-m-d H:i:s'), $key]);
+                $this->pdo->prepare("UPDATE ai_providers SET last_status = 'healthy', last_error = '', last_checked_at = ? WHERE provider_key = ?")
+                    ->execute([date('Y-m-d H:i:s'), $key]);
             } catch (\Throwable $e) {
             }
-            return null;
+            return ['text' => trim($text), 'provider' => $key, 'model' => $model, 'tokens' => $tokens, 'latency_ms' => $latencyMs];
         }
-        $dec = json_decode((string)$raw, true);
-        if (!is_array($dec)) {
-            return null;
-        }
-        $text = '';
-        $tokens = 0;
-        if ($key === 'gemini') {
-            $text = (string)($dec['candidates'][0]['content']['parts'][0]['text'] ?? '');
-            $tokens = (int)($dec['usageMetadata']['totalTokenCount'] ?? 0);
-        } elseif ($key === 'anthropic') {
-            $text = (string)($dec['content'][0]['text'] ?? '');
-            $tokens = (int)(($dec['usage']['input_tokens'] ?? 0) + ($dec['usage']['output_tokens'] ?? 0));
-        } else {
-            $rawContent = $dec['choices'][0]['message']['content'] ?? '';
-            if (is_string($rawContent)) {
-                $text = $rawContent;
-            } elseif (is_array($rawContent)) {
-                $text = implode('', array_map(static fn ($p) => is_array($p) ? (string)($p['text'] ?? '') : '', $rawContent));
+        if ($lastErrMsg !== '') {
+            try {
+                $this->pdo->prepare("UPDATE ai_providers SET last_status = 'error', last_error = ?, last_checked_at = ? WHERE provider_key = ?")
+                    ->execute([substr($lastErrMsg, 0, 180), date('Y-m-d H:i:s'), $key]);
+            } catch (\Throwable $e) {
             }
-            $tokens = (int)($dec['usage']['total_tokens'] ?? 0);
         }
-        if (trim($text) === '') {
-            return null;
-        }
-        try {
-            $this->pdo->prepare("UPDATE ai_providers SET last_status = 'healthy', last_error = '', last_checked_at = ? WHERE provider_key = ?")
-                ->execute([date('Y-m-d H:i:s'), $key]);
-        } catch (\Throwable $e) {
-        }
-        return ['text' => trim($text), 'provider' => $key, 'model' => $model, 'tokens' => $tokens, 'latency_ms' => $latencyMs];
+        return null;
     }
 
     private function logAction(array $entry): void

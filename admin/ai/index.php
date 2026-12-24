@@ -142,17 +142,30 @@ async function aiLoadOverview() {
     document.getElementById('aiProvidersList').innerHTML = (d.providers || []).map(p => {
         const isNv = p.provider_key === 'nvidia';
         const keyHint = isNv ? 'nvapi-... (NVIDIA NIM API key)' : 'New API key (optional)';
-        const modelHint = isNv ? 'meta/llama-3.3-70b-instruct' : 'Model ID';
+        const modelHint = isNv ? 'auto (all best NVIDIA models)' : 'Model ID';
+        const nvCount = isNv && Array.isArray(p.config?.available_models) ? p.config.available_models.length : 0;
+        const nvPresets = isNv ? [
+            'auto',
+            'meta/llama-3.3-70b-instruct',
+            'nvidia/llama-3.1-nemotron-70b-instruct',
+            'meta/llama-3.1-70b-instruct',
+            'qwen/qwen2.5-72b-instruct',
+            'google/gemma-2-27b-it',
+            'mistralai/mixtral-8x22b-instruct-v0.1',
+            'meta/llama-3.1-8b-instruct',
+            ...(Array.isArray(p.config?.available_models) ? p.config.available_models : [])
+        ].filter((v, i, a) => v && a.indexOf(v) === i) : [];
         return `
         <div style="padding:11px 13px; border:1.5px solid ${p.is_default ? '#D4AF37' : (isNv ? '#86EFAC' : '#EAE5D9')}; border-radius:10px; background:${p.is_default ? '#FFFDF5' : '#fff'};">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <strong>${aEsc(p.display_name)} (${aEsc(p.model_id)})${p.is_default ? ' <span class="adm-badge gold" style="font-size:10px;">DEFAULT</span>' : ''}</strong>
+                <strong>${aEsc(p.display_name)} (${aEsc(p.model_id)})${p.is_default ? ' <span class="adm-badge gold" style="font-size:10px;">DEFAULT</span>' : ''}${isNv ? ' <span class="adm-badge green" style="font-size:10px;">AUTO FALLBACK</span>' : ''}</strong>
                 <span class="adm-badge ${p.last_status === 'healthy' ? 'green' : 'gold'}">${aEsc(p.last_status)}</span>
             </div>
-            <div style="font-size:11.5px; color:#64748B; margin:4px 0;">Env: <code>${aEsc(p.api_key_env_var || 'none')}</code> &bull; Saved Key: <strong>${aEsc(p.masked_key || 'Unconfigured')}</strong>${isNv ? ' &bull; OpenAI-compatible <code>integrate.api.nvidia.com/v1</code>' : ''}</div>
+            <div style="font-size:11.5px; color:#64748B; margin:4px 0;">Env: <code>${aEsc(p.api_key_env_var || 'none')}</code> &bull; Saved Key: <strong>${aEsc(p.masked_key || 'Unconfigured')}</strong>${isNv ? ` &bull; <code>integrate.api.nvidia.com/v1</code>${nvCount ? ` &bull; <strong>${nvCount} models ready</strong>` : ' &bull; Use <code>auto</code> to try all best models automatically'}` : ''}</div>
             ${p.last_error ? `<div style="font-size:11px; color:#DC2626; margin:2px 0;">Last error: ${aEsc(p.last_error)}</div>` : ''}
             <div style="display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; align-items:center;">
-                <input type="text" id="provModel_${aEsc(p.provider_key)}" value="${aEsc(p.model_id)}" class="adm-form-input" style="height:32px; font-size:11.5px; flex:1; min-width:150px;" placeholder="${aEsc(modelHint)}">
+                <input type="text" id="provModel_${aEsc(p.provider_key)}" ${isNv ? 'list="nvModelsList"' : ''} value="${aEsc(p.model_id)}" class="adm-form-input" style="height:32px; font-size:11.5px; flex:1; min-width:150px;" placeholder="${aEsc(modelHint)}">
+                ${isNv ? `<datalist id="nvModelsList">${nvPresets.map(m => `<option value="${aEsc(m)}"></option>`).join('')}</datalist>` : ''}
                 <input type="password" id="provKey_${aEsc(p.provider_key)}" value="" class="adm-form-input" style="height:32px; font-size:11.5px; flex:1; min-width:160px;" placeholder="${aEsc(keyHint)}" autocomplete="off">
                 <input type="number" id="provBud_${aEsc(p.provider_key)}" value="${Number(p.daily_budget_usd || 5)}" min="1" step="0.5" title="Daily Budget USD" class="adm-form-input" style="height:32px; font-size:11.5px; width:64px;" placeholder="$">
                 <label style="font-size:11px; display:inline-flex; align-items:center; gap:3px;"><input type="checkbox" id="provEn_${aEsc(p.provider_key)}" ${p.is_enabled ? 'checked' : ''}> On</label>

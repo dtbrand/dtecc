@@ -83,12 +83,22 @@ const KNOWN_AUTOMATION_RULES = new Set([
     'daily_db_integrity_audit',
 ]);
 
+const NVIDIA_AUTO_MODELS = [
+    'meta/llama-3.3-70b-instruct',
+    'nvidia/llama-3.1-nemotron-70b-instruct',
+    'meta/llama-3.1-70b-instruct',
+    'qwen/qwen2.5-72b-instruct',
+    'google/gemma-2-27b-it',
+    'mistralai/mixtral-8x22b-instruct-v0.1',
+    'meta/llama-3.1-8b-instruct',
+];
+
 const AI_PROVIDER_ALLOWLIST = {
     nvidia: {
         base_url: 'https://integrate.api.nvidia.com/v1',
         env_vars: ['NVIDIA_API_KEY'],
-        default_model: 'meta/llama-3.3-70b-instruct',
-        display_name: 'NVIDIA NIM API (Llama / Nemotron)',
+        default_model: 'auto',
+        display_name: 'NVIDIA NIM API (All Models Auto)',
     },
     openai: {
         base_url: 'https://api.openai.com/v1',
@@ -887,106 +897,130 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt) {
         } catch {
             continue;
         }
-        const model = String(p.model_id || 'gpt-4o-mini');
+        const configuredModel = String(p.model_id || 'gpt-4o-mini').trim();
         const maxTok = Math.max(128, Math.min(2048, Number(p.max_tokens_per_call || 512)));
-        try {
-            let endpoint = `${baseUrl}/chat/completions`;
-            let headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` };
-            let payload = {
-                model,
-                max_tokens: maxTok,
-                temperature: 0.2,
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt },
-                ],
-            };
-            if (pKey === 'gemini') {
-                endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                headers = { 'Content-Type': 'application/json' };
-                payload = {
-                    contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-                    generationConfig: { maxOutputTokens: maxTok, temperature: 0.2 },
-                };
-            } else if (pKey === 'anthropic') {
-                endpoint = `${baseUrl}/messages`;
-                headers = {
-                    'Content-Type': 'application/json',
-                    'x-api-key': apiKey,
-                    'anthropic-version': '2023-06-01',
-                };
-                payload = {
+        let candidateModels = [configuredModel || 'gpt-4o-mini'];
+        if (pKey === 'nvidia') {
+            let discovered = [];
+            try {
+                const pCfg = JSON.parse(p.config_json || '{}') || {};
+                if (Array.isArray(pCfg.available_models)) {
+                    discovered = pCfg.available_models
+                        .map((m) => String(m || '').trim())
+                        .filter((m) => m && !/embed|rerank|guard|reward|whisper|tts|bge|nvclip|parse|ocr/i.test(m));
+                }
+            } catch {
+                discovered = [];
+            }
+            const rawList = [
+                ...(configuredModel && configuredModel.toLowerCase() !== 'auto' ? [configuredModel] : []),
+                ...NVIDIA_AUTO_MODELS,
+                ...discovered.slice(0, 6),
+            ];
+            candidateModels = [...new Set(rawList.filter(Boolean))].slice(0, 4);
+        }
+        let lastErrText = '';
+        for (const model of candidateModels) {
+            try {
+                let endpoint = `${baseUrl}/chat/completions`;
+                let headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` };
+                let payload = {
                     model,
                     max_tokens: maxTok,
-                    system: systemPrompt,
-                    messages: [{ role: 'user', content: userPrompt }],
+                    temperature: 0.2,
+                    messages: [
+                        { role: 'system', content: systemPrompt },
+                        { role: 'user', content: userPrompt },
+                    ],
                 };
-            }
-            const res = await fetch(endpoint, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(payload),
-                signal: AbortSignal.timeout(15000),
-            });
-            if (!res.ok) {
-                const rawErr = await res.text().catch(() => '');
-                let detail = '';
-                try {
-                    const pe = JSON.parse(rawErr);
-                    detail = String(pe?.error?.message || pe?.detail || pe?.message || '').trim();
-                } catch {
-                    detail = '';
+                if (pKey === 'gemini') {
+                    endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                    headers = { 'Content-Type': 'application/json' };
+                    payload = {
+                        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+                        generationConfig: { maxOutputTokens: maxTok, temperature: 0.2 },
+                    };
+                } else if (pKey === 'anthropic') {
+                    endpoint = `${baseUrl}/messages`;
+                    headers = {
+                        'Content-Type': 'application/json',
+                        'x-api-key': apiKey,
+                        'anthropic-version': '2023-06-01',
+                    };
+                    payload = {
+                        model,
+                        max_tokens: maxTok,
+                        system: systemPrompt,
+                        messages: [{ role: 'user', content: userPrompt }],
+                    };
                 }
-                const safeDetail = detail
-                    ? detail.replaceAll(apiKey, '[redacted]').replace(/\s+/g, ' ').slice(0, 150)
-                    : '';
-                const errText = safeDetail ? `HTTP ${res.status}: ${safeDetail}` : `HTTP ${res.status}`;
-                await env.DB.prepare(
-                    "UPDATE ai_providers SET last_status = 'error', last_error = ?, last_checked_at = ? WHERE provider_key = ?"
-                )
-                    .bind(errText, nowSql(), pKey)
-                    .run()
-                    .catch(() => null);
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(payload),
+                    signal: AbortSignal.timeout(pKey === 'nvidia' ? 10000 : 15000),
+                });
+                if (!res.ok) {
+                    const rawErr = await res.text().catch(() => '');
+                    let detail = '';
+                    try {
+                        const pe = JSON.parse(rawErr);
+                        detail = String(pe?.error?.message || pe?.detail || pe?.message || '').trim();
+                    } catch {
+                        detail = '';
+                    }
+                    const safeDetail = detail
+                        ? detail.replaceAll(apiKey, '[redacted]').replace(/\s+/g, ' ').slice(0, 140)
+                        : '';
+                    lastErrText = safeDetail ? `HTTP ${res.status} (${model}): ${safeDetail}` : `HTTP ${res.status} (${model})`;
+                    // Stop immediately on invalid auth/key (retrying other models wastes time)
+                    if (res.status === 401 || res.status === 403) {
+                        break;
+                    }
+                    continue;
+                }
+                const decoded = await res.json().catch(() => null);
+                let txt = '';
+                let tokens = 0;
+                if (pKey === 'gemini') {
+                    txt = String(decoded?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+                    tokens = Number(decoded?.usageMetadata?.totalTokenCount || 0);
+                } else if (pKey === 'anthropic') {
+                    txt = String(decoded?.content?.[0]?.text || '');
+                    tokens = Number(decoded?.usage?.output_tokens || 0);
+                } else {
+                    const rawContent = decoded?.choices?.[0]?.message?.content;
+                    if (typeof rawContent === 'string') {
+                        txt = rawContent;
+                    } else if (Array.isArray(rawContent)) {
+                        txt = rawContent.map((part) => String(part?.text || '')).join('');
+                    }
+                    tokens = Number(decoded?.usage?.total_tokens || 0);
+                }
+                if (txt.trim()) {
+                    await env.DB.prepare(
+                        "UPDATE ai_providers SET last_status = 'healthy', last_error = '', last_checked_at = ? WHERE provider_key = ?"
+                    )
+                        .bind(nowSql(), pKey)
+                        .run()
+                        .catch(() => null);
+                    return { text: txt.trim(), provider: pKey, model, tokens };
+                }
+                lastErrText = `Empty reply from ${model}`;
+            } catch (err) {
+                lastErrText = `${model}: ${String(err?.message || 'LLM request failed')
+                    .replaceAll(apiKey, '[redacted]')
+                    .slice(0, 120)}`;
                 continue;
             }
-            const decoded = await res.json().catch(() => null);
-            let txt = '';
-            let tokens = 0;
-            if (pKey === 'gemini') {
-                txt = String(decoded?.candidates?.[0]?.content?.parts?.[0]?.text || '');
-                tokens = Number(decoded?.usageMetadata?.totalTokenCount || 0);
-            } else if (pKey === 'anthropic') {
-                txt = String(decoded?.content?.[0]?.text || '');
-                tokens = Number(decoded?.usage?.output_tokens || 0);
-            } else {
-                const rawContent = decoded?.choices?.[0]?.message?.content;
-                if (typeof rawContent === 'string') {
-                    txt = rawContent;
-                } else if (Array.isArray(rawContent)) {
-                    txt = rawContent.map((part) => String(part?.text || '')).join('');
-                }
-                tokens = Number(decoded?.usage?.total_tokens || 0);
-            }
-            if (txt.trim()) {
-                await env.DB.prepare(
-                    "UPDATE ai_providers SET last_status = 'healthy', last_error = '', last_checked_at = ? WHERE provider_key = ?"
-                )
-                    .bind(nowSql(), pKey)
-                    .run()
-                    .catch(() => null);
-                return { text: txt.trim(), provider: pKey, model, tokens };
-            }
-        } catch (err) {
-            const errText = String(err?.message || 'LLM request failed')
-                .replaceAll(apiKey, '[redacted]')
-                .slice(0, 150);
+        }
+        if (lastErrText) {
             await env.DB.prepare(
                 "UPDATE ai_providers SET last_status = 'error', last_error = ?, last_checked_at = ? WHERE provider_key = ?"
             )
-                .bind(errText, nowSql(), pKey)
+                .bind(lastErrText.slice(0, 180), nowSql(), pKey)
                 .run()
                 .catch(() => null);
-            continue;
         }
     }
     return null;
@@ -2020,15 +2054,28 @@ export async function handleAiApi(request, url, env, session) {
         let ok = false;
         let httpCode = 0;
         let errMsg = '';
+        let discoveredModels = [];
         try {
-            const resp = await fetch(probeUrl, { headers: hdrs, signal: AbortSignal.timeout(8000) });
+            const resp = await fetch(probeUrl, { headers: hdrs, signal: AbortSignal.timeout(10000) });
             httpCode = resp.status;
             ok = resp.ok;
-            if (!ok) {
-                const rawErr = await resp.text().catch(() => '');
+            const rawBody = await resp.text().catch(() => '');
+            if (ok && key === 'nvidia') {
+                try {
+                    const parsedOk = JSON.parse(rawBody);
+                    if (Array.isArray(parsedOk?.data)) {
+                        discoveredModels = parsedOk.data
+                            .map((m) => String(m?.id || '').trim())
+                            .filter((m) => m && !/embed|rerank|guard|reward|whisper|tts|bge|nvclip|parse|ocr/i.test(m))
+                            .slice(0, 40);
+                    }
+                } catch {
+                    discoveredModels = [];
+                }
+            } else if (!ok) {
                 let detail = '';
                 try {
-                    const parsedErr = JSON.parse(rawErr);
+                    const parsedErr = JSON.parse(rawBody);
                     detail = String(
                         parsedErr?.error?.message ||
                             parsedErr?.detail ||
@@ -2051,18 +2098,34 @@ export async function handleAiApi(request, url, env, session) {
         }
         const latencyMs = Math.max(1, Date.now() - t0);
         const nextStatus = ok ? 'healthy' : 'error';
-        await env.DB.prepare(
-            'UPDATE ai_providers SET last_status = ?, last_error = ?, last_checked_at = ? WHERE provider_key = ?'
-        )
-            .bind(nextStatus, errMsg, now, key)
-            .run();
+        if (ok && key === 'nvidia' && discoveredModels.length > 0) {
+            let pCfg = {};
+            try {
+                pCfg = JSON.parse(row.config_json || '{}') || {};
+            } catch {
+                pCfg = {};
+            }
+            pCfg.available_models = discoveredModels;
+            pCfg.available_models_count = discoveredModels.length;
+            await env.DB.prepare(
+                'UPDATE ai_providers SET config_json = ?, last_status = ?, last_error = ?, last_checked_at = ? WHERE provider_key = ?'
+            )
+                .bind(JSON.stringify(pCfg), nextStatus, errMsg, now, key)
+                .run();
+        } else {
+            await env.DB.prepare(
+                'UPDATE ai_providers SET last_status = ?, last_error = ?, last_checked_at = ? WHERE provider_key = ?'
+            )
+                .bind(nextStatus, errMsg, now, key)
+                .run();
+        }
         await logAiAction(env, {
             channel: 'admin',
             actor_role: String(session.admin?.role || 'admin'),
             actor_id: adminId,
             provider_key: key,
             model_id: String(row.model_id || ''),
-            prompt_preview: `test_provider ${key} -> ${nextStatus}${errMsg ? ` (${errMsg})` : ''}`,
+            prompt_preview: `test_provider ${key} -> ${nextStatus}${discoveredModels.length ? ` (${discoveredModels.length} models)` : ''}${errMsg ? ` (${errMsg})` : ''}`,
             tool_called: 'test_provider',
             action_risk: 'read',
             status: ok ? 'completed' : 'error',
@@ -2075,9 +2138,13 @@ export async function handleAiApi(request, url, env, session) {
                 status: nextStatus,
                 http_code: httpCode,
                 latency_ms: latencyMs,
+                models_count: discoveredModels.length,
+                available_models: discoveredModels,
                 last_error: errMsg,
                 message: ok
-                    ? `Connected to ${row.display_name} in ${latencyMs}ms.`
+                    ? key === 'nvidia' && discoveredModels.length > 0
+                        ? `Connected to ${row.display_name} — ${discoveredModels.length} chat models discovered (Auto fallback active) in ${latencyMs}ms.`
+                        : `Connected to ${row.display_name} in ${latencyMs}ms.`
                     : `Provider probe failed (${errMsg}).`,
             },
             ok ? 200 : 502
