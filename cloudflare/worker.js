@@ -1133,10 +1133,46 @@ ${pdpBootstrapLines}
         }
     }
 
+    // Inject live D1 active product IDs into EVERY storefront page BEFORE paint so deleted products never flash
+    let ssrProdGuard = '';
+    if (env?.DB) {
+        try {
+            const pRows =
+                (
+                    await env.DB.prepare(
+                        "SELECT id FROM products WHERE status != 'draft' ORDER BY id ASC LIMIT 500"
+                    ).all()
+                ).results || [];
+            const activeIds = pRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
+            const activeSet = new Set(activeIds);
+            // Collect any static [data-product-id="N"] embedded in the HTML template that is NOT live in D1
+            const staleIds = new Set();
+            const pidRx = /data-product-id=["'](\d+)["']/gi;
+            let pm;
+            while ((pm = pidRx.exec(html)) !== null) {
+                const sid = Number(pm[1]);
+                if (sid > 0 && !activeSet.has(sid)) staleIds.add(sid);
+            }
+            const staleCss =
+                staleIds.size > 0
+                    ? `<style id="dtStaleProdGuard">${[...staleIds]
+                          .map((id) => `[data-product-id="${id}"]`)
+                          .join(',')}{display:none!important;}</style>`
+                    : '';
+            ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeIds)};</script>${staleCss}`;
+        } catch {
+            ssrProdGuard = '';
+        }
+    }
+
     const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     if (html.toLowerCase().includes('</head>')) {
-        html = injectBeforeFirstTag(html, '</head>', `${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}`);
+        html = injectBeforeFirstTag(
+            html,
+            '</head>',
+            `${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
+        );
     }
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=cf"></script>');

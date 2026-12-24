@@ -1403,6 +1403,12 @@
 
         try {
             var items = JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || 'null');
+            if (Array.isArray(items) && Array.isArray(window.DT_LIVE_ACTIVE_PRODUCT_IDS)) {
+                var liveIdSet = new Set(window.DT_LIVE_ACTIVE_PRODUCT_IDS.map(Number));
+                items = items.filter(function (it) {
+                    return it && liveIdSet.has(Number(it.id));
+                });
+            }
             if (Array.isArray(items) && Array.isArray(window.allProducts) && window.allProducts.length > 0) {
                 items = items
                     .map(function (it) {
