@@ -342,7 +342,8 @@
                           .slice(0, 15)
                           .map((cp) => {
                               const st = String(cp.status || 'queued').toLowerCase();
-                              const badgeCls = st === 'sent' ? 'success' : 'gold';
+                              const badgeCls =
+                                  st === 'sent' ? 'success' : st === 'failed' ? 'danger' : st === 'partial' ? 'warning' : 'gold';
                               return `<tr>
                                   <td><code>WA-${Number(cp.id)}</code></td>
                                   <td><strong>${esc(cp.title || 'WhatsApp Broadcast')}</strong></td>
@@ -494,10 +495,13 @@
                               const msgSnippet = l.message || l.content || l.subject || '';
                               const refId = l.provider_msg_id || l.template_key || `wamid.${l.id || 1}`;
                               const ts = l.sent_at || l.created_at;
+                              const errLine = l.error_message
+                                  ? `<div style="font-size:11px; color:#DC2626; margin-top:2px; font-weight:600;">${esc(l.error_message)}</div>`
+                                  : '';
                               return `<tr>
                                   <td><strong style="color:#111827; font-size:13px;">${esc(rName)}</strong></td>
                                   <td><code style="color:#15803D; font-size:12px;">${esc(l.recipient || '—')}</code></td>
-                                  <td style="font-size:12px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(msgSnippet)}</td>
+                                  <td style="font-size:12px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:normal;">${esc(msgSnippet)}${errLine}</td>
                                   <td><code style="font-size:11px; background:#F1F5F9; padding:2px 6px; border-radius:4px;">${esc(String(refId).slice(0, 22))}</code></td>
                                   <td><span class="adm-badge ${stCls}">${esc(st.toUpperCase())}</span></td>
                                   <td style="font-size:11.5px; color:#64748B;">${esc(fmtDateShort(ts))}</td>

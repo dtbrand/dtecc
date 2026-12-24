@@ -5018,7 +5018,7 @@ async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
             previewUrl: true,
         });
         await env.DB.prepare(
-            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         )
             .bind(
                 'whatsapp',
@@ -5027,7 +5027,8 @@ async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
                 String(subject || templateKey || 'Auto WhatsApp').slice(0, 120),
                 String(text || '').slice(0, 240),
                 sendRes.provider,
-                sendRes.status
+                sendRes.status,
+                sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300)
             )
             .run()
             .catch(() => null);
@@ -10515,7 +10516,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         waCfg.configured ? 'sent' : 'queued'
                     )
                     .run();
-                const campId = `WA-${ins.meta?.last_row_id || 1}`;
+                const campIdNum = Number(ins.meta?.last_row_id || 1);
+                const campId = `WA-${campIdNum}`;
+                const errors = [];
                 for (const c of matched) {
                     const digits = String(c.phone || '').replace(/\D+/g, '');
                     const normP = digits.length === 10 ? `91${digits}` : digits;
@@ -10527,6 +10530,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     let rowStatus = 'queued';
                     let rowProvider = waCfg.configured ? 'whatsapp_cloud' : 'manual_wa_me';
                     let refId = campId;
+                    let rowError = '';
                     if (waCfg.configured && sentCount + failedCount < MAX_LIVE_BATCH) {
                         const personalized = msgText.replace(/\{\{\s*name\s*\}\}/gi, String(c.name || 'Customer'));
                         const sendRes = await sendMetaWhatsAppMessage(env, {
@@ -10539,13 +10543,18 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         rowStatus = sendRes.status;
                         rowProvider = sendRes.provider;
                         if (sendRes.messageId) refId = sendRes.messageId;
-                        if (sendRes.ok) sentCount++;
-                        else failedCount++;
+                        if (sendRes.ok) {
+                            sentCount++;
+                        } else {
+                            failedCount++;
+                            rowError = String(sendRes.error || 'Meta delivery failed');
+                            if (errors.length < 5) errors.push({ phone: `+${normP}`, error: rowError });
+                        }
                     } else {
                         queuedCount++;
                     }
                     await env.DB.prepare(
-                        'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+                        'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
                     )
                         .bind(
                             'whatsapp',
@@ -10554,15 +10563,30 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                             c.name || campTitle,
                             (msgText || `[Template: ${templateName}]`).slice(0, 240),
                             rowProvider,
-                            rowStatus
+                            rowStatus,
+                            rowError.slice(0, 300)
                         )
                         .run()
                         .catch(() => null);
                 }
+                const finalCampStatus =
+                    sentCount > 0 && failedCount === 0
+                        ? 'sent'
+                        : sentCount > 0 && failedCount > 0
+                          ? 'partial'
+                          : failedCount > 0
+                            ? 'failed'
+                            : 'queued';
+                await env.DB.prepare('UPDATE whatsapp_campaigns SET status = ? WHERE id = ?')
+                    .bind(finalCampStatus, campIdNum)
+                    .run()
+                    .catch(() => null);
                 const outboxLogged = sentCount + failedCount + queuedCount;
+                const firstErr = errors[0]?.error || '';
                 return jsonResponse({
                     success: true,
                     campaign_id: campId,
+                    campaign_status: finalCampStatus,
                     segment: audience,
                     provider: waCfg.configured ? 'whatsapp_cloud' : 'manual_wa_me',
                     recipients_count: rcptCount,
@@ -10571,8 +10595,11 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     queued_count: queuedCount,
                     excluded_opted_out: excludedOptedOut,
                     outbox_logged: outboxLogged,
+                    first_error: firstErr,
+                    errors,
+                    api_version_used: waCfg.apiVersion,
                     message: waCfg.configured
-                        ? `Broadcast ${campId}: ${sentCount} sent live via Meta Cloud API, ${failedCount} failed, ${queuedCount} queued, ${excludedOptedOut} opted-out skipped.`
+                        ? `Broadcast ${campId}: ${sentCount} sent live, ${failedCount} failed, ${queuedCount} queued, ${excludedOptedOut} opted-out skipped.${firstErr ? ' Reason: ' + firstErr : ''}`
                         : `Broadcast campaign ${campId} queued (${outboxLogged} opted-in queued, ${excludedOptedOut} opted-out skipped). Configure Meta Cloud API token for live dispatch.`,
                 });
             }
@@ -10625,7 +10652,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 });
                 const wamid = sendRes.messageId || `wamid.${Date.now()}`;
                 await env.DB.prepare(
-                    'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
                 )
                     .bind(
                         'whatsapp',
@@ -10634,7 +10661,8 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         recipientName,
                         msgText || `[Template: ${templateName}]`,
                         sendRes.provider,
-                        sendRes.status
+                        sendRes.status,
+                        sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300)
                     )
                     .run();
                 if (sendRes.configured && !sendRes.ok) {

@@ -3148,7 +3148,9 @@ export async function resolveWhatsAppCloudConfig(env) {
     const appSecret = cleanVal(cfg.app_secret || env.WHATSAPP_APP_SECRET || env.META_APP_SECRET);
     const verifyToken = cleanVal(cfg.webhook_verify_token || env.WHATSAPP_VERIFY_TOKEN || env.WA_VERIFY_TOKEN);
     const rawVer = cleanVal(cfg.api_version || env.WA_API_VERSION || 'v21.0');
-    const apiVersion = /^v\d{2}\.\d+$/.test(rawVer) ? rawVer : 'v21.0';
+    const verMatch = rawVer.match(/^v(\d{2})\.(\d+)$/);
+    const verNum = verMatch ? Number(verMatch[1]) : 0;
+    const apiVersion = verMatch && verNum >= 17 && verNum <= 24 ? rawVer : 'v21.0';
     return {
         accessToken,
         phoneNumberId,
@@ -3242,13 +3244,17 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
                 httpStatus: resp.status,
             };
         }
+        const errObj = decoded?.error || {};
+        const errCode = errObj.code ? `[#${errObj.code}${errObj.error_subcode ? '/' + errObj.error_subcode : ''}] ` : '';
+        const errDetail = errObj.error_data?.details ? ` — ${String(errObj.error_data.details)}` : '';
         return {
             ok: false,
             configured: true,
             provider: 'whatsapp_cloud',
             status: 'failed',
             messageId: `wam_${randomHex(6)}`,
-            error: String(decoded?.error?.message || `Meta Graph HTTP ${resp.status}`).slice(0, 240),
+            error: `${errCode}${String(errObj.message || `Meta Graph HTTP ${resp.status}`)}${errDetail}`.slice(0, 300),
+            errorCode: Number(errObj.code || 0),
             httpStatus: resp.status,
         };
     } catch (err) {
