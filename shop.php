@@ -524,9 +524,6 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
                         <span class="card-price-discount"><?= $pDiscountPct ?>% OFF</span>
                         <?php endif; ?>
                     </div>
-                    <div class="card-btn-row" style="margin-top:8px; display:flex; gap:6px;">
-                        <button type="button" class="dt-btn dt-btn-pale dt-compare-btn" data-id="<?= (int)$p['id'] ?>" aria-pressed="false" style="width:100%; padding:6px 8px; font-size:0.74rem; font-weight:700; border-radius:8px; cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleCompare==='function'){window.dtToggleCompare(<?= (int)$p['id'] ?>);}">Compare</button>
-                    </div>
                 </div>
             </article>
             <?php endforeach; ?>

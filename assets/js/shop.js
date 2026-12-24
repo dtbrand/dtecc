@@ -934,18 +934,7 @@
                     ? '<span class="card-old-price">₹' + Math.round(oldP).toLocaleString('en-IN') + '</span>'
                     : '') +
                 (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
-                '</div>' +
-                '<div class="card-btn-row" style="display:flex;gap:6px;"><button type="button" class="card-add-cart-btn" data-id="' +
-                escShopAttr(pid) +
-                '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtAddToCart===\'function\'){window.dtAddToCart(' +
-                Number(pid) +
-                ');}">' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button>' +
-                '<button type="button" class="dt-btn dt-btn-pale dt-compare-btn" data-id="' +
-                escShopAttr(pid) +
-                '" aria-pressed="false" style="padding:6px 10px;font-size:0.74rem;font-weight:700;border-radius:8px;cursor:pointer;" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleCompare===\'function\'){window.dtToggleCompare(' +
-                Number(pid) +
-                ');}">Compare</button></div></div>';
+                '</div></div>';
             pGrid.appendChild(art);
         });
     }
