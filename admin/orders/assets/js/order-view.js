@@ -1660,8 +1660,8 @@
                     : `<span style="font-size:10.5px; font-weight:800; border:2px solid #181512; padding:3px 10px; border-radius:4px; background:#181512; color:#FFFFFF; letter-spacing:0.5px; display:inline-block;">PREPAID</span>`;
                 const awbToolbarHtml = `
                     <div style="max-width:440px; margin:0 auto 10px auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:#FAF7F0; border:1px solid #E5D5A8; border-radius:8px; padding:8px 10px;">
-                        <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 12px;" onclick="window.DT_ORDERS.generateDelhiveryAwb('${escLbl(order.id)}', this)">${realAwb ? 'Verify / View AWB' : 'Auto-Generate Delhivery AWB'}</button>
-                        ${realAwb ? `<button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px;" onclick="window.DT_ORDERS.syncDelhiveryTracking('${escLbl(order.id)}', '${escLbl(realAwb)}', this)">Sync Tracking</button>` : ''}
+                        <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 12px;" onclick="window.DT_ORDER_VIEW.generateDelhiveryAwb('${escLbl(order.id)}', this)">${realAwb ? 'Verify / View AWB' : 'Auto-Generate Delhivery AWB'}</button>
+                        ${realAwb ? `<button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px;" onclick="window.DT_ORDER_VIEW.syncDelhiveryTracking('${escLbl(order.id)}', '${escLbl(realAwb)}', this)">Sync Tracking</button>` : ''}
                         <div id="dtModalAwbMsg" style="width:100%; display:none; font-size:11px; font-weight:700; padding:6px 8px; border-radius:6px;"></div>
                     </div>`;
 
