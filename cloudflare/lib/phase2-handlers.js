@@ -1733,7 +1733,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     const langInstruction = resolveLanguageInstruction(ctx?.language || '');
     const llm = await callActiveLlmGrounded(
         env,
-        `You are a warm, ChatGPT/Gemini-quality stylist & concierge for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a real friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Ask helpful follow-up questions (e.g., budget, occasion, Order ID + mobile when needed).${langInstruction}`,
+        `You are a warm, natural Indian female stylist at DT Brand's & Jai Hanuman Tex (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros, zero repeating what the user already said. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.${langInstruction}`,
         `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`
     );
     if (llm) {

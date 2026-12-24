@@ -1570,7 +1570,7 @@ class AiManager
         $langCode = strtolower(trim((string)($ctx['language'] ?? '')));
         $langInstr = isset($langMap[$langCode]) ? "\nRESPONSE LANGUAGE: Reply strictly in {$langMap[$langCode]}. Keep SKUs, order numbers and ₹ amounts accurate." : '';
         $llm = $this->callLlmGrounded(
-            'You are a warm, human-like stylist & concierge for DT Brand\'s & Jai Hanuman Tex (Surat, Gujarat). Speak naturally like a friendly boutique advisor (never robotic). Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or B2B trade rates. Keep answers short, helpful, and natural for voice readout.' . $langInstr,
+            'You are a warm, natural Indian female stylist at DT Brand\'s & Jai Hanuman Tex (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.' . $langInstr,
             "USER ROLE: {$role}\nCURRENT MESSAGE: {$cleanMsg}\nVERIFIED FACTS:\n" . implode("\n", $facts)
         );
         if ($llm !== null) {
