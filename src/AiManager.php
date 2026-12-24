@@ -879,7 +879,7 @@ class AiManager
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_TIMEOUT => 12,
+            CURLOPT_TIMEOUT => 15,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
@@ -894,9 +894,26 @@ class AiManager
         curl_setopt_array($ch, $curlOpts);
         $raw = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
         curl_close($ch);
         $latencyMs = (int)max(1, round((microtime(true) - $t0) * 1000));
         if ($raw === false || $code < 200 || $code >= 300) {
+            $errMsg = '';
+            if ($curlErr !== '') {
+                $errMsg = substr(str_replace($apiKey, '[redacted]', $curlErr), 0, 150);
+            } elseif (is_string($raw) && $raw !== '') {
+                $decErr = json_decode($raw, true);
+                $cand = is_array($decErr) ? ($decErr['error']['message'] ?? ($decErr['detail'] ?? ($decErr['message'] ?? ''))) : '';
+                $detail = is_string($cand) ? trim(preg_replace('/\s+/', ' ', str_replace($apiKey, '[redacted]', $cand))) : '';
+                $errMsg = $detail !== '' ? "HTTP {$code}: " . substr($detail, 0, 150) : "HTTP {$code}";
+            } else {
+                $errMsg = "HTTP {$code}";
+            }
+            try {
+                $this->pdo->prepare("UPDATE ai_providers SET last_status = 'error', last_error = ?, last_checked_at = ? WHERE provider_key = ?")
+                    ->execute([$errMsg, date('Y-m-d H:i:s'), $key]);
+            } catch (\Throwable $e) {
+            }
             return null;
         }
         $dec = json_decode((string)$raw, true);
@@ -912,11 +929,21 @@ class AiManager
             $text = (string)($dec['content'][0]['text'] ?? '');
             $tokens = (int)(($dec['usage']['input_tokens'] ?? 0) + ($dec['usage']['output_tokens'] ?? 0));
         } else {
-            $text = (string)($dec['choices'][0]['message']['content'] ?? '');
+            $rawContent = $dec['choices'][0]['message']['content'] ?? '';
+            if (is_string($rawContent)) {
+                $text = $rawContent;
+            } elseif (is_array($rawContent)) {
+                $text = implode('', array_map(static fn ($p) => is_array($p) ? (string)($p['text'] ?? '') : '', $rawContent));
+            }
             $tokens = (int)($dec['usage']['total_tokens'] ?? 0);
         }
         if (trim($text) === '') {
             return null;
+        }
+        try {
+            $this->pdo->prepare("UPDATE ai_providers SET last_status = 'healthy', last_error = '', last_checked_at = ? WHERE provider_key = ?")
+                ->execute([date('Y-m-d H:i:s'), $key]);
+        } catch (\Throwable $e) {
         }
         return ['text' => trim($text), 'provider' => $key, 'model' => $model, 'tokens' => $tokens, 'latency_ms' => $latencyMs];
     }
@@ -1307,15 +1334,34 @@ class AiManager
                 $replyText = "Matching active items for your tier ({$role}):\n- " . implode("\n- ", $summaryLines);
             }
         } else {
-            // Knowledge base retrieval + human handoff keywords
+            // Knowledge base retrieval with synonym expansion + conversational intents
             $docs = $this->getKnowledgeDocs($isAdmin ? 'admin' : $role);
+            $kwGroups = [
+                ['match' => ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], 'doc' => ['return', 'refund', 'exchange']],
+                ['match' => ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'time', 'days', 'kab'], 'doc' => ['shipping', 'delivery', 'dispatch']],
+                ['match' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], 'doc' => ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller']],
+                ['match' => ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash'], 'doc' => ['payment', 'upi', 'cod', 'razorpay']],
+                ['match' => ['whatsapp', 'support', 'contact', 'number', 'phone'], 'doc' => ['whatsapp', 'support']],
+            ];
             $matchedDocs = [];
             foreach ($docs as $d) {
                 $hay = strtolower(($d['title'] ?? '') . ' ' . ($d['category'] ?? '') . ' ' . ($d['content'] ?? ''));
-                foreach (['return', 'refund', 'exchange', 'shipping', 'delivery', 'b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'payment', 'upi', 'cod', 'razorpay', 'whatsapp', 'support'] as $kw) {
-                    if (str_contains($lower, $kw) && str_contains($hay, $kw)) {
-                        $matchedDocs[] = $d;
-                        break;
+                foreach ($kwGroups as $g) {
+                    $mHit = false;
+                    foreach ($g['match'] as $m) {
+                        if (str_contains($lower, $m)) {
+                            $mHit = true;
+                            break;
+                        }
+                    }
+                    if (!$mHit) {
+                        continue;
+                    }
+                    foreach ($g['doc'] as $dk) {
+                        if (str_contains($hay, $dk)) {
+                            $matchedDocs[] = $d;
+                            break 2;
+                        }
                     }
                 }
             }
@@ -1329,6 +1375,7 @@ class AiManager
                 $replyText = 'I have prepared direct handoff options to our Surat support team. You can log a support ticket below or chat directly on WhatsApp (+91 70463 63528).';
             } else {
                 $langChoice = trim($lower);
+                $activeLangKey = strtolower(trim((string)($ctx['language'] ?? '')));
                 $langReplies = [
                     'hindi' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है — जैसे *"₹5000 के अंदर सिल्क साड़ी"*, *"बनारसी कलेक्शन"*, शिपिंग जानकारी, या अपना ऑर्डर ट्रैक करना है?',
                     'हिन्दी' => 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको कौन सी साड़ी देखनी है?',
@@ -1348,13 +1395,42 @@ class AiManager
                     $toolCalled = 'language_switch';
                     $facts[] = "User switched language to {$langChoice}.";
                     $replyText = $langReplies[$langChoice];
+                } elseif (preg_match('/\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho)\b/i', $lower)) {
+                    $toolCalled = 'small_talk';
+                    $facts[] = 'Friendly wellbeing check.';
+                    $replyText = $activeLangKey === 'hi-in'
+                        ? 'मैं बिल्कुल ठीक हूँ, धन्यवाद! 😊 बताइए आज कौन सी साड़ी दिखाऊँ — या शिपिंग/ऑर्डर से जुड़ा कोई सवाल है?'
+                        : ($activeLangKey === 'hi-latn'
+                            ? 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi sarees"*, shipping ya order status?'
+                            : "I'm doing great, thank you! 😊 How can I help you today — silk sarees by budget, Banarasi collection, shipping, or order tracking?");
+                } elseif (preg_match('/\b(about|brand|company|who\s*are\s*you|dt\s*brand|jai\s*hanuman|surat|address|location|shop\s*address|owner)\b/i', $lower)) {
+                    $toolCalled = 'brand_info';
+                    $facts[] = "DT Brand's & Jai Hanuman Tex is a Surat-based ethnic wear and silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India. Official WhatsApp: +91 70463 63528.";
+                    $replyText = $activeLangKey === 'hi-latn'
+                        ? "**DT Brand's & Jai Hanuman Tex** Surat-based ethnic wear aur silk saree brand hai. Hum direct Surat depot se Retail, Reseller, Retailer aur Wholesale buyers ko Pan-India dispatch dete hain.\n\nOfficial WhatsApp: +91 70463 63528"
+                        : "**DT Brand's & Jai Hanuman Tex** is a Surat-based ethnic wear & silk saree house serving retail, reseller, retailer, and wholesale buyers with direct Surat depot dispatch across India.\n\nOfficial WhatsApp: +91 70463 63528";
+                } elseif (preg_match('/\b(change|exchange|replace|return|badal|badalna)\b/i', $lower)) {
+                    $toolCalled = 'exchange_policy';
+                    $handoffSuggested = true;
+                    $facts[] = 'For product change, exchange, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).';
+                    $replyText = $activeLangKey === 'hi-latn'
+                        ? "Product **Change / Exchange** ya return ke liye apna **Order Number** aur photo/video hamare official WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!"
+                        : 'For a **change, exchange, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below so our Surat team can assist right away.';
+                } elseif (preg_match('/\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye)\b/i', $lower)) {
+                    $toolCalled = 'small_talk';
+                    $facts[] = 'Polite thank you / closing.';
+                    $replyText = "Thank you for visiting **DT Brand's & Jai Hanuman Tex**! 🙏 Feel free to ask anytime about sarees, shipping, or your order.";
                 } elseif (preg_match('/^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|good\s*(morning|afternoon|evening))\b/i', $lower)) {
                     $toolCalled = 'greeting';
                     $facts[] = 'Friendly greeting.';
-                    $replyText = "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!";
+                    $replyText = $activeLangKey === 'hi-latn'
+                        ? "Namaste! **DT Brand's & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, ya order status?"
+                        : "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!";
                 } else {
-                    $facts[] = 'Supported self-service scopes: product search by fabric/budget, approved policy docs, and signed-in order status.';
-                    $replyText = 'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), explain B2B MCQ & shipping rules, or track your signed-in order.';
+                    $facts[] = 'Supported self-service scopes: product search by fabric/budget, brand info, approved policy docs, and signed-in order status.';
+                    $replyText = $activeLangKey === 'hi-latn'
+                        ? "Main aapki madad kar sakta hoon **sarees search** (*\"silk saree under ₹5000\"*), **DT Brand's info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Apna sawal thoda clear likhein ya niche quick buttons try karein!"
+                        : 'Namaste! I can help you find silk sarees or ethnic sets by budget (for example, "silk saree under ₹5000"), share DT Brand\'s info, explain shipping/exchange & B2B KYC rules, or track your signed-in order.';
                 }
             }
         }
