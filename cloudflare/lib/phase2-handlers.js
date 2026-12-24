@@ -1377,7 +1377,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 }
             } else {
                 const itemsRes = await env.DB.prepare(
-                    'SELECT product_name, quantity, unit_price FROM order_items WHERE order_id = ? LIMIT 6'
+                    'SELECT product_title, quantity, unit_price FROM order_items WHERE order_id = ? LIMIT 6'
                 )
                     .bind(Number(row.id))
                     .all()
@@ -1389,7 +1389,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     .first()
                     .catch(() => null);
                 const ordItemLines = (itemsRes.results || []).map(
-                    (it) => `• ${it.product_name || 'Item'} × ${Number(it.quantity || 1)} (₹${Number(it.unit_price || 0).toLocaleString('en-IN')})`
+                    (it) => `• ${it.product_title || 'Item'} × ${Number(it.quantity || 1)} (₹${Number(it.unit_price || 0).toLocaleString('en-IN')})`
                 );
                 orderInfo = {
                     order_number: row.order_number,

@@ -99,7 +99,9 @@
                 else if (vl.startsWith(base + '-') || vl === base) s += 80;
                 else if (isIndic && vl === 'hi-in') s += 45;
                 else if (vl === 'en-in') s += 30;
-                if (/(natural|neural|google|wavenet|microsoft|lekha|aditi|rishi|heera|kalpana|swara|madhur|neerja|prabhat|aarohi|manohar|dhwani|niranjan)/i.test(vn)) s += 25;
+                if (/(swara|neerja|aarohi|dhwani|aditi|lekha|kalpana|heera|pallavi|shruti|ananya|kaveri|meera|sapna|kavya|female|woman|girl|sangeeta|veena)/i.test(vn)) s += 45;
+                if (/(male|man\b|madhur|prabhat|rishi|manohar|niranjan)/i.test(vn) && !/female/i.test(vn)) s -= 20;
+                if (/(natural|neural|google|wavenet|microsoft)/i.test(vn)) s += 25;
                 if (v.localService === false) s += 10;
                 return { v: v, s: s };
             })
@@ -133,8 +135,8 @@
             } else {
                 utt.lang = targetLang;
             }
-            utt.rate = 0.96;
-            utt.pitch = 1.02;
+            utt.rate = 0.94;
+            utt.pitch = 1.07;
             window.speechSynthesis.speak(utt);
         } catch { /* ignore */ }
     }
@@ -608,8 +610,25 @@
 
     function renderAttachmentHtml(att) {
         if (!att) return '';
+        if (att.kind === 'video' && att.objectUrl) {
+            return (
+                '<div class="dtcc-att-vid-wrap">' +
+                '<video src="' +
+                esc(att.objectUrl) +
+                '" controls playsinline preload="metadata" style="width:100%;max-height:240px;border-radius:10px;background:#000;display:block;"></video>' +
+                '<div class="dtcc-pdf-actions" style="margin-top:5px;">' +
+                '<a class="dtcc-pdf-btn" href="' +
+                esc(att.objectUrl) +
+                '" download="' +
+                esc(att.name || 'video.mp4') +
+                '">Download Video</a>' +
+                '</div>' +
+                '</div>'
+            );
+        }
         if (att.kind === 'image' && att.objectUrl) {
             return (
+                '<div class="dtcc-att-img-box">' +
                 '<div class="dtcc-att-img-wrap" data-lb-src="' +
                 esc(att.objectUrl) +
                 '" data-lb-name="' +
@@ -621,6 +640,14 @@
                 esc(att.name) +
                 '" class="dtcc-att-img">' +
                 '<span class="dtcc-att-img-badge">Tap to view</span>' +
+                '</div>' +
+                '<div class="dtcc-pdf-actions" style="margin-top:4px;">' +
+                '<a class="dtcc-pdf-btn" href="' +
+                esc(att.objectUrl) +
+                '" download="' +
+                esc(att.name || 'photo.jpg') +
+                '">Download Photo</a>' +
+                '</div>' +
                 '</div>'
             );
         }
@@ -965,9 +992,11 @@
         var name = String(file.name || 'attachment');
         var kind = mime.indexOf('image/') === 0
             ? 'image'
-            : mime === 'application/pdf' || /\.pdf$/i.test(name)
-              ? 'pdf'
-              : 'doc';
+            : mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|m4v|3gp)$/i.test(name)
+              ? 'video'
+              : mime === 'application/pdf' || /\.pdf$/i.test(name)
+                ? 'pdf'
+                : 'doc';
         var objectUrl = URL.createObjectURL(file);
         _pendingFile = {
             file: file,
@@ -981,7 +1010,9 @@
             stage.innerHTML =
                 (kind === 'image'
                     ? '<img src="' + esc(objectUrl) + '" class="dtcc-stage-thumb" alt="Selected photo">'
-                    : '<div class="dtcc-stage-pdf">' + (kind === 'pdf' ? 'PDF' : 'DOC') + '</div>') +
+                    : kind === 'video'
+                      ? '<div class="dtcc-stage-pdf" style="background:#181512;color:#F5D061;">VID</div>'
+                      : '<div class="dtcc-stage-pdf">' + (kind === 'pdf' ? 'PDF' : 'DOC') + '</div>') +
                 '<div class="dtcc-stage-info">' +
                 '<div class="dtcc-stage-name">' +
                 esc(name) +
@@ -1095,7 +1126,7 @@
             '</div>' +
             '<div id="dtccStageBar" class="dtcc-stage"></div>' +
             '<form class="dtcc-composer" id="dtccForm">' +
-            '<input type="file" id="dtccFileInput" accept="image/*,application/pdf,.doc,.docx" style="display:none;">' +
+            '<input type="file" id="dtccFileInput" accept="image/*,video/*,application/pdf,.doc,.docx" style="display:none;">' +
             '<input type="file" id="dtccCameraInput" accept="image/*" capture="environment" style="display:none;">' +
             '<div class="dtcc-pill">' +
             '<button type="button" class="dtcc-tool-btn" id="dtccAttachBtn" title="Attach Photo or PDF" aria-label="Attach Photo or PDF">' +
@@ -1492,6 +1523,7 @@
                                 return '<button type="button" class="dtcc-inline-chip" data-qr-text="' + esc(qr) + '">' + esc(qr) + '</button>';
                             })
                             .join('') +
+                        '<a class="dtcc-inline-chip" href="/checkout.php" style="text-decoration:none;background:#181512;color:#F5D061;border-color:#D4AF37;">Checkout</a>' +
                         '</div>';
                 }
                 appendMessageRow(botHtml, 'bot', hasProds ? 'is-wide' : '');
