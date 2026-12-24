@@ -3247,13 +3247,15 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
         const errObj = decoded?.error || {};
         const errCode = errObj.code ? `[#${errObj.code}${errObj.error_subcode ? '/' + errObj.error_subcode : ''}] ` : '';
         const errDetail = errObj.error_data?.details ? ` — ${String(errObj.error_data.details)}` : '';
+        const errUserMsg = errObj.error_user_msg ? ` (${String(errObj.error_user_msg)})` : '';
+        const traceId = errObj.fbtrace_id ? ` [trace:${String(errObj.fbtrace_id).slice(0, 10)}]` : '';
         return {
             ok: false,
             configured: true,
             provider: 'whatsapp_cloud',
             status: 'failed',
             messageId: `wam_${randomHex(6)}`,
-            error: `${errCode}${String(errObj.message || `Meta Graph HTTP ${resp.status}`)}${errDetail}`.slice(0, 300),
+            error: `${errCode}${String(errObj.message || `Meta Graph HTTP ${resp.status}`)}${errUserMsg}${errDetail}${traceId}`.slice(0, 320),
             errorCode: Number(errObj.code || 0),
             httpStatus: resp.status,
         };

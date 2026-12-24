@@ -9340,34 +9340,62 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     Object.keys(cfg).some((k) => Boolean(cfg[k]));
                 await env.DB.prepare('SELECT 1 AS ok').first();
 
-                // Real live Meta WhatsApp Cloud API probe
+                // Real live Meta WhatsApp Cloud API probe (phone + account mode + token scopes)
                 if (slug === 'whatsapp_cloud' || slug === 'whatsapp') {
                     const waCfg = await resolveWhatsAppCloudConfig(env);
                     if (waCfg.configured) {
                         const wStart = Date.now();
-                        const probeUrl = `https://graph.facebook.com/${waCfg.apiVersion}/${encodeURIComponent(waCfg.phoneNumberId)}?fields=display_phone_number,verified_name,quality_rating`;
+                        const probeUrl = `https://graph.facebook.com/${waCfg.apiVersion}/${encodeURIComponent(waCfg.phoneNumberId)}?fields=display_phone_number,verified_name,quality_rating,account_mode,status,code_verification_status`;
                         try {
-                            const wResp = await fetch(probeUrl, {
-                                method: 'GET',
-                                headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
-                                signal: AbortSignal.timeout(8000),
-                            });
+                            const [wResp, pResp] = await Promise.all([
+                                fetch(probeUrl, {
+                                    method: 'GET',
+                                    headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
+                                    signal: AbortSignal.timeout(8000),
+                                }),
+                                fetch(`https://graph.facebook.com/${waCfg.apiVersion}/me/permissions`, {
+                                    method: 'GET',
+                                    headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
+                                    signal: AbortSignal.timeout(6000),
+                                }).catch(() => null),
+                            ]);
                             const wMs = Math.max(1, Date.now() - wStart);
                             const wj = await wResp.json().catch(() => ({}));
+                            let grantedScopes = [];
+                            let scopesChecked = false;
+                            if (pResp && pResp.ok) {
+                                const pj = await pResp.json().catch(() => ({}));
+                                if (Array.isArray(pj?.data)) {
+                                    scopesChecked = true;
+                                    grantedScopes = pj.data
+                                        .filter((p) => String(p.status || '').toLowerCase() === 'granted')
+                                        .map((p) => String(p.permission || ''));
+                                }
+                            }
+                            const missingScopes = scopesChecked
+                                ? ['whatsapp_business_messaging', 'whatsapp_business_management'].filter(
+                                      (req) => !grantedScopes.includes(req)
+                                  )
+                                : [];
                             if (wResp.ok && wj?.id) {
                                 const disp = String(wj.display_phone_number || waCfg.phoneNumberId);
                                 const vName = String(wj.verified_name || "DT Brand's");
                                 const qr = String(wj.quality_rating || 'UNKNOWN');
+                                const acctMode = String(wj.account_mode || '').toUpperCase();
+                                const numStatus = String(wj.status || '').toUpperCase();
                                 const whReady = Boolean(waCfg.verifyToken && waCfg.appSecret);
+                                const scopeWarn = missingScopes.length
+                                    ? ` • MISSING TOKEN PERMISSION(S): ${missingScopes.join(', ')} (causes [#100] Authorization Error on send!)`
+                                    : '';
                                 await env.DB.prepare(
                                     "UPDATE integrations SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?"
                                 )
                                     .bind(slug)
                                     .run();
                                 return jsonResponse({
-                                    success: true,
+                                    success: missingScopes.length === 0,
                                     slug,
-                                    status: 'connected',
+                                    status: missingScopes.length ? 'missing_scope' : 'connected',
                                     configured: true,
                                     http_status: wResp.status,
                                     latency_ms: wMs,
@@ -9376,8 +9404,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                     display_phone_number: disp,
                                     verified_name: vName,
                                     quality_rating: qr,
+                                    account_mode: acctMode || undefined,
+                                    number_status: numStatus || undefined,
+                                    granted_scopes: grantedScopes,
+                                    missing_scopes: missingScopes,
                                     webhook_signed_ready: whReady,
-                                    message: `Meta WhatsApp connected! ${vName} (${disp} • Quality: ${qr}) in ${wMs}ms${whReady ? ' • Webhook fully secured.' : ' • Add Webhook Verify Token & App Secret.'}`,
+                                    message: missingScopes.length
+                                        ? `Token connected to ${vName} (${disp}), BUT missing: ${missingScopes.join(', ')}. Regenerate System User token with whatsapp_business_messaging enabled.`
+                                        : `Meta WhatsApp connected! ${vName} (${disp} • Quality: ${qr}${acctMode ? ' • ' + acctMode : ''}${numStatus ? ' • ' + numStatus : ''}) in ${wMs}ms${whReady ? ' • Webhook secured.' : ' • Add Webhook Verify Token & App Secret.'}${scopeWarn}`,
                                 });
                             }
                             const mErr = String(wj?.error?.message || `Meta Graph HTTP ${wResp.status}`).slice(0, 180);
