@@ -10740,6 +10740,70 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, message: 'WhatsApp template saved to D1.' });
             }
 
+            if (postAct === 'delete_template') {
+                const key = String(body.template_key || '').trim();
+                if (!key) return jsonResponse({ success: false, message: 'template_key is required.' }, 400);
+                await env.DB.prepare(
+                    "DELETE FROM notification_templates WHERE template_key = ? AND LOWER(COALESCE(channel, 'whatsapp')) = 'whatsapp'"
+                )
+                    .bind(key)
+                    .run();
+                return jsonResponse({ success: true, message: `Template '${key}' deleted.` });
+            }
+
+            if (postAct === 'delete_campaign') {
+                const cid = Number(body.campaign_id || body.id || 0);
+                if (cid <= 0) return jsonResponse({ success: false, message: 'Valid campaign_id is required.' }, 400);
+                await env.DB.prepare('DELETE FROM whatsapp_campaigns WHERE id = ?').bind(cid).run();
+                return jsonResponse({ success: true, message: `Campaign WA-${cid} deleted.` });
+            }
+
+            if (postAct === 'retry_message') {
+                const logId = Number(body.log_id || body.id || 0);
+                if (logId <= 0) return jsonResponse({ success: false, message: 'Valid log_id is required.' }, 400);
+                const row = await env.DB.prepare(
+                    "SELECT * FROM notifications_log WHERE id = ? AND LOWER(COALESCE(channel, 'whatsapp')) = 'whatsapp' LIMIT 1"
+                )
+                    .bind(logId)
+                    .first();
+                if (!row) return jsonResponse({ success: false, message: 'Message log not found.' }, 404);
+                const optedOutSet = await getOptedOutPhonesSet(env);
+                const normTo = String(row.recipient || '').replace(/\D+/g, '');
+                if (optedOutSet.has(normTo)) {
+                    return jsonResponse({ success: false, message: 'Recipient opted out; retry blocked.' }, 409);
+                }
+                const sendRes = await sendMetaWhatsAppMessage(env, {
+                    to: normTo,
+                    text: String(row.content || '').trim(),
+                    templateName: String(body.template_name || '').trim(),
+                    templateLang: String(body.template_lang || 'en_US').trim(),
+                    previewUrl: true,
+                });
+                const wamid = sendRes.messageId || row.template_key || `wamid.${Date.now()}`;
+                await env.DB.prepare(
+                    'UPDATE notifications_log SET status = ?, template_key = ?, provider = ?, error_message = ?, retry_count = COALESCE(retry_count, 0) + 1 WHERE id = ?'
+                )
+                    .bind(
+                        sendRes.status,
+                        wamid,
+                        sendRes.provider,
+                        sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300),
+                        logId
+                    )
+                    .run();
+                return jsonResponse(
+                    {
+                        success: sendRes.ok,
+                        status: sendRes.status,
+                        message_id: wamid,
+                        message: sendRes.ok
+                            ? `Retried & sent live to +${normTo} (${wamid})!`
+                            : `Retry failed: ${sendRes.error}`,
+                    },
+                    sendRes.ok ? 200 : 502
+                );
+            }
+
             if (postAct.startsWith('inbox_')) {
                 const inboxRes = await handleWhatsAppInboxAction(env, session, body, postAct, metaConfigured);
                 if (inboxRes) return inboxRes;

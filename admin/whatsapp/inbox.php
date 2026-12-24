@@ -70,6 +70,7 @@ $current_subnav = "inbox";
                 <a href="/admin/whatsapp/broadcast.php" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;">Broadcast Studio</a>
                 <a href="/admin/whatsapp/leads.php" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;">Lead Pipeline</a>
                 <a href="/admin/whatsapp/templates.php" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;">Message Templates &amp; HSM</a>
+                <a href="/admin/whatsapp/templates.php?tab=gateway" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;">Cloud API Gateway</a>
             </div>
 
             <div class="wa-inbox-shell" style="margin-top:14px;">
@@ -232,15 +233,20 @@ async function waInboxOpenThread(id) {
 
     const msgs = data.messages || [];
     const stream = document.getElementById('waMsgStream');
-    stream.innerHTML = msgs.length ? msgs.map(m => `
+    stream.innerHTML = msgs.length ? msgs.map(m => {
+        const dst = String(m.delivery_status || '').toLowerCase();
+        const tick = dst === 'read' ? '✓✓ Read' : dst === 'delivered' ? '✓✓ Delivered' : dst === 'sent' ? '✓ Sent' : dst === 'failed' ? '✗ Failed' : dst;
+        const errHtml = m.error_message ? `<div style="color:#DC2626; font-size:11px; margin-top:4px; font-weight:600;">${waEsc(m.error_message)}</div>` : '';
+        return `
         <div class="wa-bubble ${m.direction === 'inbound' ? 'inbound' : 'outbound'}">
             <div>${waEsc(m.body)}</div>
+            ${errHtml}
             <div class="wa-bubble-meta">
                 <span>${waEsc(m.sender_type)}${Number(m.is_ai_generated) ? ' (AI)' : ''}</span>
-                <span>${waEsc(m.delivery_status)} &bull; ${waEsc((m.created_at || '').slice(11, 16))}</span>
+                <span style="${dst === 'read' ? 'color:#2563EB;font-weight:700;' : dst === 'failed' ? 'color:#DC2626;font-weight:700;' : ''}">${waEsc(tick)} &bull; ${waEsc((m.created_at || '').slice(11, 16))}</span>
             </div>
-        </div>
-    `).join('') : '<div style="margin:auto; color:#64748B; font-size:12.5px;">No messages in this thread yet.</div>';
+        </div>`;
+    }).join('') : '<div style="margin:auto; color:#64748B; font-size:12.5px;">No messages in this thread yet.</div>';
     stream.scrollTop = stream.scrollHeight;
     waApiCall({ action: 'inbox_update', conversation_id: waActiveConv.id, mark_read: true }).then(() => waInboxLoadList());
 }
@@ -319,6 +325,27 @@ async function waInboxCreateThread() {
     await waInboxLoadList();
     if (out.json.conversation?.id) await waInboxOpenThread(out.json.conversation.id);
 }
+
+document.addEventListener('DOMContentLoaded', async function() {
+    await waInboxLoadList();
+    try {
+        const sp = new URLSearchParams(window.location.search);
+        const ph = (sp.get('phone') || '').replace(/\D+/g, '');
+        if (ph.length >= 10) {
+            const norm = ph.length === 10 ? '91' + ph : ph;
+            const out = await waApiCall({ action: 'inbox_start', phone: norm, opt_in_status: 'opted_in' });
+            if (out.ok && out.json && out.json.conversation && out.json.conversation.id) {
+                await waInboxLoadList();
+                await waInboxOpenThread(out.json.conversation.id);
+            }
+        }
+    } catch (_) {}
+    setInterval(function() {
+        if (document.visibilityState !== 'visible') return;
+        waInboxLoadList();
+        if (waActiveConv && waActiveConv.id) waInboxOpenThread(waActiveConv.id);
+    }, 15000);
+});
 
 document.addEventListener('DOMContentLoaded', waInboxLoadList);
 </script>

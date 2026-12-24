@@ -29,10 +29,49 @@ use DTBrand\AuditManager;
 use DTBrand\WhatsAppInboxService;
 
 $masterWhatsAppNumber = '917046363528';
-$metaAccessToken = trim((string)($waConfig['access_token'] ?? ''));
-$metaPhoneNumberId = trim((string)($waConfig['phone_number_id'] ?? ''));
-$metaWabaId = trim((string)($waConfig['waba_id'] ?? ''));
-$metaConfigured = ($metaAccessToken !== '' && $metaPhoneNumberId !== '' && stripos($metaAccessToken, 'replace') === false);
+$resolveWaDbConfig = static function (?\PDO $conn, array $base): array {
+    $dbCfg = [];
+    if ($conn !== null && !Database::isMockMode()) {
+        try {
+            $st = $conn->prepare("SELECT config_json FROM integrations WHERE integration_key IN ('whatsapp_cloud', 'whatsapp') ORDER BY CASE WHEN integration_key = 'whatsapp_cloud' THEN 0 ELSE 1 END LIMIT 1");
+            $st->execute();
+            $row = $st->fetch(\PDO::FETCH_ASSOC);
+            if ($row && !empty($row['config_json'])) {
+                $decoded = json_decode((string)$row['config_json'], true);
+                if (is_array($decoded)) $dbCfg = $decoded;
+            }
+        } catch (\Throwable $e) {
+            $dbCfg = [];
+        }
+    }
+    $clean = static function ($v): string {
+        $s = trim((string)$v);
+        if ($s === '' || strpos($s, '••••') !== false || stripos($s, 'replace') !== false) return '';
+        return $s;
+    };
+    $token = $clean($dbCfg['access_token'] ?? ($base['access_token'] ?? (getenv('WA_ACCESS_TOKEN') ?: (getenv('WHATSAPP_ACCESS_TOKEN') ?: ''))));
+    $phoneId = $clean($dbCfg['phone_number_id'] ?? ($base['phone_number_id'] ?? (getenv('WA_PHONE_NUMBER_ID') ?: (getenv('WHATSAPP_PHONE_NUMBER_ID') ?: ''))));
+    $wabaId = $clean($dbCfg['waba_id'] ?? ($base['waba_id'] ?? (getenv('WA_WABA_ID') ?: (getenv('WHATSAPP_WABA_ID') ?: ''))));
+    $rawVer = $clean($dbCfg['api_version'] ?? ($base['api_version'] ?? (getenv('WA_API_VERSION') ?: 'v21.0')));
+    $apiVer = (preg_match('/^v(\d{2})\.(\d+)$/', $rawVer, $vm) && (int)$vm[1] >= 17 && (int)$vm[1] <= 24) ? $rawVer : 'v21.0';
+    return [
+        'access_token' => $token,
+        'phone_number_id' => $phoneId,
+        'waba_id' => $wabaId,
+        'api_version' => $apiVer,
+        'configured' => ($token !== '' && $phoneId !== ''),
+    ];
+};
+$waResolved = $resolveWaDbConfig(Database::getConnection(), $waConfig);
+$metaAccessToken = $waResolved['access_token'];
+$metaPhoneNumberId = $waResolved['phone_number_id'];
+$metaWabaId = $waResolved['waba_id'];
+$metaApiVersion = $waResolved['api_version'];
+$metaConfigured = $waResolved['configured'];
+$waConfig['access_token'] = $metaAccessToken;
+$waConfig['phone_number_id'] = $metaPhoneNumberId;
+$waConfig['waba_id'] = $metaWabaId;
+$waConfig['api_version'] = $metaApiVersion;
 
 try {
     $rawInput = file_get_contents('php://input');
@@ -53,7 +92,7 @@ try {
             'support_hours' => '24x7 Automated Concierge + Surat Mill Staff (9 AM - 9 PM)',
             'cloud_api' => [
                 'provider' => 'Meta WhatsApp Business Cloud API',
-                'version' => 'v19.0',
+                'version' => $metaApiVersion,
                 'meta_configured' => $metaConfigured,
                 'status' => $metaConfigured ? 'configured' : 'unconfigured'
             ]
@@ -98,7 +137,7 @@ try {
     // All CRM, broadcast, template, lead, and Cloud API operations require admin auth
     dt_api_require_admin('manage WhatsApp CRM studio');
 
-    $writeActions = ['send_notification', 'send_message', 'broadcast', 'save_template', 'update_lead_status', 'inbox_reply', 'inbox_update', 'inbox_ai_suggest', 'inbox_start'];
+    $writeActions = ['send_notification', 'send_message', 'broadcast', 'save_template', 'delete_template', 'delete_campaign', 'retry_message', 'sync_templates', 'update_lead_status', 'inbox_reply', 'inbox_update', 'inbox_ai_suggest', 'inbox_start'];
     if (in_array($action, $writeActions, true)) {
         if ($method !== 'POST') {
             http_response_code(405);
@@ -281,7 +320,8 @@ try {
             'gateway' => [
                 'operational' => $metaConfigured,
                 'meta_configured' => $metaConfigured,
-                'mode' => $metaConfigured ? 'Meta Cloud API v19.0' : 'Database Queue + Manual wa.me (Cloud API Unconfigured)',
+                'mode' => $metaConfigured ? "Meta Cloud API {$metaApiVersion}" : 'Database Queue + Manual wa.me (Cloud API Unconfigured)',
+                'api_version' => $metaApiVersion,
                 'official_number' => '+91 70463 63528',
                 'latency_ms' => $latencyMs,
             ],
@@ -585,6 +625,25 @@ try {
                 'updated_at' => date('Y-m-d H:i:s')
             ]
         ]);
+        exit;
+    }
+
+    // ── 7B. DELETE TEMPLATE ──
+    if ($action === 'delete_template') {
+        $templateKey = trim((string)($data['template_key'] ?? ''));
+        if ($templateKey === '') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'template_key is required.']);
+            exit;
+        }
+        $pdo = Database::getConnection();
+        if ($pdo === null || Database::isMockMode()) {
+            http_response_code(503);
+            echo json_encode(['success' => false, 'message' => 'CRM database is unavailable.']);
+            exit;
+        }
+        $pdo->prepare("DELETE FROM notification_templates WHERE template_key = ? AND LOWER(COALESCE(channel, 'whatsapp')) = 'whatsapp'")->execute([$templateKey]);
+        echo json_encode(['success' => true, 'message' => "Template '{$templateKey}' deleted."]);
         exit;
     }
 

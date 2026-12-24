@@ -3293,11 +3293,18 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         };
     }
 
-    const sendRes = await sendMetaWhatsAppMessage(env, { to: conv.phone, text: cleanBody });
+    const sendRes = await sendMetaWhatsAppMessage(env, {
+        to: conv.phone,
+        text: cleanBody,
+        templateName: String(opts.template_name || '').trim(),
+        templateLang: String(opts.template_lang || 'en_US').trim(),
+        templateParams: Array.isArray(opts.template_params) ? opts.template_params : undefined,
+        previewUrl: true,
+    });
     const provider = sendRes.provider;
     const providerMsgId = sendRes.messageId || `wam_${randomHex(8)}`;
     const deliveryStatus = sendRes.status;
-    const errMsg = sendRes.ok ? '' : sendRes.error;
+    const errMsg = sendRes.ok ? '' : String(sendRes.error || '');
 
     const now = nowSql();
     await env.DB.prepare(
@@ -3318,6 +3325,21 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         )
         .run();
     await env.DB.prepare(
+        'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+        .bind(
+            'whatsapp',
+            `+${conv.phone}`,
+            providerMsgId,
+            String(conv.contact_name || 'Inbox Reply').slice(0, 120),
+            cleanBody.slice(0, 240),
+            provider,
+            deliveryStatus,
+            errMsg.slice(0, 300)
+        )
+        .run()
+        .catch(() => null);
+    await env.DB.prepare(
         'UPDATE wa_conversations SET unread_count = 0, last_message_preview = ?, last_message_at = ?, updated_at = ? WHERE id = ?'
     )
         .bind(cleanBody.slice(0, 220), now, now, convId)
@@ -3328,16 +3350,16 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         success: deliveryStatus !== 'failed',
         conversation_id: convId,
         provider,
-        meta_configured: metaConfigured,
+        meta_configured: Boolean(sendRes.configured),
         provider_msg_id: providerMsgId,
         delivery_status: deliveryStatus,
         error_message: errMsg,
         wa_me_link: `https://api.whatsapp.com/send?phone=${conv.phone}&text=${encodeURIComponent(cleanBody)}`,
         message:
             deliveryStatus === 'sent'
-                ? 'Sent via Meta WhatsApp Cloud API.'
+                ? `Sent via Meta WhatsApp Cloud API (${providerMsgId}).`
                 : deliveryStatus === 'failed'
-                  ? `Meta delivery failed (${errMsg}); logged in thread.`
+                  ? `Meta delivery failed: ${errMsg}`
                   : 'Saved to thread & outbox (Meta Cloud API unconfigured — click wa.me link for manual send).',
     };
 }
@@ -3451,6 +3473,9 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
             sender_id: adminId,
             is_ai_generated: Boolean(body.is_ai_generated),
             service_override: Boolean(body.service_override),
+            template_name: body.template_name || '',
+            template_lang: body.template_lang || 'en_US',
+            template_params: Array.isArray(body.template_params) ? body.template_params : undefined,
         });
         return jsonResponse(res, res.status_code || 200);
     }
@@ -3606,13 +3631,19 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                     .bind(pid)
                     .first()
                     .catch(() => null);
+                const errMsg = String(stObj.errors?.[0]?.title || stObj.errors?.[0]?.message || '');
+                const errCode = stObj.errors?.[0]?.code ? `[#${stObj.errors[0].code}] ` : '';
+                const fullErr = `${errCode}${errMsg}`.trim().slice(0, 300);
+                await env.DB.prepare('UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != "" THEN ? ELSE error_message END WHERE template_key = ?')
+                    .bind(next, fullErr, fullErr, pid)
+                    .run()
+                    .catch(() => null);
                 if (!row) continue;
                 const cur = String(row.delivery_status || 'queued').toLowerCase();
                 if (cur === 'read' && ['queued', 'sent', 'delivered'].includes(next)) continue;
                 if ((rank[next] || 0) < (rank[cur] || 0) && next !== 'failed') continue;
-                const errMsg = String(stObj.errors?.[0]?.title || '');
                 await env.DB.prepare('UPDATE wa_messages SET delivery_status = ?, error_message = ? WHERE id = ?')
-                    .bind(next, errMsg, Number(row.id))
+                    .bind(next, fullErr, Number(row.id))
                     .run();
                 statusesProcessed++;
             }

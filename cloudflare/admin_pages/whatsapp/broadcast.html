@@ -3115,6 +3115,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                     <span>Concierge Hub</span>
                 </a>
+                <a href="/admin/whatsapp/inbox.php" class="wa-btn-pale" style="padding:6px 12px; font-size:12px;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg><span>Team Inbox</span></a>
                 <a href="/admin/whatsapp/broadcast.php" class="wa-btn-emerald" style="padding:6px 12px; font-size:12px;">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                     <span>Broadcast Studio</span>
@@ -3163,6 +3164,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </select>
                     </div>
 
+                    <div class="adm-form-group" style="margin-bottom:12px;"><label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Delivery Mode (Approved Meta Template for Outside 24h)</label><select id="dtWaTemplateName" class="adm-form-select wa-select" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; font-size:13px; padding:0 10px; box-sizing:border-box;"><option value="">Free-form Message Text (24h Window)</option></select></div>
                     <div class="adm-form-group" style="margin-bottom:14px;">
                         <label class="adm-form-label" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Campaign Message Text</label>
                         <textarea class="adm-form-input wa-textarea" id="dtWaMsg" rows="4" style="width:100%; height:auto; padding:10px 12px; font-size:12.5px; box-sizing:border-box; resize:none;" oninput="DTWhatsApp.syncMockup('dtWaMsg', 'bcastMockupBody')">Namaste! DT Brand's &amp; Jai Hanuman Tex is offering factory-direct rates on our latest pure Silk &amp; Banarasi Saree lots. View catalogue: https://yourdomain.com/shop</textarea>
@@ -3308,7 +3310,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/whatsapp/whatsapp.js?v=wa3"></script>
+<script src="/admin/whatsapp/whatsapp.js?v=wa4"></script>
 <script>
 function applyPresetTemplate() {
     const val = document.getElementById('dtPresetSelect').value;

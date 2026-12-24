@@ -248,6 +248,7 @@
                                     ? `<button type="button" class="wa-btn-pale" style="padding:4px 8px; font-size:11px;" onclick="DTWhatsApp.updateLeadStatus(${Number(c.id)}, 'active', this)">Approve</button>`
                                     : ''
                             }
+                            <a href="/admin/whatsapp/inbox.php?phone=${encodeURIComponent(ph)}" class="wa-btn-pale" style="padding:4px 8px; font-size:11px; text-decoration:none;" title="Open in Team Inbox">Inbox</a>
                             <a href="https://wa.me/${esc(ph)}?text=${msgText}" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px; font-size:11px;" title="1-Click WhatsApp Direct Connect">
                                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                 <span>Chat</span>
@@ -410,6 +411,7 @@
                                                   ? `<button type="button" class="wa-btn-pale" style="padding:4px 8px; font-size:11px;" onclick="DTWhatsApp.updateLeadStatus(${Number(l.id)}, 'active', this)">Approve</button>`
                                                   : ''
                                           }
+                                          <a href="/admin/whatsapp/inbox.php?phone=${encodeURIComponent(ph)}" class="wa-btn-pale" style="padding:4px 8px; font-size:11px; text-decoration:none;" title="Open in Team Inbox">Inbox</a>
                                           <a href="https://wa.me/${esc(ph)}?text=${waMsg}" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px; font-size:11px;" title="1-Click WhatsApp Direct Chat">
                                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                               <span>Chat</span>
@@ -438,6 +440,21 @@
                     tplSel.value = prevTpl;
                 }
             }
+            const bcastTplSel = document.getElementById('dtWaTemplateName');
+            if (bcastTplSel && tpls.length > 0) {
+                const prevBt = bcastTplSel.value;
+                bcastTplSel.innerHTML =
+                    '<option value="">Free-form Message Text (24h Window)</option>' +
+                    tpls
+                        .map((t) => {
+                            const metaName = String(t.meta_template_id || t.subject || t.template_key || '').trim();
+                            return `<option value="${esc(metaName)}">Template: ${esc(t.title || metaName)} (${esc(metaName)})</option>`;
+                        })
+                        .join('');
+                if (prevBt && Array.from(bcastTplSel.options).some((o) => o.value === prevBt)) {
+                    bcastTplSel.value = prevBt;
+                }
+            }
             const tplGrid = document.getElementById('waTplGrid');
             if (tplGrid) {
                 setTxt('waTplLibraryTitle', `Pre-Approved WhatsApp HSM Templates Library (${tpls.length} Templates)`);
@@ -445,25 +462,29 @@
                     ? tpls
                           .map((tpl) => {
                               const cat = String(tpl.category || 'utility').toLowerCase();
+                              const tKey = String(tpl.template_key || '');
                               return `<div class="wa-template-card">
                                   <div>
                                       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                                          <strong style="color:#111827; font-size:13px;">${esc(tpl.title || tpl.template_key)}</strong>
+                                          <strong style="color:#111827; font-size:13px;">${esc(tpl.title || tKey)}</strong>
                                           <span class="wa-template-pill ${cat === 'marketing' ? 'marketing' : 'utility'}">${esc(cat.charAt(0).toUpperCase() + cat.slice(1))}</span>
                                       </div>
                                       <div style="font-size:11.5px; color:#64748B; margin-bottom:8px;">
-                                          Key: <code>${esc(tpl.template_key)}</code> &bull; Ref: <code>${esc(tpl.meta_template_id || 'HSM-V1')}</code>
+                                          Key: <code>${esc(tKey)}</code> &bull; Ref: <code>${esc(tpl.meta_template_id || 'HSM-V1')}</code>
                                       </div>
                                       <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:10px; font-size:12px; line-height:1.45; color:#1E293B; margin-bottom:10px; white-space:pre-wrap;">${esc(tpl.content || '')}</div>
                                   </div>
-                                  <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F1F5F9; padding-top:8px;">
-                                      <span style="font-size:11px; color:#15803D; font-weight:700;">Approved in D1</span>
-                                      <button type="button" class="wa-btn-pale" style="padding:3px 8px; font-size:11px;" onclick="selectTemplateForTest('${esc(tpl.template_key)}')">Use Template</button>
+                                  <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F1F5F9; padding-top:8px; gap:6px;">
+                                      <span style="font-size:11px; color:#15803D; font-weight:700;">${esc(String(tpl.status || 'Approved').toUpperCase())}</span>
+                                      <div style="display:inline-flex; gap:6px;">
+                                          <button type="button" class="wa-btn-pale" style="padding:3px 8px; font-size:11px;" onclick="selectTemplateForTest('${esc(tKey)}')">Use Template</button>
+                                          <button type="button" class="wa-btn-pale" style="padding:3px 8px; font-size:11px; color:#DC2626;" onclick="DTWhatsApp.deleteTemplate('${esc(tKey)}', this)">Delete</button>
+                                      </div>
                                   </div>
                               </div>`;
                           })
                           .join('')
-                    : '<div style="grid-column:1/-1; text-align:center; padding:26px; color:#64748B;">No WhatsApp templates found in D1. Create a template above.</div>';
+                    : '<div style="grid-column:1/-1; text-align:center; padding:26px; color:#64748B;">No WhatsApp templates found in D1. Click Sync from Meta or create one below.</div>';
             }
 
             const gtwMode = document.getElementById('gtwModeBadge');
@@ -505,8 +526,9 @@
                                   <td><code style="font-size:11px; background:#F1F5F9; padding:2px 6px; border-radius:4px;">${esc(String(refId).slice(0, 22))}</code></td>
                                   <td><span class="adm-badge ${stCls}">${esc(st.toUpperCase())}</span></td>
                                   <td style="font-size:11.5px; color:#64748B;">${esc(fmtDateShort(ts))}</td>
-                                  <td style="text-align:right;">
-                                      <a href="/admin/notifications/" class="wa-btn-pale" style="padding:3px 8px; font-size:11px; text-decoration:none;">Logs</a>
+                                  <td style="text-align:right; white-space:nowrap;">
+                                      ${st === 'failed' ? `<button type="button" class="wa-btn-emerald" style="padding:3px 8px; font-size:11px; margin-right:4px;" onclick="DTWhatsApp.retryMessage(${Number(l.id || 0)}, this)">Retry</button>` : ''}
+                                      <a href="/admin/integrations/logs.php?slug=whatsapp" class="wa-btn-pale" style="padding:3px 8px; font-size:11px; text-decoration:none;">Logs</a>
                                   </td>
                               </tr>`;
                           })
@@ -576,6 +598,10 @@
             params.append('action', 'broadcast');
             params.append('audience', audience);
             params.append('message', message);
+            const tplNameSel = document.getElementById('dtWaTemplateName');
+            if (tplNameSel && tplNameSel.value) {
+                params.append('template_name', tplNameSel.value.trim());
+            }
 
             const csrf =
                 window.DT_ADMIN_CSRF_TOKEN ||
@@ -672,6 +698,85 @@
                     DTWhatsApp.showToast('Network error saving WhatsApp template.', 'error');
                 });
             return false;
+        },
+
+        deleteTemplate: function (templateKey, btnElem) {
+            if (!templateKey) return;
+            DTWhatsApp.confirmAction(
+                'Delete WhatsApp Template',
+                `Delete template '${templateKey}' from the database?`,
+                function () {
+                    if (btnElem) btnElem.disabled = true;
+                    const csrf =
+                        window.DT_ADMIN_CSRF_TOKEN ||
+                        window.DT_CSRF_TOKEN ||
+                        document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                        '';
+                    const hdrs = { 'Content-Type': 'application/json' };
+                    if (csrf) hdrs['X-CSRF-Token'] = csrf;
+                    fetch('/api/whatsapp.php', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: hdrs,
+                        body: JSON.stringify({ action: 'delete_template', template_key: templateKey }),
+                    })
+                        .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => null) }))
+                        .then(({ ok, d }) => {
+                            if (btnElem) btnElem.disabled = false;
+                            if (ok && d && d.success) {
+                                DTWhatsApp.showToast(d.message || 'Template deleted.', 'success');
+                                DTWhatsApp.syncStudioData({ quiet: true });
+                            } else {
+                                DTWhatsApp.showToast((d && d.message) || 'Failed to delete template.', 'error');
+                            }
+                        })
+                        .catch(() => {
+                            if (btnElem) btnElem.disabled = false;
+                            DTWhatsApp.showToast('Network error deleting template.', 'error');
+                        });
+                }
+            );
+        },
+
+        retryMessage: function (logId, btnElem) {
+            if (!logId) return;
+            if (btnElem) {
+                btnElem.disabled = true;
+                btnElem.textContent = 'Sending...';
+            }
+            const csrf =
+                window.DT_ADMIN_CSRF_TOKEN ||
+                window.DT_CSRF_TOKEN ||
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                '';
+            const hdrs = { 'Content-Type': 'application/json' };
+            if (csrf) hdrs['X-CSRF-Token'] = csrf;
+            fetch('/api/whatsapp.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: hdrs,
+                body: JSON.stringify({ action: 'retry_message', log_id: logId }),
+            })
+                .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => null) }))
+                .then(({ ok, d }) => {
+                    if (btnElem) {
+                        btnElem.disabled = false;
+                        btnElem.textContent = 'Retry';
+                    }
+                    if (ok && d && d.success) {
+                        DTWhatsApp.showToast(d.message || 'Message resent live!', 'success');
+                    } else {
+                        DTWhatsApp.showToast((d && d.message) || 'Retry failed.', 'error');
+                    }
+                    DTWhatsApp.syncStudioData({ quiet: true });
+                })
+                .catch(() => {
+                    if (btnElem) {
+                        btnElem.disabled = false;
+                        btnElem.textContent = 'Retry';
+                    }
+                    DTWhatsApp.showToast('Network error retrying message.', 'error');
+                });
         },
 
         syncMetaTemplates: function (btnElem) {
