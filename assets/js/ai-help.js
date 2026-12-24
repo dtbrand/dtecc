@@ -277,11 +277,11 @@
 
     function injectStyles() {
         var old = document.getElementById(STYLE_ID);
-        if (old && old.dataset.ver === '5') return;
+        if (old && old.dataset.ver === '6') return;
         if (old) old.remove();
         var st = document.createElement('style');
         st.id = STYLE_ID;
-        st.dataset.ver = '5';
+        st.dataset.ver = '6';
         st.textContent = [
             /* Force-hide ALL mobile bottom nav bars, floating pills & launchers when Concierge is open */
             'html.dt-ai-open,body.dt-ai-open{overflow:hidden!important;overscroll-behavior:none!important;}',
@@ -292,11 +292,15 @@
             'body.dt-ai-open .dt-ai-launcher,body.dt-ai-open #dtSmartShareFloat{',
             'display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;transform:translateY(200%)!important;}',
 
-            /* Floating Launcher Pill — Signature DT Brand's Obsidian & Gold */
-            '.dt-ai-launcher{position:fixed;right:18px;bottom:84px;z-index:9980;display:inline-flex!important;align-items:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#181512 0%,#2E251A 55%,#181512 100%);color:#FAF5E8;font-family:"Inter","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;font-weight:800;letter-spacing:-0.01em;cursor:pointer;box-shadow:0 10px 28px rgba(24,21,18,0.42),0 0 0 1px rgba(212,175,55,0.22),inset 0 1px 0 rgba(248,214,122,0.35);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease;}',
-            '.dt-ai-launcher:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 14px 32px rgba(24,21,18,0.52),0 0 14px rgba(212,175,55,0.38);}',
-            '.dt-ai-launcher::before{content:"";width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,0.28);flex-shrink:0;}',
-            '@media(max-width:640px){.dt-ai-launcher{bottom:136px;right:10px;height:38px;padding:0 12px;font-size:11.5px;}}',
+            /* Floating Launcher Pill — Sleek DT Brand's Obsidian & Champagne Gold "Help" Pill */
+            '@keyframes dtHelpPulse{0%,100%{box-shadow:0 0 0 3px rgba(34,197,94,0.28);}50%{box-shadow:0 0 0 5px rgba(34,197,94,0.12);}}',
+            '.dt-ai-launcher{position:fixed!important;right:18px!important;bottom:24px!important;z-index:9980!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;height:44px!important;padding:0 16px!important;border-radius:999px!important;border:1.5px solid #D4AF37!important;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%)!important;color:#FAF5E8!important;font-family:"Inter","Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:13px!important;font-weight:800!important;letter-spacing:0.02em!important;line-height:1!important;cursor:pointer!important;box-shadow:0 10px 26px rgba(15,12,9,0.4),0 0 0 1px rgba(212,175,55,0.2),inset 0 1px 0 rgba(248,214,122,0.32)!important;transition:transform .18s cubic-bezier(.16,1,.3,1),box-shadow .2s ease!important;-webkit-tap-highlight-color:transparent!important;}',
+            '.dt-ai-launcher svg{width:15px!important;height:15px!important;stroke:#F5D061!important;flex-shrink:0!important;}',
+            '.dt-ai-launcher:hover{transform:translateY(-2px) scale(1.03)!important;box-shadow:0 14px 30px rgba(15,12,9,0.5),0 0 14px rgba(212,175,55,0.36)!important;}',
+            '.dt-ai-launcher:active{transform:scale(0.95)!important;}',
+            '.dt-ai-launcher::before{content:""!important;width:7px!important;height:7px!important;border-radius:50%!important;background:#22C55E!important;animation:dtHelpPulse 2.2s infinite ease-in-out!important;flex-shrink:0!important;}',
+            'body:has(.pdp-main-wrapper) .dt-ai-launcher{bottom:86px!important;}',
+            '@media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px))!important;right:14px!important;height:38px!important;padding:0 13px!important;font-size:12px!important;gap:6px!important;}body:has(.pdp-main-wrapper) .dt-ai-launcher{bottom:calc(74px + env(safe-area-inset-bottom,0px))!important;right:12px!important;}}',
 
             /* Backdrop above all site chrome */
             '.dtcc-backdrop{position:fixed;inset:0;z-index:10000000!important;background:rgba(15,12,9,0.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .22s ease;}',
@@ -1316,8 +1320,17 @@
         return drawer;
     }
 
+    function normalizeLauncher() {
+        document.querySelectorAll('.dt-ai-launcher').forEach(function (btn) {
+            btn.setAttribute('aria-label', 'Help');
+            var sp = btn.querySelector('span');
+            if (sp) sp.textContent = 'Help';
+        });
+    }
+
     function init() {
         injectStyles();
+        normalizeLauncher();
         if (document.getElementById('dtAiHelpDrawer')) {
             buildDrawerShell();
         }

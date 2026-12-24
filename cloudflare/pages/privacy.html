@@ -2751,15 +2751,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     </script>
 </footer>
 <style>
-.dt-ai-launcher {
-    position: fixed; right: 18px; bottom: 82px; z-index: 9980;
-    display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px;
-    border-radius: 999px; border: 1.5px solid #8A681F;
-    background: linear-gradient(135deg, #B8860B 0%, #D4AF37 50%, #E6CA65 100%);
-    color: #111827; font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
-    font-size: 12.5px; font-weight: 800; cursor: pointer;
-    box-shadow: 0 8px 24px rgba(24,21,18,0.22);
-}
+.dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:13px;font-weight:800;letter-spacing:0.02em;cursor:pointer;box-shadow:0 10px 26px rgba(15,12,9,0.4);} .dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;} @media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:38px;padding:0 13px;font-size:12px;}}
 .dt-ai-drawer {
     position: fixed; right: 18px; bottom: 132px; z-index: 9995;
     width: min(370px, calc(100vw - 24px)); max-height: min(520px, calc(100vh - 160px));
@@ -2782,12 +2774,12 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 .dt-ai-quick button { flex: 0 0 auto; border: 1px solid #D4AF37; background: #FAF5E8; color: #705114; border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer; }
 .dt-ai-form { display: flex; gap: 6px; padding: 10px; background: #fff; border-top: 1px solid #EAE5D9; }
 .dt-ai-form input { flex: 1; height: 36px; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0 10px; font-size: 12.5px; }
-@media (max-width: 640px) { .dt-ai-launcher { bottom: 76px; right: 12px; } }
+@media (max-width: 640px) { .dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:13px;font-weight:800;letter-spacing:0.02em;cursor:pointer;box-shadow:0 10px 26px rgba(15,12,9,0.4);} .dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;} @media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:38px;padding:0 13px;font-size:12px;}} }
 </style>
 
-<button type="button" class="dt-ai-launcher" onclick="window.DT_AI_HELP && window.DT_AI_HELP.toggle()" aria-label="Open DT Brands AI Concierge">
+<button type="button" class="dt-ai-launcher" onclick="window.DT_AI_HELP && window.DT_AI_HELP.toggle()" aria-label="Help">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-    <span>Help &amp; AI Guide</span>
+    <span>Help</span>
 </button>
 
 <div id="dtAiHelpDrawer" class="dt-ai-drawer" role="dialog" aria-label="DT Brands Assistant">
@@ -2815,7 +2807,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         <button type="submit" id="dtAiHelpSendBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:12px; font-weight:800;">Send</button>
     </form>
 </div>
-<script src="/assets/js/ai-help.js?v=1797510362"></script>
+<script src="/assets/js/ai-help.js?v=1798118275"></script>
 
 </body>
 </html>
