@@ -3202,6 +3202,15 @@ export async function resolveWhatsAppCloudConfig(env) {
     const verMatch = rawVer.match(/^v(\d{2})\.(\d+)$/);
     const verNum = verMatch ? Number(verMatch[1]) : 0;
     const apiVersion = verMatch && verNum >= 17 && verNum <= 24 ? rawVer : 'v21.0';
+    let catalogId = cleanVal(cfg.catalog_id || env.WA_CATALOG_ID || env.WHATSAPP_CATALOG_ID);
+    if (!catalogId && env?.DB) {
+        const sRow = await env.DB.prepare(
+            "SELECT value_text, value FROM settings WHERE key_name = 'whatsapp_catalog_id' LIMIT 1"
+        )
+            .first()
+            .catch(() => null);
+        catalogId = cleanVal(sRow?.value_text || sRow?.value || '');
+    }
     return {
         accessToken,
         phoneNumberId,
@@ -3209,6 +3218,7 @@ export async function resolveWhatsAppCloudConfig(env) {
         appSecret,
         verifyToken,
         apiVersion,
+        catalogId,
         configured: Boolean(accessToken && phoneNumberId),
     };
 }
@@ -3268,6 +3278,14 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
                       }
                     : {}),
             },
+        };
+    } else if (opts.interactive && typeof opts.interactive === 'object') {
+        payload = {
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: normTo,
+            type: 'interactive',
+            interactive: opts.interactive,
         };
     } else if (['image', 'video', 'audio', 'document'].includes(mediaType) && (mediaId || mediaUrl)) {
         const mediaObj = mediaId ? { id: mediaId } : { link: mediaUrl };
@@ -3462,7 +3480,8 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const mediaMime = String(opts.media_mime || '').trim();
     const mediaFilename = String(opts.media_filename || '').trim();
     const hasMedia = Boolean(['image', 'video', 'audio', 'document'].includes(mediaType) && (mediaUrl || mediaId));
-    if (!cleanBody && !hasMedia) {
+    const hasInteractive = Boolean(opts.interactive && typeof opts.interactive === 'object');
+    if (!cleanBody && !hasMedia && !hasInteractive) {
         return { status_code: 400, success: false, message: 'Message text or media attachment is required.' };
     }
     const labelMap = { image: '📷 Photo', video: '🎥 Video', audio: '🎵 Audio', document: `📄 ${mediaFilename || 'Document'}` };
@@ -3497,6 +3516,7 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         templateName: String(opts.template_name || '').trim(),
         templateLang: String(opts.template_lang || 'en_US').trim(),
         templateParams: Array.isArray(opts.template_params) ? opts.template_params : undefined,
+        interactive: opts.interactive || null,
         previewUrl: true,
     });
     const provider = sendRes.provider;
@@ -4004,13 +4024,343 @@ function pickProductPriceForRole(p, role) {
     return Number(p.customer_sale_price || p.sale_price || p.customer_price || p.retail_price || 0);
 }
 
-async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang) {
+function xmlEsc(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+function csvEsc(str) {
+    const s = String(str ?? '').replace(/\r?\n/g, ' ').trim();
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+}
+
+async function fetchPublicCatalogRows(env) {
+    if (!env?.DB) return [];
+    const rows =
+        (
+            await env.DB.prepare(
+                "SELECT id, sku, title, description, category_name, subcategory, brand, fabric, stock_qty, primary_image, retail_price, customer_price, customer_sale_price, sale_price FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft' ORDER BY is_featured DESC, id DESC LIMIT 500"
+            )
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    return rows.map((p) => {
+        const basePrice = Math.max(0, Number(p.customer_price || p.retail_price || 0));
+        const salePrice = Math.max(0, Number(p.customer_sale_price || p.sale_price || 0));
+        const hasSale = salePrice > 0 && salePrice < basePrice;
+        return {
+            id: String(p.sku || `DT-${p.id}`).trim(),
+            productId: Number(p.id),
+            title: String(p.title || 'DT Saree').trim().slice(0, 150),
+            description: String(p.description || `${p.title || ''} — ${p.fabric || 'Pure Silk'} by DT Brand's & Jai Hanuman Tex, Surat.`).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 999),
+            availability: Number(p.stock_qty || 0) > 0 ? 'in stock' : 'out of stock',
+            condition: 'new',
+            price: `${basePrice.toFixed(2)} INR`,
+            sale_price: hasSale ? `${salePrice.toFixed(2)} INR` : '',
+            link: `https://dt.dt-brands.workers.dev/product.php?id=${Number(p.id)}`,
+            image_link: resolvePublicMediaUrl(p.primary_image) || 'https://dt.dt-brands.workers.dev/assets/images/logo.png',
+            brand: String(p.brand || "DT Brand's").trim().slice(0, 70),
+            product_type: String(p.category_name || 'Silk Sarees').trim().slice(0, 100),
+            custom_label_0: String(p.category_name || 'Silk Sarees').trim().slice(0, 100),
+        };
+    });
+}
+
+export async function buildMetaCatalogFeedXml(env) {
+    const items = await fetchPublicCatalogRows(env);
+    const body = items
+        .map(
+            (it) => `    <item>
+      <g:id>${xmlEsc(it.id)}</g:id>
+      <g:title>${xmlEsc(it.title)}</g:title>
+      <g:description>${xmlEsc(it.description)}</g:description>
+      <g:link>${xmlEsc(it.link)}</g:link>
+      <g:image_link>${xmlEsc(it.image_link)}</g:image_link>
+      <g:brand>${xmlEsc(it.brand)}</g:brand>
+      <g:condition>new</g:condition>
+      <g:availability>${xmlEsc(it.availability)}</g:availability>
+      <g:price>${xmlEsc(it.price)}</g:price>${it.sale_price ? `\n      <g:sale_price>${xmlEsc(it.sale_price)}</g:sale_price>` : ''}
+      <g:product_type>${xmlEsc(it.product_type)}</g:product_type>
+      <g:custom_label_0>${xmlEsc(it.custom_label_0)}</g:custom_label_0>
+      <g:google_product_category>Apparel &amp; Accessories &gt; Clothing &gt; Traditional &amp; Ceremonial Clothing</g:google_product_category>
+    </item>`
+        )
+        .join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>DT Brand's &amp; Jai Hanuman Tex — WhatsApp Catalog Feed</title>
+    <link>https://dt.dt-brands.workers.dev/shop</link>
+    <description>Live WhatsApp &amp; Meta Commerce Manager product feed synced from DT Brand's D1 catalog.</description>
+${body}
+  </channel>
+</rss>`;
+}
+
+export async function buildMetaCatalogFeedCsv(env) {
+    const items = await fetchPublicCatalogRows(env);
+    const cols = ['id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'brand', 'product_type', 'custom_label_0'];
+    const lines = [cols.join(',')];
+    for (const it of items) {
+        lines.push(cols.map((k) => csvEsc(it[k] || '')).join(','));
+    }
+    return lines.join('\n');
+}
+
+export async function syncMetaCatalogId(env) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    if (!cfg.configured || !cfg.wabaId) {
+        return { ok: false, message: 'Configure WhatsApp Access Token, Phone Number ID & WABA ID first.', httpStatus: 422 };
+    }
+    try {
+        const resp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.wabaId)}/product_catalogs`,
+            {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' },
+                signal: AbortSignal.timeout(9000),
+            }
+        );
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            return {
+                ok: false,
+                message: String(j?.error?.message || `Meta Graph HTTP ${resp.status}`),
+                httpStatus: resp.status >= 400 && resp.status < 500 ? resp.status : 502,
+            };
+        }
+        const catalogs = Array.isArray(j?.data) ? j.data : [];
+        if (catalogs.length === 0) {
+            return {
+                ok: false,
+                catalogs: [],
+                message: 'No Meta Commerce Catalog is linked to this WABA yet. Link your catalog in Meta Commerce Manager using our Feed URL first.',
+                httpStatus: 404,
+            };
+        }
+        const firstId = String(catalogs[0].id || '').trim();
+        if (firstId) {
+            await env.DB.prepare(
+                "INSERT INTO settings (key_name, value, value_text) VALUES ('whatsapp_catalog_id', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+            )
+                .bind(firstId, firstId)
+                .run()
+                .catch(() => null);
+        }
+        return {
+            ok: true,
+            catalog_id: firstId,
+            catalog_name: String(catalogs[0].name || 'WhatsApp Catalog'),
+            catalogs: catalogs.map((c) => ({ id: String(c.id || ''), name: String(c.name || '') })),
+            message: `Linked Meta Catalog "${catalogs[0].name || firstId}" (${firstId})! Native sliding product carousels are now active.`,
+        };
+    } catch (err) {
+        return { ok: false, message: String(err?.message || 'Meta request failed'), httpStatus: 502 };
+    }
+}
+
+export async function sendInteractiveCategoryCatalog(env, conv, opts = {}) {
+    const role = String(conv?.channel_role || 'retail').toLowerCase();
+    const isHiLatn = opts.lang === 'hi-latn';
+    const catRows =
+        (
+            await env.DB.prepare(
+                "SELECT COALESCE(NULLIF(TRIM(category_name),''), 'Silk Sarees') AS cat, COUNT(*) AS cnt, MIN(CASE WHEN COALESCE(customer_sale_price, sale_price, retail_price, 0) > 0 THEN COALESCE(customer_sale_price, sale_price, retail_price) END) AS min_p FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft' GROUP BY cat ORDER BY cnt DESC LIMIT 10"
+            )
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    if (catRows.length === 0) {
+        return sendInboxReplyD1(
+            env,
+            Number(conv.id),
+            'Explore our live collection online: https://dt.dt-brands.workers.dev/shop',
+            { sender_type: opts.sender_type || 'bot', is_ai_generated: Boolean(opts.is_ai_generated) }
+        );
+    }
+    const rows = catRows.slice(0, 10).map((c) => {
+        const name = String(c.cat || 'Collection').trim();
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'all';
+        const minP = Math.round(Number(c.min_p || 0));
+        return {
+            id: `cat:${slug}`,
+            title: name.slice(0, 24),
+            description: `${Number(c.cnt || 0)} item${Number(c.cnt || 0) === 1 ? '' : 's'}${minP > 0 ? ` • From ₹${minP.toLocaleString('en-IN')}` : ''}`.slice(0, 72),
+        };
+    });
+    const interactive = {
+        type: 'list',
+        header: { type: 'text', text: "DT Brand's Live Catalog" },
+        body: {
+            text: isHiLatn
+                ? `Namaste! Neeche button dabakar apni pasand ki category chuniye — photos, ${role.toUpperCase()} rates aur order buttons turant milenge.`
+                : `Welcome! Tap below to browse categories — view live photos, ${role.toUpperCase()} rates, and shop directly on WhatsApp.`,
+        },
+        footer: { text: "DT Brand's & Jai Hanuman Tex, Surat" },
+        action: {
+            button: 'Browse Categories',
+            sections: [
+                {
+                    title: 'Shop by Category',
+                    rows,
+                },
+            ],
+        },
+    };
+    const displayText =
+        `🛍️ *DT Brand's Live Catalog* (${role.toUpperCase()})\n` +
+        rows.map((r) => `• *${r.title}* — ${r.description}`).join('\n') +
+        `\n\nTap *Browse Categories* below to slide through products!`;
+    return sendInboxReplyD1(env, Number(conv.id), displayText, {
+        sender_type: opts.sender_type || 'bot',
+        is_ai_generated: Boolean(opts.is_ai_generated),
+        interactive,
+    });
+}
+
+export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, roleInput = '', senderType = 'bot') {
+    const role = String(roleInput || conv?.channel_role || 'retail').toLowerCase();
+    const catClean = String(rawCatSlug || '')
+        .replace(/^cat:/i, '')
+        .replace(/-/g, ' ')
+        .trim()
+        .toLowerCase();
+    const allProds =
+        (
+            await env.DB.prepare(
+                "SELECT id, sku, title, fabric, category_name, stock_qty, primary_image, retail_price, customer_price, customer_sale_price, sale_price, retailer_sale_price, reseller_price, reseller_sale_price, wholesale_price, wholesale_sale_price FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft' ORDER BY is_featured DESC, id DESC LIMIT 100"
+            )
+                .all()
+                .catch(() => ({ results: [] }))
+        ).results || [];
+    const matched = catClean && catClean !== 'all'
+        ? allProds.filter((p) => {
+              const cName = String(p.category_name || '').toLowerCase();
+              const norm = cName.replace(/[^a-z0-9]+/g, ' ').trim();
+              return norm === catClean || norm.includes(catClean) || catClean.includes(norm);
+          })
+        : allProds;
+    const picked = (matched.length ? matched : allProds).slice(0, 10);
+    if (!picked.length) {
+        return sendInboxReplyD1(env, Number(conv.id), 'Live catalogue: https://dt.dt-brands.workers.dev/shop', {
+            sender_type: senderType,
+            is_ai_generated: senderType === 'bot',
+        });
+    }
+    const catLabel = String(picked[0]?.category_name || catClean || 'Collection').trim();
+    const cfg = await resolveWhatsAppCloudConfig(env);
+
+    // 1. If Meta Commerce Catalog ID is connected, send NATIVE WhatsApp Sliding Multi-Product List!
+    if (cfg.catalogId) {
+        const productItems = picked.slice(0, 10).map((p) => ({
+            product_retailer_id: String(p.sku || `DT-${p.id}`).trim(),
+        }));
+        const nativeRes = await sendInboxReplyD1(
+            env,
+            Number(conv.id),
+            `✨ *${catLabel} (${picked.length} items)* — Tap any saree to view photos, details & add to WhatsApp cart!`,
+            {
+                sender_type: senderType,
+                is_ai_generated: senderType === 'bot',
+                interactive: {
+                    type: 'product_list',
+                    header: { type: 'text', text: catLabel.slice(0, 60) },
+                    body: { text: `Explore our latest ${catLabel} from Surat depot. Tap any card to view & order!` },
+                    footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                    action: {
+                        catalog_id: cfg.catalogId,
+                        sections: [
+                            {
+                                title: catLabel.slice(0, 24),
+                                product_items: productItems,
+                            },
+                        ],
+                    },
+                },
+            }
+        );
+        if (nativeRes.success) return nativeRes;
+    }
+
+    // 2. Works RIGHT NOW (zero Meta Commerce review required): send up to 3 real product photos + interactive action buttons!
+    const topItems = picked.slice(0, 3);
+    for (const p of topItems) {
+        const pr = pickProductPriceForRole(p, role);
+        const imgUrl = resolvePublicMediaUrl(p.primary_image);
+        const cap =
+            `*${p.title}*\n` +
+            `₹${pr.toLocaleString('en-IN')} (${role.toUpperCase()}) • ${p.fabric || catLabel} • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}\n` +
+            `https://dt.dt-brands.workers.dev/product.php?id=${p.id}`;
+        if (imgUrl) {
+            await sendInboxReplyD1(env, Number(conv.id), cap, {
+                sender_type: senderType,
+                is_ai_generated: senderType === 'bot',
+                media_type: 'image',
+                media_url: imgUrl,
+                media_mime: 'image/jpeg',
+                media_filename: `${p.sku || 'product'}.jpg`,
+            }).catch(() => null);
+        } else {
+            await sendInboxReplyD1(env, Number(conv.id), cap, {
+                sender_type: senderType,
+                is_ai_generated: senderType === 'bot',
+            }).catch(() => null);
+        }
+    }
+    return sendInboxReplyD1(
+        env,
+        Number(conv.id),
+        `Showing *${catLabel}* (${topItems.length} of ${matched.length || picked.length}). Choose next action:`,
+        {
+            sender_type: senderType,
+            is_ai_generated: senderType === 'bot',
+            interactive: {
+                type: 'button',
+                body: { text: `More in *${catLabel}* — pick an option below:` },
+                footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                action: {
+                    buttons: [
+                        { type: 'reply', reply: { id: 'btn_catalog', title: 'Other Categories' } },
+                        { type: 'reply', reply: { id: 'btn_track', title: 'Track Order' } },
+                        { type: 'reply', reply: { id: 'btn_bill', title: 'Get PDF Bill' } },
+                    ],
+                },
+            },
+        }
+    );
+}
+
+async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, interactiveId = '') {
     const lower = String(txt || '').toLowerCase().trim();
+    const intId = String(interactiveId || '').trim().toLowerCase();
     const isHiLatn = detectedLang === 'hi-latn';
     const role = String(conv?.channel_role || 'retail').toLowerCase();
 
+    // 0. Interactive list / button reply routing (tapping category or quick button!)
+    if (intId.startsWith('cat:')) {
+        await sendCategoryProductsInteractive(env, conv, intId, role, 'bot');
+        return true;
+    }
+    if (
+        intId === 'btn_catalog' ||
+        /^(catalog|catalogue|catlog|categories|category|menu|shop|show\s*catalog|open\s*catalog|browse\s*catalog|catalog\s*bhejo|catalog\s*dikhao|kya\s*milta\s*hai|collection)$/i.test(
+            lower
+        )
+    ) {
+        await sendInteractiveCategoryCatalog(env, conv, { lang: detectedLang, sender_type: 'bot', is_ai_generated: true });
+        return true;
+    }
+
     // 1. PDF BILL / INVOICE SEND (strictly phone/account verified!)
-    if (/\b(bill|invoice|pdf|receipt|gst\s*bill|pakka\s*bill|tax\s*invoice|bill\s*bhej|invoice\s*bhej)\b/i.test(lower)) {
+    if (
+        intId === 'btn_bill' ||
+        /\b(bill|invoice|pdf|receipt|gst\s*bill|pakka\s*bill|tax\s*invoice|bill\s*bhej|invoice\s*bhej)\b/i.test(lower)
+    ) {
         const orders = await lookupVerifiedWaOrders(env, conv, 20);
         const ordMatch = String(txt).match(/\b(?:dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+)\b/i);
         const target = ordMatch
@@ -4112,6 +4462,7 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang) {
 
     // 3. ORDER TRACKING / ORDER ID / AWB / DISPATCH
     if (
+        intId === 'btn_track' ||
         /\b(dt-ord-[a-z0-9_-]+|jh-[a-z0-9_-]+|ord-[a-z0-9_-]+|track|tracking|awb|parcel|shipment|dispatch|kahan\s*pahuncha|mera\s*order|order\s*id|order\s*status|order\s*detail|order\s*kahan|orders)\b/i.test(
             lower
         )
@@ -4300,6 +4651,9 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                 let mediaMime = '';
                 let mediaFilename = '';
                 let mediaUrl = '';
+                const interactiveReplyId = String(
+                    msg.interactive?.list_reply?.id || msg.interactive?.button_reply?.id || ''
+                ).trim();
                 let txt = String(
                     msg.text?.body ||
                         msg.button?.text ||
@@ -4391,7 +4745,7 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                         !(await isAiKillSwitchActive(env))
                     ) {
                         const detectedLang = detectIndianLangFromText(txt);
-                        const handledSmart = await tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang);
+                        const handledSmart = await tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, interactiveReplyId);
                         if (!handledSmart) {
                             const waHistRows =
                                 (

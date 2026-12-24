@@ -58,6 +58,8 @@ import {
 import { buildAdminDashboardPayload } from './admin-data.js';
 import {
     buildInvoicePdfBytes,
+    buildMetaCatalogFeedCsv,
+    buildMetaCatalogFeedXml,
     getOptedOutPhonesSet,
     handleAiApi,
     handleAutoAuditApi,
@@ -68,7 +70,10 @@ import {
     maskSecret,
     proxyMetaWhatsAppMedia,
     resolveWhatsAppCloudConfig,
+    sendCategoryProductsInteractive,
+    sendInteractiveCategoryCatalog,
     sendMetaWhatsAppMessage,
+    syncMetaCatalogId,
     uploadMetaWhatsAppMedia,
 } from './phase2-handlers.js';
 
@@ -10353,6 +10358,24 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 url.searchParams.get('filename') || ''
             );
         }
+        if (request.method === 'GET' && action === 'catalog_status') {
+            const prodStat = (await env.DB.prepare(
+                "SELECT COUNT(*) AS p_cnt, COUNT(DISTINCT COALESCE(NULLIF(TRIM(category_name),''),'Silk Sarees')) AS c_cnt FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft'"
+            )
+                .first()
+                .catch(() => null)) || { p_cnt: 0, c_cnt: 0 };
+            return jsonResponse({
+                success: true,
+                catalog_id: waCfg.catalogId || '',
+                native_sliding_ready: Boolean(waCfg.catalogId),
+                feed_xml_url: 'https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.xml',
+                feed_csv_url: 'https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.csv',
+                active_products: Number(prodStat.p_cnt || 0),
+                categories_count: Number(prodStat.c_cnt || 0),
+                waba_id: waCfg.wabaId || '',
+                meta_configured: waCfg.configured,
+            });
+        }
         if (request.method === 'GET' && action === 'order_invoice_pdf') {
             const ordNo = String(url.searchParams.get('order_number') || '').trim();
             if (!ordNo) {
@@ -11070,6 +11093,39 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 );
             }
 
+            if (postAct === 'sync_catalog_id') {
+                const syncRes = await syncMetaCatalogId(env);
+                return jsonResponse({ success: syncRes.ok, ...syncRes }, syncRes.ok ? 200 : syncRes.httpStatus || 422);
+            }
+
+            if (postAct === 'save_catalog_id') {
+                const cid = String(body.catalog_id || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+                await env.DB.prepare(
+                    "INSERT INTO settings (key_name, value, value_text) VALUES ('whatsapp_catalog_id', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                )
+                    .bind(cid, cid)
+                    .run();
+                return jsonResponse({
+                    success: true,
+                    catalog_id: cid,
+                    message: cid
+                        ? `Saved Meta Catalog ID (${cid}). Native sliding product carousels enabled!`
+                        : 'Cleared Meta Catalog ID (using interactive category list + photo cards).',
+                });
+            }
+
+            if (postAct === 'send_catalog') {
+                const convId = Number(body.conversation_id || 0);
+                if (convId <= 0) return jsonResponse({ success: false, message: 'conversation_id is required.' }, 400);
+                const conv = await env.DB.prepare('SELECT * FROM wa_conversations WHERE id = ? LIMIT 1').bind(convId).first();
+                if (!conv) return jsonResponse({ success: false, message: 'Conversation not found.' }, 404);
+                const catSlug = String(body.category || '').trim();
+                const sendRes = catSlug
+                    ? await sendCategoryProductsInteractive(env, conv, catSlug, conv.channel_role || 'retail', 'agent')
+                    : await sendInteractiveCategoryCatalog(env, conv, { sender_type: 'agent', is_ai_generated: false });
+                return jsonResponse(sendRes, sendRes.status_code || 200);
+            }
+
             if (postAct.startsWith('inbox_')) {
                 const inboxRes = await handleWhatsAppInboxAction(env, session, body, postAct, metaConfigured);
                 if (inboxRes) return inboxRes;
@@ -11254,6 +11310,35 @@ export async function routeApiRequest(request, url, env, session) {
     const path = url.pathname;
     if (request.method === 'OPTIONS') {
         return new Response(null, { status: 204 });
+    }
+    // Public Meta Commerce Manager / WhatsApp Catalog Data Feed (zero auth, retail-only prices!)
+    if (
+        request.method === 'GET' &&
+        (path === '/api/whatsapp/catalog-feed.xml' ||
+            path === '/api/whatsapp_catalog_feed.php' ||
+            path === '/api/whatsapp/catalog-feed.php')
+    ) {
+        const xml = await buildMetaCatalogFeedXml(env);
+        return new Response(xml, {
+            status: 200,
+            headers: {
+                'content-type': 'application/xml; charset=utf-8',
+                'cache-control': 'public, max-age=300',
+                'x-content-type-options': 'nosniff',
+            },
+        });
+    }
+    if (request.method === 'GET' && path === '/api/whatsapp/catalog-feed.csv') {
+        const csv = await buildMetaCatalogFeedCsv(env);
+        return new Response(csv, {
+            status: 200,
+            headers: {
+                'content-type': 'text/csv; charset=utf-8',
+                'content-disposition': 'inline; filename="dt-brands-whatsapp-catalog.csv"',
+                'cache-control': 'public, max-age=300',
+                'x-content-type-options': 'nosniff',
+            },
+        });
     }
     const csrfDeny = await verifyAdminCsrf(request, url, env, session);
     if (csrfDeny) return csrfDeny;

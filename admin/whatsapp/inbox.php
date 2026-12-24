@@ -852,6 +852,10 @@ $current_subnav = "inbox";
                     </h1>
                 </div>
                 <div class="adm-page-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="wa-btn-pale" onclick="waOpenCatalogModal()" style="padding:7px 12px; font-size:12px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#008069" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                        <span>Catalog Sync</span>
+                    </button>
                     <button type="button" class="wa-btn-gold" onclick="waInboxOpenStartModal()" style="padding:7px 12px; font-size:12px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>New Chat</span>
@@ -989,6 +993,9 @@ $current_subnav = "inbox";
                             <button type="button" class="wa-cmp-icon-btn ai" onclick="waInboxAiDraft()" title="Generate grounded AI reply draft" aria-label="AI Draft">
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                             </button>
+                            <button type="button" class="wa-cmp-icon-btn" onclick="waInboxSendCatalog()" title="Send interactive sliding category catalog" aria-label="Send Catalog" style="color:#008069; background:#E7FCE3; border:1px solid #86EFAC;">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            </button>
 
                             <div class="wa-cmp-input-wrap">
                                 <textarea id="waReplyText" rows="1" placeholder="Type a message" oninput="waAutoGrow(this)" onkeydown="waComposerKeydown(event)"></textarea>
@@ -1022,6 +1029,35 @@ $current_subnav = "inbox";
         <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
             <button type="button" class="wa-btn-pale" onclick="document.getElementById('waStartConvModal').style.display='none'">Cancel</button>
             <button type="button" class="wa-btn-emerald" onclick="waInboxCreateThread()">Open Chat</button>
+        </div>
+    </div>
+</div>
+
+<!-- Catalog Sync Modal -->
+<div id="waCatalogModal" style="display:none; position:fixed; inset:0; background:rgba(17,27,33,0.58); z-index:9999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) this.style.display='none'">
+    <div style="background:#fff; border-radius:14px; max-width:520px; width:100%; padding:20px 22px; border:1.5px solid #00A884; box-shadow:0 16px 40px rgba(0,0,0,0.2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#111B21;">WhatsApp Shopping Catalog Sync</h3>
+            <button type="button" onclick="document.getElementById('waCatalogModal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;color:#64748B;">&times;</button>
+        </div>
+        <p style="margin:0 0 12px; font-size:12.2px; color:#475569; line-height:1.45;">
+            Interactive category-wise buttons &amp; product photo cards work <strong>LIVE right now</strong>! To enable Meta's native horizontal <strong>WhatsApp Shopping Cart</strong> slider, paste this auto-synced Feed URL into <strong>Meta Commerce Manager &rarr; Data Sources &rarr; Data Feed</strong> and link it to your WABA.
+        </p>
+        <div id="waCatalogStats" style="font-size:12px; font-weight:700; color:#065F46; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:8px 11px; margin-bottom:12px;">Loading live catalog status...</div>
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:4px;">Meta Commerce XML Feed URL (Public Retail Only)</label>
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="waFeedXmlUrl" readonly value="https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.xml" style="flex:1; height:34px; border:1px solid #CBD5E1; border-radius:6px; padding:0 9px; font-size:11.5px; background:#F8FAFC;">
+            <button type="button" class="wa-btn-pale" onclick="navigator.clipboard.writeText(document.getElementById('waFeedXmlUrl').value); if(window.showToast) showToast('Feed URL copied!');" style="padding:0 11px; font-size:11.5px;">Copy</button>
+        </div>
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:4px;">Linked Meta Catalog ID (Optional — for Native Sliding Cart)</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+            <input type="text" id="waCatalogIdInput" placeholder="e.g. 123456789012345" style="flex:1; min-width:160px; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 10px; font-size:12.5px;">
+            <button type="button" class="wa-btn-emerald" onclick="waSaveCatalogId()" style="padding:0 12px; font-size:12px;">Save ID</button>
+            <button type="button" class="wa-btn-gold" onclick="waAutoSyncCatalogId()" style="padding:0 12px; font-size:12px;">Auto-Detect</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; color:#64748B;">
+            <a href="/api/whatsapp/catalog-feed.xml" target="_blank" rel="noopener" style="color:#008069; font-weight:700;">Preview XML Feed &nearr;</a>
+            <a href="/api/whatsapp/catalog-feed.csv" target="_blank" rel="noopener" style="color:#008069; font-weight:700;">Download CSV Feed &nearr;</a>
         </div>
     </div>
 </div>
@@ -1840,6 +1876,58 @@ async function waInboxSendReply() {
         waSending = false;
         btn.disabled = false;
     }
+}
+
+async function waInboxSendCatalog() {
+    if (!waActiveConv || waSending) return;
+    const btn = document.getElementById('waSendReplyBtn');
+    waSending = true;
+    btn.disabled = true;
+    try {
+        const out = await waApiCall({ action: 'send_catalog', conversation_id: waActiveConv.id });
+        if (!out.ok || !out.json.success) {
+            if (typeof window.showToast === 'function') window.showToast(out.json.message || 'Could not send catalog', 'error');
+            return;
+        }
+        if (typeof window.showToast === 'function') window.showToast('Interactive sliding category catalog sent!');
+        await waInboxOpenThread(waActiveConv.id, true);
+        waInboxLoadList();
+    } finally {
+        waSending = false;
+        btn.disabled = false;
+    }
+}
+
+async function waOpenCatalogModal() {
+    const modal = document.getElementById('waCatalogModal');
+    if (modal) modal.style.display = 'flex';
+    const stat = document.getElementById('waCatalogStats');
+    try {
+        const res = await fetch('/api/whatsapp.php?action=catalog_status', { credentials: 'same-origin', cache: 'no-store' });
+        const d = await res.json().catch(() => ({}));
+        if (d.success) {
+            document.getElementById('waCatalogIdInput').value = d.catalog_id || '';
+            document.getElementById('waFeedXmlUrl').value = d.feed_xml_url || 'https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.xml';
+            stat.textContent = `${d.active_products} live products • ${d.categories_count} categories • ${d.native_sliding_ready ? 'Native Meta Cart LINKED (' + d.catalog_id + ')' : 'Interactive List + Photo Buttons LIVE (link Catalog ID for native cart)'}`;
+        } else {
+            stat.textContent = d.message || 'Could not load catalog status.';
+        }
+    } catch (_) {
+        stat.textContent = 'Could not load catalog status.';
+    }
+}
+
+async function waSaveCatalogId() {
+    const cid = (document.getElementById('waCatalogIdInput')?.value || '').trim();
+    const out = await waApiCall({ action: 'save_catalog_id', catalog_id: cid });
+    if (typeof window.showToast === 'function') window.showToast(out.json.message || (out.ok ? 'Saved' : 'Error'), out.ok ? undefined : 'error');
+    if (out.ok) await waOpenCatalogModal();
+}
+
+async function waAutoSyncCatalogId() {
+    const out = await waApiCall({ action: 'sync_catalog_id' });
+    if (typeof window.showToast === 'function') window.showToast(out.json.message || (out.ok ? 'Synced!' : 'Not linked yet'), out.ok ? undefined : 'error');
+    await waOpenCatalogModal();
 }
 
 async function waInboxAiDraft() {
