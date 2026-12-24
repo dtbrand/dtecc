@@ -7,10 +7,11 @@
  * - Stylish branded offline fallback HTML if the device has NO internet on navigation.
  * - Cache-first ONLY for static icons, images & fonts for instant native-app speed.
  */
-const CACHE_NAME = 'dt-brands-static-v2';
+const CACHE_NAME = 'dt-brands-static-v3';
 const STATIC_PRECACHE = [
-    '/assets/images/icon-192.png',
-    '/assets/images/icon-512.png',
+    '/assets/images/icon-192.png?v=3',
+    '/assets/images/icon-512.png?v=3',
+    '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.png',
 ];
 
@@ -23,7 +24,7 @@ const OFFLINE_HTML = `<!DOCTYPE html>
 <style>
 body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#14110E;color:#FAF5E8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;box-sizing:border-box;text-align:center;}
 .card{max-width:340px;width:100%;background:rgba(255,255,255,0.04);border:1.5px solid rgba(212,175,55,0.5);border-radius:20px;padding:28px 22px;}
-img{width:76px;height:76px;border-radius:18px;border:2px solid #D4AF37;margin-bottom:14px;}
+img{width:84px;height:84px;border-radius:50%;border:2px solid #D4AF37;box-shadow:0 0 0 2px #CBD5E1;margin-bottom:14px;}
 h1{font-size:19px;margin:0 0 8px;color:#F5D061;letter-spacing:.02em;}
 p{font-size:13.5px;color:#CFC3A8;line-height:1.5;margin:0 0 18px;}
 button{background:linear-gradient(135deg,#D4AF37,#F5D061);color:#14110E;border:none;border-radius:999px;padding:11px 26px;font-weight:800;font-size:14px;cursor:pointer;}
@@ -32,7 +33,7 @@ small{display:block;margin-top:14px;color:#9CA3AF;font-size:11.5px;}
 </head>
 <body>
 <div class="card">
-<img src="/assets/images/icon-192.png" alt="DT Brand's">
+<img src="/assets/images/icon-192.png?v=3" alt="DT Brand's">
 <h1>You're Offline</h1>
 <p>DT Brand's couldn't reach the internet right now. Check your connection and tap Retry to load live sarees & orders.</p>
 <button onclick="location.reload()">Retry Now</button>

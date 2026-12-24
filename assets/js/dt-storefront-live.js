@@ -446,6 +446,7 @@
 
     function showStandaloneLaunchSplash() {
         try {
+            if (document.getElementById('dtAppSplash')) return;
             var isStandalone =
                 (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
                 window.navigator.standalone === true;
@@ -456,20 +457,20 @@
                 '@keyframes dtSplSpin{to{transform:rotate(360deg);}}' +
                 '@keyframes dtSplShim{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}' +
                 '@keyframes dtSplBar{from{width:0%;}to{width:100%;}}' +
-                '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#120F0C 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .32s ease,transform .32s ease;}' +
+                '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#14110E 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .32s ease,transform .32s ease;}' +
                 '#dtAppSplash.is-done{opacity:0;transform:scale(1.04);pointer-events:none;}' +
-                '.dt-spl-ring{position:relative;width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;}' +
+                '.dt-spl-ring{position:relative;width:104px;height:104px;border-radius:50%;display:flex;align-items:center;justify-content:center;}' +
                 '.dt-spl-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37,#FFF2B2,#E5E7EB,#9CA3AF,#D4AF37);animation:dtSplSpin 1.8s linear infinite;}' +
-                '.dt-spl-ring img{position:relative;z-index:1;width:88px;height:88px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#181512;}' +
+                '.dt-spl-ring img{position:relative;z-index:1;width:96px;height:96px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#14110E;}' +
                 '.dt-spl-brand{font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:22px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#F5D061,#E5E7EB,#FFF7D1,#D4AF37,#F5D061);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dtSplShim 1.8s linear infinite;}' +
                 '.dt-spl-sub{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#CFC3A8;font-weight:700;}' +
-                '.dt-spl-bar{width:130px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}' +
-                '.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .65s ease-out forwards;}';
+                '.dt-spl-bar{width:136px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}' +
+                '.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .72s ease-out forwards;}';
             document.head.appendChild(st);
             var el = document.createElement('div');
             el.id = 'dtAppSplash';
             el.innerHTML =
-                '<div class="dt-spl-ring"><img src="/assets/images/icon-192.png" alt="DT Brand\'s"></div>' +
+                '<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\'s"></div>' +
                 '<div class="dt-spl-brand">DT BRAND\'S</div>' +
                 '<div class="dt-spl-sub">Jai Hanuman Tex • Surat</div>' +
                 '<div class="dt-spl-bar"><span></span></div>';
@@ -477,7 +478,7 @@
             setTimeout(function () {
                 el.classList.add('is-done');
                 setTimeout(function () { el.remove(); }, 340);
-            }, 680);
+            }, 740);
         } catch { /* ignore */ }
     }
 

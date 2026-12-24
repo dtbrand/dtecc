@@ -63,8 +63,9 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
 <meta name="twitter:description" content="Shop premium Indian ethnic wear — silk sarees, kurtis, lehengas and designer gowns at DT Brand's.">
 
 <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#8A681F">
+<link rel="manifest" href="/manifest.json?v=3">
+<meta name="theme-color" content="#14110E">
+<link rel="apple-touch-icon" href="/assets/images/icon-192.png?v=3">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

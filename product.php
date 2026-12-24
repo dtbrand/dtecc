@@ -315,8 +315,9 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
 }
 </script>
 
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#8A681F">
+<link rel="manifest" href="/manifest.json?v=3">
+<meta name="theme-color" content="#14110E">
+<link rel="apple-touch-icon" href="/assets/images/icon-192.png?v=3">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
