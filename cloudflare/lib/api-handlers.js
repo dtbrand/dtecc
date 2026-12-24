@@ -6547,11 +6547,11 @@ async function handleShipping(request, url, env, session, path) {
                         resp.status >= 400 && resp.status < 500 ? resp.status : 502
                     );
                 }
-                await env.DB.prepare("UPDATE shipments SET status = 'cancelled' WHERE tracking_number = ?")
+                await env.DB.prepare("UPDATE shipments SET status = 'cancelled' WHERE awb_number = ?")
                     .bind(awb)
                     .run()
                     .catch(() => null);
-                await env.DB.prepare("UPDATE orders SET tracking_number = '', updated_at = CURRENT_TIMESTAMP WHERE tracking_number = ?")
+                await env.DB.prepare("UPDATE orders SET tracking_number = '' WHERE tracking_number = ?")
                     .bind(awb)
                     .run()
                     .catch(() => null);
@@ -6692,12 +6692,12 @@ async function handleShipping(request, url, env, session, path) {
                     mappedFulfill = 'shipped';
                 else if (stLower.includes('rto') || stLower.includes('returned')) mappedFulfill = 'returned';
                 if (ord && mappedFulfill) {
-                    await env.DB.prepare('UPDATE orders SET fulfillment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+                    await env.DB.prepare('UPDATE orders SET fulfillment_status = ? WHERE id = ?')
                         .bind(mappedFulfill, ord.id)
                         .run()
                         .catch(() => null);
                 }
-                await env.DB.prepare('UPDATE shipments SET status = ? WHERE tracking_number = ?')
+                await env.DB.prepare('UPDATE shipments SET status = ? WHERE awb_number = ?')
                     .bind(liveStatus || 'in_transit', awb)
                     .run()
                     .catch(() => null);
@@ -6757,7 +6757,7 @@ async function handleShipping(request, url, env, session, path) {
         }
         const addr = String(ord.shipping_address || '').trim();
         const pinMatch = addr.match(/\b([1-9]\d{5})\b/);
-        const pin = String(body.pincode || (pinMatch ? pinMatch[1] : '')).trim();
+        const pin = String(body.pincode || ord.pincode || (pinMatch ? pinMatch[1] : '')).trim();
         if (!/^[1-9]\d{5}$/.test(pin)) {
             return jsonResponse(
                 {
@@ -6806,8 +6806,8 @@ async function handleShipping(request, url, env, session, path) {
                     name: String(ord.customer_name || 'Customer').slice(0, 80),
                     add: addr.slice(0, 250),
                     pin,
-                    city: String(ord.shipping_city || '').trim(),
-                    state: String(ord.shipping_state || '').trim(),
+                    city: String(ord.city || ord.shipping_city || '').trim(),
+                    state: String(ord.state || ord.shipping_state || '').trim(),
                     country: 'India',
                     phone: cleanPhone,
                     order: String(ord.order_number || `DT-${ord.id}`),
@@ -6848,17 +6848,60 @@ async function handleShipping(request, url, env, session, path) {
             clearTimeout(timer);
             const j = await resp.json().catch(() => ({}));
             const pkg = Array.isArray(j?.packages) && j.packages[0] ? j.packages[0] : null;
-            const waybill = String(pkg?.waybill || '').trim();
-            const pkgOk = Boolean(waybill && (j?.success !== false || String(pkg?.status || '').toLowerCase() === 'success'));
-            if (!resp.ok || !pkgOk) {
-                const remarks = Array.isArray(pkg?.remarks) ? pkg.remarks.join('; ') : String(pkg?.remarks || '');
-                const errMsg =
-                    remarks ||
-                    String(j?.rmk || j?.error || j?.message || `Delhivery CMU rejected shipment (HTTP ${resp.status}).`);
+            let waybill = String(pkg?.waybill || '').trim();
+            let recoveredFromDuplicate = false;
+            const pkgStatusLower = String(pkg?.status || '').toLowerCase();
+            const remarks = Array.isArray(pkg?.remarks) ? pkg.remarks.join('; ') : String(pkg?.remarks || '');
+            const errMsg =
+                remarks ||
+                String(j?.rmk || j?.error || j?.message || `Delhivery CMU rejected shipment (HTTP ${resp.status}).`);
+            const isDupErr = /duplicate\s*order/i.test(errMsg) || /duplicate\s*order/i.test(String(j?.rmk || ''));
+            let pkgOk = Boolean(waybill && (j?.success !== false || pkgStatusLower === 'success'));
+            if (!pkgOk && isDupErr) {
+                if (waybill) {
+                    pkgOk = true;
+                    recoveredFromDuplicate = true;
+                } else {
+                    try {
+                        const recCtrl = new AbortController();
+                        const recTimer = setTimeout(() => recCtrl.abort(), 9000);
+                        const recResp = await fetch(
+                            `${dlvBase}/api/v1/packages/json/?ref_ids=${encodeURIComponent(ord.order_number)}`,
+                            {
+                                method: 'GET',
+                                headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json' },
+                                signal: recCtrl.signal,
+                            }
+                        );
+                        clearTimeout(recTimer);
+                        const recJson = await recResp.json().catch(() => ({}));
+                        const recShip =
+                            Array.isArray(recJson?.ShipmentData) && recJson.ShipmentData[0]?.Shipment
+                                ? recJson.ShipmentData[0].Shipment
+                                : null;
+                        const recAwb = String(recShip?.AWB || '').trim();
+                        if (recAwb) {
+                            waybill = recAwb;
+                            pkgOk = true;
+                            recoveredFromDuplicate = true;
+                        }
+                    } catch {
+                        // Fall through to report exact Delhivery duplicate error
+                    }
+                }
+            }
+            if (!pkgOk) {
                 await env.DB.prepare(
-                    'INSERT INTO shipping_audit_logs (event_type, carrier, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?)'
+                    'INSERT INTO shipping_audit_logs (event_type, carrier, order_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, ?)'
                 )
-                    .bind('create_delhivery_shipment_failed', 'delhivery', session.admin.email, `${ord.order_number}: ${errMsg.slice(0, 200)}`, resp.status)
+                    .bind(
+                        'create_delhivery_shipment_failed',
+                        'delhivery',
+                        ord.order_number,
+                        session.admin.email,
+                        `${ord.order_number}: ${errMsg.slice(0, 200)}`,
+                        resp.status
+                    )
                     .run()
                     .catch(() => null);
                 return jsonResponse(
@@ -6866,7 +6909,10 @@ async function handleShipping(request, url, env, session, path) {
                         success: false,
                         mode: dlvMode,
                         http_status: resp.status,
-                        message: `Delhivery rejected ${ord.order_number}: ${errMsg}`,
+                        duplicate_order: isDupErr,
+                        message: isDupErr
+                            ? `Delhivery already has order ${ord.order_number} (Duplicate order id), and automatic AWB lookup did not return an active waybill. Check one.delhivery.com or paste the AWB manually.`
+                            : `Delhivery rejected ${ord.order_number}: ${errMsg}`,
                     },
                     422
                 );
@@ -6874,26 +6920,43 @@ async function handleShipping(request, url, env, session, path) {
             const nextFulfill = ['pending', 'unfulfilled', 'confirmed', 'processing', ''].includes(fStatus)
                 ? 'packed'
                 : fStatus;
+            const trackingUrl = `https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`;
             await env.DB.prepare(
-                "UPDATE orders SET tracking_number = ?, courier_name = 'Delhivery Express', fulfillment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+                "UPDATE orders SET tracking_number = ?, courier_name = 'Delhivery Express', fulfillment_status = ? WHERE id = ?"
             )
                 .bind(waybill, nextFulfill, ord.id)
                 .run();
-            await env.DB.prepare(
-                "INSERT INTO shipments (order_id, carrier, tracking_number, status, created_at) VALUES (?, 'delhivery', ?, 'manifested', CURRENT_TIMESTAMP)"
+            const existingShipRow = await env.DB.prepare(
+                'SELECT id FROM shipments WHERE awb_number = ? LIMIT 1'
             )
-                .bind(ord.id, waybill)
-                .run()
+                .bind(waybill)
+                .first()
                 .catch(() => null);
+            if (existingShipRow?.id) {
+                await env.DB.prepare(
+                    "UPDATE shipments SET order_number = ?, carrier = 'Delhivery Express', status = 'manifested', tracking_url = ? WHERE id = ?"
+                )
+                    .bind(ord.order_number, trackingUrl, existingShipRow.id)
+                    .run()
+                    .catch(() => null);
+            } else {
+                await env.DB.prepare(
+                    "INSERT INTO shipments (order_number, carrier, awb_number, status, tracking_url) VALUES (?, 'Delhivery Express', ?, 'manifested', ?)"
+                )
+                    .bind(ord.order_number, waybill, trackingUrl)
+                    .run()
+                    .catch(() => null);
+            }
             await env.DB.prepare(
-                'INSERT INTO shipping_audit_logs (event_type, carrier, awb_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, 200)'
+                'INSERT INTO shipping_audit_logs (event_type, carrier, awb_number, order_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, ?, 200)'
             )
                 .bind(
-                    'create_delhivery_shipment',
+                    recoveredFromDuplicate ? 'recover_delhivery_shipment' : 'create_delhivery_shipment',
                     'delhivery',
                     waybill,
+                    ord.order_number,
                     session.admin.email,
-                    `Manifested ${ord.order_number} (${shipMode}, ${isCod ? 'COD ₹' + totalAmount : 'Prepaid'})`,
+                    `${recoveredFromDuplicate ? 'Recovered existing' : 'Manifested'} ${ord.order_number} (${shipMode}, ${isCod ? 'COD ₹' + totalAmount : 'Prepaid'})`
                 )
                 .run()
                 .catch(() => null);
@@ -6902,12 +6965,13 @@ async function handleShipping(request, url, env, session, path) {
                     to: ord.customer_phone,
                     subject: `Order Dispatched — ${ord.order_number}`,
                     templateKey: 'order_dispatched',
-                    text: `Great news ${ord.customer_name || 'Customer'}! Your DT Brand's order #${ord.order_number} has been dispatched via Delhivery Express (AWB: ${waybill}). Track live: https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`,
+                    text: `Great news ${ord.customer_name || 'Customer'}! Your DT Brand's order #${ord.order_number} has been dispatched via Delhivery Express (AWB: ${waybill}). Track live: ${trackingUrl}`,
                 });
             }
             return jsonResponse({
                 success: true,
                 mode: dlvMode,
+                recovered_from_duplicate: recoveredFromDuplicate,
                 order_id: ord.id,
                 order_number: ord.order_number,
                 waybill,
@@ -6916,9 +6980,11 @@ async function handleShipping(request, url, env, session, path) {
                 fulfillment_status: nextFulfill,
                 shipping_mode: shipMode,
                 payment_mode: isCod ? 'COD' : 'Prepaid',
-                tracking_url: `https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`,
+                tracking_url: trackingUrl,
                 label_url: `/admin/orders/shipping-label.php?id=${encodeURIComponent(ord.order_number || ord.id)}`,
-                message: `Delhivery AWB ${waybill} generated for ${ord.order_number}!`,
+                message: recoveredFromDuplicate
+                    ? `Recovered existing Delhivery AWB ${waybill} for ${ord.order_number} and synced it to database!`
+                    : `Delhivery AWB ${waybill} generated for ${ord.order_number}!`,
             });
         } catch (err) {
             return jsonResponse(

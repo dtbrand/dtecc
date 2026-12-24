@@ -1453,7 +1453,7 @@ try {
         }
         $addr = trim((string)($ord['shipping_address'] ?? ''));
         preg_match('/\b([1-9]\d{5})\b/', $addr, $pm);
-        $pin = trim((string)($data['pincode'] ?? ($pm[1] ?? '')));
+        $pin = trim((string)($data['pincode'] ?? ($ord['pincode'] ?? ($pm[1] ?? ''))));
         if (!preg_match('/^[1-9]\d{5}$/', $pin)) {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Order shipping address is missing a valid 6-digit pincode.']);
@@ -1470,8 +1470,8 @@ try {
                 'name' => substr((string)($ord['customer_name'] ?? 'Customer'), 0, 80),
                 'add' => substr($addr, 0, 250),
                 'pin' => $pin,
-                'city' => (string)($ord['shipping_city'] ?? ''),
-                'state' => (string)($ord['shipping_state'] ?? ''),
+                'city' => (string)($ord['city'] ?? ($ord['shipping_city'] ?? '')),
+                'state' => (string)($ord['state'] ?? ($ord['shipping_state'] ?? '')),
                 'country' => 'India',
                 'phone' => $phone,
                 'order' => (string)($ord['order_number'] ?? ('DT-' . $ord['id'])),
@@ -1499,24 +1499,57 @@ try {
         $j = json_decode($res['body'], true) ?: [];
         $pkg = $j['packages'][0] ?? null;
         $waybill = trim((string)($pkg['waybill'] ?? ''));
-        if ($res['status'] < 200 || $res['status'] >= 300 || $waybill === '' || (($j['success'] ?? true) === false && strtolower((string)($pkg['status'] ?? '')) !== 'success')) {
-            $rmk = is_array($pkg['remarks'] ?? null) ? implode('; ', $pkg['remarks']) : (string)($pkg['remarks'] ?? ($j['rmk'] ?? ($j['error'] ?? 'Delhivery CMU rejected shipment.')));
+        $rmk = is_array($pkg['remarks'] ?? null) ? implode('; ', $pkg['remarks']) : (string)($pkg['remarks'] ?? ($j['rmk'] ?? ($j['error'] ?? 'Delhivery CMU rejected shipment.')));
+        $recovered = false;
+        $ok = ($res['status'] >= 200 && $res['status'] < 300 && $waybill !== '' && (($j['success'] ?? true) !== false || strtolower((string)($pkg['status'] ?? '')) === 'success'));
+        if (!$ok && preg_match('/duplicate\s*order/i', $rmk . ' ' . (string)($j['rmk'] ?? ''))) {
+            if ($waybill !== '') {
+                $ok = true;
+                $recovered = true;
+            } else {
+                $recRes = $dlvHttp($dlvBase . '/api/v1/packages/json/?ref_ids=' . rawurlencode((string)$ord['order_number']), 'GET');
+                $recJson = json_decode($recRes['body'], true) ?: [];
+                $recAwb = trim((string)($recJson['ShipmentData'][0]['Shipment']['AWB'] ?? ''));
+                if ($recAwb !== '') {
+                    $waybill = $recAwb;
+                    $ok = true;
+                    $recovered = true;
+                }
+            }
+        }
+        if (!$ok) {
             http_response_code(422);
-            echo json_encode(['success' => false, 'message' => "Delhivery rejected order: {$rmk}"]);
+            echo json_encode(['success' => false, 'duplicate_order' => (bool)preg_match('/duplicate\s*order/i', $rmk), 'message' => "Delhivery rejected order: {$rmk}"]);
             exit;
         }
+        $trackingUrl = 'https://www.delhivery.com/track/package/' . rawurlencode($waybill);
         if ($pdo !== null && !Database::isMockMode()) {
             try {
                 $pdo->prepare("UPDATE `orders` SET tracking_number = ?, courier_name = 'Delhivery Express', fulfillment_status = 'packed' WHERE id = ?")->execute([$waybill, (int)$ord['id']]);
             } catch (\Throwable $e) {}
+            try {
+                $chk = $pdo->prepare("SELECT id FROM `shipments` WHERE awb_number = ? LIMIT 1");
+                $chk->execute([$waybill]);
+                $exRow = $chk->fetch(\PDO::FETCH_ASSOC);
+                if (!empty($exRow['id'])) {
+                    $pdo->prepare("UPDATE `shipments` SET order_number = ?, carrier = 'Delhivery Express', status = 'manifested', tracking_url = ? WHERE id = ?")
+                        ->execute([(string)($ord['order_number'] ?? ('DT-' . $ord['id'])), $trackingUrl, (int)$exRow['id']]);
+                } else {
+                    $pdo->prepare("INSERT INTO `shipments` (order_number, carrier, awb_number, status, tracking_url) VALUES (?, 'Delhivery Express', ?, 'manifested', ?)")
+                        ->execute([(string)($ord['order_number'] ?? ('DT-' . $ord['id'])), $waybill, $trackingUrl]);
+                }
+            } catch (\Throwable $e) {}
         }
         echo json_encode([
             'success' => true,
+            'recovered_from_duplicate' => $recovered,
             'waybill' => $waybill,
             'awb' => $waybill,
-            'tracking_url' => 'https://www.delhivery.com/track/package/' . rawurlencode($waybill),
+            'tracking_url' => $trackingUrl,
             'label_url' => '/admin/orders/shipping-label.php?id=' . rawurlencode((string)($ord['order_number'] ?? $ord['id'])),
-            'message' => "Delhivery AWB {$waybill} generated!",
+            'message' => $recovered
+                ? "Recovered existing Delhivery AWB {$waybill} for {$ord['order_number']}!"
+                : "Delhivery AWB {$waybill} generated!",
         ]);
         exit;
     }
