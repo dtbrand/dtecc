@@ -59,7 +59,7 @@ body {
     flex-direction: column;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 /* ── Top Header Navigation Bar (Sticky with Glassmorphism & Gold Theme) ── */

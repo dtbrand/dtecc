@@ -671,20 +671,30 @@ $shVideo  = (string)($product['video'] ?? ($shVideos[0] ?? ''));
         restartPdpTickerTimer();
     }
 
-    // Zero-vibration header scroll hide/show engine with hysteresis
+    // Zero-vibration header scroll hide/show engine with rAF throttling & wide hysteresis
     var isPdpHeaderScrolled = false;
+    var pdpHeaderTicking = false;
     window.addEventListener('scroll', function() {
-        var sy = window.scrollY || window.pageYOffset || 0;
-        var header = document.getElementById('pdpHeader');
-        if (!header) return;
-
-        if (sy > 45 && !isPdpHeaderScrolled) {
-            isPdpHeaderScrolled = true;
-            header.classList.add('scrolled');
-        } else if (sy < 10 && isPdpHeaderScrolled) {
-            isPdpHeaderScrolled = false;
-            header.classList.remove('scrolled');
-        }
+        if (pdpHeaderTicking) return;
+        pdpHeaderTicking = true;
+        window.requestAnimationFrame(function() {
+            pdpHeaderTicking = false;
+            var sy = window.scrollY || window.pageYOffset || 0;
+            var header = document.getElementById('pdpHeader');
+            if (!header) return;
+            var maxScroll = Math.max(0, (document.documentElement ? document.documentElement.scrollHeight : 0) - window.innerHeight);
+            if (maxScroll < 180) {
+                if (isPdpHeaderScrolled) { isPdpHeaderScrolled = false; header.classList.remove('scrolled'); }
+                return;
+            }
+            if (sy > 96 && !isPdpHeaderScrolled) {
+                isPdpHeaderScrolled = true;
+                header.classList.add('scrolled');
+            } else if (sy < 24 && isPdpHeaderScrolled) {
+                isPdpHeaderScrolled = false;
+                header.classList.remove('scrolled');
+            }
+        });
     }, { passive: true });
 
     // Sync Badges and User Profile state

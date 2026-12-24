@@ -72,9 +72,7 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
 
         html {
             min-height: 100%;
-            overflow-x: hidden;
-            overflow-y: auto !important;
-            -webkit-overflow-scrolling: touch;
+            overflow-x: clip;
         }
 
         body {
@@ -88,9 +86,7 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
             -moz-osx-font-smoothing: grayscale;
             margin: 0;
             padding: 0 !important;
-            overflow-x: hidden;
-            overflow-y: auto !important;
-            -webkit-overflow-scrolling: touch;
+            overflow-x: clip;
         }
 
         .page-wrapper {

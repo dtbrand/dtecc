@@ -63,13 +63,18 @@
 
 .subnav-scroll-track {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     width: 100%;
     height: 100%;
+    scroll-padding-inline: 12px;
 }
 .subnav-scroll-track::-webkit-scrollbar { display: none; }
 
@@ -1625,11 +1630,8 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 }
 
 (function () {
-    /* Sticky scroll shadow */
+    /* Header reference (unified hysteresis scroll engine runs below) */
     var header = document.getElementById('shopHeader');
-    window.addEventListener('scroll', function () {
-        if (header) header.classList.toggle('scrolled', window.scrollY > 10);
-    }, { passive: true });
 
     /* Desktop Search Elements */
     var searchInput   = document.getElementById('searchInput');
@@ -2131,38 +2133,52 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 
 
 
-    /* Smooth Zero-Jitter Scroll Engine */
+    /* Smooth Zero-Jitter Hysteresis Scroll Engine (prevents mobile collapse bounce/lock) */
     var isShopHeaderScrolled = false;
+    var shopHeaderTicking = false;
 
-    function handleShopHeaderScroll() {
-        var sy = window.scrollY || window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || (document.body ? document.body.scrollTop : 0) || 0;
+    function updateShopHeaderScroll() {
+        shopHeaderTicking = false;
         if (!header) return;
+        var sy = window.scrollY || window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || (document.body ? document.body.scrollTop : 0) || 0;
+        var maxScroll = Math.max(0, (document.documentElement ? document.documentElement.scrollHeight : 0) - window.innerHeight);
         var isMobile = (window.innerWidth <= 1024 || window.matchMedia('(max-width: 1024px)').matches || (mobileSearchBtn && window.getComputedStyle(mobileSearchBtn).display !== 'none'));
+        var searchOpen = document.body.classList.contains('mobile-search-open') || (mobileSearchInput && mobileSearchInput.value.trim().length > 0);
 
-        if (sy > 10) {
-            if (!isShopHeaderScrolled) {
-                isShopHeaderScrolled = true;
-                header.classList.add('scrolled');
-            }
-            if (isMobile && !header.classList.contains('mobile-search-active')) {
-                header.classList.add('mobile-search-active');
-            }
-        } else {
+        if (maxScroll < 180) {
             if (isShopHeaderScrolled) {
                 isShopHeaderScrolled = false;
                 header.classList.remove('scrolled');
             }
-            if (isMobile && !document.body.classList.contains('mobile-search-open') && (!mobileSearchInput || !mobileSearchInput.value.trim())) {
+            if (isMobile && !searchOpen) header.classList.remove('mobile-search-active');
+            return;
+        }
+
+        if (sy > 96 && !isShopHeaderScrolled) {
+            isShopHeaderScrolled = true;
+            header.classList.add('scrolled');
+            if (isMobile && !header.classList.contains('mobile-search-active')) {
+                header.classList.add('mobile-search-active');
+            }
+        } else if (sy < 24 && isShopHeaderScrolled) {
+            isShopHeaderScrolled = false;
+            header.classList.remove('scrolled');
+            if (isMobile && !searchOpen) {
                 header.classList.remove('mobile-search-active');
             }
         }
     }
 
+    function handleShopHeaderScroll() {
+        if (!shopHeaderTicking) {
+            shopHeaderTicking = true;
+            window.requestAnimationFrame(updateShopHeaderScroll);
+        }
+    }
+
     window.addEventListener('scroll', handleShopHeaderScroll, { passive: true });
-    document.addEventListener('scroll', handleShopHeaderScroll, { passive: true });
-    window.addEventListener('touchmove', handleShopHeaderScroll, { passive: true });
     window.addEventListener('resize', handleShopHeaderScroll, { passive: true });
-    handleShopHeaderScroll();
+    updateShopHeaderScroll();
 
     syncHeaderAccountState();
     window.addEventListener('storage', syncHeaderAccountState);
