@@ -9008,25 +9008,45 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                     if (au.protocol === 'https:' && au.hostname === 'ucp-auth.delhivery.com') {
                                         const tCtrl = new AbortController();
                                         const tTimer = setTimeout(() => tCtrl.abort(), 6000);
-                                        const tokUrl = `${mcpAuthBase}/realms/${encodeURIComponent(mcpRealm)}/protocol/openid-connect/token`;
+                                        const tokUrl = `${mcpAuthBase.replace(/\/realms\/.*$/i, '')}/realms/${encodeURIComponent(mcpRealm)}/protocol/openid-connect/token`;
                                         const tokBody = new URLSearchParams({
                                             grant_type: 'client_credentials',
                                             client_id: mcpClientId,
                                             client_secret: mcpSecret,
                                         });
-                                        const tokRes = await fetch(tokUrl, {
+                                        let tokRes = await fetch(tokUrl, {
                                             method: 'POST',
-                                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                            headers: {
+                                                'Content-Type': 'application/x-www-form-urlencoded',
+                                                Accept: 'application/json',
+                                            },
                                             body: tokBody.toString(),
                                             signal: tCtrl.signal,
                                         });
+                                        if (tokRes.status === 401) {
+                                            const basicAuth = btoa(`${mcpClientId}:${mcpSecret}`);
+                                            tokRes = await fetch(tokUrl, {
+                                                method: 'POST',
+                                                headers: {
+                                                    Authorization: `Basic ${basicAuth}`,
+                                                    'Content-Type': 'application/x-www-form-urlencoded',
+                                                    Accept: 'application/json',
+                                                },
+                                                body: 'grant_type=client_credentials',
+                                                signal: tCtrl.signal,
+                                            });
+                                        }
                                         clearTimeout(tTimer);
                                         if (tokRes.ok) {
                                             mcpStatus = 'connected';
                                             mcpNote = ' • MCP OAuth connected!';
                                         } else {
+                                            const ej = await tokRes.json().catch(() => ({}));
+                                            const safeReason = String(ej?.error_description || ej?.error || '')
+                                                .replace(mcpSecret, '[REDACTED]')
+                                                .slice(0, 120);
                                             mcpStatus = `auth_failed_${tokRes.status}`;
-                                            mcpNote = ` • MCP OAuth returned HTTP ${tokRes.status} (check D1_CLIENT_SECRET/D1_REALM).`;
+                                            mcpNote = ` • MCP OAuth returned HTTP ${tokRes.status}${safeReason ? ` (${safeReason})` : ' (check D1_CLIENT_SECRET/D1_REALM)'}.`;
                                         }
                                     } else {
                                         mcpStatus = 'blocked_host';
