@@ -377,8 +377,120 @@
         if (guardStyle) guardStyle.remove();
     }
 
+    var _dtNativeUiReady = false;
+    function installNativeAppFeel() {
+        if (_dtNativeUiReady) return;
+        _dtNativeUiReady = true;
+        try {
+            // 1. Native touch feel, zero tap-highlight flash, smooth view transitions & Flipkart-style top progress bar
+            if (!document.getElementById('dtNativeAppCss')) {
+                var st = document.createElement('style');
+                st.id = 'dtNativeAppCss';
+                st.textContent =
+                    '@view-transition{navigation:auto;}' +
+                    'html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain;}' +
+                    'a,button,input,select,[role="button"]{touch-action:manipulation;}' +
+                    '.product-card,.pdp-rel-card,.cat-pill,.shop-cat-circle{transition:transform .14s cubic-bezier(.22,1,.36,1);will-change:transform;}' +
+                    '.product-card:active,.pdp-rel-card:active,.cat-pill:active,.shop-cat-circle:active{transform:scale(0.97);}' +
+                    'button:active:not(:disabled){transform:scale(0.97);}' +
+                    '#dtTopNavBar{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:20000010;pointer-events:none;opacity:0;background:linear-gradient(90deg,#B8860B 0%,#F5D061 55%,#FFFFFF 85%,#D4AF37 100%);box-shadow:0 0 8px rgba(245,208,97,0.8);transition:width .28s cubic-bezier(.16,1,.3,1),opacity .18s ease;}' +
+                    '#dtTopNavBar.is-loading{opacity:1;}';
+                document.head.appendChild(st);
+            }
+
+            // 2. Slim top gold progress bar for instant visual feedback on every screen tap
+            var bar = document.getElementById('dtTopNavBar');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'dtTopNavBar';
+                bar.setAttribute('aria-hidden', 'true');
+                if (document.body) document.body.appendChild(bar);
+            }
+            var barTimer = null;
+            var startNavBar = function () {
+                if (!bar) return;
+                if (barTimer) clearTimeout(barTimer);
+                bar.style.width = '18%';
+                bar.classList.add('is-loading');
+                requestAnimationFrame(function () {
+                    bar.style.width = '76%';
+                });
+                barTimer = setTimeout(function () {
+                    bar.style.width = '0';
+                    bar.classList.remove('is-loading');
+                }, 4200);
+            };
+            var finishNavBar = function () {
+                if (!bar) return;
+                if (barTimer) clearTimeout(barTimer);
+                if (!bar.classList.contains('is-loading')) return;
+                bar.style.width = '100%';
+                setTimeout(function () {
+                    bar.classList.remove('is-loading');
+                    bar.style.width = '0';
+                }, 140);
+            };
+            document.addEventListener(
+                'click',
+                function (ev) {
+                    if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+                    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                    if (!a) return;
+                    if (a.target === '_blank' || a.hasAttribute('download')) return;
+                    var raw = String(a.getAttribute('href') || '').trim();
+                    if (!raw || raw.startsWith('#') || raw.startsWith('javascript:') || raw.startsWith('mailto:') || raw.startsWith('tel:')) return;
+                    try {
+                        var u = new URL(a.href, location.origin);
+                        if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+                        if (u.href === location.href) return;
+                        startNavBar();
+                    } catch { /* ignore */ }
+                },
+                { passive: true, capture: false }
+            );
+            window.addEventListener('pageshow', finishNavBar);
+            window.addEventListener('load', finishNavBar);
+
+            // 3. Chromium Speculation Rules for near-0ms prefetch of key shopping routes
+            if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules') && !document.getElementById('dtSpecRules')) {
+                var sr = document.createElement('script');
+                sr.id = 'dtSpecRules';
+                sr.type = 'speculationrules';
+                sr.textContent = JSON.stringify({
+                    prefetch: [
+                        {
+                            source: 'list',
+                            urls: ['/', '/shop', '/cart', '/wishlist', '/track'],
+                            eagerness: 'moderate',
+                        },
+                        {
+                            where: {
+                                and: [
+                                    { href_matches: '/*' },
+                                    { not: { href_matches: '/api/*' } },
+                                    { not: { href_matches: '/admin*' } },
+                                    { not: { href_matches: '*logout*' } },
+                                ],
+                            },
+                            eagerness: 'conservative',
+                        },
+                    ],
+                });
+                document.head.appendChild(sr);
+            }
+
+            // 4. Mark lazy images with async decoding so scrolling stays silky 60fps
+            document.querySelectorAll('img:not([decoding])').forEach(function (im) {
+                im.setAttribute('decoding', 'async');
+            });
+        } catch { /* ignore */ }
+    }
+
     var _dtPrefetched = new Set();
+    var _dtPrefetchInstalled = false;
     function installInstantPrefetch() {
+        if (_dtPrefetchInstalled) return;
+        _dtPrefetchInstalled = true;
         var doPrefetch = function (ev) {
             var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
             if (!a) return;
@@ -395,18 +507,23 @@
         };
         document.addEventListener('pointerenter', doPrefetch, { passive: true, capture: true });
         document.addEventListener('touchstart', doPrefetch, { passive: true, capture: true });
+        document.addEventListener('pointerdown', doPrefetch, { passive: true, capture: true });
     }
 
     async function syncStorefrontLive() {
+        installNativeAppFeel();
+        installInstantPrefetch();
         if (Array.isArray(window.DT_LIVE_ACTIVE_PRODUCT_IDS)) {
             pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null);
         }
-        installInstantPrefetch();
 
         try {
-            var contentReq = fetch('/api/content.php', { credentials: 'same-origin', cache: 'no-store' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .catch(function () { return null; });
+            var skipContentFetch = !!(window.DT_LIVE_CONTENT && window.DT_LIVE_CONTENT._ssr_fresh);
+            var contentReq = skipContentFetch
+                ? Promise.resolve(window.DT_LIVE_CONTENT)
+                : fetch('/api/content.php', { credentials: 'same-origin', cache: 'no-store' })
+                      .then(function (r) { return r.ok ? r.json() : null; })
+                      .catch(function () { return null; });
             var prodReq = fetch('/api/products.php?limit=200', { credentials: 'same-origin', cache: 'no-store' })
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .catch(function () { return null; });
@@ -417,12 +534,14 @@
 
             if (data && data.success) {
                 window.DT_LIVE_CONTENT = data;
-                applyHeroSlider(data.banners || data.hero_banners);
-                applyAnnouncements(data.announcements);
-                applyNavigationMenu(data.navigation_items);
-                applyHomepageSections(data.homepage_sections);
-                applySeo(data.seo);
-                applySocialChannels(data.social_channels);
+                if (!skipContentFetch) {
+                    applyHeroSlider(data.banners || data.hero_banners);
+                    applyAnnouncements(data.announcements);
+                    applyNavigationMenu(data.navigation_items);
+                    applyHomepageSections(data.homepage_sections);
+                    applySeo(data.seo);
+                    applySocialChannels(data.social_channels);
+                }
             }
 
             if (pData && pData.success) {
@@ -477,8 +596,8 @@
             document.body.appendChild(el);
             setTimeout(function () {
                 el.classList.add('is-done');
-                setTimeout(function () { el.remove(); }, 340);
-            }, 740);
+                setTimeout(function () { el.remove(); }, 220);
+            }, 420);
         } catch { /* ignore */ }
     }
 

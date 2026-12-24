@@ -1,14 +1,21 @@
 /**
- * sw.js — DT Brand's & Jai Hanuman Tex PWA Service Worker
+ * sw.js — DT Brand's & Jai Hanuman Tex High-Speed PWA Service Worker (Flipkart-like Instant Feel)
  *
  * Strategy:
- * - ALWAYS network-only for /api/*, /admin/*, POST/PUT/DELETE, and HTML navigations
- *   so deleted products, prices, banners, and orders are NEVER served stale.
- * - Stylish branded offline fallback HTML if the device has NO internet on navigation.
- * - Cache-first ONLY for static icons, images & fonts for instant native-app speed.
+ * - ALWAYS bypass/network-only for /api/*, /admin/*, and non-GET requests (live prices, orders & auth).
+ * - Storefront HTML navigations: navigationPreload + live network-first with 6s timeout & branded offline card
+ *   so deleted products, updated prices, and hero banners are NEVER served stale.
+ * - Static CSS & JS (/assets/css/*, /assets/js/*): Stale-While-Revalidate (instant ~2ms load + background update;
+ *   versioned ?v= query strings automatically fetch fresh on every deploy).
+ * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const CACHE_NAME = 'dt-brands-static-v3';
-const STATIC_PRECACHE = [
+const SHELL_CACHE = 'dt-brands-shell-v4';
+const MEDIA_CACHE = 'dt-brands-media-v4';
+const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE];
+const MAX_MEDIA_ENTRIES = 120;
+const NAV_TIMEOUT_MS = 6000;
+
+const CORE_PRECACHE = [
     '/assets/images/icon-192.png?v=3',
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
@@ -42,21 +49,44 @@ small{display:block;margin-top:14px;color:#9CA3AF;font-size:11.5px;}
 </body>
 </html>`;
 
+async function trimCache(cacheName, maxEntries) {
+    try {
+        const cache = await caches.open(cacheName);
+        const keys = await cache.keys();
+        if (keys.length <= maxEntries) return;
+        const removeCount = keys.length - maxEntries;
+        await Promise.all(keys.slice(0, removeCount).map((k) => cache.delete(k)));
+    } catch {
+        /* ignore quota errors */
+    }
+}
+
+function offlineResponse() {
+    return new Response(OFFLINE_HTML, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    });
+}
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.addAll(STATIC_PRECACHE).catch(() => null))
+            .open(SHELL_CACHE)
+            .then((cache) => Promise.all(CORE_PRECACHE.map((u) => cache.add(u).catch(() => null))))
             .then(() => self.skipWaiting())
     );
 });
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches
-            .keys()
-            .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-            .then(() => self.clients.claim())
+        Promise.all([
+            caches
+                .keys()
+                .then((keys) => Promise.all(keys.filter((k) => !VALID_CACHES.includes(k)).map((k) => caches.delete(k)))),
+            self.registration && self.registration.navigationPreload
+                ? self.registration.navigationPreload.enable().catch(() => null)
+                : Promise.resolve(),
+        ]).then(() => self.clients.claim())
     );
 });
 
@@ -67,39 +97,69 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    // Never cache API calls or admin pages
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
+    // 1. NEVER cache API calls, admin pages, or worker control endpoints
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname === '/sw.js') {
         return;
     }
 
-    // Storefront HTML navigations: ALWAYS live network, branded offline fallback if disconnected
+    // 2. Storefront HTML navigations: ALWAYS live network (navigationPreload + 6s timeout), offline card if disconnected
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
         event.respondWith(
-            fetch(req).catch(
-                () =>
-                    new Response(OFFLINE_HTML, {
-                        status: 200,
-                        headers: { 'content-type': 'text/html; charset=utf-8' },
-                    })
-            )
+            (async () => {
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = controller ? setTimeout(() => controller.abort(), NAV_TIMEOUT_MS) : null;
+                try {
+                    const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
+                    if (preloaded) {
+                        if (timer) clearTimeout(timer);
+                        return preloaded;
+                    }
+                    const res = await fetch(req, controller ? { signal: controller.signal } : undefined);
+                    if (timer) clearTimeout(timer);
+                    return res;
+                } catch {
+                    if (timer) clearTimeout(timer);
+                    return offlineResponse();
+                }
+            })()
         );
         return;
     }
 
-    // Cache-first only for static images/icons/fonts
-    if (/\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+    // 3. Static CSS & JS: Stale-While-Revalidate for instant Flipkart-like repeat transitions
+    if (url.pathname.startsWith('/assets/') && /\.(css|js)$/i.test(url.pathname)) {
         event.respondWith(
-            caches.match(req).then((cached) => {
-                if (cached) return cached;
-                return fetch(req)
+            caches.open(SHELL_CACHE).then(async (cache) => {
+                const cached = await cache.match(req);
+                const netPromise = fetch(req)
                     .then((res) => {
                         if (res && res.ok && res.status === 200) {
-                            const copy = res.clone();
-                            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => null);
+                            cache.put(req, res.clone()).catch(() => null);
                         }
                         return res;
                     })
                     .catch(() => cached || Response.error());
+                return cached || netPromise;
+            })
+        );
+        return;
+    }
+
+    // 4. Static images, icons & fonts: Cache-First with bounded FIFO cache
+    if (/\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+        event.respondWith(
+            caches.open(MEDIA_CACHE).then(async (cache) => {
+                const cached = await cache.match(req);
+                if (cached) return cached;
+                try {
+                    const res = await fetch(req);
+                    if (res && res.ok && res.status === 200) {
+                        cache.put(req, res.clone()).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES)).catch(() => null);
+                    }
+                    return res;
+                } catch {
+                    return cached || Response.error();
+                }
             })
         );
     }

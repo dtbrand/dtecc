@@ -1229,14 +1229,17 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v3 icons
+    // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v4 manifest (icons + shortcuts)
     html = html
-        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=3"')
+        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=4"')
         .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
 
     const pwaHeadTags = [
+        !html.includes('rel="preconnect" href="https://fonts.googleapis.com"')
+            ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            : '',
         !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
-            ? '<link rel="manifest" href="/manifest.json?v=3">'
+            ? '<link rel="manifest" href="/manifest.json?v=4">'
             : '',
         !html.includes('name="theme-color"')
             ? '<meta name="theme-color" content="#14110E">'
@@ -1247,14 +1250,14 @@ ${pdpBootstrapLines}
         !html.includes('apple-mobile-web-app-capable')
             ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             : '',
-        '<style id="dtInstantSplashCss">@keyframes dtSplSpin{to{transform:rotate(360deg);}}@keyframes dtSplShim{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}@keyframes dtSplBar{from{width:0%;}to{width:100%;}}html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;}#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#14110E 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .32s ease,transform .32s ease;}#dtAppSplash.is-done{opacity:0;transform:scale(1.04);pointer-events:none;}.dt-spl-ring{position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;}.dt-spl-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37,#FFF2B2,#E5E7EB,#9CA3AF,#D4AF37);animation:dtSplSpin 1.8s linear infinite;}.dt-spl-ring img{position:relative;z-index:1;width:100px;height:100px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#14110E;}.dt-spl-brand{font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:22px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#F5D061,#E5E7EB,#FFF7D1,#D4AF37,#F5D061);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dtSplShim 1.8s linear infinite;}.dt-spl-sub{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#CFC3A8;font-weight:700;}.dt-spl-bar{width:140px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .75s ease-out forwards;}</style>',
+        '<style id="dtInstantSplashCss">@keyframes dtSplSpin{to{transform:rotate(360deg);}}@keyframes dtSplShim{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}@keyframes dtSplBar{from{width:0%;}to{width:100%;}}html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;}#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#14110E 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .22s ease,transform .22s ease;}#dtAppSplash.is-done{opacity:0;transform:scale(1.03);pointer-events:none;}.dt-spl-ring{position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;}.dt-spl-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37,#FFF2B2,#E5E7EB,#9CA3AF,#D4AF37);animation:dtSplSpin 1.6s linear infinite;}.dt-spl-ring img{position:relative;z-index:1;width:100px;height:100px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#14110E;}.dt-spl-brand{font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:22px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#F5D061,#E5E7EB,#FFF7D1,#D4AF37,#F5D061);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dtSplShim 1.6s linear infinite;}.dt-spl-sub{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#CFC3A8;font-weight:700;}.dt-spl-bar{width:140px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .44s ease-out forwards;}</style>',
         '<script>(function(){try{var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;if(s&&sessionStorage.getItem("dt_splash_shown")!=="1"){document.documentElement.classList.add("dt-pwa-boot");}}catch(e){}})();</script>',
     ]
         .filter(Boolean)
         .join('\n');
 
     const instantSplashBody =
-        '<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML=\'<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\\\'s"></div><div class="dt-spl-brand">DT BRAND\\\'S</div><div class="dt-spl-sub">Jai Hanuman Tex • Surat</div><div class="dt-spl-bar"><span></span></div>\';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},340);},780);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>';
+        '<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML=\'<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\\\'s"></div><div class="dt-spl-brand">DT BRAND\\\'S</div><div class="dt-spl-sub">Jai Hanuman Tex • Surat</div><div class="dt-spl-bar"><span></span></div>\';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>';
 
     const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
@@ -1267,7 +1270,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=cf"></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=cf4"></script>');
+    } else {
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=cf4');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1436,8 +1441,23 @@ export default {
                     },
                 });
             }
-            if (path.startsWith('/assets/') || path === '/manifest.json') {
-                return env.ASSETS.fetch(request);
+            if (path === '/manifest.json') {
+                const mRes = await env.ASSETS.fetch(request);
+                const mHeaders = new Headers(mRes.headers);
+                mHeaders.set('cache-control', 'public, max-age=300, stale-while-revalidate=600');
+                return new Response(mRes.body, { status: mRes.status, headers: mHeaders });
+            }
+            if (path.startsWith('/assets/')) {
+                const aRes = await env.ASSETS.fetch(request);
+                const aHeaders = new Headers(aRes.headers);
+                const hasVer = url.searchParams.has('v');
+                aHeaders.set(
+                    'cache-control',
+                    hasVer
+                        ? 'public, max-age=604800, stale-while-revalidate=86400'
+                        : 'public, max-age=3600, stale-while-revalidate=86400'
+                );
+                return new Response(aRes.body, { status: aRes.status, headers: aHeaders });
             }
             if (path === '/robots.txt') {
                 const res = await env.ASSETS.fetch(request);
