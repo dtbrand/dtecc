@@ -60,7 +60,6 @@ import {
     buildInvoicePdfBytes,
     buildMetaCatalogFeedCsv,
     buildMetaCatalogFeedXml,
-    getMetaOtpTemplateStatus,
     getOptedOutPhonesSet,
     handleAiApi,
     handleAutoAuditApi,
@@ -74,8 +73,6 @@ import {
     sendCategoryProductsInteractive,
     sendInteractiveCategoryCatalog,
     sendMetaWhatsAppMessage,
-    sendMetaWhatsAppOtp,
-    submitMetaOtpTemplate,
     syncMetaCatalogId,
     uploadMetaWhatsAppMedia,
 } from './phase2-handlers.js';
@@ -2436,24 +2433,6 @@ async function handleAuth(request, url, env, session) {
         }
 
         // Owner Decision A2: retail activates immediately; B2B trade roles enter admin/KYC pending queue
-        const waOtpRegCfg = await resolveWhatsAppCloudConfig(env);
-        if (waOtpRegCfg.requireRegisterOtp) {
-            const vTok = String(body.verification_token || body.otp_token || '').trim();
-            const secret = await getSigningSecret(env);
-            const verified = vTok ? await verifyToken(vTok, secret) : null;
-            const tokPhone = normalizePhone10(verified?.identity || '');
-            if (!verified || !verified.verified || Date.now() > Number(verified.exp || 0) || tokPhone !== phone) {
-                return jsonResponse(
-                    {
-                        success: false,
-                        require_otp: true,
-                        channel: 'whatsapp',
-                        message: "WhatsApp OTP verification is required before completing registration. Request an OTP on your WhatsApp number first.",
-                    },
-                    403
-                );
-            }
-        }
         const grantStatus = reqType === 'retail' || reqType === 'customer' ? 'active' : 'pending';
         const passwordHash = await hashPassword(password);
         const ins = await env.DB.prepare(
@@ -2560,26 +2539,12 @@ async function handleAuth(request, url, env, session) {
         );
     }
 
-    if (action === 'otp_policy') {
-        const waPol = await resolveWhatsAppCloudConfig(env);
-        return jsonResponse({
-            success: true,
-            whatsapp_otp_active: waPol.otpConfigured,
-            dedicated_otp_number: Boolean(waPol.otpPhoneNumberId),
-            require_register_otp: Boolean(waPol.requireRegisterOtp),
-            require_login_otp: Boolean(waPol.requireLoginOtp),
-            template_name: waPol.otpTemplateName || 'dt_auth_otp',
-        });
-    }
-
     if (action === 'login') {
         const identity = String(body.identity || body.phone || body.email || '').trim();
         const password = String(body.password || '');
-        const otpToken = String(body.verification_token || body.otp_token || '').trim();
-        const otpLoginOnly = Boolean(body.otp_login || (otpToken && !password));
-        if (!identity || (!password && !otpLoginOnly)) {
+        if (!identity || !password) {
             return jsonResponse(
-                { success: false, message: 'WhatsApp number or email and password (or verified WhatsApp OTP) are required.' },
+                { success: false, message: 'WhatsApp number or email and password are required.' },
                 400
             );
         }
@@ -2612,78 +2577,29 @@ async function handleAuth(request, url, env, session) {
                 401
             );
         }
-        if (otpLoginOnly) {
-            const secret = await getSigningSecret(env);
-            const verified = otpToken ? await verifyToken(otpToken, secret) : null;
-            const tokId = String(verified?.identity || '').toLowerCase();
-            const rowPhone10 = normalizePhone10(row.phone || '');
-            const idOk =
-                verified &&
-                verified.verified &&
-                Date.now() <= Number(verified.exp || 0) &&
-                ((rowPhone10 && normalizePhone10(tokId) === rowPhone10) ||
-                    (row.email && tokId === String(row.email).toLowerCase()));
-            if (!idOk) {
-                return jsonResponse(
-                    {
-                        success: false,
-                        require_otp: true,
-                        channel: 'whatsapp',
-                        message: 'Valid WhatsApp OTP verification is required to sign in.',
-                    },
-                    401
-                );
-            }
-        } else {
-            if (!row.password_hash) {
-                return jsonResponse(
-                    {
-                        success: false,
-                        needs_password_setup: true,
-                        message:
-                            "No portal password is set for this account yet. Use Forgot Password or WhatsApp OTP to sign in.",
-                    },
-                    401
-                );
-            }
-            if (!(await verifyPassword(password, row.password_hash))) {
-                return jsonResponse(
-                    {
-                        success: false,
-                        remaining: rl.remaining,
-                        message:
-                            rl.remaining > 0
-                                ? `Invalid WhatsApp number/email or password. (${rl.remaining} of 10 attempts remaining)`
-                                : 'Invalid credentials. Final warning before temporary lockout.',
-                    },
-                    401
-                );
-            }
-            const waOtpLoginCfg = await resolveWhatsAppCloudConfig(env);
-            if (waOtpLoginCfg.requireLoginOtp) {
-                const secret = await getSigningSecret(env);
-                const verified = otpToken ? await verifyToken(otpToken, secret) : null;
-                const rowPhone10 = normalizePhone10(row.phone || '');
-                const tokPhone10 = normalizePhone10(verified?.identity || '');
-                const idOk =
-                    verified &&
-                    verified.verified &&
-                    Date.now() <= Number(verified.exp || 0) &&
-                    rowPhone10 &&
-                    tokPhone10 === rowPhone10;
-                if (!idOk) {
-                    return jsonResponse(
-                        {
-                            success: false,
-                            require_otp: true,
-                            channel: 'whatsapp',
-                            phone: rowPhone10,
-                            message: "WhatsApp OTP verification is required to finish signing in.",
-                        },
-                        403
-                    );
-                }
-            }
+        if (!row.password_hash) {
+            return jsonResponse(
+                {
+                    success: false,
+                    needs_password_setup: true,
+                    message:
+                        "No portal password is set for this account yet. Use Forgot Password to create a password, or contact DT Brand's admin.",
+                },
+                401
+            );
+        }
+        if (!(await verifyPassword(password, row.password_hash))) {
+            return jsonResponse(
+                {
+                    success: false,
+                    remaining: rl.remaining,
+                    message:
+                        rl.remaining > 0
+                            ? `Invalid WhatsApp number/email or password. (${rl.remaining} of 10 attempts remaining)`
+                            : 'Invalid credentials. Final warning before temporary lockout.',
+                },
+                401
+            );
         }
         await clearRateLimit(env, `user_login:${ip}:${identity.toLowerCase()}`);
         const rowSt = String(row.status || '')
@@ -2913,8 +2829,7 @@ async function handleAuth(request, url, env, session) {
         crypto.getRandomValues(randArr);
         const otp = String(100000 + (randArr[0] % 900000));
         const otpHash = await hashPassword(otp);
-        const otpKeyId = channel === 'email' ? identity.toLowerCase() : (normalizePhone10(identity) || identity.toLowerCase());
-        const otpKey = `otp:${channel}:${otpKeyId}`;
+        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
         await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
         await env.DB.prepare(
             'INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
@@ -2949,15 +2864,16 @@ async function handleAuth(request, url, env, session) {
         }
 
         if (channel === 'whatsapp') {
-            const waOtpRes = await sendMetaWhatsAppOtp(env, { to: identity, code: otp, purpose });
+            const waOtpRes = await sendMetaWhatsAppMessage(env, {
+                to: identity,
+                text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
+            });
             return jsonResponse(
                 {
                     success: waOtpRes.ok,
                     channel: 'whatsapp',
                     provider: waOtpRes.provider,
                     status: waOtpRes.status,
-                    mode_used: waOtpRes.mode_used,
-                    dedicated_otp_number: waOtpRes.used_dedicated_number,
                     message_id: waOtpRes.messageId,
                     message: waOtpRes.ok
                         ? "Verification OTP sent directly to your WhatsApp from DT Brand's!"
@@ -2969,14 +2885,15 @@ async function handleAuth(request, url, env, session) {
 
         const smsRes = await sendSmsOtp(env, { phone: identity, otp, purpose, brandName: "DT Brand's" });
         if (!smsRes.success) {
-            const waFallback = await sendMetaWhatsAppOtp(env, { to: identity, code: otp, purpose });
+            const waFallback = await sendMetaWhatsAppMessage(env, {
+                to: identity,
+                text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
+            });
             if (waFallback.ok) {
                 return jsonResponse({
                     success: true,
                     channel: 'whatsapp',
                     provider: 'whatsapp_cloud',
-                    mode_used: waFallback.mode_used,
-                    dedicated_otp_number: waFallback.used_dedicated_number,
                     status: 'sent',
                     message_id: waFallback.messageId,
                     message: "Verification OTP sent to your WhatsApp from DT Brand's!",
@@ -3015,8 +2932,7 @@ async function handleAuth(request, url, env, session) {
                 429
             );
         }
-        const otpKeyId = channel === 'email' ? identity.toLowerCase() : (normalizePhone10(identity) || identity.toLowerCase());
-        const otpKey = `otp:${channel}:${otpKeyId}`;
+        const otpKey = `otp:${channel}:${identity.toLowerCase()}`;
         const row = await env.DB.prepare('SELECT value FROM app_config WHERE key = ? LIMIT 1')
             .bind(otpKey)
             .first()
@@ -3043,7 +2959,7 @@ async function handleAuth(request, url, env, session) {
         await clearRateLimit(env, `otp_verify:${ip}:${identity.toLowerCase()}`);
         const secret = await getSigningSecret(env);
         const verifiedToken = await signToken(
-            { verified: true, channel, identity: otpKeyId, exp: Date.now() + 900000 },
+            { verified: true, channel, identity: identity.toLowerCase(), exp: Date.now() + 900000 },
             secret
         );
         return jsonResponse({
@@ -3078,7 +2994,7 @@ async function handleAuth(request, url, env, session) {
             );
         }
         const row = await findCustomerByIdentity(env, identity);
-        if (row && String(row.status || 'active').toLowerCase() !== 'suspended' && String(row.status || 'active').toLowerCase() !== 'banned') {
+        if (row && (!row.status || row.status === 'active')) {
             const randArr = new Uint32Array(1);
             crypto.getRandomValues(randArr);
             const code = String(100000 + (randArr[0] % 900000));
@@ -3100,7 +3016,10 @@ async function handleAuth(request, url, env, session) {
                 });
             }
             if (row.phone && String(row.phone).replace(/\D+/g, '').length >= 10) {
-                await sendMetaWhatsAppOtp(env, { to: row.phone, code, purpose: 'password_reset' }).catch(() => null);
+                await sendMetaWhatsAppMessage(env, {
+                    to: row.phone,
+                    text: `Namaste ${row.name || 'Member'},\n\nYour DT Brand's password reset code is: ${code}\n\nValid for 15 minutes. Never share this code with anyone.`,
+                }).catch(() => null);
             }
         }
         return jsonResponse({
@@ -9271,11 +9190,6 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'access_token',
                 'phone_number_id',
                 'waba_id',
-                'catalog_id',
-                'otp_phone_number_id',
-                'otp_waba_id',
-                'otp_template_name',
-                'otp_template_lang',
                 'app_secret',
                 'webhook_verify_token',
                 'api_version',
@@ -9285,11 +9199,6 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'access_token',
                 'phone_number_id',
                 'waba_id',
-                'catalog_id',
-                'otp_phone_number_id',
-                'otp_waba_id',
-                'otp_template_name',
-                'otp_template_lang',
                 'app_secret',
                 'webhook_verify_token',
                 'api_version',
@@ -10463,24 +10372,6 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 url.searchParams.get('filename') || ''
             );
         }
-        if (request.method === 'GET' && action === 'otp_status') {
-            const tplSt = waCfg.accessToken && (waCfg.otpWabaId || waCfg.wabaId)
-                ? await getMetaOtpTemplateStatus(env, { name: waCfg.otpTemplateName })
-                : { ok: false, status: 'UNCONFIGURED', message: 'Access Token / WABA ID not configured.' };
-            return jsonResponse({
-                success: true,
-                meta_configured: waCfg.configured,
-                otp_configured: waCfg.otpConfigured,
-                main_phone_number_id: waCfg.phoneNumberId || '',
-                otp_phone_number_id: waCfg.otpPhoneNumberId || '',
-                otp_waba_id: waCfg.otpWabaId || waCfg.wabaId || '',
-                otp_template_name: waCfg.otpTemplateName || 'dt_auth_otp',
-                otp_template_lang: waCfg.otpTemplateLang || 'en_US',
-                require_register_otp: Boolean(waCfg.requireRegisterOtp),
-                require_login_otp: Boolean(waCfg.requireLoginOtp),
-                template_status: tplSt,
-            });
-        }
         if (request.method === 'GET' && action === 'catalog_status') {
             const prodStat = (await env.DB.prepare(
                 "SELECT COUNT(*) AS p_cnt, COUNT(DISTINCT COALESCE(NULLIF(TRIM(category_name),''),'Silk Sarees')) AS c_cnt FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft'"
@@ -11213,67 +11104,6 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                             : `Retry failed: ${sendRes.error}`,
                     },
                     sendRes.ok ? 200 : 502
-                );
-            }
-
-            if (postAct === 'otp_save_config') {
-                const rawLang = String(body.otp_template_lang || 'en_US').trim();
-                const normLang = /^english\s*\(?us\)?$/i.test(rawLang) ? 'en_US' : /^english\s*\(?uk\)?$/i.test(rawLang) ? 'en_GB' : /^english\s*\(?india\)?$/i.test(rawLang) ? 'en_IN' : /^english$/i.test(rawLang) ? 'en' : /^hindi$/i.test(rawLang) ? 'hi' : /^gujarati$/i.test(rawLang) ? 'gu' : (rawLang.replace(/[^a-zA-Z_]/g, '').slice(0, 16) || 'en_US');
-                const pairs = [
-                    ['wa_otp_phone_number_id', String(body.otp_phone_number_id || '').replace(/[^0-9]/g, '').slice(0, 40)],
-                    ['wa_otp_waba_id', String(body.otp_waba_id || '').replace(/[^0-9]/g, '').slice(0, 40)],
-                    ['wa_otp_template_name', String(body.otp_template_name || 'dt_auth_otp').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 64) || 'dt_auth_otp'],
-                    ['wa_otp_template_lang', normLang],
-                    ['wa_otp_require_register', body.require_register_otp ? '1' : '0'],
-                    ['wa_otp_require_login', body.require_login_otp ? '1' : '0'],
-                ];
-                // Clear any previous billing-hold flag when admin updates OTP Phone Number ID
-                await env.DB.prepare("DELETE FROM settings WHERE key_name = 'wa_otp_billing_hold_phone_id'").run().catch(() => null);
-                for (const [k, v] of pairs) {
-                    await env.DB.prepare(
-                        'INSERT INTO settings (key_name, value, value_text) VALUES (?, ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text'
-                    )
-                        .bind(k, v, v)
-                        .run();
-                }
-                return jsonResponse({ success: true, message: 'Dedicated WhatsApp OTP settings saved!' });
-            }
-
-            if (postAct === 'otp_submit_template') {
-                const subRes = await submitMetaOtpTemplate(env, {
-                    name: body.template_name || body.otp_template_name || '',
-                    lang: body.template_lang || body.otp_template_lang || '',
-                });
-                return jsonResponse({ success: subRes.ok, ...subRes }, subRes.ok ? 200 : subRes.httpStatus || 422);
-            }
-
-            if (postAct === 'otp_check_template') {
-                const stRes = await getMetaOtpTemplateStatus(env, {
-                    name: body.template_name || body.otp_template_name || '',
-                });
-                return jsonResponse({ success: stRes.ok, ...stRes }, stRes.ok ? 200 : 422);
-            }
-
-            if (postAct === 'otp_send_test') {
-                const testTo = String(body.phone || '').replace(/\D+/g, '');
-                if (testTo.length < 10) {
-                    return jsonResponse({ success: false, message: 'Enter a valid 10-digit WhatsApp number.' }, 400);
-                }
-                const arr = new Uint32Array(1);
-                crypto.getRandomValues(arr);
-                const code = String(100000 + (arr[0] % 900000));
-                const sendRes = await sendMetaWhatsAppOtp(env, { to: testTo, code, purpose: 'admin_test' });
-                return jsonResponse(
-                    {
-                        success: sendRes.ok,
-                        mode_used: sendRes.mode_used,
-                        used_dedicated_number: sendRes.used_dedicated_number,
-                        message_id: sendRes.messageId,
-                        message: sendRes.ok
-                            ? `Test OTP sent to +${testTo.length === 10 ? '91' + testTo : testTo} via ${sendRes.used_dedicated_number ? 'Dedicated OTP #' : 'Main #'} (${sendRes.mode_used})!`
-                            : `OTP send failed: ${sendRes.error}`,
-                    },
-                    sendRes.ok ? 200 : sendRes.httpStatus || 502
                 );
             }
 

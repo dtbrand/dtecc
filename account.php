@@ -2343,23 +2343,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                                 <span>Sign In to Account</span>
                             </button>
 
-                            <button type="button" class="dt-btn dt-btn-pale" id="loginOtpToggleBtn" onclick="toggleLoginOtpBox()" style="border-color:#86EFAC; color:#15803D; background:#F0FDF4;">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                <span>Sign In with WhatsApp OTP</span>
-                            </button>
-
-                            <div id="loginOtpBox" style="display:none; flex-direction:column; gap:9px; padding:12px; background:#F0FDF4; border:1px solid #86EFAC; border-radius:10px;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                                    <span style="font-size:0.78rem; font-weight:800; color:#166534;">WhatsApp OTP Verification</span>
-                                    <span id="loginOtpBadge" style="display:none; font-size:0.7rem; font-weight:800; color:#15803D; background:#DCFCE7; padding:2px 8px; border-radius:999px;">&#x2713; Verified</span>
-                                </div>
-                                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                                    <input type="text" id="loginOtpCode" class="ac-text-input no-icon" placeholder="6-digit WhatsApp OTP" maxlength="6" inputmode="numeric" style="flex:1; min-width:140px; letter-spacing:3px; font-weight:800; background:#fff;">
-                                    <button type="button" class="dt-btn dt-btn-gold" id="loginSendOtpBtn" onclick="sendWhatsAppAuthOtp('login')" style="width:auto; padding:0 14px; font-size:0.78rem; white-space:nowrap;">Send OTP</button>
-                                </div>
-                                <button type="button" class="dt-btn dt-btn-gold" id="loginVerifyOtpBtn" onclick="verifyAndLoginWithOtp()" style="background:linear-gradient(135deg,#15803D,#16A34A); color:#fff; border-color:#15803D;">Verify OTP &amp; Sign In</button>
-                            </div>
-
                             <div class="ac-login-footer-row">
                                 <a href="javascript:void(0)" onclick="switchAuthTab('forgot')" class="ac-forgot-link">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -2618,17 +2601,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align: -2px; margin-right: 4px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <span>Please enter a valid 10-digit WhatsApp number.</span>
                                 </div>
-                                <div id="regOtpWrap" style="margin-top:9px; padding:10px 11px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:9px; display:flex; flex-direction:column; gap:7px;">
-                                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                                        <span style="font-size:0.74rem; font-weight:800; color:#166534;">WhatsApp OTP Verification <span id="regOtpReqTag" style="display:none; color:#DC2626;">*</span></span>
-                                        <span id="regOtpVerifiedBadge" style="display:none; font-size:0.69rem; font-weight:800; color:#15803D; background:#DCFCE7; padding:2px 8px; border-radius:999px;">&#x2713; Verified</span>
-                                    </div>
-                                    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                                        <button type="button" class="dt-btn dt-btn-gold" id="regSendOtpBtn" onclick="sendWhatsAppAuthOtp('register')" style="width:auto; height:36px; padding:0 13px; font-size:0.75rem; font-weight:800; background:#15803D; color:#FFFFFF; border:1px solid #15803D; white-space:nowrap;">Send WhatsApp OTP</button>
-                                        <input type="text" id="regOtpCode" class="ac-text-input no-icon" placeholder="6-digit OTP" maxlength="6" inputmode="numeric" style="flex:1; min-width:105px; height:36px; letter-spacing:2px; font-weight:800; background:#fff;">
-                                        <button type="button" class="dt-btn dt-btn-gold" id="regVerifyOtpBtn" onclick="verifyRegWhatsAppOtp()" style="width:auto; height:36px; padding:0 12px; font-size:0.75rem; white-space:nowrap;">Verify</button>
-                                    </div>
-                                </div>
                             </div>
 
                             <!-- Password -->
@@ -2654,7 +2626,7 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                         <!-- 3. FORGOT PASSWORD PANE -->
                         <form id="forgotForm" class="ac-form-pane" onsubmit="event.preventDefault(); handleForgotSubmit();">
                             <p style="font-size:0.84rem; color:var(--dt-text-sub); margin:0 0 10px 0; line-height:1.45;">
-                                Enter your registered WhatsApp Number or Email to receive a 6-digit verification code on WhatsApp &amp; email, and reset your password below.
+                                Enter your registered WhatsApp Number or Email to receive a 6-digit verification code on your registered email, or reset instantly below.
                             </p>
                             <div class="ac-field-group">
                                 <label class="ac-field-label" for="forgotInput">
@@ -2675,7 +2647,7 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                                     <label class="ac-field-label" for="forgotResetCode">
                                         <span class="ac-field-label-text">6-Digit Verification Code <span class="req">*</span></span>
                                     </label>
-                                    <input type="text" id="forgotResetCode" class="ac-text-input no-icon" placeholder="Enter 6-digit WhatsApp / email OTP" maxlength="10" inputmode="numeric" style="letter-spacing:2px; font-weight:800;">
+                                    <input type="text" id="forgotResetCode" class="ac-text-input no-icon" placeholder="Enter 6-digit code from email" maxlength="10" style="letter-spacing:2px; font-weight:800;">
                                 </div>
                                 <div class="ac-field-group" style="margin-bottom:0;">
                                     <label class="ac-field-label" for="forgotResetNewPass">
@@ -3726,7 +3698,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
             params.append('action', 'login');
             params.append('identity', input);
             params.append('password', pass);
-            if (window.dtLoginOtpToken) params.append('verification_token', window.dtLoginOtpToken);
 
             fetch('/api/auth.php', {
                 method: 'POST',
@@ -3741,7 +3712,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                 }
 
                 if (data.success && data.user) {
-                    window.dtLoginOtpToken = '';
                     if (data.csrf_token) {
                         window.DT_CSRF_TOKEN = data.csrf_token;
                         var mc1 = document.querySelector('meta[name="csrf-token"]');
@@ -3765,12 +3735,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                         window.location.href = '/reseller.php';
                     } else {
                         checkUserAuth();
-                    }
-                } else if (data && data.require_otp) {
-                    toggleLoginOtpBox(true);
-                    showAccountNotice(data.message || 'Please verify your WhatsApp OTP to sign in.', 'error');
-                    if (data.phone) {
-                        sendWhatsAppAuthOtp('login', data.phone);
                     }
                 } else {
                     showAccountNotice(data.message || 'Login failed. Please verify your credentials.', 'error');
@@ -3818,7 +3782,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
             params.append('action', 'register');
             params.append('name', name);
             params.append('phone', fullPhone);
-            if (window.dtRegOtpToken) params.append('verification_token', window.dtRegOtpToken);
             if (email) params.append('email', email);
             if (bizEl && bizEl.value.trim()) params.append('business_name', bizEl.value.trim());
             if (gstEl && gstEl.value.trim()) params.append('gstin', gstEl.value.trim().toUpperCase());
@@ -3873,10 +3836,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                     } else {
                         checkUserAuth();
                     }
-                } else if (data && data.require_otp && !data.success) {
-                    var rw = document.getElementById('regOtpWrap');
-                    if (rw) rw.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    showAccountNotice(data.message || 'Please verify your WhatsApp OTP first.', 'error');
                 } else if (data && data.already_registered && !data.success) {
                     switchAuthTab('login');
                     showAccountNotice(data.message || 'This WhatsApp number or email is already registered. Please sign in.', 'error');
@@ -3896,159 +3855,6 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                 showAccountNotice('Unable to reach server. Please try again.', 'error');
             });
         };
-
-        window.dtRegOtpToken = '';
-        window.dtLoginOtpToken = '';
-
-        window.toggleLoginOtpBox = function(show) {
-            var box = document.getElementById('loginOtpBox');
-            if (!box) return;
-            var next = typeof show === 'boolean' ? show : box.style.display === 'none';
-            box.style.display = next ? 'flex' : 'none';
-        };
-
-        window.sendWhatsAppAuthOtp = function(purpose, overridePhone) {
-            var raw = overridePhone || (purpose === 'register'
-                ? (document.getElementById('regPhone')?.value || '')
-                : (document.getElementById('loginPhone')?.value || ''));
-            var digits = String(raw || '').replace(/\D+/g, '').slice(-10);
-            if (digits.length < 10) {
-                showAccountNotice('Please enter a valid 10-digit WhatsApp number first.', 'error');
-                return;
-            }
-            var btn = document.getElementById(purpose === 'register' ? 'regSendOtpBtn' : 'loginSendOtpBtn');
-            var origText = btn ? btn.textContent : '';
-            if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
-            var p = new URLSearchParams();
-            p.append('action', 'send_otp');
-            p.append('channel', 'whatsapp');
-            p.append('purpose', purpose || 'verification');
-            p.append('identity', digits);
-            fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', body: p })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (btn) { btn.disabled = false; btn.textContent = origText || 'Send OTP'; }
-                showAccountNotice((d && d.message) || (d && d.success ? 'OTP sent to WhatsApp!' : 'Could not send OTP.'), d && d.success ? 'success' : 'error');
-                if (d && d.success) {
-                    var target = document.getElementById(purpose === 'register' ? 'regOtpCode' : 'loginOtpCode');
-                    if (target) target.focus();
-                }
-            })
-            .catch(function() {
-                if (btn) { btn.disabled = false; btn.textContent = origText || 'Send OTP'; }
-                showAccountNotice('Network error sending WhatsApp OTP.', 'error');
-            });
-        };
-
-        window.verifyRegWhatsAppOtp = function() {
-            var digits = String(document.getElementById('regPhone')?.value || '').replace(/\D+/g, '').slice(-10);
-            var code = String(document.getElementById('regOtpCode')?.value || '').replace(/\D+/g, '').trim();
-            if (digits.length < 10 || code.length !== 6) {
-                showAccountNotice('Enter your 10-digit WhatsApp number and 6-digit OTP code.', 'error');
-                return;
-            }
-            var btn = document.getElementById('regVerifyOtpBtn');
-            if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
-            var p = new URLSearchParams();
-            p.append('action', 'verify_otp');
-            p.append('channel', 'whatsapp');
-            p.append('identity', digits);
-            p.append('code', code);
-            fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', body: p })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (btn) { btn.disabled = false; btn.textContent = 'Verify'; }
-                if (d && d.success && d.verification_token) {
-                    window.dtRegOtpToken = d.verification_token;
-                    var badge = document.getElementById('regOtpVerifiedBadge');
-                    if (badge) badge.style.display = 'inline-flex';
-                    showAccountNotice('WhatsApp number verified! Now tap Create Account.', 'success');
-                } else {
-                    showAccountNotice((d && d.message) || 'Invalid or expired OTP.', 'error');
-                }
-            })
-            .catch(function() {
-                if (btn) { btn.disabled = false; btn.textContent = 'Verify'; }
-                showAccountNotice('Network error verifying OTP.', 'error');
-            });
-        };
-
-        window.verifyAndLoginWithOtp = function() {
-            var rawId = String(document.getElementById('loginPhone')?.value || '').trim();
-            var digits = rawId.replace(/\D+/g, '').slice(-10);
-            var code = String(document.getElementById('loginOtpCode')?.value || '').replace(/\D+/g, '').trim();
-            if (digits.length < 10 || code.length !== 6) {
-                showAccountNotice('Enter your 10-digit WhatsApp number and 6-digit OTP code.', 'error');
-                return;
-            }
-            var btn = document.getElementById('loginVerifyOtpBtn');
-            if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
-            var vp = new URLSearchParams();
-            vp.append('action', 'verify_otp');
-            vp.append('channel', 'whatsapp');
-            vp.append('identity', digits);
-            vp.append('code', code);
-            fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', body: vp })
-            .then(function(r) { return r.json(); })
-            .then(function(vd) {
-                if (!vd || !vd.success || !vd.verification_token) {
-                    if (btn) { btn.disabled = false; btn.textContent = 'Verify OTP & Sign In'; }
-                    showAccountNotice((vd && vd.message) || 'Invalid or expired OTP.', 'error');
-                    return;
-                }
-                window.dtLoginOtpToken = vd.verification_token;
-                var badge = document.getElementById('loginOtpBadge');
-                if (badge) badge.style.display = 'inline-flex';
-                var lp = new URLSearchParams();
-                lp.append('action', 'login');
-                lp.append('identity', digits);
-                lp.append('verification_token', vd.verification_token);
-                var pwd = String(document.getElementById('loginPass')?.value || '');
-                if (pwd) lp.append('password', pwd);
-                else lp.append('otp_login', '1');
-                return fetch('/api/auth.php', { method: 'POST', credentials: 'same-origin', body: lp })
-                    .then(function(r) { return r.json(); })
-                    .then(function(ld) {
-                        if (btn) { btn.disabled = false; btn.textContent = 'Verify OTP & Sign In'; }
-                        if (ld && ld.success && ld.user) {
-                            var u = acFormatUserRecord(ld.user, digits);
-                            localStorage.setItem('dtbrands_user', JSON.stringify(u));
-                            window.DT_CURRENT_USER = u;
-                            showAccountNotice(ld.message || 'Signed in with WhatsApp OTP!', 'success');
-                            if (u.type === 'wholesale') window.location.href = '/wholesale.php';
-                            else if (u.type === 'retailer') window.location.href = '/retailer.php';
-                            else if (u.type === 'reseller') window.location.href = '/reseller.php';
-                            else checkUserAuth();
-                        } else {
-                            showAccountNotice((ld && ld.message) || 'Sign in failed.', 'error');
-                        }
-                    });
-            })
-            .catch(function() {
-                if (btn) { btn.disabled = false; btn.textContent = 'Verify OTP & Sign In'; }
-                showAccountNotice('Network error signing in with OTP.', 'error');
-            });
-        };
-
-        document.addEventListener('DOMContentLoaded', function() {
-            var regPhEl = document.getElementById('regPhone');
-            if (regPhEl) {
-                regPhEl.addEventListener('input', function() {
-                    window.dtRegOtpToken = '';
-                    var b = document.getElementById('regOtpVerifiedBadge');
-                    if (b) b.style.display = 'none';
-                });
-            }
-            fetch('/api/auth.php?action=otp_policy', { credentials: 'same-origin', cache: 'no-store' })
-                .then(function(r) { return r.json(); })
-                .then(function(p) {
-                    if (p && p.success) {
-                        var rt = document.getElementById('regOtpReqTag');
-                        if (rt) rt.style.display = p.require_register_otp ? 'inline' : 'none';
-                    }
-                })
-                .catch(function() {});
-        });
 
         window.toggleForgotResetStep = function(show) {
             var box = document.getElementById('forgotResetStep');
