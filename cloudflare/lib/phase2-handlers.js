@@ -3125,6 +3125,145 @@ export async function upsertWaConversation(env, rawPhone, hints = {}) {
     return await env.DB.prepare('SELECT * FROM wa_conversations WHERE phone = ? LIMIT 1').bind(phone).first();
 }
 
+export async function resolveWhatsAppCloudConfig(env) {
+    let cfg = {};
+    try {
+        const row = await env.DB.prepare(
+            "SELECT config_json FROM integrations WHERE integration_key IN ('whatsapp_cloud', 'whatsapp') ORDER BY CASE WHEN integration_key = 'whatsapp_cloud' THEN 0 ELSE 1 END LIMIT 1"
+        ).first();
+        if (row?.config_json) cfg = JSON.parse(row.config_json) || {};
+    } catch {
+        cfg = {};
+    }
+    const cleanVal = (v) => {
+        const s = String(v || '').trim();
+        if (!s || s.includes('••••') || s.toLowerCase().includes('replace')) return '';
+        return s;
+    };
+    const accessToken = cleanVal(cfg.access_token || env.WA_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN);
+    const phoneNumberId = cleanVal(
+        cfg.phone_number_id || env.WA_PHONE_NUMBER_ID || env.WHATSAPP_PHONE_NUMBER_ID || env.WHATSAPP_PHONE_ID
+    );
+    const wabaId = cleanVal(cfg.waba_id || env.WA_WABA_ID || env.WHATSAPP_WABA_ID);
+    const appSecret = cleanVal(cfg.app_secret || env.WHATSAPP_APP_SECRET || env.META_APP_SECRET);
+    const verifyToken = cleanVal(cfg.webhook_verify_token || env.WHATSAPP_VERIFY_TOKEN || env.WA_VERIFY_TOKEN);
+    const rawVer = cleanVal(cfg.api_version || env.WA_API_VERSION || 'v21.0');
+    const apiVersion = /^v\d{2}\.\d+$/.test(rawVer) ? rawVer : 'v21.0';
+    return {
+        accessToken,
+        phoneNumberId,
+        wabaId,
+        appSecret,
+        verifyToken,
+        apiVersion,
+        configured: Boolean(accessToken && phoneNumberId),
+    };
+}
+
+export async function sendMetaWhatsAppMessage(env, opts = {}) {
+    const cfg = await resolveWhatsAppCloudConfig(env);
+    const digits = String(opts.to || '').replace(/\D+/g, '');
+    const normTo = digits.length === 10 ? `91${digits}` : digits;
+    if (normTo.length < 10 || normTo.length > 15) {
+        return {
+            ok: false,
+            configured: cfg.configured,
+            provider: cfg.configured ? 'whatsapp_cloud' : 'manual_wa_me',
+            status: 'failed',
+            messageId: '',
+            error: 'Invalid recipient WhatsApp number.',
+            httpStatus: 400,
+        };
+    }
+    if (!cfg.configured) {
+        return {
+            ok: false,
+            configured: false,
+            provider: 'manual_wa_me',
+            status: 'queued',
+            messageId: `wam_${randomHex(8)}`,
+            error: 'Meta WhatsApp Cloud API access_token or phone_number_id is not configured.',
+            httpStatus: 422,
+        };
+    }
+    const tplName = String(opts.templateName || '').trim();
+    const payload = tplName
+        ? {
+              messaging_product: 'whatsapp',
+              to: normTo,
+              type: 'template',
+              template: {
+                  name: tplName,
+                  language: { code: String(opts.templateLang || 'en_US').trim() || 'en_US' },
+                  ...(Array.isArray(opts.templateParams) && opts.templateParams.length > 0
+                      ? {
+                            components: [
+                                {
+                                    type: 'body',
+                                    parameters: opts.templateParams.map((p) => ({
+                                        type: 'text',
+                                        text: String(p ?? '').slice(0, 1024),
+                                    })),
+                                },
+                            ],
+                        }
+                      : {}),
+              },
+          }
+        : {
+              messaging_product: 'whatsapp',
+              to: normTo,
+              type: 'text',
+              text: { body: String(opts.text || '').trim().slice(0, 4096), preview_url: Boolean(opts.previewUrl) },
+          };
+
+    try {
+        const resp = await fetch(
+            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}/messages`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${cfg.accessToken}`,
+                },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(10000),
+            }
+        );
+        const decoded = await resp.json().catch(() => ({}));
+        if (resp.ok && decoded?.messages?.[0]?.id) {
+            return {
+                ok: true,
+                configured: true,
+                provider: 'whatsapp_cloud',
+                status: 'sent',
+                messageId: String(decoded.messages[0].id),
+                error: '',
+                httpStatus: resp.status,
+            };
+        }
+        return {
+            ok: false,
+            configured: true,
+            provider: 'whatsapp_cloud',
+            status: 'failed',
+            messageId: `wam_${randomHex(6)}`,
+            error: String(decoded?.error?.message || `Meta Graph HTTP ${resp.status}`).slice(0, 240),
+            httpStatus: resp.status,
+        };
+    } catch (err) {
+        return {
+            ok: false,
+            configured: true,
+            provider: 'whatsapp_cloud',
+            status: 'failed',
+            messageId: `wam_${randomHex(6)}`,
+            error: String(err?.message || 'Meta Cloud API request failed').slice(0, 240),
+            httpStatus: 502,
+        };
+    }
+}
+
 async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const cleanBody = String(bodyText || '').trim();
     if (!cleanBody) return { status_code: 400, success: false, message: 'Message body is required.' };
@@ -3148,40 +3287,11 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
         };
     }
 
-    const token = String(env.WHATSAPP_ACCESS_TOKEN || '').trim();
-    const phoneId = String(env.WHATSAPP_PHONE_NUMBER_ID || env.WHATSAPP_PHONE_ID || '').trim();
-    const metaConfigured = Boolean(token && phoneId && !token.toLowerCase().includes('replace'));
-    const provider = metaConfigured ? 'whatsapp_cloud' : 'manual_wa_me';
-    let providerMsgId = `wam_${randomHex(8)}`;
-    let deliveryStatus = 'queued';
-    let errMsg = '';
-
-    if (metaConfigured) {
-        try {
-            const resp = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(phoneId)}/messages`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({
-                    messaging_product: 'whatsapp',
-                    to: conv.phone,
-                    type: 'text',
-                    text: { body: cleanBody },
-                }),
-                signal: AbortSignal.timeout(8000),
-            });
-            const decoded = await resp.json().catch(() => null);
-            if (resp.ok && decoded?.messages?.[0]?.id) {
-                providerMsgId = String(decoded.messages[0].id);
-                deliveryStatus = 'sent';
-            } else {
-                deliveryStatus = 'failed';
-                errMsg = String(decoded?.error?.message || `Meta Graph HTTP ${resp.status}`);
-            }
-        } catch (err) {
-            deliveryStatus = 'failed';
-            errMsg = String(err?.message || 'Meta request failed');
-        }
-    }
+    const sendRes = await sendMetaWhatsAppMessage(env, { to: conv.phone, text: cleanBody });
+    const provider = sendRes.provider;
+    const providerMsgId = sendRes.messageId || `wam_${randomHex(8)}`;
+    const deliveryStatus = sendRes.status;
+    const errMsg = sendRes.ok ? '' : sendRes.error;
 
     const now = nowSql();
     await env.DB.prepare(

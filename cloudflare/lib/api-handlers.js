@@ -64,6 +64,8 @@ import {
     handleWhatsAppInboxAction,
     handleWhatsAppWebhookEvents,
     maskSecret,
+    resolveWhatsAppCloudConfig,
+    sendMetaWhatsAppMessage,
 } from './phase2-handlers.js';
 
 const FREE_SHIPPING_THRESHOLD = 1999;
@@ -2473,6 +2475,14 @@ async function handleAuth(request, url, env, session) {
                     eventType: 'customer_pending_kyc',
                 });
             }
+            if (phone) {
+                await sendAutoWhatsAppEvent(env, {
+                    to: phone,
+                    subject: `B2B KYC Pending — ${name}`,
+                    templateKey: 'customer_pending_kyc',
+                    text: `Namaste ${name}! Your ${reqType.toUpperCase()} partner application on DT Brand's & Jai Hanuman Tex has been received and is under KYC review. We'll notify you on WhatsApp once activated.`,
+                });
+            }
             return jsonResponse(
                 {
                     success: true,
@@ -2492,6 +2502,14 @@ async function handleAuth(request, url, env, session) {
                 subject: `Welcome to DT Brand's — ${escapeHtml(name)}`,
                 html: `<p>Namaste ${escapeHtml(name)},</p><p>Your <strong>${escapeHtml(reqType.toUpperCase())}</strong> account is now active on DT Brand's &amp; Jai Hanuman Tex.</p>`,
                 eventType: 'customer_welcome',
+            });
+        }
+        if (phone) {
+            await sendAutoWhatsAppEvent(env, {
+                to: phone,
+                subject: `Welcome — ${name}`,
+                templateKey: 'customer_welcome',
+                text: `Namaste ${name}! Welcome to DT Brand's & Jai Hanuman Tex. Your ${reqType.toUpperCase()} account is now active. Explore our latest Surat loom collections: ${url.origin}/shop.php`,
             });
         }
         const secret = await getSigningSecret(env);
@@ -2832,7 +2850,43 @@ async function handleAuth(request, url, env, session) {
             );
         }
 
+        if (channel === 'whatsapp') {
+            const waOtpRes = await sendMetaWhatsAppMessage(env, {
+                to: identity,
+                text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
+            });
+            return jsonResponse(
+                {
+                    success: waOtpRes.ok,
+                    channel: 'whatsapp',
+                    provider: waOtpRes.provider,
+                    status: waOtpRes.status,
+                    message_id: waOtpRes.messageId,
+                    message: waOtpRes.ok
+                        ? "Verification OTP sent directly to your WhatsApp from DT Brand's!"
+                        : waOtpRes.error || 'Meta WhatsApp Cloud API is not configured.',
+                },
+                waOtpRes.ok ? 200 : waOtpRes.httpStatus || 422
+            );
+        }
+
         const smsRes = await sendSmsOtp(env, { phone: identity, otp, purpose, brandName: "DT Brand's" });
+        if (!smsRes.success) {
+            const waFallback = await sendMetaWhatsAppMessage(env, {
+                to: identity,
+                text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
+            });
+            if (waFallback.ok) {
+                return jsonResponse({
+                    success: true,
+                    channel: 'whatsapp',
+                    provider: 'whatsapp_cloud',
+                    status: 'sent',
+                    message_id: waFallback.messageId,
+                    message: "Verification OTP sent to your WhatsApp from DT Brand's!",
+                });
+            }
+        }
         return jsonResponse(
             {
                 success: smsRes.success,
@@ -2842,7 +2896,7 @@ async function handleAuth(request, url, env, session) {
                 status: smsRes.status,
                 message: smsRes.success
                     ? `Verification OTP sent via SMS (${smsRes.sender_id}).`
-                    : smsRes.note || 'SMS OTP provider secrets are not configured in Cloudflare Workers.',
+                    : smsRes.note || 'SMS OTP / WhatsApp Cloud API providers are not configured yet.',
             },
             smsRes.success ? 200 : 422
         );
@@ -2948,11 +3002,17 @@ async function handleAuth(request, url, env, session) {
                     eventType: 'password_reset',
                 });
             }
+            if (row.phone && String(row.phone).replace(/\D+/g, '').length >= 10) {
+                await sendMetaWhatsAppMessage(env, {
+                    to: row.phone,
+                    text: `Namaste ${row.name || 'Member'},\n\nYour DT Brand's password reset code is: ${code}\n\nValid for 15 minutes. Never share this code with anyone.`,
+                }).catch(() => null);
+            }
         }
         return jsonResponse({
             success: true,
             message:
-                'If an account matches those details, a 6-digit password reset code has been dispatched to your registered email (valid for 15 minutes).',
+                'If an account matches those details, a 6-digit password reset code has been sent to your registered WhatsApp / email (valid for 15 minutes).',
         });
     }
 
@@ -4908,6 +4968,14 @@ async function handleOrders(request, url, env, session) {
                 orderNumber,
             });
         }
+        if (customerPhone) {
+            await sendAutoWhatsAppEvent(env, {
+                to: customerPhone,
+                subject: `Order Confirmed — ${orderNumber}`,
+                templateKey: 'order_confirmation',
+                text: `Namaste ${customerName}! Thank you for your DT Brand's order #${orderNumber} totaling ₹${totalAmount.toLocaleString('en-IN')} (${String(paymentMethod || 'COD').toUpperCase()}). Track your order: ${url.origin}/track.php`,
+            });
+        }
 
         return jsonResponse(
             {
@@ -4935,6 +5003,40 @@ async function handleOrders(request, url, env, session) {
     return jsonResponse({ success: false, message: 'Method not allowed.' }, 405);
 }
 
+async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
+    try {
+        const waCfg = await resolveWhatsAppCloudConfig(env);
+        if (!waCfg.configured) return null;
+        const digits = String(to || '').replace(/\D+/g, '');
+        const normTo = digits.length === 10 ? `91${digits}` : digits;
+        if (normTo.length < 10) return null;
+        const optedOutSet = await getOptedOutPhonesSet(env);
+        if (optedOutSet.has(normTo)) return null;
+        const sendRes = await sendMetaWhatsAppMessage(env, {
+            to: normTo,
+            text,
+            previewUrl: true,
+        });
+        await env.DB.prepare(
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )
+            .bind(
+                'whatsapp',
+                `+${normTo}`,
+                sendRes.messageId || templateKey || 'auto_event',
+                String(subject || templateKey || 'Auto WhatsApp').slice(0, 120),
+                String(text || '').slice(0, 240),
+                sendRes.provider,
+                sendRes.status
+            )
+            .run()
+            .catch(() => null);
+        return sendRes;
+    } catch {
+        return null;
+    }
+}
+
 async function handlePaymentsAndWebhooks(request, url, env, session, path) {
     if (path.startsWith('/api/webhooks/') || path.includes('_webhook.php')) {
         const provider = path.split('/').pop().replace('_webhook.php', '').replace('.php', '').toLowerCase();
@@ -4943,7 +5045,8 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             const mode = url.searchParams.get('hub.mode') || '';
             const token = url.searchParams.get('hub.verify_token') || '';
             const challenge = url.searchParams.get('hub.challenge') || '';
-            const expectedToken = env.WHATSAPP_VERIFY_TOKEN || '';
+            const waCfg = await resolveWhatsAppCloudConfig(env);
+            const expectedToken = waCfg.verifyToken;
             if (mode === 'subscribe' && expectedToken && token === expectedToken) {
                 return new Response(challenge, { status: 200 });
             }
@@ -5100,7 +5203,8 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
         // Logistics & Meta WhatsApp webhooks (fail closed when secret unset)
         const sig256 = (request.headers.get('x-hub-signature-256') || '').replace(/^sha256=/i, '');
         if (provider === 'whatsapp') {
-            const waSecret = env.WHATSAPP_APP_SECRET || env.META_APP_SECRET || '';
+            const waCfg = await resolveWhatsAppCloudConfig(env);
+            const waSecret = waCfg.appSecret;
             if (!waSecret) {
                 return jsonResponse({ success: false, verified: false, error: 'webhook_secret_not_configured' }, 503);
             }
@@ -5115,7 +5219,18 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path) {
             }
         }
         if (['delhivery', 'bluedart', 'tci'].includes(provider)) {
-            const logSecret = env.LOGISTICS_WEBHOOK_SECRET || '';
+            let dbLogSecret = '';
+            try {
+                const lr = await env.DB.prepare('SELECT config_json FROM integrations WHERE integration_key = ? LIMIT 1')
+                    .bind(provider)
+                    .first();
+                const lc = lr?.config_json ? JSON.parse(lr.config_json) : {};
+                const cand = String(lc.webhook_secret || '').trim();
+                if (cand && !cand.includes('••••')) dbLogSecret = cand;
+            } catch {
+                dbLogSecret = '';
+            }
+            const logSecret = env.LOGISTICS_WEBHOOK_SECRET || dbLogSecret || '';
             if (!logSecret) {
                 return jsonResponse({ success: false, verified: false, error: 'webhook_secret_not_configured' }, 503);
             }
@@ -6782,6 +6897,14 @@ async function handleShipping(request, url, env, session, path) {
                 )
                 .run()
                 .catch(() => null);
+            if (ord.customer_phone) {
+                await sendAutoWhatsAppEvent(env, {
+                    to: ord.customer_phone,
+                    subject: `Order Dispatched — ${ord.order_number}`,
+                    templateKey: 'order_dispatched',
+                    text: `Great news ${ord.customer_name || 'Customer'}! Your DT Brand's order #${ord.order_number} has been dispatched via Delhivery Express (AWB: ${waybill}). Track live: https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`,
+                });
+            }
             return jsonResponse({
                 success: true,
                 mode: dlvMode,
@@ -8970,6 +9093,80 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     Object.keys(cfg).some((k) => Boolean(cfg[k]));
                 await env.DB.prepare('SELECT 1 AS ok').first();
 
+                // Real live Meta WhatsApp Cloud API probe
+                if (slug === 'whatsapp_cloud' || slug === 'whatsapp') {
+                    const waCfg = await resolveWhatsAppCloudConfig(env);
+                    if (waCfg.configured) {
+                        const wStart = Date.now();
+                        const probeUrl = `https://graph.facebook.com/${waCfg.apiVersion}/${encodeURIComponent(waCfg.phoneNumberId)}?fields=display_phone_number,verified_name,quality_rating`;
+                        try {
+                            const wResp = await fetch(probeUrl, {
+                                method: 'GET',
+                                headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
+                                signal: AbortSignal.timeout(8000),
+                            });
+                            const wMs = Math.max(1, Date.now() - wStart);
+                            const wj = await wResp.json().catch(() => ({}));
+                            if (wResp.ok && wj?.id) {
+                                const disp = String(wj.display_phone_number || waCfg.phoneNumberId);
+                                const vName = String(wj.verified_name || "DT Brand's");
+                                const qr = String(wj.quality_rating || 'UNKNOWN');
+                                const whReady = Boolean(waCfg.verifyToken && waCfg.appSecret);
+                                await env.DB.prepare(
+                                    "UPDATE integrations SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?"
+                                )
+                                    .bind(slug)
+                                    .run();
+                                return jsonResponse({
+                                    success: true,
+                                    slug,
+                                    status: 'connected',
+                                    configured: true,
+                                    http_status: wResp.status,
+                                    latency_ms: wMs,
+                                    probe_ms: wMs,
+                                    tested_at: new Date().toISOString(),
+                                    display_phone_number: disp,
+                                    verified_name: vName,
+                                    quality_rating: qr,
+                                    webhook_signed_ready: whReady,
+                                    message: `Meta WhatsApp connected! ${vName} (${disp} • Quality: ${qr}) in ${wMs}ms${whReady ? ' • Webhook fully secured.' : ' • Add Webhook Verify Token & App Secret.'}`,
+                                });
+                            }
+                            const mErr = String(wj?.error?.message || `Meta Graph HTTP ${wResp.status}`).slice(0, 180);
+                            return jsonResponse(
+                                {
+                                    success: false,
+                                    slug,
+                                    status: 'auth_failed',
+                                    configured: true,
+                                    http_status: wResp.status,
+                                    latency_ms: wMs,
+                                    probe_ms: wMs,
+                                    tested_at: new Date().toISOString(),
+                                    message: `Meta WhatsApp rejected token/phone ID (HTTP ${wResp.status}): ${mErr}`,
+                                },
+                                wResp.status >= 400 && wResp.status < 500 ? wResp.status : 502
+                            );
+                        } catch (err) {
+                            const wMs = Math.max(1, Date.now() - wStart);
+                            return jsonResponse(
+                                {
+                                    success: false,
+                                    slug,
+                                    status: 'unreachable',
+                                    configured: true,
+                                    latency_ms: wMs,
+                                    probe_ms: wMs,
+                                    tested_at: new Date().toISOString(),
+                                    message: `Could not reach Meta Graph API: ${String(err?.message || 'timeout')}`,
+                                },
+                                502
+                            );
+                        }
+                    }
+                }
+
                 // Real live Delhivery One API probe via official Pincode Serviceability endpoint
                 if (slug === 'delhivery' && dlvToken && !dlvToken.includes('fixture')) {
                     const dlvMode =
@@ -9323,7 +9520,28 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         Boolean((rawCfg.app_id || rawCfg.api_key || env.CASHFREE_APP_ID) && (rawCfg.secret_key || rawCfg.api_secret || env.CASHFREE_SECRET_KEY))) ||
                     Object.entries(rawCfg).some(([k, v]) => INTEGRATIONS_SECRET_RE.test(k) && String(v || '').trim() !== '');
                 const whUrl = String(baseRow?.webhook_url || '').trim();
-                const hasWhSecret = Boolean(String(rawCfg.webhook_secret || rawCfg.webhook_verify_token || '').trim());
+                const isWaSlug = slug === 'whatsapp_cloud' || slug === 'whatsapp';
+                const hasWhSecret = isWaSlug
+                    ? Boolean(
+                          String(rawCfg.webhook_verify_token || env.WHATSAPP_VERIFY_TOKEN || '').trim() &&
+                              String(rawCfg.app_secret || env.WHATSAPP_APP_SECRET || env.META_APP_SECRET || '').trim()
+                      )
+                    : Boolean(String(rawCfg.webhook_secret || rawCfg.webhook_verify_token || '').trim());
+                const hasWaVerifyOnly = isWaSlug
+                    ? Boolean(String(rawCfg.webhook_verify_token || env.WHATSAPP_VERIFY_TOKEN || '').trim())
+                    : false;
+                const hasWaAppSecretOnly = isWaSlug
+                    ? Boolean(String(rawCfg.app_secret || env.WHATSAPP_APP_SECRET || env.META_APP_SECRET || '').trim())
+                    : false;
+                const whDetails = isWaSlug
+                    ? hasWhSecret
+                        ? `Listener ${whUrl} secured with Verify Token + App Secret (X-Hub-Signature-256).`
+                        : `Listener ${whUrl} registered. Missing: ${!hasWaVerifyOnly ? 'WEBHOOK VERIFY TOKEN' : ''}${!hasWaVerifyOnly && !hasWaAppSecretOnly ? ' & ' : ''}${!hasWaAppSecretOnly ? 'APP SECRET (X-Hub-Signature-256)' : ''}.`
+                    : whUrl
+                      ? hasWhSecret
+                          ? `Listener ${whUrl} registered with webhook secret protection.`
+                          : `Listener ${whUrl} registered. Add optional webhook secret for signed push verification.`
+                      : 'No inbound webhook required for this integration.';
                 const checks = [
                     {
                         name: 'Database Storage Check',
@@ -9351,11 +9569,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     {
                         name: 'Webhook Endpoint',
                         status: whUrl ? (hasWhSecret ? 'passed' : 'warning') : 'passed',
-                        details: whUrl
-                            ? hasWhSecret
-                                ? `Listener ${whUrl} registered with webhook secret protection.`
-                                : `Listener ${whUrl} registered. Add optional webhook secret for signed push verification.`
-                            : 'No inbound webhook required for this integration.',
+                        details: whDetails,
                     },
                 ];
                 if (slug === 'delhivery') {
@@ -9658,22 +9872,73 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const action = String(url.searchParams.get('action') || '')
             .trim()
             .toLowerCase();
-        const metaConfigured =
-            Boolean(env.WHATSAPP_ACCESS_TOKEN) &&
-            Boolean(env.WHATSAPP_PHONE_ID) &&
-            !String(env.WHATSAPP_ACCESS_TOKEN || '').includes('replace');
+        const waCfg = await resolveWhatsAppCloudConfig(env);
+        const metaConfigured = waCfg.configured;
 
         if (action === 'test_ping') {
             const t0 = Date.now();
             await env.DB.prepare('SELECT 1 AS ok').first();
-            const latencyMs = Math.max(4, Date.now() - t0);
-            return jsonResponse({
-                success: true,
-                latency_ms: latencyMs,
-                d1_connected: true,
-                meta_configured: metaConfigured,
-                status: metaConfigured ? 'configured' : 'unconfigured',
-            });
+            if (!waCfg.configured) {
+                return jsonResponse({
+                    success: false,
+                    latency_ms: Math.max(4, Date.now() - t0),
+                    d1_connected: true,
+                    meta_configured: false,
+                    webhook_signed_ready: Boolean(waCfg.appSecret),
+                    verify_token_ready: Boolean(waCfg.verifyToken),
+                    api_version: waCfg.apiVersion,
+                    status: 'unconfigured',
+                    message: 'Save Access Token and Phone Number ID in Admin → Integrations → Messaging first.',
+                });
+            }
+            try {
+                const probeRes = await fetch(
+                    `https://graph.facebook.com/${waCfg.apiVersion}/${encodeURIComponent(waCfg.phoneNumberId)}?fields=display_phone_number,verified_name,quality_rating`,
+                    {
+                        method: 'GET',
+                        headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
+                        signal: AbortSignal.timeout(8000),
+                    }
+                );
+                const probeJson = await probeRes.json().catch(() => ({}));
+                const latencyMs = Math.max(4, Date.now() - t0);
+                if (!probeRes.ok) {
+                    return jsonResponse({
+                        success: false,
+                        latency_ms: latencyMs,
+                        d1_connected: true,
+                        meta_configured: true,
+                        webhook_signed_ready: Boolean(waCfg.appSecret),
+                        verify_token_ready: Boolean(waCfg.verifyToken),
+                        api_version: waCfg.apiVersion,
+                        status: 'error',
+                        message: String(probeJson?.error?.message || `Meta Graph HTTP ${probeRes.status}`),
+                    }, probeRes.status >= 400 && probeRes.status < 500 ? probeRes.status : 502);
+                }
+                return jsonResponse({
+                    success: true,
+                    latency_ms: latencyMs,
+                    d1_connected: true,
+                    meta_configured: true,
+                    verified_name: String(probeJson.verified_name || ''),
+                    display_phone_number: String(probeJson.display_phone_number || ''),
+                    quality_rating: String(probeJson.quality_rating || ''),
+                    webhook_signed_ready: Boolean(waCfg.appSecret),
+                    verify_token_ready: Boolean(waCfg.verifyToken),
+                    api_version: waCfg.apiVersion,
+                    status: 'connected',
+                    message: `Meta Cloud API connected (${probeJson.verified_name || waCfg.phoneNumberId} · ${probeJson.quality_rating || 'OK'}) in ${latencyMs}ms.`,
+                });
+            } catch (err) {
+                return jsonResponse({
+                    success: false,
+                    latency_ms: Math.max(4, Date.now() - t0),
+                    d1_connected: true,
+                    meta_configured: true,
+                    status: 'error',
+                    message: `Meta Graph probe failed: ${String(err?.message || 'timeout')}`,
+                }, 502);
+            }
         }
 
         const normalizeWaTemplate = (t) => ({
@@ -9775,7 +10040,13 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 gateway: {
                     operational: metaConfigured,
                     meta_configured: metaConfigured,
-                    mode: metaConfigured ? 'Meta Cloud API v19.0' : 'D1 Queue + Manual wa.me (Cloud API Unconfigured)',
+                    webhook_signed_ready: Boolean(waCfg.appSecret),
+                    verify_token_ready: Boolean(waCfg.verifyToken),
+                    waba_id: waCfg.wabaId || '',
+                    api_version: waCfg.apiVersion,
+                    mode: metaConfigured
+                        ? `Meta Cloud API ${waCfg.apiVersion}`
+                        : 'D1 Queue + Manual wa.me (Cloud API Unconfigured)',
                     official_number: '+91 70463 63528',
                     latency_ms: latencyMs,
                 },
@@ -9788,21 +10059,108 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 .trim()
                 .toLowerCase();
 
+            if (postAct === 'sync_templates') {
+                const waCfg = await resolveWhatsAppCloudConfig(env);
+                if (!waCfg.configured || !waCfg.wabaId) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            message: 'Save Access Token, Phone Number ID & WABA ID in Admin → Integrations → Messaging first.',
+                        },
+                        422
+                    );
+                }
+                try {
+                    const tResp = await fetch(
+                        `https://graph.facebook.com/${waCfg.apiVersion}/${encodeURIComponent(waCfg.wabaId)}/message_templates?limit=100`,
+                        {
+                            method: 'GET',
+                            headers: { Authorization: `Bearer ${waCfg.accessToken}`, Accept: 'application/json' },
+                            signal: AbortSignal.timeout(10000),
+                        }
+                    );
+                    const tj = await tResp.json().catch(() => ({}));
+                    if (!tResp.ok || !Array.isArray(tj?.data)) {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                message: String(tj?.error?.message || `Meta Graph HTTP ${tResp.status}`),
+                            },
+                            tResp.status >= 400 && tResp.status < 500 ? tResp.status : 502
+                        );
+                    }
+                    let synced = 0;
+                    const syncedTemplates = [];
+                    for (const tpl of tj.data) {
+                        const tName = String(tpl.name || '').trim();
+                        if (!tName) continue;
+                        const tCat = String(tpl.category || 'MARKETING').toLowerCase();
+                        const tLang = String(tpl.language || 'en_US');
+                        const tStatus = String(tpl.status || 'APPROVED').toLowerCase();
+                        const bodyComp = Array.isArray(tpl.components)
+                            ? tpl.components.find((c) => String(c.type || '').toUpperCase() === 'BODY')
+                            : null;
+                        const tBody = String(bodyComp?.text || '').trim() || tName;
+                        const tKey = `meta_${tName.toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, 56)}`;
+                        const tTitle = tName
+                            .split(/[_\-]+/)
+                            .filter(Boolean)
+                            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                            .join(' ');
+                        await env.DB.prepare(
+                            `INSERT INTO notification_templates (template_key, channel, category, title, subject, content, status)
+                             VALUES (?, 'whatsapp', ?, ?, ?, ?, ?)
+                             ON CONFLICT(template_key) DO UPDATE SET
+                                category = excluded.category,
+                                title = excluded.title,
+                                subject = excluded.subject,
+                                content = excluded.content,
+                                status = excluded.status`
+                        )
+                            .bind(tKey, tCat, tTitle || tName, tName, tBody, tStatus)
+                            .run()
+                            .catch(() => null);
+                        syncedTemplates.push({
+                            template_key: tKey,
+                            name: tName,
+                            category: tCat,
+                            language: tLang,
+                            status: tStatus,
+                        });
+                        synced++;
+                    }
+                    return jsonResponse({
+                        success: true,
+                        synced_count: synced,
+                        templates: syncedTemplates,
+                        message: `Synced ${synced} template(s) from Meta WhatsApp Business Account (${waCfg.wabaId}) into Templates Library.`,
+                    });
+                } catch (err) {
+                    return jsonResponse(
+                        { success: false, message: `Meta template sync failed: ${String(err?.message || 'timeout')}` },
+                        502
+                    );
+                }
+            }
+
             if (postAct === 'broadcast') {
                 const audience = String(body.audience || 'all')
                     .trim()
                     .toLowerCase();
                 const msgText = String(body.message || '').trim();
-                if (!msgText) {
+                const templateName = String(body.template_name || '').trim();
+                const templateLang = String(body.template_lang || 'en_US').trim();
+                if (!msgText && !templateName) {
                     return jsonResponse(
                         {
                             success: false,
-                            error: 'Broadcast message cannot be empty.',
-                            message: 'Broadcast message cannot be empty.',
+                            error: 'Broadcast message or approved Meta template is required.',
+                            message: 'Broadcast message or approved Meta template is required.',
                         },
                         400
                     );
                 }
+                const waCfg = await resolveWhatsAppCloudConfig(env);
                 const activeCustRes = await env.DB.prepare(
                     "SELECT id, name, phone, type FROM customers WHERE status = 'active' AND TRIM(COALESCE(phone, '')) != ''"
                 ).all();
@@ -9810,14 +10168,23 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const rcptCount = matched.length;
                 const optedOutSet = await getOptedOutPhonesSet(env);
                 let excludedOptedOut = 0;
-                let outboxLogged = 0;
+                let sentCount = 0;
+                let failedCount = 0;
+                let queuedCount = 0;
+                const MAX_LIVE_BATCH = 40;
                 const campTitle =
                     String(body.title || '').trim() ||
                     `Broadcast ${audience.toUpperCase()} (${new Date().toISOString().slice(0, 10)})`;
                 const ins = await env.DB.prepare(
-                    "INSERT INTO whatsapp_campaigns (title, segment, message, recipients_count, status) VALUES (?, ?, ?, ?, 'queued')"
+                    "INSERT INTO whatsapp_campaigns (title, segment, message, recipients_count, status) VALUES (?, ?, ?, ?, ?)"
                 )
-                    .bind(campTitle, audience, msgText, rcptCount)
+                    .bind(
+                        campTitle,
+                        audience,
+                        templateName ? `[TEMPLATE:${templateName}] ${msgText}`.trim() : msgText,
+                        rcptCount,
+                        waCfg.configured ? 'sent' : 'queued'
+                    )
                     .run();
                 const campId = `WA-${ins.meta?.last_row_id || 1}`;
                 for (const c of matched) {
@@ -9828,30 +10195,56 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         excludedOptedOut++;
                         continue;
                     }
+                    let rowStatus = 'queued';
+                    let rowProvider = waCfg.configured ? 'whatsapp_cloud' : 'manual_wa_me';
+                    let refId = campId;
+                    if (waCfg.configured && sentCount + failedCount < MAX_LIVE_BATCH) {
+                        const personalized = msgText.replace(/\{\{\s*name\s*\}\}/gi, String(c.name || 'Customer'));
+                        const sendRes = await sendMetaWhatsAppMessage(env, {
+                            to: normP,
+                            text: personalized,
+                            templateName,
+                            templateLang,
+                            templateParams: templateName && Array.isArray(body.template_params) ? body.template_params : undefined,
+                        });
+                        rowStatus = sendRes.status;
+                        rowProvider = sendRes.provider;
+                        if (sendRes.messageId) refId = sendRes.messageId;
+                        if (sendRes.ok) sentCount++;
+                        else failedCount++;
+                    } else {
+                        queuedCount++;
+                    }
                     await env.DB.prepare(
                         'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
                     )
                         .bind(
                             'whatsapp',
                             `+${normP}`,
-                            campId,
+                            refId,
                             c.name || campTitle,
-                            msgText.slice(0, 240),
-                            metaConfigured ? 'whatsapp_cloud' : 'manual_wa_me',
-                            'queued'
+                            (msgText || `[Template: ${templateName}]`).slice(0, 240),
+                            rowProvider,
+                            rowStatus
                         )
                         .run()
                         .catch(() => null);
-                    outboxLogged++;
                 }
+                const outboxLogged = sentCount + failedCount + queuedCount;
                 return jsonResponse({
                     success: true,
                     campaign_id: campId,
                     segment: audience,
+                    provider: waCfg.configured ? 'whatsapp_cloud' : 'manual_wa_me',
                     recipients_count: rcptCount,
+                    sent_count: sentCount,
+                    failed_count: failedCount,
+                    queued_count: queuedCount,
                     excluded_opted_out: excludedOptedOut,
                     outbox_logged: outboxLogged,
-                    message: `Broadcast campaign ${campId} queued (${outboxLogged} opted-in sent, ${excludedOptedOut} opted-out skipped).`,
+                    message: waCfg.configured
+                        ? `Broadcast ${campId}: ${sentCount} sent live via Meta Cloud API, ${failedCount} failed, ${queuedCount} queued, ${excludedOptedOut} opted-out skipped.`
+                        : `Broadcast campaign ${campId} queued (${outboxLogged} opted-in queued, ${excludedOptedOut} opted-out skipped). Configure Meta Cloud API token for live dispatch.`,
                 });
             }
 
@@ -9871,12 +10264,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const normPhone = digits.length === 10 ? `91${digits}` : digits;
                 const recipientName = String(body.name || body.recipient_name || 'Customer').trim();
                 const msgText = String(body.message || body.content || '').trim();
-                if (!msgText) {
+                const templateName = String(body.template_name || '').trim();
+                const templateLang = String(body.template_lang || 'en_US').trim();
+                if (!msgText && !templateName) {
                     return jsonResponse(
                         {
                             success: false,
-                            error: 'Message content cannot be empty.',
-                            message: 'Message content cannot be empty.',
+                            error: 'Message content or template_name is required.',
+                            message: 'Message content or template_name is required.',
                         },
                         400
                     );
@@ -9892,19 +10287,49 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         409
                     );
                 }
-                const wamid = `wamid.${Date.now()}`;
+                const sendRes = await sendMetaWhatsAppMessage(env, {
+                    to: normPhone,
+                    text: msgText,
+                    templateName,
+                    templateLang,
+                    templateParams: Array.isArray(body.template_params) ? body.template_params : undefined,
+                });
+                const wamid = sendRes.messageId || `wamid.${Date.now()}`;
                 await env.DB.prepare(
                     'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
                 )
-                    .bind('whatsapp', `+${normPhone}`, wamid, recipientName, msgText, 'whatsapp_cloud', 'queued')
+                    .bind(
+                        'whatsapp',
+                        `+${normPhone}`,
+                        wamid,
+                        recipientName,
+                        msgText || `[Template: ${templateName}]`,
+                        sendRes.provider,
+                        sendRes.status
+                    )
                     .run();
+                if (sendRes.configured && !sendRes.ok) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            recipient: `+${normPhone}`,
+                            provider: sendRes.provider,
+                            status: 'failed',
+                            message: `Meta WhatsApp failed: ${sendRes.error}`,
+                        },
+                        sendRes.httpStatus >= 400 && sendRes.httpStatus < 500 ? sendRes.httpStatus : 502
+                    );
+                }
                 return jsonResponse({
                     success: true,
                     recipient: `+${normPhone}`,
                     recipient_name: recipientName,
+                    provider: sendRes.provider,
                     message_id: wamid,
-                    status: 'queued',
-                    message: `WhatsApp message queued for +${normPhone} (${wamid}).`,
+                    status: sendRes.status,
+                    message: sendRes.ok
+                        ? `WhatsApp message sent LIVE to +${normPhone} (${wamid})!`
+                        : `WhatsApp message queued for +${normPhone} (${wamid}). Configure Meta Access Token & Phone Number ID for live send.`,
                 });
             }
 

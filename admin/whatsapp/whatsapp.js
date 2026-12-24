@@ -467,6 +467,21 @@
 
             const gtwMode = document.getElementById('gtwModeBadge');
             if (gtwMode && g.mode) gtwMode.textContent = g.mode;
+            const tplVerBadge = document.getElementById('waMetaVerBadge');
+            if (tplVerBadge) {
+                const verTxt = g.api_version ? String(g.api_version).toUpperCase() : 'V21.0';
+                tplVerBadge.innerHTML = `<span class="wa-radar-dot"></span> META CLOUD ${esc(verTxt)}`;
+            }
+            const gtwStatusBadge = document.getElementById('gtwConfigBadge');
+            if (gtwStatusBadge) {
+                if (g.meta_configured) {
+                    gtwStatusBadge.className = 'adm-badge success';
+                    gtwStatusBadge.innerHTML = '<span class="wa-radar-dot"></span> Connected';
+                } else {
+                    gtwStatusBadge.className = 'adm-badge gold';
+                    gtwStatusBadge.textContent = 'Not Configured';
+                }
+            }
             const logsBody = document.getElementById('waDeliveryLogsBody');
             const logs = Array.isArray(data.logs) ? data.logs : [];
             if (logsBody) {
@@ -474,6 +489,7 @@
                     ? logs
                           .map((l) => {
                               const st = String(l.status || 'queued').toLowerCase();
+                              const stCls = st === 'failed' ? 'danger' : st === 'queued' ? 'gold' : 'success';
                               const rName = l.recipient_name || l.subject || 'Trade Buyer';
                               const msgSnippet = l.message || l.content || l.subject || '';
                               const refId = l.provider_msg_id || l.template_key || `wamid.${l.id || 1}`;
@@ -483,7 +499,7 @@
                                   <td><code style="color:#15803D; font-size:12px;">${esc(l.recipient || '—')}</code></td>
                                   <td style="font-size:12px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(msgSnippet)}</td>
                                   <td><code style="font-size:11px; background:#F1F5F9; padding:2px 6px; border-radius:4px;">${esc(String(refId).slice(0, 22))}</code></td>
-                                  <td><span class="adm-badge ${st === 'failed' ? 'danger' : 'success'}">${esc(st.toUpperCase())}</span></td>
+                                  <td><span class="adm-badge ${stCls}">${esc(st.toUpperCase())}</span></td>
                                   <td style="font-size:11.5px; color:#64748B;">${esc(fmtDateShort(ts))}</td>
                                   <td style="text-align:right;">
                                       <a href="/admin/notifications/" class="wa-btn-pale" style="padding:3px 8px; font-size:11px; text-decoration:none;">Logs</a>
@@ -582,14 +598,20 @@
 
                     if (ok && data && data.success) {
                         const count = Number(data.recipients_count || 0);
+                        const sent = Number(data.sent_count || 0);
+                        const failed = Number(data.failed_count || 0);
+                        const queued = Number(data.queued_count || 0);
                         DTWhatsApp.showToast(
-                            data.message || `Campaign ${data.campaign_id} queued for ${count} contact(s).`,
-                            'success'
+                            data.message || `Campaign ${data.campaign_id}: ${sent} sent, ${failed} failed, ${queued} queued.`,
+                            failed > 0 && sent === 0 ? 'error' : 'success'
                         );
                         const statusElem = document.getElementById('broadcastStatusBadge');
                         if (statusElem) {
-                            statusElem.textContent = `${data.campaign_id} · ${count} queued`;
-                            statusElem.className = 'adm-badge green';
+                            statusElem.textContent =
+                                sent > 0 || failed > 0
+                                    ? `${data.campaign_id} · ${sent} sent / ${failed} fail`
+                                    : `${data.campaign_id} · ${count} queued`;
+                            statusElem.className = failed > 0 && sent === 0 ? 'adm-badge danger' : 'adm-badge green';
                         }
                         DTWhatsApp.syncStudioData({ quiet: true });
                     } else {
@@ -648,6 +670,50 @@
             return false;
         },
 
+        syncMetaTemplates: function (btnElem) {
+            if (btnElem) {
+                btnElem.disabled = true;
+                btnElem.setAttribute('data-orig-html', btnElem.innerHTML);
+                btnElem.innerHTML = '<span>Syncing Meta...</span>';
+            }
+            const csrf =
+                window.DT_ADMIN_CSRF_TOKEN ||
+                window.DT_CSRF_TOKEN ||
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                '';
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+            fetch('/api/whatsapp.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify({ action: 'sync_templates' }),
+            })
+                .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => null) }))
+                .then(({ ok, d }) => {
+                    if (btnElem) {
+                        btnElem.disabled = false;
+                        btnElem.innerHTML = btnElem.getAttribute('data-orig-html') || '<span>Sync from Meta</span>';
+                    }
+                    if (ok && d && d.success) {
+                        DTWhatsApp.showToast(d.message || `Synced ${d.synced_count || 0} templates from Meta.`, 'success');
+                        DTWhatsApp.syncStudioData({ quiet: true });
+                    } else {
+                        DTWhatsApp.showToast(
+                            (d && (d.message || d.error)) || 'Failed to sync templates from Meta.',
+                            'error'
+                        );
+                    }
+                })
+                .catch(() => {
+                    if (btnElem) {
+                        btnElem.disabled = false;
+                        btnElem.innerHTML = btnElem.getAttribute('data-orig-html') || '<span>Sync from Meta</span>';
+                    }
+                    DTWhatsApp.showToast('Network error syncing Meta templates.', 'error');
+                });
+        },
+
         pingGateway: function (latencyBadgeId, buttonElem) {
             if (buttonElem) {
                 buttonElem.disabled = true;
@@ -671,7 +737,8 @@
                             badge.textContent = `${data.latency_ms}ms`;
                             badge.style.color = '#15803D';
                         }
-                        DTWhatsApp.showToast(`WhatsApp gateway operational (${data.latency_ms}ms D1 edge)`, 'success');
+                        const detail = data.message || `Meta Cloud API connected (${data.latency_ms}ms)`;
+                        DTWhatsApp.showToast(detail, 'success');
                     } else {
                         if (badge) {
                             badge.textContent = 'Alert';

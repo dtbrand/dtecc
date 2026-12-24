@@ -61,7 +61,7 @@ foreach (NotificationManager::getProviders() as $__wp) {
                     <h1 class="adm-page-title" style="display:flex; align-items:center; gap:8px; margin:0;">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                         <span>WhatsApp Templates &amp; Meta Cloud API Studio</span>
-                        <span class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:800; font-size:0.7rem;"><span class="wa-radar-dot"></span> META CLOUD V19.0</span>
+                        <span class="adm-badge" id="waMetaVerBadge" style="background:#DCFCE7; color:#15803D; font-weight:800; font-size:0.7rem;"><span class="wa-radar-dot"></span> META CLOUD V21.0</span>
                     </h1>
                     <p class="adm-page-subtitle" style="margin:4px 0 0 0; color:#64748B; font-size:0.82rem;">Pre-approved HSM templates, dynamic token interpolation &amp; Meta Cloud delivery diagnostics.</p>
                 </div>
@@ -149,7 +149,11 @@ foreach (NotificationManager::getProviders() as $__wp) {
                             <textarea id="waContent" class="wa-textarea" rows="4" required style="width:100%; border:1px solid #CBD5E1; border-radius:6px; padding:8px 10px; font-size:12.5px; box-sizing:border-box; resize:none;" oninput="DTWhatsApp.syncMockup('waContent', 'mockWaBody')">Namaste Priya Sharma! 🙏 Your order #DT-88921 for 2 handloom items (Total: ₹4,890) has been placed successfully with DT Brand's. Our master weavers are packaging your order.</textarea>
                         </div>
 
-                        <div style="display:flex; justify-content:flex-end;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#334155; cursor:pointer; font-weight:600;">
+                                <input type="checkbox" id="waSendAsTemplate" style="accent-color:#15803D;">
+                                <span>Send as Approved Meta Template (works outside 24h)</span>
+                            </label>
                             <button type="submit" id="btnDispatchWa" class="wa-btn-emerald" style="height:38px;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                 <span>Dispatch via Meta Cloud API</span>
@@ -195,7 +199,13 @@ foreach (NotificationManager::getProviders() as $__wp) {
                     <h3 class="adm-card-title" style="font-size:14px; font-weight:800; color:#111827; margin:0;">
                         <span id="waTplLibraryTitle">Pre-Approved WhatsApp HSM Templates Library (<?= count($waTemplates) ?> Templates)</span>
                     </h3>
-                    <span class="adm-badge gold" style="font-size:11px;">Meta Verified</span>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span class="adm-badge gold" style="font-size:11px;">Meta Verified</span>
+                        <button type="button" class="wa-btn-emerald" style="padding:5px 11px; font-size:11.5px;" onclick="DTWhatsApp.syncMetaTemplates(this)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            <span>Sync from Meta</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="wa-template-grid" id="waTplGrid">
                     <?php foreach ($waTemplates as $tpl):
@@ -271,9 +281,9 @@ foreach (NotificationManager::getProviders() as $__wp) {
                     </div>
                     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
                         <?php if ($waConfigured): ?>
-                            <span class="adm-badge success" style="font-weight:700;"><span class="wa-radar-dot"></span> Configured</span>
+                            <span class="adm-badge success" id="gtwConfigBadge" style="font-weight:700;"><span class="wa-radar-dot"></span> Configured</span>
                         <?php else: ?>
-                            <span class="adm-badge gold" style="font-weight:700;">Not Configured</span>
+                            <span class="adm-badge gold" id="gtwConfigBadge" style="font-weight:700;">Not Configured</span>
                         <?php endif; ?>
                         <span style="font-size:0.78rem; color:#64748B;">Latency: <strong id="gtwLatencyVal" style="color:#15803D;"><?= htmlspecialchars($waLatency) ?></strong></span>
                         <button type="button" class="wa-btn-pale" style="padding:5px 10px; font-size:11px;" onclick="DTWhatsApp.pingGateway('gtwLatencyVal', this)">Ping Meta Cloud</button>
@@ -385,11 +395,22 @@ function handleSendTestMessage(e) {
     params.append('phone', to);
     params.append('name', name);
     params.append('message', cont);
+    const asTpl = document.getElementById('waSendAsTemplate');
+    const tplSel = document.getElementById('waTplSelect');
+    if (asTpl && asTpl.checked && tplSel) {
+        const opt = tplSel.options[tplSel.selectedIndex];
+        const metaRef = opt ? (opt.getAttribute('data-meta') || '').trim() : '';
+        if (metaRef) params.append('template_name', metaRef);
+    }
+
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const hdrs = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    if (csrf) hdrs['X-CSRF-Token'] = csrf;
 
     fetch('/api/whatsapp.php', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: hdrs,
         body: params.toString()
     })
     .then(r => r.json())

@@ -205,6 +205,7 @@
                 if (data.success && data.integration) {
                     const config = data.integration.config || {};
                     const isDelhivery = String(slug || '').toLowerCase() === 'delhivery';
+                    const isWhatsApp = ['whatsapp_cloud', 'whatsapp'].includes(String(slug || '').toLowerCase());
                     const allowed = isDelhivery
                         ? [
                               'api_token',
@@ -260,7 +261,9 @@
                         dlt_entity_id: 'TRAI DLT Entity ID',
                         phone_number_id: 'Meta WhatsApp Phone Number ID',
                         waba_id: 'Meta WhatsApp Business Account ID',
-                        webhook_verify_token: 'Custom Webhook Verify Token',
+                        api_version: 'e.g. v21.0 (default)',
+                        app_secret: 'Meta App Settings → Basic → App Secret (for X-Hub-Signature-256)',
+                        webhook_verify_token: 'Any custom secret — paste same token in Meta Webhook Verify Token',
                         key_id: 'e.g. rzp_live_...',
                         app_id: 'Cashfree App ID',
                         mode: 'live or sandbox',
@@ -276,6 +279,17 @@
                         <div>3. Live endpoint: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px;">track.delhivery.com</code> &bull; Sandbox: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px;">staging-express.delhivery.com</code></div>
                         <div style="margin-top:4px;">Webhook URL: <code style="background:#FEF3C7; padding:1px 4px; border-radius:4px; word-break:break-all;">${escHtml(whUrl)}</code></div>
                         <div style="margin-top:4px;"><a href="https://ucp.delhivery.com/developer-portal/documents" target="_blank" rel="noopener noreferrer" style="color:#B45309; font-weight:700; text-decoration:underline;">Open Delhivery Developer Portal Docs &nearr;</a></div>
+                    </div>`;
+                    }
+                    if (isWhatsApp) {
+                        const waWhUrl = `${window.location.origin}/api/webhooks/whatsapp.php`;
+                        html += `
+                    <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; padding:11px 13px; margin-bottom:14px; font-size:0.75rem; line-height:1.48; color:#065F46;">
+                        <div style="font-weight:800; color:#047857; margin-bottom:4px;">Meta WhatsApp Cloud API &amp; Webhook Setup</div>
+                        <div>1. Callback URL in Meta Dashboard: <code style="background:#D1FAE5; padding:1px 4px; border-radius:4px; word-break:break-all;">${escHtml(waWhUrl)}</code></div>
+                        <div>2. Set a custom <strong>WEBHOOK VERIFY TOKEN</strong> below, save, then paste the <strong>exact same token</strong> in Meta &rarr; <strong>Verify and save</strong>.</div>
+                        <div>3. Add your <strong>APP SECRET</strong> (Meta &rarr; App Settings &rarr; Basic) so incoming webhooks pass <code>X-Hub-Signature-256</code> verification.</div>
+                        <div>4. Subscribe to webhook field: <code>messages</code>.</div>
                     </div>`;
                     }
                     for (const k of allKeys) {

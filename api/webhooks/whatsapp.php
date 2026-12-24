@@ -6,17 +6,39 @@
 
 $waCfg = is_file(__DIR__ . '/../../config/whatsapp.php') ? require __DIR__ . '/../../config/whatsapp.php' : [];
 
+$resolveWaDbSetting = static function (string $key): string {
+    try {
+        require_once __DIR__ . '/../../src/Database.php';
+        $pdoTmp = \DTBrand\Database::getConnection();
+        if ($pdoTmp === null || \DTBrand\Database::isMockMode()) return '';
+        $st = $pdoTmp->prepare("SELECT config_json FROM integrations WHERE integration_key IN ('whatsapp_cloud', 'whatsapp') ORDER BY CASE WHEN integration_key = 'whatsapp_cloud' THEN 0 ELSE 1 END LIMIT 1");
+        $st->execute();
+        $row = $st->fetch(\PDO::FETCH_ASSOC);
+        if (!$row || empty($row['config_json'])) return '';
+        $cfg = json_decode((string)$row['config_json'], true);
+        if (!is_array($cfg)) return '';
+        $val = trim((string)($cfg[$key] ?? ''));
+        if ($val === '' || strpos($val, '••••') !== false || stripos($val, 'replace') !== false) return '';
+        return $val;
+    } catch (\Throwable $e) {
+        return '';
+    }
+};
+
 // 1. WhatsApp Verification Challenge (GET)
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    $verifyToken = trim((string)($waCfg['verify_token'] ?? (getenv('WHATSAPP_VERIFY_TOKEN') ?: '')));
+    $verifyToken = trim((string)($waCfg['verify_token'] ?? (getenv('WHATSAPP_VERIFY_TOKEN') ?: ($waCfg['webhook_verify_token'] ?? ''))));
+    if ($verifyToken === '') {
+        $verifyToken = $resolveWaDbSetting('webhook_verify_token');
+    }
     if ($verifyToken === '') {
         http_response_code(503);
         echo 'WhatsApp verify token is not configured';
         exit;
     }
-    $mode = $_GET['hub_mode'] ?? '';
-    $token = $_GET['hub_verify_token'] ?? '';
-    $challenge = $_GET['hub_challenge'] ?? '';
+    $mode = $_GET['hub_mode'] ?? ($_GET['hub.mode'] ?? '');
+    $token = $_GET['hub_verify_token'] ?? ($_GET['hub.verify_token'] ?? '');
+    $challenge = $_GET['hub_challenge'] ?? ($_GET['hub.challenge'] ?? '');
 
     if ($mode === 'subscribe' && hash_equals($verifyToken, (string)$token)) {
         http_response_code(200);
@@ -42,6 +64,9 @@ use DTBrand\WhatsAppInboxService;
 
 $rawPayload = (string)file_get_contents('php://input');
 $appSecret = trim((string)($waCfg['app_secret'] ?? (getenv('WHATSAPP_APP_SECRET') ?: (getenv('META_APP_SECRET') ?: ''))));
+if ($appSecret === '') {
+    $appSecret = $resolveWaDbSetting('app_secret');
+}
 if ($appSecret === '') {
     http_response_code(503);
     echo json_encode(['success' => false, 'status' => 'WEBHOOK_SECRET_NOT_CONFIGURED']);
