@@ -1101,6 +1101,60 @@ input[type='range'].sf-range::-moz-range-thumb {
     border-color: rgba(255, 255, 255, 0.35);
 }
 
+/* ── Inline Product Card Detail Tag (e.g. New Arrival) inside .card-body ── */
+.card-meta-tag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 3px;
+}
+.card-detail-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    background: linear-gradient(135deg, #faf3e0 0%, #f3e4bd 100%);
+    color: #705114;
+    border: 1px solid rgba(184, 134, 11, 0.42);
+    white-space: nowrap;
+}
+.card-detail-badge.badge-new,
+.card-detail-badge.badge-new-arrival {
+    background: linear-gradient(135deg, #b8860b 0%, #d4af37 100%);
+    color: #ffffff;
+    border-color: #8a681f;
+}
+.card-detail-badge.badge-bridal,
+.card-detail-badge.badge-bridal-couture {
+    background: #fdf2f8;
+    color: #831843;
+    border-color: #f9a8d4;
+}
+.card-detail-badge.badge-heritage {
+    background: #faf3e0;
+    color: #5e4314;
+    border-color: rgba(138, 104, 31, 0.4);
+}
+.card-detail-badge.badge-bestseller,
+.card-detail-badge.badge-hot-seller {
+    background: #181512;
+    color: #f8d67a;
+    border-color: #d4af37;
+}
+.card-detail-badge.badge-trending {
+    background: #fff7ed;
+    color: #9a3412;
+    border-color: #fdba74;
+}
+
 /* ── Wishlist Button ── */
 .card-wishlist-btn {
     position: absolute;
