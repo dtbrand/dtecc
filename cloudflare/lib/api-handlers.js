@@ -9146,13 +9146,54 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 .toLowerCase();
             if (action === 'toggle') {
                 if (!slug) return jsonResponse({ success: false, message: 'Integration slug is required.' }, 400);
-                const upd = await env.DB.prepare('UPDATE integrations SET is_enabled = ? WHERE integration_key = ?')
-                    .bind(Number(body.is_enabled) ? 1 : 0, slug)
-                    .run();
-                if (Number(upd.meta?.changes || 0) < 1) {
+                const enabledVal = Number(body.is_enabled) ? 1 : 0;
+                const existingRow = await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
+                    .bind(slug)
+                    .first();
+                if (existingRow) {
+                    let cfgObj = {};
+                    try {
+                        cfgObj = JSON.parse(existingRow.config_json || '{}') || {};
+                    } catch {
+                        cfgObj = {};
+                    }
+                    const hasAnyCfg = Object.values(cfgObj).some((v) => String(v ?? '').trim() !== '');
+                    const nextStatus = enabledVal
+                        ? hasAnyCfg
+                            ? 'configured'
+                            : 'active'
+                        : hasAnyCfg
+                          ? 'configured'
+                          : 'unconfigured';
+                    await env.DB.prepare(
+                        'UPDATE integrations SET is_enabled = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
+                    )
+                        .bind(enabledVal, nextStatus, slug)
+                        .run();
+                    return jsonResponse({
+                        success: true,
+                        slug,
+                        is_enabled: Boolean(enabledVal),
+                        status: nextStatus,
+                        message: `${existingRow.name || slug} ${enabledVal ? 'activated' : 'deactivated'}.`,
+                    });
+                }
+                const meta = DEFAULT_INTEGRATION_META.find((m) => m.key === slug);
+                if (!meta) {
                     return jsonResponse({ success: false, message: 'Integration not found.' }, 404);
                 }
-                return jsonResponse({ success: true, slug, is_enabled: Boolean(body.is_enabled) });
+                await env.DB.prepare(
+                    'INSERT INTO integrations (integration_key, name, category, description, config_json, is_enabled, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+                )
+                    .bind(slug, meta.name, meta.category, meta.description, '{}', enabledVal, enabledVal ? 'active' : 'unconfigured')
+                    .run();
+                return jsonResponse({
+                    success: true,
+                    slug,
+                    is_enabled: Boolean(enabledVal),
+                    status: enabledVal ? 'active' : 'unconfigured',
+                    message: `${meta.name} ${enabledVal ? 'activated' : 'deactivated'}.`,
+                });
             }
             if (action === 'test_connection' || action === 'run_diagnostics') {
                 if (!slug) {
@@ -9572,6 +9613,123 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 405
             );
         }
+        if (action === 'logs') {
+            const filterSlug = String(url.searchParams.get('slug') || 'all')
+                .trim()
+                .toLowerCase();
+            const filterStatus = String(url.searchParams.get('status') || 'all')
+                .trim()
+                .toLowerCase();
+            const limit = Math.max(10, Math.min(200, parseInt(String(url.searchParams.get('limit') || '50'), 10) || 50));
+            const [whRes, msgRes, shipRes] = await Promise.all([
+                env.DB.prepare('SELECT id, provider, event_type, status_code, verified, payload_json, created_at FROM webhook_logs ORDER BY id DESC LIMIT 100')
+                    .all()
+                    .catch(() => ({ results: [] })),
+                env.DB.prepare('SELECT id, channel, recipient, template_key, subject, content, provider, status, error_message, created_at FROM notifications_log ORDER BY id DESC LIMIT 100')
+                    .all()
+                    .catch(() => ({ results: [] })),
+                env.DB.prepare('SELECT id, event_type, carrier, awb_number, order_number, admin_user, details, status_code, created_at FROM shipping_audit_logs ORDER BY id DESC LIMIT 100')
+                    .all()
+                    .catch(() => ({ results: [] })),
+            ]);
+            const redactLogText = (s) =>
+                String(s || '')
+                    .replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer ••••')
+                    .replace(/Token\s+[A-Za-z0-9._\-]+/gi, 'Token ••••')
+                    .replace(/"(access_token|app_secret|api_token|secret|password|verify_token|webhook_verify_token|d1_client_secret)"\s*:\s*"[^"]*"/gi, '"$1":"••••"')
+                    .slice(0, 1200);
+            const merged = [];
+            for (const w of whRes.results || []) {
+                const code = Number(w.status_code || 0);
+                const st = code >= 200 && code < 300 ? 'success' : code >= 400 ? 'failed' : 'warning';
+                merged.push({
+                    id: `WH-${w.id}`,
+                    source: 'webhook',
+                    integration_slug: String(w.provider || 'webhook').toLowerCase(),
+                    action: String(w.event_type || 'webhook'),
+                    endpoint: `/api/webhooks/${String(w.provider || 'whatsapp').toLowerCase()}.php`,
+                    http_status: code || 200,
+                    verified: Number(w.verified || 0) === 1,
+                    status: st,
+                    payload_summary: redactLogText(w.payload_json || ''),
+                    latency_ms: null,
+                    created_at: String(w.created_at || ''),
+                });
+            }
+            for (const m of msgRes.results || []) {
+                const rawSt = String(m.status || 'queued').toLowerCase();
+                const st = ['sent', 'delivered', 'read', 'success'].includes(rawSt)
+                    ? 'success'
+                    : rawSt === 'failed'
+                      ? 'failed'
+                      : 'warning';
+                merged.push({
+                    id: `MSG-${m.id}`,
+                    source: 'message',
+                    integration_slug: String(m.provider || m.channel || 'whatsapp').toLowerCase(),
+                    action: `${String(m.channel || 'whatsapp').toUpperCase()} → ${String(m.recipient || '')}`,
+                    endpoint: String(m.template_key || m.subject || ''),
+                    http_status: st === 'success' ? 200 : st === 'failed' ? 422 : 202,
+                    verified: st === 'success',
+                    status: st,
+                    raw_status: rawSt,
+                    payload_summary: redactLogText(
+                        [m.subject, m.content, m.error_message ? `ERROR: ${m.error_message}` : ''].filter(Boolean).join(' · ')
+                    ),
+                    latency_ms: null,
+                    created_at: String(m.created_at || ''),
+                });
+            }
+            for (const s of shipRes.results || []) {
+                const code = Number(s.status_code || 200);
+                const st = code >= 200 && code < 300 ? 'success' : code >= 400 ? 'failed' : 'warning';
+                merged.push({
+                    id: `SHP-${s.id}`,
+                    source: 'shipping',
+                    integration_slug: String(s.carrier || 'delhivery').toLowerCase(),
+                    action: String(s.event_type || 'shipping_event'),
+                    endpoint: [s.order_number, s.awb_number].filter(Boolean).join(' · ') || 'Delhivery One',
+                    http_status: code,
+                    verified: st === 'success',
+                    status: st,
+                    payload_summary: redactLogText(s.details || ''),
+                    latency_ms: null,
+                    created_at: String(s.created_at || ''),
+                });
+            }
+            merged.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+            const slugMatches = (itemSlug, target) => {
+                if (!target || target === 'all') return true;
+                if (target === 'whatsapp' || target === 'whatsapp_cloud') {
+                    return itemSlug.includes('whatsapp') || itemSlug === 'manual_wa_me';
+                }
+                if (target === 'email' || target === 'resend_email') {
+                    return itemSlug.includes('email') || itemSlug.includes('resend') || itemSlug.includes('smtp');
+                }
+                if (target === 'sms' || target === 'msg91_sms' || target === 'fast2sms') {
+                    return itemSlug.includes('sms') || itemSlug.includes('msg91') || itemSlug.includes('fast2sms');
+                }
+                return itemSlug.includes(target);
+            };
+            const filtered = merged.filter(
+                (r) =>
+                    slugMatches(r.integration_slug, filterSlug) &&
+                    (filterStatus === 'all' || r.status === filterStatus)
+            );
+            const sliced = filtered.slice(0, limit);
+            return jsonResponse({
+                success: true,
+                logs: sliced,
+                counts: {
+                    total: merged.length,
+                    filtered: filtered.length,
+                    webhooks: merged.filter((x) => x.source === 'webhook').length,
+                    messages: merged.filter((x) => x.source === 'message').length,
+                    shipping: merged.filter((x) => x.source === 'shipping').length,
+                    errors: merged.filter((x) => x.status === 'failed').length,
+                },
+            });
+        }
         if (action === 'detail' || action === 'diagnostics') {
             const item = slug
                 ? await env.DB.prepare('SELECT * FROM integrations WHERE integration_key = ? LIMIT 1')
@@ -9701,19 +9859,89 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 read_only: true,
             });
         }
-        const rows = await env.DB.prepare('SELECT * FROM integrations ORDER BY id ASC').all();
+        const [rows, latestWh, latestMsg, latestShip] = await Promise.all([
+            env.DB.prepare('SELECT * FROM integrations ORDER BY id ASC').all(),
+            env.DB.prepare('SELECT provider, event_type, status_code, created_at FROM webhook_logs ORDER BY id DESC LIMIT 40')
+                .all()
+                .catch(() => ({ results: [] })),
+            env.DB.prepare('SELECT channel, provider, status, created_at FROM notifications_log ORDER BY id DESC LIMIT 40')
+                .all()
+                .catch(() => ({ results: [] })),
+            env.DB.prepare('SELECT carrier, event_type, status_code, created_at FROM shipping_audit_logs ORDER BY id DESC LIMIT 40')
+                .all()
+                .catch(() => ({ results: [] })),
+        ]);
+        const latestStatsFor = (slug) => {
+            const s = String(slug || '').toLowerCase();
+            let lastAt = '';
+            let lastStatus = '';
+            const pick = (ts, st) => {
+                if (ts && String(ts) > lastAt) {
+                    lastAt = String(ts);
+                    lastStatus = String(st || '');
+                }
+            };
+            for (const w of latestWh.results || []) {
+                const p = String(w.provider || '').toLowerCase();
+                if ((s.includes('whatsapp') && p.includes('whatsapp')) || p === s) {
+                    pick(w.created_at, `HTTP ${w.status_code || 200}`);
+                    break;
+                }
+            }
+            for (const m of latestMsg.results || []) {
+                const ch = String(m.channel || '').toLowerCase();
+                const pr = String(m.provider || '').toLowerCase();
+                if ((s.includes('whatsapp') && (ch === 'whatsapp' || pr.includes('whatsapp'))) || pr === s) {
+                    pick(m.created_at, String(m.status || 'queued').toUpperCase());
+                    break;
+                }
+            }
+            for (const sh of latestShip.results || []) {
+                const cr = String(sh.carrier || '').toLowerCase();
+                if (s === cr || (s === 'delhivery' && cr.includes('delhivery'))) {
+                    pick(sh.created_at, `HTTP ${sh.status_code || 200}`);
+                    break;
+                }
+            }
+            return { last_event_at: lastAt, last_event_status: lastStatus };
+        };
         const existingMap = new Map();
         for (const r of rows.results || []) {
             existingMap.set(String(r.integration_key || '').toLowerCase(), r);
         }
+        const enrich = (row) => {
+            const masked = maskIntegrationRow(row);
+            const rawKey = String(row.integration_key || row.slug || '').toLowerCase();
+            let rawCfg = {};
+            try {
+                rawCfg = JSON.parse(row.config_json || '{}') || {};
+            } catch {
+                rawCfg = {};
+            }
+            const hasCreds = Object.values(rawCfg).some((v) => {
+                const sv = String(v ?? '').trim();
+                return sv !== '' && !sv.toLowerCase().includes('replace');
+            });
+            const stats = latestStatsFor(rawKey);
+            return {
+                ...masked,
+                is_enabled: Number(row.is_enabled || 0) === 1 ? 1 : 0,
+                configured: hasCreds,
+                has_webhook_secret: Boolean(
+                    String(rawCfg.webhook_secret || rawCfg.app_secret || rawCfg.webhook_verify_token || '').trim()
+                ),
+                last_event_at: stats.last_event_at,
+                last_event_status: stats.last_event_status,
+            };
+        };
         const mergedList = [];
         for (const m of DEFAULT_INTEGRATION_META) {
             if (existingMap.has(m.key)) {
-                mergedList.push(maskIntegrationRow(existingMap.get(m.key)));
+                mergedList.push(enrich(existingMap.get(m.key)));
                 existingMap.delete(m.key);
             } else {
                 mergedList.push(
-                    maskIntegrationRow({
+                    enrich({
                         integration_key: m.key,
                         name: m.name,
                         category: m.category,
@@ -9726,7 +9954,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             }
         }
         for (const leftover of existingMap.values()) {
-            mergedList.push(maskIntegrationRow(leftover));
+            mergedList.push(enrich(leftover));
         }
         return jsonResponse({
             success: true,

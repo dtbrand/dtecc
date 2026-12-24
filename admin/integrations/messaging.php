@@ -75,7 +75,7 @@ $messagingGateways = $manager->getAll('messaging');
                     </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="itg-status-badge active"><span class="itg-pulse-dot"></span> Meta Tier 2 Verified</span>
+                    <span class="itg-status-badge inactive" id="waOfficialBannerBadge">Checking D1...</span>
                 </div>
             </div>
 
@@ -87,9 +87,9 @@ $messagingGateways = $manager->getAll('messaging');
                         $name = htmlspecialchars((string)($item['name'] ?? ''));
                         $desc = htmlspecialchars((string)($item['description'] ?? ''));
                         $isEnabled = !empty($item['is_enabled']);
-                        $latency = $item['last_ping_latency_ms'] ?? 45;
+                        $latency = !empty($item['last_ping_latency_ms']) ? ((int)$item['last_ping_latency_ms'] . ' ms') : '—';
                         $lastReq = !empty($item['last_request_at']) ? date('M j, H:i', strtotime((string)$item['last_request_at'])) : 'Never';
-                        $reqStatus = htmlspecialchars((string)($item['last_request_status'] ?? '200 OK'));
+                        $reqStatus = htmlspecialchars((string)($item['last_request_status'] ?? 'Ready'));
                         $hasWebhook = !empty($item['webhook_url']);
                     ?>
                     <div class="itg-card" id="card-<?php echo $slug; ?>">
@@ -118,7 +118,7 @@ $messagingGateways = $manager->getAll('messaging');
                             <div class="itg-metrics-row">
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Latency</span>
-                                    <span class="itg-metric-val latency" id="latency-<?php echo $slug; ?>"><?php echo $latency; ?> ms</span>
+                                    <span class="itg-metric-val latency" id="latency-<?php echo $slug; ?>"><?php echo $latency; ?></span>
                                 </div>
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Last Dispatch</span>

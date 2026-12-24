@@ -3114,7 +3114,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="itg-status-badge active"><span class="itg-pulse-dot"></span> Meta Tier 2 Verified</span>
+                    <span class="itg-status-badge inactive" id="waOfficialBannerBadge">Checking D1...</span>
                 </div>
             </div>
 
@@ -3142,7 +3142,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <div class="itg-metrics-row">
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Latency</span>
-                                    <span class="itg-metric-val latency" id="latency-whatsapp_cloud">45 ms</span>
+                                    <span class="itg-metric-val latency" id="latency-whatsapp_cloud">—</span>
                                 </div>
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Last Dispatch</span>
@@ -3221,6 +3221,6 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/integrations/integrations.js?v=wa1"></script>
+<script src="/admin/integrations/integrations.js?v=wa2"></script>
 </body>
 </html>
