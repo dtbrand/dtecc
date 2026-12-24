@@ -53,15 +53,28 @@
                     btn.innerHTML = originalHtml;
                 }
                 if (ok && data && data.success) {
+                    const ms = Number(data.latency_ms ?? data.probe_ms ?? 0);
+                    const httpCode = data.http_status || 200;
+                    const toastMsg =
+                        data.message || `${slug.toUpperCase()} Verified (${httpCode} · ${ms} ms)`;
                     if (typeof window.showToast === 'function') {
-                        window.showToast(
-                            `${slug.toUpperCase()} Verified (${data.http_status || 200} · ${data.latency_ms} ms)`,
-                            'success'
-                        );
+                        window.showToast(toastMsg, 'success');
                     }
                     const latencyEl = document.getElementById(`latency-${slug}`);
                     if (latencyEl) {
-                        latencyEl.textContent = `${data.latency_ms} ms`;
+                        latencyEl.textContent = `${ms} ms`;
+                    }
+                    const card = btn ? btn.closest('.itg-card, tr') : null;
+                    if (card) {
+                        card.querySelectorAll('.itg-metric-item').forEach((mi) => {
+                            const lbl = (mi.querySelector('.itg-metric-label')?.textContent || '').trim().toLowerCase();
+                            const valEl = mi.querySelector('.itg-metric-val');
+                            if (lbl.includes('last ping') && valEl) {
+                                valEl.textContent = 'Just now';
+                            } else if (lbl.includes('latency') && valEl) {
+                                valEl.textContent = `${ms} ms`;
+                            }
+                        });
                     }
                 } else {
                     var errNotice = `Connection Check Failed for ${slug}: ${(data && (data.diagnosis || data.message)) || 'Unknown error'}`;
@@ -128,10 +141,13 @@
             '<div style="text-align:center; padding: 24px;"><span class="itg-pulse-dot"></span> Running 5-point safe diagnostic tests...</div>';
         modal.style.display = 'flex';
 
-        fetch(`/api/integrations.php?action=diagnostics&slug=${encodeURIComponent(slug)}`)
+        fetch(`/api/integrations.php?action=diagnostics&slug=${encodeURIComponent(slug)}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+        })
             .then((res) => res.json())
             .then((data) => {
-                if (data.success && data.checks) {
+                if (data.success && Array.isArray(data.checks)) {
                     let html = '';
                     data.checks.forEach((c) => {
                         const statusClass =
@@ -139,20 +155,22 @@
                         const icon =
                             c.status === 'passed'
                                 ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-                                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+                                : c.status === 'failed'
+                                  ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
+                                  : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
 
                         html += `
                     <div class="itg-diag-item ${statusClass}">
                         <div class="itg-diag-icon">${icon}</div>
                         <div>
-                            <div style="font-weight:700; color:#111827; font-size:0.88rem;">${c.name}</div>
-                            <div style="font-size:0.8rem; color:#475569; margin-top:2px;">${c.details}</div>
+                            <div style="font-weight:700; color:#111827; font-size:0.88rem;">${escHtml(c.name || '')}</div>
+                            <div style="font-size:0.8rem; color:#475569; margin-top:2px;">${escHtml(c.details || '')}</div>
                         </div>
                     </div>`;
                     });
                     container.innerHTML = html;
                 } else {
-                    container.innerHTML = `<div style="color:#DC2626; padding:16px;">Failed to run diagnostics: ${data.message || 'Unknown'}</div>`;
+                    container.innerHTML = `<div style="color:#DC2626; padding:16px;">Failed to run diagnostics: ${escHtml(data.message || data.error || 'Unknown error')}</div>`;
                 }
             })
             .catch((err) => {

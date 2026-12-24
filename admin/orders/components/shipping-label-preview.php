@@ -15,16 +15,23 @@ $items_count = isset($order['items_count']) ? (int)$order['items_count'] : 1;
 $items_summary = !empty($order['items_summary']) ? $order['items_summary'] : 'Handloom Pure Silk Saree';
 $size = !empty($order['size']) ? $order['size'] : 'Free Size (6.3m with Blouse)';
 $sku = !empty($order['sku']) ? $order['sku'] : ('DT-SR-' . substr($order_id, -4));
+$payMethod = strtolower((string)($order['payment_method'] ?? ''));
+$isCod = strpos($payMethod, 'cod') !== false || strpos($payMethod, 'cash on delivery') !== false;
+$codAmount = isset($order['total_amount']) ? (float)$order['total_amount'] : 0.0;
 ?>
 <div class="dt-shipping-label-card" style="max-width:440px; margin:0 auto; background:#FFFFFF; border:2.5px solid #181512; border-radius:8px; padding:16px 20px; font-family:'Plus Jakarta Sans', sans-serif; box-sizing:border-box;">
     <!-- Header Block -->
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #181512; padding-bottom:8px; margin-bottom:10px;">
         <div>
-            <div style="font-size:16px; font-weight:900; letter-spacing:0.3px; color:#181512; line-height:1.2;"><?php echo strtoupper($carrier); ?></div>
-            <div style="font-size:9.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">SURAT HUB / DOCK 1 • B2B SURFACE LOGISTICS</div>
+            <div style="font-size:16px; font-weight:900; letter-spacing:0.3px; color:#181512; line-height:1.2;"><?php echo htmlspecialchars(strtoupper($carrier), ENT_QUOTES, 'UTF-8'); ?></div>
+            <div style="font-size:9.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">SURAT HUB / DOCK 1 • SURFACE LOGISTICS</div>
         </div>
         <div style="text-align:right;">
+            <?php if ($isCod): ?>
+            <span style="font-size:10.5px; font-weight:800; border:2px solid #B91C1C; padding:3px 10px; border-radius:4px; background:#FEF2F2; color:#991B1B; letter-spacing:0.5px; display:inline-block;">COD<?php echo $codAmount > 0 ? ' • ₹' . number_format($codAmount) : ''; ?></span>
+            <?php else: ?>
             <span style="font-size:10.5px; font-weight:800; border:2px solid #181512; padding:3px 10px; border-radius:4px; background:#181512; color:#FFFFFF; letter-spacing:0.5px; display:inline-block;">PREPAID</span>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -90,7 +97,7 @@ $sku = !empty($order['sku']) ? $order['sku'] : ('DT-SR-' . substr($order_id, -4)
             <rect x="439" y="0" width="4" height="50" fill="#000000"/>
             <rect x="445" y="0" width="5" height="50" fill="#000000"/>
         </svg>
-        <div style="font-family:monospace; font-weight:800; font-size:14.5px; letter-spacing:5px; color:#181512; margin-top:4px;">AWB: <?php echo $tracking_id; ?></div>
+        <div style="font-family:monospace; font-weight:800; font-size:14.5px; letter-spacing:5px; color:#181512; margin-top:4px;">AWB: <?php echo htmlspecialchars($tracking_id, ENT_QUOTES, 'UTF-8'); ?></div>
     </div>
 
     <!-- Consignee Delivery Destination -->

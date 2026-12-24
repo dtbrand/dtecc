@@ -1649,16 +1649,32 @@
                 const skuVal = order.sku || 'DTB-KANJI-' + String(order.id || '1624').slice(-4);
                 const qtyVal = order.items_count || 25;
 
-                body.innerHTML = `
+                const escLbl = (v) =>
+                    String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+                const rawPay = String(order.payment_method || order.payment || currentOrder.payment_method || currentOrder.payment || '').toLowerCase();
+                const isCod = rawPay.includes('cod') || rawPay.includes('cash on delivery');
+                const amtNum = Number(order.amount || order.total || currentOrder.total || 0);
+                const realAwb = order.tracking && order.tracking !== '-' && order.tracking !== '—' ? String(order.tracking).trim() : '';
+                const payBadgeHtml = isCod
+                    ? `<span style="font-size:10.5px; font-weight:800; border:2px solid #B91C1C; padding:3px 10px; border-radius:4px; background:#FEF2F2; color:#991B1B; letter-spacing:0.5px; display:inline-block;">COD${amtNum > 0 ? ' • ₹' + Math.round(amtNum).toLocaleString('en-IN') : ''}</span>`
+                    : `<span style="font-size:10.5px; font-weight:800; border:2px solid #181512; padding:3px 10px; border-radius:4px; background:#181512; color:#FFFFFF; letter-spacing:0.5px; display:inline-block;">PREPAID</span>`;
+                const awbToolbarHtml = `
+                    <div style="max-width:440px; margin:0 auto 10px auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:#FAF7F0; border:1px solid #E5D5A8; border-radius:8px; padding:8px 10px;">
+                        <button type="button" class="dt-btn dt-btn-dark" style="height:32px; font-size:11px; padding:0 12px;" onclick="window.DT_ORDERS.generateDelhiveryAwb('${escLbl(order.id)}', this)">${realAwb ? 'Verify / View AWB' : 'Auto-Generate Delhivery AWB'}</button>
+                        ${realAwb ? `<button type="button" class="dt-btn dt-btn-pale" style="height:32px; font-size:11px; padding:0 10px;" onclick="window.DT_ORDERS.syncDelhiveryTracking('${escLbl(order.id)}', '${escLbl(realAwb)}', this)">Sync Tracking</button>` : ''}
+                        <div id="dtModalAwbMsg" style="width:100%; display:none; font-size:11px; font-weight:700; padding:6px 8px; border-radius:6px;"></div>
+                    </div>`;
+
+                body.innerHTML = `${awbToolbarHtml}
                     <div class="dt-shipping-label-card" style="max-width:440px; margin:0 auto; background:#FFFFFF; border:2.5px solid #181512; border-radius:8px; padding:16px 20px; font-family:'Plus Jakarta Sans', sans-serif; box-sizing:border-box;">
                         <!-- Header Block -->
                         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #181512; padding-bottom:8px; margin-bottom:10px;">
                             <div>
-                                <div style="font-size:16px; font-weight:900; letter-spacing:0.3px; color:#181512; line-height:1.2;">${(order.shipping || 'SURAT CENTRAL DEPOT EXPRESS').toUpperCase()}</div>
-                                <div style="font-size:9.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">SURAT HUB / DOCK 1 • B2B SURFACE LOGISTICS</div>
+                                <div style="font-size:16px; font-weight:900; letter-spacing:0.3px; color:#181512; line-height:1.2;">${escLbl((order.shipping || 'DELHIVERY EXPRESS').toUpperCase())}</div>
+                                <div style="font-size:9.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">SURAT HUB / DOCK 1 • SURFACE LOGISTICS</div>
                             </div>
                             <div style="text-align:right;">
-                                <span style="font-size:10.5px; font-weight:800; border:2px solid #181512; padding:3px 10px; border-radius:4px; background:#181512; color:#FFFFFF; letter-spacing:0.5px; display:inline-block;">PREPAID</span>
+                                ${payBadgeHtml}
                             </div>
                         </div>
 
@@ -1724,14 +1740,14 @@
                                 <rect x="439" y="0" width="4" height="50" fill="#000000"/>
                                 <rect x="445" y="0" width="5" height="50" fill="#000000"/>
                             </svg>
-                            <div style="font-family:monospace; font-weight:800; font-size:14.5px; letter-spacing:5px; color:#181512; margin-top:4px;">AWB: ${order.tracking || 'VRL-99821'}</div>
+                            <div id="dtModalAwbText" style="font-family:monospace; font-weight:800; font-size:14.5px; letter-spacing:4px; color:#181512; margin-top:4px;">AWB: ${escLbl(realAwb || 'PENDING — CLICK GENERATE')}</div>
                         </div>
 
                         <!-- Consignee Delivery Destination -->
                         <div style="border-top:2px solid #181512; border-bottom:2px solid #181512; padding:8px 0; margin-bottom:8px; font-size:12px; line-height:1.4;">
                             <div style="font-size:9px; font-weight:800; text-transform:uppercase; color:#64748B; letter-spacing:0.5px; margin-bottom:2px;">DELIVER TO (CONSIGNEE):</div>
-                            <div style="font-size:14px; font-weight:800; color:#181512; margin-bottom:2px;">${order.customer}</div>
-                            <div style="color:#334155; font-size:11.5px;">${shippingAddr}</div>
+                            <div style="font-size:14px; font-weight:800; color:#181512; margin-bottom:2px;">${escLbl(order.customer)}</div>
+                            <div style="color:#334155; font-size:11.5px;">${escLbl(shippingAddr)}</div>
                         </div>
 
                         <!-- Product SKU & Size Table (Meesho Marketplace Format) -->
@@ -1746,14 +1762,14 @@
                             <tbody>
                                 <tr style="border-bottom:1px solid #E2DFD7;">
                                     <td style="padding:5px 6px;">
-                                        <div style="font-weight:800; color:#181512;">${itemSummary}</div>
-                                        <div style="font-size:9.5px; color:#64748B; font-family:monospace;">SKU: ${skuVal}</div>
+                                        <div style="font-weight:800; color:#181512;">${escLbl(itemSummary)}</div>
+                                        <div style="font-size:9.5px; color:#64748B; font-family:monospace;">SKU: ${escLbl(skuVal)}</div>
                                     </td>
                                     <td style="padding:5px 6px; text-align:center; font-weight:800; color:#8A681F; white-space:nowrap;">
-                                        ${sizeVal}
+                                        ${escLbl(sizeVal)}
                                     </td>
                                     <td style="padding:5px 6px; text-align:center; font-weight:900; color:#181512;">
-                                        ${qtyVal}
+                                        ${escLbl(qtyVal)}
                                     </td>
                                 </tr>
                             </tbody>
@@ -1761,7 +1777,7 @@
 
                         <!-- Order Reference & QC Verification -->
                         <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#475569; border-top:1px solid #E2DFD7; padding-top:6px; font-weight:700;">
-                            <div>Order Reference: <strong style="color:#181512;">${order.id}</strong></div>
+                            <div>Order Reference: <strong style="color:#181512;">${escLbl(order.id)}</strong></div>
                             <div style="border:1px solid #181512; padding:2px 8px; border-radius:3px; color:#181512; font-weight:800; font-size:9.5px; text-align:center;">
                                 QC PASS • SILK MARK
                             </div>
@@ -1771,6 +1787,97 @@
             }
 
             modal.style.display = 'flex';
+        },
+
+        generateDelhiveryAwb: function (orderId, btnEl) {
+            const msgEl = document.getElementById('dtModalAwbMsg');
+            const orig = btnEl ? btnEl.textContent : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = 'Generating...';
+            }
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || window.DT_CSRF_TOKEN || '';
+            fetch('/api/shipping.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify({ action: 'create_delhivery_shipment', order_id: orderId }),
+            })
+                .then((r) => r.json().then((j) => ({ ok: r.ok, data: j })))
+                .then(({ ok, data }) => {
+                    if (msgEl) {
+                        msgEl.style.display = 'block';
+                        msgEl.style.background = ok && data.success ? '#ECFDF5' : '#FEF2F2';
+                        msgEl.style.border = ok && data.success ? '1px solid #BBF7D0' : '1px solid #FECACA';
+                        msgEl.style.color = ok && data.success ? '#166534' : '#991B1B';
+                        msgEl.textContent = (data && data.message) || 'AWB generation finished.';
+                    }
+                    if (ok && data && data.waybill) {
+                        const awbEl = document.getElementById('dtModalAwbText');
+                        if (awbEl) awbEl.textContent = 'AWB: ' + data.waybill;
+                        if (window.DT_ORDERS && Array.isArray(window.DT_ORDERS.orders)) {
+                            const m = window.DT_ORDERS.orders.find((o) => String(o.id) === String(orderId));
+                            if (m) m.tracking = data.waybill;
+                        }
+                        if (window.DT_ORDERS && typeof window.DT_ORDERS.showToast === 'function') {
+                            window.DT_ORDERS.showToast(data.message || 'AWB generated: ' + data.waybill, 'success');
+                        }
+                    }
+                })
+                .catch((err) => {
+                    if (msgEl) {
+                        msgEl.style.display = 'block';
+                        msgEl.style.background = '#FEF2F2';
+                        msgEl.style.color = '#991B1B';
+                        msgEl.textContent = 'Network error: ' + err.message;
+                    }
+                })
+                .finally(() => {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = orig;
+                    }
+                });
+        },
+
+        syncDelhiveryTracking: function (orderId, awb, btnEl) {
+            const msgEl = document.getElementById('dtModalAwbMsg');
+            const orig = btnEl ? btnEl.textContent : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = 'Syncing...';
+            }
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || window.DT_CSRF_TOKEN || '';
+            fetch('/api/shipping.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify({ action: 'sync_delhivery_tracking', order_id: orderId, awb: awb }),
+            })
+                .then((r) => r.json().then((j) => ({ ok: r.ok, data: j })))
+                .then(({ ok, data }) => {
+                    if (msgEl) {
+                        msgEl.style.display = 'block';
+                        msgEl.style.background = ok && data.success ? '#ECFDF5' : '#FEF2F2';
+                        msgEl.style.border = ok && data.success ? '1px solid #BBF7D0' : '1px solid #FECACA';
+                        msgEl.style.color = ok && data.success ? '#166534' : '#991B1B';
+                        msgEl.textContent = (data && data.message) || 'Tracking sync finished.';
+                    }
+                })
+                .catch((err) => {
+                    if (msgEl) {
+                        msgEl.style.display = 'block';
+                        msgEl.style.background = '#FEF2F2';
+                        msgEl.style.color = '#991B1B';
+                        msgEl.textContent = 'Network error: ' + err.message;
+                    }
+                })
+                .finally(() => {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = orig;
+                    }
+                });
         },
 
         closeShippingLabelModal: function () {

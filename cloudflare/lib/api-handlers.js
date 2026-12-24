@@ -6208,6 +6208,398 @@ async function handleShipping(request, url, env, session, path) {
         );
         return jsonResponse({ success: true, zone_name: zName, message: `Zone "${zName}" saved to D1.` });
     }
+    if (
+        action === 'create_delhivery_shipment' ||
+        action === 'schedule_delhivery_pickup' ||
+        action === 'sync_delhivery_tracking'
+    ) {
+        // Resolve live Delhivery One credentials from D1 integrations (or Worker secret env)
+        const dlvRow = await env.DB.prepare(
+            "SELECT config_json FROM integrations WHERE integration_key = 'delhivery' LIMIT 1"
+        )
+            .first()
+            .catch(() => null);
+        let dlvCfg = {};
+        try {
+            dlvCfg = JSON.parse(dlvRow?.config_json || '{}') || {};
+        } catch {
+            dlvCfg = {};
+        }
+        const dlvToken = String(
+            dlvCfg.api_token ||
+                dlvCfg.token ||
+                dlvCfg.api_key ||
+                env.DELHIVERY_API_TOKEN ||
+                env.DELHIVERY_TOKEN ||
+                env.DELHIVERY_API_KEY ||
+                ''
+        ).trim();
+        if (!dlvToken) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message:
+                        'Delhivery One API Token is not configured. Open Admin → Integrations → Delhivery → Masked Keys.',
+                },
+                422
+            );
+        }
+        const dlvMode =
+            String(dlvCfg.mode || 'live')
+                .trim()
+                .toLowerCase() === 'sandbox'
+                ? 'sandbox'
+                : 'live';
+        const dlvBase =
+            dlvMode === 'sandbox' ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
+
+        if (action === 'schedule_delhivery_pickup') {
+            const pickupLoc = String(body.pickup_location || dlvCfg.pickup_location || '').trim();
+            if (!pickupLoc) {
+                return jsonResponse({ success: false, message: 'Pickup location (warehouse name) is required.' }, 422);
+            }
+            const pickupDate = String(
+                body.pickup_date || new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+            ).trim();
+            const pickupTime = String(body.pickup_time || '14:00:00').trim();
+            const expectedCount = Math.max(1, parseInt(String(body.expected_package_count || 1), 10) || 1);
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 12000);
+                const resp = await fetch(`${dlvBase}/fm/request/new/`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Token ${dlvToken}`,
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                    },
+                    body: JSON.stringify({
+                        pickup_time: pickupTime,
+                        pickup_date: pickupDate,
+                        pickup_location: pickupLoc,
+                        expected_package_count: expectedCount,
+                    }),
+                    signal: ctrl.signal,
+                });
+                clearTimeout(timer);
+                const j = await resp.json().catch(() => ({}));
+                await env.DB.prepare(
+                    'INSERT INTO shipping_audit_logs (event_type, carrier, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'schedule_delhivery_pickup',
+                        'delhivery',
+                        session.admin.email,
+                        `Pickup ${pickupDate} ${pickupTime} (${expectedCount} pkgs) at ${pickupLoc}`,
+                        resp.status
+                    )
+                    .run()
+                    .catch(() => null);
+                if (!resp.ok || j?.error) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            http_status: resp.status,
+                            message: String(
+                                j?.data?.message || j?.message || j?.error || `Delhivery returned HTTP ${resp.status}.`
+                            ),
+                        },
+                        resp.status >= 400 && resp.status < 500 ? resp.status : 502
+                    );
+                }
+                return jsonResponse({
+                    success: true,
+                    pickup_id: j?.pickup_id || j?.data?.pickup_id || null,
+                    pickup_date: pickupDate,
+                    pickup_time: pickupTime,
+                    pickup_location: pickupLoc,
+                    expected_package_count: expectedCount,
+                    message: `Delhivery pickup scheduled for ${pickupDate} at ${pickupTime} (${pickupLoc}).`,
+                });
+            } catch (err) {
+                return jsonResponse(
+                    { success: false, message: `Could not reach Delhivery pickup API: ${String(err?.message || 'timeout')}` },
+                    502
+                );
+            }
+        }
+
+        const orderRef = String(body.order_id || body.order_number || '').trim();
+        let ord = null;
+        if (orderRef) {
+            if (/^\d+$/.test(orderRef)) {
+                ord = await env.DB.prepare('SELECT * FROM orders WHERE id = ? LIMIT 1').bind(Number(orderRef)).first();
+            }
+            if (!ord) {
+                ord = await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1')
+                    .bind(orderRef)
+                    .first();
+            }
+        }
+
+        if (action === 'sync_delhivery_tracking') {
+            const awb = String(body.awb || body.tracking_number || ord?.tracking_number || '').trim();
+            if (!awb) {
+                return jsonResponse({ success: false, message: 'No AWB / tracking number found for this order.' }, 422);
+            }
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 10000);
+                const resp = await fetch(
+                    `${dlvBase}/api/v1/packages/json/?waybill=${encodeURIComponent(awb)}`,
+                    {
+                        method: 'GET',
+                        headers: { Authorization: `Token ${dlvToken}`, Accept: 'application/json' },
+                        signal: ctrl.signal,
+                    }
+                );
+                clearTimeout(timer);
+                const j = await resp.json().catch(() => ({}));
+                const ship = Array.isArray(j?.ShipmentData) && j.ShipmentData[0]?.Shipment ? j.ShipmentData[0].Shipment : null;
+                const liveStatus = String(ship?.Status?.Status || j?.Error || '').trim();
+                const location = String(ship?.Status?.StatusLocation || '').trim();
+                if (!resp.ok || !ship) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            awb,
+                            http_status: resp.status,
+                            message: liveStatus || `Delhivery returned HTTP ${resp.status} for AWB ${awb}.`,
+                        },
+                        resp.ok ? 404 : 502
+                    );
+                }
+                const stLower = liveStatus.toLowerCase();
+                let mappedFulfill = null;
+                if (stLower.includes('delivered') && !stLower.includes('undelivered')) mappedFulfill = 'delivered';
+                else if (stLower.includes('out for delivery')) mappedFulfill = 'out_for_delivery';
+                else if (stLower.includes('in transit') || stLower.includes('dispatched') || stLower.includes('manifested'))
+                    mappedFulfill = 'shipped';
+                else if (stLower.includes('rto') || stLower.includes('returned')) mappedFulfill = 'returned';
+                if (ord && mappedFulfill) {
+                    await env.DB.prepare('UPDATE orders SET fulfillment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+                        .bind(mappedFulfill, ord.id)
+                        .run()
+                        .catch(() => null);
+                }
+                await env.DB.prepare('UPDATE shipments SET status = ? WHERE tracking_number = ?')
+                    .bind(liveStatus || 'in_transit', awb)
+                    .run()
+                    .catch(() => null);
+                return jsonResponse({
+                    success: true,
+                    awb,
+                    courier_status: liveStatus,
+                    location,
+                    fulfillment_status: mappedFulfill || ord?.fulfillment_status || null,
+                    tracking_url: `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`,
+                    message: `AWB ${awb}: ${liveStatus}${location ? ' • ' + location : ''}`,
+                });
+            } catch (err) {
+                return jsonResponse(
+                    { success: false, message: `Tracking sync failed: ${String(err?.message || 'timeout')}` },
+                    502
+                );
+            }
+        }
+
+        // create_delhivery_shipment (CMU Manifest → Real Waybill/AWB)
+        if (!ord) {
+            return jsonResponse({ success: false, message: 'Order not found in database.' }, 404);
+        }
+        const fStatus = String(ord.fulfillment_status || '').toLowerCase();
+        if (fStatus === 'cancelled') {
+            return jsonResponse({ success: false, message: 'Cannot generate AWB for a cancelled order.' }, 409);
+        }
+        const existingAwb = String(ord.tracking_number || '').trim();
+        if (existingAwb && existingAwb !== '-' && !body.force_recreate) {
+            return jsonResponse({
+                success: true,
+                already_created: true,
+                order_id: ord.id,
+                order_number: ord.order_number,
+                waybill: existingAwb,
+                awb: existingAwb,
+                tracking_url: `https://www.delhivery.com/track/package/${encodeURIComponent(existingAwb)}`,
+                label_url: `/admin/orders/shipping-label.php?id=${encodeURIComponent(ord.order_number || ord.id)}`,
+                message: `AWB ${existingAwb} is already assigned to ${ord.order_number}.`,
+            });
+        }
+        const pickupName = String(body.pickup_location || dlvCfg.pickup_location || '').trim();
+        if (!pickupName) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message:
+                        'Pickup Location (warehouse name) is missing. Set it in Admin → Integrations → Delhivery → Masked Keys (e.g. JNK Office).',
+                },
+                422
+            );
+        }
+        const addr = String(ord.shipping_address || '').trim();
+        const pinMatch = addr.match(/\b([1-9]\d{5})\b/);
+        const pin = String(body.pincode || (pinMatch ? pinMatch[1] : '')).trim();
+        if (!/^[1-9]\d{5}$/.test(pin)) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message: `Order ${ord.order_number} shipping address is missing a valid 6-digit pincode.`,
+                },
+                422
+            );
+        }
+        const rawPhone = String(ord.customer_phone || '').replace(/\D+/g, '');
+        const cleanPhone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
+        if (cleanPhone.length < 10) {
+            return jsonResponse(
+                { success: false, message: `Order ${ord.order_number} is missing a valid 10-digit customer phone.` },
+                422
+            );
+        }
+        const itemsRes = await env.DB.prepare('SELECT product_title, quantity FROM order_items WHERE order_id = ?')
+            .bind(ord.id)
+            .all()
+            .catch(() => ({ results: [] }));
+        const items = itemsRes.results || [];
+        const totalQty = Math.max(
+            1,
+            items.reduce((acc, it) => acc + (Number(it.quantity || 1) || 1), 0)
+        );
+        const prodDesc = items.length
+            ? items
+                  .map((it) => String(it.product_title || 'Ethnic Wear'))
+                  .join(', ')
+                  .slice(0, 120)
+            : 'DT Brands Ethnic Wear';
+        const payMethod = String(ord.payment_method || '').toLowerCase();
+        const isCod = payMethod.includes('cod') || payMethod.includes('cash on delivery');
+        const totalAmount = Number(ord.total_amount || 0);
+        const shipMode =
+            String(body.shipping_mode || dlvCfg.shipping_mode || dlvCfg.surface_mode || 'Surface').toLowerCase() ===
+            'express'
+                ? 'Express'
+                : 'Surface';
+        const weightGrams = Math.max(100, Math.min(50000, parseInt(String(body.weight_grams || totalQty * 500), 10) || 500));
+        const cmuPayload = {
+            pickup_location: { name: pickupName },
+            shipments: [
+                {
+                    name: String(ord.customer_name || 'Customer').slice(0, 80),
+                    add: addr.slice(0, 250),
+                    pin,
+                    city: String(ord.shipping_city || '').trim(),
+                    state: String(ord.shipping_state || '').trim(),
+                    country: 'India',
+                    phone: cleanPhone,
+                    order: String(ord.order_number || `DT-${ord.id}`),
+                    payment_mode: isCod ? 'COD' : 'Prepaid',
+                    return_pin: '395002',
+                    return_city: 'Surat',
+                    return_state: 'Gujarat',
+                    return_country: 'India',
+                    products_desc: prodDesc,
+                    hsn_code: '5407',
+                    cod_amount: isCod ? totalAmount : 0,
+                    order_date: String(ord.created_at || new Date().toISOString()).slice(0, 10),
+                    total_amount: totalAmount,
+                    seller_name: String(dlvCfg.client_name || "DT Brand's").slice(0, 80),
+                    quantity: String(totalQty),
+                    shipment_length: Math.max(1, parseInt(String(body.length_cm || 30), 10) || 30),
+                    shipment_width: Math.max(1, parseInt(String(body.breadth_cm || 25), 10) || 25),
+                    shipment_height: Math.max(1, parseInt(String(body.height_cm || 5), 10) || 5),
+                    weight: weightGrams,
+                    shipping_mode: shipMode,
+                    address_type: 'home',
+                },
+            ],
+        };
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 14000);
+            const resp = await fetch(`${dlvBase}/api/cmu/create.json`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Token ${dlvToken}`,
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    Accept: 'application/json',
+                },
+                body: `format=json&data=${encodeURIComponent(JSON.stringify(cmuPayload))}`,
+                signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            const j = await resp.json().catch(() => ({}));
+            const pkg = Array.isArray(j?.packages) && j.packages[0] ? j.packages[0] : null;
+            const waybill = String(pkg?.waybill || '').trim();
+            const pkgOk = Boolean(waybill && (j?.success !== false || String(pkg?.status || '').toLowerCase() === 'success'));
+            if (!resp.ok || !pkgOk) {
+                const remarks = Array.isArray(pkg?.remarks) ? pkg.remarks.join('; ') : String(pkg?.remarks || '');
+                const errMsg =
+                    remarks ||
+                    String(j?.rmk || j?.error || j?.message || `Delhivery CMU rejected shipment (HTTP ${resp.status}).`);
+                await env.DB.prepare(
+                    'INSERT INTO shipping_audit_logs (event_type, carrier, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?)'
+                )
+                    .bind('create_delhivery_shipment_failed', 'delhivery', session.admin.email, `${ord.order_number}: ${errMsg.slice(0, 200)}`, resp.status)
+                    .run()
+                    .catch(() => null);
+                return jsonResponse(
+                    {
+                        success: false,
+                        mode: dlvMode,
+                        http_status: resp.status,
+                        message: `Delhivery rejected ${ord.order_number}: ${errMsg}`,
+                    },
+                    422
+                );
+            }
+            const nextFulfill = ['pending', 'unfulfilled', 'confirmed', 'processing', ''].includes(fStatus)
+                ? 'packed'
+                : fStatus;
+            await env.DB.prepare(
+                "UPDATE orders SET tracking_number = ?, courier_name = 'Delhivery Express', fulfillment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            )
+                .bind(waybill, nextFulfill, ord.id)
+                .run();
+            await env.DB.prepare(
+                "INSERT INTO shipments (order_id, carrier, tracking_number, status, created_at) VALUES (?, 'delhivery', ?, 'manifested', CURRENT_TIMESTAMP)"
+            )
+                .bind(ord.id, waybill)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare(
+                'INSERT INTO shipping_audit_logs (event_type, carrier, awb_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, 200)'
+            )
+                .bind(
+                    'create_delhivery_shipment',
+                    'delhivery',
+                    waybill,
+                    session.admin.email,
+                    `Manifested ${ord.order_number} (${shipMode}, ${isCod ? 'COD ₹' + totalAmount : 'Prepaid'})`,
+                )
+                .run()
+                .catch(() => null);
+            return jsonResponse({
+                success: true,
+                mode: dlvMode,
+                order_id: ord.id,
+                order_number: ord.order_number,
+                waybill,
+                awb: waybill,
+                courier_name: 'Delhivery Express',
+                fulfillment_status: nextFulfill,
+                shipping_mode: shipMode,
+                payment_mode: isCod ? 'COD' : 'Prepaid',
+                tracking_url: `https://www.delhivery.com/track/package/${encodeURIComponent(waybill)}`,
+                label_url: `/admin/orders/shipping-label.php?id=${encodeURIComponent(ord.order_number || ord.id)}`,
+                message: `Delhivery AWB ${waybill} generated for ${ord.order_number}!`,
+            });
+        } catch (err) {
+            return jsonResponse(
+                { success: false, message: `Could not reach Delhivery CMU API: ${String(err?.message || 'timeout')}` },
+                502
+            );
+        }
+    }
     if (action === 'audit_logs' || action === 'get_audit') {
         const logs = await env.DB.prepare('SELECT * FROM shipping_audit_logs ORDER BY id DESC LIMIT 100').all();
         const rows = logs.results || [];
@@ -8456,7 +8848,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 configured: true,
                                 mcp_status: mcpStatus,
                                 http_status: resp.status,
+                                latency_ms: pMs,
                                 probe_ms: pMs,
+                                tested_at: new Date().toISOString(),
                                 endpoint: probeUrl,
                                 message: `Delhivery One (${dlvMode}) connected! Surat hub (395002) returned ${codes} serviceable record(s) in ${pMs}ms.${mcpNote}`,
                             });
@@ -8473,7 +8867,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 mode: dlvMode,
                                 configured: true,
                                 http_status: resp.status,
+                                latency_ms: pMs,
                                 probe_ms: pMs,
+                                tested_at: new Date().toISOString(),
                                 endpoint: probeUrl,
                                 message: errMsg,
                             },
@@ -8488,7 +8884,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 status: 'unreachable',
                                 mode: dlvMode,
                                 configured: true,
+                                latency_ms: pMs,
                                 probe_ms: pMs,
+                                tested_at: new Date().toISOString(),
                                 endpoint: probeUrl,
                                 message: `Could not reach Delhivery One (${dlvMode}): ${String(err?.message || 'timeout')}`,
                             },
@@ -8497,7 +8895,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     }
                 }
 
-                const elapsedMs = Date.now() - t0;
+                const elapsedMs = Math.max(1, Date.now() - t0);
                 const liveStatus = hasEnvCred ? 'configured' : 'unconfigured';
                 await env.DB.prepare(
                     'UPDATE integrations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
@@ -8510,7 +8908,10 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         slug,
                         status: liveStatus,
                         configured: hasEnvCred,
+                        http_status: hasEnvCred ? 200 : 422,
+                        latency_ms: elapsedMs,
                         probe_ms: elapsedMs,
+                        tested_at: new Date().toISOString(),
                         message: hasEnvCred
                             ? `Verified ${slug} configuration readiness in D1.`
                             : `Integration '${slug}' has no active credentials configured.`,
@@ -8659,10 +9060,104 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             if (slug && !item && !meta) {
                 return jsonResponse({ success: false, message: 'Integration not found.' }, 404);
             }
-            const baseRow = item || (meta ? { integration_key: meta.key, name: meta.name, category: meta.category, description: meta.description, config_json: '{}', is_enabled: 0, status: 'unconfigured' } : null);
+            const baseRow =
+                item ||
+                (meta
+                    ? {
+                          integration_key: meta.key,
+                          name: meta.name,
+                          category: meta.category,
+                          description: meta.description,
+                          config_json: '{}',
+                          is_enabled: 0,
+                          status: 'unconfigured',
+                      }
+                    : null);
+            const maskedRow = baseRow ? maskIntegrationRow(baseRow) : null;
+            if (action === 'diagnostics') {
+                let rawCfg = {};
+                try {
+                    rawCfg = JSON.parse(baseRow?.config_json || '{}') || {};
+                } catch {
+                    rawCfg = {};
+                }
+                const hasDbRow = Boolean(item);
+                const isEnabled = Number(baseRow?.is_enabled || 0) === 1;
+                const hasCreds =
+                    (slug === 'delhivery' &&
+                        Boolean(
+                            rawCfg.api_token ||
+                                rawCfg.token ||
+                                rawCfg.api_key ||
+                                env.DELHIVERY_API_TOKEN ||
+                                env.DELHIVERY_TOKEN ||
+                                env.DELHIVERY_API_KEY
+                        )) ||
+                    (slug === 'razorpay' &&
+                        Boolean((rawCfg.api_key || rawCfg.key_id || env.RAZORPAY_KEY_ID) && (rawCfg.api_secret || rawCfg.key_secret || env.RAZORPAY_KEY_SECRET))) ||
+                    (slug === 'cashfree' &&
+                        Boolean((rawCfg.app_id || rawCfg.api_key || env.CASHFREE_APP_ID) && (rawCfg.secret_key || rawCfg.api_secret || env.CASHFREE_SECRET_KEY))) ||
+                    Object.entries(rawCfg).some(([k, v]) => INTEGRATIONS_SECRET_RE.test(k) && String(v || '').trim() !== '');
+                const whUrl = String(baseRow?.webhook_url || '').trim();
+                const hasWhSecret = Boolean(String(rawCfg.webhook_secret || rawCfg.webhook_verify_token || '').trim());
+                const checks = [
+                    {
+                        name: 'Database Storage Check',
+                        status: hasDbRow ? 'passed' : 'warning',
+                        details: hasDbRow
+                            ? `Integration record '${slug}' found in Cloudflare D1.`
+                            : `Default template loaded; save credentials once to persist '${slug}' in D1.`,
+                    },
+                    {
+                        name: 'Activation Flag',
+                        status: isEnabled ? 'passed' : 'warning',
+                        details: isEnabled
+                            ? `${maskedRow?.name || slug} is enabled and active.`
+                            : `${maskedRow?.name || slug} is currently disabled (toggle ON to activate).`,
+                    },
+                    {
+                        name: 'API Credentials',
+                        status: hasCreds ? 'passed' : 'failed',
+                        details: hasCreds
+                            ? slug === 'delhivery'
+                                ? `Delhivery One API Token configured (Mode: ${String(rawCfg.mode || 'live').toUpperCase()}, Pickup: ${rawCfg.pickup_location || 'Missing!'}).`
+                                : 'Required API credentials are saved and masked safely.'
+                            : `No live API credentials found for '${slug}'. Open Masked Keys to configure.`,
+                    },
+                    {
+                        name: 'Webhook Endpoint',
+                        status: whUrl ? (hasWhSecret ? 'passed' : 'warning') : 'passed',
+                        details: whUrl
+                            ? hasWhSecret
+                                ? `Listener ${whUrl} registered with webhook secret protection.`
+                                : `Listener ${whUrl} registered. Add optional webhook secret for signed push verification.`
+                            : 'No inbound webhook required for this integration.',
+                    },
+                ];
+                if (slug === 'delhivery') {
+                    const hasMcp = Boolean(rawCfg.d1_client_id && rawCfg.d1_client_secret && rawCfg.d1_realm);
+                    checks.push({
+                        name: 'Delhivery One MCP & Pickup Readiness',
+                        status: rawCfg.pickup_location ? 'passed' : 'warning',
+                        details: rawCfg.pickup_location
+                            ? `Pickup warehouse '${rawCfg.pickup_location}' set${hasMcp ? ' • MCP OAuth credentials configured' : ' • Optional MCP credentials not set'}.`
+                            : 'Set exact registered Pickup Location (warehouse name) from one.delhivery.com to enable auto AWB/label generation.',
+                    });
+                }
+                const allPassed = checks.every((c) => c.status !== 'failed');
+                return jsonResponse({
+                    success: true,
+                    slug,
+                    integration: maskedRow,
+                    checks,
+                    all_passed: allPassed,
+                    status: allPassed ? 'healthy' : 'attention_required',
+                    read_only: true,
+                });
+            }
             return jsonResponse({
                 success: true,
-                integration: baseRow ? maskIntegrationRow(baseRow) : null,
+                integration: maskedRow,
                 status: baseRow?.status || 'snapshot',
                 read_only: true,
             });
