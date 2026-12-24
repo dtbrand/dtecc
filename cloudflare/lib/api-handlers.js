@@ -7560,7 +7560,12 @@ async function handleNotifications(request, url, env, session) {
         }
         const optOut = await isWorkerRecipientOptedOut(env, channel, to);
         const provider = String(body.provider || defaultProviderForChannel(channel));
-        const configured = !optOut && isWorkerNotificationProviderConfigured(env, channel, provider);
+        const waCfgNotif = channel === 'whatsapp' ? await resolveWhatsAppCloudConfig(env) : null;
+        const configured =
+            !optOut &&
+            (channel === 'whatsapp'
+                ? waCfgNotif.configured
+                : isWorkerNotificationProviderConfigured(env, channel, provider));
         const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
         const msgId = templateKey || `${channel}-${Date.now()}`;
 
@@ -7597,6 +7602,53 @@ async function handleNotifications(request, url, env, session) {
                     message: errMsg,
                 },
                 422
+            );
+        }
+
+        if (channel === 'whatsapp' && waCfgNotif?.configured && body.dispatch_live === true) {
+            const waSend = await sendMetaWhatsAppMessage(env, {
+                to,
+                text: content || templateKey,
+                templateName: String(body.template_name || '').trim(),
+                templateLang: String(body.template_lang || 'en_US').trim(),
+                previewUrl: true,
+            });
+            const finalId = waSend.messageId || msgId;
+            const insWa = await env.DB.prepare(
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )
+                .bind(
+                    'whatsapp',
+                    to,
+                    finalId,
+                    recipientName || subject,
+                    content || templateKey,
+                    waSend.provider,
+                    waSend.status,
+                    mode,
+                    waSend.ok ? '' : String(waSend.error || '').slice(0, 300),
+                    now,
+                    waSend.ok ? now : null
+                )
+                .run();
+            return jsonResponse(
+                {
+                    success: waSend.ok,
+                    channel: 'whatsapp',
+                    provider: waSend.provider,
+                    mode,
+                    recipient: to,
+                    message_id: finalId,
+                    log_id: Number(insWa?.meta?.last_row_id || 0),
+                    status: waSend.status,
+                    error: waSend.ok ? '' : waSend.error,
+                    queued_at: now,
+                    sent_at: waSend.ok ? now : null,
+                    message: waSend.ok
+                        ? `WhatsApp notification sent LIVE to ${to} (${finalId})!`
+                        : `WhatsApp delivery failed: ${waSend.error}`,
+                },
+                waSend.ok ? 200 : waSend.httpStatus >= 400 && waSend.httpStatus < 500 ? waSend.httpStatus : 502
             );
         }
 
@@ -7691,7 +7743,11 @@ async function handleNotifications(request, url, env, session) {
                 }
                 continue;
             }
-            const configured = isWorkerNotificationProviderConfigured(env, row.channel, row.provider);
+            const isWaRow = String(row.channel || '').toLowerCase() === 'whatsapp';
+            const waCfgRetry = isWaRow ? await resolveWhatsAppCloudConfig(env) : null;
+            const configured = isWaRow
+                ? Boolean(waCfgRetry?.configured)
+                : isWorkerNotificationProviderConfigured(env, row.channel, row.provider);
             if (!configured) {
                 await env.DB.prepare(
                     "UPDATE notifications_log SET status = 'unconfigured', retry_count = COALESCE(retry_count, 0) + 1, last_retry_at = ?, sent_at = NULL, error_message = ? WHERE id = ? AND LOWER(status) IN ('failed', 'unconfigured')"
@@ -7710,6 +7766,45 @@ async function handleNotifications(request, url, env, session) {
                         },
                         422
                     );
+                }
+                continue;
+            }
+            if (isWaRow && waCfgRetry?.configured && body.dispatch_live === true) {
+                const waRes = await sendMetaWhatsAppMessage(env, {
+                    to: row.recipient,
+                    text: String(row.content || row.subject || '').trim(),
+                    previewUrl: true,
+                });
+                const finalId = waRes.messageId || row.template_key || `wamid.${Date.now()}`;
+                await env.DB.prepare(
+                    'UPDATE notifications_log SET status = ?, template_key = ?, provider = ?, retry_count = COALESCE(retry_count, 0) + 1, last_retry_at = ?, sent_at = ?, error_message = ? WHERE id = ?'
+                )
+                    .bind(
+                        waRes.status,
+                        finalId,
+                        waRes.provider,
+                        now,
+                        waRes.ok ? now : null,
+                        waRes.ok ? '' : String(waRes.error || '').slice(0, 300),
+                        lid
+                    )
+                    .run();
+                if (waRes.ok) {
+                    recovered++;
+                } else {
+                    skipped++;
+                    skippedReasons[lid] = 'failed';
+                    if (action === 'retry') {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                log_id: lid,
+                                status: 'failed',
+                                message: `WhatsApp retry failed: ${waRes.error}`,
+                            },
+                            502
+                        );
+                    }
                 }
                 continue;
             }

@@ -160,7 +160,7 @@ $logs = $manager->getLogs($filterSlug, $filterStatus, $limit);
                                             <?php echo htmlspecialchars($log['endpoint'] ?? 'Cloud API'); ?>
                                         </td>
                                         <td style="padding:12px 18px; font-weight:700; color:#15803D;">
-                                            <?php echo (int)($log['latency_ms'] ?? 45); ?> ms
+                                            <?php echo !empty($log['latency_ms']) ? ((int)$log['latency_ms'] . ' ms') : '—'; ?>
                                         </td>
                                         <td style="padding:12px 18px;">
                                             <span style="background:<?php echo ($log['status'] ?? '') === 'success' ? '#DCFCE7' : '#FEF2F2'; ?>; color:<?php echo ($log['status'] ?? '') === 'success' ? '#15803D' : '#DC2626'; ?>; padding:2px 8px; border-radius:4px; font-size:0.72rem; font-weight:800;">

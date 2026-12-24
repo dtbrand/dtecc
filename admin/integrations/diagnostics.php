@@ -69,7 +69,7 @@ $allIntegrations = $manager->getAll();
                         $slug = htmlspecialchars((string)($itg['slug'] ?? $itg['integration_key'] ?? ''));
                         $name = htmlspecialchars((string)($itg['name'] ?? ''));
                         $cat = htmlspecialchars((string)($itg['category'] ?? ''));
-                        $latency = (int)($itg['last_ping_latency_ms'] ?? 45);
+                        $latency = !empty($itg['last_ping_latency_ms']) ? ((int)$itg['last_ping_latency_ms'] . ' ms') : '—';
                     ?>
                     <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
@@ -83,7 +83,7 @@ $allIntegrations = $manager->getAll();
                                 </div>
                             </div>
                             <div style="display:flex; align-items:center; gap:10px;">
-                                <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: <?php echo $latency; ?> ms</span>
+                                <span style="font-size:0.78rem; font-weight:700; color:#15803D;">Latency: <?php echo $latency; ?></span>
                                 <button type="button" class="dt-btn dt-btn-gold" style="height:32px; font-size:11px; padding:0 12px;" onclick="openDiagnosticsModal('<?php echo $slug; ?>', '<?php echo addslashes($name); ?>')">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
                                     <span>Run 5-Point Test</span>

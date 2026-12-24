@@ -87,7 +87,7 @@ $paymentGateways = $manager->getAll('payment');
                         $name = htmlspecialchars((string)($item['name'] ?? ''));
                         $desc = htmlspecialchars((string)($item['description'] ?? ''));
                         $isEnabled = !empty($item['is_enabled']);
-                        $latency = $item['last_ping_latency_ms'] ?? 45;
+                        $latency = !empty($item['last_ping_latency_ms']) ? ((int)$item['last_ping_latency_ms'] . ' ms') : '—';
                         $lastReq = !empty($item['last_request_at']) ? date('M j, H:i', strtotime((string)$item['last_request_at'])) : 'Never';
                         $reqStatus = htmlspecialchars((string)($item['last_request_status'] ?? '200 OK'));
                         $hasWebhook = !empty($item['webhook_url']);
@@ -118,7 +118,7 @@ $paymentGateways = $manager->getAll('payment');
                             <div class="itg-metrics-row">
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Latency</span>
-                                    <span class="itg-metric-val latency" id="latency-<?php echo $slug; ?>"><?php echo $latency; ?> ms</span>
+                                    <span class="itg-metric-val latency" id="latency-<?php echo $slug; ?>"><?php echo $latency; ?></span>
                                 </div>
                                 <div class="itg-metric-item">
                                     <span class="itg-metric-label">Last Probe</span>
