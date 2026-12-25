@@ -36,6 +36,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        // Avoid AGP CommentDetector NoSuchMethodError in JavaDocParser on CI JDK/Kotlin combo
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
