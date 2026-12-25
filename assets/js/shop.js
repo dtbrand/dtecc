@@ -805,8 +805,8 @@
 
             var imgEl = card.querySelector('.card-img');
             if (imgEl && img) imgEl.src = img;
+            var imgWrap = card.querySelector('.card-image-wrap');
             var oldBadge = card.querySelector('.card-image-wrap .card-badge');
-            if (oldBadge) oldBadge.remove();
             var oldSkuRow = card.querySelector('.card-sku-rating-row');
             var oldSkuEl = card.querySelector('.card-sku-text');
             if (oldSkuEl) oldSkuEl.remove();
@@ -814,23 +814,22 @@
             var badgeCls = badgeVal
                 ? 'badge-' + badgeVal.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
                 : '';
+            if (imgWrap) {
+                if (badgeVal) {
+                    if (!oldBadge) {
+                        oldBadge = document.createElement('span');
+                        imgWrap.appendChild(oldBadge);
+                    }
+                    oldBadge.className = 'card-badge ' + badgeCls;
+                    oldBadge.textContent = badgeVal;
+                } else if (oldBadge) {
+                    oldBadge.remove();
+                }
+            }
             var bodyEl = card.querySelector('.card-body');
             if (bodyEl) {
                 var tagRow = bodyEl.querySelector('.card-meta-tag-row');
-                if (badgeVal) {
-                    if (!tagRow) {
-                        tagRow = document.createElement('div');
-                        tagRow.className = 'card-meta-tag-row';
-                        bodyEl.insertBefore(tagRow, bodyEl.firstChild);
-                    }
-                    var dBadge = tagRow.querySelector('.card-detail-badge');
-                    if (!dBadge) {
-                        dBadge = document.createElement('span');
-                        tagRow.insertBefore(dBadge, tagRow.firstChild);
-                    }
-                    dBadge.className = 'card-detail-badge ' + badgeCls;
-                    dBadge.textContent = badgeVal;
-                } else if (tagRow) {
+                if (tagRow) {
                     var rmBadge = tagRow.querySelector('.card-detail-badge');
                     if (rmBadge) rmBadge.remove();
                     if (!tagRow.children.length) tagRow.remove();
@@ -860,7 +859,7 @@
                 }
             }
             var colTxt = card.querySelector('.card-colors-text');
-            if (colTxt && cols.length) colTxt.textContent = cols.length + ' Colours';
+            if (colTxt && cols.length) colTxt.textContent = cols.length + (cols.length === 1 ? ' Colour' : ' Colours');
             var szTxt = card.querySelector('.card-sizes-text');
             if (szTxt && szs.length) szTxt.textContent = szs.join(', ');
         });
@@ -932,32 +931,29 @@
                 Number(pid) +
                 ');}">' +
                 '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>' +
+                (prod.badge
+                    ? '<span class="card-badge badge-' +
+                      escShopAttr(
+                          String(prod.badge)
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]+/g, '-')
+                              .replace(/^-+|-+$/g, '')
+                      ) +
+                      '">' +
+                      escShopAttr(prod.badge) +
+                      '</span>'
+                    : '') +
                 '<span class="card-cat-photo-tag">' +
                 escShopAttr(cat) +
                 '</span></div>' +
                 '<div class="card-body">' +
-                (prod.badge || Number(prod.rating || 0) > 0
+                (Number(prod.rating || 0) > 0
                     ? '<div class="card-meta-tag-row">' +
-                      (prod.badge
-                          ? '<span class="card-detail-badge badge-' +
-                            escShopAttr(
-                                String(prod.badge)
-                                    .toLowerCase()
-                                    .replace(/[^a-z0-9]+/g, '-')
-                                    .replace(/^-+|-+$/g, '')
-                            ) +
-                            '">' +
-                            escShopAttr(prod.badge) +
-                            '</span>'
-                          : '') +
-                      (Number(prod.rating || 0) > 0
-                          ? '<span class="card-rating-badge" style="display:inline-flex;align-items:center;gap:4px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' +
-                            Number(prod.rating).toFixed(1) +
-                            ' (' +
-                            Number(prod.reviews_count || 0) +
-                            ')</span></span>'
-                          : '') +
-                      '</div>'
+                      '<span class="card-rating-badge" style="display:inline-flex;align-items:center;gap:4px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' +
+                      Number(prod.rating).toFixed(1) +
+                      ' (' +
+                      Number(prod.reviews_count || 0) +
+                      ')</span></span></div>'
                     : '') +
                 '<h3 class="card-name"><a href="/product.php?id=' +
                 escShopAttr(pid) +
@@ -966,7 +962,8 @@
                 '</a></h3>' +
                 '<div class="card-info-text-row"><span class="card-colors-text">' +
                 cols.length +
-                ' Colours</span><span class="card-sizes-text">' +
+                (cols.length === 1 ? ' Colour' : ' Colours') +
+                '</span><span class="card-sizes-text">' +
                 escShopAttr(szs.join(', ')) +
                 '</span></div>' +
                 '<div class="card-price-row"><span class="card-price">₹' +

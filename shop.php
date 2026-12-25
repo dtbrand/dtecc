@@ -479,18 +479,18 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
                         <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                     </button>
 
-                    <!-- Category Box on Photo Bottom-Right Corner -->
+                    <!-- Badge on Photo Bottom-Left Corner (matches Homepage & B2B cards) -->
+                    <?php if (!empty($p['badge'])): ?>
+                    <span class="card-badge <?= $badge_class ?>"><?= htmlspecialchars((string)$p['badge']) ?></span>
+                    <?php endif; ?>
+
+                    <!-- Category Tag (hidden visually, preserved for filter matching) -->
                     <?php if (trim((string)($p['category'] ?? '')) !== ''): ?>
                     <span class="card-cat-photo-tag"><?= htmlspecialchars((string)$p['category']) ?></span>
                     <?php endif; ?>
                 </div>
 
                 <div class="card-body">
-                    <?php if (!empty($p['badge'])): ?>
-                    <div class="card-meta-tag-row">
-                        <span class="card-detail-badge <?= $badge_class ?>"><?= htmlspecialchars((string)$p['badge']) ?></span>
-                    </div>
-                    <?php endif; ?>
                     <!-- Product Title -->
                     <h2 class="card-name">
                         <a href="/product.php?id=<?= (int)$p['id'] ?>" style="color:inherit;text-decoration:none;">

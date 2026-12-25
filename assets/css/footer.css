@@ -2337,3 +2337,252 @@ body.ws-body,
     padding: 6px 2px 2px !important;
     min-height: 30px !important;
 }
+
+/* ── Royal Gold & Silver Silk Theme for Shop Page, Cards, Sort Sheet & Filter Drawer ── */
+body:has(#productGrid):not(.home-body),
+body:has(#desktopFilterSidebar) {
+    background:
+        radial-gradient(ellipse 80% 45% at 10% 8%, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0) 60%),
+        radial-gradient(ellipse 75% 45% at 92% 18%, rgba(186, 194, 206, 0.24) 0%, rgba(186, 194, 206, 0) 62%),
+        radial-gradient(ellipse 65% 40% at 50% 88%, rgba(212, 175, 55, 0.11) 0%, rgba(212, 175, 55, 0) 60%),
+        repeating-linear-gradient(
+            135deg,
+            rgba(197, 168, 89, 0.045) 0px,
+            rgba(197, 168, 89, 0.045) 1px,
+            transparent 1px,
+            transparent 20px
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(160, 170, 184, 0.05) 0px,
+            rgba(160, 170, 184, 0.05) 1px,
+            transparent 1px,
+            transparent 20px
+        ),
+        linear-gradient(180deg, #fcfbf7 0%, #f5f2ec 50%, #faf6ee 100%) !important;
+}
+
+/* Shop Product Card Elevation + Bottom-Left Photo Badge (matches Homepage & B2B) */
+#productGrid .product-card {
+    background: linear-gradient(180deg, #ffffff 0%, #fdfbf6 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.34) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 22px rgba(24, 21, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
+}
+#productGrid .product-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(138, 104, 31, 0.14) !important;
+    border-color: rgba(197, 168, 89, 0.6) !important;
+}
+#productGrid .card-image-wrap {
+    position: relative !important;
+    aspect-ratio: 3 / 4 !important;
+    overflow: hidden !important;
+    background: #f5f1e8 !important;
+}
+#productGrid .card-image-wrap .card-badge {
+    position: absolute !important;
+    top: auto !important;
+    bottom: 9px !important;
+    left: 9px !important;
+    right: auto !important;
+    z-index: 4 !important;
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 0.6rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 55%, #9a7420 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(231, 204, 125, 0.65) !important;
+    box-shadow: 0 4px 12px rgba(24, 21, 18, 0.28) !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+}
+#productGrid .card-body {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 9px 10px 10px !important;
+}
+#productGrid .card-price-row {
+    margin-top: auto !important;
+    padding-top: 5px !important;
+}
+
+/* Hide Help pill while Sort or Filter sheets are open & layer sheets cleanly above it */
+body:has(#sortSheet.open) .dt-ai-launcher,
+body:has(#mfOverlay.open) .dt-ai-launcher,
+body:has(#mfOverlay.active) .dt-ai-launcher {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(12px) !important;
+}
+#sortOverlay {
+    z-index: 10040 !important;
+    background: rgba(20, 17, 13, 0.56) !important;
+    backdrop-filter: blur(5px) !important;
+    -webkit-backdrop-filter: blur(5px) !important;
+}
+
+/* Royal Gold & Silver Sort By Bottom Sheet */
+#sortSheet {
+    z-index: 10050 !important;
+    background:
+        radial-gradient(ellipse 80% 45% at 90% 0%, rgba(212, 175, 55, 0.16) 0%, rgba(212, 175, 55, 0) 60%),
+        radial-gradient(ellipse 70% 40% at 10% 100%, rgba(186, 194, 206, 0.2) 0%, rgba(186, 194, 206, 0) 62%),
+        linear-gradient(170deg, #fffdf9 0%, #f8f2e4 100%) !important;
+    border-top: 2px solid rgba(197, 168, 89, 0.65) !important;
+    border-radius: 24px 24px 0 0 !important;
+    box-shadow: 0 -18px 44px rgba(24, 19, 13, 0.22) !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#sortSheet .sheet-handle,
+#sortSheet .bs-handle {
+    width: 44px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #b8943a, #e2e8f0, #b8943a) !important;
+}
+#sortSheet .sheet-header,
+#sortSheet .bs-header {
+    border-bottom: 1px solid rgba(197, 168, 89, 0.28) !important;
+    padding: 12px 18px !important;
+}
+#sortSheet .sheet-title,
+#sortSheet .bs-title {
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    color: #181512 !important;
+}
+#sortSheet .sort-option,
+#sortSheet .bs-option {
+    margin: 7px 14px !important;
+    padding: 12px 14px !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(197, 168, 89, 0.28) !important;
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.04) !important;
+    transition: all 0.2s ease !important;
+}
+#sortSheet .sort-option.active,
+#sortSheet .sort-option[aria-checked='true'],
+#sortSheet .bs-option.active {
+    background: linear-gradient(135deg, #1b1610 0%, #32271a 100%) !important;
+    border-color: #d4af37 !important;
+    color: #f8dc84 !important;
+    box-shadow: 0 6px 16px rgba(27, 22, 16, 0.2) !important;
+}
+#sortSheet .sort-option.active span,
+#sortSheet .sort-option[aria-checked='true'] span {
+    color: #f8dc84 !important;
+}
+
+/* Royal Gold & Silver Mobile Filter Drawer */
+#mfOverlay {
+    z-index: 10050 !important;
+    background: linear-gradient(170deg, #fffdf9 0%, #f6f3ee 100%) !important;
+}
+#mfOverlay .mf-topbar {
+    background: linear-gradient(135deg, #181410 0%, #2d2419 100%) !important;
+    border-bottom: 1.5px solid #c5a859 !important;
+    color: #faf5e8 !important;
+    padding: 13px 16px !important;
+}
+#mfOverlay .mf-title {
+    font-family: 'Cinzel', Georgia, serif !important;
+    color: #f6dc84 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.07em !important;
+}
+#mfOverlay .mf-title-badge {
+    background: linear-gradient(135deg, #f5d87d, #c5a028) !important;
+    color: #181512 !important;
+    font-weight: 900 !important;
+}
+#mfOverlay .mf-close-btn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(212, 175, 55, 0.45) !important;
+    color: #faf5e8 !important;
+    border-radius: 999px !important;
+}
+#mfOverlay .mf-close-btn svg {
+    stroke: #faf5e8 !important;
+}
+#mfOverlay .mf-tabs {
+    background: linear-gradient(180deg, #f4eee0 0%, #eef0f3 100%) !important;
+    border-right: 1px solid rgba(197, 168, 89, 0.28) !important;
+}
+#mfOverlay .mf-tab {
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    color: #5b5346 !important;
+    padding: 14px 12px !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.14) !important;
+}
+#mfOverlay .mf-tab.active {
+    background: #fffdf8 !important;
+    color: #8a681f !important;
+    font-weight: 800 !important;
+    border-left: 3px solid #c5a859 !important;
+}
+#mfOverlay .mf-content {
+    background:
+        radial-gradient(circle at 90% 10%, rgba(212, 175, 55, 0.09) 0%, rgba(212, 175, 55, 0) 60%),
+        radial-gradient(circle at 10% 90%, rgba(186, 194, 206, 0.14) 0%, rgba(186, 194, 206, 0) 60%),
+        #fffdf9 !important;
+    padding: 16px 14px !important;
+}
+#mfOverlay .mf-panel-title {
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.09em !important;
+    text-transform: uppercase !important;
+    color: #8a681f !important;
+    margin-bottom: 12px !important;
+}
+#mfOverlay .mf-chip {
+    background: #ffffff !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    border-radius: 999px !important;
+    padding: 8px 14px !important;
+    font-size: 0.76rem !important;
+    font-weight: 700 !important;
+    color: #373026 !important;
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.04) !important;
+}
+#mfOverlay .mf-chip.active,
+#mfOverlay .mf-chip[aria-pressed='true'] {
+    background: linear-gradient(135deg, #1b1610 0%, #3a2d1b 100%) !important;
+    border-color: #d4af37 !important;
+    color: #f6dc84 !important;
+    box-shadow: 0 5px 14px rgba(27, 22, 16, 0.22) !important;
+}
+#mfOverlay .mf-footer {
+    background: linear-gradient(180deg, #fffdf8 0%, #f5ecda 100%) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.4) !important;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 10px !important;
+}
+#mfOverlay .mf-clear-btn {
+    border-radius: 999px !important;
+    border: 1px solid rgba(197, 168, 89, 0.45) !important;
+    background: #ffffff !important;
+    color: #6f5218 !important;
+    font-weight: 800 !important;
+}
+#mfOverlay .mf-apply-btn {
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #181410 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid #d4af37 !important;
+    font-weight: 800 !important;
+    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.24) !important;
+}
