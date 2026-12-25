@@ -1419,3 +1419,119 @@
     border-radius: 999px !important;
     box-shadow: 0 8px 22px rgba(24, 21, 18, 0.24) !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ROYAL CREAM SILK CHECKOUT (#checkoutBackdrop / .co-*)
+   Clean Smart Mobile Layout • Active Payment Cards • Tactile Obsidian-Gold
+═══════════════════════════════════════════════════════════════════════ */
+#checkoutBackdrop {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    background: rgba(15, 13, 10, 0.56) !important;
+}
+#checkoutBackdrop .co-modal,
+#checkoutBackdrop .checkout-modal-content {
+    background-color: #f8f2e5 !important;
+    background-image:
+        radial-gradient(ellipse 75% 42% at 10% 4%, rgba(212, 175, 55, 0.14) 0%, transparent 64%),
+        radial-gradient(ellipse 70% 42% at 90% 94%, rgba(148, 163, 184, 0.18) 0%, transparent 64%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68' fill='none'%3E%3Cpath d='M0 17 H68 M0 51 H68' stroke='%23C8A96B' stroke-opacity='0.09' stroke-width='0.6'/%3E%3Cpath d='M17 0 V68 M51 0 V68' stroke='%2394A3B8' stroke-opacity='0.08' stroke-width='0.6'/%3E%3C/svg%3E"),
+        linear-gradient(180deg, #fffdf9 0%, #f5eddd 58%, #ede3ce 100%) !important;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+    background-size: auto, auto, 72px 72px, cover !important;
+}
+#checkoutBackdrop .co-header {
+    background: rgba(255, 253, 248, 0.94) !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.34) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+#checkoutBackdrop .co-close-btn {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    color: #2c241b !important;
+    border-radius: 999px !important;
+}
+#checkoutBackdrop .co-section-card,
+#checkoutBackdrop .co-summary-card,
+#checkoutBackdrop .co-card {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(197, 168, 89, 0.3) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 22px rgba(138, 104, 31, 0.08), inset 0 1px 0 #ffffff !important;
+}
+#checkoutBackdrop .co-input,
+#checkoutBackdrop .co-textarea,
+#checkoutBackdrop .co-select,
+#checkoutBackdrop .co-coupon-input {
+    background: #fffdf8 !important;
+    border: 1.2px solid rgba(197, 168, 89, 0.34) !important;
+    border-radius: 12px !important;
+    color: #1f1912 !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+#checkoutBackdrop .co-input:focus,
+#checkoutBackdrop .co-textarea:focus,
+#checkoutBackdrop .co-coupon-input:focus {
+    border-color: #b58c28 !important;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
+    outline: none !important;
+}
+#checkoutBackdrop .co-pay-option {
+    background: #fffdf9 !important;
+    border: 1.5px solid rgba(197, 168, 89, 0.28) !important;
+    border-radius: 14px !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+#checkoutBackdrop .co-pay-option.selected {
+    background: linear-gradient(135deg, #fffdf4 0%, #f6eacb 100%) !important;
+    border-color: #a9811e !important;
+    box-shadow: 0 8px 18px rgba(138, 104, 31, 0.16) !important;
+}
+#checkoutBackdrop .co-pay-option:active {
+    transform: scale(0.985);
+}
+#checkoutBackdrop .co-place-order-btn,
+#checkoutBackdrop #coPlaceOrderBtn,
+#checkoutBackdrop .co-submit-btn {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 55%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.6) !important;
+    border-radius: 999px !important;
+    min-height: 50px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+    box-shadow: 0 10px 26px rgba(24, 21, 18, 0.26) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+}
+#checkoutBackdrop .co-place-order-btn:active,
+#checkoutBackdrop #coPlaceOrderBtn:active,
+#checkoutBackdrop .co-submit-btn:active {
+    transform: scale(0.97) !important;
+}
+#checkoutBackdrop .co-apply-btn,
+#checkoutBackdrop .co-add-addr-btn {
+    background: linear-gradient(135deg, #1b1610, #4b3a1d) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.45) !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+}
+@media (max-width: 767px) {
+    #checkoutBackdrop .co-summary-column,
+    #checkoutBackdrop .co-body {
+        padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    #checkoutBackdrop .co-pay-option {
+        padding: 11px 11px !important;
+    }
+    #checkoutBackdrop .co-pay-name {
+        font-size: 0.8rem !important;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    #checkoutBackdrop .co-pay-desc {
+        font-size: 0.66rem !important;
+        line-height: 1.3 !important;
+    }
+}

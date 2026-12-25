@@ -5481,9 +5481,27 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         if (request.method !== 'POST') {
             return jsonResponse({ success: false, message: 'POST method required.' }, 405);
         }
+        if (!session.user && !session.isAdmin) {
+            return jsonResponse({ success: false, message: 'Please sign in to initiate payment.' }, 401);
+        }
         const gateway = String(body.gateway || 'direct_upi')
             .trim()
             .toLowerCase();
+        const dbGwKey = gateway === 'direct_upi' ? 'upi_direct' : gateway;
+        if (['razorpay', 'upi_direct', 'cod', 'whatsapp'].includes(dbGwKey)) {
+            const gwActiveRow = await env.DB.prepare(
+                'SELECT is_active FROM payment_gateways WHERE gateway_key IN (?, ?) ORDER BY is_active DESC LIMIT 1'
+            )
+                .bind(dbGwKey, gateway)
+                .first()
+                .catch(() => null);
+            if (gwActiveRow && Number(gwActiveRow.is_active || 0) !== 1) {
+                return jsonResponse(
+                    { success: false, message: 'Selected payment method is currently disabled. Please choose an active option.' },
+                    403
+                );
+            }
+        }
         const orderNumber = String(body.order_number || '').trim();
         if (!orderNumber) {
             return jsonResponse({ success: false, message: 'order_number is required.' }, 400);

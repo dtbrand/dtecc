@@ -24,6 +24,8 @@
     }
 
     function hydrateFooter() {
+        // Always wire Checkout security + active payment gateways even on B2B portals without #dtMasterFooter
+        initCheckoutSecurityAndPayments();
         var footer = document.getElementById('dtMasterFooter');
         if (!footer) return;
 
@@ -200,7 +202,96 @@
 
             // 5. Hydrate Cart & Wishlist Drawers (real live categories + real related/recommended products)
             initCartWishlistEnhancer(liveProds, countByCat, activeCats);
+
+            // 6. Wire Checkout strict guest login redirect + live active payment gateways from D1
+            initCheckoutSecurityAndPayments();
         });
+    }
+
+    function syncActiveCheckoutPayments() {
+        var opts = Array.from(document.querySelectorAll('#checkoutBackdrop .co-pay-option[data-method]'));
+        if (!opts.length) return;
+        fetch('/api/payment/config.php', { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (res) {
+                if (!res || !res.success || !Array.isArray(res.gateways)) return;
+                window.paymentGatewaysConfig = res.gateways;
+                if (res.upi_vpa) window.DT_ACTIVE_UPI_VPA = res.upi_vpa;
+                var activeKeys = {};
+                res.gateways.forEach(function (g) {
+                    if (Number(g.is_active || 0) !== 1) return;
+                    var k = String(g.raw_gateway_key || g.gateway_key || '').toLowerCase();
+                    activeKeys[k] = true;
+                    if (k === 'upi_direct') activeKeys['direct_upi'] = true;
+                    if (k === 'direct_upi') activeKeys['upi_direct'] = true;
+                });
+                var hasAnyActive = Object.keys(activeKeys).length > 0;
+                if (!hasAnyActive) return;
+
+                var firstVisible = null;
+                var selectedStillVisible = false;
+                opts.forEach(function (opt) {
+                    var m = String(opt.getAttribute('data-method') || '').toLowerCase();
+                    var isOn = Boolean(activeKeys[m] || (m === 'whatsapp' && activeKeys['whatsapp']));
+                    opt.style.display = isOn ? '' : 'none';
+                    if (isOn && !firstVisible) firstVisible = opt;
+                    if (isOn && opt.classList.contains('selected')) selectedStillVisible = true;
+                    if (!isOn) opt.classList.remove('selected');
+                });
+                if (!selectedStillVisible && firstVisible) {
+                    var pick = firstVisible.getAttribute('data-method');
+                    if (typeof window.selectPaymentMethod === 'function') {
+                        window.selectPaymentMethod(pick);
+                    } else {
+                        firstVisible.classList.add('selected');
+                    }
+                }
+            })
+            .catch(function () {});
+    }
+
+    function initCheckoutSecurityAndPayments() {
+        syncActiveCheckoutPayments();
+        var origOpen = window.openCheckout;
+        if (typeof origOpen === 'function' && !origOpen.__dtSecured) {
+            var securedOpen = function () {
+                var args = arguments;
+                fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            return null;
+                        });
+                    })
+                    .then(function (res) {
+                        var isAuthed = Boolean(res && ((res.authenticated && res.user) || res.admin_authenticated));
+                        if (!isAuthed) {
+                            if (typeof window.showToast === 'function') {
+                                window.showToast('Please sign in first to proceed to secure checkout.');
+                            }
+                            var retUrl = encodeURIComponent(window.location.pathname + window.location.search);
+                            window.location.href = '/account.php?tab=login&redirect=' + retUrl;
+                            return;
+                        }
+                        if (res.user) {
+                            window.DT_LOGGED_USER = res.user;
+                            window.DT_AUTH_USER = res.user;
+                        }
+                        syncActiveCheckoutPayments();
+                        origOpen.apply(window, args);
+                    })
+                    .catch(function () {
+                        var retUrl = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = '/account.php?tab=login&redirect=' + retUrl;
+                    });
+            };
+            securedOpen.__dtSecured = true;
+            window.openCheckout = securedOpen;
+            window.openCheckoutModal = securedOpen;
+        }
     }
 
     function buildLiveRecCard(p, mode) {

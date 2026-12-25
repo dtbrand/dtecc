@@ -1628,6 +1628,15 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
 
     /* Global open/close triggers */
     window.openCheckout = function() {
+        // Strict Security: guests must sign in BEFORE opening checkout
+        if (!window.DT_LOGGED_USER && !window.DT_AUTH_USER) {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Please sign in to proceed to secure checkout.');
+            }
+            var retUrl = encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.href = '/account.php?tab=login&redirect=' + retUrl;
+            return;
+        }
         var modal = document.getElementById('checkoutBackdrop');
         if (!modal) return;
         if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer();
