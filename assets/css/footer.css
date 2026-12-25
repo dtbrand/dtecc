@@ -2218,3 +2218,44 @@ body.ws-body,
     border-radius: 20px !important;
     box-shadow: 0 10px 26px rgba(120, 88, 22, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
+
+/* ── Gold Wallet & Passbook Royal Obsidian-Gold / Cream Silk Theme ── */
+#wsFullWalletModal .ws-modal-header {
+    background: linear-gradient(135deg, #fffdf8 0%, #f7edd6 100%) !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.42) !important;
+}
+#wsFullWalletModal .ws-full-wallet-card:not(.coin) {
+    background:
+        radial-gradient(circle at 90% 10%, rgba(231, 204, 125, 0.25) 0%, rgba(231, 204, 125, 0) 62%),
+        linear-gradient(135deg, #16120d 0%, #2c2317 58%, #1d1710 100%) !important;
+    border: 1px solid rgba(212, 175, 55, 0.65) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 24px rgba(22, 18, 13, 0.22) !important;
+}
+#wsFullWalletModal .ws-full-wallet-card:not(.coin) .ws-full-card-badge {
+    color: #f6dc84 !important;
+}
+#wsFullWalletModal .ws-full-wallet-card:not(.coin) .ws-full-card-val {
+    color: #fffaf0 !important;
+}
+#wsFullWalletModal .ws-full-wallet-card.coin {
+    background:
+        radial-gradient(circle at 92% 12%, rgba(245, 198, 78, 0.26) 0%, rgba(245, 198, 78, 0) 62%),
+        linear-gradient(145deg, #fffdf7 0%, #fbf0d3 100%) !important;
+    border: 1px solid rgba(212, 175, 55, 0.58) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 20px rgba(138, 104, 31, 0.1) !important;
+}
+#wsFullWalletModal #wsFullWalletTxnList {
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    border-radius: 14px !important;
+    overflow: hidden !important;
+    box-shadow: 0 6px 18px rgba(138, 104, 31, 0.06) !important;
+}
+#wsFullWalletModal .ws-modal-footer {
+    background: linear-gradient(180deg, rgba(250, 243, 228, 0.8) 0%, #fffdf8 100%) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.35) !important;
+}
+#wsFullWalletModal .ws-modal-footer .ws-btn {
+    border-radius: 999px !important;
+}

@@ -208,12 +208,9 @@
             window.DT_B2B.renderFullWalletPassbook();
         }
         window.showModal('wsFullWalletModal');
-        var availEl = document.getElementById('walletAvailableBalance');
-        var coinsEl = document.getElementById('walletTotalCoins');
-        var mBal = document.getElementById('fullModalWalletBal');
-        var mCoins = document.getElementById('fullModalCoinsBal');
-        if (availEl && mBal) mBal.textContent = availEl.textContent;
-        if (coinsEl && mCoins) mCoins.textContent = coinsEl.textContent + ' Coins';
+        if (window.DT_B2B && typeof window.DT_B2B.refreshWalletLive === 'function') {
+            window.DT_B2B.refreshWalletLive('retailer');
+        }
     };
 
     window.closeFullWalletModal = function () {
@@ -3589,12 +3586,9 @@
             window.DT_B2B.renderFullWalletPassbook();
         }
         window.showModal('wsFullWalletModal');
-        var availEl = document.getElementById('walletAvailableBalance');
-        var coinsEl = document.getElementById('walletTotalCoins');
-        var mBal = document.getElementById('fullModalWalletBal');
-        var mCoins = document.getElementById('fullModalCoinsBal');
-        if (availEl && mBal) mBal.textContent = availEl.textContent;
-        if (coinsEl && mCoins) mCoins.textContent = coinsEl.textContent + ' Coins';
+        if (window.DT_B2B && typeof window.DT_B2B.refreshWalletLive === 'function') {
+            window.DT_B2B.refreshWalletLive('retailer');
+        }
     };
 
     window.closeFullWalletModal = function () {

@@ -45,69 +45,341 @@
         return '/api/wholesale.php';
     }
 
-    function renderFullWalletPassbook() {
+    var activeWalletFilter = 'all';
+
+    function formatPassbookDate(raw) {
+        if (!raw) return 'Recent';
+        var d = new Date(String(raw).replace(' ', 'T'));
+        if (isNaN(d.getTime())) return String(raw);
+        return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function buildClientFallbackPassbook(wallet, orders) {
+        var list = [];
+        var txns = Array.isArray(wallet.transactions) ? wallet.transactions : [];
+        txns.forEach(function (t) {
+            list.push({
+                category: 'wallet',
+                type: t.transaction_type || t.type || 'credit',
+                amount: Number(t.amount || 0),
+                reference: t.reference || '',
+                reference_note: t.reference_note || t.description || 'Wallet Ledger Entry',
+                status: t.status || 'completed',
+                created_at: t.created_at || '',
+            });
+        });
+        if (Array.isArray(orders)) {
+            orders.forEach(function (o) {
+                var amt = Number(o.total_amount || o.total || 0);
+                var st = String(o.fulfillment_status || o.status || 'processing').toLowerCase();
+                var ordNum = String(o.order_number || o.id || '');
+                var dt = o.created_at || o.date || '';
+                var pay = String(o.payment_method || o.payment || 'COD').toUpperCase();
+                list.push({
+                    category: 'order',
+                    type: 'order_debit',
+                    amount: amt,
+                    reference: ordNum,
+                    reference_note: 'Order #' + ordNum + ' (' + pay + ')',
+                    status: st,
+                    created_at: dt,
+                });
+                if (amt >= 100 && st !== 'cancelled' && st !== 'refunded' && st !== 'returned') {
+                    var earned = Math.floor(amt / 100);
+                    list.push({
+                        category: 'coins',
+                        type: 'coin_earned',
+                        coins: earned,
+                        amount: Math.round((earned / 50) * 100) / 100,
+                        reference: ordNum,
+                        reference_note: 'Silk Coins Earned on #' + ordNum,
+                        status: 'credited',
+                        created_at: dt,
+                    });
+                }
+            });
+        }
+        return list.sort(function (a, b) {
+            var ta = new Date(String(a.created_at || '').replace(' ', 'T')).getTime() || 0;
+            var tb = new Date(String(b.created_at || '').replace(' ', 'T')).getTime() || 0;
+            return tb - ta;
+        });
+    }
+
+    function renderFullWalletPassbook(filterOverride) {
+        if (typeof filterOverride === 'string') activeWalletFilter = filterOverride;
         var container = document.getElementById('wsFullWalletTxnList');
         if (!container) return;
+
         var wallet = window.b2bWallet || {};
-        var txns = Array.isArray(wallet.transactions) ? wallet.transactions : [];
-        if (txns.length === 0) {
+        var orders = Array.isArray(window.b2bOrders) ? window.b2bOrders : [];
+        var user = window.b2bUser || {};
+        var kpis = window.b2bKpis || {};
+        var coinsRate = Number(wallet.coins_rate || 50);
+
+        var lifeSpend = Number(wallet.lifetime_spend || 0);
+        if (lifeSpend <= 0 && orders.length > 0) {
+            lifeSpend = orders.reduce(function (s, o) {
+                var st = String(o.fulfillment_status || o.status || '').toLowerCase();
+                if (st === 'cancelled' || st === 'refunded' || st === 'returned') return s;
+                return s + Number(o.total_amount || o.total || 0);
+            }, 0);
+        }
+        if (lifeSpend <= 0) lifeSpend = Number(kpis.lifetime_spend || 0);
+
+        var totalCoins =
+            wallet.silk_coins != null && Number(wallet.silk_coins) >= 0 && wallet.passbook
+                ? Number(wallet.silk_coins)
+                : Math.floor(lifeSpend / 100);
+        var coinsWorth = Math.round((totalCoins / coinsRate) * 100) / 100;
+        var bal = Number(wallet.balance || 0);
+        var credLim = Number(wallet.credit_limit != null ? wallet.credit_limit : kpis.credit_limit || user.credit_limit || 0);
+        var outBal = Number(
+            wallet.outstanding_balance != null
+                ? wallet.outstanding_balance
+                : kpis.outstanding_balance || user.outstanding_balance || 0
+        );
+        var availBal = Math.max(0, credLim - outBal) + bal;
+        var pendingPayout = Number(wallet.pending_payout || 0);
+        var verifiedCount =
+            wallet.verified_orders_count != null
+                ? Number(wallet.verified_orders_count)
+                : orders.filter(function (o) {
+                      var st = String(o.fulfillment_status || o.status || '').toLowerCase();
+                      return st !== 'cancelled' && st !== 'refunded' && st !== 'returned';
+                  }).length;
+        var remCoins = totalCoins % coinsRate;
+        var progressPct = totalCoins > 0 ? Math.round(((remCoins === 0 ? coinsRate : remCoins) / coinsRate) * 100) : 0;
+        var coinsToNext = remCoins === 0 && totalCoins > 0 ? coinsRate : coinsRate - remCoins;
+
+        // Sync top modal cards & dashboard strips accurately (fixing stale "Worth ₹0"!)
+        var mBal = document.getElementById('fullModalWalletBal');
+        var mCoins = document.getElementById('fullModalCoinsBal');
+        if (mBal) mBal.textContent = '₹' + Math.round(availBal).toLocaleString('en-IN');
+        if (mCoins) mCoins.textContent = totalCoins.toLocaleString('en-IN') + ' Coins';
+        var dashBal = document.getElementById('walletAvailableBalance');
+        var dashCoins = document.getElementById('walletTotalCoins');
+        if (dashBal) dashBal.textContent = '₹' + Math.round(availBal).toLocaleString('en-IN');
+        if (dashCoins) dashCoins.textContent = totalCoins.toLocaleString('en-IN');
+
+        var coinCardSub = document.querySelector('#wsFullWalletModal .ws-full-wallet-card.coin .ws-full-card-sub');
+        if (coinCardSub) {
+            coinCardSub.innerHTML =
+                'Worth <strong>₹' +
+                coinsWorth.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+                '</strong> Cash Discount' +
+                '<div style="margin-top:6px;height:5px;border-radius:999px;background:rgba(212,175,55,0.22);overflow:hidden;">' +
+                '<div style="height:100%;width:' +
+                progressPct +
+                '%;border-radius:999px;background:linear-gradient(90deg,#8A681F,#E7CC7D);"></div></div>' +
+                '<div style="font-size:0.62rem;color:#7D6639;margin-top:3px;font-weight:700;">' +
+                coinsToNext +
+                ' more coins to unlock next ₹1</div>';
+        }
+
+        // Inject luxury Royal Cream Silk stats strip + Earning Rules + Filter Pills once inside modal body
+        var modalEl = document.getElementById('wsFullWalletModal');
+        if (modalEl) {
+            var modalBox = modalEl.querySelector('.ws-modal-box');
+            if (modalBox) {
+                modalBox.style.background =
+                    'linear-gradient(165deg, #fffdf9 0%, #faf3e4 55%, #f5e8cc 100%)';
+                modalBox.style.border = '1.5px solid rgba(197, 168, 89, 0.55)';
+                modalBox.style.borderRadius = '20px';
+            }
+            var extraWrap = document.getElementById('dtWalletExtraSuite');
+            if (!extraWrap && container.parentNode) {
+                extraWrap = document.createElement('div');
+                extraWrap.id = 'dtWalletExtraSuite';
+                container.parentNode.insertBefore(extraWrap, container.previousElementSibling || container);
+            }
+            if (extraWrap) {
+                var pills = [
+                    ['all', 'All'],
+                    ['coins', 'Silk Coins'],
+                    ['wallet', 'Wallet Cash'],
+                    ['order', 'Orders'],
+                    ['pending', 'Pending'],
+                ];
+                var pillHtml = pills
+                    .map(function (p) {
+                        var act = activeWalletFilter === p[0];
+                        return (
+                            '<button type="button" data-wlt-flt="' +
+                            p[0] +
+                            '" style="padding:5px 11px;border-radius:999px;font-size:0.68rem;font-weight:800;cursor:pointer;white-space:nowrap;' +
+                            (act
+                                ? 'background:linear-gradient(135deg,#1B1610,#34291B);color:#F6DC84;border:1px solid #C5A859;'
+                                : 'background:rgba(255,255,255,0.82);color:#6B5A3C;border:1px solid rgba(197,168,89,0.35);') +
+                            '">' +
+                            p[1] +
+                            '</button>'
+                        );
+                    })
+                    .join('');
+                extraWrap.innerHTML =
+                    '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:11px;">' +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">ORDERS</div><div style="font-size:0.86rem;font-weight:900;color:#181512;">' +
+                    verifiedCount +
+                    '</div></div>' +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">SPEND</div><div style="font-size:0.86rem;font-weight:900;color:#8A681F;">₹' +
+                    Math.round(lifeSpend).toLocaleString('en-IN') +
+                    '</div></div>' +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">PENDING</div><div style="font-size:0.86rem;font-weight:900;color:#B45309;">₹' +
+                    Math.round(pendingPayout).toLocaleString('en-IN') +
+                    '</div></div>' +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">VALUE</div><div style="font-size:0.86rem;font-weight:900;color:#15803D;">₹' +
+                    coinsWorth.toFixed(2) +
+                    '</div></div>' +
+                    '</div>' +
+                    '<div style="background:linear-gradient(135deg,#18130E,#2E2417);color:#FAF5E8;border:1px solid rgba(212,175,55,0.55);border-radius:12px;padding:9px 12px;margin-bottom:11px;font-size:0.69rem;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                    '<span><strong style="color:#F6DC84;">Earn 1 Silk Coin per ₹100</strong> spent on verified orders &bull; <strong>50 Coins = ₹1</strong> instant value</span>' +
+                    '<span style="background:rgba(34,197,94,0.18);color:#86EFAC;border:1px solid rgba(34,197,94,0.4);padding:2px 8px;border-radius:999px;font-weight:800;font-size:0.6rem;">LIVE D1 SYNC</span>' +
+                    '</div>' +
+                    '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">' +
+                    pillHtml +
+                    '</div>';
+                extraWrap.querySelectorAll('[data-wlt-flt]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        renderFullWalletPassbook(btn.getAttribute('data-wlt-flt') || 'all');
+                    });
+                });
+            }
+            var mHdr = modalEl.querySelector('.ws-modal-header');
+            if (mHdr && !mHdr.querySelector('#dtWalletRefreshBtn')) {
+                var rBtn = document.createElement('button');
+                rBtn.type = 'button';
+                rBtn.id = 'dtWalletRefreshBtn';
+                rBtn.className = 'ws-modal-close-btn';
+                rBtn.title = 'Refresh Live Balance & Ledger';
+                rBtn.setAttribute('aria-label', 'Refresh');
+                rBtn.style.cssText = 'width:auto;padding:0 10px;border-radius:999px;font-size:0.68rem;font-weight:800;gap:4px;margin-right:6px;display:inline-flex;align-items:center;border:1px solid rgba(197,168,89,0.5);background:#fff;color:#6F5218;';
+                rBtn.textContent = '↻ Sync';
+                rBtn.addEventListener('click', function () {
+                    rBtn.textContent = 'Syncing...';
+                    refreshWalletLive().finally(function () {
+                        rBtn.textContent = '↻ Sync';
+                    });
+                });
+                var lastBtn = mHdr.querySelector('button:last-child');
+                if (lastBtn) mHdr.insertBefore(rBtn, lastBtn);
+            }
+        }
+
+        // Build unified real passbook feed from D1 (fallback to live b2bOrders if server hasn't returned passbook yet)
+        var allEntries =
+            Array.isArray(wallet.passbook) && wallet.passbook.length > 0
+                ? wallet.passbook
+                : buildClientFallbackPassbook(wallet, orders);
+
+        var filtered = allEntries.filter(function (entry) {
+            if (activeWalletFilter === 'all') return true;
+            if (activeWalletFilter === 'pending') {
+                return String(entry.status || '').toLowerCase() === 'pending';
+            }
+            return String(entry.category || 'wallet') === activeWalletFilter;
+        });
+
+        if (filtered.length === 0) {
             container.innerHTML =
-                '<div style="padding:22px 16px;text-align:center;color:#64748B;font-size:0.82rem;">' +
-                '<div style="font-weight:700;color:#111827;margin-bottom:4px;">No Passbook Transactions Yet</div>' +
-                '<div>Wallet top-ups, approved credits, and payout requests will appear here cleanly.</div>' +
+                '<div style="padding:22px 16px;text-align:center;color:#6B5F4F;font-size:0.8rem;">' +
+                '<div style="font-weight:800;color:#181512;margin-bottom:4px;">No ' +
+                (activeWalletFilter === 'all' ? 'Passbook Transactions' : activeWalletFilter.toUpperCase() + ' Entries') +
+                ' Yet</div>' +
+                '<div>Verified order deductions, Silk Coin rewards, top-ups, and payouts sync automatically from D1.</div>' +
                 '</div>';
             return;
         }
-        var rows = txns
+
+        var rows = filtered
             .map(function (t) {
+                var cat = String(t.category || 'wallet');
                 var type = String(t.transaction_type || t.type || '').toLowerCase();
-                var isCredit = type === 'credit' || type === 'topup_credit' || type === 'refund';
-                var amt = Number(t.amount || 0);
-                var dt = t.created_at
-                    ? new Date(t.created_at).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                      })
-                    : 'Recent';
-                var stText = String(t.status || 'completed').toLowerCase();
-                var badgeBg = isCredit ? '#DCFCE7' : stText === 'pending' ? '#FEF3C7' : '#F1F5F9';
-                var badgeColor = isCredit ? '#15803D' : stText === 'pending' ? '#B45309' : '#334155';
-                var sign = isCredit ? '+' : '';
-                var particulars = t.reference_note || t.description || t.reference || 'Wallet Ledger Entry';
+                var isCoin = cat === 'coins' || type === 'coin_earned';
+                var isOrder = cat === 'order' || type === 'order_debit';
+                var isCredit = isCoin || type === 'credit' || type === 'topup_credit' || type === 'refund';
+                var dt = formatPassbookDate(t.created_at);
+                var stText = String(t.status || 'completed').toUpperCase();
+                var badgeBg = isCoin
+                    ? '#FEF3C7'
+                    : isCredit
+                      ? '#DCFCE7'
+                      : stText === 'PENDING'
+                        ? '#FEF3C7'
+                        : '#F3EFE6';
+                var badgeColor = isCoin
+                    ? '#92400E'
+                    : isCredit
+                      ? '#15803D'
+                      : stText === 'PENDING'
+                        ? '#B45309'
+                        : '#4B443A';
+                var amtHtml = isCoin
+                    ? '<strong style="color:#B45309;font-size:0.84rem;">+' +
+                      Number(t.coins || 0).toLocaleString('en-IN') +
+                      ' Coins</strong><div style="font-size:0.64rem;color:#15803D;font-weight:700;">Worth ₹' +
+                      Number(t.amount || 0).toFixed(2) +
+                      '</div>'
+                    : '<strong style="color:' +
+                      (isCredit ? '#15803D' : isOrder ? '#181512' : '#B91C1C') +
+                      ';font-size:0.82rem;">' +
+                      (isCredit ? '+' : '-') +
+                      '₹' +
+                      Number(t.amount || 0).toLocaleString('en-IN') +
+                      '</strong>';
+                var labelTxt = isCoin ? 'SILK COIN' : isOrder ? 'ORDER' : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
+                var note = t.reference_note || t.description || t.reference || 'Ledger Entry';
                 return (
-                    '<tr style="border-bottom:1px solid #F1ECE1;">' +
-                    '<td style="padding:10px 12px;font-size:0.78rem;color:#111827;font-weight:700;">' +
-                    esc(particulars) +
-                    '<div style="font-size:0.68rem;color:#64748B;font-weight:500;">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #EFE8D9;background:#FFFFFF;">' +
+                    '<div style="min-width:0;flex:1;">' +
+                    '<div style="font-size:0.78rem;font-weight:800;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                    esc(note) +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:0.66rem;color:#6B6255;">' +
+                    '<span>' +
                     esc(dt) +
-                    (t.reference ? ' • Ref: ' + esc(t.reference) : '') +
-                    (t.status ? ' • ' + esc(t.status) : '') +
-                    '</div></td>' +
-                    '<td style="padding:10px 12px;text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;text-transform:uppercase;background:' +
+                    '</span>' +
+                    '<span style="padding:1px 7px;border-radius:999px;font-size:0.6rem;font-weight:800;background:' +
                     badgeBg +
                     ';color:' +
                     badgeColor +
                     ';">' +
-                    esc(type.replace(/_/g, ' ') || 'entry') +
-                    '</span></td>' +
-                    '<td style="padding:10px 12px;text-align:right;font-size:0.82rem;font-weight:800;color:' +
-                    (isCredit ? '#15803D' : '#111827') +
-                    ';">' +
-                    sign +
-                    '₹' +
-                    amt.toLocaleString('en-IN') +
-                    '</td>' +
-                    '</tr>'
+                    esc(labelTxt) +
+                    '</span>' +
+                    '<span style="color:#8A7349;font-weight:700;">' +
+                    esc(stText) +
+                    '</span>' +
+                    '</div></div>' +
+                    '<div style="text-align:right;flex-shrink:0;">' +
+                    amtHtml +
+                    '</div></div>'
                 );
             })
             .join('');
-        container.innerHTML =
-            '<table style="width:100%;border-collapse:collapse;">' +
-            '<thead><tr style="background:#FAF8F4;border-bottom:1px solid #EAE5D9;"><th style="padding:8px 12px;text-align:left;font-size:0.68rem;color:#64748B;text-transform:uppercase;">Particulars</th><th style="padding:8px 12px;text-align:center;font-size:0.68rem;color:#64748B;text-transform:uppercase;">Type</th><th style="padding:8px 12px;text-align:right;font-size:0.68rem;color:#64748B;text-transform:uppercase;">Amount</th></tr></thead>' +
-            '<tbody>' +
-            rows +
-            '</tbody></table>';
+        container.innerHTML = rows;
+    }
+
+    function refreshWalletLive(channel) {
+        var ch = channel || (window.location.pathname.indexOf('retailer') !== -1 ? 'retailer' : window.location.pathname.indexOf('reseller') !== -1 ? 'reseller' : 'wholesale');
+        return fetch(getEndpoint(ch) + '?action=get_wallet&_t=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'same-origin',
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (res) {
+                if (res && res.success && res.wallet) {
+                    window.b2bWallet = res.wallet;
+                    renderFullWalletPassbook();
+                }
+                return res;
+            })
+            .catch(function () {
+                return null;
+            });
     }
 
     var INDIAN_STATES_OPTS = [
@@ -3215,6 +3487,7 @@
 
     window.DT_B2B = {
         renderFullWalletPassbook: renderFullWalletPassbook,
+        refreshWalletLive: refreshWalletLive,
         renderSavedAddressesGrid: renderSavedAddressesGrid,
         hydrateDashboard: hydrateDashboard,
         renderTickets: renderTickets,

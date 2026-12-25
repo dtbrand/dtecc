@@ -1795,22 +1795,55 @@ export async function ensurePersonalLinkForUser(env, userRow, origin = '') {
 
 export async function getWalletForCustomer(env, customerId) {
     const cid = Number(customerId || 0);
-    const empty = { balance: 0, pending_payout: 0, lifetime_earned: 0, transactions: [] };
+    const COINS_PER_RUPEE = 50;
+    const SPEND_PER_COIN = 100;
+    const empty = {
+        balance: 0,
+        pending_payout: 0,
+        withdrawable: 0,
+        lifetime_earned: 0,
+        credit_limit: 0,
+        outstanding_balance: 0,
+        silk_coins: 0,
+        coins_rate: COINS_PER_RUPEE,
+        spend_per_coin: SPEND_PER_COIN,
+        coins_worth_inr: 0,
+        coins_next_target: COINS_PER_RUPEE,
+        coins_to_next_rupee: COINS_PER_RUPEE,
+        lifetime_spend: 0,
+        verified_orders_count: 0,
+        transactions: [],
+        coin_events: [],
+        passbook: [],
+    };
     if (cid <= 0) return empty;
     await ensureB2bAndLinkSchema(env);
-    const w = await env.DB.prepare(
-        'SELECT balance, pending_payout, lifetime_earned FROM wallets WHERE customer_id = ? LIMIT 1'
-    )
-        .bind(cid)
-        .first();
-    const txRes = await env.DB.prepare(
-        'SELECT id, order_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status, created_at FROM wallet_transactions WHERE customer_id = ? ORDER BY id DESC LIMIT 25'
-    )
-        .bind(cid)
-        .all()
-        .catch(() => ({ results: [] }));
+    const [w, custRow, txRes, ordRes] = await Promise.all([
+        env.DB.prepare('SELECT balance, pending_payout, lifetime_earned FROM wallets WHERE customer_id = ? LIMIT 1')
+            .bind(cid)
+            .first()
+            .catch(() => null),
+        env.DB.prepare('SELECT credit_limit, outstanding_balance, phone FROM customers WHERE id = ? LIMIT 1')
+            .bind(cid)
+            .first()
+            .catch(() => null),
+        env.DB.prepare(
+            'SELECT id, order_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status, created_at FROM wallet_transactions WHERE customer_id = ? ORDER BY id DESC LIMIT 50'
+        )
+            .bind(cid)
+            .all()
+            .catch(() => ({ results: [] })),
+        env.DB.prepare(
+            "SELECT id, order_number, total_amount, payment_method, payment_status, fulfillment_status, status, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 50"
+        )
+            .bind(cid)
+            .all()
+            .catch(() => ({ results: [] })),
+    ]);
+
     const txRows = (txRes.results || []).map((r) => ({
         id: Number(r.id),
+        category: 'wallet',
         order_id: r.order_id ? Number(r.order_id) : null,
         type: r.type || r.transaction_type || 'credit',
         transaction_type: r.transaction_type || r.type || 'credit',
@@ -1822,11 +1855,96 @@ export async function getWalletForCustomer(env, customerId) {
         status: r.status || 'completed',
         created_at: r.created_at || '',
     }));
+
+    const ordersList = ordRes.results || [];
+    let lifetimeSpend = 0;
+    let totalCoins = 0;
+    let verifiedOrdersCount = 0;
+    const coinEvents = [];
+    const orderEvents = [];
+
+    for (const o of ordersList) {
+        const stRaw = String(o.fulfillment_status || o.status || 'processing').toLowerCase();
+        const isCancelled = stRaw === 'cancelled' || stRaw === 'refunded' || stRaw === 'returned';
+        const amt = Number(o.total_amount || 0);
+        const ordNum = String(o.order_number || `ORD-${o.id}`);
+        const dt = String(o.created_at || '');
+        const payStatus = String(o.payment_status || 'pending').toLowerCase();
+        const payMethod = String(o.payment_method || 'COD').toUpperCase();
+
+        orderEvents.push({
+            id: `ORD-${o.id}`,
+            category: 'order',
+            order_id: Number(o.id),
+            type: 'order_debit',
+            transaction_type: 'order_debit',
+            amount: amt,
+            reference: ordNum,
+            reference_note: `Order #${ordNum} (${payMethod})`,
+            description: `Order #${ordNum} • ${payMethod} • ${payStatus.toUpperCase()}`,
+            status: stRaw,
+            created_at: dt,
+        });
+
+        if (!isCancelled && amt > 0) {
+            verifiedOrdersCount += 1;
+            lifetimeSpend += amt;
+            const earned = Math.floor(amt / SPEND_PER_COIN);
+            totalCoins += earned;
+            if (earned > 0) {
+                coinEvents.push({
+                    id: `COIN-${o.id}`,
+                    category: 'coins',
+                    order_id: Number(o.id),
+                    type: 'coin_earned',
+                    transaction_type: 'coin_earned',
+                    coins: earned,
+                    amount: Math.round((earned / COINS_PER_RUPEE) * 100) / 100,
+                    reference: ordNum,
+                    reference_note: `Silk Coins Earned on #${ordNum}`,
+                    description: `+${earned} Silk Coins (Order ₹${Math.round(amt).toLocaleString('en-IN')})`,
+                    status: 'credited',
+                    created_at: dt,
+                });
+            }
+        }
+    }
+
+    // Reconcile floor of lifetime spend/100 so passbook coin sum matches dashboard coin badge cleanly
+    const lifetimeCoins = Math.floor(lifetimeSpend / SPEND_PER_COIN);
+    const coinsWorthInr = Math.round((lifetimeCoins / COINS_PER_RUPEE) * 100) / 100;
+    const remainder = lifetimeCoins % COINS_PER_RUPEE;
+    const coinsToNext = remainder === 0 && lifetimeCoins > 0 ? COINS_PER_RUPEE : COINS_PER_RUPEE - remainder;
+
+    const passbook = [...txRows, ...coinEvents, ...orderEvents].sort((a, b) => {
+        const ta = new Date(String(a.created_at || '').replace(' ', 'T')).getTime() || 0;
+        const tb = new Date(String(b.created_at || '').replace(' ', 'T')).getTime() || 0;
+        return tb - ta;
+    });
+
+    const bal = Number(w?.balance || 0);
+    const pendingPayout = Number(w?.pending_payout || 0);
+    const withdrawable = Math.max(0, Math.round((bal - pendingPayout) * 100) / 100);
+
     return {
-        balance: Number(w?.balance || 0),
-        pending_payout: Number(w?.pending_payout || 0),
+        balance: bal,
+        pending_payout: pendingPayout,
+        withdrawable,
         lifetime_earned: Number(w?.lifetime_earned || 0),
+        credit_limit: Number(custRow?.credit_limit || 0),
+        outstanding_balance: Number(custRow?.outstanding_balance || 0),
+        silk_coins: lifetimeCoins,
+        coins_from_orders: totalCoins,
+        coins_rate: COINS_PER_RUPEE,
+        spend_per_coin: SPEND_PER_COIN,
+        coins_worth_inr: coinsWorthInr,
+        coins_next_target: Math.ceil((lifetimeCoins + 1) / COINS_PER_RUPEE) * COINS_PER_RUPEE,
+        coins_to_next_rupee: coinsToNext,
+        lifetime_spend: Math.round(lifetimeSpend * 100) / 100,
+        verified_orders_count: verifiedOrdersCount,
         transactions: txRows,
+        coin_events: coinEvents,
+        passbook,
     };
 }
 
