@@ -28,7 +28,30 @@
     return rawUrl;
   }
 
-  // ── 1. Transparent fetch() proxy + live CSRF sync for /api/* ─────────────
+  // ── 1. Transparent fetch() proxy + live CSRF & /media/ URL rewrite ───────
+  function resolveMediaValue(val) {
+    if (typeof val === 'string') {
+      if (val.indexOf('/media/') === 0 || val.indexOf('/uploads/') === 0) {
+        return API_ORIGIN + val;
+      }
+      return val;
+    }
+    if (Array.isArray(val)) {
+      for (var i = 0; i < val.length; i++) {
+        val[i] = resolveMediaValue(val[i]);
+      }
+      return val;
+    }
+    if (val && typeof val === 'object') {
+      var keys = Object.keys(val);
+      for (var k = 0; k < keys.length; k++) {
+        var key = keys[k];
+        val[key] = resolveMediaValue(val[key]);
+      }
+    }
+    return val;
+  }
+
   function syncCsrfToken(token) {
     if (!token || typeof token !== 'string') return;
     window.DT_CSRF_TOKEN = token;
@@ -36,19 +59,38 @@
     if (meta) meta.setAttribute('content', token);
   }
 
-  function wrapWithCsrfSync(promise, urlStr) {
-    if (typeof urlStr !== 'string' || urlStr.indexOf('/api/auth') === -1) return promise;
+  function wrapApiResponse(promise, urlStr) {
+    var isAuth = typeof urlStr === 'string' && urlStr.indexOf('/api/auth') !== -1;
+    var isApi = typeof urlStr === 'string' && urlStr.indexOf('/api/') !== -1;
+    if (!isApi) return promise;
     return promise.then(function (resp) {
-      try {
-        resp
-          .clone()
-          .json()
-          .then(function (data) {
-            if (data && data.csrf_token) syncCsrfToken(data.csrf_token);
-          })
-          .catch(function () {});
-      } catch (_e) {}
-      return resp;
+      var ct = (resp.headers && resp.headers.get && resp.headers.get('content-type')) || '';
+      if (ct.indexOf('application/json') === -1 && ct.indexOf('+json') === -1) {
+        return resp;
+      }
+      return resp
+        .clone()
+        .json()
+        .then(function (data) {
+          if (isAuth && data && data.csrf_token) syncCsrfToken(data.csrf_token);
+          var raw = JSON.stringify(data);
+          if (raw.indexOf('"/media/') === -1 && raw.indexOf('"/uploads/') === -1) {
+            return resp;
+          }
+          var rewritten = resolveMediaValue(data);
+          var headers = new Headers(resp.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          headers.set('content-type', 'application/json; charset=utf-8');
+          return new Response(JSON.stringify(rewritten), {
+            status: resp.status,
+            statusText: resp.statusText,
+            headers: headers,
+          });
+        })
+        .catch(function () {
+          return resp;
+        });
     });
   }
 
@@ -59,16 +101,16 @@
         if (typeof input === 'string') {
           var target = resolveApiUrl(input);
           if (target !== input) {
-            var nextInit = Object.assign({ credentials: 'include' }, init || {});
-            return wrapWithCsrfSync(origFetch(target, nextInit), target);
+            var nextInit = Object.assign({}, init || {}, { credentials: 'include' });
+            return wrapApiResponse(origFetch(target, nextInit), target);
           }
         } else if (input && typeof input.url === 'string') {
           var parsed = new URL(input.url, window.location.origin);
           if (parsed.origin === window.location.origin && parsed.pathname.indexOf('/api/') === 0) {
             var abs = API_ORIGIN + parsed.pathname + parsed.search;
             var cloned = new Request(abs, input);
-            var reqInit = Object.assign({ credentials: 'include' }, init || {});
-            return wrapWithCsrfSync(origFetch(cloned, reqInit), abs);
+            var reqInit = Object.assign({}, init || {}, { credentials: 'include' });
+            return wrapApiResponse(origFetch(cloned, reqInit), abs);
           }
         }
       } catch (_err) {
@@ -247,6 +289,47 @@
         .fetch('/api/auth.php?action=session', { credentials: 'include' })
         .catch(function () {});
     }
+
+    // Rewrite any relative /media/... or /uploads/... DOM image/video URLs to live API_ORIGIN
+    function fixRelativeMediaEl(el) {
+      if (!el || !el.getAttribute) return;
+      ['src', 'data-src', 'poster'].forEach(function (attr) {
+        var v = el.getAttribute(attr);
+        if (v && (v.indexOf('/media/') === 0 || v.indexOf('/uploads/') === 0)) {
+          el.setAttribute(attr, API_ORIGIN + v);
+        }
+      });
+    }
+    try {
+      document.querySelectorAll('img,video,source').forEach(fixRelativeMediaEl);
+      var mediaObserver = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          if (m.type === 'attributes') fixRelativeMediaEl(m.target);
+          if (m.addedNodes) {
+            m.addedNodes.forEach(function (n) {
+              if (n.nodeType !== 1) return;
+              fixRelativeMediaEl(n);
+              if (n.querySelectorAll) {
+                n.querySelectorAll('img,video,source').forEach(fixRelativeMediaEl);
+              }
+            });
+          }
+        });
+      });
+      mediaObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['src', 'data-src', 'poster'],
+      });
+    } catch (_e) {}
+
+    // Trigger immediate live catalog & category sync on load instead of waiting 15-20s for setInterval
+    setTimeout(function () {
+      try {
+        document.dispatchEvent(new Event('visibilitychange'));
+      } catch (_e) {}
+    }, 300);
 
     if (plugins.SplashScreen && typeof plugins.SplashScreen.hide === 'function') {
       setTimeout(function () {

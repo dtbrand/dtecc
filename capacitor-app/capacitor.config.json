@@ -4,22 +4,23 @@
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
+    "url": "https://dt.dt-brands.workers.dev",
+    "cleartext": false,
+    "errorPath": "offline.html",
     "androidScheme": "https",
     "iosScheme": "capacitor",
     "allowNavigation": [
       "dt.dt-brands.workers.dev",
       "*.razorpay.com",
-      "*.cashfree.com",
-      "wa.me",
-      "api.whatsapp.com"
+      "*.cashfree.com"
     ]
   },
   "plugins": {
     "CapacitorHttp": {
-      "enabled": true
+      "enabled": false
     },
     "CapacitorCookies": {
-      "enabled": true
+      "enabled": false
     },
     "SplashScreen": {
       "launchShowDuration": 1200,
@@ -28,7 +29,7 @@
       "showSpinner": false
     },
     "SystemBars": {
-      "insetsHandling": "native",
+      "insetsHandling": "disable",
       "style": "LIGHT"
     },
     "StatusBar": {

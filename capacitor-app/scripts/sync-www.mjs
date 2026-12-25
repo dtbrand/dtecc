@@ -34,8 +34,12 @@ for (const file of ['manifest.json']) {
   }
 }
 
-// 3. Copy native bridge script (zero visual changes)
+// 3. Copy native bridge script & branded offline fallback page (zero visual changes to site UI)
 fs.copyFileSync(bridgeSrc, path.join(wwwDir, 'dt-native-bridge.js'));
+const offlineSrc = path.join(appDir, 'native-src', 'offline.html');
+if (fs.existsSync(offlineSrc)) {
+  fs.copyFileSync(offlineSrc, path.join(wwwDir, 'offline.html'));
+}
 
 // 4. Copy ALL 23 exact original HTML pages and inject ONLY the non-visual API/native bridge tag
 const injectTag = `<script>window.DT_API_ORIGIN=${JSON.stringify(API_ORIGIN)};window.DT_IS_NATIVE_APP=true;</script><script src="/dt-native-bridge.js"></script>`;
