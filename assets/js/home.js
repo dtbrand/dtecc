@@ -1596,14 +1596,56 @@
     var recThumb = document.getElementById('recScrollbarThumb');
     var recScrollbar = document.getElementById('recScrollbarTrack');
 
+    function syncRecFilterPills() {
+        if (!recTrack) return;
+        var allCards = Array.from(recTrack.querySelectorAll('.rec-card'));
+        var catCounts = {};
+        allCards.forEach(function (c) {
+            var cat = (c.getAttribute('data-category') || '').trim().toLowerCase();
+            if (cat) catCounts[cat] = (catCounts[cat] || 0) + 1;
+        });
+        var pills = Array.from(document.querySelectorAll('.rec-filter-pill'));
+        var activeHidden = false;
+        pills.forEach(function (pill) {
+            if (pill.id === 'recAllPicksBtn') {
+                pill.style.display = '';
+                return;
+            }
+            var rawLabel = (pill.textContent || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
+            var matchCount = 0;
+            Object.keys(catCounts).forEach(function (k) {
+                if (k === rawLabel || k.indexOf(rawLabel) !== -1 || rawLabel.indexOf(k) !== -1) {
+                    matchCount += catCounts[k];
+                }
+            });
+            if (matchCount > 0) {
+                pill.style.display = '';
+            } else {
+                pill.style.display = 'none';
+                if (pill.classList.contains('active')) {
+                    pill.classList.remove('active');
+                    activeHidden = true;
+                }
+            }
+        });
+        if (activeHidden) {
+            var allBtn = document.getElementById('recAllPicksBtn');
+            if (allBtn) window.filterRecommendedCategory('All', allBtn);
+        }
+    }
+
     function syncRecScrollbar() {
         if (!recTrack) return;
         var visCards = Array.from(recTrack.querySelectorAll('.rec-card')).filter(function (c) {
             return c.style.display !== 'none';
         });
         recTrack.setAttribute('data-rec-count', String(visCards.length));
+        var recSec = document.getElementById('section-recommended');
+        var maxScroll = Math.max(0, recTrack.scrollWidth - recTrack.clientWidth);
+        if (recSec) {
+            recSec.classList.toggle('rec-no-scroll', visCards.length <= 2 || maxScroll <= 5);
+        }
         if (!recThumb || !recScrollbar) return;
-        var maxScroll = recTrack.scrollWidth - recTrack.clientWidth;
         if (visCards.length <= 2 || maxScroll <= 5) {
             recScrollbar.style.display = 'none';
             return;
@@ -2733,6 +2775,7 @@
                 art.innerHTML = buildHomeRecCardInnerHtml(p, 95 + (idx % 5));
                 recGrid.appendChild(art);
             });
+            if (typeof syncRecFilterPills === 'function') syncRecFilterPills();
             if (typeof syncRecScrollbar === 'function') syncRecScrollbar();
         }
         var recCountEl = document.getElementById('recAllPicksCount');

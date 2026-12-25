@@ -11839,9 +11839,215 @@ input[type='range'].sf-range::-moz-range-thumb {
     .reel-pulse-dot,
     .trending-view-all-pill,
     .trending-view-all-pill svg,
-    .home-trending-section .product-card {
+    .home-trending-section .product-card,
+    .rec-card,
+    .rec-card-img,
+    .rec-filter-pill,
+    .rec-card-add-btn {
         animation: none !important;
         transition: none !important;
+    }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   RECOMMENDED FOR YOU — ROYAL PEARL, CHAMPAGNE & PLATINUM JAALI GALLERY
+   Distinct woven Mughal arch / zari lattice backdrop (Gold + Silver)
+═════════════════════════════════════════════════════════════════════ */
+.rec-section {
+    background: #fdfbf7 !important;
+    border: none !important;
+    padding: clamp(16px, 2.6vw, 28px) clamp(8px, 2vw, 18px) clamp(20px, 3vw, 34px) !important;
+    overflow: visible !important;
+}
+.rec-section::before {
+    display: none !important;
+}
+
+.rec-section > .home-section-container {
+    position: relative;
+    border-radius: 22px !important;
+    padding: clamp(18px, 2.8vw, 28px) clamp(12px, 2.2vw, 24px) clamp(16px, 2.4vw, 24px) !important;
+    overflow: hidden;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    box-shadow:
+        0 16px 40px rgba(120, 92, 34, 0.1),
+        0 4px 14px rgba(100, 116, 139, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(197, 168, 89, 0.2) !important;
+    background-color: #f8f5ef;
+    background-image:
+        radial-gradient(ellipse 65% 55% at 94% 6%, rgba(212, 175, 55, 0.18) 0%, transparent 62%),
+        radial-gradient(ellipse 62% 58% at 4% 96%, rgba(148, 163, 184, 0.24) 0%, transparent 62%),
+        radial-gradient(ellipse 52% 48% at 50% 0%, rgba(255, 243, 214, 0.5) 0%, transparent 66%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cpath d='M0 60 Q30 12 60 0 Q90 12 120 60 Q90 108 60 120 Q30 108 0 60 Z' stroke='%23C5A028' stroke-opacity='0.22' stroke-width='0.9'/%3E%3Cpath d='M60 18 Q84 36 102 60 Q84 84 60 102 Q36 84 18 60 Q36 36 60 18 Z' stroke='%2394A3B8' stroke-opacity='0.25' stroke-width='0.85'/%3E%3Ccircle cx='60' cy='60' r='8' stroke='%23C5A028' stroke-opacity='0.22' stroke-width='0.9' fill='%23D4AF37' fill-opacity='0.06'/%3E%3Ccircle cx='60' cy='60' r='2.5' fill='%23C5A028' fill-opacity='0.34'/%3E%3Ccircle cx='60' cy='0' r='2.2' fill='%2394A3B8' fill-opacity='0.3'/%3E%3Ccircle cx='60' cy='120' r='2.2' fill='%2394A3B8' fill-opacity='0.3'/%3E%3Ccircle cx='0' cy='60' r='2.2' fill='%2394A3B8' fill-opacity='0.3'/%3E%3Ccircle cx='120' cy='60' r='2.2' fill='%2394A3B8' fill-opacity='0.3'/%3E%3Cpath d='M60 32 L64 42 L60 46 L56 42 Z M60 88 L64 78 L60 74 L56 78 Z M32 60 L42 56 L46 60 L42 64 Z M88 60 L78 56 L74 60 L78 64 Z' fill='%23C5A028' fill-opacity='0.14'/%3E%3C/svg%3E"),
+        linear-gradient(155deg, #fffdf9 0%, #f5f2eb 42%, #efe9dc 76%, #edf0f4 100%);
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+    background-size: auto, auto, auto, 118px 118px, cover;
+}
+
+/* Signature metallic crown top bar across gallery card */
+.rec-section > .home-section-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 3px;
+    border-radius: 0 0 99px 99px;
+    background: linear-gradient(90deg, transparent 0%, #c5a859 24%, #cbd5e1 50%, #c5a859 76%, transparent 100%);
+    opacity: 0.9;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.rec-section > .home-section-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 22px;
+    background: linear-gradient(130deg, rgba(255, 255, 255, 0.36) 0%, transparent 45%, rgba(212, 175, 55, 0.06) 100%);
+    z-index: 0;
+}
+
+.rec-section > .home-section-container > * {
+    position: relative;
+    z-index: 1;
+}
+
+.rec-section-header {
+    margin-bottom: 12px !important;
+}
+
+.rec-ai-badge {
+    background: linear-gradient(135deg, #1a1510 0%, #3d2e14 60%, #7d5f1c 100%) !important;
+    color: #f8e5a7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.5) !important;
+    border-radius: 999px !important;
+    padding: 4px 10px !important;
+    box-shadow: 0 4px 12px rgba(24, 21, 18, 0.16);
+}
+
+.rec-match-pill {
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #047857 !important;
+    border: 1px solid rgba(16, 185, 129, 0.32) !important;
+    border-radius: 999px !important;
+    padding: 3px 9px !important;
+    backdrop-filter: blur(6px);
+}
+
+.rec-title {
+    color: #181410 !important;
+    letter-spacing: -0.015em;
+}
+.rec-subtitle {
+    color: #5b5449 !important;
+}
+
+/* Frosted Pearl Category Filter Pills */
+.rec-filter-pills-bar {
+    gap: 8px !important;
+    padding: 4px 2px 14px 2px !important;
+    -webkit-overflow-scrolling: touch;
+}
+.rec-filter-pill {
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(197, 168, 89, 0.32) !important;
+    color: #3a3126 !important;
+    border-radius: 999px !important;
+    box-shadow: 0 2px 8px rgba(24, 21, 18, 0.05);
+    backdrop-filter: blur(6px);
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        background 0.22s ease,
+        color 0.22s ease,
+        box-shadow 0.22s ease !important;
+}
+.rec-filter-pill:hover {
+    transform: translateY(-1px);
+    border-color: rgba(197, 168, 89, 0.65) !important;
+    box-shadow: 0 5px 12px rgba(138, 104, 31, 0.14);
+}
+.rec-filter-pill:active {
+    transform: scale(0.96);
+}
+.rec-filter-pill.active {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border-color: rgba(212, 175, 55, 0.65) !important;
+    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.2) !important;
+}
+
+/* Hide dead arrows when <= 2 cards or no overflow */
+.rec-section.rec-no-scroll .rec-nav-arrows,
+.rec-section:has(.rec-scroll-track > .rec-card:only-child) .rec-nav-arrows,
+.rec-section:has(.rec-scroll-track > .rec-card:nth-child(2):last-child) .rec-nav-arrows {
+    display: none !important;
+}
+
+/* Elevated White Couture Cards */
+.rec-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(197, 168, 89, 0.26) !important;
+    border-radius: 16px !important;
+    box-shadow:
+        0 8px 22px rgba(24, 21, 18, 0.08),
+        0 1px 3px rgba(100, 116, 139, 0.08) !important;
+    transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.26s ease !important;
+}
+.rec-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(197, 168, 89, 0.65) !important;
+    box-shadow: 0 16px 32px rgba(138, 104, 31, 0.16) !important;
+}
+.rec-card:active {
+    transform: scale(0.98);
+}
+.rec-card-img {
+    object-position: top center !important;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.rec-card:hover .rec-card-img {
+    transform: scale(1.05);
+}
+.rec-img-wrap {
+    border-bottom: 1px solid rgba(203, 213, 225, 0.45);
+}
+.rec-card-add-btn {
+    border-radius: 10px !important;
+    background: linear-gradient(135deg, #1d1812 0%, #3a2d18 55%, #6d521a 100%) !important;
+    color: #fff6dc !important;
+    border: 1px solid rgba(212, 175, 55, 0.42) !important;
+    box-shadow: 0 5px 14px rgba(24, 21, 18, 0.18) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+}
+.rec-card-add-btn:hover {
+    box-shadow: 0 8px 18px rgba(138, 104, 31, 0.28) !important;
+}
+.rec-card-add-btn:active {
+    transform: scale(0.96) !important;
+}
+
+@media (max-width: 767px) {
+    .rec-section {
+        padding: 12px 10px 18px !important;
+    }
+    .rec-section > .home-section-container {
+        border-radius: 18px !important;
+        padding: 16px 10px 14px !important;
+    }
+    .rec-title {
+        font-size: 1.2rem !important;
+    }
+    .rec-subtitle {
+        font-size: 0.72rem !important;
+    }
+    .rec-card {
+        border-radius: 14px !important;
     }
 }
 
