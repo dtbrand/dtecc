@@ -11400,33 +11400,42 @@ export async function routeApiRequest(request, url, env, session, ctx) {
     }
 
     if (path === '/api/search.php' || path === '/api/search') {
-        const q = (
+        const rawQ = String(
             url.searchParams.get('q') ||
-            url.searchParams.get('query') ||
-            url.searchParams.get('search') ||
-            ''
-        ).trim();
-        const cat = (url.searchParams.get('cat') || url.searchParams.get('category') || '').trim();
+                url.searchParams.get('query') ||
+                url.searchParams.get('search') ||
+                ''
+        )
+            .replace(/[\u0000-\u001f\u007f<>]/g, '')
+            .trim()
+            .slice(0, 80);
+        const q = rawQ;
+        const cat = String(url.searchParams.get('cat') || url.searchParams.get('category') || '')
+            .replace(/[\u0000-\u001f\u007f<>]/g, '')
+            .trim()
+            .slice(0, 60);
         const lowerQ = q.toLowerCase();
         const catRows = await env.DB.prepare(
             "SELECT id, name, slug, image, products_count FROM categories WHERE status = 'active' ORDER BY display_order ASC"
         ).all();
         let categories = catRows.results || [];
-        if (lowerQ)
+        const trendingCats = categories.slice(0, 6).map((c) => String(c.name || '').trim()).filter(Boolean);
+        if (lowerQ.length >= 2)
             categories = categories.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(lowerQ)).slice(0, 5);
         else categories = categories.slice(0, 6);
 
-        const prodRows = await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC").all();
+        const prodRows = await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all();
         let products = (prodRows.results || []).map((r) => normalizeProduct(r, session.userRole));
         if (cat && cat.toLowerCase() !== 'all') {
             const normCat = cat.toLowerCase().replace(/(sarees|lehengas|kurtis)$/g, (m) => m.slice(0, -1));
-            products = products.filter((p) => p.category_name.toLowerCase().includes(normCat));
+            products = products.filter((p) => String(p.category_name || '').toLowerCase().includes(normCat));
         }
-        if (lowerQ) {
+        if (lowerQ.length >= 3) {
             const tokens = lowerQ
                 .replace(/\b(sarees|lehengas|gowns|kurtis)\b/g, (m) => m.slice(0, -1))
                 .split(/[\s,+-]+/)
-                .filter(Boolean);
+                .filter((t) => t.length >= 2);
+            const effTokens = tokens.length ? tokens : [lowerQ];
             products = products.filter((p) => {
                 let corpus =
                     `${p.title} ${p.sku} ${p.category_name} ${p.subcategory} ${p.fabric} ${p.weave} ${p.description}`.toLowerCase();
@@ -11434,10 +11443,44 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     corpus += ' banarasi banaras';
                 if (corpus.includes('kanjivaram') || corpus.includes('brocade')) corpus += ' kanchipuram zari silk';
                 if (corpus.includes('paithani')) corpus += ' yeola silk maharashtra';
-                return tokens.some((t) => corpus.includes(t));
+                return effTokens.some((t) => corpus.includes(t));
             });
         }
-        if (session.isAdmin && q) {
+        // Format clean UI-ready product cards with strict role pricing already masked by normalizeProduct()
+        const uiProducts = products.slice(0, 18).map((p) => {
+            const price = Math.round(Number(p.effective_price || p.price || 0));
+            const oldPrice = Math.round(Number(p.old_price || p.mrp || 0));
+            const discPct = oldPrice > price && price > 0 ? Math.round(((oldPrice - price) / oldPrice) * 100) : Number(p.discount || 0);
+            const img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg');
+            return {
+                id: p.id,
+                title: p.title || p.name || 'Ethnic Attire',
+                name: p.title || p.name || 'Ethnic Attire',
+                sku: p.sku || '',
+                category: p.category_name || p.category || '',
+                fabric: p.fabric || '',
+                image: img,
+                url: '/product.php?id=' + Number(p.id || 0),
+                price,
+                old_price: oldPrice,
+                discount_pct: discPct,
+                badge: p.badge || '',
+            };
+        });
+        const liveCatNames = [...new Set(products.map((p) => String(p.category_name || '').trim()).filter(Boolean))];
+        const trending = (liveCatNames.length ? liveCatNames : trendingCats).slice(0, 6);
+        // Only return matching categories that actually have live products when searching
+        const activeCatSet = new Set(liveCatNames.map((n) => n.toLowerCase()));
+        if (liveCatNames.length > 0 && !lowerQ) {
+            categories = categories.filter((c) => activeCatSet.has(String(c.name || '').trim().toLowerCase()));
+        }
+        const dataPayload = {
+            total: products.length,
+            categories,
+            products: uiProducts,
+            trending,
+        };
+        if (session.isAdmin && q.length >= 3) {
             const likeQ = `%${q}%`;
             const [ordRes, custRes] = await Promise.all([
                 env.DB.prepare(
@@ -11456,10 +11499,12 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 query: q,
                 total: products.length,
                 categories,
-                products,
+                products: uiProducts,
+                trending,
                 orders: ordRes.results || [],
                 customers: custRes.results || [],
-                suggestions: products.slice(0, 6).map((p) => p.title),
+                suggestions: uiProducts.slice(0, 6).map((p) => p.title),
+                data: dataPayload,
             });
         }
         return jsonResponse({
@@ -11467,8 +11512,10 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             query: q,
             total: products.length,
             categories,
-            products,
-            suggestions: products.slice(0, 6).map((p) => p.title),
+            products: uiProducts,
+            trending,
+            suggestions: uiProducts.slice(0, 6).map((p) => p.title),
+            data: dataPayload,
         });
     }
 

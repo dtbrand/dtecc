@@ -2586,3 +2586,123 @@ body:has(#mfOverlay.active) .dt-ai-launcher {
     font-weight: 800 !important;
     box-shadow: 0 6px 16px rgba(24, 21, 18, 0.24) !important;
 }
+
+/* ── Royal Gold & Silver Silk Search Overlay & Predictive Dropdown ── */
+#mobileSearchSuggestionsDropdown {
+    top: 52px !important;
+    height: calc(100dvh - 52px) !important;
+    background:
+        radial-gradient(ellipse 80% 40% at 92% 6%, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0) 60%),
+        radial-gradient(ellipse 70% 40% at 8% 82%, rgba(186, 194, 206, 0.2) 0%, rgba(186, 194, 206, 0) 62%),
+        linear-gradient(180deg, #fffdf9 0%, #f7f3eb 100%) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.35) !important;
+}
+#mobileSuggContentBody {
+    padding: 12px 14px 28px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+}
+.dt-sugg-minchar-pill {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+    margin-bottom: 12px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #32271a 100%) !important;
+    color: #faf5e8 !important;
+    border: 1px solid rgba(212, 175, 55, 0.55) !important;
+    font-size: 0.78rem !important;
+    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.16) !important;
+}
+.dt-sugg-minchar-pill strong {
+    color: #f6dc84 !important;
+}
+.dt-sugg-section-header {
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: #8a681f !important;
+    margin: 12px 0 8px !important;
+}
+.dt-sugg-trending-wrap {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+    margin-bottom: 10px !important;
+}
+.dt-sugg-tag {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 6px 12px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(197, 168, 89, 0.42) !important;
+    color: #241f18 !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    text-decoration: none !important;
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.04) !important;
+}
+.mobile-sugg-product-card {
+    display: flex !important;
+    align-items: center !important;
+    gap: 11px !important;
+    padding: 9px !important;
+    margin-bottom: 8px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(197, 168, 89, 0.3) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 12px rgba(24, 21, 18, 0.05) !important;
+    text-decoration: none !important;
+}
+.mobile-sugg-thumb {
+    width: 54px !important;
+    height: 72px !important;
+    object-fit: cover !important;
+    object-position: top center !important;
+    border-radius: 10px !important;
+    background: #f5f0e6 !important;
+    flex-shrink: 0 !important;
+}
+.dt-search-highlight {
+    background: rgba(212, 175, 55, 0.28) !important;
+    color: #181512 !important;
+    border-radius: 3px !important;
+    padding: 0 2px !important;
+}
+.dt-sugg-footer-btn {
+    margin-top: 10px !important;
+    padding: 11px 16px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid #d4af37 !important;
+    font-weight: 800 !important;
+    font-size: 0.78rem !important;
+    text-decoration: none !important;
+    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.2) !important;
+}
+.dt-sugg-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 0;
+}
+.dt-sugg-skel {
+    height: 68px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, #f3ede0 25%, #fffaf0 50%, #f3ede0 75%);
+    background-size: 200% 100%;
+    animation: dtSuggShimmer 1.15s infinite linear;
+}
+.dt-sugg-skel.short {
+    height: 36px;
+    width: 68%;
+}
+@keyframes dtSuggShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}

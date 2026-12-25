@@ -2052,9 +2052,90 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         return html;
     }
 
+    function saveRecentSearch(q) {
+        var clean = String(q || '').trim().slice(0, 60);
+        if (clean.length < 3) return;
+        try {
+            var arr = JSON.parse(localStorage.getItem('dt_recent_searches') || '[]');
+            if (!Array.isArray(arr)) arr = [];
+            arr = arr.filter(function (x) { return String(x).toLowerCase() !== clean.toLowerCase(); });
+            arr.unshift(clean);
+            localStorage.setItem('dt_recent_searches', JSON.stringify(arr.slice(0, 6)));
+        } catch (e) {}
+    }
+
+    function getRecentSearches() {
+        try {
+            var arr = JSON.parse(localStorage.getItem('dt_recent_searches') || '[]');
+            return Array.isArray(arr) ? arr.slice(0, 6) : [];
+        } catch (e) { return []; }
+    }
+
+    function renderHintPanel(targetContainer, query, isMobile, remainingChars) {
+        var recent = getRecentSearches();
+        var liveCats = [];
+        document.querySelectorAll('#mainCatSliderTrack .main-cat-tab').forEach(function (b) {
+            var c = (b.dataset.cat || '').trim();
+            if (c && c.toLowerCase() !== 'all' && liveCats.indexOf(c) === -1) liveCats.push(c);
+        });
+        var html = '';
+        if (remainingChars > 0) {
+            html += '<div class="dt-sugg-minchar-pill">' +
+                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>' +
+                '<span>Type <strong>' + remainingChars + ' more letter' + (remainingChars === 1 ? '' : 's') + '</strong> to search live D1 catalog</span></div>';
+        }
+        if (recent.length > 0) {
+            html += '<div class="dt-sugg-section-header">Recent Searches</div><div class="dt-sugg-trending-wrap">';
+            recent.forEach(function (t) {
+                var st = escHeaderHtml(t);
+                html += '<a href="javascript:void(0)" class="dt-sugg-tag dt-sugg-recent" data-tag="' + st + '">' + st + '</a>';
+            });
+            html += '</div>';
+        }
+        if (liveCats.length > 0) {
+            html += '<div class="dt-sugg-section-header">Browse Live Collections</div><div class="dt-sugg-trending-wrap">';
+            liveCats.slice(0, 6).forEach(function (c) {
+                var sc = escHeaderHtml(c);
+                html += '<a href="/shop.php?category=' + encodeURIComponent(c) + '" class="dt-sugg-tag dt-sugg-cat-chip">' + sc + ' &rarr;</a>';
+            });
+            html += '</div>';
+        }
+        targetContainer.innerHTML = html;
+        if (!isMobile && suggDropdown) suggDropdown.style.display = html ? 'block' : 'none';
+        targetContainer.querySelectorAll('.dt-sugg-tag[data-tag]').forEach(function (tagEl) {
+            tagEl.addEventListener('click', function (e) {
+                e.preventDefault();
+                var tagVal = this.dataset.tag || '';
+                if (mobileSearchInput) mobileSearchInput.value = tagVal;
+                if (searchInput) searchInput.value = tagVal;
+                performSearch(isMobile ? 'mobile' : 'desktop', false);
+                fetchSuggestions(tagVal, isMobile ? currentMobileCat : (searchCat ? searchCat.value : 'All'), isMobile);
+            });
+        });
+    }
+
     function fetchSuggestions(query, cat, isMobile) {
         var targetContainer = isMobile ? mobileSuggContent : suggDropdown;
         if (!targetContainer) return;
+
+        var cleanQ = String(query || '').trim().slice(0, 80);
+
+        // Enforce 3-character minimum before firing live /api/search.php requests (prevents spam & keeps search instant)
+        if (cleanQ.length > 0 && cleanQ.length < 3) {
+            if (activeSuggController && typeof activeSuggController.abort === 'function') {
+                try { activeSuggController.abort(); } catch (e) {}
+            }
+            renderHintPanel(targetContainer, cleanQ, isMobile, 3 - cleanQ.length);
+            return;
+        }
+
+        // Show Royal Silk shimmer skeleton while live D1 responds
+        if (cleanQ.length >= 3) {
+            saveRecentSearch(cleanQ);
+            targetContainer.innerHTML =
+                '<div class="dt-sugg-loading"><div class="dt-sugg-skel"></div><div class="dt-sugg-skel short"></div><div class="dt-sugg-skel"></div></div>';
+            if (!isMobile && suggDropdown) suggDropdown.style.display = 'block';
+        }
 
         var reqSeq = ++activeSuggSeq;
         if (activeSuggController && typeof activeSuggController.abort === 'function') {
@@ -2062,21 +2143,25 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         }
         activeSuggController = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
-        var url = '/api/search.php?q=' + encodeURIComponent(query || '') + '&cat=' + encodeURIComponent(cat || 'All');
-        var fetchOpts = activeSuggController ? { signal: activeSuggController.signal, credentials: 'same-origin' } : { credentials: 'same-origin' };
+        var url = '/api/search.php?q=' + encodeURIComponent(cleanQ) + '&cat=' + encodeURIComponent(cat || 'All');
+        var fetchOpts = activeSuggController ? { signal: activeSuggController.signal, credentials: 'same-origin', cache: 'no-store' } : { credentials: 'same-origin', cache: 'no-store' };
         fetch(url, fetchOpts)
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (reqSeq !== activeSuggSeq) return; // Discard stale earlier response (T13-057)
-                var data = (res.data || res.results || {});
-                var html = renderSuggestionsHTML(data, query, isMobile);
+                var data = (res && (res.data || res.results)) || res || {};
+                var html = renderSuggestionsHTML(data, cleanQ, isMobile);
+                if (!html && !cleanQ) {
+                    renderHintPanel(targetContainer, '', isMobile, 0);
+                    return;
+                }
                 targetContainer.innerHTML = html;
                 if (!isMobile && suggDropdown) {
                     suggDropdown.style.display = 'block';
                 }
 
                 // Bind click event on trending tags
-                targetContainer.querySelectorAll('.dt-sugg-tag').forEach(function (tagEl) {
+                targetContainer.querySelectorAll('.dt-sugg-tag[data-tag]').forEach(function (tagEl) {
                     tagEl.addEventListener('click', function (e) {
                         e.preventDefault();
                         var tagVal = this.dataset.tag;
@@ -2096,7 +2181,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             })
             .catch(function (err) {
                 if (err && err.name === 'AbortError') return;
-                console.error('Search suggestions error:', err);
+                renderHintPanel(targetContainer, cleanQ, isMobile, 0);
             });
     }
 
