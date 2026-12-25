@@ -418,5 +418,6 @@ $footerCleanPhone = preg_replace('/[^0-9]/', '', $footerPhone) ?: '917046363528'
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
+    <script src="/assets/js/dt-footer-live.js?v=<?= @filemtime(__DIR__ . '/../assets/js/dt-footer-live.js') ?: '1.0.0' ?>" defer></script>
 </footer>
 <?php if (is_file(__DIR__ . '/ai_help_widget.php')) { include_once __DIR__ . '/ai_help_widget.php'; } ?>

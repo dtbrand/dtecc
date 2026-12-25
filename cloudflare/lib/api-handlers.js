@@ -12950,6 +12950,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             templates,
             navSetting,
             merchSettings,
+            pubContactRows,
         ] = await Promise.all([
             env.DB.prepare(`SELECT * FROM banners${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
             env.DB.prepare(`SELECT * FROM announcements${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
@@ -12965,12 +12966,40 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             env.DB.prepare("SELECT key_name, value FROM settings WHERE category = 'merchandising'")
                 .all()
                 .catch(() => ({ results: [] })),
+            env.DB.prepare(
+                "SELECT key_name, value FROM settings WHERE key_name IN ('store_name','site_name','store_tagline','contact_showroom_address','company_address','contact_whatsapp_hotline','whatsapp_number','whatsapp_display','support_phone','contact_support_email','support_email')"
+            )
+                .all()
+                .catch(() => ({ results: [] })),
         ]);
         const navItems = navSetting?.value ? safeParseJsonArray(navSetting.value) : [];
         const merchMap = {};
         for (const m of merchSettings.results || []) {
             merchMap[String(m.key_name || '')] = safeParseJsonArray(m.value || '[]');
         }
+        const pubMap = {};
+        for (const pr of pubContactRows.results || []) {
+            const v = String(pr.value || '').trim();
+            if (v) pubMap[String(pr.key_name || '')] = v;
+        }
+        const publicContact = {
+            brand_name: pubMap.store_name || pubMap.site_name || "DT Brand's",
+            tagline: pubMap.store_tagline || '',
+            address:
+                pubMap.contact_showroom_address ||
+                pubMap.company_address ||
+                'Ring Road, Surat Textile Market, Surat, Gujarat 395002',
+            phone:
+                pubMap.whatsapp_display ||
+                pubMap.contact_whatsapp_hotline ||
+                pubMap.support_phone ||
+                pubMap.whatsapp_number ||
+                '+91 70463 63528',
+            whatsapp:
+                (pubMap.contact_whatsapp_hotline || pubMap.whatsapp_number || pubMap.support_phone || '917046363528')
+                    .replace(/\D+/g, '') || '917046363528',
+            email: pubMap.contact_support_email || pubMap.support_email || '',
+        };
         return jsonResponse({
             success: true,
             hero_banners: banners.results || [],
@@ -12984,6 +13013,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             share_templates: templates.results || [],
             navigation_items: navItems,
             merchandising: merchMap,
+            public_contact: publicContact,
         });
     }
 
