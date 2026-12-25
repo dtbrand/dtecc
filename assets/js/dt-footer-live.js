@@ -194,7 +194,151 @@
                     if (el) el.href = href;
                 }
             });
+
+            // 4. Hydrate Mobile Drawer (#homeMenuDrawer) from the exact same live D1 API data
+            hydrateMobileDrawer(content, liveProds, countByCat, activeCats);
         });
+    }
+
+    function hasRealDrawerVideo(prod) {
+        if (!prod) return false;
+        var list = [];
+        if (Array.isArray(prod.videos)) list = list.concat(prod.videos);
+        if (prod.video) list.push(prod.video);
+        if (Array.isArray(prod.embeds)) list = list.concat(prod.embeds);
+        if (Array.isArray(prod.embed_links)) list = list.concat(prod.embed_links);
+        if (prod.embed) list.push(prod.embed);
+        return list.some(function (it) {
+            var s =
+                typeof it === 'string'
+                    ? it.trim()
+                    : String((it && (it.src || it.url || it.video || it.embed || it.link)) || '').trim();
+            if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return false;
+            if (/no-image/i.test(s)) return false;
+            if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return false;
+            return /^(\/|https?:\/\/|data:video\/)/i.test(s);
+        });
+    }
+
+    function hydrateMobileDrawer(content, liveProds, countByCat, activeCats) {
+        var drawer = document.getElementById('homeMenuDrawer');
+        if (!drawer) return;
+
+        // A. Live All Products Shop badge
+        var shopLinks = Array.from(drawer.querySelectorAll('.home-menu-link'));
+        shopLinks.forEach(function (lnk) {
+            var href = lnk.getAttribute('href') || '';
+            if (href === '/shop.php' || href === '/shop') {
+                var b = lnk.querySelector('.home-menu-link-badge');
+                if (b && liveProds.length > 0) b.textContent = String(liveProds.length);
+            }
+            if ((lnk.getAttribute('onclick') || '').indexOf('openReelsModal') !== -1) {
+                var vidCnt = liveProds.filter(hasRealDrawerVideo).length;
+                var rb = lnk.querySelector('.home-menu-link-badge');
+                if (rb) {
+                    if (vidCnt > 0) {
+                        rb.style.display = '';
+                        rb.innerHTML = '<span>' + vidCnt + ' LIVE</span>';
+                    } else {
+                        rb.style.display = 'none';
+                    }
+                }
+            }
+        });
+
+        // B. Live Categories Accordion (replaces hardcoded static list & fake "1" badges!)
+        var accGroup = drawer.querySelector('.home-menu-accordions-group');
+        if (accGroup && (Object.keys(countByCat).length > 0 || activeCats.length > 0)) {
+            var items = [];
+            var seen = {};
+            var sorted = activeCats.slice().sort(function (a, b) {
+                var ca = countByCat[String(a.name || '').trim().toLowerCase()] || 0;
+                var cb = countByCat[String(b.name || '').trim().toLowerCase()] || 0;
+                return cb - ca || Number(a.display_order || 0) - Number(b.display_order || 0);
+            });
+            sorted.forEach(function (c) {
+                var nm = String(c.name || '').trim();
+                var k = nm.toLowerCase();
+                if (!nm || seen[k]) return;
+                var cnt = countByCat[k] || 0;
+                if (Object.keys(countByCat).length > 0 && cnt === 0) return;
+                seen[k] = true;
+                items.push({ name: nm, count: cnt });
+            });
+            Object.keys(countByCat).forEach(function (k) {
+                if (seen[k]) return;
+                var sample = liveProds.find(function (p) {
+                    return String(p.category_name || p.category || '').trim().toLowerCase() === k;
+                });
+                var label = sample ? String(sample.category_name || sample.category).trim() : k;
+                if (label) {
+                    seen[k] = true;
+                    items.push({ name: label, count: countByCat[k] });
+                }
+            });
+            if (items.length > 0) {
+                accGroup.innerHTML = items
+                    .map(function (it) {
+                        var safeNm = esc(it.name);
+                        var href = '/shop.php?category=' + encodeURIComponent(it.name);
+                        return (
+                            '<div class="home-menu-accordion-item" data-menu-search="' +
+                            esc(it.name.toLowerCase()) +
+                            '">' +
+                            '<a href="' +
+                            esc(href) +
+                            '" class="home-menu-accordion-header" style="text-decoration:none;" onclick="if(typeof toggleHomeMobileMenu===\'function\')toggleHomeMobileMenu(false);">' +
+                            '<div class="home-menu-accordion-title">' +
+                            '<span class="drawer-cat-dot" aria-hidden="true"></span>' +
+                            '<span>' +
+                            safeNm +
+                            '</span></div>' +
+                            '<div class="home-menu-accordion-meta">' +
+                            '<span class="home-menu-link-badge subtle">' +
+                            it.count +
+                            '</span>' +
+                            '<svg class="home-menu-accordion-arrow" viewBox="0 0 24 24" style="transform:rotate(-90deg);"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+                            '</div></a></div>'
+                        );
+                    })
+                    .join('');
+            }
+        }
+
+        // C. Live WhatsApp Concierge button
+        var pc = content && content.public_contact ? content.public_contact : null;
+        if (pc) {
+            var cleanWa = String(pc.whatsapp || '').replace(/\D+/g, '') || '917046363528';
+            if (cleanWa.length === 10) cleanWa = '91' + cleanWa;
+            var dWaBtn = drawer.querySelector('.home-menu-wa-btn');
+            if (dWaBtn) {
+                dWaBtn.href =
+                    'https://api.whatsapp.com/send?phone=' +
+                    cleanWa +
+                    '&text=' +
+                    encodeURIComponent('Hi, I need assistance with DT Brand catalog.');
+            }
+        }
+
+        // D. Live Member Session Card (fallback check against /api/auth.php?action=session)
+        fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (res) {
+                if (!res || !res.authenticated || !res.user) return;
+                var u = res.user;
+                var nameEl = document.getElementById('homeMenuUserName');
+                var tierEl = document.getElementById('homeMenuUserTier');
+                var badgeEl = document.getElementById('homeMenuTierBadge');
+                if (nameEl && (u.name || u.full_name)) nameEl.textContent = String(u.name || u.full_name);
+                var role = String(u.role || u.type || 'member');
+                if (tierEl) tierEl.textContent = 'Verified ' + role.charAt(0).toUpperCase() + role.slice(1);
+                if (badgeEl) badgeEl.textContent = role.toUpperCase();
+            })
+            .catch(function () {});
     }
 
     if (document.readyState === 'loading') {

@@ -12047,6 +12047,196 @@ input[type='range'].sf-range::-moz-range-thumb {
 }
 
 /* ═════════════════════════════════════════════════════════════════════
+   NEXT-LEVEL MOBILE DRAWER MENU (#homeMenuDrawer)
+   Royal Cream Silk Fabric • Obsidian-Gold VIP Member Card • Pearl Glass
+═════════════════════════════════════════════════════════════════════ */
+.home-menu-drawer-backdrop {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    background: rgba(16, 13, 10, 0.52) !important;
+}
+
+.home-menu-drawer {
+    background-color: #f9f3e7 !important;
+    background-image:
+        radial-gradient(ellipse 72% 40% at 15% 4%, rgba(212, 175, 55, 0.16) 0%, transparent 65%),
+        radial-gradient(ellipse 68% 44% at 92% 94%, rgba(148, 163, 184, 0.2) 0%, transparent 65%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M0 16 H64 M0 48 H64' stroke='%23C8A96B' stroke-opacity='0.1' stroke-width='0.6'/%3E%3Cpath d='M16 0 V64 M48 0 V64' stroke='%2394A3B8' stroke-opacity='0.09' stroke-width='0.6'/%3E%3Ccircle cx='32' cy='32' r='1.5' fill='%23C5A028' fill-opacity='0.2'/%3E%3C/svg%3E"),
+        linear-gradient(180deg, #fffdf9 0%, #f5eee0 58%, #ede3ce 100%) !important;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+    background-size: auto, auto, 64px 64px, cover !important;
+    border-right: 1.5px solid rgba(197, 168, 89, 0.42) !important;
+    box-shadow: 12px 0 42px rgba(15, 13, 10, 0.26) !important;
+    color: #2c241b !important;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.home-menu-header {
+    background: rgba(255, 253, 248, 0.9) !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.3) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.home-menu-close-btn {
+    background: rgba(255, 255, 255, 0.92) !important;
+    color: #3d3123 !important;
+    border: 1px solid rgba(197, 168, 89, 0.4) !important;
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.08) !important;
+    border-radius: 999px !important;
+}
+
+/* Luxury Obsidian-Gold VIP Member Card (high contrast focal point!) */
+.home-menu-user-card {
+    background:
+        radial-gradient(circle at 8% 15%, rgba(212, 175, 55, 0.26) 0%, transparent 52%),
+        linear-gradient(135deg, #1b1610 0%, #2a2117 58%, #3c2e19 100%) !important;
+    border: 1px solid rgba(212, 175, 55, 0.48) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 24px rgba(24, 21, 18, 0.2), inset 0 1px 0 rgba(255, 244, 200, 0.2) !important;
+    padding: 12px !important;
+}
+.home-menu-user-name {
+    color: #fffaf0 !important;
+    font-size: 0.88rem !important;
+    font-weight: 800 !important;
+}
+.home-menu-user-tier {
+    color: #e6d5ab !important;
+    font-size: 0.68rem !important;
+}
+.home-menu-tier-badge {
+    background: linear-gradient(135deg, #f3d474 0%, #c5a028 100%) !important;
+    color: #1b1610 !important;
+    border-radius: 999px !important;
+    padding: 4px 10px !important;
+    font-size: 0.58rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.06em !important;
+    border: none !important;
+}
+
+/* Pearl Search Input */
+.home-menu-search-wrap {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 3px 10px rgba(138, 104, 31, 0.07) !important;
+}
+.home-menu-search-wrap svg {
+    stroke: #8a681f !important;
+}
+.home-menu-search-input {
+    color: #1f1912 !important;
+}
+.home-menu-search-input::placeholder {
+    color: #827668 !important;
+}
+
+/* Section Labels */
+.home-menu-cat-title {
+    color: #7c5c19 !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.09em !important;
+    padding: 6px 4px 4px !important;
+}
+
+/* Crisp Pearl List Rows & Category Cards */
+.home-menu-link {
+    background: rgba(255, 255, 255, 0.66) !important;
+    border: 1px solid rgba(197, 168, 89, 0.22) !important;
+    border-radius: 12px !important;
+    color: #2c241b !important;
+    margin-bottom: 5px !important;
+    padding: 9px 11px !important;
+    font-weight: 600 !important;
+    font-size: 0.82rem !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease !important;
+}
+.home-menu-link svg {
+    stroke: #7c5c19 !important;
+}
+.home-menu-link:hover,
+.home-menu-link.active {
+    background: linear-gradient(135deg, #fffdf6 0%, #f5e8c6 100%) !important;
+    border-color: rgba(197, 168, 89, 0.56) !important;
+    color: #1f1912 !important;
+    transform: translateX(2px);
+}
+.home-menu-link:active {
+    transform: scale(0.98);
+}
+
+.home-menu-accordion-item {
+    background: rgba(255, 255, 255, 0.82) !important;
+    border: 1px solid rgba(197, 168, 89, 0.28) !important;
+    border-radius: 13px !important;
+    margin-bottom: 6px !important;
+    box-shadow: 0 3px 10px rgba(138, 104, 31, 0.05) !important;
+}
+.home-menu-accordion-header {
+    color: #241d15 !important;
+    padding: 10px 12px !important;
+    background: transparent !important;
+}
+.home-menu-accordion-title {
+    color: #241d15 !important;
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.drawer-cat-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #c5a028, #8a681f);
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
+    flex-shrink: 0;
+}
+.home-menu-accordion-arrow {
+    stroke: #8a681f !important;
+}
+
+.home-menu-link-badge.subtle {
+    background: rgba(138, 104, 31, 0.14) !important;
+    color: #6b4e10 !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    font-weight: 800 !important;
+}
+.home-menu-link-badge.gold {
+    background: linear-gradient(135deg, #f5d87d, #d4af37) !important;
+    color: #1f1912 !important;
+    border: none !important;
+}
+.home-menu-link-badge.green {
+    background: rgba(16, 185, 129, 0.14) !important;
+    color: #065f46 !important;
+    border: 1px solid rgba(16, 185, 129, 0.34) !important;
+}
+.home-menu-link-badge.hot {
+    background: linear-gradient(135deg, #dc2626, #991b1b) !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+/* Pinned Bottom WhatsApp Concierge Bar */
+.home-menu-footer {
+    background: rgba(255, 252, 245, 0.94) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.34) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.home-menu-wa-btn {
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+    box-shadow: 0 8px 20px rgba(21, 128, 61, 0.28) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+/* ═════════════════════════════════════════════════════════════════════
    ANIMATED GOLD & SILVER SILK AURORA — REVIEWS & RECENTLY VIEWED
    Plus compact refined mobile section headings & text scale
 ═════════════════════════════════════════════════════════════════════ */
