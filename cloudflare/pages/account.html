@@ -7888,6 +7888,11 @@ input[type=range].mf-range::-moz-range-thumb {
                 switchAuthTab('forgot');
             } else if (urlTab === 'login') {
                 switchAuthTab('login');
+            } else if (urlTab === 'orders') {
+                setTimeout(function() {
+                    var ordBox = document.getElementById('dashOrdersList');
+                    if (ordBox && ordBox.scrollIntoView) ordBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 450);
             }
             if (qs.get('logged_out') === '1') {
                 showAccountNotice('You have signed out cleanly.', 'success');
@@ -16475,7 +16480,7 @@ window.DT_SAVED_ADDRESSES = [];
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
-    <script src="/assets/js/dt-footer-live.js?v=suc8" defer></script>
+    <script src="/assets/js/dt-footer-live.js?v=suc9" defer></script>
 </footer>
     <script src="/assets/js/dt-pdf-invoice.js?v=1797510362"></script>
     <script>

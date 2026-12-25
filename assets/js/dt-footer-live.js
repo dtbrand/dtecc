@@ -23,8 +23,95 @@
         return /^(https?:\/\/|\/|mailto:|tel:)/i.test(s) ? s : '';
     }
 
+    function normalizePortalRole(raw) {
+        var r = String(raw || '').trim().toLowerCase();
+        if (r === 'wholesaler' || r === 'wholesale') return 'wholesale';
+        if (r === 'retailer' || r === 'retail') return 'retailer';
+        if (r === 'reseller') return 'reseller';
+        if (r === 'admin' || r === 'super_admin' || r === 'superadmin') return 'admin';
+        if (r === 'customer' || r === 'user') return 'customer';
+        return '';
+    }
+
+    function inferPortalRole() {
+        var role = normalizePortalRole(window.DT_AUTH_ROLE);
+        if (role) return role;
+        var candidates = [window.DT_AUTH_USER, window.DT_LOGGED_USER, window.DT_CURRENT_USER, window.b2bUser];
+        try {
+            var rawLs = localStorage.getItem('dtbrands_user');
+            if (rawLs) candidates.push(JSON.parse(rawLs));
+        } catch {}
+        for (var i = 0; i < candidates.length; i++) {
+            var u = candidates[i];
+            if (u && typeof u === 'object') {
+                role = normalizePortalRole(u.type || u.role);
+                if (role) return role;
+            }
+        }
+        var p = String(window.location.pathname || '').toLowerCase();
+        if (/\/wholesale(\.php|\.html)?(\/|$)/.test(p)) return 'wholesale';
+        if (/\/retailer(\.php|\.html)?(\/|$)/.test(p)) return 'retailer';
+        if (/\/reseller(\.php|\.html)?(\/|$)/.test(p)) return 'reseller';
+        if (/\/account(\.php|\.html)?(\/|$)/.test(p)) return 'customer';
+        return 'guest';
+    }
+
+    function getRoleOrdersUrl(rawRole, orderNo) {
+        var role = normalizePortalRole(rawRole) || inferPortalRole();
+        var cleanOrd = String(orderNo || '').replace(/^#/, '').trim();
+        var ordQ = cleanOrd ? '&order=' + encodeURIComponent(cleanOrd) : '';
+        if (role === 'wholesale') return '/wholesale.php?tab=orders' + ordQ;
+        if (role === 'retailer') return '/retailer.php?tab=orders' + ordQ;
+        if (role === 'reseller') return '/reseller.php?tab=orders' + ordQ;
+        if (role === 'customer') return '/account.php?tab=orders' + ordQ;
+        if (role === 'admin') return '/admin/orders/' + (cleanOrd ? '?order=' + encodeURIComponent(cleanOrd) : '');
+        return '/track.php' + (cleanOrd ? '?order_number=' + encodeURIComponent(cleanOrd) : '');
+    }
+
+    function ensureAuthRoleLoaded(cb) {
+        if (window.__dtAuthSessionPromise) {
+            return window.__dtAuthSessionPromise.then(function (r) {
+                if (cb) cb(r);
+                return r;
+            });
+        }
+        window.__dtAuthSessionPromise = fetch('/api/auth.php?action=session', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (res) {
+                if (res && (res.admin_authenticated || (res.authenticated && res.user))) {
+                    var u = res.authenticated && res.user ? res.user : null;
+                    var isAdmin = Boolean(res.admin_authenticated);
+                    var rawRole = isAdmin ? 'admin' : normalizePortalRole(u && (u.type || u.role)) || 'customer';
+                    window.DT_AUTH_USER = u || res.admin || null;
+                    window.DT_AUTH_ROLE = rawRole;
+                    if (u) {
+                        window.DT_LOGGED_USER = u;
+                    }
+                    return { user: u || res.admin || null, isAdmin: isAdmin, role: rawRole };
+                }
+                window.DT_AUTH_USER = null;
+                window.DT_AUTH_ROLE = 'guest';
+                return { user: null, isAdmin: false, role: 'guest' };
+            })
+            .catch(function () {
+                return { user: null, isAdmin: false, role: inferPortalRole() };
+            });
+        return window.__dtAuthSessionPromise.then(function (r) {
+            if (cb) cb(r);
+            return r;
+        });
+    }
+
     function hydrateFooter() {
         // Always wire Checkout security, active payment gateways & animated Order Success overlay even on B2B portals
+        ensureAuthRoleLoaded();
         initCheckoutSecurityAndPayments();
         initOrderSuccessEnhancer();
         var footer = document.getElementById('dtMasterFooter');
@@ -260,6 +347,31 @@
         if (!overlay || overlay.dataset.dtSucInit === '1') return;
         overlay.dataset.dtSucInit = '1';
 
+        window.addEventListener('dt:order-completed', function (ev) {
+            if (ev && ev.detail) {
+                window.__dtLastPlacedOrder = ev.detail;
+                upgradeOverlay();
+            }
+        });
+
+        var renderReceiptHtml = function (receipt, info) {
+            if (!receipt || !info) return;
+            var total = Math.round(Number(info.total_amount || info.amount || 0));
+            var pay = String(info.payment_method || info.payment_mode || '').replace(/_/g, ' ').toUpperCase();
+            var st = String(info.status || info.fulfillment_status || 'CONFIRMED').toUpperCase();
+            var itemsArr = Array.isArray(info.items) ? info.items : [];
+            var pcs = itemsArr.reduce(function (s, it) {
+                return s + Number((it && (it.quantity || it.qty)) || 1);
+            }, 0);
+            if (!pay && !pcs && total <= 0) return;
+            receipt.innerHTML =
+                '<div class="dt-suc-r-row"><span>Status</span><strong class="dt-suc-status">' + esc(st) + '</strong></div>' +
+                (pay ? '<div class="dt-suc-r-row"><span>Payment</span><strong>' + esc(pay) + '</strong></div>' : '') +
+                (pcs > 0 ? '<div class="dt-suc-r-row"><span>Items</span><strong>' + pcs + ' pcs</strong></div>' : '') +
+                (total > 0 ? '<div class="dt-suc-r-row total"><span>Total Amount</span><strong>₹' + total.toLocaleString('en-IN') + '</strong></div>' : '');
+            receipt.style.display = 'flex';
+        };
+
         var upgradeOverlay = function () {
             // Wrap legacy flat children into elevated .dt-suc-card if exported HTML doesn't have it yet
             var card = overlay.querySelector('.dt-suc-card');
@@ -281,10 +393,14 @@
                 overlay.insertBefore(sp, card);
             }
 
-            // Extract real Order Number
+            // Extract real Order Number (skip placeholder KLN-847291)
             var idEl = card.querySelector('#coSuccessOrderId');
             var rawOrder = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
-            var trackUrl = '/track.php' + (rawOrder ? '?order=' + encodeURIComponent(rawOrder) : '');
+            if (rawOrder === 'KLN-847291' && window.__dtLastPlacedOrder && window.__dtLastPlacedOrder.order_number) {
+                rawOrder = String(window.__dtLastPlacedOrder.order_number).replace(/^#/, '').trim();
+            }
+            var curRole = inferPortalRole();
+            var detailsHref = getRoleOrdersUrl(curRole, rawOrder);
 
             if (idEl && idEl.dataset.dtCopyBound !== '1') {
                 idEl.dataset.dtCopyBound = '1';
@@ -300,10 +416,10 @@
                 });
             }
 
-            // REMOVE "Track on Official WhatsApp" button completely & wire "View Order Details" + "Continue Shopping"
+            // REMOVE "Track on Official WhatsApp" button completely & wire "View Order Details" straight to role dashboard Orders tab
             var waBtn = card.querySelector('#coSuccessWhatsAppLink');
-            var detailsHref = trackUrl;
             var btnWrap = waBtn ? waBtn.parentElement : card.querySelector('.dt-suc-actions');
+            var detailsLink = card.querySelector('#coSuccessDetailsLink');
             if (waBtn) {
                 var dLink = document.createElement('a');
                 dLink.id = 'coSuccessDetailsLink';
@@ -313,10 +429,69 @@
                     '<span>View Order Details</span>' +
                     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
                 waBtn.parentNode.replaceChild(dLink, waBtn);
-            } else {
-                var existingDetails = card.querySelector('#coSuccessDetailsLink');
-                if (existingDetails) existingDetails.href = detailsHref;
+                detailsLink = dLink;
+            } else if (detailsLink) {
+                detailsLink.href = detailsHref;
             }
+
+            if (detailsLink && detailsLink.dataset.dtNavBound !== '1') {
+                detailsLink.dataset.dtNavBound = '1';
+                detailsLink.addEventListener('click', function (ev) {
+                    var latestOrd = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+                    if (latestOrd === 'KLN-847291') latestOrd = '';
+                    var roleNow = inferPortalRole();
+                    var targetUrl = getRoleOrdersUrl(roleNow, latestOrd);
+                    var pathNow = String(window.location.pathname || '').toLowerCase();
+                    var onSameB2bPortal =
+                        (roleNow === 'wholesale' && /\/wholesale(\.php|\.html)?(\/|$)/.test(pathNow)) ||
+                        (roleNow === 'retailer' && /\/retailer(\.php|\.html)?(\/|$)/.test(pathNow)) ||
+                        (roleNow === 'reseller' && /\/reseller(\.php|\.html)?(\/|$)/.test(pathNow));
+                    if (onSameB2bPortal && typeof window.switchWsTab === 'function') {
+                        ev.preventDefault();
+                        overlay.classList.remove('active');
+                        if (typeof window.closeCheckout === 'function') window.closeCheckout();
+                        document.body.style.overflow = '';
+                        window.switchWsTab('orders');
+                        if (window.history && window.history.replaceState) {
+                            window.history.replaceState(null, '', targetUrl);
+                        }
+                        if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
+                            window.DT_B2B.refreshDashboardLive(roleNow, { quiet: true });
+                        }
+                        if (latestOrd && typeof window.showWsToast === 'function') {
+                            window.showWsToast('Opening Order #' + latestOrd + ' in your Orders book', 'success');
+                        }
+                        return;
+                    }
+                    if (roleNow === 'customer' && /\/account(\.php|\.html)?(\/|$)/.test(pathNow)) {
+                        ev.preventDefault();
+                        overlay.classList.remove('active');
+                        if (typeof window.closeCheckout === 'function') window.closeCheckout();
+                        document.body.style.overflow = '';
+                        if (typeof window.loadCustomerLiveOrders === 'function') {
+                            var uLive = window.DT_LOGGED_USER || window.DT_CURRENT_USER || {};
+                            window.loadCustomerLiveOrders(uLive.phone || uLive.rawPhone || '');
+                        }
+                        var ordBox = document.getElementById('dashOrdersList');
+                        if (ordBox && ordBox.scrollIntoView) {
+                            ordBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                        return;
+                    }
+                    // Navigate straight to user's CRM Orders tab
+                    detailsLink.href = targetUrl;
+                });
+            }
+
+            // Refresh href once real /api/auth.php?action=session resolves (handles stale localStorage role)
+            ensureAuthRoleLoaded(function (sess) {
+                if (detailsLink && sess && sess.role) {
+                    var ordTxt = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+                    if (ordTxt === 'KLN-847291') ordTxt = '';
+                    detailsLink.href = getRoleOrdersUrl(sess.role, ordTxt);
+                }
+            });
+
             if (btnWrap) {
                 btnWrap.className = 'dt-suc-actions';
                 btnWrap.querySelectorAll('button').forEach(function (b) {
@@ -332,7 +507,7 @@
             var desc = card.querySelector('#coSuccessDesc');
             if (desc) desc.classList.add('dt-suc-desc');
 
-            // Live authenticated Order Receipt Summary from D1 API (owner/admin protected)
+            // Live authenticated Order Receipt Summary (instant fallback + universal D1 API check)
             var receipt = card.querySelector('#coSuccessReceipt');
             if (!receipt) {
                 receipt = document.createElement('div');
@@ -343,34 +518,31 @@
                 if (acts) card.insertBefore(receipt, acts);
                 else card.appendChild(receipt);
             }
-            if (rawOrder && overlay.classList.contains('active') && receipt.dataset.loadedFor !== rawOrder) {
-                receipt.dataset.loadedFor = rawOrder;
-                fetch('/api/wholesale.php?action=get_order_details&order_number=' + encodeURIComponent(rawOrder), {
-                    cache: 'no-store',
-                    credentials: 'same-origin',
-                })
-                    .then(function (r) {
-                        return r.json().catch(function () {
-                            return null;
-                        });
+            if (rawOrder && rawOrder !== 'KLN-847291' && overlay.classList.contains('active')) {
+                // Show instant receipt from checkout event while D1 confirms
+                if (
+                    window.__dtLastPlacedOrder &&
+                    String(window.__dtLastPlacedOrder.order_number || '').replace(/^#/, '') === rawOrder
+                ) {
+                    renderReceiptHtml(receipt, window.__dtLastPlacedOrder);
+                }
+                if (receipt.dataset.loadedFor !== rawOrder) {
+                    receipt.dataset.loadedFor = rawOrder;
+                    fetch('/api/orders.php?action=get_order_details&order_number=' + encodeURIComponent(rawOrder), {
+                        cache: 'no-store',
+                        credentials: 'same-origin',
                     })
-                    .then(function (res) {
-                        if (!res || !res.success || !res.order) return;
-                        var o = res.order;
-                        var total = Math.round(Number(o.total_amount || 0));
-                        var pay = String(o.payment_method || o.payment_mode || 'COD').toUpperCase();
-                        var st = String(o.status || 'CONFIRMED').toUpperCase();
-                        var pcs = Array.isArray(o.items)
-                            ? o.items.reduce(function (s, it) { return s + Number(it.quantity || it.qty || 1); }, 0)
-                            : 0;
-                        receipt.innerHTML =
-                            '<div class="dt-suc-r-row"><span>Status</span><strong class="dt-suc-status">' + esc(st) + '</strong></div>' +
-                            '<div class="dt-suc-r-row"><span>Payment</span><strong>' + esc(pay) + '</strong></div>' +
-                            (pcs > 0 ? '<div class="dt-suc-r-row"><span>Items</span><strong>' + pcs + ' pcs</strong></div>' : '') +
-                            (total > 0 ? '<div class="dt-suc-r-row total"><span>Total Amount</span><strong>₹' + total.toLocaleString('en-IN') + '</strong></div>' : '');
-                        receipt.style.display = 'flex';
-                    })
-                    .catch(function () {});
+                        .then(function (r) {
+                            return r.json().catch(function () {
+                                return null;
+                            });
+                        })
+                        .then(function (res) {
+                            if (!res || !res.success || !res.order) return;
+                            renderReceiptHtml(receipt, res.order);
+                        })
+                        .catch(function () {});
+                }
             }
         };
 

@@ -4064,6 +4064,18 @@ document.addEventListener('DOMContentLoaded', function () {
     initResellerApp();
     updateWholesaleCartBadge();
     updateWholesaleWishlistBadge();
+    try {
+        var qs = new URLSearchParams(window.location.search);
+        var urlTab = String(qs.get('tab') || '').trim().toLowerCase();
+        var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'customers', 'profit', 'followups', 'recommendations', 'details', 'gst', 'address', 'trending'];
+        if (urlTab && allowedTabs.indexOf(urlTab) !== -1 && typeof window.switchWsTab === 'function') {
+            window.switchWsTab(urlTab);
+        }
+        var qOrd = String(qs.get('order') || '').trim();
+        if (qOrd && urlTab === 'orders' && typeof window.showWsToast === 'function') {
+            window.showWsToast('Viewing Order #' + qOrd.replace(/^#/, ''), 'success');
+        }
+    } catch {}
 });
 window.addEventListener('storage', function (e) {
     if (e && e.key === 'dtbrands_user') {

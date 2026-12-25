@@ -4299,6 +4299,11 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                 switchAuthTab('forgot');
             } else if (urlTab === 'login') {
                 switchAuthTab('login');
+            } else if (urlTab === 'orders') {
+                setTimeout(function() {
+                    var ordBox = document.getElementById('dashOrdersList');
+                    if (ordBox && ordBox.scrollIntoView) ordBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 450);
             }
             if (qs.get('logged_out') === '1') {
                 showAccountNotice('You have signed out cleanly.', 'success');

@@ -19,7 +19,7 @@ use DTBrand\Auth;
 $trackAuthContext = Auth::resolveVerifiedUserRole();
 $currentUser = $trackAuthContext['user'];
 
-$orderNoInput = trim($_GET['order_number'] ?? ($_POST['order_number'] ?? ''));
+$orderNoInput = trim($_GET['order_number'] ?? ($_GET['order'] ?? ($_POST['order_number'] ?? '')));
 $phoneInput   = trim($_GET['phone'] ?? ($_POST['phone'] ?? ''));
 
 $searched = (!empty($orderNoInput) || !empty($phoneInput));
@@ -844,12 +844,55 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
             });
         }
         var qs = new URLSearchParams(window.location.search);
-        var qOrd = (qs.get('order_number') || '').trim();
+        var qOrd = (qs.get('order_number') || qs.get('order') || '').trim();
         var qPh = (qs.get('phone') || '').trim();
+        if (qOrd && ordInp && !ordInp.value.trim()) ordInp.value = qOrd;
+        if (qPh && phInp && !phInp.value.trim()) phInp.value = qPh;
         if (qOrd && qPh && !document.querySelector('.order-meta-ribbon')) {
-            if (ordInp) ordInp.value = qOrd;
-            if (phInp) phInp.value = qPh;
             lookupOrder(qOrd, qPh);
+        } else {
+            // Auto-fill signed-in user's phone, auto-track their order, and show direct link to their CRM Orders tab
+            fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' })
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (sess) {
+                    if (!sess || (!sess.authenticated && !sess.admin_authenticated)) return;
+                    var u = sess.user || {};
+                    var role = sess.admin_authenticated ? 'admin' : String(u.type || u.role || 'customer').toLowerCase();
+                    if (role === 'wholesaler') role = 'wholesale';
+                    var ordQ = qOrd ? '&order=' + encodeURIComponent(qOrd) : '';
+                    var dashUrl =
+                        role === 'wholesale' ? ('/wholesale.php?tab=orders' + ordQ) :
+                        role === 'retailer' ? ('/retailer.php?tab=orders' + ordQ) :
+                        role === 'reseller' ? ('/reseller.php?tab=orders' + ordQ) :
+                        role === 'admin' ? ('/admin/orders/' + (qOrd ? '?order=' + encodeURIComponent(qOrd) : '')) :
+                        ('/account.php?tab=orders' + ordQ);
+                    var dashLabel =
+                        role === 'wholesale' ? 'Open Wholesale Orders Dashboard →' :
+                        role === 'retailer' ? 'Open Retailer Orders Dashboard →' :
+                        role === 'reseller' ? 'Open Reseller Orders Dashboard →' :
+                        role === 'admin' ? 'Open Admin Orders Desk →' :
+                        'Open My Account Orders →';
+                    var trackContainer = document.querySelector('.track-container');
+                    if (trackContainer && !document.getElementById('dtTrackDashJump')) {
+                        var jump = document.createElement('a');
+                        jump.id = 'dtTrackDashJump';
+                        jump.href = dashUrl;
+                        jump.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:linear-gradient(135deg,#18130D 0%,#2E2417 100%);border:1px solid #C5A859;color:#FAF5E8;font-size:0.84rem;font-weight:800;text-decoration:none;box-shadow:0 8px 20px rgba(24,19,13,0.18);';
+                        jump.innerHTML = '<span>' + dashLabel + '</span><span style="color:#E7CC7D;font-size:0.75rem;">Invoices &amp; Live Status</span>';
+                        trackContainer.insertBefore(jump, trackContainer.firstChild);
+                    }
+                    var uPhone = String(u.phone || '').replace(/\D+/g, '');
+                    if (uPhone.length > 10) uPhone = uPhone.slice(-10);
+                    if (phInp && !phInp.value.trim() && uPhone.length === 10) {
+                        phInp.value = uPhone;
+                    }
+                    var curOrd = (ordInp && ordInp.value.trim()) || qOrd;
+                    var curPh = (phInp && phInp.value.trim()) || uPhone;
+                    if (curOrd && curPh && !document.querySelector('.order-meta-ribbon')) {
+                        lookupOrder(curOrd, curPh);
+                    }
+                })
+                .catch(function () {});
         }
     });
 })();

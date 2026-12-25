@@ -2580,8 +2580,22 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
         var successOverlay = document.getElementById('coSuccessOverlay');
         var successOrderId = document.getElementById('coSuccessOrderId');
         var successWaLink = document.getElementById('coSuccessWhatsAppLink');
+        var successDetailsLink = document.getElementById('coSuccessDetailsLink');
 
         if (successOrderId) successOrderId.textContent = '#' + orderNum;
+        if (successDetailsLink) {
+            var uObj = window.DT_AUTH_USER || window.DT_LOGGED_USER || window.DT_CURRENT_USER || window.b2bUser || {};
+            var uRole = String(window.DT_AUTH_ROLE || uObj.type || uObj.role || '').toLowerCase();
+            if (uRole === 'wholesaler') uRole = 'wholesale';
+            var ordQ = '?tab=orders&order=' + encodeURIComponent(orderNum);
+            successDetailsLink.href =
+                uRole === 'wholesale' ? ('/wholesale.php' + ordQ) :
+                uRole === 'retailer' ? ('/retailer.php' + ordQ) :
+                uRole === 'reseller' ? ('/reseller.php' + ordQ) :
+                uRole === 'admin' ? ('/admin/orders/?order=' + encodeURIComponent(orderNum)) :
+                uRole === 'customer' ? ('/account.php' + ordQ) :
+                ('/track.php?order_number=' + encodeURIComponent(orderNum));
+        }
 
         // Build luxury WhatsApp invoice text
         var itemsTxt = '';
