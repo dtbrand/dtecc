@@ -469,7 +469,7 @@ if (!window.allProducts || !window.allProducts.length) {
                     '</a>' +
                     '<h5 class="wd-rec-title"><a href="/product.php?id=' + p.id + '" style="color:inherit;text-decoration:none;">' + (p.name || 'Ethnic Wear') + '</a></h5>' +
                     '<div class="wd-rec-price-row">' +
-                        '<span class="wd-rec-price">₹' + Number(p.price || 2999).toLocaleString('en-IN') + '</span>' +
+                        '<span class="wd-rec-price">' + (Number(p.effective_price ?? p.price ?? 0) > 0 ? '₹' + Math.round(Number(p.effective_price ?? p.price ?? 0)).toLocaleString('en-IN') : 'Price on request') + '</span>' +
                         '<button class="wd-rec-add-btn" onclick="window.addRecToWishlist(' + p.id + ')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> <span>SAVE</span></button>' +
                     '</div>' +
                 '</div>';

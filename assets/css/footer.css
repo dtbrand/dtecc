@@ -1176,3 +1176,229 @@
         padding-bottom: 86px !important;
     }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ROYAL CREAM SILK FABRIC — CART & WISHLIST DRAWERS (.cd-* / .wd-*)
+   Woven raw-silk backdrop • Animated gold-silver aurora • Elevated cards
+═══════════════════════════════════════════════════════════════════════ */
+.cart-drawer-backdrop,
+.wishlist-drawer-backdrop {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    background: rgba(15, 13, 10, 0.5) !important;
+}
+
+.cart-drawer-content,
+.wishlist-drawer-content {
+    background-color: #f8f2e5 !important;
+    background-image:
+        radial-gradient(ellipse 75% 42% at 14% 6%, rgba(212, 175, 55, 0.16) 0%, transparent 64%),
+        radial-gradient(ellipse 70% 44% at 88% 92%, rgba(148, 163, 184, 0.2) 0%, transparent 66%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68' fill='none'%3E%3Cpath d='M0 17 H68 M0 51 H68' stroke='%23C8A96B' stroke-opacity='0.1' stroke-width='0.6'/%3E%3Cpath d='M17 0 V68 M51 0 V68' stroke='%2394A3B8' stroke-opacity='0.09' stroke-width='0.6'/%3E%3Cpath d='M34 22 L41 34 L34 46 L27 34 Z' stroke='%23C5A028' stroke-opacity='0.11' stroke-width='0.65'/%3E%3C/svg%3E"),
+        linear-gradient(180deg, #fffdf9 0%, #f6efe0 55%, #ede3ce 100%) !important;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+    background-size: auto, auto, 72px 72px, cover !important;
+    border-left: 1.5px solid rgba(197, 168, 89, 0.44) !important;
+    box-shadow: -14px 0 46px rgba(15, 13, 10, 0.28) !important;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.cd-header,
+.wd-header {
+    background: rgba(255, 253, 248, 0.92) !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.32) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.cd-close,
+.wd-close {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    color: #3a3025 !important;
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.08) !important;
+}
+
+.cd-body,
+.wd-body {
+    background: transparent !important;
+    padding: 14px 12px 18px !important;
+}
+
+/* Elevated Pearl Hero Card on Empty Cart / Wishlist */
+.cd-empty-container,
+.wd-empty-container {
+    gap: 12px !important;
+    padding: 4px 0 !important;
+}
+.cd-empty-icon-wrap,
+.wd-empty-icon-wrap {
+    width: 78px !important;
+    height: 78px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    box-shadow: 0 12px 28px rgba(138, 104, 31, 0.14), inset 0 1px 0 #ffffff !important;
+}
+.cd-empty-title,
+.wd-empty-title {
+    font-size: 1.04rem !important;
+    color: #1f1912 !important;
+    letter-spacing: 0.06em !important;
+}
+.cd-empty-desc,
+.wd-empty-desc {
+    color: #5b5246 !important;
+    font-size: 0.76rem !important;
+    max-width: 280px;
+}
+.cd-explore-btn,
+.wd-explore-btn {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.56) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 8px 20px rgba(24, 21, 18, 0.22) !important;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+}
+.cd-explore-btn:active,
+.wd-explore-btn:active {
+    transform: scale(0.96) !important;
+}
+
+/* Live Category Chips */
+.cd-quick-chip,
+.wd-quick-chip {
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    color: #3b3123 !important;
+    border-radius: 999px !important;
+    padding: 5px 11px !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.07);
+}
+.dt-chip-cnt {
+    display: inline-block;
+    margin-left: 3px;
+    padding: 0 5px;
+    border-radius: 99px;
+    font-size: 0.58rem;
+    background: rgba(138, 104, 31, 0.14);
+    color: #6b4e10;
+}
+
+/* Related / Recommended Rail inside Cart & Wishlist (Empty + Filled!) */
+.cd-recommend-section,
+.wd-recommend-section {
+    background: rgba(255, 255, 255, 0.58) !important;
+    border: 1px solid rgba(197, 168, 89, 0.28) !important;
+    border-radius: 16px !important;
+    padding: 12px 10px 10px !important;
+    margin-top: 10px !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 6px 18px rgba(138, 104, 31, 0.07);
+    width: 100%;
+    box-sizing: border-box;
+}
+.cd-rec-head,
+.wd-rec-head {
+    color: #7c5c19 !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.07em !important;
+    margin-bottom: 10px !important;
+}
+.cd-rec-track.dt-rec-pair,
+.wd-rec-track.dt-rec-pair {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    overflow-x: visible !important;
+}
+.cd-rec-track.dt-rec-pair .cd-rec-card,
+.wd-rec-track.dt-rec-pair .wd-rec-card {
+    flex: initial !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+.cd-rec-card,
+.wd-rec-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(197, 168, 89, 0.28) !important;
+    border-radius: 14px !important;
+    padding: 6px !important;
+    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.07) !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease !important;
+}
+.cd-rec-card:hover,
+.wd-rec-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(138, 104, 31, 0.14) !important;
+}
+.cd-rec-img,
+.wd-rec-img {
+    object-position: top center !important;
+    border-radius: 10px !important;
+}
+.dt-dw-disc-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 2;
+    font-size: 0.52rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #b91c1c, #881337);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.dt-dw-price-stack {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+}
+.dt-dw-mrp {
+    font-size: 0.58rem;
+    color: #8c8276;
+    text-decoration: line-through;
+    font-weight: 500;
+}
+.cd-rec-add-btn,
+.wd-rec-add-btn {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.45) !important;
+    border-radius: 999px !important;
+    padding: 5px 10px !important;
+    box-shadow: 0 4px 10px rgba(24, 21, 18, 0.18) !important;
+}
+.cd-rec-add-btn svg,
+.wd-rec-add-btn svg {
+    stroke: #fef3c7 !important;
+}
+
+/* Pearl Bottom Trust Strip & Checkout Footer */
+.cd-atelier-foot,
+.wd-atelier-foot {
+    background: rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid rgba(197, 168, 89, 0.3) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 12px rgba(138, 104, 31, 0.06) !important;
+    margin-top: 12px !important;
+}
+.cd-footer {
+    background: rgba(255, 253, 248, 0.94) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.36) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.cd-checkout-btn {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 55%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.56) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 8px 22px rgba(24, 21, 18, 0.24) !important;
+}

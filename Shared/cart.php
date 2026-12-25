@@ -528,14 +528,15 @@ if (!window.allProducts || !window.allProducts.length) {
             var fullList = products.slice(0, 6);
 
             var sliderCardsHtml = fullList.map(function(p) {
-                var imgSrc = p.image || p.img || '/assets/images/no-image.svg';
+                var imgSrc = p.primary_image || p.image || p.img || '/assets/images/no-image.svg';
+                var pPr = Math.round(Number(p.effective_price ?? p.price ?? 0));
                 return '<div class="cd-rec-card">' +
-                    '<div class="cd-rec-img-wrap">' +
-                        '<img src="' + imgSrc + '" alt="' + (p.name || 'Ethnic Attire') + '" class="cd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
-                    '</div>' +
-                    '<h5 class="cd-rec-title">' + (p.name || 'Ethnic Attire') + '</h5>' +
+                    '<a href="/product.php?id=' + p.id + '" class="cd-rec-img-wrap" style="text-decoration:none;display:block;">' +
+                        '<img src="' + imgSrc + '" alt="' + (p.name || p.title || 'Ethnic Attire') + '" class="cd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '</a>' +
+                    '<h5 class="cd-rec-title"><a href="/product.php?id=' + p.id + '" style="color:inherit;text-decoration:none;">' + (p.name || p.title || 'Ethnic Attire') + '</a></h5>' +
                     '<div class="cd-price-row">' +
-                        '<span class="cd-rec-price">₹' + Number(p.price || 0).toLocaleString('en-IN') + '</span>' +
+                        '<span class="cd-rec-price">' + (pPr > 0 ? '₹' + pPr.toLocaleString('en-IN') : 'Price on request') + '</span>' +
                         '<button class="cd-rec-add-btn" onclick="window.addRecToCart(' + p.id + ')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> <span>ADD</span></button>' +
                     '</div>' +
                 '</div>';
