@@ -2896,6 +2896,11 @@
                 }
                 return;
             }
+            var isFullSet = String(prod.selling_type || '').toLowerCase() === 'full_set';
+            if (!isFullSet && typeof window.openRetailerVariantPicker === 'function') {
+                window.openRetailerVariantPicker(prod, btn);
+                return;
+            }
             var raw = localStorage.getItem('dtbrands_cart');
             var cart = raw ? JSON.parse(raw) : [];
             var prodId = prod.id;
@@ -2905,29 +2910,41 @@
             var unitPrice = Number(
                 prod.effective_price ?? prod.price ?? prod.retail_price ?? prod.wholesale_price ?? 0
             );
-            var isFullSet = String(prod.selling_type || '') === 'full_set';
-            var fullSetPcs = Math.max(1, Number(prod.full_set_pieces || 1));
-            var singleMoq = Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || prod.moq || 1);
-            var addQty = isFullSet ? 1 : singleMoq > 0 ? singleMoq : 1;
+            var fullSetPcs = Math.max(
+                1,
+                Number(prod.full_set_pieces || prod.wholesaler_mcq || prod.moq_full_set || prod.moq || 1)
+            );
+            var singleMoq = Math.max(1, Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || prod.moq || 1));
+            var addQty = isFullSet ? fullSetPcs : singleMoq;
+            var allCols = Array.isArray(prod.colors) && prod.colors.length
+                ? prod.colors.filter(Boolean).join(', ')
+                : String(prod.color || '');
+            var allSizes = Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
+                ? (prod.sizes || prod.size).filter(Boolean).join(', ')
+                : '';
             if (exists) {
-                exists.qty = (Number(exists.qty) || addQty) + addQty;
+                exists.qty = (Number(exists.qty) || 0) + addQty;
+                exists.moq = addQty;
+                exists.mcq = addQty;
+                if (isFullSet) exists.full_set_pieces = fullSetPcs;
             } else {
                 cart.push({
                     id: prod.id,
                     product_id: prod.id,
-                    name: prod.name,
+                    name: prod.name || prod.title || 'Product',
                     price: unitPrice,
                     wholesale_price: unitPrice,
                     retail_price: Number(prod.retail_price) || Number(prod.old_price) || unitPrice,
                     product_type: isFullSet ? 'full_set' : 'single_piece',
                     selling_type: prod.selling_type || 'single_piece',
                     qty: addQty,
-                    image: prod.image || '/assets/images/no-image.svg',
-                    color: prod.color || '',
+                    image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
+                    color: allCols,
+                    size: allSizes,
                     moq: addQty,
-                    mcq: isFullSet ? fullSetPcs : addQty,
+                    mcq: addQty,
                     full_set_pieces: isFullSet ? fullSetPcs : 1,
-                    category: prod.category || '',
+                    category: prod.category || prod.category_name || '',
                 });
             }
             localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
@@ -4261,6 +4278,11 @@ function directAddWholesaleToCart(prodOrId, _btn) {
             }
             return;
         }
+        var isFullSet = String(prod.selling_type || '').toLowerCase() === 'full_set';
+        if (!isFullSet && typeof window.openRetailerVariantPicker === 'function') {
+            window.openRetailerVariantPicker(prod, _btn);
+            return;
+        }
         var raw = localStorage.getItem('dtbrands_cart');
         var cart = raw ? JSON.parse(raw) : [];
         var prodId = prod.id;
@@ -4268,29 +4290,41 @@ function directAddWholesaleToCart(prodOrId, _btn) {
             return Number(item.id) === Number(prodId);
         });
         var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.retail_price ?? prod.wholesale_price ?? 0);
-        var isFullSet = String(prod.selling_type || '') === 'full_set';
-        var fullSetPcs = Math.max(1, Number(prod.full_set_pieces || 1));
-        var singleMoq = Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || prod.moq || 1);
-        var addQty = isFullSet ? 1 : singleMoq > 0 ? singleMoq : 1;
+        var fullSetPcs = Math.max(
+            1,
+            Number(prod.full_set_pieces || prod.wholesaler_mcq || prod.moq_full_set || prod.moq || 1)
+        );
+        var singleMoq = Math.max(1, Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || prod.moq || 1));
+        var addQty = isFullSet ? fullSetPcs : singleMoq;
+        var allCols = Array.isArray(prod.colors) && prod.colors.length
+            ? prod.colors.filter(Boolean).join(', ')
+            : String(prod.color || '');
+        var allSizes = Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
+            ? (prod.sizes || prod.size).filter(Boolean).join(', ')
+            : '';
         if (exists) {
-            exists.qty = (Number(exists.qty) || addQty) + addQty;
+            exists.qty = (Number(exists.qty) || 0) + addQty;
+            exists.moq = addQty;
+            exists.mcq = addQty;
+            if (isFullSet) exists.full_set_pieces = fullSetPcs;
         } else {
             cart.push({
                 id: prod.id,
                 product_id: prod.id,
-                name: prod.name,
+                name: prod.name || prod.title || 'Product',
                 price: unitPrice,
                 wholesale_price: unitPrice,
                 retail_price: Number(prod.retail_price) || Number(prod.old_price) || unitPrice,
                 product_type: isFullSet ? 'full_set' : 'single_piece',
                 selling_type: prod.selling_type || 'single_piece',
                 qty: addQty,
-                image: prod.image || '/assets/images/no-image.svg',
-                color: prod.color || '',
+                image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
+                color: allCols,
+                size: allSizes,
                 moq: addQty,
-                mcq: isFullSet ? fullSetPcs : addQty,
+                mcq: addQty,
                 full_set_pieces: isFullSet ? fullSetPcs : 1,
-                category: prod.category || '',
+                category: prod.category || prod.category_name || '',
             });
         }
         localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
@@ -4300,12 +4334,198 @@ function directAddWholesaleToCart(prodOrId, _btn) {
         if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
         if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
         if (typeof window.showWsToast === 'function')
-            window.showWsToast(' Added ' + addQty + ' pcs of ' + prod.name + ' to Cart!');
+            window.showWsToast('Added Full Set (' + addQty + ' pcs) of ' + (prod.name || prod.title) + ' to Cart!');
     } catch (e) {
         console.error('directAddWholesaleToCart error:', e);
     }
 }
 window.directAddWholesaleToCart = directAddWholesaleToCart;
+
+// ── Luxury Interactive Size / Color / Quantity Picker for Retailer Single-Piece Products ──
+window.openRetailerVariantPicker = function (prod) {
+    if (!prod || !prod.id) return;
+    var existing = document.getElementById('dtRetVarSheetBackdrop');
+    if (existing) existing.remove();
+
+    var escH = function (v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
+    var name = String(prod.name || prod.title || 'Product');
+    var sku = String(prod.sku || '');
+    var price = Math.round(Number(prod.effective_price ?? prod.price ?? prod.retail_price ?? 0));
+    var mrp = Math.round(Number(prod.old_price || prod.mrp || 0));
+    var disc = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : Number(prod.discount || 0);
+    var minQty = Math.max(1, Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || prod.moq || 1));
+
+    var colorsSet = [];
+    var sizesSet = [];
+    var pushUniq = function (arr, val) {
+        var s = String(val || '').trim();
+        if (s && arr.indexOf(s) === -1) arr.push(s);
+    };
+    if (Array.isArray(prod.colors)) prod.colors.forEach(function (c) { pushUniq(colorsSet, c); });
+    else if (prod.color) String(prod.color).split(',').forEach(function (c) { pushUniq(colorsSet, c); });
+    if (Array.isArray(prod.sizes || prod.size)) (prod.sizes || prod.size).forEach(function (s) { pushUniq(sizesSet, s); });
+    else if (typeof prod.size === 'string') prod.size.split(',').forEach(function (s) { pushUniq(sizesSet, s); });
+    if (Array.isArray(prod.variants)) {
+        prod.variants.forEach(function (v) {
+            if (!v || String(v.status || 'active').toLowerCase() !== 'active') return;
+            if (v.color) pushUniq(colorsSet, v.color);
+            if (v.size) pushUniq(sizesSet, v.size);
+        });
+    }
+
+    var selColor = colorsSet[0] || '';
+    var selSize = sizesSet[0] || '';
+    var qty = minQty;
+
+    var colorHtml = colorsSet.length
+        ? '<div class="dt-rv-group"><label class="dt-rv-lbl">Select Color</label><div class="dt-rv-pills" id="dtRvColors">' +
+          colorsSet.map(function (c, i) {
+              return '<button type="button" class="dt-rv-pill' + (i === 0 ? ' active' : '') + '" data-val="' + escH(c) + '">' + escH(c) + '</button>';
+          }).join('') + '</div></div>'
+        : '';
+    var sizeHtml = sizesSet.length
+        ? '<div class="dt-rv-group"><label class="dt-rv-lbl">Select Size</label><div class="dt-rv-pills" id="dtRvSizes">' +
+          sizesSet.map(function (s, i) {
+              return '<button type="button" class="dt-rv-pill' + (i === 0 ? ' active' : '') + '" data-val="' + escH(s) + '">' + escH(s) + '</button>';
+          }).join('') + '</div></div>'
+        : '';
+
+    var styleId = 'dtRvSheetStyles';
+    if (!document.getElementById(styleId)) {
+        var st = document.createElement('style');
+        st.id = styleId;
+        st.textContent =
+            '.dt-rv-backdrop{position:fixed;inset:0;z-index:999999;background:rgba(15,13,10,.56);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;animation:dtRvFade .22s ease;}' +
+            '@media(min-width:640px){.dt-rv-backdrop{align-items:center;}}' +
+            '.dt-rv-sheet{width:100%;max-width:440px;background:linear-gradient(180deg,#fffdf9 0%,#f5eddd 100%);border-top:2px solid #c5a859;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -14px 40px rgba(0,0,0,.28);animation:dtRvUp .28s cubic-bezier(.22,1,.36,1);}' +
+            '@media(min-width:640px){.dt-rv-sheet{border-radius:22px;border:1.5px solid #c5a859;}}' +
+            '@keyframes dtRvFade{from{opacity:0}to{opacity:1}}@keyframes dtRvUp{from{transform:translateY(28px);opacity:.4}to{transform:translateY(0);opacity:1}}' +
+            '.dt-rv-head{display:flex;gap:12px;align-items:center;margin-bottom:14px;position:relative;padding-right:34px;}' +
+            '.dt-rv-img{width:70px;height:90px;border-radius:12px;object-fit:cover;object-position:top center;border:1px solid rgba(197,168,89,.4);flex-shrink:0;}' +
+            '.dt-rv-close{position:absolute;top:0;right:0;width:30px;height:30px;border-radius:50%;border:1px solid rgba(197,168,89,.4);background:#fff;color:#2c241b;font-size:18px;line-height:1;cursor:pointer;}' +
+            '.dt-rv-title{font-size:.94rem;font-weight:800;color:#1f1912;margin:0 0 2px;line-height:1.25;}' +
+            '.dt-rv-sku{font-size:.66rem;color:#7a6a55;margin-bottom:4px;}' +
+            '.dt-rv-price{font-size:1.1rem;font-weight:900;color:#1f1912;}' +
+            '.dt-rv-mrp{font-size:.78rem;color:#8c8276;text-decoration:line-through;margin-left:6px;font-weight:500;}' +
+            '.dt-rv-disc{font-size:.62rem;font-weight:800;color:#991b1b;background:#fee2e2;padding:2px 6px;border-radius:99px;margin-left:6px;}' +
+            '.dt-rv-group{margin-bottom:12px;}' +
+            '.dt-rv-lbl{display:block;font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7c5c19;margin-bottom:6px;}' +
+            '.dt-rv-pills{display:flex;flex-wrap:wrap;gap:7px;}' +
+            '.dt-rv-pill{padding:7px 13px;border-radius:999px;border:1.5px solid rgba(197,168,89,.38);background:#fff;color:#2c241b;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .18s ease;}' +
+            '.dt-rv-pill.active{background:linear-gradient(135deg,#1b1610,#3d2e14,#8a681f);color:#fef3c7;border-color:#d4af37;box-shadow:0 4px 10px rgba(24,21,18,.2);}' +
+            '.dt-rv-qty-row{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid rgba(197,168,89,.34);border-radius:14px;padding:8px 12px;margin-bottom:14px;}' +
+            '.dt-rv-stepper{display:flex;align-items:center;gap:12px;}' +
+            '.dt-rv-qbtn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(197,168,89,.5);background:#faf4e6;color:#1f1912;font-size:16px;font-weight:800;cursor:pointer;}' +
+            '.dt-rv-qval{font-size:.95rem;font-weight:900;min-width:24px;text-align:center;color:#1f1912;}' +
+            '.dt-rv-confirm{width:100%;padding:13px 16px;border-radius:999px;border:1px solid rgba(212,175,55,.6);background:linear-gradient(135deg,#1b1610 0%,#3d2e14 55%,#8a681f 100%);color:#fef3c7;font-size:.86rem;font-weight:800;letter-spacing:.04em;cursor:pointer;box-shadow:0 8px 22px rgba(24,21,18,.26);}';
+        document.head.appendChild(st);
+    }
+
+    var bd = document.createElement('div');
+    bd.id = 'dtRetVarSheetBackdrop';
+    bd.className = 'dt-rv-backdrop';
+    bd.innerHTML =
+        '<div class="dt-rv-sheet" role="dialog" aria-modal="true" aria-label="Choose Size & Color">' +
+        '<div class="dt-rv-head">' +
+        '<img src="' + escH(img) + '" alt="' + escH(name) + '" class="dt-rv-img" onerror="this.src=\'/assets/images/no-image.svg\'" />' +
+        '<div><h4 class="dt-rv-title">' + escH(name) + '</h4>' +
+        (sku ? '<div class="dt-rv-sku">SKU: ' + escH(sku) + '</div>' : '') +
+        '<div><span class="dt-rv-price">₹' + price.toLocaleString('en-IN') + '</span>' +
+        (mrp > price ? '<span class="dt-rv-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '') +
+        (disc > 0 ? '<span class="dt-rv-disc">' + disc + '% OFF</span>' : '') +
+        '</div></div>' +
+        '<button type="button" class="dt-rv-close" aria-label="Close">&times;</button>' +
+        '</div>' +
+        colorHtml +
+        sizeHtml +
+        '<div class="dt-rv-qty-row">' +
+        '<div><div style="font-size:.7rem;font-weight:800;color:#7c5c19;text-transform:uppercase;">Quantity</div>' +
+        (minQty > 1 ? '<div style="font-size:.6rem;color:#6e6357;">Min ' + minQty + ' pcs</div>' : '') + '</div>' +
+        '<div class="dt-rv-stepper">' +
+        '<button type="button" class="dt-rv-qbtn" id="dtRvDec">−</button>' +
+        '<span class="dt-rv-qval" id="dtRvQty">' + qty + '</span>' +
+        '<button type="button" class="dt-rv-qbtn" id="dtRvInc">+</button>' +
+        '</div></div>' +
+        '<button type="button" class="dt-rv-confirm" id="dtRvAddBtn">Add to Cart • ₹' + (price * qty).toLocaleString('en-IN') + '</button>' +
+        '</div>';
+    document.body.appendChild(bd);
+
+    var closeSheet = function () { bd.remove(); };
+    bd.addEventListener('click', function (e) { if (e.target === bd) closeSheet(); });
+    bd.querySelector('.dt-rv-close').addEventListener('click', closeSheet);
+
+    var updateTotal = function () {
+        var qEl = document.getElementById('dtRvQty');
+        var bEl = document.getElementById('dtRvAddBtn');
+        if (qEl) qEl.textContent = String(qty);
+        if (bEl) bEl.textContent = 'Add to Cart • ₹' + (price * qty).toLocaleString('en-IN');
+    };
+    bd.querySelectorAll('#dtRvColors .dt-rv-pill').forEach(function (el) {
+        el.addEventListener('click', function () {
+            bd.querySelectorAll('#dtRvColors .dt-rv-pill').forEach(function (p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            selColor = el.dataset.val || '';
+        });
+    });
+    bd.querySelectorAll('#dtRvSizes .dt-rv-pill').forEach(function (el) {
+        el.addEventListener('click', function () {
+            bd.querySelectorAll('#dtRvSizes .dt-rv-pill').forEach(function (p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            selSize = el.dataset.val || '';
+        });
+    });
+    document.getElementById('dtRvDec').addEventListener('click', function () {
+        if (qty > minQty) { qty--; updateTotal(); }
+    });
+    document.getElementById('dtRvInc').addEventListener('click', function () {
+        qty++; updateTotal();
+    });
+    document.getElementById('dtRvAddBtn').addEventListener('click', function () {
+        var raw = localStorage.getItem('dtbrands_cart');
+        var cart = raw ? JSON.parse(raw) : [];
+        var match = cart.find(function (it) {
+            return Number(it.id) === Number(prod.id) &&
+                String(it.color || '') === selColor &&
+                String(it.size || '') === selSize;
+        });
+        if (match) {
+            match.qty = (Number(match.qty) || 0) + qty;
+        } else {
+            cart.push({
+                id: prod.id,
+                product_id: prod.id,
+                name: name,
+                price: price,
+                wholesale_price: price,
+                retail_price: mrp || price,
+                product_type: 'single_piece',
+                selling_type: 'single_piece',
+                qty: qty,
+                image: img,
+                color: selColor,
+                size: selSize,
+                moq: minQty,
+                mcq: minQty,
+                full_set_pieces: 1,
+                category: prod.category || prod.category_name || '',
+            });
+        }
+        localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
+        window.cartState = cart;
+        if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
+        if (typeof window.renderCart === 'function') window.renderCart();
+        if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
+        closeSheet();
+        if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
+        if (typeof window.showWsToast === 'function') {
+            window.showWsToast('Added ' + qty + ' pc' + (qty > 1 ? 's' : '') + ' of ' + name + (selColor ? ' • ' + selColor : '') + (selSize ? ' • ' + selSize : '') + ' to Cart!');
+        }
+    });
+};
 
 function toggleWholesaleWishlist(prodOrId, btn) {
     try {

@@ -2432,8 +2432,15 @@ body {
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-behavior: smooth;
-    padding: 4px 2px 6px;
+    padding: 4px 12px 6px;
+    scroll-padding-inline: 12px;
     width: 100%;
+    box-sizing: border-box;
+}
+@media (max-width: 767px) {
+    .ws-price-slider-wrap .ws-slider-nav-btn {
+        display: none !important;
+    }
 }
 .ws-price-slider-track::-webkit-scrollbar {
     display: none;

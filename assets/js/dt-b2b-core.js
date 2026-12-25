@@ -2707,6 +2707,12 @@
                 el.dataset.dtProdSig = expectedSig;
             }
         });
+        // Update live "View All (0)" counters inside B2B Overview cards
+        document.querySelectorAll('button span, a span').forEach(function (sp) {
+            if (/^View All \(\d+\)$/i.test((sp.textContent || '').trim())) {
+                sp.textContent = 'View All (' + prods.length + ')';
+            }
+        });
     }
 
     function getCategoryVectorSvg(name) {
