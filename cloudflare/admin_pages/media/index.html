@@ -42,12 +42,28 @@
         .ml-upload-sub { font-size: 0.77rem; color: #d6ccba; margin: 0; line-height: 1.4; }
         .ml-upload-queue { display: flex; flex-direction: column; gap: 8px; }
         .ml-queue-item {
-            display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+            display: flex; flex-direction: column; gap: 6px;
             padding: 10px 14px; border-radius: 10px; font-size: 0.8rem; font-weight: 600;
-            background: #ffffff; border: 1px solid #e5e1d7; color: #181512;
+            background: #fffdf7; border: 1px solid #e6d7ae; color: #181512;
+        }
+        .ml-queue-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .ml-queue-meta { font-size: 0.71rem; color: #705114; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ml-queue-bar {
+            width: 100%; height: 6px; border-radius: 999px; background: #efe6cd; overflow: hidden;
+        }
+        .ml-queue-bar > span {
+            display: block; height: 100%; width: 0%; border-radius: 999px;
+            background: linear-gradient(90deg, #b8860b 0%, #e6ca65 55%, #16a34a 100%);
+            transition: width 0.2s ease;
         }
         .ml-queue-item.ok { background: #f0fdf4; border-color: #86efac; color: #166534; }
+        .ml-queue-item.ok .ml-queue-bar > span { width: 100% !important; background: #16a34a; }
         .ml-queue-item.err { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+        .ml-queue-badge {
+            display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+            font-size: 0.65rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+            background: #181512; color: #f6e3a2;
+        }
 
         .ml-toolbar {
             display: flex; flex-direction: column; gap: 12px;
@@ -3311,7 +3327,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </div>
                         <div>
                             <h2 class="ml-upload-title">Drop Photos or Videos Here — Appears Instantly at Top</h2>
-                            <p class="ml-upload-sub">Photos auto-compress to crisp WebP before upload (no app-level cap). Videos: MP4, WebM, MOV (24 MB KV limit unless R2 is bound).</p>
+                            <p class="ml-upload-sub">Photos auto-compress to crisp WebP. Videos (MP4, WebM, MOV) up to 200 MB stream in fast parallel 6 MB chunks with instant Range 206 playback (500 MB when R2 is bound).</p>
                         </div>
                     </div>
                     <button type="button" class="dt-btn dt-btn-gold" id="mlPickBtn" style="height:40px; padding:0 18px; font-size:0.84rem; font-weight:800;">
@@ -3447,7 +3463,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 
-<script src="/admin/assets/js/media-optimizer.js?v=cf"></script>
+<script src="/admin/assets/js/media-optimizer.js?v=opt2"></script>
 <script>
 (function () {
     'use strict';
@@ -3496,6 +3512,7 @@ window.showToast = window.showToast || function(msg, type) {
             ext: ext,
             kind: isVideo ? 'video' : (ext === 'pdf' ? 'file' : 'image'),
             source: 'upload',
+            backend: String(f.storage_backend || ''),
             mtime: ts ? Math.floor(ts / 1000) : (Number(f.id || 0) ? Math.floor(Date.now() / 1000) + Number(f.id) : 0),
             updated_at: rawDate,
             deletable: true
@@ -3618,7 +3635,9 @@ window.showToast = window.showToast || function(msg, type) {
         document.getElementById('mlModalName').textContent = item.name;
         document.getElementById('mlModalExt').textContent = (item.ext || 'file').toUpperCase();
         document.getElementById('mlModalSize').textContent = fmtBytes(item.size);
-        document.getElementById('mlModalSrc').textContent = item.source === 'upload' ? 'Uploaded Media' : 'Asset Library';
+        document.getElementById('mlModalSrc').textContent = item.backend
+            ? (typeof window.dtStorageBackendLabel === 'function' ? window.dtStorageBackendLabel(item.backend) : item.backend)
+            : (item.source === 'upload' ? 'Uploaded Media' : 'Asset Library');
         document.getElementById('mlModalDate').textContent = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleString('en-IN') : '—';
         document.getElementById('mlModalUrl').value = fullUrl(item.url);
         document.getElementById('mlModalOpen').href = item.url;
@@ -3663,31 +3682,62 @@ window.showToast = window.showToast || function(msg, type) {
         for (const file of Array.from(fileList || [])) {
             const row = document.createElement('div');
             row.className = 'ml-queue-item';
-            row.innerHTML = '<span>Optimizing &amp; uploading ' + esc(file.name) + '...</span>';
+            row.innerHTML =
+                '<div class="ml-queue-top">' +
+                    '<span class="ml-queue-title">Preparing ' + esc(file.name) + ' (' + esc(fmtBytes(file.size)) + ')...</span>' +
+                    '<span class="ml-queue-meta"><span class="ml-queue-pct">0%</span></span>' +
+                '</div>' +
+                '<div class="ml-queue-bar"><span></span></div>';
             queue.prepend(row);
+            const titleEl = row.querySelector('.ml-queue-title');
+            const metaEl = row.querySelector('.ml-queue-meta');
+            const barFill = row.querySelector('.ml-queue-bar > span');
+
             try {
-                const opt = typeof window.dtOptimizeMediaFile === 'function'
-                    ? await window.dtOptimizeMediaFile(file)
-                    : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
-                const fd = new FormData();
-                fd.append('file', opt.file || file);
-                const res = await fetch('/api/upload.php', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: getCsrf() ? { 'X-CSRF-Token': getCsrf() } : {},
-                    body: fd
-                });
-                const payload = await res.json().catch(() => ({}));
-                if (!res.ok || !payload || !payload.success || !(payload.url || payload.public_url)) {
-                    throw new Error((payload && payload.message) || ('Upload failed (HTTP ' + res.status + ')'));
+                let payload = null;
+                let opt = { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+                let mediaMeta = null;
+
+                if (typeof window.dtSmartUploadMedia === 'function') {
+                    const result = await window.dtSmartUploadMedia(file, {
+                        csrfToken: getCsrf(),
+                        onProgress: function (p) {
+                            if (barFill) barFill.style.width = Math.max(2, Number(p.pct || 0)) + '%';
+                            const spd = p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+                            const eta = p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
+                            if (titleEl) titleEl.textContent = (p.message || 'Uploading...') + ' — ' + file.name;
+                            if (metaEl) metaEl.textContent = Number(p.pct || 0) + '%' + spd + eta;
+                        }
+                    });
+                    payload = result.payload;
+                    opt = result.opt || opt;
+                    mediaMeta = result.meta || null;
+                } else {
+                    opt = typeof window.dtOptimizeMediaFile === 'function'
+                        ? await window.dtOptimizeMediaFile(file)
+                        : opt;
+                    const fd = new FormData();
+                    fd.append('file', opt.file || file);
+                    const res = await fetch('/api/upload.php', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: getCsrf() ? { 'X-CSRF-Token': getCsrf() } : {},
+                        body: fd
+                    });
+                    payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload || !payload.success || !(payload.url || payload.public_url)) {
+                        throw new Error((payload && payload.message) || ('Upload failed (HTTP ' + res.status + ')'));
+                    }
                 }
+
                 const newUrl = payload.url || payload.public_url;
                 const newItem = normalizeApiItem({
                     file_key: payload.file_key || payload.filename || file.name,
                     filename: payload.filename || (opt.file && opt.file.name) || file.name,
                     public_url: newUrl,
                     size_bytes: payload.size || payload.size_bytes || (opt.file && opt.file.size) || file.size,
-                    mime_type: payload.mime || payload.mime_type || (opt.file && opt.file.type) || file.type,
+                    mime_type: payload.mime || payload.mime_type || payload.content_type || (opt.file && opt.file.type) || file.type,
+                    storage_backend: payload.storage_backend || '',
                     updated_at: new Date().toISOString()
                 });
                 newItem.mtime = Math.floor(Date.now() / 1000) + 1;
@@ -3700,17 +3750,24 @@ window.showToast = window.showToast || function(msg, type) {
                 render();
 
                 const optText = opt.optimized && opt.savedPct > 0
-                    ? ' • Optimized ' + fmtBytes(opt.originalSize) + ' → ' + fmtBytes(opt.optimizedSize) + ' (-' + opt.savedPct + '%)'
-                    : (payload.optimized && payload.saved_percent > 0 ? ' • Optimized -' + payload.saved_percent + '%' : '');
+                    ? ' • Saved ' + opt.savedPct + '% (' + fmtBytes(opt.originalSize) + ' → ' + fmtBytes(opt.optimizedSize) + ')'
+                    : (mediaMeta && mediaMeta.label ? ' • ' + mediaMeta.label : '');
+                const backendText = payload.storage_backend && typeof window.dtStorageBackendLabel === 'function'
+                    ? window.dtStorageBackendLabel(payload.storage_backend)
+                    : (payload.chunked ? 'Chunked KV' : 'Uploaded');
                 row.className = 'ml-queue-item ok';
                 row.innerHTML =
-                    '<span><strong>Uploaded:</strong> ' + esc(newItem.name) + esc(optText) + '</span>' +
-                    '<button type="button" class="ml-btn copy" style="flex:0 0 auto; padding:0 12px;">Copy Link</button>';
+                    '<div class="ml-queue-top">' +
+                        '<span><strong>Uploaded:</strong> ' + esc(newItem.name) + ' <span class="ml-queue-badge">' + esc(backendText) + '</span>' + esc(optText) + '</span>' +
+                        '<button type="button" class="ml-btn copy" style="flex:0 0 auto; padding:0 12px;">Copy Link</button>' +
+                    '</div>' +
+                    '<div class="ml-queue-bar"><span style="width:100%;"></span></div>';
                 row.querySelector('button').addEventListener('click', () => copyText(fullUrl(newUrl), 'Direct link copied!'));
                 notify('Uploaded ' + newItem.name + optText, 'success');
             } catch (err) {
                 row.className = 'ml-queue-item err';
-                row.textContent = 'Failed: ' + file.name + ' — ' + (err.message || 'Upload error');
+                row.innerHTML =
+                    '<div class="ml-queue-top"><span><strong>Failed:</strong> ' + esc(file.name) + ' — ' + esc(err.message || 'Upload error') + '</span></div>';
                 notify(err.message || 'Upload failed.', 'error');
             }
         }

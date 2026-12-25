@@ -184,7 +184,7 @@ $active_subnav = 'upload';
                             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                         </div>
                         <h3>Select or Drop Files</h3>
-                        <p>Supported: WebP, PNG, JPG, AVIF, GIF, MP4, WebM, MOV. Photos are auto-optimized to crisp WebP before upload with no app-level size cap. (Cloudflare KV stores up to 24 MB per file unless R2 is bound.)</p>
+                        <p>Supported: WebP, PNG, JPG, AVIF, GIF, MP4, WebM, MOV. Photos auto-optimize to crisp WebP before upload. Videos up to 200 MB stream in fast parallel 6 MB chunks with Range 206 playback (500 MB when R2 is bound).</p>
                         <button type="button" class="dt-btn dt-btn-gold" id="dtBrowseButton">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                             <span>Browse Files</span>
@@ -236,46 +236,68 @@ async function dtUploadOne(file) {
 
     const row = document.createElement('div');
     row.className = 'dt-upload-row';
-    row.innerHTML = '<div><div class="dt-upload-name"></div><div class="dt-upload-message">Optimizing &amp; uploading...</div></div><div class="dt-upload-actions"></div>';
+    row.innerHTML = '<div><div class="dt-upload-name"></div><div class="dt-upload-message">Preparing fast upload...</div><div style="margin-top:6px;height:5px;background:#efe6cd;border-radius:999px;overflow:hidden;"><div class="dt-up-bar" style="width:2%;height:100%;background:linear-gradient(90deg,#b8860b,#e6ca65,#16a34a);transition:width .2s;"></div></div></div><div class="dt-upload-actions"></div>';
     row.querySelector('.dt-upload-name').textContent = file.name;
+    const msgEl = row.querySelector('.dt-upload-message');
+    const barEl = row.querySelector('.dt-up-bar');
     dtUploadResults.prepend(row);
 
-    const opt = typeof window.dtOptimizeMediaFile === 'function'
-        ? await window.dtOptimizeMediaFile(file)
-        : { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+    const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || '';
 
-    const formData = new FormData();
-    formData.append('file', opt.file || file);
+    try {
+        let payload = null;
+        let opt = { file: file, originalSize: file.size, optimizedSize: file.size, savedPct: 0, optimized: false };
+        let mediaMeta = null;
 
-    fetch('/api/upload.php', {
-        method: 'POST',
-        body: formData,
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    }).then(function (response) {
-        return response.json().then(function (payload) {
+        if (typeof window.dtSmartUploadMedia === 'function') {
+            const res = await window.dtSmartUploadMedia(file, {
+                csrfToken: csrf,
+                onProgress: function (p) {
+                    if (barEl) barEl.style.width = Math.max(2, Number(p.pct || 0)) + '%';
+                    const spd = p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
+                    const eta = p.etaSec > 0 && p.phase === 'uploading' ? ' • ~' + p.etaSec + 's' : '';
+                    if (msgEl) msgEl.textContent = (p.message || 'Uploading...') + ' (' + Number(p.pct || 0) + '%' + spd + eta + ')';
+                }
+            });
+            payload = res.payload;
+            opt = res.opt || opt;
+            mediaMeta = res.meta || null;
+        } else {
+            opt = typeof window.dtOptimizeMediaFile === 'function' ? await window.dtOptimizeMediaFile(file) : opt;
+            const formData = new FormData();
+            formData.append('file', opt.file || file);
+            const response = await fetch('/api/upload.php', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload.success) {
                 throw new Error(payload.message || 'Upload failed.');
             }
-            return payload;
-        });
-    }).then(function (payload) {
+        }
+
         row.classList.add('ok');
-        const fmt = typeof window.dtFormatBytes === 'function' ? window.dtFormatBytes : (b => Math.round(b / 1024) + ' KB');
+        if (barEl) barEl.style.width = '100%';
         const note = opt.optimized && opt.savedPct > 0
-            ? ' (Optimized ' + fmt(opt.originalSize) + ' -> ' + fmt(opt.optimizedSize) + ', -' + opt.savedPct + '%)'
-            : (payload.optimized && payload.saved_percent > 0 ? ' (Server optimized -' + payload.saved_percent + '%)' : '');
-        row.querySelector('.dt-upload-message').textContent = (payload.url || 'Uploaded successfully.') + note;
+            ? ' (Saved ' + opt.savedPct + '%: ' + fmt(opt.originalSize) + ' → ' + fmt(opt.optimizedSize) + ')'
+            : (mediaMeta && mediaMeta.label ? ' (' + mediaMeta.label + ')' : '');
+        const backend = payload.storage_backend && typeof window.dtStorageBackendLabel === 'function'
+            ? ' [' + window.dtStorageBackendLabel(payload.storage_backend) + ']'
+            : '';
+        msgEl.textContent = (payload.url || 'Uploaded successfully.') + backend + note;
         row.querySelector('.dt-upload-actions').innerHTML =
             '<a class="dt-btn dt-btn-dark" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>View</span></a>' +
             '<a class="dt-btn dt-btn-pale" href="/admin/media/gallery.php"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>Gallery</span></a>';
         row.querySelector('.dt-upload-actions a').href = payload.url;
         dtUploadToast('Uploaded ' + file.name + note + '.', false);
-    }).catch(function (error) {
+    } catch (error) {
         row.classList.add('err');
-        row.querySelector('.dt-upload-message').textContent = error.message || 'Upload failed.';
+        if (msgEl) msgEl.textContent = error.message || 'Upload failed.';
         dtUploadToast(error.message || 'Upload failed.', true);
-    });
+    }
 }
 
 dtBrowseButton.addEventListener('click', function (event) {

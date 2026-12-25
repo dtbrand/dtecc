@@ -6,7 +6,7 @@
 import { buildAdminDashboardPayload } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
-import { getStorageStatus, readCloudObject, sendTransactionalEmail } from './lib/storage.js';
+import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
 import {
     ADMIN_COOKIE,
     LINK_UNLOCK_COOKIE,
@@ -1468,7 +1468,7 @@ export default {
                 });
             }
 
-            // 2. Cloud Storage public media delivery (/media/<key>)
+            // 2. Cloud Storage public media delivery (/media/<key>) with HTTP Range (206) streaming
             if (path.startsWith('/media/')) {
                 let fileKey = '';
                 try {
@@ -1479,9 +1479,21 @@ export default {
                 if (!fileKey || fileKey.includes('..') || fileKey.startsWith('/')) {
                     return jsonResponse({ success: false, message: 'Media key is required.' }, 400);
                 }
-                const obj = await readCloudObject(env, fileKey);
+                const isHead = request.method === 'HEAD';
+                const rangeHeader = request.headers.get('range');
+                const obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead);
                 if (!obj) {
                     return new Response('Media object not found.', { status: 404 });
+                }
+                if (obj.status === 416) {
+                    return new Response(null, {
+                        status: 416,
+                        headers: {
+                            'content-range': obj.contentRange || 'bytes */0',
+                            'accept-ranges': 'bytes',
+                            'x-content-type-options': 'nosniff',
+                        },
+                    });
                 }
                 const rawType = String(obj.contentType || 'application/octet-stream')
                     .split(';')[0]
@@ -1496,6 +1508,7 @@ export default {
                     'image/avif',
                     'video/mp4',
                     'video/webm',
+                    'video/quicktime',
                 ]);
                 const isSafeInline = safeInlineMedia.has(rawType);
                 const baseName =
@@ -1506,14 +1519,21 @@ export default {
                 const headers = {
                     'content-type': isSafeInline ? rawType : 'application/octet-stream',
                     'cache-control': 'public, max-age=31536000, immutable',
+                    'accept-ranges': 'bytes',
                     'x-content-type-options': 'nosniff',
                 };
+                if (Number(obj.contentLength) >= 0) {
+                    headers['content-length'] = String(obj.contentLength);
+                }
+                if (obj.contentRange) {
+                    headers['content-range'] = obj.contentRange;
+                }
                 if (!isSafeInline) {
                     headers['content-disposition'] = `attachment; filename="${baseName}"`;
                     headers['content-security-policy'] = "default-src 'none'; sandbox";
                 }
-                return new Response(obj.body, {
-                    status: 200,
+                return new Response(isHead ? null : obj.body, {
+                    status: obj.status || 200,
                     headers,
                 });
             }

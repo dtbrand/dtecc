@@ -46,9 +46,18 @@ import {
     verifyToken,
 } from './utils.js';
 import {
+    KV_CHUNK_BYTES,
+    KV_SINGLE_MAX_BYTES,
+    MAX_CHUNKED_KV_BYTES,
+    MAX_R2_UPLOAD_BYTES,
+    abortChunkedUpload,
+    completeChunkedUpload,
     createCloudBackup,
     deleteCloudObject,
+    getChunkedUploadSession,
     getStorageStatus,
+    initChunkedUpload,
+    putChunkedUploadPart,
     resolveIntegrationConfig,
     sendTransactionalEmail,
     sendSmsOtp,
@@ -7297,6 +7306,169 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         if (deny) return deny;
         if (request.method !== 'POST') return jsonResponse({ success: false, message: 'Method Not Allowed' }, 405);
 
+        const allowedMimeExts = {
+            'image/jpeg': 'jpg',
+            'image/jpg': 'jpg',
+            'image/png': 'png',
+            'image/webp': 'webp',
+            'image/gif': 'gif',
+            'image/avif': 'avif',
+            'application/pdf': 'pdf',
+            'video/mp4': 'mp4',
+            'video/webm': 'webm',
+            'video/quicktime': 'mov',
+            'application/json': 'json',
+        };
+        const blockedExts = new Set([
+            'php', 'phtml', 'phar', 'js', 'mjs', 'html', 'htm', 'exe', 'sh', 'bat', 'cmd', 'py', 'pl', 'cgi', 'asp', 'aspx',
+        ]);
+        const validateUploadMeta = (rawName, rawMime) => {
+            const cleanMime = String(rawMime || '').split(';')[0].trim().toLowerCase();
+            if (!allowedMimeExts[cleanMime]) {
+                return { error: `Unsupported MIME type: ${rawMime || 'unknown'}` };
+            }
+            const safeName = String(rawName || 'upload.bin').trim();
+            const rawExt = safeName.includes('.')
+                ? safeName.split('.').pop().toLowerCase().replace(/[^a-z0-9]/gi, '')
+                : '';
+            if (rawExt && blockedExts.has(rawExt)) {
+                return { error: `Disallowed file extension: .${rawExt}` };
+            }
+            return { cleanMime, ext: allowedMimeExts[cleanMime], filename: safeName };
+        };
+        const resolveMaxBytes = () => {
+            const envCapMb = Number(env.MAX_UPLOAD_MB || 0);
+            if (envCapMb > 0) return envCapMb * 1048576;
+            if (env.MEDIA_BUCKET) return MAX_R2_UPLOAD_BYTES;
+            if (env.KV) return MAX_CHUNKED_KV_BYTES;
+            return KV_SINGLE_MAX_BYTES;
+        };
+
+        const action = String(url.searchParams.get('action') || '').trim().toLowerCase();
+
+        // ── Chunked / Resumable Upload API (for large Reels & HD videos up to 200 MB on KV / 500 MB on R2) ──
+        if (action === 'init') {
+            const body = await readRequestBody(request);
+            const metaCheck = validateUploadMeta(body.filename, body.content_type || body.mime_type);
+            if (metaCheck.error) return jsonResponse({ success: false, message: metaCheck.error }, 400);
+
+            const totalSize = Number(body.total_size || body.size_bytes || 0);
+            if (!Number.isFinite(totalSize) || totalSize <= 0) {
+                return jsonResponse({ success: false, message: 'Valid total_size (bytes) is required.' }, 400);
+            }
+            const maxBytes = resolveMaxBytes();
+            if (totalSize > maxBytes) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        code: 'PAYLOAD_TOO_LARGE',
+                        message: `File exceeds the maximum ${Math.round(maxBytes / 1048576)}MB cloud upload limit.`,
+                    },
+                    413
+                );
+            }
+
+            const requestedChunk = Number(body.chunk_size || KV_CHUNK_BYTES);
+            const chunkSize = Math.max(512 * 1024, Math.min(KV_CHUNK_BYTES, requestedChunk || KV_CHUNK_BYTES));
+            const totalChunks = Math.ceil(totalSize / chunkSize);
+            if (totalChunks > 120) {
+                return jsonResponse({ success: false, message: 'Too many chunks requested for this file.' }, 400);
+            }
+
+            const rand = new Uint8Array(4);
+            crypto.getRandomValues(rand);
+            const fileKey = `uploads/dt_${Date.now()}_${toBase64Url(rand)}.${metaCheck.ext}`;
+            const upSess = await initChunkedUpload(env, {
+                fileKey,
+                filename: metaCheck.filename,
+                contentType: metaCheck.cleanMime,
+                totalSize,
+                totalChunks,
+                chunkSize,
+                uploadedBy: session.admin?.email || 'admin',
+            });
+            return jsonResponse({
+                success: true,
+                upload_id: upSess.uploadId,
+                file_key: upSess.fileKey,
+                backend: upSess.backend,
+                chunk_size: upSess.chunkSize,
+                total_chunks: upSess.totalChunks,
+                max_upload_mb: Math.round(maxBytes / 1048576),
+            });
+        }
+
+        if (action === 'chunk') {
+            const uploadId = String(url.searchParams.get('upload_id') || request.headers.get('x-upload-id') || '').trim();
+            const chunkIdxRaw = url.searchParams.get('chunk_index') ?? request.headers.get('x-chunk-index');
+            const upSess = await getChunkedUploadSession(env, uploadId);
+            if (!upSess) {
+                return jsonResponse({ success: false, code: 'UPLOAD_EXPIRED', message: 'Upload session not found or expired.' }, 404);
+            }
+            if (upSess.uploadedBy && session.admin?.email && upSess.uploadedBy !== session.admin.email) {
+                return jsonResponse({ success: false, message: 'Forbidden upload session owner mismatch.' }, 403);
+            }
+            const ctLower = (request.headers.get('content-type') || '').toLowerCase();
+            let chunkBytes = null;
+            if (ctLower.includes('multipart/form-data')) {
+                const fd = await request.formData();
+                const part = fd.get('chunk') || fd.get('file');
+                if (!part || typeof part === 'string') {
+                    return jsonResponse({ success: false, message: 'Missing chunk binary.' }, 400);
+                }
+                chunkBytes = new Uint8Array(await part.arrayBuffer());
+            } else {
+                chunkBytes = new Uint8Array(await request.arrayBuffer());
+            }
+            try {
+                const res = await putChunkedUploadPart(env, upSess, Number(chunkIdxRaw), chunkBytes);
+                return jsonResponse({ success: true, upload_id: uploadId, ...res });
+            } catch (err) {
+                return jsonResponse({ success: false, message: err instanceof Error ? err.message : 'Chunk write failed.' }, 400);
+            }
+        }
+
+        if (action === 'complete') {
+            const body = await readRequestBody(request);
+            const uploadId = String(body.upload_id || url.searchParams.get('upload_id') || '').trim();
+            const upSess = await getChunkedUploadSession(env, uploadId);
+            if (!upSess) {
+                return jsonResponse({ success: false, code: 'UPLOAD_EXPIRED', message: 'Upload session not found or expired.' }, 404);
+            }
+            if (upSess.uploadedBy && session.admin?.email && upSess.uploadedBy !== session.admin.email) {
+                return jsonResponse({ success: false, message: 'Forbidden upload session owner mismatch.' }, 403);
+            }
+            try {
+                const stored = await completeChunkedUpload(env, upSess);
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'media_upload',
+                    'media',
+                    stored.file_key,
+                    `Uploaded ${stored.filename} (${stored.storage_backend}, ${stored.total_chunks} chunks)`,
+                    request
+                );
+                return jsonResponse({ success: true, ...stored }, 201);
+            } catch (err) {
+                return jsonResponse({ success: false, message: err instanceof Error ? err.message : 'Upload finalization failed.' }, 409);
+            }
+        }
+
+        if (action === 'abort') {
+            const body = await readRequestBody(request);
+            const uploadId = String(body.upload_id || url.searchParams.get('upload_id') || '').trim();
+            const upSess = await getChunkedUploadSession(env, uploadId);
+            if (upSess) {
+                if (upSess.uploadedBy && session.admin?.email && upSess.uploadedBy !== session.admin.email) {
+                    return jsonResponse({ success: false, message: 'Forbidden upload session owner mismatch.' }, 403);
+                }
+                await abortChunkedUpload(env, upSess);
+            }
+            return jsonResponse({ success: true, aborted: true });
+        }
+
+        // ── Fast Single-Shot Upload (Images & small clips; auto-chunks in KV if > 20 MB) ──
         const ct = (request.headers.get('content-type') || '').toLowerCase();
         let filename = 'upload.bin';
         let contentType = 'application/octet-stream';
@@ -7322,85 +7494,29 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         }
 
-        const allowedMimeExts = {
-            'image/jpeg': 'jpg',
-            'image/png': 'png',
-            'image/webp': 'webp',
-            'image/gif': 'gif',
-            'image/avif': 'avif',
-            'application/pdf': 'pdf',
-            'video/mp4': 'mp4',
-            'video/webm': 'webm',
-            'video/quicktime': 'mov',
-            'application/json': 'json',
-        };
-        const cleanMime = String(contentType || '')
-            .split(';')[0]
-            .trim()
-            .toLowerCase();
-        if (!allowedMimeExts[cleanMime]) {
-            return jsonResponse({ success: false, message: `Unsupported MIME type: ${contentType}` }, 400);
+        const metaCheck = validateUploadMeta(filename, contentType);
+        if (metaCheck.error) {
+            return jsonResponse({ success: false, message: metaCheck.error }, 400);
         }
-        const rawExt = filename.includes('.')
-            ? filename
-                  .split('.')
-                  .pop()
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]/gi, '')
-            : '';
-        const blockedExts = new Set([
-            'php',
-            'phtml',
-            'phar',
-            'js',
-            'mjs',
-            'html',
-            'htm',
-            'exe',
-            'sh',
-            'bat',
-            'cmd',
-            'py',
-            'pl',
-            'cgi',
-            'asp',
-            'aspx',
-        ]);
-        if (rawExt && blockedExts.has(rawExt)) {
-            return jsonResponse({ success: false, message: `Disallowed file extension: .${rawExt}` }, 400);
-        }
-        const ext = allowedMimeExts[cleanMime];
-        const kvMaxBytes = 24 * 1024 * 1024;
-        if (!env.MEDIA_BUCKET && bytes.byteLength > kvMaxBytes) {
+        const maxBytes = resolveMaxBytes();
+        if (bytes.byteLength > maxBytes) {
             return jsonResponse(
                 {
                     success: false,
                     code: 'PAYLOAD_TOO_LARGE',
-                    message:
-                        'File exceeds the 24MB Cloudflare KV hardware limit. Images are auto-optimized to WebP; bind R2 (MEDIA_BUCKET) for larger videos.',
-                },
-                413
-            );
-        }
-        const envCapMb = Number(env.MAX_UPLOAD_MB || 0);
-        if (envCapMb > 0 && bytes.byteLength > envCapMb * 1048576) {
-            return jsonResponse(
-                {
-                    success: false,
-                    code: 'PAYLOAD_TOO_LARGE',
-                    message: `File exceeds the configured ${envCapMb}MB upload limit.`,
+                    message: `File exceeds the maximum ${Math.round(maxBytes / 1048576)}MB cloud upload limit.`,
                 },
                 413
             );
         }
         const rand = new Uint8Array(4);
         crypto.getRandomValues(rand);
-        const fileKey = `uploads/dt_${Date.now()}_${toBase64Url(rand)}.${ext}`;
+        const fileKey = `uploads/dt_${Date.now()}_${toBase64Url(rand)}.${metaCheck.ext}`;
         const stored = await storeCloudObject(env, {
             fileKey,
-            filename,
+            filename: metaCheck.filename,
             bytes,
-            contentType,
+            contentType: metaCheck.cleanMime,
             uploadedBy: session.admin?.email || 'admin',
         });
         await logAudit(
@@ -7409,7 +7525,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             'media_upload',
             'media',
             fileKey,
-            `Uploaded ${filename} (${stored.storage_backend})`,
+            `Uploaded ${metaCheck.filename} (${stored.storage_backend})`,
             request
         );
         return jsonResponse({ success: true, ...stored }, 201);
