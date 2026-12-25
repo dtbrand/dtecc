@@ -1944,15 +1944,27 @@
     };
 
     window.syncReelsScrollbar = function () {
-        if (!reelsTrack || !reelsThumb) return;
+        if (!reelsTrack) return;
+        var cardCnt = reelsTrack.querySelectorAll('.home-reel-card').length;
+        reelsTrack.setAttribute('data-reel-count', String(cardCnt));
+        var reelsSec = document.getElementById('section-reels');
+        if (cardCnt === 0 && reelsSec) {
+            reelsSec.style.display = 'none';
+            return;
+        }
+        if (reelsSec) reelsSec.style.display = '';
         var scrollLeft = reelsTrack.scrollLeft;
-        var maxScroll = reelsTrack.scrollWidth - reelsTrack.clientWidth;
+        var maxScroll = Math.max(0, reelsTrack.scrollWidth - reelsTrack.clientWidth);
+        if (reelsSec) {
+            reelsSec.classList.toggle('reels-no-scroll', cardCnt <= 2 || maxScroll <= 4);
+        }
+        if (!reelsThumb) return;
         if (maxScroll <= 0) {
             reelsThumb.style.width = '100%';
             reelsThumb.style.transform = 'translateX(0%)';
             return;
         }
-        var visibleRatio = Math.max(0.15, Math.min(1, reelsTrack.clientWidth / reelsTrack.scrollWidth));
+        var visibleRatio = Math.max(0.18, Math.min(1, reelsTrack.clientWidth / reelsTrack.scrollWidth));
         reelsThumb.style.width = visibleRatio * 100 + '%';
         var scrollPercent = scrollLeft / maxScroll;
         var maxTranslatePercent = ((1 - visibleRatio) / visibleRatio) * 100;
@@ -2725,6 +2737,60 @@
         }
         var recCountEl = document.getElementById('recAllPicksCount');
         if (recCountEl) recCountEl.textContent = String(visibleList.length);
+
+        // Sync #homeReelsTrack (strictly real live D1 products, video-first, zero deleted demo cards!)
+        var rTrack = document.getElementById('homeReelsTrack');
+        var rSec = document.getElementById('section-reels');
+        if (rTrack) {
+            var hasProductVideo = function (prod) {
+                if (!prod) return false;
+                if (prod.has_video === true || String(prod.video || '').trim() !== '') return true;
+                if (Array.isArray(prod.videos) && prod.videos.length > 0) return true;
+                if (String(prod.embed || '').trim() !== '') return true;
+                if (Array.isArray(prod.embeds) && prod.embeds.length > 0) return true;
+                if (Array.isArray(prod.embed_links) && prod.embed_links.length > 0) return true;
+                return false;
+            };
+            var reelPool = visibleList.slice().sort(function (a, b) {
+                var va = hasProductVideo(a) ? 1 : 0;
+                var vb = hasProductVideo(b) ? 1 : 0;
+                return vb - va || Number(b.id) - Number(a.id);
+            }).slice(0, 12);
+
+            if (reelPool.length === 0) {
+                rTrack.innerHTML = '';
+                if (rSec) rSec.style.display = 'none';
+            } else {
+                if (rSec) rSec.style.display = '';
+                rTrack.innerHTML = reelPool.map(function (rp) {
+                    var pid = Number(rp.id || 0);
+                    var rImg = rp.primary_image || rp.image || (Array.isArray(rp.images) && rp.images[0]) || '/assets/images/no-image.svg';
+                    var rName = String(rp.name || rp.title || "DT Brand's Attire").trim();
+                    var rMeta = String(rp.fabric || rp.category_name || rp.category || '').trim();
+                    var rPrice = Number(rp.effective_price ?? rp.effective_customer_price ?? rp.price ?? 0);
+                    var rReviews = Number(rp.reviews_count || 0);
+                    var hasVid = hasProductVideo(rp);
+                    var noImg = rImg === '/assets/images/no-image.svg';
+                    return (
+                        '<div class="home-reel-card" data-product-id="' + escHomeAttr(pid) + '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' + pid + ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +
+                        '<div class="reel-media-box">' +
+                        '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />' +
+                        '<div class="reel-top-bar">' +
+                        '<span class="reel-live-tag' + (hasVid ? '' : ' reel-tag-atelier') + '"><span class="reel-pulse-dot' + (hasVid ? '' : ' gold') + '"></span>' + (hasVid ? 'LIVE VIDEO' : 'ATELIER') + '</span>' +
+                        (rReviews > 0 ? '<span class="reel-views-pill"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' + rReviews.toLocaleString('en-IN') + '</span>' : '') +
+                        '</div>' +
+                        '<div class="reel-center-play"><div class="reel-play-btn"><svg viewBox="0 0 24 24" class="reel-play-svg"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></div></div>' +
+                        '<div class="reel-info-overlay">' +
+                        '<h4 class="reel-title">' + escHomeAttr(rName) + '</h4>' +
+                        '<div class="reel-meta-row">' +
+                        (rMeta ? '<span class="reel-fabric">' + escHomeAttr(rMeta) + '</span>' : '') +
+                        '<span class="reel-price">' + (rPrice > 0 ? '₹' + Math.round(rPrice).toLocaleString('en-IN') : 'Price on request') + '</span>' +
+                        '</div></div></div></div>'
+                    );
+                }).join('');
+            }
+            if (typeof window.syncReelsScrollbar === 'function') window.syncReelsScrollbar();
+        }
     }
 
     var _lastHomeSyncSig = '';
@@ -2746,6 +2812,12 @@
                                 p.stock_qty,
                                 p.status,
                                 p.badge,
+                                p.primary_image || p.image || '',
+                                p.video || '',
+                                Array.isArray(p.videos) ? p.videos.length : 0,
+                                Array.isArray(p.embed_links || p.embeds) ? (p.embed_links || p.embeds).length : 0,
+                                p.fabric || '',
+                                p.category || p.category_name || '',
                             ];
                         })
                     );
@@ -2760,6 +2832,7 @@
 
     function bootHomeSyncAndSlider() {
         syncHomeCatalogDom(window.shopProductsData || products);
+        fetchAndSyncHomeCatalog();
         initCoyuHeroVideoSlider();
     }
 

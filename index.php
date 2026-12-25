@@ -1291,11 +1291,11 @@ $total_products = count($products);
                         $rReviews = (int)($rp['reviews_count'] ?? 0);
                         $hasVid = !empty($rp['has_video']) || !empty($rp['video']) || !empty($rp['videos']);
                     ?>
-                    <div class="home-reel-card" onclick="if(typeof window.openReelsModal==='function') window.openReelsModal(<?php echo (int)$rIdx; ?>);" role="button" tabindex="0">
+                    <div class="home-reel-card" data-product-id="<?php echo (int)$rp['id']; ?>" onclick="if(typeof window.openReelByProductId==='function'){window.openReelByProductId(<?php echo (int)$rp['id']; ?>);}else if(typeof window.openReelsModal==='function'){window.openReelsModal(<?php echo (int)$rIdx; ?>);}" role="button" tabindex="0">
                         <div class="reel-media-box">
                             <img src="<?php echo htmlspecialchars($rImg); ?>" alt="<?php echo htmlspecialchars($rName); ?>" class="reel-img" loading="lazy"<?php echo $rImg === '/assets/images/no-image.svg' ? ' style="opacity:.45;"' : ''; ?> />
                             <div class="reel-top-bar">
-                                <span class="reel-live-tag"><span class="reel-pulse-dot<?php echo $hasVid ? '' : ' gold'; ?>"></span> <?php echo $hasVid ? 'LIVE VIDEO' : 'ORIGINAL'; ?></span>
+                                <span class="reel-live-tag<?php echo $hasVid ? '' : ' reel-tag-atelier'; ?>"><span class="reel-pulse-dot<?php echo $hasVid ? '' : ' gold'; ?>"></span> <?php echo $hasVid ? 'LIVE VIDEO' : 'ATELIER'; ?></span>
                                 <?php if ($rReviews > 0): ?>
                                 <span class="reel-views-pill">
                                     <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>

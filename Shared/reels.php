@@ -58,7 +58,15 @@ body.reels-open #dtMobileBottomNav {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.68);
+    transform: translateY(20px) scale(0.96);
+    opacity: 0;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    will-change: transform, opacity;
+}
+.reels-overlay.open .reels-wrapper {
+    transform: translateY(0) scale(1);
+    opacity: 1;
 }
 @media (min-width: 768px) {
     .reels-wrapper {
@@ -556,6 +564,14 @@ body.reels-open #dtMobileBottomNav {
         return window.openReelsModal(targetProduct || window.currentProductData, 0);
     };
 
+    window.openReelByProductId = function(pid) {
+        var list = (Array.isArray(window.allProducts) && window.allProducts.length)
+            ? window.allProducts
+            : (Array.isArray(window.shopProductsData) ? window.shopProductsData : []);
+        var found = list.find(function(x) { return String(x && x.id) === String(pid); });
+        return window.openReelsModal(found || 0, 0);
+    };
+
     window.openReelsModal = function(targetOrIndex, startIndex) {
         var overlay = document.getElementById('reelsModalOverlay');
         var track = document.getElementById('reelsTrack');
@@ -572,17 +588,27 @@ body.reels-open #dtMobileBottomNav {
 
         var allReelEntries = [];
 
-        // If a target product is specified (e.g. from single product page), put all its videos first!
+        // If a target product is specified (e.g. from single product page or reel card), put it first!
         if (targetProduct) {
             var targetVids = extractProductVideos(targetProduct);
-            targetVids.forEach(function(vItem, vIdx) {
+            if (targetVids.length > 0) {
+                targetVids.forEach(function(vItem, vIdx) {
+                    allReelEntries.push({
+                        product: targetProduct,
+                        media: vItem,
+                        videoIndex: vIdx,
+                        totalProductVideos: targetVids.length
+                    });
+                });
+            } else {
+                var tPoster = (targetProduct.image && targetProduct.image !== '/assets/images/no-image.svg' && targetProduct.has_photo !== false) ? targetProduct.image : '';
                 allReelEntries.push({
                     product: targetProduct,
-                    media: vItem,
-                    videoIndex: vIdx,
-                    totalProductVideos: targetVids.length
+                    media: { kind: 'image', src: tPoster },
+                    videoIndex: 0,
+                    totalProductVideos: 1
                 });
-            });
+            }
         }
 
         // Add other catalog products' videos

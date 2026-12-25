@@ -11521,3 +11521,301 @@ input[type='range'].sf-range::-moz-range-thumb {
         padding: 12px !important;
     }
 }
+
+/* ═════════════════════════════════════════════════════════════════════
+   NEXT-LEVEL REELS UI, AUTO-GAP, SMOOTH TRANSITIONS & WA CONCIERGE CTA
+═════════════════════════════════════════════════════════════════════ */
+.section-reels-luxury {
+    padding: clamp(28px, 4vw, 48px) 0 clamp(26px, 3.6vw, 46px) 0 !important;
+    background:
+        radial-gradient(circle at 12% 0%, rgba(212, 175, 55, 0.11) 0%, transparent 48%),
+        radial-gradient(circle at 90% 100%, rgba(138, 104, 31, 0.08) 0%, transparent 46%),
+        linear-gradient(180deg, #fffdf9 0%, #f9f4e9 100%) !important;
+}
+
+.reels-section-tag {
+    background: rgba(138, 104, 31, 0.1) !important;
+    color: #7c5c19 !important;
+    border: 1px solid rgba(184, 134, 11, 0.35) !important;
+    border-radius: 999px !important;
+    padding: 4px 10px !important;
+    font-size: 0.65rem !important;
+    letter-spacing: 0.08em !important;
+}
+
+.reels-open-all-btn {
+    background: linear-gradient(135deg, #1b1712 0%, #3a2d15 55%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    border: 1px solid rgba(212, 175, 55, 0.55) !important;
+    box-shadow: 0 6px 18px rgba(24, 21, 18, 0.22) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
+}
+.reels-open-all-btn:hover {
+    transform: translateY(-2px) scale(1.02) !important;
+    box-shadow: 0 10px 24px rgba(138, 104, 31, 0.35) !important;
+}
+.reels-open-all-btn:active {
+    transform: scale(0.97) !important;
+}
+
+.home-reels-strip {
+    scroll-snap-type: x proximity !important;
+    -webkit-overflow-scrolling: touch !important;
+    gap: 12px !important;
+    padding: 8px 2px 14px 2px !important;
+}
+
+.home-reel-card {
+    border-radius: 16px !important;
+    border: 1px solid rgba(212, 175, 55, 0.28) !important;
+    background: #0f0d0a !important;
+    box-shadow: 0 8px 24px rgba(18, 15, 11, 0.14) !important;
+    transition:
+        transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.28s ease !important;
+    will-change: transform;
+}
+.home-reel-card:hover {
+    transform: translateY(-5px) scale(1.015) !important;
+    border-color: rgba(212, 175, 55, 0.72) !important;
+    box-shadow: 0 16px 34px rgba(24, 21, 18, 0.24) !important;
+}
+.home-reel-card:active {
+    transform: scale(0.975) !important;
+}
+
+.reel-img {
+    object-position: top center !important;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.home-reel-card:hover .reel-img {
+    transform: scale(1.06) !important;
+}
+
+.reel-live-tag {
+    background: rgba(185, 28, 28, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    letter-spacing: 0.06em !important;
+    border-radius: 999px !important;
+}
+.reel-live-tag.reel-tag-atelier {
+    background: rgba(18, 15, 11, 0.68) !important;
+    border: 1px solid rgba(212, 175, 55, 0.55) !important;
+    color: #fde68a !important;
+}
+
+.reel-play-btn {
+    background: rgba(15, 13, 10, 0.52) !important;
+    border: 1.5px solid rgba(245, 214, 128, 0.9) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease !important;
+}
+.home-reel-card:hover .reel-play-btn {
+    transform: scale(1.12) !important;
+    background: linear-gradient(135deg, #8a681f, #d4af37) !important;
+}
+
+.reel-media-box::after {
+    height: 58% !important;
+    background: linear-gradient(0deg, rgba(10, 8, 6, 0.94) 0%, rgba(10, 8, 6, 0.56) 44%, rgba(10, 8, 6, 0) 100%) !important;
+}
+
+.reel-info-overlay {
+    padding: 0 11px 11px 11px !important;
+}
+.reel-meta-row {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px 6px !important;
+}
+.reel-fabric {
+    color: #f3d98b !important;
+    max-width: 100%;
+}
+.reel-price {
+    background: rgba(212, 175, 55, 0.22) !important;
+    border: 1px solid rgba(212, 175, 55, 0.6) !important;
+    color: #fff8e7 !important;
+    border-radius: 6px !important;
+    padding: 2px 7px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em;
+    flex-shrink: 0;
+}
+
+/* Auto-gap rules for Reels: 1 = centered spotlight, 2 = balanced 2-col row */
+.home-reels-strip[data-reel-count="1"],
+.home-reels-strip:has(> .home-reel-card:only-child) {
+    justify-content: center !important;
+    overflow-x: visible !important;
+    padding: 8px 0 8px !important;
+}
+.home-reels-strip[data-reel-count="1"] > .home-reel-card,
+.home-reels-strip > .home-reel-card:only-child {
+    flex: 0 1 340px !important;
+    width: 100% !important;
+    max-width: 340px !important;
+}
+.home-reels-strip[data-reel-count="2"],
+.home-reels-strip:has(> .home-reel-card:nth-child(2):last-child) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    overflow-x: visible !important;
+    max-width: 680px;
+    margin: 0 auto !important;
+    gap: 12px !important;
+    padding: 8px 0 8px !important;
+}
+.home-reels-strip[data-reel-count="2"] > .home-reel-card,
+.home-reels-strip:has(> .home-reel-card:nth-child(2):last-child) > .home-reel-card {
+    flex: initial !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+.section-reels-luxury.reels-no-scroll .reels-nav-arrows,
+.section-reels-luxury.reels-no-scroll .reels-scrollbar-track,
+.section-reels-luxury:has(.home-reels-strip > .home-reel-card:only-child) .reels-nav-arrows,
+.section-reels-luxury:has(.home-reels-strip > .home-reel-card:only-child) .reels-scrollbar-track,
+.section-reels-luxury:has(.home-reels-strip > .home-reel-card:nth-child(2):last-child) .reels-nav-arrows,
+.section-reels-luxury:has(.home-reels-strip > .home-reel-card:nth-child(2):last-child) .reels-scrollbar-track {
+    display: none !important;
+}
+
+/* Mobile: spacious 2.12 cards per row instead of cramped 3 slivers */
+@media (max-width: 767px) {
+    .reels-header-flex {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 10px !important;
+        margin-bottom: 14px !important;
+    }
+    .reels-open-all-btn {
+        padding: 8px 14px !important;
+        font-size: 0.74rem !important;
+    }
+    .home-reels-strip {
+        gap: 10px !important;
+        padding: 6px 2px 12px 2px !important;
+    }
+    .home-reel-card {
+        flex: 0 0 calc((100% - 12px) / 2.12) !important;
+        border-radius: 14px !important;
+    }
+    .reel-media-box {
+        aspect-ratio: 9 / 14 !important;
+    }
+    .reel-top-bar {
+        padding: 8px 8px 0 8px !important;
+    }
+    .reel-live-tag {
+        font-size: 0.56rem !important;
+        padding: 3px 7px !important;
+    }
+    .reel-play-btn {
+        width: 38px !important;
+        height: 38px !important;
+    }
+    .reel-play-svg {
+        width: 14px !important;
+        height: 14px !important;
+    }
+    .reel-info-overlay {
+        padding: 0 9px 10px 9px !important;
+    }
+    .reel-title {
+        font-size: 0.74rem !important;
+        line-height: 1.24 !important;
+        margin-bottom: 4px !important;
+    }
+    .reel-meta-row {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 4px !important;
+    }
+    .reel-fabric {
+        font-size: 0.62rem !important;
+    }
+    .reel-price {
+        font-size: 0.7rem !important;
+        padding: 2px 7px !important;
+    }
+}
+
+/* Luxury Obsidian-Emerald & Gold WhatsApp Concierge Banner */
+.home-wa-concierge-section {
+    padding: clamp(14px, 2.4vw, 24px) 0 clamp(22px, 3vw, 32px) !important;
+    background: linear-gradient(180deg, #f9f4e9 0%, #f1eadb 100%) !important;
+}
+.home-wa-card {
+    background:
+        radial-gradient(circle at 8% 15%, rgba(34, 197, 94, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 92% 85%, rgba(212, 175, 55, 0.2) 0%, transparent 48%),
+        linear-gradient(135deg, #0b1f18 0%, #0f2c22 52%, #181410 100%) !important;
+    border: 1px solid rgba(212, 175, 55, 0.36) !important;
+    border-radius: 18px !important;
+    padding: clamp(18px, 2.8vw, 26px) !important;
+    box-shadow: 0 14px 34px rgba(10, 18, 14, 0.26) !important;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease !important;
+}
+.home-wa-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 40px rgba(10, 18, 14, 0.32) !important;
+}
+.home-wa-icon-large {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%) !important;
+    border: 1.5px solid rgba(110, 231, 183, 0.45) !important;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.25) !important;
+}
+.home-wa-title {
+    color: #fffaf0 !important;
+    letter-spacing: -0.01em;
+}
+.home-wa-sub {
+    color: #d7e5dc !important;
+}
+.home-wa-btn {
+    background: linear-gradient(135deg, #22c55e 0%, #15803d 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(187, 247, 208, 0.45) !important;
+    border-radius: 999px !important;
+    padding: 11px 22px !important;
+    font-weight: 700 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    box-shadow: 0 8px 20px rgba(22, 163, 74, 0.35) !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease !important;
+}
+.home-wa-btn svg {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-wa-btn:hover {
+    transform: translateY(-1px) scale(1.02) !important;
+    box-shadow: 0 12px 26px rgba(22, 163, 74, 0.45) !important;
+}
+.home-wa-btn:hover svg {
+    transform: translateX(3px);
+}
+.home-wa-btn:active {
+    transform: scale(0.97) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-reel-card,
+    .reel-img,
+    .reel-play-btn,
+    .reels-open-all-btn,
+    .home-wa-card,
+    .home-wa-btn,
+    .home-wa-btn svg,
+    .reel-pulse-dot {
+        animation: none !important;
+        transition: none !important;
+    }
+}
