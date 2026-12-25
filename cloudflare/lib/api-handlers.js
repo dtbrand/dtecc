@@ -57,6 +57,13 @@ import {
 } from './storage.js';
 import { buildAdminDashboardPayload } from './admin-data.js';
 import {
+    handleMobileAuthApi,
+    handleMobileConfigApi,
+    handleMobileDevicesApi,
+    handleUserNotificationsApi,
+    handleImageSearchApi,
+} from './mobile-handlers.js';
+import {
     buildInvoicePdfBytes,
     buildMetaCatalogFeedCsv,
     buildMetaCatalogFeedXml,
@@ -5666,11 +5673,27 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 );
             }
             const ord = await env.DB.prepare(
-                'SELECT id, total_amount, payment_status, customer_name, customer_phone FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+                'SELECT id, customer_id, total_amount, payment_status, customer_name, customer_phone FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
             )
                 .bind(orderNumber)
                 .first();
             if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            // Ownership check: admin, owning signed-in customer, or matching 10-digit phone for guest checkout
+            const isOwnerUser =
+                session.user?.id && ord.customer_id && Number(session.user.id) === Number(ord.customer_id);
+            const suppliedPhone = normalizePhone10(body.phone || body.customer_phone || '');
+            const orderPhone = normalizePhone10(ord.customer_phone || '');
+            const isPhoneMatch = suppliedPhone.length === 10 && orderPhone.length === 10 && suppliedPhone === orderPhone;
+            if (!session.isAdmin && !isOwnerUser && !isPhoneMatch) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'forbidden',
+                        message: 'Please sign in as the order owner or provide the matching mobile number to submit a UTR reference.',
+                    },
+                    403
+                );
+            }
             if (String(ord.payment_status || '').toLowerCase() === 'paid') {
                 return jsonResponse({ success: false, message: 'Order is already marked paid.' }, 409);
             }
@@ -11188,7 +11211,9 @@ async function verifyAdminCsrf(request, url, env, session) {
     const originHdr = request.headers.get('origin');
     if (originHdr) {
         try {
-            if (new URL(originHdr).origin !== url.origin) {
+            const parsedOrigin = new URL(originHdr).origin;
+            const allowedOrigins = new Set([url.origin, 'https://localhost', 'http://localhost', 'capacitor://localhost']);
+            if (!allowedOrigins.has(parsedOrigin)) {
                 return jsonResponse(
                     {
                         success: false,
@@ -11323,7 +11348,34 @@ async function verifyAdminCsrf(request, url, env, session) {
 export async function routeApiRequest(request, url, env, session, ctx) {
     const path = url.pathname;
     if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204 });
+        const reqOrigin = request.headers.get('origin') || '';
+        const allowedCapacitor = new Set([url.origin, 'https://localhost', 'http://localhost', 'capacitor://localhost']);
+        const allowOrigin = allowedCapacitor.has(reqOrigin) ? reqOrigin : url.origin;
+        return new Response(null, {
+            status: 204,
+            headers: {
+                'access-control-allow-origin': allowOrigin,
+                'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+                'access-control-allow-headers': 'Content-Type, Authorization, X-CSRF-Token, X-XSRF-Token',
+                'access-control-allow-credentials': 'true',
+                'access-control-max-age': '86400',
+            },
+        });
+    }
+    if (path === '/api/mobile_config.php' || path === '/api/mobile_config') {
+        return handleMobileConfigApi(request, url, env, session);
+    }
+    if (path === '/api/mobile_devices.php' || path === '/api/mobile_devices') {
+        return handleMobileDevicesApi(request, url, env, session);
+    }
+    if (path === '/api/mobile_auth.php' || path === '/api/mobile_auth') {
+        return handleMobileAuthApi(request, url, env, session);
+    }
+    if (path === '/api/user_notifications.php' || path === '/api/user_notifications') {
+        return handleUserNotificationsApi(request, url, env, session);
+    }
+    if (path === '/api/image_search.php' || path === '/api/image_search') {
+        return handleImageSearchApi(request);
     }
     // Public Meta Commerce Manager / WhatsApp Catalog Data Feed (zero auth, retail-only prices!)
     if (
@@ -13703,27 +13755,42 @@ export async function routeApiRequest(request, url, env, session, ctx) {
         const createStatus =
             session.isAdmin && ['approved', 'pending', 'rejected'].includes(String(body.status || ''))
                 ? String(body.status)
-                : 'approved';
+                : 'pending';
+        let isVerifiedBuyer = 0;
+        if (session.user?.id) {
+            const ord = await env.DB.prepare(
+                "SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.customer_id = ? AND oi.product_id = ? AND LOWER(o.status) IN ('delivered', 'completed') LIMIT 1"
+            )
+                .bind(Number(session.user.id), productId)
+                .first();
+            if (ord) isVerifiedBuyer = 1;
+        }
         const insRev = await env.DB.prepare(
-            'INSERT INTO reviews (product_id, customer_name, rating, review_title, review_text, verified_buyer, status) VALUES (?, ?, ?, ?, ?, 1, ?)'
+            'INSERT INTO reviews (product_id, customer_name, rating, review_title, review_text, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
         )
             .bind(
                 productId,
-                String(body.customer_name || body.name || 'Verified Buyer'),
+                String(body.customer_name || body.name || session.user?.name || 'Customer').trim().slice(0, 100),
                 Math.min(5, Math.max(1, Number(body.rating || 5))),
-                String(body.review_title || ''),
+                String(body.review_title || '').trim().slice(0, 160),
                 text,
+                isVerifiedBuyer,
                 createStatus
             )
             .run();
-        await env.DB.prepare('UPDATE products SET reviews_count = reviews_count + 1 WHERE id = ?')
-            .bind(productId)
-            .run();
+        if (createStatus === 'approved') {
+            await env.DB.prepare('UPDATE products SET reviews_count = reviews_count + 1 WHERE id = ?')
+                .bind(productId)
+                .run();
+        }
         return jsonResponse({
             success: true,
             id: Number(insRev.meta?.last_row_id || 0),
             status: createStatus,
-            message: 'Thank you! Review saved in D1.',
+            message:
+                createStatus === 'approved'
+                    ? 'Thank you! Review published.'
+                    : 'Thank you! Your review has been submitted for moderation.',
         });
     }
 
