@@ -1476,20 +1476,24 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
              SUCCESS OVERLAY
         ══════════════════════════════════════════════════ -->
         <div class="co-success-overlay" id="coSuccessOverlay">
-            <div class="co-success-seal">
-                <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <h2 style="font-family:'Cinzel', serif; font-size:1.45rem; font-weight:800; color:var(--co-gold-primary); margin:0 0 6px;">Order Placed Successfully!</h2>
-            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#KLN-847291</div>
-            <p style="font-size:0.86rem; color:#475569; max-width:400px; line-height:1.5; margin:0 0 20px;" id="coSuccessDesc">
-                Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice has been generated and queued for priority dispatch.
-            </p>
-            <div style="display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px;">
-                <a href="#" class="co-submit-btn dt-btn-emerald" id="coSuccessWhatsAppLink" target="_blank" style="background:linear-gradient(135deg, #15803D 0%, #16A34A 100%); border:1px solid #15803D; color:#FFFFFF; text-decoration:none;">
-                    <svg style="width:20px;height:20px;stroke:#FFFFFF;" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                    <span>Track on Official WhatsApp</span>
-                </a>
-                <button type="button" class="co-coupon-btn dt-btn-pale" style="background:#FAF8F4; border:1.5px solid #8A681F; color:#8A681F;" onclick="window.closeCheckout(); if(typeof window.renderCart==='function')window.renderCart();">Continue Shopping</button>
+            <div class="dt-suc-card">
+                <div class="co-success-seal">
+                    <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <span class="dt-suc-eyebrow">ORDER CONFIRMED</span>
+                <h2 class="dt-suc-title">Order Placed Successfully!</h2>
+                <button type="button" class="dt-suc-order-pill" id="coSuccessOrderId" title="Tap to copy order ID">#KLN-847291</button>
+                <p class="dt-suc-desc" id="coSuccessDesc">
+                    Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice is generated and queued for priority dispatch.
+                </p>
+                <div class="dt-suc-receipt" id="coSuccessReceipt" style="display:none;"></div>
+                <div class="dt-suc-actions">
+                    <a href="/track.php" class="dt-suc-btn-primary" id="coSuccessDetailsLink">
+                        <span>View Order Details</span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                    </a>
+                    <button type="button" class="dt-suc-btn-secondary" onclick="window.closeCheckout(); if(typeof window.renderCart==='function')window.renderCart();">Continue Shopping</button>
+                </div>
             </div>
         </div>
 

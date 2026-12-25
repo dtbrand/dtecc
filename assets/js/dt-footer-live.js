@@ -24,8 +24,9 @@
     }
 
     function hydrateFooter() {
-        // Always wire Checkout security + active payment gateways even on B2B portals without #dtMasterFooter
+        // Always wire Checkout security, active payment gateways & animated Order Success overlay even on B2B portals
         initCheckoutSecurityAndPayments();
+        initOrderSuccessEnhancer();
         var footer = document.getElementById('dtMasterFooter');
         if (!footer) return;
 
@@ -252,6 +253,139 @@
                 }
             })
             .catch(function () {});
+    }
+
+    function initOrderSuccessEnhancer() {
+        var overlay = document.getElementById('coSuccessOverlay');
+        if (!overlay || overlay.dataset.dtSucInit === '1') return;
+        overlay.dataset.dtSucInit = '1';
+
+        var upgradeOverlay = function () {
+            // Wrap legacy flat children into elevated .dt-suc-card if exported HTML doesn't have it yet
+            var card = overlay.querySelector('.dt-suc-card');
+            if (!card) {
+                card = document.createElement('div');
+                card.className = 'dt-suc-card';
+                while (overlay.firstChild) {
+                    card.appendChild(overlay.firstChild);
+                }
+                overlay.appendChild(card);
+            }
+
+            // Sparkle celebration dots (once)
+            if (!overlay.querySelector('.dt-suc-sparkles')) {
+                var sp = document.createElement('div');
+                sp.className = 'dt-suc-sparkles';
+                sp.setAttribute('aria-hidden', 'true');
+                sp.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
+                overlay.insertBefore(sp, card);
+            }
+
+            // Extract real Order Number
+            var idEl = card.querySelector('#coSuccessOrderId');
+            var rawOrder = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+            var trackUrl = '/track.php' + (rawOrder ? '?order=' + encodeURIComponent(rawOrder) : '');
+
+            if (idEl && idEl.dataset.dtCopyBound !== '1') {
+                idEl.dataset.dtCopyBound = '1';
+                idEl.classList.add('dt-suc-order-pill');
+                idEl.style.cursor = 'pointer';
+                idEl.title = 'Tap to copy Order ID';
+                idEl.addEventListener('click', function () {
+                    var txt = String(idEl.textContent || '').replace(/^#/, '').trim();
+                    if (txt && navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(txt).catch(function () {});
+                    }
+                    if (typeof window.showToast === 'function') window.showToast('Order ID copied: ' + txt);
+                });
+            }
+
+            // REMOVE "Track on Official WhatsApp" button completely & wire "View Order Details" + "Continue Shopping"
+            var waBtn = card.querySelector('#coSuccessWhatsAppLink');
+            var detailsHref = trackUrl;
+            var btnWrap = waBtn ? waBtn.parentElement : card.querySelector('.dt-suc-actions');
+            if (waBtn) {
+                var dLink = document.createElement('a');
+                dLink.id = 'coSuccessDetailsLink';
+                dLink.className = 'dt-suc-btn-primary';
+                dLink.href = detailsHref;
+                dLink.innerHTML =
+                    '<span>View Order Details</span>' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+                waBtn.parentNode.replaceChild(dLink, waBtn);
+            } else {
+                var existingDetails = card.querySelector('#coSuccessDetailsLink');
+                if (existingDetails) existingDetails.href = detailsHref;
+            }
+            if (btnWrap) {
+                btnWrap.className = 'dt-suc-actions';
+                btnWrap.querySelectorAll('button').forEach(function (b) {
+                    if (/continue shopping/i.test(b.textContent || '')) {
+                        b.className = 'dt-suc-btn-secondary';
+                    }
+                });
+            }
+
+            // Style heading & description cleanly
+            var h2 = card.querySelector('h2');
+            if (h2) h2.classList.add('dt-suc-title');
+            var desc = card.querySelector('#coSuccessDesc');
+            if (desc) desc.classList.add('dt-suc-desc');
+
+            // Live authenticated Order Receipt Summary from D1 API (owner/admin protected)
+            var receipt = card.querySelector('#coSuccessReceipt');
+            if (!receipt) {
+                receipt = document.createElement('div');
+                receipt.id = 'coSuccessReceipt';
+                receipt.className = 'dt-suc-receipt';
+                receipt.style.display = 'none';
+                var acts = card.querySelector('.dt-suc-actions');
+                if (acts) card.insertBefore(receipt, acts);
+                else card.appendChild(receipt);
+            }
+            if (rawOrder && overlay.classList.contains('active') && receipt.dataset.loadedFor !== rawOrder) {
+                receipt.dataset.loadedFor = rawOrder;
+                fetch('/api/wholesale.php?action=get_order_details&order_number=' + encodeURIComponent(rawOrder), {
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            return null;
+                        });
+                    })
+                    .then(function (res) {
+                        if (!res || !res.success || !res.order) return;
+                        var o = res.order;
+                        var total = Math.round(Number(o.total_amount || 0));
+                        var pay = String(o.payment_method || o.payment_mode || 'COD').toUpperCase();
+                        var st = String(o.status || 'CONFIRMED').toUpperCase();
+                        var pcs = Array.isArray(o.items)
+                            ? o.items.reduce(function (s, it) { return s + Number(it.quantity || it.qty || 1); }, 0)
+                            : 0;
+                        receipt.innerHTML =
+                            '<div class="dt-suc-r-row"><span>Status</span><strong class="dt-suc-status">' + esc(st) + '</strong></div>' +
+                            '<div class="dt-suc-r-row"><span>Payment</span><strong>' + esc(pay) + '</strong></div>' +
+                            (pcs > 0 ? '<div class="dt-suc-r-row"><span>Items</span><strong>' + pcs + ' pcs</strong></div>' : '') +
+                            (total > 0 ? '<div class="dt-suc-r-row total"><span>Total Amount</span><strong>₹' + total.toLocaleString('en-IN') + '</strong></div>' : '');
+                        receipt.style.display = 'flex';
+                    })
+                    .catch(function () {});
+            }
+        };
+
+        upgradeOverlay();
+        if (typeof MutationObserver !== 'undefined') {
+            var obs = new MutationObserver(function () {
+                if (overlay.classList.contains('active')) upgradeOverlay();
+            });
+            obs.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+            var idObs = overlay.querySelector('#coSuccessOrderId');
+            if (idObs) {
+                var obs2 = new MutationObserver(upgradeOverlay);
+                obs2.observe(idObs, { childList: true, characterData: true, subtree: true });
+            }
+        }
     }
 
     function initCheckoutSecurityAndPayments() {
