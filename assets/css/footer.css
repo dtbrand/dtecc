@@ -2894,3 +2894,139 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     background: linear-gradient(90deg, #8a681f 0%, #e7cc7d 60%, #c5a859 100%) !important;
     border-radius: 999px !important;
 }
+
+/* ── Royal Cream Silk & Gold/Silver — Quick View & Size Chart + Real Description Line Gaps ── */
+#pdFullDesc,
+.pd-full-desc,
+.pdp-desc-content,
+.pdp-full-desc,
+.dt-formatted-desc {
+    white-space: pre-line !important;
+    line-height: 1.72 !important;
+    font-size: 0.84rem !important;
+    color: #2c251c !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    letter-spacing: 0.005em !important;
+}
+#pdFullDesc strong,
+.pd-full-desc strong {
+    color: #181512 !important;
+    font-weight: 800 !important;
+}
+.pd-desc-sep {
+    display: block;
+    height: 1px;
+    margin: 9px 0;
+    background: linear-gradient(90deg, rgba(197, 168, 89, 0.42), rgba(186, 194, 206, 0.25), transparent);
+}
+.pd-desc-key {
+    display: inline-block;
+    color: #7c5c19 !important;
+    font-weight: 800 !important;
+    background: rgba(244, 232, 198, 0.55);
+    padding: 0 5px;
+    border-radius: 4px;
+    margin-right: 3px;
+}
+
+/* Elevate Size Chart / Product Details Modal */
+#productDetailsModal .pd-modal-card,
+#productDetailsModal .pd-card,
+#productDetailsModal > div {
+    background:
+        radial-gradient(ellipse 80% 45% at 92% 4%, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0) 60%),
+        radial-gradient(ellipse 70% 40% at 8% 95%, rgba(186, 194, 206, 0.2) 0%, rgba(186, 194, 206, 0) 62%),
+        linear-gradient(170deg, #fffdf9 0%, #f8f2e4 100%) !important;
+    border: 1.5px solid rgba(197, 168, 89, 0.58) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 24px 60px rgba(20, 16, 11, 0.32) !important;
+}
+#productDetailsModal .pd-header {
+    background: linear-gradient(135deg, #181410 0%, #2f2519 100%) !important;
+    border-bottom: 1.5px solid #c5a859 !important;
+    color: #faf5e8 !important;
+    padding: 13px 16px !important;
+}
+#productDetailsModal #pdTitle {
+    font-family: 'Cinzel', Georgia, serif !important;
+    color: #f6dc84 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+}
+#productDetailsModal #pdCategory {
+    color: #dfd6c3 !important;
+    opacity: 0.9 !important;
+}
+#productDetailsModal .pd-close-btn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(212, 175, 55, 0.5) !important;
+    color: #faf5e8 !important;
+    border-radius: 999px !important;
+}
+#productDetailsModal .pd-desc-box,
+#productDetailsModal .pd-specs-section,
+#productDetailsModal .pd-hero-card,
+#productDetailsModal .pd-top-summary {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 1px solid rgba(197, 168, 89, 0.34) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 6px 16px rgba(138, 104, 31, 0.06), inset 0 1px 0 #ffffff !important;
+}
+#productDetailsModal .pd-section-title {
+    color: #7c5c19 !important;
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.28) !important;
+    padding-bottom: 6px !important;
+    margin-bottom: 10px !important;
+}
+#productDetailsModal .pd-size-table {
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(197, 168, 89, 0.35) !important;
+}
+#productDetailsModal .pd-size-table thead th {
+    background: linear-gradient(135deg, #1b1610 0%, #34291b 100%) !important;
+    color: #f6dc84 !important;
+    font-size: 0.66rem !important;
+    letter-spacing: 0.05em !important;
+}
+#productDetailsModal .pd-size-table tbody tr.selected-row {
+    background: linear-gradient(90deg, #fcf4da 0%, #f6e7bd 100%) !important;
+}
+.pd-guide-note {
+    margin-top: 9px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #fbf6ea 0%, #f3efe8 100%);
+    border: 1px solid rgba(197, 168, 89, 0.3);
+    font-size: 0.72rem;
+    color: #4d453a;
+    line-height: 1.5;
+}
+.pd-guide-note strong {
+    color: #7c5c19;
+}
+
+/* Quick View Sheet Royal Cream Silk & Gold/Silver Polish */
+#quickViewModal .qv-sheet,
+#qvModal .qv-sheet {
+    background:
+        radial-gradient(ellipse 80% 40% at 92% 6%, rgba(212, 175, 55, 0.13) 0%, rgba(212, 175, 55, 0) 60%),
+        linear-gradient(175deg, #fffdf9 0%, #f8f2e4 100%) !important;
+    border-top: 2px solid rgba(197, 168, 89, 0.68) !important;
+    border-radius: 24px 24px 0 0 !important;
+}
+#quickViewModal .qv-size-chart-btn,
+#qvModal .qv-size-chart-btn,
+.qv-size-chart-link {
+    background: linear-gradient(135deg, #fffdf8 0%, #f5e9cb 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.55) !important;
+    color: #6f5218 !important;
+    border-radius: 999px !important;
+    padding: 4px 11px !important;
+    font-weight: 800 !important;
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.12) !important;
+}

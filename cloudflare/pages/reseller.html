@@ -115,7 +115,7 @@
         window.openQuickView = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
         window.openQuickViewModal = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
     </script>
-<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm18">
+<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm19">
 </head>
 <body>
 
@@ -8315,45 +8315,57 @@ body.qv-modal-open #dtMobileBottomNav {
     window.closeQuickView = window.closeQV;
     window.closeQuickViewModal = window.closeQV;
 
+    function formatQvFullDescription(raw) {
+        var text = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+        if (!text) {
+            return "Handcrafted luxury ethnic wear from DT Brand's Heritage Collection.\n\n• Premium fabric draping & authentic finish\n• Quality checked at Surat Atelier before dispatch";
+        }
+        var safe = escQv(text);
+        safe = safe.replace(/\s+(?=(?:FABRIC|SAREE\s+LENGTH|BLOUSE\s+PIECE|BLOUSE|LENGTH|WIDTH|WEIGHT|WORK|WEAVE|ZARI|PALLU|BORDER|SIZE|COLOU?RS?|OCCASION|WASH\s+CARE|CARE|RATE|PRICE|NOTE|QUALITY)\s*[:\-])/gi, '\n');
+        safe = safe.replace(/(^|\n)(\s*(?:FABRIC|SAREE\s+LENGTH|BLOUSE\s+PIECE|BLOUSE|LENGTH|WIDTH|WEIGHT|WORK|WEAVE|ZARI|PALLU|BORDER|SIZE|COLOU?RS?|OCCASION|WASH\s+CARE|CARE|RATE|PRICE|NOTE|QUALITY)\s*[:\-])/gi, '$1<strong class="pd-desc-key">$2</strong>');
+        safe = safe.replace(/\n{2,}/g, '<span class="pd-desc-sep"></span>').replace(/\n/g, '<br>');
+        return safe;
+    }
+
     function buildSizeChartHtml(p, activeSize) {
         var szList = parseQvList(p.sizes || p.size, ['Free Size']);
         var catLower = String(p.category_name || p.category || '').toLowerCase();
         var selLower = String(activeSize || '').toLowerCase();
-
         var isApparel = szList.some(function(s) {
             return /^(xs|s|m|l|xl|xxl|2xl|3xl|\d{2})$/i.test(s);
         }) || catLower.indexOf('kurti') !== -1 || catLower.indexOf('gown') !== -1 || catLower.indexOf('lehenga') !== -1;
-
         if (!isApparel) {
             return '<table class="pd-size-table">' +
-                '<thead><tr><th>Fit / Option</th><th>Saree Length</th><th>Blouse Piece</th><th>Bust Compatibility</th></tr></thead>' +
+                '<thead><tr><th>Measurement / Fit</th><th>Standard Spec</th><th>Blouse / Cut</th><th>Recommended Fit</th></tr></thead>' +
                 '<tbody>' +
-                    '<tr class="selected-row"><td>Free Size (Standard Drape)</td><td>5.50 Meters</td><td>0.80 Meters (Unstitched)</td><td>28" – 44" (XS to 3XL)</td></tr>' +
-                    '<tr><td>Pallu &amp; Border Drop</td><td>Full Pleated Drape</td><td>Custom Tailoring Ready</td><td>All Heights (5\'0" – 5\'11")</td></tr>' +
-                '</tbody></table>';
+                    '<tr class="selected-row"><td><strong>Saree + Blouse Cut</strong></td><td><strong>5.50 Meters</strong> Saree</td><td><strong>0.80 Meters</strong> (Unstitched)</td><td>Total <strong>6.30m</strong> Cut</td></tr>' +
+                    '<tr><td>Saree Width (Height)</td><td>44" – 46" Inches</td><td>Pre-fall Ready Edge</td><td>Heights 5\'0" – 5\'11"</td></tr>' +
+                    '<tr><td>Blouse Stitching Fit</td><td>Customizable</td><td>Tailor-Friendly Cut</td><td>Bust 28" – 44" (XS–3XL)</td></tr>' +
+                    '<tr><td>Pallu &amp; Border Drop</td><td>Full Pleated Drape</td><td>Rich Zari / Print Border</td><td>Festive &amp; Wedding Ready</td></tr>' +
+                '</tbody></table>' +
+                '<div class="pd-guide-note"><strong>Why "Free Size (6.3m)"?</strong> Every standard saree comes as a continuous <strong>6.30 meter</strong> fabric cut (5.50m drape + 0.80m unstitched blouse piece). Gentle dry clean or mild hand wash recommended to preserve sheen &amp; colour.</div>';
         }
-
         var measurements = {
-            'XS': ['34"', '28"', '36"'],
-            'S': ['36"', '30"', '38"'],
-            'M': ['38"', '32"', '40"'],
-            'L': ['40"', '34"', '42"'],
-            'XL': ['42"', '36"', '44"'],
-            'XXL': ['44"', '38"', '46"'],
-            '2XL': ['44"', '38"', '46"'],
-            '3XL': ['46"', '40"', '48"'],
-            'Free Size': ['34" – 42"', '28" – 38"', 'Free Fit']
+            'XS': ['34"', '28"', '36"', '42" – 44"'],
+            'S': ['36"', '30"', '38"', '43" – 45"'],
+            'M': ['38"', '32"', '40"', '44" – 46"'],
+            'L': ['40"', '34"', '42"', '44" – 46"'],
+            'XL': ['42"', '36"', '44"', '45" – 47"'],
+            'XXL': ['44"', '38"', '46"', '45" – 47"'],
+            '2XL': ['44"', '38"', '46"', '45" – 47"'],
+            '3XL': ['46"', '40"', '48"', '46" – 48"'],
+            'Free Size': ['34" – 42"', '28" – 38"', 'Free Fit', '44" – 46"']
         };
         var rowsHtml = (szList.length > 0 ? szList : ['S', 'M', 'L', 'XL', 'XXL']).map(function(sz) {
             var key = sz.toUpperCase() === 'FREE SIZE' ? 'Free Size' : sz.toUpperCase();
-            var m = measurements[key] || ['38" – 42"', '32" – 36"', 'Standard'];
+            var m = measurements[key] || ['38" – 42"', '32" – 36"', 'Standard', '44" – 46"'];
             var cls = sz.toLowerCase() === selLower ? ' class="selected-row"' : '';
-            return '<tr' + cls + '><td>' + escQv(sz) + '</td><td>' + m[0] + '</td><td>' + m[1] + '</td><td>' + m[2] + '</td></tr>';
+            return '<tr' + cls + '><td><strong>' + escQv(sz) + '</strong></td><td>' + m[0] + '</td><td>' + m[1] + '</td><td>' + m[2] + '</td><td>' + m[3] + '</td></tr>';
         }).join('');
-
         return '<table class="pd-size-table">' +
-            '<thead><tr><th>Size</th><th>Bust (in)</th><th>Waist (in)</th><th>Hip (in)</th></tr></thead>' +
-            '<tbody>' + rowsHtml + '</tbody></table>';
+            '<thead><tr><th>Size</th><th>Bust (in)</th><th>Waist (in)</th><th>Hip (in)</th><th>Length</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody></table>' +
+            '<div class="pd-guide-note"><strong>Fit Tip:</strong> Measure around the fullest part of your bust &amp; waist comfortably. Between sizes? Pick one size up for relaxed ethnic comfort.</div>';
     }
 
     /* Full Product Details & Size Chart Modal Controller */
@@ -8420,7 +8432,7 @@ body.qv-modal-open #dtMobileBottomNav {
 
         var descEl = document.getElementById('pdFullDesc');
         if (descEl) {
-            descEl.textContent = p.description || "Handcrafted luxury ethnic wear from DT Brand's Heritage Collection. Features premium fabric draping, authentic hand-finished weave, and timeless royal elegance.";
+            descEl.innerHTML = formatQvFullDescription(p.description || '');
         }
 
         document.getElementById('pdFabricVal').textContent = p.fabric || 'Pure Silk';
