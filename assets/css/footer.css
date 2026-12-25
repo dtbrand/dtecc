@@ -2266,3 +2266,10 @@ body.ws-body,
 #wsFullWalletModal .ws-modal-footer .ws-btn {
     border-radius: 999px !important;
 }
+
+/* Hide category tags overlaid on product card photos (keep DOM text for filter matching) */
+.card-cat-photo-tag {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}

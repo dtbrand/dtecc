@@ -1343,6 +1343,9 @@ input[type='range'].sf-range::-moz-range-thumb {
 }
 
 .card-cat-photo-tag {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
     position: absolute;
     bottom: 6px;
     right: 6px;
