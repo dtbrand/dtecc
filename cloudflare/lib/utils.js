@@ -842,8 +842,24 @@ export function normalizeProduct(row, userRole = 'guest') {
         }
     }
 
-    const videos = safeParseJsonArray(row.videos_json, []);
-    const embeds = safeParseJsonArray(row.embeds_json, []);
+    const isRealVideoEntry = (v) => {
+        if (!v) return false;
+        const s = typeof v === 'string' ? v.trim() : String(v.src || v.url || v.video || '').trim();
+        if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return false;
+        if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return false;
+        if (/no-image/i.test(s)) return false;
+        return /^(\/|https?:\/\/|data:video\/)/i.test(s);
+    };
+    const isRealEmbedEntry = (v) => {
+        if (!v) return false;
+        const s = typeof v === 'string' ? v.trim() : String(v.src || v.url || v.embed || v.link || '').trim();
+        if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return false;
+        if (!/^https?:\/\//i.test(s)) return false;
+        if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return false;
+        return true;
+    };
+    const videos = safeParseJsonArray(row.videos_json, []).filter(isRealVideoEntry);
+    const embeds = safeParseJsonArray(row.embeds_json, []).filter(isRealEmbedEntry);
 
     const strikePrice = mrp > effectivePrice ? mrp : basePrice > effectivePrice ? basePrice : 0;
     const discount =

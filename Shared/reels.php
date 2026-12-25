@@ -515,6 +515,15 @@ body.reels-open #dtMobileBottomNav {
         return '';
     }
 
+    function isValidReelMediaUrl(raw, allowRelative) {
+        var s = String(raw === null || typeof raw === 'undefined' ? '' : raw).trim();
+        if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return false;
+        if (/no-image/i.test(s)) return false;
+        if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return false;
+        if (allowRelative) return /^(\/|https?:\/\/|data:video\/)/i.test(s);
+        return /^https?:\/\//i.test(s);
+    }
+
     function extractProductVideos(p) {
         if (!p) return [];
         var list = [];
@@ -523,14 +532,17 @@ body.reels-open #dtMobileBottomNav {
             if (typeof item === 'object' && item !== null) {
                 var src = String(item.src || item.url || item.video || item.embed || item.link || '').trim();
                 var kind = item.kind || (item.embed ? 'embed' : (defaultKind || 'video'));
-                if (src !== '' && !list.some(function(x) { return x.src === src; })) {
+                var ok = kind === 'embed' ? isValidReelMediaUrl(src, false) : isValidReelMediaUrl(src, true);
+                if (ok && !list.some(function(x) { return x.src === src; })) {
                     list.push({ kind: kind, src: src });
                 }
             } else if (typeof item === 'string') {
                 var s = item.trim();
-                if (s !== '' && !list.some(function(x) { return x.src === s; })) {
-                    var isEmbed = s.indexOf('youtube') !== -1 || s.indexOf('youtu.be') !== -1 || s.indexOf('vimeo') !== -1 || s.indexOf('instagram.com/reel') !== -1;
-                    list.push({ kind: isEmbed ? 'embed' : (defaultKind || 'video'), src: s });
+                var isEmbed = s.indexOf('youtube') !== -1 || s.indexOf('youtu.be') !== -1 || s.indexOf('vimeo') !== -1 || s.indexOf('instagram.com/reel') !== -1 || s.indexOf('instagram.com/p/') !== -1 || s.indexOf('fb.watch') !== -1;
+                var kind2 = isEmbed ? 'embed' : (defaultKind || 'video');
+                var ok2 = kind2 === 'embed' ? isValidReelMediaUrl(s, false) : isValidReelMediaUrl(s, true);
+                if (ok2 && !list.some(function(x) { return x.src === s; })) {
+                    list.push({ kind: kind2, src: s });
                 }
             }
         };
@@ -543,6 +555,9 @@ body.reels-open #dtMobileBottomNav {
         }
         if (Array.isArray(p.embeds)) {
             p.embeds.forEach(function(e) { parseItem(e, 'embed'); });
+        }
+        if (Array.isArray(p.embed_links)) {
+            p.embed_links.forEach(function(e) { parseItem(e, 'embed'); });
         }
         if (p.embed) {
             parseItem(p.embed, 'embed');
@@ -588,27 +603,17 @@ body.reels-open #dtMobileBottomNav {
 
         var allReelEntries = [];
 
-        // If a target product is specified (e.g. from single product page or reel card), put it first!
+        // If a target product is specified, include only its real videos/embeds (never convert photo-only products into reels)
         if (targetProduct) {
             var targetVids = extractProductVideos(targetProduct);
-            if (targetVids.length > 0) {
-                targetVids.forEach(function(vItem, vIdx) {
-                    allReelEntries.push({
-                        product: targetProduct,
-                        media: vItem,
-                        videoIndex: vIdx,
-                        totalProductVideos: targetVids.length
-                    });
-                });
-            } else {
-                var tPoster = (targetProduct.image && targetProduct.image !== '/assets/images/no-image.svg' && targetProduct.has_photo !== false) ? targetProduct.image : '';
+            targetVids.forEach(function(vItem, vIdx) {
                 allReelEntries.push({
                     product: targetProduct,
-                    media: { kind: 'image', src: tPoster },
-                    videoIndex: 0,
-                    totalProductVideos: 1
+                    media: vItem,
+                    videoIndex: vIdx,
+                    totalProductVideos: targetVids.length
                 });
-            }
+            });
         }
 
         // Add other catalog products' videos
@@ -626,19 +631,7 @@ body.reels-open #dtMobileBottomNav {
             });
         });
 
-        // If no videos were extracted from catalog products, create entries from real catalog products
-        if (allReelEntries.length === 0 && catalog.length > 0) {
-            catalog.forEach(function(p) {
-                var posterImg = (p.image && p.image !== '/assets/images/no-image.svg' && p.has_photo !== false) ? p.image : '';
-                allReelEntries.push({
-                    product: p,
-                    media: { kind: 'image', src: posterImg },
-                    videoIndex: 0,
-                    totalProductVideos: 1
-                });
-            });
-        }
-
+        // Strict video-only reels: never convert photo-only products into fake reels
         if (allReelEntries.length === 0) {
             if (typeof window.showToast === 'function') {
                 window.showToast('No product videos have been uploaded yet.');

@@ -11566,15 +11566,25 @@ input[type='range'].sf-range::-moz-range-thumb {
 }
 
 .home-reel-card {
+    aspect-ratio: auto !important;
     border-radius: 16px !important;
-    border: 1px solid rgba(212, 175, 55, 0.28) !important;
+    border: 1px solid rgba(212, 175, 55, 0.32) !important;
     background: #0f0d0a !important;
-    box-shadow: 0 8px 24px rgba(18, 15, 11, 0.14) !important;
+    box-shadow: 0 10px 26px rgba(18, 15, 11, 0.16) !important;
     transition:
         transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
         box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1),
         border-color 0.28s ease !important;
     will-change: transform;
+}
+.reel-media-box {
+    width: 100% !important;
+    height: 100% !important;
+    aspect-ratio: 9 / 14 !important;
+}
+.reel-cover-video {
+    background: #0f0d0a;
+    pointer-events: none;
 }
 .home-reel-card:hover {
     transform: translateY(-5px) scale(1.015) !important;
@@ -11706,8 +11716,11 @@ input[type='range'].sf-range::-moz-range-thumb {
     .home-reel-card {
         flex: 0 0 calc((100% - 12px) / 2.12) !important;
         border-radius: 14px !important;
+        aspect-ratio: auto !important;
     }
     .reel-media-box {
+        width: 100% !important;
+        height: 100% !important;
         aspect-ratio: 9 / 14 !important;
     }
     .reel-top-bar {
@@ -11762,6 +11775,15 @@ input[type='range'].sf-range::-moz-range-thumb {
     padding: clamp(18px, 2.8vw, 26px) !important;
     box-shadow: 0 14px 34px rgba(10, 18, 14, 0.26) !important;
     transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease !important;
+}
+@media (max-width: 767px) {
+    .home-wa-card {
+        padding-bottom: 22px !important;
+        padding-right: 18px !important;
+    }
+    .home-wa-sub {
+        padding-right: 64px;
+    }
 }
 .home-wa-card:hover {
     transform: translateY(-2px);

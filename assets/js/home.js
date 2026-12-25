@@ -2738,24 +2738,55 @@
         var recCountEl = document.getElementById('recAllPicksCount');
         if (recCountEl) recCountEl.textContent = String(visibleList.length);
 
-        // Sync #homeReelsTrack (strictly real live D1 products, video-first, zero deleted demo cards!)
+        // Sync #homeReelsTrack (STRICTLY real playable videos/embeds only — photo-only products NEVER become reels!)
         var rTrack = document.getElementById('homeReelsTrack');
         var rSec = document.getElementById('section-reels');
         if (rTrack) {
-            var hasProductVideo = function (prod) {
-                if (!prod) return false;
-                if (prod.has_video === true || String(prod.video || '').trim() !== '') return true;
-                if (Array.isArray(prod.videos) && prod.videos.length > 0) return true;
-                if (String(prod.embed || '').trim() !== '') return true;
-                if (Array.isArray(prod.embeds) && prod.embeds.length > 0) return true;
-                if (Array.isArray(prod.embed_links) && prod.embed_links.length > 0) return true;
-                return false;
+            var isRealReelSrc = function (item, allowRelative) {
+                if (!item) return '';
+                var s = typeof item === 'string'
+                    ? item.trim()
+                    : String(item.src || item.url || item.video || item.embed || item.link || '').trim();
+                if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return '';
+                if (/no-image/i.test(s)) return '';
+                if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return '';
+                var ok = allowRelative ? /^(\/|https?:\/\/|data:video\/)/i.test(s) : /^https?:\/\//i.test(s);
+                return ok ? s : '';
             };
-            var reelPool = visibleList.slice().sort(function (a, b) {
-                var va = hasProductVideo(a) ? 1 : 0;
-                var vb = hasProductVideo(b) ? 1 : 0;
-                return vb - va || Number(b.id) - Number(a.id);
-            }).slice(0, 12);
+            var getFirstVideoUrl = function (prod) {
+                if (!prod) return '';
+                var cands = [];
+                if (Array.isArray(prod.videos)) cands = cands.concat(prod.videos);
+                if (prod.video) cands.push(prod.video);
+                for (var i = 0; i < cands.length; i++) {
+                    var ok = isRealReelSrc(cands[i], true);
+                    if (ok) return ok;
+                }
+                return '';
+            };
+            var getFirstEmbedUrl = function (prod) {
+                if (!prod) return '';
+                var cands = [];
+                if (Array.isArray(prod.embeds)) cands = cands.concat(prod.embeds);
+                if (Array.isArray(prod.embed_links)) cands = cands.concat(prod.embed_links);
+                if (prod.embed) cands.push(prod.embed);
+                for (var i = 0; i < cands.length; i++) {
+                    var ok = isRealReelSrc(cands[i], false);
+                    if (ok) return ok;
+                }
+                return '';
+            };
+            var isDirectVideoFile = function (url) {
+                return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)|^data:video\//i.test(String(url || ''));
+            };
+            var reelPool = visibleList
+                .filter(function (p) {
+                    return getFirstVideoUrl(p) !== '' || getFirstEmbedUrl(p) !== '';
+                })
+                .sort(function (a, b) {
+                    return Number(b.id) - Number(a.id);
+                })
+                .slice(0, 12);
 
             if (reelPool.length === 0) {
                 rTrack.innerHTML = '';
@@ -2765,18 +2796,22 @@
                 rTrack.innerHTML = reelPool.map(function (rp) {
                     var pid = Number(rp.id || 0);
                     var rImg = rp.primary_image || rp.image || (Array.isArray(rp.images) && rp.images[0]) || '/assets/images/no-image.svg';
+                    var vidUrl = getFirstVideoUrl(rp);
+                    var useVideoCover = vidUrl !== '' && isDirectVideoFile(vidUrl);
                     var rName = String(rp.name || rp.title || "DT Brand's Attire").trim();
                     var rMeta = String(rp.fabric || rp.category_name || rp.category || '').trim();
                     var rPrice = Number(rp.effective_price ?? rp.effective_customer_price ?? rp.price ?? 0);
                     var rReviews = Number(rp.reviews_count || 0);
-                    var hasVid = hasProductVideo(rp);
                     var noImg = rImg === '/assets/images/no-image.svg';
+                    var coverHtml = useVideoCover
+                        ? '<video src="' + escHomeAttr(vidUrl) + '"' + (!noImg ? ' poster="' + escHomeAttr(rImg) + '"' : '') + ' class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="metadata"></video>'
+                        : '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />';
                     return (
                         '<div class="home-reel-card" data-product-id="' + escHomeAttr(pid) + '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' + pid + ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +
                         '<div class="reel-media-box">' +
-                        '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />' +
+                        coverHtml +
                         '<div class="reel-top-bar">' +
-                        '<span class="reel-live-tag' + (hasVid ? '' : ' reel-tag-atelier') + '"><span class="reel-pulse-dot' + (hasVid ? '' : ' gold') + '"></span>' + (hasVid ? 'LIVE VIDEO' : 'ATELIER') + '</span>' +
+                        '<span class="reel-live-tag"><span class="reel-pulse-dot"></span>' + (useVideoCover ? 'VIDEO' : 'LIVE VIDEO') + '</span>' +
                         (rReviews > 0 ? '<span class="reel-views-pill"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' + rReviews.toLocaleString('en-IN') + '</span>' : '') +
                         '</div>' +
                         '<div class="reel-center-play"><div class="reel-play-btn"><svg viewBox="0 0 24 24" class="reel-play-svg"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></div></div>' +
@@ -2788,6 +2823,27 @@
                         '</div></div></div></div>'
                     );
                 }).join('');
+
+                // Auto-play muted cover videos gently when visible in viewport (pause off-screen to save battery)
+                if (typeof IntersectionObserver !== 'undefined') {
+                    if (window._dtReelCoverObserver) {
+                        try { window._dtReelCoverObserver.disconnect(); } catch {}
+                    }
+                    window._dtReelCoverObserver = new IntersectionObserver(function (entries) {
+                        entries.forEach(function (ent) {
+                            var v = ent.target;
+                            if (ent.isIntersecting && ent.intersectionRatio >= 0.45) {
+                                var p = v.play && v.play();
+                                if (p && typeof p.catch === 'function') p.catch(function () {});
+                            } else if (v.pause) {
+                                v.pause();
+                            }
+                        });
+                    }, { threshold: [0, 0.45] });
+                    rTrack.querySelectorAll('video.reel-cover-video').forEach(function (v) {
+                        window._dtReelCoverObserver.observe(v);
+                    });
+                }
             }
             if (typeof window.syncReelsScrollbar === 'function') window.syncReelsScrollbar();
         }

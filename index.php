@@ -1244,16 +1244,31 @@ $total_products = count($products);
 
     <!-- ════════════ SECTION 29: INSTAGRAM REELS & VIDEO FEED ════════════ -->
     <?php
-    $homeReelProducts = array_values(array_filter($products, static function ($rp) {
-        return !empty($rp['has_video']) || !empty($rp['video']) || !empty($rp['videos']) || !empty($rp['embed']) || !empty($rp['embeds']);
+    $isRealReelVid = static function ($u): bool {
+        if (is_array($u)) $u = $u['src'] ?? ($u['url'] ?? ($u['video'] ?? ($u['embed'] ?? '')));
+        $s = trim((string)$u);
+        if ($s === '' || preg_match('/^(null|undefined|none|false|\[\]|\{\})$/i', $s)) return false;
+        if (preg_match('/no-image/i', $s)) return false;
+        if (preg_match('/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i', $s)) return false;
+        return (bool)preg_match('/^(\/|https?:\/\/|data:video\/)/i', $s);
+    };
+    $firstRealReelSrc = static function (array $rp, string $field, string $single) use ($isRealReelVid): string {
+        $list = !empty($rp[$field]) && is_array($rp[$field]) ? $rp[$field] : [];
+        if (!empty($rp[$single])) $list[] = $rp[$single];
+        foreach ($list as $item) {
+            if ($isRealReelVid($item)) {
+                return is_array($item) ? trim((string)($item['src'] ?? $item['url'] ?? $item['video'] ?? $item['embed'] ?? '')) : trim((string)$item);
+            }
+        }
+        return '';
+    };
+    $homeReelProducts = array_values(array_filter($products, static function ($rp) use ($firstRealReelSrc) {
+        return $firstRealReelSrc($rp, 'videos', 'video') !== ''
+            || $firstRealReelSrc($rp, 'embeds', 'embed') !== ''
+            || $firstRealReelSrc($rp, 'embed_links', 'embed') !== '';
     }));
-    // If no products have explicitly tagged videos, but products exist in catalog, display actual catalog products
-    if (empty($homeReelProducts) && !empty($products)) {
-        $homeReelProducts = $products;
-    }
     ?>
-    <?php if (!empty($homeReelProducts)): ?>
-    <section class="home-section section-reels-luxury" id="section-reels">
+    <section class="home-section section-reels-luxury" id="section-reels"<?php echo empty($homeReelProducts) ? ' style="display:none;"' : ''; ?>>
         <div class="home-section-container">
             <div class="home-section-header reels-header-flex">
                 <div>
@@ -1284,18 +1299,23 @@ $total_products = count($products);
                     <?php foreach ($homeReelProducts as $rIdx => $rp):
                         $rImg = (!empty($rp['image']) && $rp['image'] !== '/assets/images/no-image.svg')
                             ? $rp['image'] : (!empty($rp['images'][0]) ? $rp['images'][0] : '/assets/images/no-image.svg');
+                        $rVidSrc = $firstRealReelSrc($rp, 'videos', 'video');
+                        $rIsDirectVid = $rVidSrc !== '' && preg_match('/\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)|^data:video\//i', $rVidSrc);
                         $rName = trim((string)($rp['name'] ?? $rp['title'] ?? ''));
                         $rFabric = trim((string)($rp['fabric'] ?? ''));
                         $rCat = trim((string)($rp['category'] ?? ''));
                         $rPrice = (float)($rp['effective_customer_price'] ?? $rp['price'] ?? $rp['customer_price'] ?? 0);
                         $rReviews = (int)($rp['reviews_count'] ?? 0);
-                        $hasVid = !empty($rp['has_video']) || !empty($rp['video']) || !empty($rp['videos']);
                     ?>
                     <div class="home-reel-card" data-product-id="<?php echo (int)$rp['id']; ?>" onclick="if(typeof window.openReelByProductId==='function'){window.openReelByProductId(<?php echo (int)$rp['id']; ?>);}else if(typeof window.openReelsModal==='function'){window.openReelsModal(<?php echo (int)$rIdx; ?>);}" role="button" tabindex="0">
                         <div class="reel-media-box">
+                            <?php if ($rIsDirectVid): ?>
+                            <video src="<?php echo htmlspecialchars($rVidSrc); ?>"<?php echo $rImg !== '/assets/images/no-image.svg' ? ' poster="' . htmlspecialchars($rImg) . '"' : ''; ?> class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="metadata"></video>
+                            <?php else: ?>
                             <img src="<?php echo htmlspecialchars($rImg); ?>" alt="<?php echo htmlspecialchars($rName); ?>" class="reel-img" loading="lazy"<?php echo $rImg === '/assets/images/no-image.svg' ? ' style="opacity:.45;"' : ''; ?> />
+                            <?php endif; ?>
                             <div class="reel-top-bar">
-                                <span class="reel-live-tag<?php echo $hasVid ? '' : ' reel-tag-atelier'; ?>"><span class="reel-pulse-dot<?php echo $hasVid ? '' : ' gold'; ?>"></span> <?php echo $hasVid ? 'LIVE VIDEO' : 'ATELIER'; ?></span>
+                                <span class="reel-live-tag"><span class="reel-pulse-dot"></span> <?php echo $rIsDirectVid ? 'VIDEO' : 'LIVE VIDEO'; ?></span>
                                 <?php if ($rReviews > 0): ?>
                                 <span class="reel-views-pill">
                                     <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -1330,7 +1350,6 @@ $total_products = count($products);
             </div>
         </div>
     </section>
-    <?php endif; ?>
 
     <!-- ════════════ SECTION 30: WHATSAPP CONCIERGE CTA ════════════ -->
     <section class="home-wa-concierge-section">
