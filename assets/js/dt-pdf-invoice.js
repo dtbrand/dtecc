@@ -1,5 +1,31 @@
+/**
+ * dt-pdf-invoice.js — Universal Classic Indian GST Tax Invoice Engine
+ * Shared by Admin, Wholesaler, Retailer, Reseller, and Customer portals.
+ * Powers: Preview Modal, Download PDF (A4), Print A4, and WhatsApp Share.
+ * 100% Real D1 seller identity from /api/content.php (no third-party/Arniya hardcodes).
+ */
 (function () {
     'use strict';
+
+    var cachedSeller = null;
+    var sellerPromise = null;
+
+    var DEFAULT_SELLER = {
+        name: "DT Brand's & Jai Hanuman Tex",
+        brand_name: "DT Brand's",
+        logo_url: '/assets/images/logo.png',
+        address: 'Ring Road, Surat Textile Market, Surat, Gujarat 395002',
+        phone: '+91 70463 63528',
+        whatsapp: '917046363528',
+        email: '',
+        gstin: '',
+        state: '24-Gujarat',
+        terms: 'Goods once sold will not be taken back or exchanged. Subject to Surat Jurisdiction. Thank you for doing business with us.',
+        bank_name: '',
+        bank_account: '',
+        bank_ifsc: '',
+        upi_vpa: '',
+    };
 
     function escHtml(v) {
         return String(v == null ? '' : v)
@@ -16,7 +42,7 @@
             .replace(/[\u2013\u2014]/g, '-')
             .replace(/[\u2018\u2019]/g, "'")
             .replace(/[\u201C\u201D]/g, '"')
-            .replace(/\u2022/g, '*')
+            .replace(/\u2022/g, '|')
             .replace(/[^\x20-\x7E]/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
@@ -26,16 +52,571 @@
         return toPdfAscii(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
     }
 
-    function fmtRs(val) {
+    function fmtNum(val) {
         var n = Math.round(Number(val || 0) * 100) / 100;
-        return 'Rs. ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtRs(val) {
+        return 'Rs. ' + fmtNum(val);
     }
 
     function fmtInrHtml(val) {
-        var n = Math.round(Number(val || 0) * 100) / 100;
-        return '&#8377; ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return '&#8377; ' + fmtNum(val);
     }
 
+    function numberToIndianWords(amount) {
+        var n = Math.round(Math.abs(Number(amount || 0)));
+        if (!n) return 'Zero Rupees Only';
+        var ones = [
+            '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+            'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+        ];
+        var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+        function twoDigits(v) {
+            if (v < 20) return ones[v];
+            return tens[Math.floor(v / 10)] + (v % 10 ? ' ' + ones[v % 10] : '');
+        }
+        function threeDigits(v) {
+            if (v >= 100) return ones[Math.floor(v / 100)] + ' Hundred' + (v % 100 ? ' ' + twoDigits(v % 100) : '');
+            return twoDigits(v);
+        }
+        var crore = Math.floor(n / 10000000);
+        n %= 10000000;
+        var lakh = Math.floor(n / 100000);
+        n %= 100000;
+        var thousand = Math.floor(n / 1000);
+        var rest = n % 1000;
+        var out = [];
+        if (crore) out.push(twoDigits(crore) + ' Crore');
+        if (lakh) out.push(twoDigits(lakh) + ' Lakh');
+        if (thousand) out.push(twoDigits(thousand) + ' Thousand');
+        if (rest) out.push(threeDigits(rest));
+        return out.join(' ').trim() + ' Rupees Only';
+    }
+
+    function cleanEmail(raw) {
+        var e = String(raw || '').trim();
+        if (!e || /arniya\.in|yourdomain\.com/i.test(e)) return '';
+        return e;
+    }
+
+    function getSellerSync() {
+        if (cachedSeller) return cachedSeller;
+        var injected = window.DT_SELLER_IDENTITY || window.DT_PUBLIC_CONTACT || null;
+        if (injected && typeof injected === 'object') {
+            return {
+                name: injected.company_legal_name || injected.name || injected.brand_name || DEFAULT_SELLER.name,
+                brand_name: injected.brand_name || injected.name || DEFAULT_SELLER.brand_name,
+                logo_url: injected.logo_url || DEFAULT_SELLER.logo_url,
+                address: injected.address || DEFAULT_SELLER.address,
+                phone: injected.phone || DEFAULT_SELLER.phone,
+                whatsapp: String(injected.whatsapp || DEFAULT_SELLER.whatsapp).replace(/\D+/g, '') || DEFAULT_SELLER.whatsapp,
+                email: cleanEmail(injected.email),
+                gstin: String(injected.gstin || '').trim(),
+                state: injected.state || DEFAULT_SELLER.state,
+                terms: injected.invoice_terms || injected.terms || DEFAULT_SELLER.terms,
+                bank_name: String(injected.bank_name || '').trim(),
+                bank_account: String(injected.bank_account || '').trim(),
+                bank_ifsc: String(injected.bank_ifsc || '').trim(),
+                upi_vpa: String(injected.upi_vpa || '').trim(),
+            };
+        }
+        return DEFAULT_SELLER;
+    }
+
+    function ensureSellerLoaded(cb) {
+        if (cachedSeller) {
+            if (cb) cb(cachedSeller);
+            return Promise.resolve(cachedSeller);
+        }
+        if (!sellerPromise) {
+            sellerPromise = fetch('/api/content.php', { cache: 'no-store', credentials: 'same-origin' })
+                .then(function (r) {
+                    return r.json().catch(function () {
+                        return null;
+                    });
+                })
+                .then(function (res) {
+                    var pc = res && res.public_contact ? res.public_contact : null;
+                    if (pc && typeof pc === 'object') {
+                        cachedSeller = {
+                            name: pc.company_legal_name || pc.brand_name || DEFAULT_SELLER.name,
+                            brand_name: pc.brand_name || DEFAULT_SELLER.brand_name,
+                            logo_url: pc.logo_url || DEFAULT_SELLER.logo_url,
+                            address: pc.address || DEFAULT_SELLER.address,
+                            phone: pc.phone || DEFAULT_SELLER.phone,
+                            whatsapp: String(pc.whatsapp || DEFAULT_SELLER.whatsapp).replace(/\D+/g, '') || DEFAULT_SELLER.whatsapp,
+                            email: cleanEmail(pc.email),
+                            gstin: String(pc.gstin || '').trim(),
+                            state: pc.state || DEFAULT_SELLER.state,
+                            terms: pc.invoice_terms || DEFAULT_SELLER.terms,
+                            bank_name: String(pc.bank_name || '').trim(),
+                            bank_account: String(pc.bank_account || '').trim(),
+                            bank_ifsc: String(pc.bank_ifsc || '').trim(),
+                            upi_vpa: String(pc.upi_vpa || '').trim(),
+                        };
+                        window.DT_PUBLIC_CONTACT = pc;
+                        window.DT_SELLER_IDENTITY = cachedSeller;
+                    } else {
+                        cachedSeller = getSellerSync();
+                    }
+                    return cachedSeller;
+                })
+                .catch(function () {
+                    cachedSeller = getSellerSync();
+                    return cachedSeller;
+                });
+        }
+        return sellerPromise.then(function (s) {
+            if (cb) cb(s);
+            return s;
+        });
+    }
+
+    function dedupeAddressParts(parts) {
+        var seen = {};
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var segs = String(parts[i] || '').split(',');
+            for (var j = 0; j < segs.length; j++) {
+                var clean = segs[j].trim().replace(/\s+/g, ' ');
+                if (!clean) continue;
+                var key = clean.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (!key || seen[key]) continue;
+                seen[key] = true;
+                out.push(clean);
+            }
+        }
+        return out;
+    }
+
+    function cleanPhone10(p) {
+        var d = String(p || '').replace(/\D+/g, '');
+        return d.length > 10 ? d.slice(-10) : d;
+    }
+
+    function formatDisplayDate(raw) {
+        if (!raw) return new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        var d = new Date(String(raw).replace(' ', 'T'));
+        if (!isNaN(d.getTime())) {
+            return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+        return String(raw);
+    }
+
+    function normalizeOrderForPdf(o, buyer) {
+        o = o || {};
+        buyer = buyer || window.b2bUser || window.DT_CURRENT_USER || window.DT_LOGGED_USER || {};
+        var orderNum = String(o.order_number || o.id || 'ORD-' + (o.db_id || '1')).replace(/^#/, '');
+        var rawItems = Array.isArray(o.items) ? o.items : [];
+        var items = [];
+        for (var i = 0; i < rawItems.length; i++) {
+            var it = rawItems[i] || {};
+            var q = Math.max(1, Number(it.quantity || it.qty || 1));
+            var uPrice = Number(it.unit_price != null ? it.unit_price : it.price != null ? it.price : 0);
+            var tPrice = Number(it.total_price != null ? it.total_price : it.amount != null ? it.amount : uPrice * q);
+            var rateNote = '';
+            // Reconcile Qty x Rate = Amount (e.g., Full Set / multi-pc lot pricing)
+            if (uPrice <= 0 && tPrice > 0) {
+                uPrice = Math.round((tPrice / q) * 100) / 100;
+            } else if (tPrice > 0 && Math.abs(uPrice * q - tPrice) > 1) {
+                var impliedMult = uPrice > 0 ? Math.round((tPrice / (uPrice * q)) * 100) / 100 : 1;
+                if (impliedMult >= 2 && Math.abs(impliedMult - Math.round(impliedMult)) < 0.02) {
+                    rateNote = Math.round(impliedMult) + ' pcs/set @ ₹' + fmtNum(uPrice) + '/pc';
+                }
+                uPrice = Math.round((tPrice / q) * 100) / 100;
+            }
+            if (tPrice <= 0 && uPrice > 0) {
+                tPrice = Math.round(uPrice * q * 100) / 100;
+            }
+            var variant = [it.variant_color || it.color || '', it.variant_size || it.size || '']
+                .filter(Boolean)
+                .join(' / ');
+            items.push({
+                title: String(it.product_title || it.product_name || it.title || it.name || 'Designer Ethnic Garment'),
+                sku: String(it.sku || ''),
+                variant: variant,
+                rateNote: rateNote,
+                hsn: String(it.hsn || it.hsn_code || o.hsn || '5407'),
+                qty: q,
+                unitPrice: uPrice,
+                totalPrice: tPrice,
+            });
+        }
+
+        var total = Number(o.total_amount != null ? o.total_amount : o.total || 0);
+        var tax = Number(o.gst_amount != null ? o.gst_amount : o.tax != null ? o.tax : o.tax_amount || 0);
+        var discount = Number(o.discount_amount != null ? o.discount_amount : o.discount || 0);
+        var shipping = Number(o.shipping_fee != null ? o.shipping_fee : 0);
+        var subtotal = Number(o.subtotal || o.sub_total || 0);
+        var itemsSum = items.reduce(function (s, x) {
+            return s + x.totalPrice;
+        }, 0);
+        if (subtotal <= 0 && itemsSum > 0) subtotal = itemsSum;
+        if (subtotal <= 0 && total > 0) {
+            subtotal = Math.max(0, Math.round((total - tax - shipping + discount) * 100) / 100);
+        }
+        if (total <= 0 && subtotal > 0) {
+            total = Math.max(0, Math.round((subtotal + tax + shipping - discount) * 100) / 100);
+        }
+        if (items.length === 0) {
+            var qFallback = Math.max(1, Number(o.qty || o.items_count || 1));
+            var baseAmt = subtotal > 0 ? subtotal : total;
+            items.push({
+                title: String(o.productName || o.product_name || 'Order #' + orderNum),
+                sku: String(o.sku || ''),
+                variant: '',
+                rateNote: '',
+                hsn: String(o.hsn || '5407'),
+                qty: qFallback,
+                unitPrice: baseAmt > 0 ? Math.round((baseAmt / qFallback) * 100) / 100 : 0,
+                totalPrice: baseAmt,
+            });
+            itemsSum = baseAmt;
+        }
+
+        var payStatus = String(o.payment_status || '').toLowerCase();
+        var payMethod = String(o.payment_method || o.payment || 'COD');
+        var isPaid =
+            payStatus === 'paid' ||
+            payStatus === 'captured' ||
+            payStatus === 'completed' ||
+            payStatus === 'settled' ||
+            payStatus === 'verified' ||
+            (/upi|razorpay|cashfree|wallet|card|prepaid/i.test(payMethod) &&
+                payStatus !== 'pending' &&
+                payStatus !== 'failed');
+        var paidAmount = isPaid ? total : 0;
+        var balanceAmount = isPaid ? 0 : total;
+
+        var rawBuyerName = String(o.customer_name || buyer.name || 'Valued Buyer').trim();
+        var rawCompany = String(o.company_name || buyer.companyName || buyer.company_name || buyer.business_name || '').trim();
+        var showCompany = rawCompany && rawCompany.toLowerCase() !== rawBuyerName.toLowerCase() ? rawCompany : '';
+
+        var city = String(o.shipping_city || buyer.city || '').trim();
+        var state = String(o.shipping_state || buyer.state || 'Gujarat').trim();
+        var pin = String(o.shipping_pincode || buyer.pincode || '').trim();
+        var streetRaw = String(o.shipping_address || buyer.address_line1 || buyer.address || '').trim();
+        var addrLine = dedupeAddressParts([streetRaw, city, state, pin]).join(', ') || 'Registered Delivery Address';
+
+        var seller = getSellerSync();
+        var sellerStateLower = String(seller.state || 'Gujarat').toLowerCase();
+        var buyerStateLower = state.toLowerCase();
+        var isSameState =
+            (sellerStateLower.indexOf('gujarat') !== -1 || sellerStateLower.indexOf('24') !== -1) &&
+            (buyerStateLower.indexOf('gujarat') !== -1 || buyerStateLower.indexOf('24') !== -1 || !buyerStateLower);
+
+        return {
+            orderNum: orderNum,
+            date: formatDisplayDate(o.created_at || o.date),
+            status: String(o.fulfillment_status || o.status || 'Processing'),
+            paymentMethod: payMethod.replace(/_/g, ' ').toUpperCase(),
+            paymentStatus: isPaid ? 'Paid' : payStatus === 'failed' ? 'Failed' : 'Unpaid / COD',
+            isPaid: isPaid,
+            paidAmount: paidAmount,
+            balanceAmount: balanceAmount,
+            awb: String(o.awb || o.tracking_number || '').trim(),
+            courier: String(o.courier || o.courier_name || '').trim(),
+            buyerName: rawBuyerName,
+            buyerCompany: showCompany,
+            buyerPhone: cleanPhone10(o.customer_phone || buyer.phone || ''),
+            buyerEmail: String(o.customer_email || buyer.email || '').trim(),
+            buyerGstin: String(o.customer_gstin || buyer.gstin || buyer.gst_number || '').trim(),
+            buyerCity: city,
+            buyerPin: pin,
+            buyerAddress: addrLine,
+            buyerState: state,
+            isSameState: isSameState,
+            items: items,
+            itemsSum: itemsSum,
+            subtotal: subtotal,
+            tax: tax,
+            discount: discount,
+            shipping: shipping,
+            total: total,
+        };
+    }
+
+    function computeHsnGroups(norm) {
+        var groups = {};
+        var baseTotal = norm.itemsSum > 0 ? norm.itemsSum : norm.subtotal;
+        for (var i = 0; i < norm.items.length; i++) {
+            var it = norm.items[i];
+            var h = it.hsn || '5407';
+            var itemTax =
+                norm.tax > 0 && baseTotal > 0
+                    ? Math.round(norm.tax * (it.totalPrice / baseTotal) * 100) / 100
+                    : 0;
+            if (!groups[h]) groups[h] = { hsn: h, taxable: 0, gst: 0 };
+            groups[h].taxable += it.totalPrice;
+            groups[h].gst += itemTax;
+        }
+        var keys = Object.keys(groups);
+        if (!keys.length) {
+            return [{ hsn: '5407', taxable: norm.subtotal, gst: norm.tax }];
+        }
+        return keys.map(function (k) {
+            return groups[k];
+        });
+    }
+
+    function buildInvoiceHtml(norm, sellerOverride) {
+        var seller = sellerOverride || getSellerSync();
+        var totalQty = norm.items.reduce(function (s, x) {
+            return s + x.qty;
+        }, 0);
+        var baseTotal = norm.itemsSum > 0 ? norm.itemsSum : norm.subtotal;
+        var hsnGroups = computeHsnGroups(norm);
+        var taxColTitle = norm.isSameState ? 'CGST + SGST' : 'IGST';
+
+        var itemRows = norm.items
+            .map(function (it, idx) {
+                var iGst =
+                    norm.tax > 0 && baseTotal > 0
+                        ? Math.round(norm.tax * (it.totalPrice / baseTotal) * 100) / 100
+                        : 0;
+                var gstPct =
+                    norm.tax > 0 && it.totalPrice > 0
+                        ? ((iGst / it.totalPrice) * 100).toFixed(1).replace(/\.0$/, '') + '%'
+                        : 'Incl.';
+                var metaBits = [];
+                if (it.sku) metaBits.push('SKU: ' + escHtml(it.sku));
+                if (it.variant) metaBits.push(escHtml(it.variant));
+                if (it.rateNote) metaBits.push(escHtml(it.rateNote));
+                return (
+                    '<tr>' +
+                    '<td class="dti-c">' + (idx + 1) + '</td>' +
+                    '<td><strong>' + escHtml(it.title) + '</strong>' +
+                    (metaBits.length ? '<div class="dti-meta">' + metaBits.join(' • ') + '</div>' : '') +
+                    '</td>' +
+                    '<td class="dti-c">' + escHtml(it.hsn) + '</td>' +
+                    '<td class="dti-r">' + it.qty + '</td>' +
+                    '<td class="dti-r">' + fmtNum(it.unitPrice) + '</td>' +
+                    '<td class="dti-r">' + fmtNum(iGst) + ' <span class="dti-sub">(' + gstPct + ')</span></td>' +
+                    '<td class="dti-r dti-b">' + fmtNum(it.totalPrice) + '</td>' +
+                    '</tr>'
+                );
+            })
+            .join('');
+
+        var taxRows = hsnGroups
+            .map(function (g) {
+                var rateStr =
+                    g.taxable > 0 && g.gst > 0
+                        ? ((g.gst / g.taxable) * 100).toFixed(1).replace(/\.0$/, '') + '%'
+                        : 'Incl.';
+                return (
+                    '<tr>' +
+                    '<td>' + escHtml(g.hsn) + '</td>' +
+                    '<td class="dti-r">' + fmtNum(g.taxable) + '</td>' +
+                    '<td class="dti-c">' + rateStr + '</td>' +
+                    '<td class="dti-r">' + fmtNum(g.gst) + '</td>' +
+                    '<td class="dti-r dti-b">' + fmtNum(g.gst) + '</td>' +
+                    '</tr>'
+                );
+            })
+            .join('');
+
+        var bankLine =
+            seller.bank_name && seller.bank_account
+                ? '<div class="dti-terms-sub"><strong>Bank:</strong> ' +
+                  escHtml(seller.bank_name) +
+                  ' • A/c: ' +
+                  escHtml(seller.bank_account) +
+                  (seller.bank_ifsc ? ' • IFSC: ' + escHtml(seller.bank_ifsc) : '') +
+                  '</div>'
+                : seller.upi_vpa
+                  ? '<div class="dti-terms-sub"><strong>UPI ID:</strong> ' + escHtml(seller.upi_vpa) + '</div>'
+                  : '';
+
+        return (
+            '<style>' +
+            '.dti-sheet{font-family:Inter,Plus Jakarta Sans,-apple-system,Segoe UI,Roboto,sans-serif;color:#181512;background:#fff;border:1.5px solid #181512;box-sizing:border-box;width:100%;font-size:11px;line-height:1.42;}' +
+            '.dti-sheet *{box-sizing:border-box;}' +
+            '.dti-top-bar{height:4px;background:linear-gradient(90deg,#8A681F 0%,#E7CC7D 50%,#8A681F 100%);}' +
+            '.dti-title{text-align:center;font-family:Cinzel,Georgia,serif;font-size:16px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:8px 12px;border-bottom:1.5px solid #181512;background:#FAF5E8;color:#181512;}' +
+            '.dti-title small{display:block;font-family:Inter,sans-serif;font-size:8.5px;font-weight:700;letter-spacing:0.12em;color:#8A681F;margin-top:1px;}' +
+            '.dti-seller{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1.2px solid #181512;}' +
+            '.dti-seller-l{display:flex;align-items:center;gap:12px;}' +
+            '.dti-logo{width:54px;height:54px;object-fit:contain;border-radius:8px;border:1px solid rgba(197,168,89,0.5);background:#fff;padding:3px;flex-shrink:0;}' +
+            '.dti-brand{margin:0 0 2px;font-family:Cinzel,Georgia,serif;font-size:14.5px;font-weight:800;color:#181512;}' +
+            '.dti-smeta{font-size:10px;color:#3F3A33;line-height:1.4;}' +
+            '.dti-seller-r{text-align:right;font-size:10px;color:#3F3A33;white-space:nowrap;}' +
+            '.dti-grid2{display:grid;grid-template-columns:1.35fr 1fr;border-bottom:1.2px solid #181512;}' +
+            '.dti-cell{padding:10px 12px;font-size:10.5px;line-height:1.45;}' +
+            '.dti-cell-l{border-right:1.2px solid #181512;}' +
+            '.dti-lbl{font-size:10px;font-weight:800;color:#8A681F;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;}' +
+            '.dti-ship{padding:9px 12px;border-bottom:1.2px solid #181512;font-size:10.5px;line-height:1.42;background:#FDFBF5;}' +
+            '.dti-tbl{width:100%;border-collapse:collapse;font-size:10.3px;}' +
+            '.dti-tbl th{background:#181512;color:#FAF5E8;font-weight:700;padding:7px 6px;border-bottom:1.2px solid #181512;border-right:1px solid rgba(255,255,255,0.22);text-align:left;font-size:9.5px;letter-spacing:0.02em;}' +
+            '.dti-tbl th:last-child,.dti-tbl td:last-child{border-right:none;}' +
+            '.dti-tbl td{padding:7px 6px;border-bottom:1px solid #C8C1B4;border-right:1px solid #D9D2C4;vertical-align:top;}' +
+            '.dti-tbl tr.dti-tot td{background:#FAF5E8;font-weight:800;border-top:1.2px solid #181512;border-bottom:1.2px solid #181512;color:#181512;}' +
+            '.dti-c{text-align:center !important;} .dti-r{text-align:right !important;white-space:nowrap;} .dti-b{font-weight:800;}' +
+            '.dti-meta{font-size:9px;color:#6B6255;margin-top:2px;}' +
+            '.dti-sub{font-size:8.5px;color:#6B6255;}' +
+            '.dti-sum-grid{display:grid;grid-template-columns:1.18fr 1fr;border-bottom:1.2px solid #181512;}' +
+            '.dti-sum-l{border-right:1.2px solid #181512;padding:8px 10px;}' +
+            '.dti-sum-r{padding:8px 10px;}' +
+            '.dti-tax-tbl{width:100%;border-collapse:collapse;font-size:9.5px;margin-top:4px;}' +
+            '.dti-tax-tbl th,.dti-tax-tbl td{border:1px solid #B5AA96;padding:4px 5px;}' +
+            '.dti-tax-tbl th{background:#F3EBD8;color:#181512;font-weight:800;text-align:center;font-size:8.8px;}' +
+            '.dti-sum-row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:10.3px;border-bottom:1px dashed #DFD7C8;}' +
+            '.dti-sum-row.grand{font-size:12px;font-weight:900;background:#FAF5E8;margin:4px -10px;padding:5px 10px;border-top:1.2px solid #8A681F;border-bottom:1.2px solid #8A681F;color:#181512;}' +
+            '.dti-sum-row.grand strong{color:#8A681F;}' +
+            '.dti-words{padding:5px 0;border-bottom:1px dashed #DFD7C8;font-size:9.6px;color:#2E2820;}' +
+            '.dti-words span{display:block;font-size:8.8px;color:#8A681F;font-weight:800;text-transform:uppercase;}' +
+            '.dti-foot{display:grid;grid-template-columns:1.35fr 1fr;padding:10px 12px;align-items:end;gap:12px;}' +
+            '.dti-terms-sub{font-size:9.3px;color:#4B443A;margin-top:3px;}' +
+            '.dti-sign{text-align:right;font-size:10px;}' +
+            '.dti-sign-line{width:130px;margin:22px 0 4px auto;border-top:1px dashed #8A681F;}' +
+            '@media (max-width:520px){.dti-grid2,.dti-sum-grid,.dti-foot{grid-template-columns:1fr;}.dti-cell-l,.dti-sum-l{border-right:none;border-bottom:1.2px solid #181512;}.dti-seller{flex-direction:column;}.dti-seller-r{text-align:left;}.dti-sign{text-align:left;}.dti-sign-line{margin:18px 0 4px;}}' +
+            '</style>' +
+            '<div class="dti-sheet">' +
+            '<div class="dti-top-bar"></div>' +
+            '<div class="dti-title">Tax Invoice<small>Original For Recipient</small></div>' +
+            '<div class="dti-seller">' +
+            '<div class="dti-seller-l">' +
+            '<img class="dti-logo" src="' + escHtml(seller.logo_url || '/assets/images/logo.png') + '" onerror="this.onerror=null;this.src=\'/assets/images/logo.png\';" alt="' + escHtml(seller.brand_name) + '">' +
+            '<div>' +
+            '<h3 class="dti-brand">' + escHtml(seller.name) + '</h3>' +
+            '<div class="dti-smeta">' +
+            escHtml(seller.address) + '<br>' +
+            'Phone: <strong>' + escHtml(seller.phone) + '</strong>' +
+            (seller.gstin ? ' &bull; GSTIN: <strong>' + escHtml(seller.gstin) + '</strong>' : '') + '<br>' +
+            'State: <strong>' + escHtml(seller.state) + '</strong>' +
+            '</div></div></div>' +
+            '<div class="dti-seller-r">' +
+            (seller.email ? 'Email: <strong>' + escHtml(seller.email) + '</strong><br>' : '') +
+            'Portal: <strong>' + escHtml(window.location.host || "DT Brand's") + '</strong>' +
+            '</div></div>' +
+            '<div class="dti-grid2">' +
+            '<div class="dti-cell dti-cell-l">' +
+            '<div class="dti-lbl">Bill To</div>' +
+            '<strong>' + escHtml(norm.buyerName) + '</strong><br>' +
+            (norm.buyerCompany ? '<span>' + escHtml(norm.buyerCompany) + '</span><br>' : '') +
+            '<span>' + escHtml(norm.buyerAddress) + '</span><br>' +
+            'Contact: <strong>' + escHtml(norm.buyerPhone ? '+91 ' + norm.buyerPhone : 'N/A') + '</strong><br>' +
+            'GSTIN: <strong>' + escHtml(norm.buyerGstin || 'Unregistered / Exempt') + '</strong> &nbsp; State: <strong>' + escHtml(norm.buyerState) + '</strong>' +
+            '</div>' +
+            '<div class="dti-cell">' +
+            '<div class="dti-lbl">Invoice Details</div>' +
+            'No: <strong>' + escHtml(norm.orderNum) + '</strong><br>' +
+            'Date: <strong>' + escHtml(norm.date) + '</strong><br>' +
+            'Place of Supply: <strong>' + escHtml(norm.buyerState) + '</strong><br>' +
+            'Payment: <strong>' + escHtml(norm.paymentMethod) + '</strong>' +
+            (norm.awb ? '<br>AWB: <strong>' + escHtml(norm.awb) + '</strong>' : '') +
+            (norm.courier ? ' (' + escHtml(norm.courier) + ')' : '') +
+            '</div></div>' +
+            '<div class="dti-ship">' +
+            '<div class="dti-lbl" style="margin-bottom:2px;">Ship To</div>' +
+            '<strong>' + escHtml(norm.buyerCompany || norm.buyerName) + '</strong> &mdash; ' +
+            escHtml(norm.buyerAddress) +
+            (norm.buyerPhone ? ' &bull; Ph: <strong>+91 ' + escHtml(norm.buyerPhone) + '</strong>' : '') +
+            '</div>' +
+            '<div style="overflow-x:auto;">' +
+            '<table class="dti-tbl">' +
+            '<thead><tr>' +
+            '<th class="dti-c" style="width:28px;">#</th>' +
+            '<th>Item Name</th>' +
+            '<th class="dti-c" style="width:58px;">HSN/SAC</th>' +
+            '<th class="dti-r" style="width:44px;">Qty</th>' +
+            '<th class="dti-r" style="width:74px;">Price/Unit</th>' +
+            '<th class="dti-r" style="width:78px;">GST (&#8377;)</th>' +
+            '<th class="dti-r" style="width:82px;">Amount (&#8377;)</th>' +
+            '</tr></thead>' +
+            '<tbody>' + itemRows +
+            '<tr class="dti-tot">' +
+            '<td colspan="3">Total</td>' +
+            '<td class="dti-r">' + totalQty + '</td>' +
+            '<td></td>' +
+            '<td class="dti-r">' + fmtInrHtml(norm.tax) + '</td>' +
+            '<td class="dti-r">' + fmtInrHtml(norm.itemsSum) + '</td>' +
+            '</tr></tbody></table></div>' +
+            '<div class="dti-sum-grid">' +
+            '<div class="dti-sum-l">' +
+            '<div class="dti-lbl" style="margin-bottom:2px;">Tax Summary</div>' +
+            '<table class="dti-tax-tbl"><thead><tr>' +
+            '<th>HSN/SAC</th><th>Taxable (&#8377;)</th><th>Rate</th><th>' + taxColTitle + '</th><th>Total Tax</th>' +
+            '</tr></thead><tbody>' + taxRows +
+            '<tr style="font-weight:800;background:#FAF5E8;"><td>TOTAL</td><td class="dti-r">' + fmtNum(norm.itemsSum) + '</td><td class="dti-c">&mdash;</td><td class="dti-r">' + fmtNum(norm.tax) + '</td><td class="dti-r">' + fmtNum(norm.tax) + '</td></tr>' +
+            '</tbody></table></div>' +
+            '<div class="dti-sum-r">' +
+            '<div class="dti-sum-row"><span>Sub Total</span><strong>' + fmtInrHtml(norm.subtotal) + '</strong></div>' +
+            (norm.shipping > 0 ? '<div class="dti-sum-row"><span>Shipping</span><strong>' + fmtInrHtml(norm.shipping) + '</strong></div>' : '') +
+            (norm.discount > 0 ? '<div class="dti-sum-row"><span>Discount</span><strong style="color:#15803D;">-' + fmtInrHtml(norm.discount) + '</strong></div>' : '') +
+            '<div class="dti-sum-row grand"><span>Total</span><strong>' + fmtInrHtml(norm.total) + '</strong></div>' +
+            '<div class="dti-words"><span>Invoice Amount In Words</span><strong>' + escHtml(numberToIndianWords(norm.total)) + '</strong></div>' +
+            '<div class="dti-sum-row"><span>Received (' + escHtml(norm.paymentStatus) + ')</span><strong style="color:' + (norm.isPaid ? '#15803D' : '#8A681F') + ';">' + fmtInrHtml(norm.paidAmount) + '</strong></div>' +
+            '<div class="dti-sum-row" style="border-bottom:none;"><span>Balance Due</span><strong style="color:' + (norm.balanceAmount > 0 ? '#B91C1C' : '#15803D') + ';">' + fmtInrHtml(norm.balanceAmount) + '</strong></div>' +
+            '</div></div>' +
+            '<div class="dti-foot">' +
+            '<div>' +
+            '<div class="dti-lbl" style="margin-bottom:2px;">Terms And Conditions</div>' +
+            '<div class="dti-terms-sub">' + escHtml(seller.terms) + '</div>' +
+            bankLine +
+            '</div>' +
+            '<div class="dti-sign">' +
+            '<strong>For ' + escHtml(seller.name) + ':</strong>' +
+            '<div class="dti-sign-line"></div>' +
+            '<span style="color:#6B6255;font-size:9px;">Authorized Signatory</span>' +
+            '</div></div>' +
+            '</div>'
+        );
+    }
+
+    function buildWhatsAppInvoiceText(order, buyer) {
+        var norm = normalizeOrderForPdf(order, buyer);
+        var seller = getSellerSync();
+        var itemLines = norm.items
+            .map(function (it, idx) {
+                var detail = it.variant ? ' (' + it.variant + ')' : '';
+                return (
+                    idx + 1 + '. ' + it.title + detail +
+                    '\n   Qty: ' + it.qty + ' × ₹' + fmtNum(it.unitPrice) + ' = *₹' + fmtNum(it.totalPrice) + '*'
+                );
+            })
+            .join('\n');
+        var trackLink =
+            (window.location.origin || '') + '/track.php?order_number=' + encodeURIComponent(norm.orderNum);
+        return (
+            '🧾 *TAX INVOICE — ' + seller.name.toUpperCase() + '*\n' +
+            (seller.gstin ? 'GSTIN: ' + seller.gstin + '\n' : '') +
+            '━━━━━━━━━━━━━━━━\n' +
+            'Invoice No: *' + norm.orderNum + '*\n' +
+            'Date: ' + norm.date + '\n' +
+            'Buyer: *' + norm.buyerName + '*' + (norm.buyerCompany ? ' (' + norm.buyerCompany + ')' : '') + '\n' +
+            'Address: ' + norm.buyerAddress + '\n' +
+            (norm.buyerPhone ? 'Phone: +91 ' + norm.buyerPhone + '\n' : '') +
+            '━━━━━━━━━━━━━━━━\n' +
+            '*ITEMS:*\n' + itemLines + '\n' +
+            '━━━━━━━━━━━━━━━━\n' +
+            'Sub Total: ₹' + fmtNum(norm.subtotal) + '\n' +
+            (norm.tax > 0 ? 'GST: ₹' + fmtNum(norm.tax) + '\n' : 'GST: Inclusive\n') +
+            (norm.shipping > 0 ? 'Shipping: ₹' + fmtNum(norm.shipping) + '\n' : '') +
+            (norm.discount > 0 ? 'Discount: -₹' + fmtNum(norm.discount) + '\n' : '') +
+            '*GRAND TOTAL: ₹' + fmtNum(norm.total) + '*\n' +
+            'Amount in Words: ' + numberToIndianWords(norm.total) + '\n' +
+            'Payment: ' + norm.paymentMethod + ' (' + norm.paymentStatus + ')\n' +
+            'Received: ₹' + fmtNum(norm.paidAmount) + ' | Balance: ₹' + fmtNum(norm.balanceAmount) + '\n' +
+            (norm.awb ? 'Courier: ' + (norm.courier || 'Express') + ' | AWB: ' + norm.awb + '\n' : '') +
+            '━━━━━━━━━━━━━━━━\n' +
+            'Track Order: ' + trackLink + '\n' +
+            'Support: ' + seller.phone + (seller.email ? ' | ' + seller.email : '') + '\n' +
+            'Thank you for doing business with *' + seller.brand_name + '*!'
+        );
+    }
+
+    function shareInvoiceWhatsApp(order, buyer) {
+        var norm = normalizeOrderForPdf(order, buyer);
+        var txt = buildWhatsAppInvoiceText(order, buyer);
+        var targetPhone = norm.buyerPhone && norm.buyerPhone.length === 10 ? '91' + norm.buyerPhone : '';
+        var url = 'https://api.whatsapp.com/send?' + (targetPhone ? 'phone=' + targetPhone + '&' : '') + 'text=' + encodeURIComponent(txt);
+        window.open(url, '_blank', 'noopener');
+    }
+
+    // ── Vector PDF Generator (Classic Indian Tax Invoice layout matching Preview & Print) ──
     function wrapLines(text, maxChars) {
         var clean = toPdfAscii(text);
         if (!clean) return [''];
@@ -56,45 +637,29 @@
     }
 
     function buildPdfBytes(pageStreams) {
-        // Object layout:
-        // 1: Catalog -> 2 (Pages)
-        // 2: Pages -> Kids [pageObjIds...]
-        // 3: Helvetica Regular
-        // 4: Helvetica Bold
-        // Per page i: pageObjId = 5 + i*2, contentObjId = 6 + i*2
         var objects = [];
         var pageIds = [];
-        for (var i = 0; i < pageStreams.length; i++) {
-            pageIds.push(5 + i * 2 + ' 0 R');
-        }
-
+        for (var i = 0; i < pageStreams.length; i++) pageIds.push(5 + i * 2 + ' 0 R');
         objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
         objects[2] = '<< /Type /Pages /Kids [' + pageIds.join(' ') + '] /Count ' + pageStreams.length + ' >>';
         objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
         objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-
         for (var p = 0; p < pageStreams.length; p++) {
             var streamBody = pageStreams[p];
-            var pObjId = 5 + p * 2;
-            var cObjId = 6 + p * 2;
-            objects[pObjId] =
+            objects[5 + p * 2] =
                 '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' +
-                cObjId +
-                ' 0 R >>';
-            objects[cObjId] = '<< /Length ' + streamBody.length + ' >>\nstream\n' + streamBody + '\nendstream';
+                (6 + p * 2) + ' 0 R >>';
+            objects[6 + p * 2] = '<< /Length ' + streamBody.length + ' >>\nstream\n' + streamBody + '\nendstream';
         }
-
         var parts = ['%PDF-1.4\n%\x25\x25DT\n'];
         var offset = parts[0].length;
         var offsets = [0];
-
         for (var id = 1; id < objects.length; id++) {
             offsets[id] = offset;
             var chunk = id + ' 0 obj\n' + objects[id] + '\nendobj\n';
             parts.push(chunk);
             offset += chunk.length;
         }
-
         var xrefStart = offset;
         var xref = 'xref\n0 ' + objects.length + '\n0000000000 65535 f \r\n';
         for (var j = 1; j < objects.length; j++) {
@@ -102,14 +667,10 @@
             while (pad.length < 10) pad = '0' + pad;
             xref += pad + ' 00000 n \r\n';
         }
-        var trailer = 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xrefStart + '\n%%EOF\n';
-
-        parts.push(xref, trailer);
+        parts.push(xref, 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xrefStart + '\n%%EOF\n');
         var fullStr = parts.join('');
         var bytes = new Uint8Array(fullStr.length);
-        for (var k = 0; k < fullStr.length; k++) {
-            bytes[k] = fullStr.charCodeAt(k) & 0xff;
-        }
+        for (var k = 0; k < fullStr.length; k++) bytes[k] = fullStr.charCodeAt(k) & 0xff;
         return bytes;
     }
 
@@ -147,25 +708,19 @@
                 ops.push(x1.toFixed(1) + ' ' + y1.toFixed(1) + ' m ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' l S');
             },
             text: function (x, y, txt, size, bold, r, g, b) {
-                var fnt = bold ? 'F2' : 'F1';
-                ops.push('BT');
-                ops.push('/' + fnt + ' ' + (size || 9) + ' Tf');
-                ops.push(
-                    (r != null ? r : 0.07).toFixed(3) +
-                        ' ' +
-                        (g != null ? g : 0.09).toFixed(3) +
-                        ' ' +
-                        (b != null ? b : 0.15).toFixed(3) +
-                        ' rg'
-                );
-                ops.push('1 0 0 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Tm');
-                ops.push('(' + pdfEsc(txt) + ') Tj');
-                ops.push('ET');
+                ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + (size || 9) + ' Tf ' +
+                    (r != null ? r : 0.09).toFixed(3) + ' ' + (g != null ? g : 0.08).toFixed(3) + ' ' + (b != null ? b : 0.07).toFixed(3) + ' rg ' +
+                    '1 0 0 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Tm (' + pdfEsc(txt) + ') Tj ET');
             },
             textRight: function (xRight, y, txt, size, bold, r, g, b) {
                 var safe = toPdfAscii(txt);
-                var estWidth = safe.length * (size || 9) * (bold ? 0.54 : 0.5);
-                this.text(Math.max(36, xRight - estWidth), y, safe, size, bold, r, g, b);
+                var est = safe.length * (size || 9) * (bold ? 0.54 : 0.5);
+                this.text(Math.max(32, xRight - est), y, safe, size, bold, r, g, b);
+            },
+            textCenter: function (xCenter, y, txt, size, bold, r, g, b) {
+                var safe = toPdfAscii(txt);
+                var est = safe.length * (size || 9) * (bold ? 0.54 : 0.5);
+                this.text(Math.max(32, xCenter - est / 2), y, safe, size, bold, r, g, b);
             },
             build: function () {
                 return ops.join('\n');
@@ -173,363 +728,276 @@
         };
     }
 
-    function normalizeOrderForPdf(o, buyer) {
-        o = o || {};
-        buyer = buyer || window.b2bUser || window.DT_CURRENT_USER || window.DT_LOGGED_USER || {};
-        var orderNum = String(o.order_number || o.id || 'ORD-' + (o.db_id || '1'));
-        var rawItems = Array.isArray(o.items) ? o.items : [];
-        var items = [];
-        for (var i = 0; i < rawItems.length; i++) {
-            var it = rawItems[i] || {};
-            var q = Math.max(1, Number(it.quantity || it.qty || 1));
-            var uPrice = Number(it.unit_price != null ? it.unit_price : it.price != null ? it.price : 0);
-            var tPrice = Number(it.total_price != null ? it.total_price : it.amount != null ? it.amount : uPrice * q);
-            if (uPrice <= 0 && tPrice > 0) uPrice = Math.round((tPrice / q) * 100) / 100;
-            items.push({
-                title: String(it.product_title || it.product_name || it.title || it.name || 'Designer Ethnic Garment'),
-                sku: String(it.sku || ''),
-                hsn: String(it.hsn || o.hsn || '5407'),
-                qty: q,
-                unitPrice: uPrice,
-                totalPrice: tPrice,
-            });
-        }
-        var total = Number(o.total_amount != null ? o.total_amount : o.total || 0);
-        var tax = Number(o.gst_amount != null ? o.gst_amount : o.tax != null ? o.tax : o.tax_amount || 0);
-        var discount = Number(o.discount_amount != null ? o.discount_amount : o.discount || 0);
-        var shipping = Number(o.shipping_fee != null ? o.shipping_fee : 0);
-        var subtotal = Number(o.subtotal || o.sub_total || 0);
-        if (subtotal <= 0 && items.length > 0) {
-            subtotal = items.reduce(function (s, x) {
-                return s + x.totalPrice;
-            }, 0);
-        }
-        if (subtotal <= 0 && total > 0) {
-            subtotal = Math.max(0, Math.round((total - tax - shipping + discount) * 100) / 100);
-        }
-        if (items.length === 0) {
-            var qFallback = Math.max(1, Number(o.qty || o.items_count || 1));
-            var uFallback = Number(
-                o.unitPrice ||
-                    o.unit_price ||
-                    (subtotal > 0
-                        ? Math.round((subtotal / qFallback) * 100) / 100
-                        : total > 0
-                          ? Math.round((total / qFallback) * 100) / 100
-                          : 0)
-            );
-            items.push({
-                title: String(o.productName || o.product_name || 'Order #' + orderNum),
-                sku: String(o.sku || ''),
-                hsn: String(o.hsn || '5407'),
-                qty: qFallback,
-                unitPrice: uFallback,
-                totalPrice: subtotal > 0 ? subtotal : Math.round(uFallback * qFallback * 100) / 100,
-            });
-        }
-
-        var payStatus = String(o.payment_status || '').toLowerCase();
-        var payMethod = String(o.payment_method || o.payment || 'Online Payment');
-        var isPaid =
-            payStatus === 'paid' ||
-            payStatus === 'captured' ||
-            payStatus === 'completed' ||
-            payStatus === 'settled' ||
-            payStatus === 'verified' ||
-            (/upi|razorpay|cashfree|wallet|card|prepaid/i.test(payMethod) &&
-                payStatus !== 'pending' &&
-                payStatus !== 'failed');
-        var paidAmount = isPaid ? total : 0;
-        var balanceAmount = isPaid ? 0 : total;
-
-        var addrParts = [
-            o.shipping_address || buyer.address_line1 || buyer.address || '',
-            o.shipping_city || buyer.city || '',
-            o.shipping_state || buyer.state || '',
-            o.shipping_pincode || buyer.pincode || '',
-        ].filter(Boolean);
-
-        return {
-            orderNum: orderNum,
-            date: String(o.date || o.created_at || new Date().toLocaleDateString('en-IN')),
-            status: String(o.status || o.fulfillment_status || 'Processing'),
-            paymentMethod: payMethod,
-            paymentStatus: isPaid ? 'Paid' : payStatus === 'failed' ? 'Failed' : 'Pending / COD Due',
-            isPaid: isPaid,
-            paidAmount: paidAmount,
-            balanceAmount: balanceAmount,
-            awb: String(o.awb || o.tracking_number || 'Pending Allocation'),
-            courier: String(o.courier || o.courier_name || 'DT Express Logistics'),
-            buyerName: String(
-                o.customer_name || buyer.companyName || buyer.business_name || buyer.name || 'Valued Buyer'
-            ),
-            buyerPhone: String(o.customer_phone || buyer.phone || ''),
-            buyerGstin: String(buyer.gstin || buyer.gst_number || ''),
-            buyerAddress: addrParts.join(', ') || 'Registered Delivery Address',
-            buyerState: String(o.shipping_state || buyer.state || 'Gujarat'),
-            items: items,
-            subtotal: subtotal,
-            tax: tax,
-            discount: discount,
-            shipping: shipping,
-            total: total,
-        };
-    }
-
     function downloadTaxInvoicePdf(order, buyer) {
+        var seller = getSellerSync();
         var norm = normalizeOrderForPdf(order, buyer);
-        var pageStreams = [];
         var c = createCanvasOps();
+        var pageStreams = [];
+        var X = 28, W = 539;
 
-        // Outer Frame & Gold Header Banner
-        c.rectStroke(28, 28, 539, 786, 0.72, 0.56, 0.22, 1.0);
-        c.rectFill(28, 742, 539, 72, 0.094, 0.082, 0.071); // #181512 Dark Velvet
-        c.text(44, 788, "DT BRAND'S & JAI HANUMAN TEX", 15, true, 0.85, 0.7, 0.24);
-        c.text(
-            44,
-            771,
-            'Surat Silk Hub, Ring Road, Surat, Gujarat - 395002 | GSTIN: 24AABCK4820P1Z8',
-            8,
-            false,
-            0.92,
-            0.9,
-            0.85
-        );
-        c.text(
-            44,
-            757,
-            'Support: +91 70463 63528 | Web: dtbrands.com | Tax Invoice (Original)',
-            8,
-            false,
-            0.78,
-            0.75,
-            0.68
-        );
-        c.textRight(553, 786, 'TAX INVOICE', 14, true, 1.0, 1.0, 1.0);
-        c.textRight(553, 769, '#' + norm.orderNum, 10, true, 0.85, 0.7, 0.24);
+        // Outer Frame + Gold Top Bar + Cream Title Banner
+        c.rectFill(X, 808, W, 6, 0.77, 0.66, 0.35);
+        c.rectFill(X, 774, W, 34, 0.98, 0.96, 0.91);
+        c.rectStroke(X, 28, W, 786, 0.09, 0.08, 0.07, 1.1);
+        c.line(X, 774, X + W, 774, 0.09, 0.08, 0.07, 1.0);
+        c.textCenter(X + W / 2, 790, 'TAX INVOICE', 14, true, 0.09, 0.08, 0.07);
+        c.textCenter(X + W / 2, 779, 'ORIGINAL FOR RECIPIENT', 7, true, 0.54, 0.41, 0.12);
 
-        // Seller / Invoice Meta Split Box
-        c.rectFill(36, 650, 260, 82, 0.98, 0.96, 0.91);
-        c.rectStroke(36, 650, 260, 82, 0.86, 0.8, 0.65, 0.6);
-        c.text(44, 718, 'BILLED TO / CONSIGNEE', 8, true, 0.54, 0.41, 0.12);
-        c.text(44, 703, norm.buyerName, 10, true, 0.07, 0.09, 0.15);
-        var bAddrLines = wrapLines(norm.buyerAddress, 46);
-        c.text(44, 689, bAddrLines[0] || '', 8, false, 0.28, 0.33, 0.4);
-        if (bAddrLines[1]) c.text(44, 678, bAddrLines[1], 8, false, 0.28, 0.33, 0.4);
-        c.text(
-            44,
-            661,
-            'Phone: ' + (norm.buyerPhone || 'N/A') + (norm.buyerGstin ? ' | GSTIN: ' + norm.buyerGstin : ''),
-            8,
-            true,
-            0.2,
-            0.24,
-            0.31
-        );
+        // Seller Block (Real brand name, address, phone, email, GSTIN, state)
+        c.rectFill(X, 706, W, 68, 1, 1, 1);
+        c.line(X, 706, X + W, 706, 0.09, 0.08, 0.07, 0.9);
+        c.text(X + 12, 756, seller.name, 13, true, 0.09, 0.08, 0.07);
+        var sAddr = wrapLines(seller.address, 68);
+        c.text(X + 12, 742, sAddr[0] || '', 8, false, 0.25, 0.23, 0.2);
+        if (sAddr[1]) c.text(X + 12, 731, sAddr[1], 8, false, 0.25, 0.23, 0.2);
+        c.text(X + 12, 718, 'Phone: ' + seller.phone + (seller.gstin ? '  |  GSTIN: ' + seller.gstin : '') + '  |  State: ' + seller.state, 8, true, 0.15, 0.13, 0.11);
+        if (seller.email) c.textRight(X + W - 12, 756, 'Email: ' + seller.email, 8, false, 0.25, 0.23, 0.2);
 
-        c.rectFill(304, 650, 255, 82, 0.97, 0.98, 0.99);
-        c.rectStroke(304, 650, 255, 82, 0.82, 0.84, 0.88, 0.6);
-        c.text(314, 718, 'INVOICE & DISPATCH DETAILS', 8, true, 0.54, 0.41, 0.12);
-        c.text(314, 703, 'Invoice No:', 8, false, 0.38, 0.43, 0.51);
-        c.textRight(550, 703, norm.orderNum, 8.5, true, 0.07, 0.09, 0.15);
-        c.text(314, 690, 'Order Date:', 8, false, 0.38, 0.43, 0.51);
-        c.textRight(550, 690, norm.date, 8.5, true, 0.07, 0.09, 0.15);
-        c.text(314, 677, 'Status / Pay:', 8, false, 0.38, 0.43, 0.51);
-        c.textRight(
-            550,
-            677,
-            norm.status + ' / ' + norm.paymentStatus,
-            8.5,
-            true,
-            norm.isPaid ? 0.08 : 0.7,
-            norm.isPaid ? 0.5 : 0.3,
-            0.15
-        );
-        c.text(314, 664, 'Courier / AWB:', 8, false, 0.38, 0.43, 0.51);
-        c.textRight(550, 664, norm.courier + ' (' + norm.awb + ')', 8, false, 0.2, 0.24, 0.31);
+        // Bill To | Invoice Details
+        c.line(X + 318, 622, X + 318, 706, 0.09, 0.08, 0.07, 0.9);
+        c.line(X, 622, X + W, 622, 0.09, 0.08, 0.07, 0.9);
+        c.text(X + 12, 692, 'BILL TO', 8, true, 0.54, 0.41, 0.12);
+        c.text(X + 12, 678, norm.buyerName + (norm.buyerCompany ? ' (' + norm.buyerCompany + ')' : ''), 9, true);
+        var bLines = wrapLines(norm.buyerAddress, 54);
+        c.text(X + 12, 665, bLines[0] || '', 8, false, 0.25, 0.23, 0.2);
+        if (bLines[1]) c.text(X + 12, 654, bLines[1], 8, false, 0.25, 0.23, 0.2);
+        c.text(X + 12, 640, 'Contact: ' + (norm.buyerPhone ? '+91 ' + norm.buyerPhone : 'N/A'), 8, true);
+        c.text(X + 12, 629, 'GSTIN: ' + (norm.buyerGstin || 'Unregistered / Exempt') + '  |  State: ' + norm.buyerState, 7.6, false, 0.25, 0.23, 0.2);
 
-        // Items Table Header
-        var y = 626;
-        function drawTableHeader(yPos) {
-            c.rectFill(36, yPos - 18, 523, 20, 0.12, 0.16, 0.22);
-            c.text(42, yPos - 11, '#', 8, true, 1, 1, 1);
-            c.text(62, yPos - 11, 'ITEM DESCRIPTION / SKU', 8, true, 1, 1, 1);
-            c.text(290, yPos - 11, 'HSN', 8, true, 1, 1, 1);
-            c.textRight(362, yPos - 11, 'QTY', 8, true, 1, 1, 1);
-            c.textRight(452, yPos - 11, 'RATE', 8, true, 1, 1, 1);
-            c.textRight(552, yPos - 11, 'AMOUNT', 8, true, 1, 1, 1);
-            return yPos - 28;
+        c.text(X + 328, 692, 'INVOICE DETAILS', 8, true, 0.54, 0.41, 0.12);
+        c.text(X + 328, 678, 'No: ' + norm.orderNum, 8.8, true);
+        c.text(X + 328, 665, 'Date: ' + norm.date, 8.3, false);
+        c.text(X + 328, 652, 'Place of Supply: ' + norm.buyerState, 8.2, false);
+        c.text(X + 328, 639, 'Payment: ' + norm.paymentMethod, 8.2, false);
+        if (norm.awb) c.text(X + 328, 628, 'AWB: ' + norm.awb, 7.8, false);
+
+        // Ship To Strip
+        c.rectFill(X, 588, W, 34, 0.99, 0.98, 0.96);
+        c.line(X, 588, X + W, 588, 0.09, 0.08, 0.07, 0.9);
+        c.text(X + 12, 608, 'SHIP TO', 8, true, 0.54, 0.41, 0.12);
+        var shipStr = (norm.buyerCompany || norm.buyerName) + ' - ' + norm.buyerAddress + (norm.buyerPhone ? ' | Ph: +91 ' + norm.buyerPhone : '');
+        c.text(X + 12, 596, wrapLines(shipStr, 96)[0] || '', 8, false);
+
+        // Items Table Header (Obsidian + Cream)
+        var y = 588;
+        function drawCols(yTop) {
+            c.rectFill(X, yTop - 22, W, 22, 0.09, 0.08, 0.07);
+            c.text(X + 8, yTop - 14, '#', 8, true, 0.98, 0.96, 0.91);
+            c.text(X + 28, yTop - 14, 'ITEM NAME', 8, true, 0.98, 0.96, 0.91);
+            c.textCenter(X + 292, yTop - 14, 'HSN/SAC', 8, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 356, yTop - 14, 'QTY', 8, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 416, yTop - 14, 'PRICE/UNIT', 7.6, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 474, yTop - 14, 'GST', 8, true, 0.98, 0.96, 0.91);
+            c.textRight(X + W - 8, yTop - 14, 'AMOUNT', 8, true, 0.98, 0.96, 0.91);
+            return yTop - 22;
         }
+        y = drawCols(y);
+        var baseSum = norm.itemsSum > 0 ? norm.itemsSum : norm.subtotal;
+        var totalQty = 0;
 
-        y = drawTableHeader(y);
         for (var idx = 0; idx < norm.items.length; idx++) {
             var it = norm.items[idx];
-            if (y < 230) {
+            totalQty += it.qty;
+            if (y < 235) {
                 pageStreams.push(c.build());
                 c = createCanvasOps();
-                c.rectStroke(28, 28, 539, 786, 0.72, 0.56, 0.22, 1.0);
-                c.text(
-                    38,
-                    792,
-                    "DT BRAND'S TAX INVOICE #" + norm.orderNum + ' (Continued)',
-                    10,
-                    true,
-                    0.54,
-                    0.41,
-                    0.12
-                );
-                y = drawTableHeader(776);
+                c.rectStroke(X, 28, W, 786, 0.09, 0.08, 0.07, 1.1);
+                c.text(X + 12, 796, seller.name + ' - Invoice #' + norm.orderNum + ' (Cont.)', 10, true, 0.54, 0.41, 0.12);
+                y = drawCols(780);
             }
-            if (idx % 2 === 1) {
-                c.rectFill(36, y - 8, 523, 22, 0.98, 0.98, 0.99);
-            }
-            var label = it.title + (it.sku ? ' [' + it.sku + ']' : '');
-            var itemLines = wrapLines(label, 42);
-            c.text(42, y + 2, String(idx + 1), 8.5, false);
-            c.text(62, y + 2, itemLines[0] || '', 8.5, true);
-            if (itemLines[1]) c.text(62, y - 7, itemLines[1], 7.5, false, 0.4, 0.45, 0.52);
-            c.text(290, y + 2, it.hsn || '5407', 8.5, false);
-            c.textRight(362, y + 2, String(it.qty) + ' Pcs', 8.5, false);
-            c.textRight(452, y + 2, fmtRs(it.unitPrice), 8.5, false);
-            c.textRight(552, y + 2, fmtRs(it.totalPrice), 8.5, true);
-            c.line(36, y - 10, 559, y - 10, 0.88, 0.9, 0.93, 0.5);
-            y -= itemLines.length > 1 ? 26 : 22;
+            var rowH = it.sku || it.variant || it.rateNote ? 28 : 20;
+            var iGst = norm.tax > 0 && baseSum > 0 ? Math.round(norm.tax * (it.totalPrice / baseSum) * 100) / 100 : 0;
+            c.text(X + 8, y - 12, String(idx + 1), 8.2, false);
+            c.text(X + 28, y - 11, wrapLines(it.title, 42)[0] || '', 8.4, true);
+            var sub = [it.sku ? 'SKU: ' + it.sku : '', it.variant || '', it.rateNote || ''].filter(Boolean).join(' | ');
+            if (sub) c.text(X + 28, y - 21, wrapLines(sub, 48)[0] || '', 7, false, 0.42, 0.39, 0.34);
+            c.textCenter(X + 292, y - 12, it.hsn, 8, false);
+            c.textRight(X + 356, y - 12, String(it.qty), 8.2, false);
+            c.textRight(X + 416, y - 12, fmtNum(it.unitPrice), 8.2, false);
+            c.textRight(X + 474, y - 12, iGst > 0 ? fmtNum(iGst) : 'Incl.', 7.8, false);
+            c.textRight(X + W - 8, y - 12, fmtNum(it.totalPrice), 8.4, true);
+            y -= rowH;
+            c.line(X, y, X + W, y, 0.82, 0.79, 0.74, 0.5);
         }
 
-        // Totals & Tax Summary Box
-        if (y < 220) {
+        // Table Total Row
+        c.rectFill(X, y - 20, W, 20, 0.98, 0.96, 0.91);
+        c.line(X, y, X + W, y, 0.09, 0.08, 0.07, 0.9);
+        c.text(X + 8, y - 13, 'Total', 8.6, true);
+        c.textRight(X + 356, y - 13, String(totalQty), 8.6, true);
+        c.textRight(X + 474, y - 13, fmtRs(norm.tax), 8, true);
+        c.textRight(X + W - 8, y - 13, fmtRs(norm.itemsSum), 8.6, true);
+        y -= 20;
+        c.line(X, y, X + W, y, 0.09, 0.08, 0.07, 0.9);
+
+        // Summary Split: Left Tax Summary | Right Totals
+        var sumH = 122;
+        if (y - sumH < 95) {
             pageStreams.push(c.build());
             c = createCanvasOps();
-            c.rectStroke(28, 28, 539, 786, 0.72, 0.56, 0.22, 1.0);
-            y = 750;
+            c.rectStroke(X, 28, W, 786, 0.09, 0.08, 0.07, 1.1);
+            y = 780;
         }
-        var boxTop = Math.min(y - 14, 240);
-        if (y - 14 > 240) boxTop = y - 14;
+        var sumBot = y - sumH;
+        c.line(X + 300, sumBot, X + 300, y, 0.09, 0.08, 0.07, 0.9);
+        c.line(X, sumBot, X + W, sumBot, 0.09, 0.08, 0.07, 0.9);
 
-        // Left: Bank & Terms
-        c.rectFill(36, boxTop - 105, 275, 105, 0.98, 0.96, 0.91);
-        c.rectStroke(36, boxTop - 105, 275, 105, 0.86, 0.8, 0.65, 0.6);
-        c.text(44, boxTop - 16, 'PAYMENT MODE & TERMS', 8, true, 0.54, 0.41, 0.12);
-        c.text(44, boxTop - 31, 'Payment Method: ' + norm.paymentMethod, 8, false, 0.15, 0.2, 0.28);
-        c.text(44, boxTop - 44, 'Amount Received: ' + fmtRs(norm.paidAmount), 8, true, 0.08, 0.5, 0.24);
-        c.text(
-            44,
-            boxTop - 57,
-            'Balance Due: ' + fmtRs(norm.balanceAmount),
-            8,
-            true,
-            norm.balanceAmount > 0 ? 0.78 : 0.08,
-            norm.balanceAmount > 0 ? 0.15 : 0.5,
-            0.15
-        );
-        c.text(44, boxTop - 75, 'Place of Supply: ' + norm.buyerState, 7.8, false, 0.35, 0.4, 0.48);
-        c.text(
-            44,
-            boxTop - 90,
-            'Goods subject to Surat Jurisdiction. Computer generated GST Invoice.',
-            7.3,
-            false,
-            0.42,
-            0.46,
-            0.53
-        );
+        // Left: Tax Summary
+        c.text(X + 10, y - 14, 'TAX SUMMARY', 8, true, 0.54, 0.41, 0.12);
+        c.rectFill(X + 10, y - 34, 280, 15, 0.95, 0.92, 0.85);
+        c.rectStroke(X + 10, y - 34, 280, 15, 0.65, 0.6, 0.52, 0.5);
+        c.text(X + 14, y - 29, 'HSN/SAC', 7, true);
+        c.textRight(X + 128, y - 29, 'Taxable', 7, true);
+        c.textCenter(X + 166, y - 29, 'Rate', 7, true);
+        c.textRight(X + 228, y - 29, norm.isSameState ? 'CGST+SGST' : 'IGST', 6.8, true);
+        c.textRight(X + 286, y - 29, 'Total Tax', 7, true);
+        var grps = computeHsnGroups(norm);
+        var ty = y - 34;
+        for (var gi = 0; gi < Math.min(grps.length, 3); gi++) {
+            var g = grps[gi];
+            var rateS = g.taxable > 0 && g.gst > 0 ? ((g.gst / g.taxable) * 100).toFixed(1) + '%' : 'Incl.';
+            c.rectStroke(X + 10, ty - 14, 280, 14, 0.75, 0.71, 0.64, 0.4);
+            c.text(X + 14, ty - 10, g.hsn, 7.2, false);
+            c.textRight(X + 128, ty - 10, fmtNum(g.taxable), 7.2, false);
+            c.textCenter(X + 166, ty - 10, rateS, 7.2, false);
+            c.textRight(X + 228, ty - 10, fmtNum(g.gst), 7.2, false);
+            c.textRight(X + 286, ty - 10, fmtNum(g.gst), 7.2, true);
+            ty -= 14;
+        }
+        c.rectFill(X + 10, ty - 15, 280, 15, 0.98, 0.96, 0.91);
+        c.rectStroke(X + 10, ty - 15, 280, 15, 0.65, 0.6, 0.52, 0.5);
+        c.text(X + 14, ty - 10, 'TOTAL', 7.4, true);
+        c.textRight(X + 128, ty - 10, fmtNum(norm.itemsSum), 7.4, true);
+        c.textRight(X + 228, ty - 10, fmtNum(norm.tax), 7.4, true);
+        c.textRight(X + 286, ty - 10, fmtNum(norm.tax), 7.4, true);
 
-        // Right: Totals Table
-        c.rectFill(321, boxTop - 105, 238, 105, 1, 1, 1);
-        c.rectStroke(321, boxTop - 105, 238, 105, 0.82, 0.84, 0.88, 0.6);
-        c.text(330, boxTop - 18, 'Taxable Subtotal', 8.5, false, 0.35, 0.4, 0.48);
-        c.textRight(550, boxTop - 18, fmtRs(norm.subtotal), 8.5, true);
-        var gstLabel =
-            norm.tax > 0
-                ? 'GST Tax (' + Math.round((norm.tax / Math.max(1, norm.subtotal - norm.discount)) * 1000) / 10 + '%)'
-                : 'GST Tax (Inclusive)';
-        c.text(330, boxTop - 34, gstLabel, 8.5, false, 0.35, 0.4, 0.48);
-        c.textRight(550, boxTop - 34, fmtRs(norm.tax), 8.5, false);
-        c.text(330, boxTop - 50, 'Shipping & Handling', 8.5, false, 0.35, 0.4, 0.48);
-        c.textRight(550, boxTop - 50, norm.shipping > 0 ? fmtRs(norm.shipping) : 'Free', 8.5, false);
-        c.text(330, boxTop - 66, 'Discount Applied', 8.5, false, 0.35, 0.4, 0.48);
-        c.textRight(550, boxTop - 66, norm.discount > 0 ? '-' + fmtRs(norm.discount) : fmtRs(0), 8.5, false);
-        c.rectFill(321, boxTop - 105, 238, 28, 0.98, 0.95, 0.86);
-        c.line(321, boxTop - 77, 559, boxTop - 77, 0.72, 0.56, 0.22, 0.8);
-        c.text(330, boxTop - 94, 'GRAND TOTAL', 10, true, 0.54, 0.41, 0.12);
-        c.textRight(550, boxTop - 94, fmtRs(norm.total), 10.5, true, 0.07, 0.09, 0.15);
+        // Right: Totals & Words
+        c.text(X + 310, y - 16, 'Sub Total', 8.2, false);
+        c.textRight(X + W - 10, y - 16, fmtRs(norm.subtotal), 8.2, true);
+        if (norm.shipping > 0) {
+            c.text(X + 310, y - 28, 'Shipping', 8, false);
+            c.textRight(X + W - 10, y - 28, fmtRs(norm.shipping), 8, false);
+        } else if (norm.discount > 0) {
+            c.text(X + 310, y - 28, 'Discount', 8, false);
+            c.textRight(X + W - 10, y - 28, '-' + fmtRs(norm.discount), 8, false);
+        }
+        c.rectFill(X + 301, y - 52, W - 302, 19, 0.98, 0.96, 0.91);
+        c.text(X + 310, y - 45, 'Total', 9.5, true, 0.09, 0.08, 0.07);
+        c.textRight(X + W - 10, y - 45, fmtRs(norm.total), 9.8, true, 0.54, 0.41, 0.12);
+        c.text(X + 310, y - 64, 'INVOICE AMOUNT IN WORDS', 6.8, true, 0.54, 0.41, 0.12);
+        var wLines = wrapLines(numberToIndianWords(norm.total), 42);
+        c.text(X + 310, y - 75, wLines[0] || '', 7.6, true);
+        if (wLines[1]) c.text(X + 310, y - 84, wLines[1], 7.6, true);
+        c.text(X + 310, y - 98, 'Received (' + norm.paymentStatus + ')', 7.8, false);
+        c.textRight(X + W - 10, y - 98, fmtRs(norm.paidAmount), 8, true, norm.isPaid ? 0.08 : 0.54, norm.isPaid ? 0.5 : 0.41, 0.15);
+        c.text(X + 310, y - 112, 'Balance Due', 8.2, true);
+        c.textRight(X + W - 10, y - 112, fmtRs(norm.balanceAmount), 8.2, true, norm.balanceAmount > 0 ? 0.72 : 0.08, norm.balanceAmount > 0 ? 0.11 : 0.5, 0.12);
 
-        c.text(
-            38,
-            46,
-            "Verified Digital GST Tax Invoice - DT Brand's & Jai Hanuman Tex (Surat, India)",
-            8,
-            false,
-            0.45,
-            0.48,
-            0.55
-        );
-        c.textRight(557, 46, 'Authorised Signatory', 8.5, true, 0.54, 0.41, 0.12);
+        // Footer: Terms & Signatory
+        c.text(X + 12, sumBot - 18, 'TERMS AND CONDITIONS', 7.8, true, 0.54, 0.41, 0.12);
+        var tLines = wrapLines(seller.terms, 58);
+        c.text(X + 12, sumBot - 31, tLines[0] || '', 7.4, false, 0.3, 0.27, 0.23);
+        if (tLines[1]) c.text(X + 12, sumBot - 41, tLines[1], 7.4, false, 0.3, 0.27, 0.23);
+        if (seller.bank_name && seller.bank_account) {
+            c.text(X + 12, sumBot - 55, 'Bank: ' + seller.bank_name + ' | A/c: ' + seller.bank_account + (seller.bank_ifsc ? ' | IFSC: ' + seller.bank_ifsc : ''), 7.2, true);
+        }
+        c.textRight(X + W - 12, sumBot - 18, 'For ' + seller.name + ':', 8.2, true);
+        c.line(X + W - 138, sumBot - 52, X + W - 12, sumBot - 52, 0.54, 0.41, 0.12, 0.7);
+        c.textRight(X + W - 26, sumBot - 62, 'Authorized Signatory', 7.4, false, 0.4, 0.36, 0.3);
 
         pageStreams.push(c.build());
         var bytes = buildPdfBytes(pageStreams);
-        var cleanName = norm.orderNum.replace(/[^A-Za-z0-9_-]/g, '_');
-        triggerPdfDownload('DT_Brands_Invoice_' + cleanName + '.pdf', bytes);
+        triggerPdfDownload('DT_Brands_Invoice_' + norm.orderNum.replace(/[^A-Za-z0-9_-]/g, '_') + '.pdf', bytes);
         return bytes;
+    }
+
+    function printHtmlClean(title, bodyHtml) {
+        var iframe = document.getElementById('dtIsolatedPrintFrame');
+        if (!iframe) {
+            iframe = document.createElement('iframe');
+            iframe.id = 'dtIsolatedPrintFrame';
+            iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+            document.body.appendChild(iframe);
+        }
+        var doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(
+            '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + escHtml(title || 'Tax Invoice') + '</title>' +
+            '<style>@page{size:A4 portrait;margin:10mm;}body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style>' +
+            '</head><body>' + bodyHtml + '</body></html>'
+        );
+        doc.close();
+        setTimeout(function () {
+            try {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            } catch {
+                window.print();
+            }
+        }, 160);
+    }
+
+    function printInvoice(order, buyer) {
+        var norm = normalizeOrderForPdf(order, buyer);
+        ensureSellerLoaded(function (seller) {
+            printHtmlClean('Tax Invoice ' + norm.orderNum, buildInvoiceHtml(norm, seller));
+        });
+    }
+
+    function printElementClean(elId, title) {
+        var el = document.getElementById(elId);
+        if (!el) {
+            window.print();
+            return;
+        }
+        if (window.DT_PDF && window.DT_PDF.currentOrder && /invoice/i.test(String(elId || ''))) {
+            printInvoice(window.DT_PDF.currentOrder, window.DT_PDF.currentBuyer);
+            return;
+        }
+        var styleLinks = Array.from(document.querySelectorAll('style'))
+            .map(function (s) {
+                return '<style>' + s.innerHTML + '</style>';
+            })
+            .join('\n');
+        printHtmlClean(title || 'Document', styleLinks + '<div style="background:#fff;padding:8px;">' + el.outerHTML + '</div>');
     }
 
     function downloadReportPdf(orders, buyer, portalTitle, dateLabel) {
         orders = Array.isArray(orders) ? orders : [];
         buyer = buyer || window.b2bUser || window.DT_CURRENT_USER || {};
-        portalTitle = portalTitle || 'DT BRANDS PROCUREMENT STATEMENT';
-        dateLabel =
-            dateLabel || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-
-        var totalSpend = 0;
-        var totalUnits = 0;
-        var totalTax = 0;
+        portalTitle = portalTitle || "DT BRAND'S PROCUREMENT STATEMENT";
+        dateLabel = dateLabel || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        var seller = getSellerSync();
+        var totalSpend = 0, totalUnits = 0, totalTax = 0;
         for (var i = 0; i < orders.length; i++) {
             totalSpend += Number(orders[i].total_amount || orders[i].total || 0);
             totalUnits += Math.max(1, Number(orders[i].qty || orders[i].items_count || 1));
             totalTax += Number(orders[i].gst_amount || orders[i].tax || 0);
         }
-
         var pageStreams = [];
         var c = createCanvasOps();
-
         function drawHeader(isCont) {
-            c.rectStroke(28, 28, 539, 786, 0.72, 0.56, 0.22, 1.0);
-            c.rectFill(28, 752, 539, 62, 0.094, 0.082, 0.071);
-            c.text(42, 790, toPdfAscii(portalTitle).toUpperCase(), 13, true, 0.85, 0.7, 0.24);
-            c.text(
-                42,
-                773,
-                'Partner: ' +
-                    (buyer.companyName || buyer.business_name || buyer.name || 'Authorized Account') +
-                    ' | Phone: ' +
-                    (buyer.phone || 'N/A') +
-                    (buyer.gstin ? ' | GSTIN: ' + buyer.gstin : ''),
-                8,
-                false,
-                0.92,
-                0.9,
-                0.85
-            );
-            c.textRight(553, 790, isCont ? 'STATEMENT (CONT.)' : 'AUDIT REPORT', 11, true, 1, 1, 1);
-            c.textRight(553, 773, 'Period: ' + dateLabel, 8.5, false, 0.85, 0.7, 0.24);
+            c.rectFill(28, 808, 539, 6, 0.77, 0.66, 0.35);
+            c.rectStroke(28, 28, 539, 786, 0.09, 0.08, 0.07, 1.0);
+            c.rectFill(28, 750, 539, 58, 0.094, 0.082, 0.071);
+            c.text(42, 786, toPdfAscii(portalTitle).toUpperCase(), 13, true, 0.9, 0.78, 0.42);
+            c.text(42, 768, seller.name + ' | ' + (buyer.name || 'Account') + ' | Ph: ' + (buyer.phone || 'N/A'), 8, false, 0.92, 0.9, 0.85);
+            c.textRight(553, 786, isCont ? 'STATEMENT (CONT.)' : 'AUDIT REPORT', 11, true, 1, 1, 1);
+            c.textRight(553, 768, 'Period: ' + dateLabel, 8.2, false, 0.9, 0.78, 0.42);
         }
-
         drawHeader(false);
-
-        // Summary KPI ribbon
-        c.rectFill(36, 686, 523, 52, 0.98, 0.96, 0.91);
-        c.rectStroke(36, 686, 523, 52, 0.86, 0.8, 0.65, 0.6);
-        c.text(48, 722, 'TOTAL ORDERS', 7.5, true, 0.54, 0.41, 0.12);
-        c.text(48, 702, String(orders.length), 13, true);
-        c.text(165, 722, 'TOTAL UNITS', 7.5, true, 0.54, 0.41, 0.12);
-        c.text(165, 702, String(totalUnits) + ' Pcs', 13, true);
-        c.text(285, 722, 'TOTAL SPEND', 7.5, true, 0.54, 0.41, 0.12);
-        c.text(285, 702, fmtRs(totalSpend), 13, true);
-        c.text(440, 722, 'RECORDED GST', 7.5, true, 0.54, 0.41, 0.12);
-        c.text(440, 702, fmtRs(totalTax), 13, true);
-
+        c.rectFill(36, 686, 523, 50, 0.98, 0.96, 0.91);
+        c.rectStroke(36, 686, 523, 50, 0.77, 0.66, 0.35, 0.7);
+        c.text(48, 720, 'TOTAL ORDERS', 7.5, true, 0.54, 0.41, 0.12);
+        c.text(48, 700, String(orders.length), 13, true);
+        c.text(165, 720, 'TOTAL UNITS', 7.5, true, 0.54, 0.41, 0.12);
+        c.text(165, 700, String(totalUnits) + ' Pcs', 13, true);
+        c.text(285, 720, 'TOTAL SPEND', 7.5, true, 0.54, 0.41, 0.12);
+        c.text(285, 700, fmtRs(totalSpend), 13, true);
+        c.text(440, 720, 'RECORDED GST', 7.5, true, 0.54, 0.41, 0.12);
+        c.text(440, 700, fmtRs(totalTax), 13, true);
         function drawCols(yPos) {
-            c.rectFill(36, yPos - 18, 523, 20, 0.12, 0.16, 0.22);
+            c.rectFill(36, yPos - 18, 523, 20, 0.094, 0.082, 0.071);
             c.text(42, yPos - 11, 'ORDER NO', 7.8, true, 1, 1, 1);
             c.text(132, yPos - 11, 'DATE', 7.8, true, 1, 1, 1);
             c.text(210, yPos - 11, 'PRODUCT SUMMARY', 7.8, true, 1, 1, 1);
@@ -538,19 +1006,9 @@
             c.textRight(552, yPos - 11, 'TOTAL', 7.8, true, 1, 1, 1);
             return yPos - 28;
         }
-
         var y = drawCols(672);
-        if (orders.length === 0) {
-            c.text(
-                44,
-                y - 10,
-                'No verified database orders recorded for the selected account/period.',
-                9,
-                false,
-                0.4,
-                0.45,
-                0.52
-            );
+        if (!orders.length) {
+            c.text(44, y - 10, 'No verified orders recorded for this account/period.', 9, false, 0.4, 0.45, 0.52);
         } else {
             for (var r = 0; r < orders.length; r++) {
                 var o = normalizeOrderForPdf(orders[r], buyer);
@@ -560,245 +1018,24 @@
                     drawHeader(true);
                     y = drawCols(736);
                 }
-                if (r % 2 === 1) c.rectFill(36, y - 6, 523, 20, 0.98, 0.98, 0.99);
-                var pDesc = o.items.length
-                    ? o.items[0].title + (o.items.length > 1 ? ' (+' + (o.items.length - 1) + ' more)' : '')
-                    : 'Order';
+                var pDesc = o.items.length ? o.items[0].title + (o.items.length > 1 ? ' (+' + (o.items.length - 1) + ' more)' : '') : 'Order';
                 if (pDesc.length > 29) pDesc = pDesc.slice(0, 27) + '..';
-                var qtySum = o.items.reduce(function (s, x) {
-                    return s + x.qty;
-                }, 0);
+                var qtySum = o.items.reduce(function (s, x) { return s + x.qty; }, 0);
                 c.text(42, y + 2, o.orderNum, 8, true);
                 c.text(132, y + 2, (o.date || '').slice(0, 14), 7.8, false);
                 c.text(210, y + 2, pDesc, 8, false);
                 c.textRight(408, y + 2, String(qtySum), 8, false);
                 c.text(420, y + 2, o.status, 7.8, true);
                 c.textRight(552, y + 2, fmtRs(o.total), 8, true);
-                c.line(36, y - 8, 559, y - 8, 0.9, 0.91, 0.94, 0.4);
+                c.line(36, y - 8, 559, y - 8, 0.85, 0.82, 0.76, 0.4);
                 y -= 20;
             }
         }
-
-        c.text(
-            38,
-            44,
-            "Generated directly from DT Brand's Live Database - 100% Real Verified Statement",
-            7.8,
-            false,
-            0.45,
-            0.48,
-            0.55
-        );
+        c.text(38, 44, seller.name + ' - Verified Live Database Statement', 7.8, false, 0.45, 0.42, 0.36);
         pageStreams.push(c.build());
-
         var bytes = buildPdfBytes(pageStreams);
-        var stamp = new Date().toISOString().slice(0, 10);
-        triggerPdfDownload('DT_Brands_Report_' + stamp + '.pdf', bytes);
+        triggerPdfDownload('DT_Brands_Report_' + new Date().toISOString().slice(0, 10) + '.pdf', bytes);
         return bytes;
-    }
-
-    function printHtmlClean(title, bodyHtml) {
-        var iframe = document.getElementById('dtIsolatedPrintFrame');
-        if (!iframe) {
-            iframe = document.createElement('iframe');
-            iframe.id = 'dtIsolatedPrintFrame';
-            iframe.style.position = 'fixed';
-            iframe.style.right = '0';
-            iframe.style.bottom = '0';
-            iframe.style.width = '0';
-            iframe.style.height = '0';
-            iframe.style.border = '0';
-            document.body.appendChild(iframe);
-        }
-        var doc = iframe.contentWindow.document;
-        doc.open();
-        doc.write(
-            '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
-                escHtml(title || 'DT Brands Document') +
-                '</title>' +
-                '<style>' +
-                '@page { size: A4 portrait; margin: 12mm; }' +
-                'body { font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; color: #111827; margin: 0; padding: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
-                'table { width: 100%; border-collapse: collapse; }' +
-                'th, td { border: 1px solid #CBD5E1; padding: 6px 8px; font-size: 11px; }' +
-                'th { background: #1E293B; color: #FFFFFF; text-align: left; }' +
-                '.dt-pr-head { background: #181512; color: #FAF5E8; padding: 14px 16px; border-radius: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }' +
-                '.dt-pr-gold { color: #D4AF37; font-weight: 800; }' +
-                '</style></head><body>' +
-                bodyHtml +
-                '</body></html>'
-        );
-        doc.close();
-        setTimeout(function () {
-            try {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-            } catch {
-                window.print();
-            }
-        }, 120);
-    }
-
-    function printElementClean(elId, title) {
-        var el = document.getElementById(elId);
-        if (!el) {
-            window.print();
-            return;
-        }
-        var styleLinks = Array.from(document.querySelectorAll('style'))
-            .map(function (s) {
-                return '<style>' + s.innerHTML + '</style>';
-            })
-            .join('\n');
-        var iframe = document.getElementById('dtIsolatedPrintFrame');
-        if (!iframe) {
-            iframe = document.createElement('iframe');
-            iframe.id = 'dtIsolatedPrintFrame';
-            iframe.style.position = 'fixed';
-            iframe.style.right = '0';
-            iframe.style.bottom = '0';
-            iframe.style.width = '0';
-            iframe.style.height = '0';
-            iframe.style.border = '0';
-            document.body.appendChild(iframe);
-        }
-        var doc = iframe.contentWindow.document;
-        doc.open();
-        doc.write(
-            '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
-                escHtml(title || 'DT Brands Document') +
-                '</title>' +
-                styleLinks +
-                '<style>@page{size:A4 portrait;margin:10mm;} body{background:#FFFFFF !important;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;} .ws-modal-overlay,.ws-modal-header,.ws-modal-close-btn{position:static !important;}</style>' +
-                '</head><body><div style="background:#FFFFFF;padding:8px;">' +
-                el.outerHTML +
-                '</div></body></html>'
-        );
-        doc.close();
-        setTimeout(function () {
-            try {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-            } catch {
-                window.print();
-            }
-        }, 150);
-    }
-
-    function buildInvoiceHtml(norm) {
-        var rowsHtml = norm.items
-            .map(function (it, i) {
-                return (
-                    '<tr>' +
-                    '<td style="text-align:center;">' +
-                    (i + 1) +
-                    '</td>' +
-                    '<td><strong>' +
-                    escHtml(it.title) +
-                    '</strong>' +
-                    (it.sku
-                        ? '<br><span style="color:#64748B;font-size:10px;">SKU: ' + escHtml(it.sku) + '</span>'
-                        : '') +
-                    '</td>' +
-                    '<td style="text-align:center;">' +
-                    escHtml(it.hsn || '5407') +
-                    '</td>' +
-                    '<td style="text-align:right;">' +
-                    it.qty +
-                    ' Pcs</td>' +
-                    '<td style="text-align:right;">' +
-                    fmtInrHtml(it.unitPrice) +
-                    '</td>' +
-                    '<td style="text-align:right;font-weight:700;">' +
-                    fmtInrHtml(it.totalPrice) +
-                    '</td>' +
-                    '</tr>'
-                );
-            })
-            .join('');
-
-        return (
-            '<div class="dt-pr-head">' +
-            '<div><div class="dt-pr-gold" style="font-size:16px;">DT BRAND\'S &amp; JAI HANUMAN TEX</div><div style="font-size:11px;color:#E2E8F0;margin-top:2px;">Surat Silk Hub, Ring Road, Surat, Gujarat - 395002 | GSTIN: 24AABCK4820P1Z8</div></div>' +
-            '<div style="text-align:right;"><div style="font-size:14px;font-weight:800;">TAX INVOICE</div><div class="dt-pr-gold" style="font-size:11px;">#' +
-            escHtml(norm.orderNum) +
-            '</div></div>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;font-size:11px;">' +
-            '<div style="border:1px solid #E2E8F0;border-radius:6px;padding:10px;background:#FAF8F4;">' +
-            '<div style="font-size:10px;font-weight:800;color:#8A681F;text-transform:uppercase;margin-bottom:4px;">Billed To / Consignee</div>' +
-            '<div style="font-weight:800;font-size:12px;">' +
-            escHtml(norm.buyerName) +
-            '</div>' +
-            '<div style="color:#334155;margin-top:2px;">' +
-            escHtml(norm.buyerAddress) +
-            '</div>' +
-            '<div style="color:#334155;margin-top:4px;">Phone: <strong>' +
-            escHtml(norm.buyerPhone || 'N/A') +
-            '</strong>' +
-            (norm.buyerGstin ? ' | GSTIN: <strong>' + escHtml(norm.buyerGstin) + '</strong>' : '') +
-            '</div>' +
-            '</div>' +
-            '<div style="border:1px solid #E2E8F0;border-radius:6px;padding:10px;background:#FFFFFF;">' +
-            '<div style="font-size:10px;font-weight:800;color:#8A681F;text-transform:uppercase;margin-bottom:4px;">Order &amp; Logistics</div>' +
-            '<div>Date: <strong>' +
-            escHtml(norm.date) +
-            '</strong></div>' +
-            '<div>Status: <strong>' +
-            escHtml(norm.status) +
-            '</strong></div>' +
-            '<div>Payment: <strong>' +
-            escHtml(norm.paymentMethod) +
-            '</strong> (' +
-            escHtml(norm.paymentStatus) +
-            ')</div>' +
-            '<div>Courier: <strong>' +
-            escHtml(norm.courier) +
-            '</strong> • AWB: <strong>' +
-            escHtml(norm.awb) +
-            '</strong></div>' +
-            '</div>' +
-            '</div>' +
-            '<table><thead><tr><th>#</th><th>Item Description</th><th>HSN</th><th style="text-align:right;">Qty</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amount</th></tr></thead><tbody>' +
-            rowsHtml +
-            '</tbody></table>' +
-            '<div style="display:grid;grid-template-columns:1fr 250px;gap:12px;margin-top:12px;font-size:11px;">' +
-            '<div style="border:1px solid #E2E8F0;border-radius:6px;padding:10px;background:#F8FAFC;">' +
-            '<div><strong>Amount Paid:</strong> <span style="color:#15803D;font-weight:800;">' +
-            fmtInrHtml(norm.paidAmount) +
-            '</span></div>' +
-            '<div><strong>Balance Due:</strong> <span style="color:' +
-            (norm.balanceAmount > 0 ? '#DC2626' : '#15803D') +
-            ';font-weight:800;">' +
-            fmtInrHtml(norm.balanceAmount) +
-            '</span></div>' +
-            '<div style="color:#64748B;margin-top:6px;">Place of Supply: ' +
-            escHtml(norm.buyerState) +
-            ' • Computer Generated Tax Invoice</div>' +
-            '</div>' +
-            '<table style="width:100%;">' +
-            '<tr><td>Taxable Subtotal</td><td style="text-align:right;font-weight:700;">' +
-            fmtInrHtml(norm.subtotal) +
-            '</td></tr>' +
-            '<tr><td>GST Tax' +
-            (norm.tax > 0 ? '' : ' (Incl.)') +
-            '</td><td style="text-align:right;">' +
-            fmtInrHtml(norm.tax) +
-            '</td></tr>' +
-            '<tr><td>Shipping</td><td style="text-align:right;">' +
-            (norm.shipping > 0 ? fmtInrHtml(norm.shipping) : 'Free') +
-            '</td></tr>' +
-            (norm.discount > 0
-                ? '<tr><td>Discount</td><td style="text-align:right;color:#15803D;">-' +
-                  fmtInrHtml(norm.discount) +
-                  '</td></tr>'
-                : '') +
-            '<tr style="background:#FAF5E8;"><td style="font-weight:800;color:#8A681F;">Grand Total</td><td style="text-align:right;font-weight:800;color:#111827;">' +
-            fmtInrHtml(norm.total) +
-            '</td></tr>' +
-            '</table>' +
-            '</div>'
-        );
     }
 
     function openCustomerInvoiceModal(order, buyer) {
@@ -810,28 +1047,20 @@
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'dtCustomerInvoiceModal';
-            modal.style.cssText =
-                'position:fixed;inset:0;z-index:2200000;background:rgba(17,24,39,0.68);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:14px;';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:2500000;background:rgba(20,16,12,0.72);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:12px;';
             modal.innerHTML =
-                '<div style="background:#FFFFFF;border-radius:14px;max-width:780px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;border:1.5px solid #D4AF37;box-shadow:0 24px 60px rgba(0,0,0,0.28);">' +
-                '<div style="padding:12px 18px;background:#FAF8F4;border-bottom:1px solid #E5E7EB;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+                '<div style="background:#FFFFFF;border-radius:16px;max-width:820px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1.5px solid #C5A859;box-shadow:0 24px 60px rgba(0,0,0,0.34);">' +
+                '<div style="padding:11px 16px;background:linear-gradient(135deg,#FAF5E8,#F4EBD3);border-bottom:1px solid rgba(197,168,89,0.45);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
                 '<div style="display:flex;align-items:center;gap:8px;">' +
-                '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>' +
-                '<strong style="font-size:0.95rem;color:#111827;">GST Tax Invoice &amp; Order Summary</strong>' +
+                '<strong style="font-family:Cinzel,Georgia,serif;font-size:0.9rem;color:#181512;letter-spacing:0.03em;">GST Tax Invoice</strong>' +
                 '</div>' +
-                '<div style="display:flex;gap:8px;align-items:center;">' +
-                '<button type="button" id="dtCustPdfDownloadBtn" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;background:linear-gradient(135deg,#B8860B,#D4AF37);color:#111827;font-weight:800;font-size:0.78rem;border:1px solid #8A681F;cursor:pointer;">' +
-                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>' +
-                '<span>Download PDF</span>' +
-                '</button>' +
-                '<button type="button" id="dtCustPdfPrintBtn" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;background:#FAF5E8;color:#705114;font-weight:800;font-size:0.78rem;border:1px solid #D4AF37;cursor:pointer;">' +
-                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>' +
-                '<span>Print A4</span>' +
-                '</button>' +
-                '<button type="button" id="dtCustPdfCloseBtn" style="width:30px;height:30px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;font-size:1.1rem;font-weight:800;cursor:pointer;">&times;</button>' +
-                '</div>' +
-                '</div>' +
-                '<div id="dtCustInvoiceBody" style="padding:18px;overflow:auto;font-family:Inter,sans-serif;"></div>' +
+                '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">' +
+                '<button type="button" id="dtCustPdfWaBtn" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#15803D;color:#FFFFFF;font-weight:800;font-size:0.74rem;border:none;cursor:pointer;"><span>WhatsApp</span></button>' +
+                '<button type="button" id="dtCustPdfDownloadBtn" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:linear-gradient(135deg,#181512,#362B1E);color:#F6DC84;font-weight:800;font-size:0.74rem;border:1px solid #C5A859;cursor:pointer;"><span>Download PDF</span></button>' +
+                '<button type="button" id="dtCustPdfPrintBtn" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#FFFFFF;color:#6F5218;font-weight:800;font-size:0.74rem;border:1px solid #C5A859;cursor:pointer;"><span>Print A4</span></button>' +
+                '<button type="button" id="dtCustPdfCloseBtn" style="width:28px;height:28px;border-radius:999px;border:1px solid rgba(197,168,89,0.5);background:#FFFFFF;color:#181512;font-size:1.1rem;font-weight:800;cursor:pointer;">&times;</button>' +
+                '</div></div>' +
+                '<div id="dtCustInvoiceBody" style="padding:14px;overflow:auto;background:#F7F3EA;"></div>' +
                 '</div>';
             modal.addEventListener('click', function (ev) {
                 if (ev.target === modal) modal.style.display = 'none';
@@ -840,29 +1069,40 @@
             modal.querySelector('#dtCustPdfCloseBtn').addEventListener('click', function () {
                 modal.style.display = 'none';
             });
+            modal.querySelector('#dtCustPdfWaBtn').addEventListener('click', function () {
+                shareInvoiceWhatsApp(window.DT_PDF.currentOrder, window.DT_PDF.currentBuyer);
+            });
             modal.querySelector('#dtCustPdfDownloadBtn').addEventListener('click', function () {
                 downloadTaxInvoicePdf(window.DT_PDF.currentOrder, window.DT_PDF.currentBuyer);
             });
             modal.querySelector('#dtCustPdfPrintBtn').addEventListener('click', function () {
-                var html = buildInvoiceHtml(
-                    normalizeOrderForPdf(window.DT_PDF.currentOrder, window.DT_PDF.currentBuyer)
-                );
-                printHtmlClean('Invoice #' + norm.orderNum, html);
+                printInvoice(window.DT_PDF.currentOrder, window.DT_PDF.currentBuyer);
             });
         }
 
         var body = modal.querySelector('#dtCustInvoiceBody');
-        body.innerHTML = buildInvoiceHtml(norm);
+        body.innerHTML = buildInvoiceHtml(norm, getSellerSync());
         modal.style.display = 'flex';
+        ensureSellerLoaded(function (seller) {
+            body.innerHTML = buildInvoiceHtml(normalizeOrderForPdf(order, buyer), seller);
+        });
     }
+
+    ensureSellerLoaded();
 
     window.DT_PDF = {
         currentOrder: null,
         currentBuyer: null,
+        getSeller: getSellerSync,
+        ensureSellerLoaded: ensureSellerLoaded,
         normalizeOrder: normalizeOrderForPdf,
+        buildInvoiceHtml: buildInvoiceHtml,
+        buildWhatsAppInvoiceText: buildWhatsAppInvoiceText,
+        shareInvoiceWhatsApp: shareInvoiceWhatsApp,
         downloadTaxInvoicePdf: downloadTaxInvoicePdf,
         downloadReportPdf: downloadReportPdf,
         printHtmlClean: printHtmlClean,
+        printInvoice: printInvoice,
         printElementClean: printElementClean,
         openCustomerInvoiceModal: openCustomerInvoiceModal,
     };

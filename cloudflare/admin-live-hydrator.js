@@ -1112,7 +1112,74 @@
                     a.href = '/admin/orders/view.php?id=' + encodeURIComponent(ordNum);
                 });
 
-                if (isInvoice || isPack) {
+                if (isInvoice) {
+                    var docWrap = document.querySelector('.dt-doc-container');
+                    var ensureUniInv = function (cb) {
+                        if (window.DT_PDF && typeof window.DT_PDF.buildInvoiceHtml === 'function') {
+                            cb(window.DT_PDF);
+                            return;
+                        }
+                        var existing = document.getElementById('dtUniPdfScript');
+                        if (existing) {
+                            existing.addEventListener('load', function () {
+                                if (window.DT_PDF) cb(window.DT_PDF);
+                            });
+                            return;
+                        }
+                        var sc = document.createElement('script');
+                        sc.id = 'dtUniPdfScript';
+                        sc.src = '/assets/js/dt-pdf-invoice.js?v=uni1';
+                        sc.onload = function () {
+                            if (window.DT_PDF) cb(window.DT_PDF);
+                        };
+                        document.head.appendChild(sc);
+                    };
+                    if (docWrap) {
+                        ensureUniInv(function (pdfApi) {
+                            var buyerObj = {
+                                name: custName,
+                                company_name: o.company_name || o.business_name || '',
+                                phone: phone,
+                                email: o.customer_email || '',
+                                gstin: o.customer_gstin || '',
+                                address: o.shipping_address || '',
+                                city: o.shipping_city || '',
+                                state: o.shipping_state || '',
+                                pincode: o.shipping_pincode || '',
+                            };
+                            pdfApi.currentOrder = o;
+                            pdfApi.currentBuyer = buyerObj;
+                            var renderAdminInv = function (seller) {
+                                docWrap.style.padding = '0';
+                                docWrap.style.border = 'none';
+                                docWrap.style.background = 'transparent';
+                                docWrap.innerHTML = pdfApi.buildInvoiceHtml(pdfApi.normalizeOrder(o, buyerObj), seller);
+                            };
+                            renderAdminInv(pdfApi.getSeller());
+                            pdfApi.ensureSellerLoaded(renderAdminInv);
+
+                            var actBar = document.querySelector('.dt-doc-actions-bar > div');
+                            if (actBar) {
+                                actBar.innerHTML =
+                                    '<button type="button" id="dtAdminInvWaBtn" class="dt-btn" style="background:#15803D;color:#fff;border:none;border-radius:999px;font-weight:800;padding:7px 14px;cursor:pointer;">WhatsApp</button>' +
+                                    '<button type="button" id="dtAdminInvPdfBtn" class="dt-btn dt-btn-gold" style="border-radius:999px;font-weight:800;padding:7px 14px;cursor:pointer;">Download PDF</button>' +
+                                    '<button type="button" id="dtAdminInvPrintBtn" class="dt-btn dt-btn-pale" style="border-radius:999px;font-weight:800;padding:7px 14px;cursor:pointer;">Print A4</button>';
+                                actBar.querySelector('#dtAdminInvWaBtn').onclick = function () {
+                                    pdfApi.shareInvoiceWhatsApp(o, buyerObj);
+                                };
+                                actBar.querySelector('#dtAdminInvPdfBtn').onclick = function () {
+                                    pdfApi.downloadTaxInvoicePdf(o, buyerObj);
+                                };
+                                actBar.querySelector('#dtAdminInvPrintBtn').onclick = function () {
+                                    pdfApi.printInvoice(o, buyerObj);
+                                };
+                            }
+                        });
+                    }
+                    return;
+                }
+
+                if (isPack) {
                     var meta = document.querySelector('.dt-doc-meta-box');
                     if (meta) {
                         var strongs = meta.querySelectorAll('strong');

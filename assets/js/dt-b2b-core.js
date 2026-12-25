@@ -2210,6 +2210,46 @@
         );
         setText('invBalance', '₹ ' + fmt(balanceAmount));
 
+        // Unify #wsBillInvoiceModal to render the EXACT shared DT_PDF classic Tax Invoice (real brand logo/details, deduped address, accurate math)
+        var invContainer = document.querySelector('#wsBillInvoiceModal .ws-tax-invoice-container');
+        if (invContainer && window.DT_PDF && typeof window.DT_PDF.buildInvoiceHtml === 'function') {
+            var renderUnified = function (seller) {
+                invContainer.innerHTML = window.DT_PDF.buildInvoiceHtml(
+                    window.DT_PDF.normalizeOrder(o, user),
+                    seller
+                );
+            };
+            renderUnified(window.DT_PDF.getSeller());
+            if (typeof window.DT_PDF.ensureSellerLoaded === 'function') {
+                window.DT_PDF.ensureSellerLoaded(renderUnified);
+            }
+            invContainer.style.padding = '0';
+            invContainer.style.border = 'none';
+            invContainer.style.background = 'transparent';
+        }
+        var modalHdr = document.querySelector('#wsBillInvoiceModal .ws-modal-header');
+        if (modalHdr && !modalHdr.querySelector('#wsInvWaShareBtn')) {
+            var btnGroup = modalHdr.querySelector('div:last-child');
+            if (btnGroup) {
+                var waBtn = document.createElement('button');
+                waBtn.type = 'button';
+                waBtn.id = 'wsInvWaShareBtn';
+                waBtn.className = 'ws-btn ws-btn-sm';
+                waBtn.style.cssText =
+                    'display:inline-flex;align-items:center;gap:5px;font-weight:800;padding:6px 12px;font-size:0.76rem;border-radius:999px;background:#15803D;color:#FFFFFF;border:none;cursor:pointer;';
+                waBtn.textContent = 'WhatsApp';
+                waBtn.addEventListener('click', function () {
+                    if (window.DT_PDF && typeof window.DT_PDF.shareInvoiceWhatsApp === 'function') {
+                        window.DT_PDF.shareInvoiceWhatsApp(
+                            window.DT_PDF.currentOrder || window._dtActiveInvoiceOrder || o,
+                            window.DT_PDF.currentBuyer || window.b2bUser || {}
+                        );
+                    }
+                });
+                btnGroup.insertBefore(waBtn, btnGroup.firstChild);
+            }
+        }
+
         if (typeof window.showModal === 'function') {
             window.showModal('wsBillInvoiceModal');
         } else {

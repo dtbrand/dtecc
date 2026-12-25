@@ -12985,7 +12985,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 .all()
                 .catch(() => ({ results: [] })),
             env.DB.prepare(
-                "SELECT key_name, value FROM settings WHERE key_name IN ('store_name','site_name','store_tagline','contact_showroom_address','company_address','contact_whatsapp_hotline','whatsapp_number','whatsapp_display','support_phone','contact_support_email','support_email')"
+                "SELECT key_name, value FROM settings WHERE key_name IN ('store_name','site_name','company_legal_name','store_tagline','logo_url','site_logo','brand_logo','contact_showroom_address','warehouse_address','company_address','company_state','company_gstin','contact_gstin','contact_whatsapp_hotline','whatsapp_number','whatsapp_display','support_phone','contact_support_email','support_email','invoice_terms','bank_name','bank_account_no','bank_account','bank_ifsc','upi_vpa','store_upi_id')"
             )
                 .all()
                 .catch(() => ({ results: [] })),
@@ -13000,13 +13000,24 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             const v = String(pr.value || '').trim();
             if (v) pubMap[String(pr.key_name || '')] = v;
         }
+        const rawPubEmail = pubMap.contact_support_email || pubMap.support_email || '';
+        const cleanPubEmail =
+            rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
+        const rawPubState = pubMap.company_state || '24-Gujarat';
+        const cleanPubState = rawPubState === 'Gujarat' ? '24-Gujarat' : rawPubState;
         const publicContact = {
             brand_name: pubMap.store_name || pubMap.site_name || "DT Brand's",
+            company_legal_name:
+                pubMap.company_legal_name || pubMap.store_name || pubMap.site_name || "DT Brand's & Jai Hanuman Tex",
+            logo_url: pubMap.logo_url || pubMap.site_logo || pubMap.brand_logo || '/assets/images/logo.png',
             tagline: pubMap.store_tagline || '',
             address:
+                pubMap.warehouse_address ||
                 pubMap.contact_showroom_address ||
                 pubMap.company_address ||
                 'Ring Road, Surat Textile Market, Surat, Gujarat 395002',
+            state: cleanPubState,
+            gstin: pubMap.company_gstin || pubMap.contact_gstin || '',
             phone:
                 pubMap.whatsapp_display ||
                 pubMap.contact_whatsapp_hotline ||
@@ -13016,7 +13027,14 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             whatsapp:
                 (pubMap.contact_whatsapp_hotline || pubMap.whatsapp_number || pubMap.support_phone || '917046363528')
                     .replace(/\D+/g, '') || '917046363528',
-            email: pubMap.contact_support_email || pubMap.support_email || '',
+            email: cleanPubEmail,
+            invoice_terms:
+                pubMap.invoice_terms ||
+                'Goods once sold will not be taken back or exchanged. Subject to Surat Jurisdiction. Thank you for doing business with us.',
+            bank_name: pubMap.bank_name || '',
+            bank_account: pubMap.bank_account_no || pubMap.bank_account || '',
+            bank_ifsc: pubMap.bank_ifsc || '',
+            upi_vpa: pubMap.upi_vpa || pubMap.store_upi_id || '',
         };
         return jsonResponse({
             success: true,

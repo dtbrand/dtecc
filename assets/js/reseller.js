@@ -6155,7 +6155,7 @@ function sendCustomerWhatsAppMessage(custId) {
     var senderName = (window.b2bUser && window.b2bUser.name) || 'Reseller Partner';
     var text = `Namaste ${c.name} ji 🙏,
 
-We have exciting new luxury silk saree collections and festive arrivals at DT Brand's / Arniya.
+We have exciting new luxury silk saree collections and festive arrivals at DT Brand's.
 
 Would you like me to share the latest catalog?
 
