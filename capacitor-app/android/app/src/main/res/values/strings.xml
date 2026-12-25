@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DT Brand\'s</string>
+    <string name="title_activity_main">DT Brand\'s</string>
+    <string name="package_name">com.dtbrand.app</string>
+    <string name="custom_url_scheme">com.dtbrand.app</string>
+    <string name="shortcut_shop_short">Shop</string>
+    <string name="shortcut_shop_long">Shop Collection</string>
+    <string name="shortcut_cart_short">Bag</string>
+    <string name="shortcut_cart_long">Shopping Bag</string>
+    <string name="shortcut_track_short">Track</string>
+    <string name="shortcut_track_long">Track Order</string>
+    <string name="shortcut_account_short">Account</string>
+    <string name="shortcut_account_long">My Account</string>
+</resources>

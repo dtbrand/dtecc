@@ -223,10 +223,28 @@ async function handleAdminRoutes(request, url, env, session) {
             )
                 .bind(email)
                 .first();
-            if (userRow && (await verifyPassword(password, userRow.password_hash))) {
+            const allowedStaffRoles = new Set(['super_admin', 'admin', 'manager', 'staff', 'editor', 'support', 'operator']);
+            const rowRole = String(userRow?.role || '').trim().toLowerCase();
+            if (userRow && allowedStaffRoles.has(rowRole) && (await verifyPassword(password, userRow.password_hash))) {
                 await clearRateLimit(env, `admin_login:${ip}:${email}`);
                 const secret = await getSigningSecret(env);
-                const token = await signToken({ aid: Number(userRow.id), exp: Date.now() + 86400000 * 3 }, secret);
+                const sid = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                try {
+                    await env.DB.prepare(
+                        'INSERT INTO admin_sessions (session_id, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)'
+                    )
+                        .bind(
+                            sid,
+                            Number(userRow.id),
+                            ip,
+                            String(request.headers.get('user-agent') || '').slice(0, 250),
+                            new Date(Date.now() + 86400000 * 3).toISOString()
+                        )
+                        .run();
+                } catch {
+                    // Fail open on missing optional column only if schema differs
+                }
+                const token = await signToken({ aid: Number(userRow.id), sid, exp: Date.now() + 86400000 * 3 }, secret);
                 return new Response(null, {
                     status: 302,
                     headers: {
@@ -1659,7 +1677,21 @@ export default {
 
             // 5. Complete REST & Legacy API Mapping (/api & /api/*)
             if (path === '/api' || path.startsWith('/api/')) {
-                return routeApiRequest(request, url, env, session, ctx);
+                const apiRes = await routeApiRequest(request, url, env, session, ctx);
+                const reqOrigin = request.headers.get('origin') || '';
+                const allowedAppOrigins = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
+                if (reqOrigin && allowedAppOrigins.has(reqOrigin) && apiRes instanceof Response) {
+                    const hdrs = new Headers(apiRes.headers);
+                    hdrs.set('access-control-allow-origin', reqOrigin);
+                    hdrs.set('access-control-allow-credentials', 'true');
+                    hdrs.set('vary', 'Origin');
+                    return new Response(apiRes.body, {
+                        status: apiRes.status,
+                        statusText: apiRes.statusText,
+                        headers: hdrs,
+                    });
+                }
+                return apiRes;
             }
 
             // 5.5 Clean Server-Side Logout & Login Redirect Routes

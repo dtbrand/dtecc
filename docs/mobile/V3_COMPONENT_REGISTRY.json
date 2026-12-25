@@ -1,0 +1,217 @@
+{
+  "spec": "V3_STRICT_ORIGINAL_FRONTEND_UI_MIRROR",
+  "baseCommit": "ddb55103e9548934511f4476edbc3743ddd8158c",
+  "branch": "feature/strict-original-ui-mobile-mirror",
+  "originUrl": "https://dt.dt-brands.workers.dev",
+  "registry": [
+    {
+      "id": "CMP-HEADER-TICKER",
+      "name": "Top Announcement Ticker",
+      "sourceFile": "includes/header.php",
+      "cssSelector": ".dt-top-ticker",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_headers.dart#DtOriginalTopTicker",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-HEADER-1",
+      "name": "Master Header 1",
+      "sourceFile": "includes/shopheader.php",
+      "cssSelector": ".dt-master-header",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_headers.dart#DtOriginalHeader1",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-HEADER-2",
+      "name": "Attached Gold Subnav Header 2",
+      "sourceFile": "includes/subnav.php",
+      "cssSelector": ".dt-attached-subnav",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_headers.dart#DtOriginalHeader2Subnav",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-FOOTER-MASTER",
+      "name": "Dark Obsidian Heritage Footer + USP Marquee",
+      "sourceFile": "includes/footer.php",
+      "cssSelector": ".dt-master-footer",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_footers.dart#DtOriginalMasterFooter",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-NAV-FLOATING-PILL",
+      "name": "Home Floating Gold/Platinum Pill Bottom Nav",
+      "sourceFile": "includes/homebottomfooter.php",
+      "cssSelector": ".smart-nav-wrapper",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_footers.dart#DtOriginalFloatingPillNav",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-NAV-SHOP-PILL",
+      "name": "Shop Floating Pill Bottom Nav (Filter | Sort By | Reels | Wishlist | Account)",
+      "sourceFile": "includes/shopfooter.php",
+      "cssSelector": ".shop-smart-nav-wrapper",
+      "flutterWidget": "mobile/lib/features/shop/shop_screen.dart",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-TYPOGRAPHY",
+      "name": "Original Google Fonts (Cinzel, Inter, Plus Jakarta Sans)",
+      "sourceFile": "assets/css/main.css",
+      "flutterWidget": "mobile/lib/design_system/dt_theme.dart",
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-MENU-DRAWER",
+      "name": "Slide-In Mega Menu Drawer",
+      "sourceFile": "includes/homebottomfooter.php",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_footers.dart#DtOriginalMenuDrawer",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-MODAL-REELS",
+      "name": "Full-Screen Vertical Reels Modal",
+      "sourceFile": "Shared/reels.php",
+      "cssSelector": "#reelsModalOverlay",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_modals.dart#DtOriginalReelsModal",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "CMP-MODAL-QUICKVIEW",
+      "name": "Quick View Sheet",
+      "sourceFile": "Shared/quickview.php",
+      "cssSelector": "#quickViewOverlay",
+      "flutterWidget": "mobile/lib/design_system/components/dt_original_modals.dart#DtOriginalQuickViewSheet",
+      "roles": ["guest", "customer", "reseller", "retailer", "wholesale"],
+      "status": "mirrored_widget"
+    },
+    {
+      "id": "ROUTE-HOME",
+      "name": "Home Storefront",
+      "originalRoute": "/",
+      "sourceFile": "index.php",
+      "flutterScreen": "mobile/lib/features/home/home_screen.dart",
+      "api": ["/api/content.php?action=homepage", "/api/products.php", "/api/categories.php"],
+      "pixelDiffStatus": "pending_browser_and_device_capture",
+      "status": "mirrored_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-SHOP",
+      "name": "Shop Catalogue",
+      "originalRoute": "/shop.php",
+      "sourceFile": "shop.php",
+      "flutterScreen": "mobile/lib/features/shop/shop_screen.dart",
+      "api": ["/api/products.php", "/api/categories.php"],
+      "pixelDiffStatus": "pending_browser_and_device_capture",
+      "status": "mirrored_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-PDP",
+      "name": "Single Product Detail",
+      "originalRoute": "/product.php",
+      "sourceFile": "product.php",
+      "flutterScreen": "mobile/lib/features/product/product_detail_screen.dart",
+      "api": ["/api/products.php", "/api/reviews.php", "/api/shipping.php", "/api/stock_alerts.php"],
+      "pixelDiffStatus": "pending_browser_and_device_capture",
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-CART",
+      "name": "Shopping Cart",
+      "originalRoute": "/cart.php",
+      "sourceFile": "cart.php",
+      "flutterScreen": "mobile/lib/features/cart/cart_screen.dart",
+      "api": ["/api/cart.php", "/api/coupons.php"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-CHECKOUT",
+      "name": "Checkout + Direct UPI Laser QR",
+      "originalRoute": "/checkout.php",
+      "sourceFile": "Shared/checkout.php",
+      "flutterScreen": "mobile/lib/features/checkout/checkout_screen.dart",
+      "api": ["/api/orders.php", "/api/payment/config.php", "/api/payment/verify.php"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-WISHLIST",
+      "name": "Wishlist",
+      "originalRoute": "/wishlist.php",
+      "sourceFile": "wishlist.php",
+      "flutterScreen": "mobile/lib/features/wishlist/wishlist_screen.dart",
+      "api": ["/api/wishlist.php"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-COMPARE",
+      "name": "Product Compare",
+      "originalRoute": "/Shared/compare.php",
+      "sourceFile": "Shared/compare.php",
+      "flutterScreen": "mobile/lib/features/compare/compare_screen.dart",
+      "api": ["client_state"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-ACCOUNT",
+      "name": "Account & Auth",
+      "originalRoute": "/account.php",
+      "sourceFile": "account.php",
+      "flutterScreen": "mobile/lib/features/account/account_screen.dart",
+      "api": ["/api/auth.php", "/api/mobile_auth.php"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-TRACK",
+      "name": "Track Order",
+      "originalRoute": "/track.php",
+      "sourceFile": "track.php",
+      "flutterScreen": "mobile/lib/features/track/track_screen.dart",
+      "api": ["/api/orders.php"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-WHOLESALE",
+      "name": "Wholesale Portal",
+      "originalRoute": "/wholesale.php",
+      "sourceFile": "wholesale.php",
+      "flutterScreen": "mobile/lib/features/b2b/b2b_portal_screen.dart",
+      "api": ["/api/wholesale.php"],
+      "roles": ["wholesale", "admin"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-RESELLER",
+      "name": "Reseller Portal",
+      "originalRoute": "/reseller.php",
+      "sourceFile": "reseller.php",
+      "flutterScreen": "mobile/lib/features/b2b/b2b_portal_screen.dart",
+      "api": ["/api/reseller.php"],
+      "roles": ["reseller", "admin"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-RETAILER",
+      "name": "Retailer Portal",
+      "originalRoute": "/retailer.php",
+      "sourceFile": "retailer.php",
+      "flutterScreen": "mobile/lib/features/b2b/b2b_portal_screen.dart",
+      "api": ["/api/retailer.php"],
+      "roles": ["retailer", "admin"],
+      "status": "implemented_pending_pixel_audit"
+    },
+    {
+      "id": "ROUTE-POLICIES",
+      "name": "About, Contact, Privacy, Shipping, Terms",
+      "originalRoute": "/about-us.php,/contact.php,/privacy.php,/shipping.php,/terms.php",
+      "sourceFile": "policies.css",
+      "flutterScreen": "mobile/lib/features/support/policy_screen.dart",
+      "status": "implemented_pending_pixel_audit"
+    }
+  ]
+}

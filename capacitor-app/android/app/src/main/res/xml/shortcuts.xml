@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="dt_shop"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_shop_short"
+        android:shortcutLongLabel="@string/shortcut_shop_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.dtbrand.app"
+            android:targetClass="com.dtbrand.app.MainActivity"
+            android:data="dtbrand://shop" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="dt_cart"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_cart_short"
+        android:shortcutLongLabel="@string/shortcut_cart_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.dtbrand.app"
+            android:targetClass="com.dtbrand.app.MainActivity"
+            android:data="dtbrand://cart" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="dt_track"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_track_short"
+        android:shortcutLongLabel="@string/shortcut_track_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.dtbrand.app"
+            android:targetClass="com.dtbrand.app.MainActivity"
+            android:data="dtbrand://track" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="dt_account"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_account_short"
+        android:shortcutLongLabel="@string/shortcut_account_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.dtbrand.app"
+            android:targetClass="com.dtbrand.app.MainActivity"
+            android:data="dtbrand://account" />
+    </shortcut>
+</shortcuts>
