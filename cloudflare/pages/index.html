@@ -10182,14 +10182,13 @@ body.reels-open #dtMobileBottomNav {
         if (targetProduct) {
             var targetVids = extractProductVideos(targetProduct);
             targetVids.forEach(function(vItem, vIdx) {
-                    allReelEntries.push({
-                        product: targetProduct,
-                        media: vItem,
-                        videoIndex: vIdx,
-                        totalProductVideos: targetVids.length
-                    });
-                }););
-            }
+                allReelEntries.push({
+                    product: targetProduct,
+                    media: vItem,
+                    videoIndex: vIdx,
+                    totalProductVideos: targetVids.length
+                });
+            });
         }
 
         // Add other catalog products' videos
