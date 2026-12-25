@@ -2730,3 +2730,167 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     transform: translateY(110%) !important;
     visibility: hidden !important;
 }
+
+/* ── Royal Cream Silk, Gold & Silver Brocade — Shop By Category Section ── */
+#section-categories.home-category-section {
+    padding: 12px 10px 10px !important;
+    background: transparent !important;
+}
+#section-categories .home-section-container {
+    position: relative !important;
+    overflow: hidden !important;
+    background:
+        radial-gradient(ellipse 78% 55% at 8% 12%, rgba(212, 175, 55, 0.19) 0%, rgba(212, 175, 55, 0) 62%),
+        radial-gradient(ellipse 72% 55% at 94% 88%, rgba(186, 194, 206, 0.28) 0%, rgba(186, 194, 206, 0) 62%),
+        repeating-linear-gradient(
+            135deg,
+            rgba(197, 168, 89, 0.055) 0px,
+            rgba(197, 168, 89, 0.055) 1px,
+            transparent 1px,
+            transparent 19px
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(160, 170, 184, 0.05) 0px,
+            rgba(160, 170, 184, 0.05) 1px,
+            transparent 1px,
+            transparent 19px
+        ),
+        linear-gradient(160deg, #fffdf9 0%, #faf3e4 52%, #f4eee6 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.44) !important;
+    border-radius: 22px !important;
+    padding: 16px 12px 14px !important;
+    box-shadow:
+        0 14px 32px rgba(120, 88, 22, 0.11),
+        0 2px 6px rgba(24, 21, 18, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+}
+#section-categories .home-section-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #8a681f 0%, #e7cc7d 30%, #e2e8f0 52%, #d4af37 76%, #8a681f 100%);
+    pointer-events: none;
+}
+#section-categories .home-cat-section-header {
+    position: relative;
+    z-index: 1;
+    margin-bottom: 12px !important;
+    padding: 0 2px !important;
+}
+#section-categories .home-section-tag {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 3px 10px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #34291b 100%) !important;
+    color: #f6dc84 !important;
+    border: 1px solid rgba(212, 175, 55, 0.55) !important;
+    font-size: 0.58rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.09em !important;
+    margin-bottom: 6px !important;
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.16) !important;
+}
+#section-categories .home-section-tag svg {
+    stroke: #f6dc84 !important;
+}
+#section-categories .home-section-title {
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-size: 1.18rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+    color: #181512 !important;
+    margin: 0 !important;
+}
+#section-categories .home-cat-scroll-arrow {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 1px solid rgba(197, 168, 89, 0.48) !important;
+    color: #6f5218 !important;
+    box-shadow: 0 3px 8px rgba(138, 104, 31, 0.12) !important;
+}
+#section-categories .home-cat-scroll-track {
+    position: relative;
+    z-index: 1;
+    gap: 10px !important;
+    padding: 2px 2px 8px !important;
+}
+#section-categories .home-cat-card {
+    background: linear-gradient(180deg, #ffffff 0%, #fcf9f2 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    border-radius: 16px !important;
+    padding: 5px !important;
+    box-shadow:
+        0 8px 18px rgba(24, 21, 18, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease !important;
+    overflow: hidden !important;
+}
+#section-categories .home-cat-card:hover {
+    transform: translateY(-3px) !important;
+    border-color: rgba(212, 175, 55, 0.72) !important;
+    box-shadow: 0 12px 24px rgba(138, 104, 31, 0.18) !important;
+}
+#section-categories .home-cat-card-img-wrap {
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    background: #f5f0e6 !important;
+    position: relative !important;
+}
+#section-categories .home-cat-card-img {
+    object-fit: cover !important;
+    object-position: top center !important;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+#section-categories .home-cat-card:hover .home-cat-card-img {
+    transform: scale(1.05) !important;
+}
+#section-categories .home-cat-card-body {
+    padding: 8px 4px 5px !important;
+}
+#section-categories .home-cat-card-name {
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-size: 0.74rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.02em !important;
+    color: #181512 !important;
+    margin: 0 0 6px !important;
+}
+#section-categories .home-cat-card-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+}
+#section-categories .home-cat-card-count {
+    background: linear-gradient(135deg, #fbf3df 0%, #f1e3be 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.45) !important;
+    color: #6f5218 !important;
+    border-radius: 999px !important;
+    padding: 2px 7px !important;
+    font-size: 0.58rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+}
+#section-categories .home-cat-explore-btn {
+    color: #8a681f !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+}
+#section-categories .home-cat-scrollbar-track {
+    position: relative;
+    z-index: 1;
+    height: 4px !important;
+    background: rgba(197, 168, 89, 0.22) !important;
+    border-radius: 999px !important;
+    margin-top: 6px !important;
+}
+#section-categories .home-cat-scrollbar-thumb {
+    background: linear-gradient(90deg, #8a681f 0%, #e7cc7d 60%, #c5a859 100%) !important;
+    border-radius: 999px !important;
+}

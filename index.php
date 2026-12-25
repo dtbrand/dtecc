@@ -61,7 +61,7 @@ if (!empty($dbCategories)) {
         $categoriesList[] = [
             'name' => $cName,
             'slug' => $c['slug'] ?? strtolower(str_replace(' ', '-', $cName)),
-            'count' => $cCount . ' Designs',
+            'count' => $cCount . ($cCount === 1 ? ' Design' : ' Designs'),
             'img' => $rawImg,
             'price_from' => 'Direct Surat Wholesale',
             'badge' => 'Verified Mill',
@@ -77,7 +77,7 @@ if (empty($categoriesList)) {
         $categoriesList[] = [
             'name' => $cName,
             'slug' => strtolower(str_replace(' ', '-', $cName)),
-            'count' => $cCount . ' Designs',
+            'count' => $cCount . ($cCount === 1 ? ' Design' : ' Designs'),
             'img' => '/assets/images/product' . (($idx % 8) + 1) . '.png',
             'price_from' => 'Direct Surat Wholesale',
             'badge' => 'Verified Mill',
