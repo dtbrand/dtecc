@@ -374,9 +374,10 @@ $total_products = count($products);
     <section class="home-section home-trending-section" id="section-trending">
         <div class="home-section-container">
             <div class="home-section-header home-trending-section-header">
-                <div>
-                    <span class="home-section-tag trending-tag"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:4px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"></path></svg>HOTTEST PICKS THIS WEEK</span>
+                <div class="trending-header-copy">
+                    <span class="home-section-tag trending-tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:4px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"></path></svg>HOTTEST PICKS</span>
                     <h2 class="home-section-title">Trending Now</h2>
+                    <p class="trending-section-subtitle">Handpicked weaves loved this week</p>
                 </div>
                 <div class="home-trending-header-actions">
                     <!-- Carousel Navigation Controls -->
@@ -388,6 +389,9 @@ $total_products = count($products);
                             <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </button>
                     </div>
+                    <a href="/shop.php?sort=popular" class="trending-view-all-pill" aria-label="Explore all trending products">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                    </a>
                 </div>
             </div>
 
@@ -444,7 +448,7 @@ $total_products = count($products);
                     </h3>
 
                     <div class="card-info-text-row">
-                        <span class="card-colors-text"><?= count($pCols) ?> Colours</span>
+                        <span class="card-colors-text"><?= count($pCols) ?> <?= count($pCols) === 1 ? 'Colour' : 'Colours' ?></span>
                         <span class="card-sizes-text"><?= htmlspecialchars(implode(', ', $pSizes)) ?></span>
                     </div>
 

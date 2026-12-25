@@ -2540,7 +2540,7 @@
                     }
                 }
                 var colTxt = card.querySelector('.card-colors-text');
-                if (colTxt && cols.length) colTxt.textContent = cols.length + ' Colours';
+                if (colTxt && cols.length) colTxt.textContent = cols.length + (cols.length === 1 ? ' Colour' : ' Colours');
                 var szTxt = card.querySelector('.card-sizes-text');
                 if (szTxt && szs.length) szTxt.textContent = szs.join(', ');
             });
@@ -2638,7 +2638,7 @@
                     '</a></h3>' +
                     '<div class="card-info-text-row"><span class="card-colors-text">' +
                     cols.length +
-                    ' Colours</span><span class="card-sizes-text">' +
+                    (cols.length === 1 ? ' Colour' : ' Colours') + '</span><span class="card-sizes-text">' +
                     escHomeAttr(szs.join(', ')) +
                     '</span></div>' +
                     '<div class="card-price-row"><span class="card-price">₹' +
