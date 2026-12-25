@@ -1660,6 +1660,32 @@ export default {
             if (path === '/login' || path === '/login.php') {
                 return Response.redirect(new URL('/account.php?tab=login', url.origin).toString(), 302);
             }
+            if (
+                (path === '/account' || path === '/account.php') &&
+                request.method === 'GET' &&
+                session?.user &&
+                url.searchParams.get('stay') !== '1' &&
+                url.searchParams.get('view') !== 'profile'
+            ) {
+                const uRole = String(session.user.type || session.user.role || '').trim().toLowerCase();
+                const b2bDest =
+                    uRole === 'wholesale' || uRole === 'wholesaler'
+                        ? '/wholesale.php'
+                        : uRole === 'retailer'
+                        ? '/retailer.php'
+                        : uRole === 'reseller'
+                        ? '/reseller.php'
+                        : '';
+                if (b2bDest) {
+                    return new Response(null, {
+                        status: 302,
+                        headers: {
+                            location: new URL(b2bDest, url.origin).toString(),
+                            'cache-control': 'no-store',
+                        },
+                    });
+                }
+            }
             if (path.startsWith('/s/') || path === '/s.php') {
                 const codeParam = path === '/s.php' ? url.searchParams.get('code') || '' : path.slice(3).split('/')[0];
                 return handlePersonalLinkRoute(request, url, env, decodeURIComponent(codeParam));

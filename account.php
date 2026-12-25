@@ -15,6 +15,27 @@ $acAuthContext = \DTBrand\Auth::resolveVerifiedUserRole();
 $acUser = $acAuthContext['user'];
 $acCsrf = \DTBrand\Auth::generateCsrfToken();
 
+// /account.php is strictly for Customers & Guests — redirect B2B roles directly to their CRM dashboard
+if (
+    $acUser &&
+    (!isset($_GET['stay']) || $_GET['stay'] !== '1') &&
+    (!isset($_GET['view']) || $_GET['view'] !== 'profile')
+) {
+    $acRole = strtolower(trim((string)($acUser['role'] ?? ($acUser['type'] ?? ''))));
+    if ($acRole === 'wholesale' || $acRole === 'wholesaler') {
+        header('Location: /wholesale.php', true, 302);
+        exit;
+    }
+    if ($acRole === 'retailer') {
+        header('Location: /retailer.php', true, 302);
+        exit;
+    }
+    if ($acRole === 'reseller') {
+        header('Location: /reseller.php', true, 302);
+        exit;
+    }
+}
+
 $page_title = "My Account — DT Brand's | Ethnic Luxury";
 ?>
 <!DOCTYPE html>
@@ -3385,9 +3406,24 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
                 if (cEl) cEl.textContent = cart.reduce(function(s, i){ return s + (i.qty||1); }, 0);
                 if (wEl) wEl.textContent = wish.length;
 
-                // Portal button
+                // Portal redirect: /account.php is strictly for Customer role — B2B roles go directly to their CRM
                 var heroBtn = document.getElementById('dashHeroPortalBtn');
-                var roleLower = (user.role || '').toLowerCase();
+                var roleLower = (user.role || user.type || '').toLowerCase();
+                var stayParam = new URLSearchParams(window.location.search);
+                if (stayParam.get('stay') !== '1' && stayParam.get('view') !== 'profile') {
+                    if (roleLower.includes('wholesale')) {
+                        window.location.replace('/wholesale.php');
+                        return;
+                    }
+                    if (roleLower.includes('retailer')) {
+                        window.location.replace('/retailer.php');
+                        return;
+                    }
+                    if (roleLower.includes('reseller')) {
+                        window.location.replace('/reseller.php');
+                        return;
+                    }
+                }
                 if (heroBtn) {
                     if (roleLower.includes('wholesale')) {
                         heroBtn.style.display = 'inline-flex';

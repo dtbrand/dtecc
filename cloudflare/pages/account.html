@@ -6995,9 +6995,24 @@ input[type=range].mf-range::-moz-range-thumb {
                 if (cEl) cEl.textContent = cart.reduce(function(s, i){ return s + (i.qty||1); }, 0);
                 if (wEl) wEl.textContent = wish.length;
 
-                // Portal button
+                // Portal redirect: /account.php is strictly for Customer role — B2B roles go directly to their CRM
                 var heroBtn = document.getElementById('dashHeroPortalBtn');
-                var roleLower = (user.role || '').toLowerCase();
+                var roleLower = (user.role || user.type || '').toLowerCase();
+                var stayParam = new URLSearchParams(window.location.search);
+                if (stayParam.get('stay') !== '1' && stayParam.get('view') !== 'profile') {
+                    if (roleLower.includes('wholesale')) {
+                        window.location.replace('/wholesale.php');
+                        return;
+                    }
+                    if (roleLower.includes('retailer')) {
+                        window.location.replace('/retailer.php');
+                        return;
+                    }
+                    if (roleLower.includes('reseller')) {
+                        window.location.replace('/reseller.php');
+                        return;
+                    }
+                }
                 if (heroBtn) {
                     if (roleLower.includes('wholesale')) {
                         heroBtn.style.display = 'inline-flex';
@@ -16460,7 +16475,7 @@ window.DT_SAVED_ADDRESSES = [];
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
-    <script src="/assets/js/dt-footer-live.js?v=rbac4" defer></script>
+    <script src="/assets/js/dt-footer-live.js?v=b2bredir6" defer></script>
 </footer>
     <script src="/assets/js/dt-pdf-invoice.js?v=1797510362"></script>
     <script>

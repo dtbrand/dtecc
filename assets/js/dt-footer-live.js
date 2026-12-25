@@ -527,6 +527,27 @@
             window.DT_AUTH_USER = user || null;
             window.DT_AUTH_ROLE = rawRole;
 
+            // Route Account/Profile buttons across the entire site straight to the role's CRM dashboard
+            var roleHomeUrl =
+                rawRole === 'wholesale'
+                    ? '/wholesale.php'
+                    : rawRole === 'retailer'
+                    ? '/retailer.php'
+                    : rawRole === 'reseller'
+                    ? '/reseller.php'
+                    : rawRole === 'admin'
+                    ? '/admin/'
+                    : '/account.php';
+            if (rawRole !== 'guest' && rawRole !== 'customer') {
+                document.querySelectorAll('a[href="/account.php"], a[href="/account"], #smartNavAccount, #homeMenuUserCard').forEach(function (el) {
+                    if (el.tagName === 'A') {
+                        el.setAttribute('href', roleHomeUrl);
+                    } else if (el.id === 'homeMenuUserCard') {
+                        el.setAttribute('onclick', "toggleHomeMobileMenu(false); window.location.href='" + roleHomeUrl + "';");
+                    }
+                });
+            }
+
             var nameEl = document.getElementById('homeMenuUserName');
             var tierEl = document.getElementById('homeMenuUserTier');
             var badgeEl = document.getElementById('homeMenuTierBadge');
