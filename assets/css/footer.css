@@ -2273,3 +2273,67 @@ body.ws-body,
     visibility: hidden !important;
     pointer-events: none !important;
 }
+
+/* Force full 3:4 portrait saree height & aligned footers inside Cart & Wishlist Drawers (matches Homepage cards) */
+#cartDrawer .cd-rec-card,
+#wishlistDrawer .wd-rec-card,
+.cd-rec-track .cd-rec-card,
+.wd-rec-track .wd-rec-card {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-self: stretch !important;
+    padding: 6px !important;
+    border-radius: 14px !important;
+    box-sizing: border-box !important;
+}
+#cartDrawer .cd-rec-img-wrap,
+#wishlistDrawer .wd-rec-img-wrap,
+.cd-rec-track .cd-rec-img-wrap,
+.wd-rec-track .wd-rec-img-wrap {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 3 / 4 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    flex-shrink: 0 !important;
+    display: block !important;
+    background: #f8f4ec !important;
+}
+#cartDrawer .cd-rec-img,
+#wishlistDrawer .wd-rec-img,
+.cd-rec-track .cd-rec-img,
+.wd-rec-track .wd-rec-img {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: top center !important;
+    display: block !important;
+}
+#cartDrawer .cd-rec-title,
+#wishlistDrawer .wd-rec-title {
+    margin: 7px 2px 3px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+#cartDrawer .cd-price-row,
+#cartDrawer .cd-rec-price-row,
+#wishlistDrawer .wd-rec-price-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    margin-top: auto !important;
+    padding: 6px 2px 2px !important;
+    min-height: 30px !important;
+}

@@ -171,9 +171,9 @@ if (!window.allProducts || !window.allProducts.length) {
     width: 148px !important;
     min-width: 148px !important;
     max-width: 148px !important;
-    height: 245px !important;
-    min-height: 245px !important;
-    max-height: 245px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     background: #FFFFFF !important;
     border: 1.5px solid rgba(138,104,31,0.22) !important;
     border-radius: 12px !important;
