@@ -2901,6 +2901,20 @@
             if (pColors.length > 0) sizeFitLines.push('Available colours: ' + pColors.join(', '));
             var matLines = pFabric ? ['Fabric: ' + pFabric] : [];
 
+            var formatPdpRichLine = function (raw) {
+                var text = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+                var safe = escPdpHtml(text);
+                safe = safe.replace(
+                    /\s+(?=(?:FABRIC|SAREE\s+LENGTH|BLOUSE\s+PIECE|BLOUSE|LENGTH|WIDTH|WEIGHT|WORK|WEAVE|ZARI|PALLU|BORDER|SIZE|COLOU?RS?|OCCASION|WASH\s+CARE|CARE|RATE|PRICE|NOTE|QUALITY)\s*[:\-])/gi,
+                    '\n'
+                );
+                safe = safe.replace(
+                    /(^|\n)(\s*(?:FABRIC|SAREE\s+LENGTH|BLOUSE\s+PIECE|BLOUSE|LENGTH|WIDTH|WEIGHT|WORK|WEAVE|ZARI|PALLU|BORDER|SIZE|COLOU?RS?|OCCASION|WASH\s+CARE|CARE|RATE|PRICE|NOTE|QUALITY)\s*[:\-])/gi,
+                    '$1<strong class="pd-desc-key">$2</strong>'
+                );
+                return safe.replace(/\n{2,}/g, '<span class="pd-desc-sep"></span>').replace(/\n/g, '<br>');
+            };
+
             var detHtml = '';
             [
                 ['Design Details', designLines],
@@ -2913,8 +2927,12 @@
                     escPdpHtml(sec[0]) +
                     '</h4><div class="pdp-myntra-list">' +
                     sec[1]
-                        .map(function (ln) {
-                            return '<div class="pdp-myntra-list-item">' + escPdpHtml(ln) + '</div>';
+                        .map(function (ln, li) {
+                            var isDescBody = sec[0] === 'Design Details' && li === 0 && ln === pDesc;
+                            if (isDescBody) {
+                                return '<div class="pdp-myntra-list-item pdp-desc-formatted">' + formatPdpRichLine(ln) + '</div>';
+                            }
+                            return '<div class="pdp-myntra-list-item">' + formatPdpRichLine(ln) + '</div>';
                         })
                         .join('') +
                     '</div></div>';

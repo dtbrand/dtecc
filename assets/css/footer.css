@@ -2900,6 +2900,8 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
 .pd-full-desc,
 .pdp-desc-content,
 .pdp-full-desc,
+.pdp-myntra-list-item,
+.pdp-desc-formatted,
 .dt-formatted-desc {
     white-space: pre-line !important;
     line-height: 1.72 !important;
@@ -2908,6 +2910,24 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     word-break: break-word !important;
     overflow-wrap: anywhere !important;
     letter-spacing: 0.005em !important;
+}
+.pdp-myntra-section-block {
+    margin-bottom: 12px !important;
+    padding-bottom: 10px !important;
+    border-bottom: 1px dashed rgba(197, 168, 89, 0.3) !important;
+}
+.pdp-myntra-section-block:last-child {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    border-bottom: none !important;
+}
+.pdp-myntra-heading {
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-size: 0.82rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    color: #7c5c19 !important;
+    margin: 0 0 8px !important;
 }
 #pdFullDesc strong,
 .pd-full-desc strong {

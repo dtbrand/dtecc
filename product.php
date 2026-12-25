@@ -721,7 +721,7 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                                 <h4 class="pdp-myntra-heading"><?= htmlspecialchars($dHeading) ?></h4>
                                 <div class="pdp-myntra-list">
                                     <?php foreach ($dLines as $line): ?>
-                                    <div class="pdp-myntra-list-item"><?= htmlspecialchars((string)$line) ?></div>
+                                    <div class="pdp-myntra-list-item pdp-desc-formatted"><?= nl2br(htmlspecialchars((string)$line)) ?></div>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
