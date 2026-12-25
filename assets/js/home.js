@@ -1597,9 +1597,14 @@
     var recScrollbar = document.getElementById('recScrollbarTrack');
 
     function syncRecScrollbar() {
-        if (!recTrack || !recThumb || !recScrollbar) return;
+        if (!recTrack) return;
+        var visCards = Array.from(recTrack.querySelectorAll('.rec-card')).filter(function (c) {
+            return c.style.display !== 'none';
+        });
+        recTrack.setAttribute('data-rec-count', String(visCards.length));
+        if (!recThumb || !recScrollbar) return;
         var maxScroll = recTrack.scrollWidth - recTrack.clientWidth;
-        if (maxScroll <= 5) {
+        if (visCards.length <= 2 || maxScroll <= 5) {
             recScrollbar.style.display = 'none';
             return;
         }
@@ -1785,8 +1790,20 @@
 
     function syncDealsScrollState() {
         if (!dealsTrack) return;
+        var cardCnt = dealsTrack.querySelectorAll('.home-deal-card').length;
+        dealsTrack.setAttribute('data-deal-count', String(cardCnt));
+        var dealsSec = document.getElementById('section-deals');
+        if (cardCnt === 0 && dealsSec) {
+            dealsSec.style.display = 'none';
+            return;
+        }
+        if (dealsSec) dealsSec.style.display = '';
+
         var scrollLeft = dealsTrack.scrollLeft;
         var maxScroll = Math.max(0, dealsTrack.scrollWidth - dealsTrack.clientWidth);
+        if (dealsSec) {
+            dealsSec.classList.toggle('deals-no-scroll', cardCnt <= 2 || maxScroll <= 4);
+        }
 
         if (dealsPrevBtn) {
             dealsPrevBtn.disabled = scrollLeft <= 6;
@@ -2665,6 +2682,7 @@
                 card.innerHTML = buildHomeDealCardHtml(dealMap[did]);
                 dealsGrid.appendChild(card);
             });
+            if (typeof syncDealsScrollState === 'function') syncDealsScrollState();
         }
 
         // Sync #recommendedGrid (update existing + append newly published featured/bestseller/new_arrival/all items)
@@ -2703,6 +2721,7 @@
                 art.innerHTML = buildHomeRecCardInnerHtml(p, 95 + (idx % 5));
                 recGrid.appendChild(art);
             });
+            if (typeof syncRecScrollbar === 'function') syncRecScrollbar();
         }
         var recCountEl = document.getElementById('recAllPicksCount');
         if (recCountEl) recCountEl.textContent = String(visibleList.length);
