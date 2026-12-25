@@ -1818,12 +1818,16 @@ export async function getWalletForCustomer(env, customerId) {
     };
     if (cid <= 0) return empty;
     await ensureB2bAndLinkSchema(env);
-    const [w, custRow, txRes, ordRes] = await Promise.all([
+    const custRow = await env.DB.prepare(
+        'SELECT credit_limit, outstanding_balance, phone FROM customers WHERE id = ? LIMIT 1'
+    )
+        .bind(cid)
+        .first()
+        .catch(() => null);
+    const phone10 = String(custRow?.phone || '').replace(/\D+/g, '').slice(-10);
+
+    const [w, txRes, ordRes] = await Promise.all([
         env.DB.prepare('SELECT balance, pending_payout, lifetime_earned FROM wallets WHERE customer_id = ? LIMIT 1')
-            .bind(cid)
-            .first()
-            .catch(() => null),
-        env.DB.prepare('SELECT credit_limit, outstanding_balance, phone FROM customers WHERE id = ? LIMIT 1')
             .bind(cid)
             .first()
             .catch(() => null),
@@ -1834,9 +1838,11 @@ export async function getWalletForCustomer(env, customerId) {
             .all()
             .catch(() => ({ results: [] })),
         env.DB.prepare(
-            "SELECT id, order_number, total_amount, payment_method, payment_status, fulfillment_status, status, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 50"
+            phone10.length === 10
+                ? 'SELECT id, order_number, total_amount, payment_method, payment_status, fulfillment_status, created_at FROM orders WHERE customer_id = ? OR (customer_phone IS NOT NULL AND customer_phone LIKE ?) ORDER BY id DESC LIMIT 100'
+                : 'SELECT id, order_number, total_amount, payment_method, payment_status, fulfillment_status, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 100'
         )
-            .bind(cid)
+            .bind(...(phone10.length === 10 ? [cid, `%${phone10}`] : [cid]))
             .all()
             .catch(() => ({ results: [] })),
     ]);
@@ -1910,11 +1916,11 @@ export async function getWalletForCustomer(env, customerId) {
         }
     }
 
-    // Reconcile floor of lifetime spend/100 so passbook coin sum matches dashboard coin badge cleanly
-    const lifetimeCoins = Math.floor(lifetimeSpend / SPEND_PER_COIN);
-    const coinsWorthInr = Math.round((lifetimeCoins / COINS_PER_RUPEE) * 100) / 100;
-    const remainder = lifetimeCoins % COINS_PER_RUPEE;
-    const coinsToNext = remainder === 0 && lifetimeCoins > 0 ? COINS_PER_RUPEE : COINS_PER_RUPEE - remainder;
+    // Use exact sum of per-order earned coins so top card & passbook rows match 100%
+    const finalCoins = totalCoins;
+    const coinsWorthInr = Math.round((finalCoins / COINS_PER_RUPEE) * 100) / 100;
+    const remainder = finalCoins % COINS_PER_RUPEE;
+    const coinsToNext = remainder === 0 && finalCoins > 0 ? COINS_PER_RUPEE : COINS_PER_RUPEE - remainder;
 
     const passbook = [...txRows, ...coinEvents, ...orderEvents].sort((a, b) => {
         const ta = new Date(String(a.created_at || '').replace(' ', 'T')).getTime() || 0;
@@ -1933,12 +1939,12 @@ export async function getWalletForCustomer(env, customerId) {
         lifetime_earned: Number(w?.lifetime_earned || 0),
         credit_limit: Number(custRow?.credit_limit || 0),
         outstanding_balance: Number(custRow?.outstanding_balance || 0),
-        silk_coins: lifetimeCoins,
+        silk_coins: finalCoins,
         coins_from_orders: totalCoins,
         coins_rate: COINS_PER_RUPEE,
         spend_per_coin: SPEND_PER_COIN,
         coins_worth_inr: coinsWorthInr,
-        coins_next_target: Math.ceil((lifetimeCoins + 1) / COINS_PER_RUPEE) * COINS_PER_RUPEE,
+        coins_next_target: Math.ceil((finalCoins + 1) / COINS_PER_RUPEE) * COINS_PER_RUPEE,
         coins_to_next_rupee: coinsToNext,
         lifetime_spend: Math.round(lifetimeSpend * 100) / 100,
         verified_orders_count: verifiedOrdersCount,

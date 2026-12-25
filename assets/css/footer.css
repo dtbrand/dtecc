@@ -2231,12 +2231,16 @@ body.ws-body,
     border: 1px solid rgba(212, 175, 55, 0.65) !important;
     border-radius: 16px !important;
     box-shadow: 0 10px 24px rgba(22, 18, 13, 0.22) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
 }
 #wsFullWalletModal .ws-full-wallet-card:not(.coin) .ws-full-card-badge {
     color: #f6dc84 !important;
 }
 #wsFullWalletModal .ws-full-wallet-card:not(.coin) .ws-full-card-val {
     color: #fffaf0 !important;
+    font-size: 1.55rem !important;
 }
 #wsFullWalletModal .ws-full-wallet-card.coin {
     background:
@@ -2245,6 +2249,9 @@ body.ws-body,
     border: 1px solid rgba(212, 175, 55, 0.58) !important;
     border-radius: 16px !important;
     box-shadow: 0 8px 20px rgba(138, 104, 31, 0.1) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
 }
 #wsFullWalletModal #wsFullWalletTxnList {
     border: 1px solid rgba(197, 168, 89, 0.36) !important;

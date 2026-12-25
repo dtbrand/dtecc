@@ -117,20 +117,31 @@
         var kpis = window.b2bKpis || {};
         var coinsRate = Number(wallet.coins_rate || 50);
 
-        var lifeSpend = Number(wallet.lifetime_spend || 0);
-        if (lifeSpend <= 0 && orders.length > 0) {
-            lifeSpend = orders.reduce(function (s, o) {
-                var st = String(o.fulfillment_status || o.status || '').toLowerCase();
-                if (st === 'cancelled' || st === 'refunded' || st === 'returned') return s;
+        var validOrdersFromDom = orders.filter(function (o) {
+            var st = String(o.fulfillment_status || o.status || '').toLowerCase();
+            return st !== 'cancelled' && st !== 'refunded' && st !== 'returned';
+        });
+        var serverHasOrders = Number(wallet.verified_orders_count || 0) > 0;
+        var verifiedCount = serverHasOrders ? Number(wallet.verified_orders_count) : validOrdersFromDom.length;
+
+        var lifeSpend = serverHasOrders ? Number(wallet.lifetime_spend || 0) : 0;
+        if (lifeSpend <= 0 && validOrdersFromDom.length > 0) {
+            lifeSpend = validOrdersFromDom.reduce(function (s, o) {
                 return s + Number(o.total_amount || o.total || 0);
             }, 0);
         }
         if (lifeSpend <= 0) lifeSpend = Number(kpis.lifetime_spend || 0);
 
+        var coinsFromDom = validOrdersFromDom.reduce(function (s, o) {
+            var a = Number(o.total_amount || o.total || 0);
+            return s + (a >= 100 ? Math.floor(a / 100) : 0);
+        }, 0);
         var totalCoins =
-            wallet.silk_coins != null && Number(wallet.silk_coins) >= 0 && wallet.passbook
+            serverHasOrders && Number(wallet.silk_coins || 0) > 0
                 ? Number(wallet.silk_coins)
-                : Math.floor(lifeSpend / 100);
+                : coinsFromDom > 0
+                  ? coinsFromDom
+                  : Math.floor(lifeSpend / 100);
         var coinsWorth = Math.round((totalCoins / coinsRate) * 100) / 100;
         var bal = Number(wallet.balance || 0);
         var credLim = Number(wallet.credit_limit != null ? wallet.credit_limit : kpis.credit_limit || user.credit_limit || 0);
@@ -141,13 +152,6 @@
         );
         var availBal = Math.max(0, credLim - outBal) + bal;
         var pendingPayout = Number(wallet.pending_payout || 0);
-        var verifiedCount =
-            wallet.verified_orders_count != null
-                ? Number(wallet.verified_orders_count)
-                : orders.filter(function (o) {
-                      var st = String(o.fulfillment_status || o.status || '').toLowerCase();
-                      return st !== 'cancelled' && st !== 'refunded' && st !== 'returned';
-                  }).length;
         var remCoins = totalCoins % coinsRate;
         var progressPct = totalCoins > 0 ? Math.round(((remCoins === 0 ? coinsRate : remCoins) / coinsRate) * 100) : 0;
         var coinsToNext = remCoins === 0 && totalCoins > 0 ? coinsRate : coinsRate - remCoins;
@@ -247,22 +251,30 @@
             }
             var mHdr = modalEl.querySelector('.ws-modal-header');
             if (mHdr && !mHdr.querySelector('#dtWalletRefreshBtn')) {
-                var rBtn = document.createElement('button');
-                rBtn.type = 'button';
-                rBtn.id = 'dtWalletRefreshBtn';
-                rBtn.className = 'ws-modal-close-btn';
-                rBtn.title = 'Refresh Live Balance & Ledger';
-                rBtn.setAttribute('aria-label', 'Refresh');
-                rBtn.style.cssText = 'width:auto;padding:0 10px;border-radius:999px;font-size:0.68rem;font-weight:800;gap:4px;margin-right:6px;display:inline-flex;align-items:center;border:1px solid rgba(197,168,89,0.5);background:#fff;color:#6F5218;';
-                rBtn.textContent = '↻ Sync';
-                rBtn.addEventListener('click', function () {
-                    rBtn.textContent = 'Syncing...';
-                    refreshWalletLive().finally(function () {
-                        rBtn.textContent = '↻ Sync';
+                var closeBtn = mHdr.querySelector(':scope > button:last-child');
+                if (closeBtn) {
+                    var rightWrap = document.createElement('div');
+                    rightWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+                    var rBtn = document.createElement('button');
+                    rBtn.type = 'button';
+                    rBtn.id = 'dtWalletRefreshBtn';
+                    rBtn.title = 'Refresh Live Balance & Ledger';
+                    rBtn.setAttribute('aria-label', 'Refresh');
+                    rBtn.style.cssText = 'height:28px;padding:0 11px;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(197,168,89,0.6);background:linear-gradient(135deg,#FFFFFF,#FAF3E2);color:#6F5218;cursor:pointer;line-height:1;';
+                    rBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg><span>Sync</span>';
+                    rBtn.addEventListener('click', function () {
+                        var sp = rBtn.querySelector('span');
+                        if (sp) sp.textContent = 'Syncing...';
+                        rBtn.disabled = true;
+                        refreshWalletLive().finally(function () {
+                            if (sp) sp.textContent = 'Sync';
+                            rBtn.disabled = false;
+                        });
                     });
-                });
-                var lastBtn = mHdr.querySelector('button:last-child');
-                if (lastBtn) mHdr.insertBefore(rBtn, lastBtn);
+                    mHdr.replaceChild(rightWrap, closeBtn);
+                    rightWrap.appendChild(rBtn);
+                    rightWrap.appendChild(closeBtn);
+                }
             }
         }
 
@@ -329,8 +341,16 @@
                       '</strong>';
                 var labelTxt = isCoin ? 'SILK COIN' : isOrder ? 'ORDER' : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
                 var note = t.reference_note || t.description || t.reference || 'Ledger Entry';
+                var iconSvg = isCoin
+                    ? '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#FEF3C7,#FDE68A);border:1px solid rgba(217,119,6,0.4);color:#92400E;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9h5M9.5 12h4M11 9v7"></path></svg></div>'
+                    : isOrder
+                      ? '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#181512,#362B1E);border:1px solid #C5A859;color:#F6DC84;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line></svg></div>'
+                      : isCredit
+                        ? '<div style="width:32px;height:32px;border-radius:50%;background:#DCFCE7;border:1px solid #86EFAC;color:#15803D;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></div>'
+                        : '<div style="width:32px;height:32px;border-radius:50%;background:#FEE2E2;border:1px solid #FCA5A5;color:#B91C1C;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg></div>';
                 return (
                     '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #EFE8D9;background:#FFFFFF;">' +
+                    iconSvg +
                     '<div style="min-width:0;flex:1;">' +
                     '<div style="font-size:0.78rem;font-weight:800;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                     esc(note) +
@@ -938,7 +958,17 @@
             kpis.outstanding_balance != null ? kpis.outstanding_balance : user.outstanding_balance || 0
         );
         var availBal = Math.max(0, credLim - outBal) + walletBal;
-        var totalCoins = Math.floor(lifetimeSpend / 100);
+        var totalCoins =
+            Number(wallet.verified_orders_count || 0) > 0 && Number(wallet.silk_coins || 0) > 0
+                ? Number(wallet.silk_coins)
+                : orders.length > 0
+                  ? orders.reduce(function (s, o) {
+                        var st = String(o.fulfillment_status || o.status || '').toLowerCase();
+                        if (st === 'cancelled' || st === 'refunded' || st === 'returned') return s;
+                        var a = Number(o.total_amount || o.total || 0);
+                        return s + (a >= 100 ? Math.floor(a / 100) : 0);
+                    }, 0)
+                  : Math.floor(lifetimeSpend / 100);
         var isSilver = totalOrders >= 50;
         var remaining = Math.max(0, 50 - totalOrders);
         var pct = Math.min(100, Math.round((totalOrders / 50) * 100));
