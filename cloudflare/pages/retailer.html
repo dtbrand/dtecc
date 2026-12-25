@@ -31,7 +31,7 @@
         window.openQuickView = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
         window.openQuickViewModal = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
     </script>
-<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm20">
+<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm21">
 </head>
 <body>
 
@@ -7084,12 +7084,24 @@ body.qv-modal-open #dtMobileBottomNav {
     }
 
     function getQvRole() {
-        var user = window.DT_LOGGED_USER || window.DT_CURRENT_USER || null;
-        var role = String(window.currentUserRole || (user && (user.type || user.role)) || 'guest')
+        var user = window.DT_LOGGED_USER || window.DT_CURRENT_USER || window.b2bUser || null;
+        if (!user) {
+            try {
+                var stored = JSON.parse(localStorage.getItem('dtbrands_user') || 'null');
+                if (stored && typeof stored === 'object') user = stored;
+            } catch (e) {}
+        }
+        var role = String(
+            window.currentUserRole ||
+            (window.isWholesaleUser ? 'wholesale' : '') ||
+            (user && (user.type || user.role)) ||
+            'guest'
+        )
             .toLowerCase()
             .trim();
         if (role === 'wholesaler') role = 'wholesale';
         if (role === '' || role === 'retail') role = 'customer';
+        if (window.isWholesaleUser && role === 'guest') role = 'wholesale';
         return role;
     }
 
@@ -7228,23 +7240,102 @@ body.qv-modal-open #dtMobileBottomNav {
 
         var userRole = getQvRole();
         var isTradeRole = userRole === 'admin' || userRole === 'wholesale' || userRole === 'retailer';
+        var isWholesaleRole = userRole === 'wholesale' || !!window.isWholesaleUser;
         var isFullSet = String(p.selling_type || 'single_piece') === 'full_set';
+        var isWholesaleLot = isWholesaleRole && !isFullSet;
+        var isLotMode = isFullSet || isWholesaleLot;
         var isPurchasable = p.is_purchasable !== false && !(isFullSet && !isTradeRole);
 
         var effPrice = resolveQvPrice(p);
         var mrpVal = Number(p.mrp || p.old_price || 0);
         var discPct = mrpVal > effPrice && effPrice > 0 ? Math.round(((mrpVal - effPrice) / mrpVal) * 100) : Number(p.discount || 0);
         var stockNum = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock === false ? 0 : 20);
-        var wMcq = Math.max(1, Number(p.wholesaler_mcq || p.moq || p.moq_single || 1));
-        var minQty = isFullSet ? 1 : (userRole === 'wholesale' ? wMcq : Math.max(1, Number(p.moq || p.moq_single || 1)));
-        var qtyStep = (userRole === 'wholesale' && !isFullSet) ? minQty : 1;
+        var pVariants = Array.isArray(p.variants) ? p.variants : [];
+        var fsList = Array.isArray(p.full_set_variants) && p.full_set_variants.length > 0 ? p.full_set_variants : pVariants;
+        var fullSetPieces = Math.max(1, Number(p.full_set_pieces || fsList.length || p.wholesaler_mcq || 1));
+        var wMcq = Math.max(1, parseInt(p.wholesaler_mcq || window.wholesalerMcq || p.moq || p.moq_single, 10) || 1);
+        var minQty = isFullSet ? 1 : (isWholesaleLot ? wMcq : Math.max(1, Number(p.moq || p.moq_single || 1)));
+        var qtyStep = isWholesaleLot ? minQty : 1;
         var selectedQty = minQty;
+        var canBuyInitial = isFullSet ? (p.in_stock !== false) : (stockNum > 0);
+        var qvAtcDefaultLabel = isFullSet ? 'ADD FULL SET TO BAG' : (isWholesaleLot ? 'ADD MCQ LOT TO BAG' : 'ADD TO BAG');
+        var qvBuyDefaultLabel = isFullSet ? 'BUY FULL SET NOW' : (isWholesaleLot ? 'BUY MCQ LOT NOW' : 'BUY NOW');
+        var qvPriceSuffix = isLotMode && effPrice > 0 ? ' / pc' : '';
 
-        var stockClass = stockNum <= 0 ? 'out' : (stockNum <= 10 ? 'low' : '');
-        var stockLabel = stockNum <= 0 ? 'Out of Stock' : (stockNum <= 10 ? ('Only ' + stockNum + ' Left') : ('In Stock (' + stockNum + ' pcs)'));
+        var lotBreakdownHtml = '';
+        if (isFullSet && isTradeRole) {
+            var setItems = fsList.length > 0 ? fsList : [{ color: defaultColor, size: defaultSize, sku: p.sku || '' }];
+            lotBreakdownHtml =
+                '<div class="qv-set-box">' +
+                    '<div class="qv-set-title">' +
+                        '<span>B2B Trade Full Set (' + fullSetPieces + (fullSetPieces === 1 ? ' Piece' : ' Pieces') + ')</span>' +
+                        '<span class="qv-set-meta">' + colorArr.length + (colorArr.length === 1 ? ' Color' : ' Colors') + ' &bull; ' + fullSetPieces + ' pcs</span>' +
+                    '</div>' +
+                    '<div class="qv-set-sub">Complete catalog set with all configured Color &times; Size pieces. Set rate: <strong>₹' + Math.round(effPrice * fullSetPieces).toLocaleString('en-IN') + '</strong> (₹' + Math.round(effPrice).toLocaleString('en-IN') + ' / pc)</div>' +
+                    '<div class="qv-set-grid">' +
+                        setItems.map(function(fsv) {
+                            var cNm = fsv.color_name || fsv.color || 'Standard';
+                            var sNm = fsv.size_name || fsv.size || 'Standard';
+                            var rSku = fsv.sku || '';
+                            return '<div class="qv-set-chip">' +
+                                '<span class="qv-set-dot" style="background:' + escQv(resolveColorHex(cNm)) + ';"></span>' +
+                                '<strong class="qv-set-chip-col">' + escQv(cNm) + '</strong>' +
+                                '<span class="qv-set-chip-div">/</span>' +
+                                '<span>' + escQv(sNm) + '</span>' +
+                                (rSku ? '<small class="qv-set-chip-sku">' + escQv(rSku) + '</small>' : '') +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
+        } else if (isWholesaleLot) {
+            var wsItems = pVariants.slice();
+            if (wsItems.length === 0) {
+                (colorArr.length ? colorArr : ['Standard']).forEach(function(c) {
+                    (sizeArr.length ? sizeArr : ['Free Size']).forEach(function(s) {
+                        wsItems.push({ color_name: c, size_name: s });
+                    });
+                });
+            }
+            lotBreakdownHtml =
+                '<div class="qv-set-box">' +
+                    '<div class="qv-set-title">' +
+                        '<span>Wholesale MCQ Lot (' + wMcq + ' Pcs / Lot)</span>' +
+                        '<span class="qv-set-meta">₹' + Math.round(effPrice * wMcq).toLocaleString('en-IN') + ' / lot</span>' +
+                    '</div>' +
+                    '<div class="qv-set-sub">₹' + Math.round(effPrice).toLocaleString('en-IN') + ' / piece &bull; Ordered in multiples of <strong>' + wMcq + ' pcs</strong></div>' +
+                    '<div class="qv-set-grid">' +
+                        wsItems.map(function(wsv) {
+                            var cNm = wsv.color_name || wsv.color || 'Standard';
+                            var sNm = wsv.size_name || wsv.size || 'Standard';
+                            return '<div class="qv-set-chip">' +
+                                '<span class="qv-set-dot" style="background:' + escQv(resolveColorHex(cNm)) + ';"></span>' +
+                                '<strong class="qv-set-chip-col">' + escQv(cNm) + '</strong>' +
+                                '<span class="qv-set-chip-div">/</span>' +
+                                '<span>' + escQv(sNm) + '</span>' +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
+        }
+
+        var initTotalUnits = isFullSet ? selectedQty * fullSetPieces : selectedQty;
+        var initTotalPrice = Math.round(effPrice * initTotalUnits);
+        var initTotalLabel = isFullSet
+            ? ('Total (' + selectedQty + (selectedQty === 1 ? ' Set' : ' Sets') + ' • ' + initTotalUnits + ' pcs)')
+            : (isWholesaleLot
+                ? ('Total (' + selectedQty + ' pcs • ' + Math.max(1, Math.floor(selectedQty / wMcq)) + (Math.floor(selectedQty / wMcq) === 1 ? ' Lot' : ' Lots') + ')')
+                : ('Total (' + selectedQty + (selectedQty === 1 ? ' pc' : ' pcs') + ')'));
+        var initQtyHint = isFullSet
+            ? (initTotalUnits + ' physical pieces')
+            : (isWholesaleLot
+                ? (selectedQty + ' pieces (' + Math.max(1, Math.floor(selectedQty / wMcq)) + ' MCQ Lot)')
+                : (stockNum > 0 ? (stockNum + ' in stock') : 'Out of stock'));
+
+        var stockClass = !canBuyInitial ? 'out' : (stockNum <= 10 && !isFullSet ? 'low' : '');
+        var stockLabel = !canBuyInitial ? 'Out of Stock' : (isFullSet ? ('In Stock • ' + fullSetPieces + ' pcs / set') : (stockNum <= 10 ? ('Only ' + stockNum + ' Left') : ('In Stock (' + stockNum + ' pcs)')));
         var tierBadge = !isPurchasable
             ? 'B2B Trade Exclusive'
-            : (p.price_label || (userRole === 'wholesale' ? 'Wholesale Trade Price' : (userRole === 'reseller' ? 'Reseller Margin Price' : '')));
+            : (p.price_label || (isFullSet ? 'Full Set / pc' : (isWholesaleLot ? 'Wholesale Trade Price' : (userRole === 'reseller' ? 'Reseller Margin Price' : ''))));
 
         content.innerHTML =
             '<div class="modal-image-area-wrap">' +
@@ -7277,67 +7368,80 @@ body.qv-modal-open #dtMobileBottomNav {
 
                 '<div class="qv-price-card">' +
                     '<div class="qv-price-main-row">' +
-                        '<span class="qv-price-val" id="qvPriceVal">' + (!isPurchasable ? 'Trade Exclusive' : (effPrice > 0 ? ('₹' + Number(effPrice).toLocaleString('en-IN')) : 'Price on request')) + '</span>' +
-                        (isPurchasable && mrpVal > effPrice ? '<span class="qv-mrp-val" id="qvMrpVal">MRP ₹' + Number(mrpVal).toLocaleString('en-IN') + '</span>' : '') +
-                        (isPurchasable && discPct > 0 ? '<span class="qv-discount-badge" id="qvDiscountBadge">' + discPct + '% OFF</span>' : '') +
+                        '<span class="qv-price-val" id="qvPriceVal">' + (!isPurchasable ? 'Trade Exclusive' : (effPrice > 0 ? ('₹' + Number(effPrice).toLocaleString('en-IN') + qvPriceSuffix) : 'Price on request')) + '</span>' +
+                        (isPurchasable && mrpVal > effPrice && !isFullSet ? '<span class="qv-mrp-val" id="qvMrpVal">MRP ₹' + Number(mrpVal).toLocaleString('en-IN') + '</span>' : '') +
+                        (isPurchasable && discPct > 0 && !isFullSet ? '<span class="qv-discount-badge" id="qvDiscountBadge">' + discPct + '% OFF</span>' : '') +
                     '</div>' +
-                    '<span class="qv-tax-line">' + (!isPurchasable ? 'Full Set catalog lots are restricted to verified Retailers &amp; Wholesalers.' : ('Inclusive of all taxes &bull; 100% Authentic Craftsmanship' + (minQty > 1 ? (' &bull; Min Order: ' + minQty + ' pcs') : ''))) + '</span>' +
+                    '<span class="qv-tax-line">' + (!isPurchasable ? 'Full Set catalog lots are restricted to verified Retailers &amp; Wholesalers.' : (isFullSet ? ('Set Total: ₹' + Math.round(effPrice * fullSetPieces).toLocaleString('en-IN') + ' (' + fullSetPieces + ' pcs) &bull; Inclusive of all taxes') : ('Inclusive of all taxes &bull; 100% Authentic Craftsmanship' + (minQty > 1 ? (' &bull; Min Order: ' + minQty + ' pcs') : '')))) + '</span>' +
                 '</div>' +
 
                 (!isPurchasable ? (
-                    '<div style="background:linear-gradient(135deg,#181512 0%,#2A241E 100%);border:1.5px solid #D4AF37;border-radius:10px;padding:12px 14px;color:#FAF5E8;font-size:0.78rem;line-height:1.5;">' +
-                        '<strong style="display:block;color:#E6CA65;margin-bottom:4px;">B2B Trade Gate — Full Set Lot</strong>' +
-                        '<span>Please sign in with an approved Retailer or Wholesale account to unlock Full Set pricing and ordering.</span>' +
-                        '<div style="margin-top:10px;"><a href="/account.php?tab=login" class="pdp-buy-btn" style="display:inline-flex;padding:0 16px;text-decoration:none;height:34px;">Partner Sign In</a></div>' +
+                    '<div class="qv-set-box" style="margin-top:4px;">' +
+                        '<div class="qv-set-title"><span>B2B Trade Gate — Full Set Lot</span></div>' +
+                        '<div class="qv-set-sub" style="margin-bottom:10px;">Please sign in with an approved Retailer or Wholesale account to unlock Full Set pricing and ordering.</div>' +
+                        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                            '<a href="/account.php?tab=login" class="pdp-buy-btn qv-btn-gold" style="display:inline-flex;padding:0 16px;text-decoration:none;height:36px;">Partner Sign In</a>' +
+                            '<a href="/shop.php?restricted=full_set" class="qv-gate-secondary-link">Browse Single Pieces</a>' +
+                        '</div>' +
                     '</div>'
                 ) : (
-                '<div class="pdp-color-section">' +
-                    '<div class="pdp-section-header">' +
-                        '<span class="pdp-label-head">SELECT COLOUR: <strong id="qvSelectedColorName" class="pdp-selected-txt">' + escQv(defaultColor) + '</strong></span>' +
+                (isLotMode ? (
+                    lotBreakdownHtml +
+                    '<div class="pdp-size-section qv-lot-chart-row">' +
+                        '<div class="pdp-section-header">' +
+                            '<span class="pdp-label-head">' + (isFullSet ? 'FULL SET SPECIFICATIONS' : 'LOT SPECIFICATIONS') + '</span>' +
+                            '<button type="button" class="pdp-size-guide-link" id="qvPdBtn">' +
+                                '<svg class="pdp-ruler-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7 8.7 21.3c-1 1-2.6 1-3.6 0l-2.4-2.4c-1-1-1-2.6 0-3.6L15.3 2.7c1-1 2.6-1 3.6 0l2.4 2.4c1 1 1 2.6 0 3.6Z"></path><path d="m14.5 5.5-2.5 2.5"></path><path d="m11.5 8.5-1.5 1.5"></path><path d="m8.5 11.5-2.5 2.5"></path><path d="m5.5 14.5-1.5 1.5"></path></svg>' +
+                                '<span>VIEW SIZE CHART</span>' +
+                            '</button>' +
+                        '</div>' +
+                    '</div>'
+                ) : (
+                    '<div class="pdp-color-section">' +
+                        '<div class="pdp-section-header">' +
+                            '<span class="pdp-label-head">SELECT COLOUR: <strong id="qvSelectedColorName" class="pdp-selected-txt">' + escQv(defaultColor) + '</strong></span>' +
+                        '</div>' +
+                        '<div class="pdp-color-swatches" id="qvColorWrap">' + colorSwatchesHtml + '</div>' +
                     '</div>' +
-                    '<div class="pdp-color-swatches" id="qvColorWrap">' + colorSwatchesHtml + '</div>' +
-                '</div>' +
-
-                '<div class="pdp-size-section">' +
-                    '<div class="pdp-section-header">' +
-                        '<span class="pdp-label-head">SELECT SIZE</span>' +
-                        '<button type="button" class="pdp-size-guide-link" id="qvPdBtn">' +
-                            '<svg class="pdp-ruler-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7 8.7 21.3c-1 1-2.6 1-3.6 0l-2.4-2.4c-1-1-1-2.6 0-3.6L15.3 2.7c1-1 2.6-1 3.6 0l2.4 2.4c1 1 1 2.6 0 3.6Z"></path><path d="m14.5 5.5-2.5 2.5"></path><path d="m11.5 8.5-1.5 1.5"></path><path d="m8.5 11.5-2.5 2.5"></path><path d="m5.5 14.5-1.5 1.5"></path></svg>' +
-                            '<span>VIEW SIZE CHART</span>' +
-                        '</button>' +
-                    '</div>' +
-                    '<div class="pdp-size-grid" id="qvSizeWrap">' + sizeBtnsHtml + '</div>' +
-                '</div>' +
+                    '<div class="pdp-size-section">' +
+                        '<div class="pdp-section-header">' +
+                            '<span class="pdp-label-head">SELECT SIZE</span>' +
+                            '<button type="button" class="pdp-size-guide-link" id="qvPdBtn">' +
+                                '<svg class="pdp-ruler-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7 8.7 21.3c-1 1-2.6 1-3.6 0l-2.4-2.4c-1-1-1-2.6 0-3.6L15.3 2.7c1-1 2.6-1 3.6 0l2.4 2.4c1 1 1 2.6 0 3.6Z"></path><path d="m14.5 5.5-2.5 2.5"></path><path d="m11.5 8.5-1.5 1.5"></path><path d="m8.5 11.5-2.5 2.5"></path><path d="m5.5 14.5-1.5 1.5"></path></svg>' +
+                                '<span>VIEW SIZE CHART</span>' +
+                            '</button>' +
+                        '</div>' +
+                        '<div class="pdp-size-grid" id="qvSizeWrap">' + sizeBtnsHtml + '</div>' +
+                    '</div>'
+                )) +
 
                 '<div class="qv-qty-row">' +
-                    '<span class="qv-qty-label">' + (isFullSet ? 'Quantity (Sets)' : (userRole === 'wholesale' ? 'Quantity (Pcs / MCQ)' : 'Quantity')) + '</span>' +
+                    '<div class="qv-qty-meta">' +
+                        '<span class="qv-qty-label">' + (isFullSet ? 'Quantity (Sets)' : (isWholesaleLot ? 'Quantity (Pieces)' : 'Quantity')) + '</span>' +
+                        '<span class="qv-qty-hint" id="qvQtyHint">' + escQv(initQtyHint) + '</span>' +
+                    '</div>' +
                     '<div class="qv-qty-stepper">' +
-                        '<button type="button" class="qv-qty-btn" id="qvQtyDec" aria-label="Decrease quantity">-</button>' +
+                        '<button type="button" class="qv-qty-btn" id="qvQtyDec" aria-label="Decrease quantity">&minus;</button>' +
                         '<span class="qv-qty-val" id="qvQtyVal">' + selectedQty + '</span>' +
                         '<button type="button" class="qv-qty-btn" id="qvQtyInc" aria-label="Increase quantity">+</button>' +
                     '</div>' +
                 '</div>' +
 
-                '<div class="pdp-actions-container">' +
-                    '<div class="pdp-btn-row">' +
-                        '<button type="button" class="pdp-atc-btn" id="qvAtc"' + (stockNum <= 0 ? ' disabled' : '') + '>' +
-                            '<svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
-                            '<span>' + (stockNum <= 0 ? 'OUT OF STOCK' : 'ADD TO BAG') + '</span>' +
-                        '</button>' +
-                        '<button type="button" class="pdp-buy-btn" id="qvBuyNow"' + (stockNum <= 0 ? ' disabled' : '') + '>' +
-                            '<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' +
-                            '<span>BUY NOW</span>' +
-                        '</button>' +
+                '<div class="pdp-actions-container qv-sticky-actions" id="qvActionBar">' +
+                    '<div class="qv-total-bar">' +
+                        '<span class="qv-total-label" id="qvTotalLabel">' + escQv(initTotalLabel) + '</span>' +
+                        '<span class="qv-total-val" id="qvTotalVal">₹' + initTotalPrice.toLocaleString('en-IN') + '</span>' +
                     '</div>' +
-                    '<div class="pdp-sub-btn-row">' +
-                        '<button type="button" class="pdp-wishlist-btn ' + (isWish ? 'active' : '') + '" id="qvWishlist">' +
-                            '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>' +
-                            '<span>WISHLIST</span>' +
+                    '<div class="qv-action-err" id="qvActionErr" style="display:none;"></div>' +
+                    '<div class="pdp-btn-row qv-role-btn-row">' +
+                        '<button type="button" class="pdp-atc-btn qv-role-atc-btn" id="qvAtc"' + (!canBuyInitial ? ' disabled' : '') + '>' +
+                            '<svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
+                            '<span>' + escQv(!canBuyInitial ? 'OUT OF STOCK' : qvAtcDefaultLabel) + '</span>' +
                         '</button>' +
-                        '<a href="https://api.whatsapp.com/send?phone=917046363528&text=' + encodeURIComponent('Hi DT Brand, I am interested in ' + prodTitle + ' (' + defaultColor + ', ' + defaultSize + ', Qty: ' + selectedQty + ') at ₹' + effPrice + '.') + '" target="_blank" class="pdp-wa-order-btn" id="qvWaBtn">' +
-                            '<svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2z"/></svg>' +
-                            '<span>WHATSAPP ORDER</span>' +
-                        '</a>' +
+                        '<button type="button" class="pdp-buy-btn qv-role-buy-btn" id="qvBuyNow"' + (!canBuyInitial ? ' disabled' : '') + '>' +
+                            '<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' +
+                            '<span>' + escQv(!canBuyInitial ? 'UNAVAILABLE' : qvBuyDefaultLabel) + '</span>' +
+                        '</button>' +
                     '</div>' +
                 '</div>')) +
 
@@ -7351,6 +7455,7 @@ body.qv-modal-open #dtMobileBottomNav {
                         '<span>Fast Express Delivery &amp; 7-Day Exchange</span>' +
                     '</div>' +
                 '</div>' +
+                (p.id ? '<a href="/product.php?id=' + encodeURIComponent(p.id) + '" class="qv-full-details-link">View Full Product Details &rarr;</a>' : '') +
             '</div>';
 
         var sliderContainer = document.getElementById('qvSliderContainer');
@@ -7483,24 +7588,70 @@ body.qv-modal-open #dtMobileBottomNav {
             }
         }
 
-        function refreshSelectionState() {
+        function getQvSelection() {
+            if (isFullSet) {
+                return {
+                    variant_id: null,
+                    sku: p.sku || '',
+                    color: 'All Configured Colors',
+                    size: 'All Configured Sizes',
+                    price: effPrice,
+                    stock: p.in_stock === false ? 0 : Math.max(1, stockNum),
+                    selling_type: 'full_set',
+                    mcq: fullSetPieces,
+                    full_set_pieces: fullSetPieces,
+                    missing: false
+                };
+            }
+            if (isWholesaleLot) {
+                return {
+                    variant_id: null,
+                    sku: p.sku || '',
+                    color: 'All Colors (' + Math.max(1, colorArr.length) + ')',
+                    size: 'All Sizes (' + Math.max(1, sizeArr.length) + ')',
+                    price: effPrice,
+                    stock: stockNum > 0 ? stockNum : 100,
+                    selling_type: 'single_piece',
+                    mcq: wMcq,
+                    full_set_pieces: 1,
+                    missing: false
+                };
+            }
+            var hasVariants = pVariants.length > 0;
             var matched = null;
-            var hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
             if (hasVariants) {
-                matched = p.variants.find(function(v) {
+                matched = pVariants.find(function(v) {
                     if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
                     return String(v.color_name || v.color || '').toLowerCase().trim() === activeColor.toLowerCase().trim() &&
                            String(v.size_name || v.size || '').toLowerCase().trim() === activeSize.toLowerCase().trim();
                 });
             }
-
-            activePrice = (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice;
-            var curMrp = (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal;
-            var curDisc = curMrp > activePrice ? Math.round(((curMrp - activePrice) / curMrp) * 100) : discPct;
-            activeStock = matched
+            var vStock = matched
                 ? (typeof matched.stock_qty === 'number' ? matched.stock_qty : stockNum)
                 : (hasVariants ? 0 : stockNum);
-            activeImage = (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]);
+            return {
+                variant_id: matched ? (matched.id || matched.variant_id || null) : null,
+                sku: (matched && matched.sku) ? matched.sku : (p.sku || ''),
+                color: activeColor,
+                size: activeSize,
+                price: (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice,
+                mrp: (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal,
+                image: (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]),
+                stock: vStock,
+                selling_type: 'single_piece',
+                mcq: 1,
+                full_set_pieces: 1,
+                missing: hasVariants && !matched
+            };
+        }
+
+        function refreshSelectionState() {
+            var sel = getQvSelection();
+            activePrice = sel.price;
+            var curMrp = sel.mrp || mrpVal;
+            var curDisc = curMrp > activePrice ? Math.round(((curMrp - activePrice) / curMrp) * 100) : discPct;
+            activeStock = sel.stock;
+            activeImage = sel.image || (p.primary_image || p.image || imagesList[0]);
 
             var priceEl = document.getElementById('qvPriceVal');
             var mrpEl = document.getElementById('qvMrpVal');
@@ -7509,40 +7660,86 @@ body.qv-modal-open #dtMobileBottomNav {
             var stockEl = document.getElementById('qvStockBadge');
             var atcEl = document.getElementById('qvAtc');
             var buyEl = document.getElementById('qvBuyNow');
-            var waEl = document.getElementById('qvWaBtn');
+            var qtyHintEl = document.getElementById('qvQtyHint');
+            var totalLblEl = document.getElementById('qvTotalLabel');
+            var totalValEl = document.getElementById('qvTotalVal');
+            var errEl = document.getElementById('qvActionErr');
 
-            if (priceEl) priceEl.textContent = '₹' + Number(activePrice).toLocaleString('en-IN');
-            if (mrpEl && curMrp > activePrice) mrpEl.textContent = 'MRP ₹' + Number(curMrp).toLocaleString('en-IN');
-            if (discEl && curDisc > 0) discEl.textContent = curDisc + '% OFF';
-            if (skuEl && matched && matched.sku) skuEl.textContent = 'SKU: ' + matched.sku;
+            var blocked = !isPurchasable || (isFullSet ? (p.in_stock === false) : (sel.missing || activeStock <= 0));
+
+            if (priceEl && isPurchasable) {
+                priceEl.textContent = activePrice > 0 ? ('₹' + Number(activePrice).toLocaleString('en-IN') + qvPriceSuffix) : 'Price on request';
+            }
+            if (mrpEl && curMrp > activePrice && !isFullSet) mrpEl.textContent = 'MRP ₹' + Number(curMrp).toLocaleString('en-IN');
+            if (discEl && curDisc > 0 && !isFullSet) discEl.textContent = curDisc + '% OFF';
+            if (skuEl && sel.sku) skuEl.textContent = 'SKU: ' + sel.sku;
 
             if (stockEl) {
-                stockEl.className = 'qv-stock-pill' + (activeStock <= 0 ? ' out' : (activeStock <= 10 ? ' low' : ''));
-                stockEl.textContent = activeStock <= 0 ? 'Out of Stock' : (activeStock <= 10 ? ('Only ' + activeStock + ' Left') : ('In Stock (' + activeStock + ' pcs)'));
+                if (sel.missing && !isLotMode) {
+                    stockEl.className = 'qv-stock-pill out';
+                    stockEl.textContent = 'Unavailable Combination';
+                } else if (blocked) {
+                    stockEl.className = 'qv-stock-pill out';
+                    stockEl.textContent = 'Out of Stock';
+                } else if (isFullSet) {
+                    stockEl.className = 'qv-stock-pill';
+                    stockEl.textContent = 'In Stock • ' + fullSetPieces + ' pcs / set';
+                } else {
+                    stockEl.className = 'qv-stock-pill' + (activeStock <= 10 ? ' low' : '');
+                    stockEl.textContent = activeStock <= 10 ? ('Only ' + activeStock + ' Left') : ('In Stock (' + activeStock + ' pcs)');
+                }
             }
 
-            if (atcEl) {
-                atcEl.disabled = activeStock <= 0;
-                var atcSpan = atcEl.querySelector('span');
-                if (atcSpan) atcSpan.textContent = activeStock <= 0 ? 'OUT OF STOCK' : 'ADD TO BAG';
-            }
-            if (buyEl) buyEl.disabled = activeStock <= 0;
-
-            if (selectedQty > Math.max(1, activeStock)) {
-                selectedQty = Math.max(minQty, Math.max(1, activeStock));
+            if (!isFullSet && activeStock > 0 && selectedQty > activeStock) {
+                selectedQty = Math.max(minQty, Math.floor(activeStock / qtyStep) * qtyStep || minQty);
                 var qv = document.getElementById('qvQtyVal');
                 if (qv) qv.textContent = selectedQty;
             }
 
-            if (matched && matched.image) {
-                var slideIdx = imagesList.indexOf(matched.image);
-                if (slideIdx >= 0) gotoSlide(slideIdx);
+            var totalUnits = isFullSet ? selectedQty * fullSetPieces : selectedQty;
+            var totalPrice = Math.round(activePrice * totalUnits);
+            if (qtyHintEl) {
+                if (isFullSet) {
+                    qtyHintEl.textContent = totalUnits + ' physical pieces';
+                } else if (isWholesaleLot) {
+                    var lots = Math.max(1, Math.floor(selectedQty / wMcq));
+                    qtyHintEl.textContent = selectedQty + ' pieces (' + lots + (lots === 1 ? ' MCQ Lot' : ' MCQ Lots') + ')';
+                } else {
+                    qtyHintEl.textContent = sel.missing ? 'Choose another size' : (activeStock > 0 ? (activeStock + ' in stock') : 'Out of stock');
+                }
+            }
+            if (totalLblEl) {
+                if (isFullSet) {
+                    totalLblEl.textContent = 'Total (' + selectedQty + (selectedQty === 1 ? ' Set' : ' Sets') + ' • ' + totalUnits + ' pcs)';
+                } else if (isWholesaleLot) {
+                    var lotsCnt = Math.max(1, Math.floor(selectedQty / wMcq));
+                    totalLblEl.textContent = 'Total (' + selectedQty + ' pcs • ' + lotsCnt + (lotsCnt === 1 ? ' Lot' : ' Lots') + ')';
+                } else {
+                    totalLblEl.textContent = 'Total (' + selectedQty + (selectedQty === 1 ? ' pc' : ' pcs') + ')';
+                }
+            }
+            if (totalValEl) {
+                totalValEl.textContent = '₹' + totalPrice.toLocaleString('en-IN');
             }
 
-            if (waEl) {
-                waEl.href = 'https://api.whatsapp.com/send?phone=917046363528&text=' + encodeURIComponent(
-                    'Hi DT Brand, I am interested in ' + prodTitle + ' (' + activeColor + ', ' + activeSize + ', Qty: ' + selectedQty + ') at ₹' + activePrice + '.'
-                );
+            if (atcEl) {
+                atcEl.disabled = blocked;
+                var atcSpan = atcEl.querySelector('span');
+                if (atcSpan) atcSpan.textContent = blocked ? (sel.missing ? 'UNAVAILABLE' : 'OUT OF STOCK') : qvAtcDefaultLabel;
+            }
+            if (buyEl) {
+                buyEl.disabled = blocked;
+                var buySpan = buyEl.querySelector('span');
+                if (buySpan) buySpan.textContent = blocked ? 'UNAVAILABLE' : qvBuyDefaultLabel;
+            }
+            if (errEl) {
+                errEl.style.display = 'none';
+                errEl.textContent = '';
+            }
+
+            if (!isLotMode && sel.image) {
+                var slideIdx = imagesList.indexOf(sel.image);
+                if (slideIdx >= 0) gotoSlide(slideIdx);
             }
         }
 
@@ -7570,7 +7767,9 @@ body.qv-modal-open #dtMobileBottomNav {
             });
         });
 
-        syncQvSizesForColor(activeColor);
+        if (!isLotMode) {
+            syncQvSizesForColor(activeColor);
+        }
         refreshSelectionState();
 
         var decBtn = document.getElementById('qvQtyDec');
@@ -7587,7 +7786,7 @@ body.qv-modal-open #dtMobileBottomNav {
         }
         if (incBtn && qtyEl) {
             incBtn.addEventListener('click', function() {
-                var cap = activeStock > 0 ? activeStock : 99;
+                var cap = isFullSet ? 500 : (activeStock > 0 ? Math.min(500, Math.max(minQty, activeStock)) : 99);
                 if (selectedQty + qtyStep <= cap) {
                     selectedQty += qtyStep;
                     qtyEl.textContent = selectedQty;
@@ -7603,18 +7802,64 @@ body.qv-modal-open #dtMobileBottomNav {
             });
         }
 
+        function buildQvCartPayload() {
+            var sel = getQvSelection();
+            var blocked = !isPurchasable || (isFullSet ? (p.in_stock === false) : (sel.missing || sel.stock <= 0));
+            if (blocked) {
+                var errEl = document.getElementById('qvActionErr');
+                if (errEl) {
+                    errEl.style.display = 'block';
+                    errEl.textContent = sel.missing
+                        ? 'Please pick an available Color and Size combination.'
+                        : 'This selection is currently out of stock.';
+                }
+                return null;
+            }
+            var unitPrice = Number(sel.price || effPrice || 0);
+            var itemData = Object.assign({}, p, {
+                id: p.id,
+                product_id: p.id,
+                variant_id: sel.variant_id,
+                product_type: sel.selling_type,
+                selling_type: sel.selling_type,
+                name: prodTitle,
+                sku: sel.sku || p.sku || '',
+                image: activeImage,
+                size: sel.size,
+                color: sel.color,
+                qty: selectedQty,
+                price: unitPrice,
+                effective_price: unitPrice,
+                stock: sel.stock,
+                mcq: sel.mcq,
+                full_set_pieces: sel.full_set_pieces
+            });
+            return { item: itemData, sel: sel };
+        }
+
         var qvAtc = document.getElementById('qvAtc');
         if (qvAtc) {
             qvAtc.addEventListener('click', function() {
-                if (!isPurchasable || activeStock <= 0) return;
-                var resolvedQvPrice = isFullSet ? effPrice : activePrice;
-                var cartProd = Object.assign({}, p, { price: resolvedQvPrice, effective_price: resolvedQvPrice, image: activeImage });
-                var itemMcq = isFullSet ? Number(p.full_set_pieces || p.wholesaler_mcq || 1) : (userRole === 'wholesale' ? minQty : 1);
+                var payload = buildQvCartPayload();
+                if (!payload) return;
                 window.closeQV();
                 if (typeof window.dtAddToCart === 'function') {
-                    window.dtAddToCart(cartProd, { qty: selectedQty, size: activeSize, color: activeColor, mcq: itemMcq, openDrawer: true });
+                    window.dtAddToCart(payload.item, {
+                        qty: selectedQty,
+                        size: payload.sel.size,
+                        color: payload.sel.color,
+                        variant_id: payload.sel.variant_id,
+                        mcq: payload.sel.mcq,
+                        full_set_pieces: payload.sel.full_set_pieces,
+                        openDrawer: true
+                    });
                 } else if (typeof window.addToCart === 'function') {
-                    window.addToCart(cartProd, activeSize, activeColor, selectedQty);
+                    window.addToCart(payload.item, {
+                        qty: selectedQty,
+                        size: payload.sel.size,
+                        color: payload.sel.color,
+                        mcq: payload.sel.mcq
+                    });
                 }
             });
         }
@@ -7622,16 +7867,37 @@ body.qv-modal-open #dtMobileBottomNav {
         var qvBuyNow = document.getElementById('qvBuyNow');
         if (qvBuyNow) {
             qvBuyNow.addEventListener('click', function() {
-                if (!isPurchasable || activeStock <= 0) return;
-                var resolvedQvPrice = isFullSet ? effPrice : activePrice;
-                var cartProd = Object.assign({}, p, { price: resolvedQvPrice, effective_price: resolvedQvPrice, image: activeImage });
-                var itemMcq = isFullSet ? Number(p.full_set_pieces || p.wholesaler_mcq || 1) : (userRole === 'wholesale' ? minQty : 1);
+                var payload = buildQvCartPayload();
+                if (!payload) return;
                 if (typeof window.dtBuyNow === 'function') {
-                    window.dtBuyNow(cartProd, { qty: selectedQty, size: activeSize, color: activeColor, mcq: itemMcq });
+                    window.dtBuyNow(payload.item, {
+                        qty: selectedQty,
+                        size: payload.sel.size,
+                        color: payload.sel.color,
+                        variant_id: payload.sel.variant_id,
+                        mcq: payload.sel.mcq,
+                        full_set_pieces: payload.sel.full_set_pieces
+                    });
                     return;
                 }
-                if (typeof window.addToCart === 'function') {
-                    window.addToCart(cartProd, { qty: selectedQty, size: activeSize, color: activeColor, openDrawer: false });
+                if (typeof window.dtAddToCart === 'function') {
+                    window.dtAddToCart(payload.item, {
+                        qty: selectedQty,
+                        size: payload.sel.size,
+                        color: payload.sel.color,
+                        variant_id: payload.sel.variant_id,
+                        mcq: payload.sel.mcq,
+                        full_set_pieces: payload.sel.full_set_pieces,
+                        openDrawer: false
+                    });
+                } else if (typeof window.addToCart === 'function') {
+                    window.addToCart(payload.item, {
+                        qty: selectedQty,
+                        size: payload.sel.size,
+                        color: payload.sel.color,
+                        mcq: payload.sel.mcq,
+                        openDrawer: false
+                    });
                 }
                 window.closeQV();
                 setTimeout(function() {
@@ -7640,25 +7906,9 @@ body.qv-modal-open #dtMobileBottomNav {
                     } else if (typeof window.openCheckoutModal === 'function') {
                         window.openCheckoutModal();
                     } else {
-                        window.location.href = '/checkout.php?buy_id=' + encodeURIComponent(p.id);
+                        window.location.href = '/checkout.php?buy_id=' + encodeURIComponent(p.id) + '&qty=' + encodeURIComponent(selectedQty);
                     }
                 }, 80);
-            });
-        }
-
-        var qvWish = document.getElementById('qvWishlist');
-        if (qvWish) {
-            qvWish.addEventListener('click', function() {
-                var added = false;
-                if (typeof window.dtToggleWishlist === 'function') {
-                    added = window.dtToggleWishlist(p);
-                } else if (typeof window.toggleWishlistProduct === 'function') {
-                    added = window.toggleWishlistProduct(p);
-                } else if (typeof window.toggleWishlist === 'function') {
-                    added = window.toggleWishlist(p.id);
-                }
-                qvWish.classList.toggle('active', !!added);
-                qvWish.setAttribute('aria-pressed', added ? 'true' : 'false');
             });
         }
     }
@@ -10648,7 +10898,7 @@ body.reels-open #dtMobileBottomNav {
     });
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=1797518935"></script>
+<script src="/assets/js/dt-cart-sync.js?v=1798241800"></script>
     <script src="/assets/js/dt-footer-live.js?v=suc9" defer></script>
 </body>
 </html>

@@ -3032,7 +3032,8 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
 
 /* Quick View Sheet Royal Cream Silk & Gold/Silver Polish */
 #quickViewModal .qv-sheet,
-#qvModal .qv-sheet {
+#qvModal .qv-sheet,
+#quickViewOverlay .quick-modal {
     background:
         radial-gradient(ellipse 80% 40% at 92% 6%, rgba(212, 175, 55, 0.13) 0%, rgba(212, 175, 55, 0) 60%),
         linear-gradient(175deg, #fffdf9 0%, #f8f2e4 100%) !important;
@@ -3049,4 +3050,247 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     padding: 4px 11px !important;
     font-weight: 800 !important;
     box-shadow: 0 2px 8px rgba(138, 104, 31, 0.12) !important;
+}
+
+/* Quick View Role-Wise Full Set / MCQ Lot Breakdown & PDP-Parity Sticky Action Bar */
+#quickViewOverlay .pdp-sub-btn-row,
+#quickViewOverlay #qvWishlist,
+#quickViewOverlay #qvWaBtn {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+#quickViewOverlay .qv-set-box {
+    background:
+        radial-gradient(ellipse 90% 60% at 100% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 65%),
+        linear-gradient(135deg, #181512 0%, #2a241e 100%);
+    border: 1.5px solid rgba(212, 175, 55, 0.68);
+    border-radius: 12px;
+    padding: 12px 13px;
+    color: #faf5e8;
+    box-shadow: 0 8px 22px rgba(24, 21, 18, 0.18);
+}
+#quickViewOverlay .qv-set-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.055em;
+    color: #ffe57f;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+#quickViewOverlay .qv-set-meta {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #f5e6b3;
+    background: rgba(212, 175, 55, 0.14);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-transform: none;
+    letter-spacing: 0.01em;
+}
+#quickViewOverlay .qv-set-sub {
+    font-size: 0.71rem;
+    color: #e2dcd2;
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+#quickViewOverlay .qv-set-sub strong {
+    color: #ffe57f;
+}
+#quickViewOverlay .qv-set-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px;
+    max-height: 132px;
+    overflow-y: auto;
+}
+#quickViewOverlay .qv-set-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(212, 175, 55, 0.28);
+    font-size: 0.69rem;
+    color: #faf5e8;
+    min-width: 0;
+}
+#quickViewOverlay .qv-set-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    flex-shrink: 0;
+}
+#quickViewOverlay .qv-set-chip-col {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#quickViewOverlay .qv-set-chip-div {
+    color: #d4af37;
+    font-weight: 700;
+}
+#quickViewOverlay .qv-set-chip-sku {
+    margin-left: auto;
+    color: #b8b2a6;
+    font-size: 0.62rem;
+    white-space: nowrap;
+}
+#quickViewOverlay .qv-gate-secondary-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    background: rgba(255, 255, 255, 0.08);
+    color: #faf5e8;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-decoration: none;
+    letter-spacing: 0.03em;
+}
+#quickViewOverlay .qv-lot-chart-row {
+    margin: 0;
+    padding: 0;
+}
+#quickViewOverlay .qv-qty-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#quickViewOverlay .qv-qty-hint {
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: #8a681f;
+}
+#quickViewOverlay .qv-total-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 11px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #fffdf7 0%, #f6edd6 100%);
+    border: 1px solid rgba(197, 168, 89, 0.42);
+}
+#quickViewOverlay .qv-total-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #4d453a;
+}
+#quickViewOverlay .qv-total-val {
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: #181512;
+    letter-spacing: -0.01em;
+}
+#quickViewOverlay .qv-action-err {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+#quickViewOverlay .qv-sticky-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    background: linear-gradient(180deg, rgba(250, 244, 230, 0.92) 0%, #faf4e6 28%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 8px 0 calc(4px + env(safe-area-inset-bottom, 0px));
+    margin-top: 4px;
+    border-top: 1px solid rgba(197, 168, 89, 0.28);
+}
+#quickViewOverlay .qv-role-btn-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+}
+#quickViewOverlay .qv-role-atc-btn {
+    height: 44px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid #9e761e !important;
+    background: linear-gradient(135deg, #f3d97e 0%, #d4af37 55%, #c59b27 100%) !important;
+    color: #181512 !important;
+    font-size: 0.69rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.04em !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px rgba(184, 134, 11, 0.28) !important;
+    white-space: nowrap;
+}
+#quickViewOverlay .qv-role-atc-btn svg {
+    stroke: #181512 !important;
+}
+#quickViewOverlay .qv-role-atc-btn:hover,
+#quickViewOverlay .qv-role-atc-btn:active {
+    background: linear-gradient(135deg, #f8e396 0%, #dfb945 55%, #cfa62f 100%) !important;
+}
+#quickViewOverlay .qv-role-buy-btn {
+    height: 44px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid #6b5219 !important;
+    background: linear-gradient(135deg, #27221d 0%, #14110e 100%) !important;
+    color: #f8e29d !important;
+    font-size: 0.69rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.04em !important;
+    box-shadow: inset 0 1px 0 rgba(212, 175, 55, 0.24), 0 5px 14px rgba(20, 17, 14, 0.34) !important;
+    white-space: nowrap;
+}
+#quickViewOverlay .qv-role-buy-btn svg {
+    stroke: #f8e29d !important;
+}
+#quickViewOverlay .qv-role-buy-btn:hover,
+#quickViewOverlay .qv-role-buy-btn:active {
+    background: linear-gradient(135deg, #322c25 0%, #1c1814 100%) !important;
+}
+@media (max-width: 420px) {
+    #quickViewOverlay .qv-role-atc-btn,
+    #quickViewOverlay .qv-role-buy-btn {
+        font-size: 0.64rem !important;
+        padding: 0 7px !important;
+        gap: 4px !important;
+    }
+    #quickViewOverlay .qv-role-atc-btn svg,
+    #quickViewOverlay .qv-role-buy-btn svg {
+        width: 13px !important;
+        height: 13px !important;
+    }
+}
+#quickViewOverlay .qv-full-details-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid rgba(197, 168, 89, 0.45);
+    background: rgba(255, 253, 248, 0.92);
+    color: #6f5218;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+#quickViewOverlay .qv-full-details-link:hover {
+    background: #f5e9cb;
+    border-color: #b8860b;
 }

@@ -501,14 +501,23 @@
             p.product_type || (p.selling_type === 'full_set' || p.selling_type === 'set' ? 'full_set' : 'single_piece');
         var pSellingType = p.selling_type || (pType === 'full_set' ? 'full_set' : 'single_piece');
 
+        var authUserObj = window.DT_LOGGED_USER || window.DT_CURRENT_USER || window.b2bUser || null;
+        if (!authUserObj) {
+            try {
+                var storedAuth = JSON.parse(localStorage.getItem('dtbrands_user') || 'null');
+                if (storedAuth && typeof storedAuth === 'object') authUserObj = storedAuth;
+            } catch (e) {}
+        }
         var curRole = String(
             window.currentUserRole ||
-                (window.DT_CURRENT_USER && (window.DT_CURRENT_USER.type || window.DT_CURRENT_USER.role)) ||
+                (window.isWholesaleUser ? 'wholesale' : '') ||
+                (authUserObj && (authUserObj.type || authUserObj.role)) ||
                 'guest'
         )
             .toLowerCase()
             .trim();
         if (curRole === 'wholesaler') curRole = 'wholesale';
+        if (window.isWholesaleUser && curRole === 'guest') curRole = 'wholesale';
         var isTradeRole = curRole === 'admin' || curRole === 'wholesale' || curRole === 'retailer';
         if (p.is_purchasable === false || (pSellingType === 'full_set' && !isTradeRole)) {
             dtToast('Full Set catalog lots are exclusively available to verified Retailers and Wholesalers.', 'remove');
