@@ -3180,7 +3180,76 @@
                 : parseFloat(String(d.val || '').replace(/[^0-9.]/g, '')) || 0;
         });
 
+        var formatYTick = function (v) {
+            if (v <= 0) return '₹0';
+            if (v >= 100000) return '₹' + (Math.round((v / 100000) * 10) / 10) + 'L';
+            if (v >= 1000) return '₹' + Math.round(v / 1000) + 'k';
+            return '₹' + Math.round(v);
+        };
+        var computeNiceScaleMax = function (peak) {
+            if (peak <= 0) return 40000;
+            var rawStep = (peak * 1.25) / 4;
+            var mag = Math.pow(10, Math.floor(Math.log(Math.max(1, rawStep)) / Math.LN10));
+            var norm = rawStep / mag;
+            var niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+            return Math.max(4000, Math.ceil(niceNorm * mag) * 4);
+        };
+
         var maxVal = Math.max.apply(null, rawValues);
+        var scaleMax = computeNiceScaleMax(maxVal);
+        var ySpans = document.querySelectorAll('.ws-chart-y-axis span');
+        if (ySpans && ySpans.length >= 5) {
+            for (var ys = 0; ys < 5; ys++) {
+                ySpans[ys].textContent = formatYTick((scaleMax * (4 - ys)) / 4);
+            }
+        }
+
+        // Update mini KPI summary strip (Cycle Total, Peak Month, Active Avg)
+        var chartWrap = document.getElementById('salesChartMainWrapper');
+        if (chartWrap && chartWrap.parentNode) {
+            var kpiStrip = chartWrap.parentNode.querySelector('.ws-sales-kpi-strip');
+            if (!kpiStrip) {
+                kpiStrip = document.createElement('div');
+                kpiStrip.className = 'ws-sales-kpi-strip';
+                chartWrap.parentNode.insertBefore(kpiStrip, chartWrap);
+            }
+            var cycleTotal = rawValues.reduce(function (s, v) { return s + v; }, 0);
+            var activeMonths = rawValues.filter(function (v) { return v > 0; }).length;
+            var peakIdx = 0;
+            for (var pi = 1; pi < rawValues.length; pi++) {
+                if (rawValues[pi] >= rawValues[peakIdx]) peakIdx = pi;
+            }
+            var avgActive = activeMonths > 0 ? Math.round(cycleTotal / activeMonths) : 0;
+            var peakLabel = maxVal > 0 ? data[peakIdx].m + ' • ₹' + Math.round(maxVal).toLocaleString('en-IN') : '—';
+            kpiStrip.innerHTML =
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' + Math.round(cycleTotal).toLocaleString('en-IN') + '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' + peakLabel + '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' + avgActive.toLocaleString('en-IN') + '</span></div>';
+        }
+
+        // Auto-select real peak/active month & replace stale "No consignments" pill
+        var activeIdx = new Date().getMonth();
+        if (maxVal > 0) {
+            activeIdx = 0;
+            for (var ai = 1; ai < rawValues.length; ai++) {
+                if (rawValues[ai] >= rawValues[activeIdx]) activeIdx = ai;
+            }
+        }
+        var tooltipEl = document.getElementById('chartTooltipText');
+        if (tooltipEl) {
+            if (maxVal > 0 && data[activeIdx]) {
+                tooltipEl.textContent = data[activeIdx].m + ' (Peak): ' + data[activeIdx].val + ' • ' + data[activeIdx].qty;
+            } else {
+                tooltipEl.textContent = 'No consignments placed in this cycle';
+            }
+        }
+        document.querySelectorAll('.ws-chart-node').forEach(function (node, ni) {
+            node.classList.toggle('active', ni === activeIdx);
+        });
+        document.querySelectorAll('.ws-chart-x-axis span').forEach(function (span, si) {
+            span.classList.toggle('active', si === activeIdx);
+        });
+
         var yBase = 158;
         var yTop = 20;
         var chartHeight = yBase - yTop; // 138px range
@@ -3201,7 +3270,6 @@
             return;
         }
 
-        var scaleMax = Math.max(100000, Math.ceil(maxVal / 50000) * 50000);
         for (var j = 0; j < 12; j++) {
             var val = rawValues[j];
             var y = Math.round(yBase - (val / scaleMax) * chartHeight);

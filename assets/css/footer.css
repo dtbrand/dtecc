@@ -1992,3 +1992,229 @@ body.ws-body,
         font-size: 1.08rem !important;
     }
 }
+
+/* ── Royal Cream Silk & Gold Jaali Monthly Sales Trend Card (All B2B CRM Portals) ── */
+.ws-analytics-card:has(#salesChartMainWrapper) {
+    position: relative !important;
+    overflow: hidden !important;
+    background:
+        radial-gradient(ellipse 85% 60% at 88% 8%, rgba(232, 198, 108, 0.24) 0%, rgba(232, 198, 108, 0) 62%),
+        radial-gradient(ellipse 70% 55% at 8% 92%, rgba(205, 173, 94, 0.16) 0%, rgba(205, 173, 94, 0) 60%),
+        repeating-linear-gradient(
+            135deg,
+            rgba(197, 168, 89, 0.055) 0px,
+            rgba(197, 168, 89, 0.055) 1px,
+            transparent 1px,
+            transparent 18px
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(197, 168, 89, 0.045) 0px,
+            rgba(197, 168, 89, 0.045) 1px,
+            transparent 1px,
+            transparent 18px
+        ),
+        linear-gradient(155deg, #fffdf9 0%, #fbf4e4 52%, #f5e8cc 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.48) !important;
+    border-radius: 20px !important;
+    padding: 16px 15px 15px !important;
+    box-shadow:
+        0 14px 34px rgba(120, 88, 22, 0.12),
+        0 2px 6px rgba(120, 88, 22, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #8a681f 0%, #e7cc7d 28%, #fff3c4 50%, #d4af37 74%, #8a681f 100%);
+    opacity: 0.95;
+    pointer-events: none;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-card-top-bar {
+    position: relative;
+    z-index: 1;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) #chartTitle {
+    font-size: 1.04rem !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    background: linear-gradient(135deg, #6f5218 0%, #a87f24 55%, #5c4212 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) #chartSubtitle {
+    color: #6b5f4f !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-type-pill {
+    background: rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid rgba(197, 168, 89, 0.42) !important;
+    border-radius: 999px !important;
+    padding: 3px !important;
+    box-shadow: inset 0 1px 2px rgba(138, 104, 31, 0.08) !important;
+    flex-shrink: 0 !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-type-btn {
+    border-radius: 999px !important;
+    padding: 5px 12px !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    color: #6b5a3c !important;
+    background: transparent !important;
+    border: none !important;
+    transition: all 0.22s ease !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-type-btn.active {
+    background: linear-gradient(135deg, #1b1610 0%, #33281b 100%) !important;
+    color: #f6dc84 !important;
+    box-shadow: 0 3px 10px rgba(27, 22, 16, 0.28) !important;
+}
+
+/* Active Month Live Capsule */
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-tooltip {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(135deg, #17130e 0%, #2d2317 100%) !important;
+    color: #fdf6e3 !important;
+    border: 1px solid rgba(212, 175, 55, 0.7) !important;
+    border-radius: 999px !important;
+    padding: 6px 13px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.015em !important;
+    box-shadow: 0 6px 16px rgba(23, 19, 14, 0.22) !important;
+    margin-bottom: 10px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-tooltip-dot {
+    width: 8px !important;
+    height: 8px !important;
+    background: #22c55e !important;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.24), 0 0 8px #22c55e !important;
+}
+
+/* Auto-Injected Mini Sales Summary Strip */
+.ws-sales-kpi-strip {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    margin: 0 0 11px;
+}
+.ws-sales-kpi-chip {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(197, 168, 89, 0.34);
+    border-radius: 12px;
+    padding: 7px 8px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.ws-sales-kpi-lbl {
+    display: block;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #8a7349;
+    margin-bottom: 2px;
+}
+.ws-sales-kpi-val {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 900;
+    color: #1f1912;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ws-sales-kpi-val.gold {
+    color: #8a681f;
+}
+
+/* Frosted Pearl-Silk Inner Chart Well */
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-wrapper {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(253, 248, 236, 0.78) 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.32) !important;
+    border-radius: 15px !important;
+    padding: 12px 10px 10px 8px !important;
+    margin-top: 0 !important;
+    box-shadow: inset 0 1px 3px rgba(138, 104, 31, 0.07) !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-svg-container {
+    overflow: visible !important;
+    height: 174px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-y-axis {
+    width: 40px !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    color: #7d6d55 !important;
+    padding-right: 6px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-svg {
+    padding-left: 42px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-gridline {
+    stroke: rgba(182, 150, 74, 0.24) !important;
+    stroke-dasharray: 3, 4 !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-zigzag-area {
+    opacity: 0.92 !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-zigzag-line {
+    stroke-width: 3.1 !important;
+    filter: drop-shadow(0 5px 10px rgba(168, 127, 36, 0.32)) !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-node {
+    fill: #fffdf8 !important;
+    stroke: #9c7421 !important;
+    stroke-width: 2.2 !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-node.active {
+    r: 6.5 !important;
+    fill: #1b1610 !important;
+    stroke: #f1cf6d !important;
+    stroke-width: 2.8 !important;
+    filter: drop-shadow(0 0 9px rgba(212, 175, 55, 0.95)) !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-x-axis {
+    padding: 8px 2px 0 42px !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.32) !important;
+    margin-top: 6px !important;
+    font-size: 0.62rem !important;
+    color: #7c6f5c !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-x-axis span {
+    padding: 2px 1px !important;
+    border-radius: 6px !important;
+}
+.ws-analytics-card:has(#salesChartMainWrapper) .ws-chart-x-axis span.active {
+    background: linear-gradient(135deg, #1b1610 0%, #33281b 100%) !important;
+    color: #f6dc84 !important;
+    font-weight: 800 !important;
+}
+
+/* Harmonize sibling Procurement Target card slightly to match Cream Silk family */
+.ws-analytics-card:not(:has(#salesChartMainWrapper)) {
+    background:
+        radial-gradient(ellipse 75% 50% at 15% 0%, rgba(232, 198, 108, 0.14) 0%, rgba(232, 198, 108, 0) 60%),
+        linear-gradient(160deg, #fffdf9 0%, #fbf5e8 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 10px 26px rgba(120, 88, 22, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
