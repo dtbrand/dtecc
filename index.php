@@ -261,14 +261,14 @@ $total_products = count($products);
     <section class="home-quick-access-section" aria-label="Quick Access">
         <div class="home-section-container">
             <div class="quick-access-grid">
-                <a href="#section-trending" class="quick-card card-shop" onclick="document.getElementById('section-trending').scrollIntoView({behavior:'smooth'}); return false;">
+                <a href="#section-trending" class="quick-card card-shop" onclick="var t=document.getElementById('section-trending');if(t){t.scrollIntoView({behavior:'smooth'});return false;}window.location.href='/shop';return false;">
                     <div class="quick-card-icon-wrap icon-shop">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                     </div>
                     <div class="quick-card-info">
                         <span class="quick-card-badge badge-shop">Storefront</span>
                         <h3 class="quick-card-title">Shop Collection</h3>
-                        <p class="quick-card-sub">Latest 2026 Ethnic Wear</p>
+                        <p class="quick-card-sub" id="quickShopSub">Latest 2026 Ethnic Wear</p>
                     </div>
                     <span class="quick-card-arrow" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -282,7 +282,7 @@ $total_products = count($products);
                     <div class="quick-card-info">
                         <span class="quick-card-badge badge-reseller">Zero Investment</span>
                         <h3 class="quick-card-title">Start Reselling</h3>
-                        <p class="quick-card-sub">Earn Margins on WhatsApp</p>
+                        <p class="quick-card-sub" id="quickResellerSub">Earn Margins on WhatsApp</p>
                     </div>
                     <span class="quick-card-arrow" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -296,21 +296,21 @@ $total_products = count($products);
                     <div class="quick-card-info">
                         <span class="quick-card-badge badge-wholesale">Factory Rates</span>
                         <h3 class="quick-card-title">Buy Wholesale</h3>
-                        <p class="quick-card-sub">Bulk Lots & Quantity Slabs</p>
+                        <p class="quick-card-sub" id="quickWholesaleSub">Bulk Lots & Quantity Slabs</p>
                     </div>
                     <span class="quick-card-arrow" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
                     </span>
                 </a>
 
-                <a href="#section-offers" class="quick-card card-offers" onclick="document.getElementById('section-offers').scrollIntoView({behavior:'smooth'}); return false;">
+                <a href="#section-deals" class="quick-card card-offers" onclick="var d=document.getElementById('section-deals');if(d&&d.style.display!=='none'){d.scrollIntoView({behavior:'smooth'});return false;}window.location.href='/shop.php?sort=discount';return false;">
                     <div class="quick-card-icon-wrap icon-offers">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                     </div>
                     <div class="quick-card-info">
-                        <span class="quick-card-badge badge-offers">Save Up to 35%</span>
+                        <span class="quick-card-badge badge-offers" id="quickOffersBadge">Special Offers</span>
                         <h3 class="quick-card-title">Special Offers</h3>
-                        <p class="quick-card-sub">Festive & Clearance Codes</p>
+                        <p class="quick-card-sub" id="quickOffersSub">Live Flash Deals</p>
                     </div>
                     <span class="quick-card-arrow" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>

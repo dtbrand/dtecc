@@ -2781,6 +2781,42 @@
         var recCountEl = document.getElementById('recAllPicksCount');
         if (recCountEl) recCountEl.textContent = String(visibleList.length);
 
+        // Live hydrate the 4 hero Quick Access Bento cards from real D1 /api/products.php data
+        var qShopSub = document.getElementById('quickShopSub');
+        var qWholesaleSub = document.getElementById('quickWholesaleSub');
+        var qOffersBadge = document.getElementById('quickOffersBadge');
+        var qOffersSub = document.getElementById('quickOffersSub');
+        var totalLive = visibleList.length;
+        if (qShopSub) {
+            qShopSub.textContent = totalLive > 0
+                ? totalLive + (totalLive === 1 ? ' Live Design' : ' Live Designs')
+                : 'Latest Ethnic Wear';
+        }
+        var minPrice = Infinity;
+        var maxDisc = 0;
+        var liveDeals = 0;
+        visibleList.forEach(function (p) {
+            var pr = Number(p.effective_price ?? p.effective_customer_price ?? p.price ?? 0);
+            var mrp = Number(p.old_price || p.mrp || 0);
+            var d = mrp > pr && pr > 0 ? Math.round(((mrp - pr) / mrp) * 100) : Number(p.discount || 0);
+            if (pr > 0 && pr < minPrice) minPrice = pr;
+            if (d > maxDisc) maxDisc = d;
+            if (d > 0) liveDeals++;
+        });
+        if (qWholesaleSub) {
+            qWholesaleSub.textContent = minPrice < Infinity
+                ? 'From ₹' + Math.round(minPrice).toLocaleString('en-IN') + ' Direct'
+                : 'Bulk Lots & Slab Rates';
+        }
+        if (qOffersBadge) {
+            qOffersBadge.textContent = maxDisc > 0 ? 'Save Up to ' + maxDisc + '%' : 'Atelier Deals';
+        }
+        if (qOffersSub) {
+            qOffersSub.textContent = liveDeals > 0
+                ? liveDeals + (liveDeals === 1 ? ' Flash Deal Live' : ' Flash Deals Live')
+                : 'Explore Seasonal Picks';
+        }
+
         // Sync #homeReelsTrack (STRICTLY real playable videos/embeds only — photo-only products NEVER become reels!)
         var rTrack = document.getElementById('homeReelsTrack');
         var rSec = document.getElementById('section-reels');
