@@ -1337,10 +1337,27 @@
     transform: translateY(-2px);
     box-shadow: 0 10px 22px rgba(138, 104, 31, 0.14) !important;
 }
+.cd-rec-img-wrap,
+.wd-rec-img-wrap {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 3 / 4 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #f8f4ec !important;
+}
 .cd-rec-img,
 .wd-rec-img {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    object-fit: cover !important;
     object-position: top center !important;
     border-radius: 10px !important;
+    display: block !important;
 }
 .dt-dw-disc-badge {
     position: absolute;

@@ -225,9 +225,10 @@ if (!window.allProducts || !window.allProducts.length) {
 
 .cd-rec-img-wrap {
     width: 100% !important;
-    height: 155px !important;
-    min-height: 155px !important;
-    max-height: 155px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 3 / 4 !important;
     border-radius: 8px !important;
     overflow: hidden !important;
     background: #F8F5EE !important;
