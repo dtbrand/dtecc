@@ -518,7 +518,115 @@
             }
         }
 
-        // D. Live Member Session Card (fallback check against /api/auth.php?action=session)
+        // D. Live Member Session Card & Strict Role-Based Menu Visibility
+        var applyRoleMenu = function (user, isAdmin) {
+            var rawRole = isAdmin
+                ? 'admin'
+                : String((user && (user.type || user.role)) || 'guest').toLowerCase();
+            if (rawRole === 'wholesaler') rawRole = 'wholesale';
+            window.DT_AUTH_USER = user || null;
+            window.DT_AUTH_ROLE = rawRole;
+
+            var nameEl = document.getElementById('homeMenuUserName');
+            var tierEl = document.getElementById('homeMenuUserTier');
+            var badgeEl = document.getElementById('homeMenuTierBadge');
+            if (user && (user.name || user.full_name)) {
+                var displayNm = String(user.name || user.full_name).trim();
+                if (nameEl) nameEl.textContent = displayNm;
+                var roleLabel =
+                    rawRole === 'admin'
+                        ? 'Super Admin'
+                        : rawRole === 'wholesale'
+                        ? 'Verified Wholesaler'
+                        : rawRole === 'retailer'
+                        ? 'Verified Retailer'
+                        : rawRole === 'reseller'
+                        ? 'Verified Reseller'
+                        : 'Verified Member';
+                if (tierEl) tierEl.textContent = roleLabel;
+                if (badgeEl) badgeEl.textContent = rawRole === 'wholesale' ? 'WHOLESALE' : rawRole.toUpperCase();
+            } else {
+                if (nameEl) nameEl.textContent = 'Guest Shopper';
+                if (tierEl) tierEl.textContent = 'Sign in for member rates';
+                if (badgeEl) badgeEl.textContent = 'SIGN IN';
+            }
+
+            // Show ONLY role-relevant B2B / CRM / Account links inside drawer
+            var links = Array.from(drawer.querySelectorAll('.home-menu-link'));
+            links.forEach(function (lnk) {
+                var href = String(lnk.getAttribute('href') || '').toLowerCase();
+                var li = lnk.closest('li');
+                if (!li) return;
+                var hide = false;
+                if (rawRole === 'customer') {
+                    if (href.indexOf('wholesale.php') !== -1 || href.indexOf('retailer.php') !== -1 || href.indexOf('terms.php') !== -1) hide = true;
+                } else if (rawRole === 'reseller') {
+                    if (href.indexOf('wholesale.php') !== -1 || href.indexOf('retailer.php') !== -1 || href.indexOf('terms.php') !== -1) hide = true;
+                } else if (rawRole === 'retailer') {
+                    if (href.indexOf('reseller.php') !== -1 || href.indexOf('wholesale.php') !== -1) hide = true;
+                } else if (rawRole === 'wholesale') {
+                    if (href.indexOf('reseller.php') !== -1 || href.indexOf('retailer.php') !== -1) hide = true;
+                } else if (rawRole === 'guest') {
+                    if (href.indexOf('terms.php') !== -1) hide = true;
+                }
+                li.style.display = hide ? 'none' : '';
+            });
+
+            // Highlight or inject dedicated CRM / Sign-Out action card
+            var existingRoleBar = drawer.querySelector('.dt-drawer-role-cta');
+            if (existingRoleBar) existingRoleBar.remove();
+            var userCard = document.getElementById('homeMenuUserCard');
+            if (userCard) {
+                var cta = document.createElement('div');
+                cta.className = 'dt-drawer-role-cta';
+                if (rawRole === 'admin') {
+                    cta.innerHTML =
+                        '<a href="/admin/" class="dt-role-portal-btn admin">Admin CRM Dashboard &rarr;</a>' +
+                        '<button type="button" class="dt-role-logout-btn" onclick="window.dtDrawerSignOut && window.dtDrawerSignOut()">Sign Out</button>';
+                } else if (rawRole === 'reseller') {
+                    cta.innerHTML =
+                        '<a href="/reseller.php" class="dt-role-portal-btn reseller">Open Reseller CRM &rarr;</a>' +
+                        '<button type="button" class="dt-role-logout-btn" onclick="window.dtDrawerSignOut && window.dtDrawerSignOut()">Sign Out</button>';
+                } else if (rawRole === 'retailer') {
+                    cta.innerHTML =
+                        '<a href="/retailer.php" class="dt-role-portal-btn retailer">Open Retailer CRM &rarr;</a>' +
+                        '<button type="button" class="dt-role-logout-btn" onclick="window.dtDrawerSignOut && window.dtDrawerSignOut()">Sign Out</button>';
+                } else if (rawRole === 'wholesale') {
+                    cta.innerHTML =
+                        '<a href="/wholesale.php" class="dt-role-portal-btn wholesale">Open Wholesale CRM &rarr;</a>' +
+                        '<button type="button" class="dt-role-logout-btn" onclick="window.dtDrawerSignOut && window.dtDrawerSignOut()">Sign Out</button>';
+                } else if (rawRole === 'customer') {
+                    cta.innerHTML =
+                        '<a href="/account.php" class="dt-role-portal-btn customer">My Orders &amp; Profile &rarr;</a>' +
+                        '<button type="button" class="dt-role-logout-btn" onclick="window.dtDrawerSignOut && window.dtDrawerSignOut()">Sign Out</button>';
+                } else {
+                    cta.innerHTML = '';
+                }
+                if (cta.innerHTML) {
+                    userCard.parentNode.insertBefore(cta, userCard.nextSibling);
+                }
+            }
+        };
+
+        window.dtDrawerSignOut = function () {
+            fetch('/api/auth.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ action: 'logout' }),
+            })
+                .catch(function () {})
+                .finally(function () {
+                    try {
+                        localStorage.removeItem('dt_auth_user');
+                        localStorage.removeItem('dt_customer');
+                        localStorage.removeItem('dt_user');
+                    } catch {}
+                    window.location.href = '/account.php';
+                });
+        };
+
+        applyRoleMenu(null, false);
         fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' })
             .then(function (r) {
                 return r.json().catch(function () {
@@ -526,15 +634,14 @@
                 });
             })
             .then(function (res) {
-                if (!res || !res.authenticated || !res.user) return;
-                var u = res.user;
-                var nameEl = document.getElementById('homeMenuUserName');
-                var tierEl = document.getElementById('homeMenuUserTier');
-                var badgeEl = document.getElementById('homeMenuTierBadge');
-                if (nameEl && (u.name || u.full_name)) nameEl.textContent = String(u.name || u.full_name);
-                var role = String(u.role || u.type || 'member');
-                if (tierEl) tierEl.textContent = 'Verified ' + role.charAt(0).toUpperCase() + role.slice(1);
-                if (badgeEl) badgeEl.textContent = role.toUpperCase();
+                if (!res) return;
+                var u = res.authenticated && res.user ? res.user : null;
+                var isAdmin = Boolean(res.admin_authenticated);
+                if (u || isAdmin) {
+                    applyRoleMenu(u || res.admin, isAdmin);
+                } else {
+                    applyRoleMenu(null, false);
+                }
             })
             .catch(function () {});
     }

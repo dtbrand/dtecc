@@ -13826,12 +13826,20 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     const action = String(url.searchParams.get('action') || body.action || 'get_dashboard').trim();
 
     if (action === 'check_status' && channel === 'retailer') {
-        const phone = normalizePhone10(body.phone || url.searchParams.get('phone') || '');
-        if (!phone) {
+        if (!session.user && !session.isAdmin) {
+            return jsonResponse({ success: false, message: 'Authentication required to check KYC status.' }, 401);
+        }
+        const rawPhone = normalizePhone10(body.phone || url.searchParams.get('phone') || '');
+        const authPhone = normalizePhone10(session.user?.phone || '');
+        const targetPhone = session.isAdmin ? rawPhone || authPhone : authPhone;
+        if (!session.isAdmin && rawPhone && authPhone && rawPhone !== authPhone) {
+            return jsonResponse({ success: false, message: 'Forbidden: you can only check your own KYC status.' }, 403);
+        }
+        if (!targetPhone) {
             return jsonResponse({ success: true, kyc_status: 'unverified', is_verified: false, tier: null });
         }
         const cust = await env.DB.prepare('SELECT id, kyc_status, status, tier FROM customers WHERE phone = ? LIMIT 1')
-            .bind(phone)
+            .bind(targetPhone)
             .first();
         return jsonResponse({
             success: true,
@@ -13842,6 +13850,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     }
 
     if (action === 'calculate_lot' && channel === 'wholesale') {
+        const wsAuth = checkB2bChannelRole(session, 'wholesale');
+        if (!wsAuth.allowed) {
+            return jsonResponse({ success: false, message: wsAuth.message }, wsAuth.status || 403);
+        }
         const productId = Number(body.product_id || url.searchParams.get('product_id') || 0);
         const lotType = String(body.lot_type || url.searchParams.get('lot_type') || 'half_set');
         if (productId <= 0) return jsonResponse({ success: false, message: 'Product ID is required' }, 400);
@@ -13871,6 +13883,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     }
 
     if ((action === 'calculate' || action === 'calculate_margin') && channel === 'reseller') {
+        const rsAuth = checkB2bChannelRole(session, 'reseller');
+        if (!rsAuth.allowed) {
+            return jsonResponse({ success: false, message: rsAuth.message }, rsAuth.status || 403);
+        }
         const productId = Number(body.product_id || url.searchParams.get('product_id') || 0);
         const marginPct = Math.max(
             5,
