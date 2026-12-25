@@ -11843,9 +11843,250 @@ input[type='range'].sf-range::-moz-range-thumb {
     .rec-card,
     .rec-card-img,
     .rec-filter-pill,
-    .rec-card-add-btn {
+    .rec-card-add-btn,
+    .recently-viewed-card,
+    .review-card,
+    .rev-tab-pill,
+    .section-reviews-luxury > .home-section-container::after {
         animation: none !important;
         transition: none !important;
+    }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   ANIMATED GOLD & SILVER SILK AURORA — REVIEWS & RECENTLY VIEWED
+   Plus compact refined mobile section headings & text scale
+═════════════════════════════════════════════════════════════════════ */
+@keyframes dtGoldSilverAurora {
+    0% {
+        transform: translate3d(-14%, -8%, 0) rotate(-6deg);
+        opacity: 0.52;
+    }
+    50% {
+        transform: translate3d(14%, 8%, 0) rotate(4deg);
+        opacity: 0.82;
+    }
+    100% {
+        transform: translate3d(-14%, -8%, 0) rotate(-6deg);
+        opacity: 0.52;
+    }
+}
+
+/* ── Recently Viewed Framed Platinum-Champagne Panel ── */
+#section-recently-viewed {
+    background: #fdfbf7 !important;
+    padding: clamp(12px, 2vw, 22px) clamp(8px, 2vw, 18px) clamp(12px, 2vw, 20px) !important;
+}
+#section-recently-viewed > .home-section-container {
+    position: relative;
+    border-radius: 20px !important;
+    padding: clamp(14px, 2.2vw, 22px) clamp(12px, 2vw, 22px) clamp(12px, 1.8vw, 18px) !important;
+    overflow: hidden;
+    border: 1px solid rgba(197, 168, 89, 0.3) !important;
+    box-shadow:
+        0 10px 26px rgba(100, 116, 139, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+    background:
+        radial-gradient(circle at 8% 12%, rgba(212, 175, 55, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 92% 88%, rgba(148, 163, 184, 0.2) 0%, transparent 52%),
+        linear-gradient(145deg, #ffffff 0%, #f5f6f8 50%, #f8f2e4 100%) !important;
+}
+#section-recently-viewed .home-section-header {
+    margin-bottom: 10px !important;
+    gap: 8px !important;
+}
+#section-recently-viewed .home-section-sub-link {
+    background: rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    border-radius: 999px !important;
+    padding: 4px 10px !important;
+    text-decoration: none !important;
+    font-size: 0.68rem !important;
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.05);
+}
+.recently-viewed-card {
+    border-radius: 13px !important;
+    border: 1px solid rgba(197, 168, 89, 0.24) !important;
+    box-shadow: 0 5px 14px rgba(24, 21, 18, 0.06) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
+}
+.recently-viewed-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px rgba(138, 104, 31, 0.14) !important;
+}
+.recently-viewed-card .rv-card-img {
+    object-position: top center !important;
+}
+
+/* ── Verified Buyer Feedback — Animated Gold & Silver Starlight Silk Panel ── */
+.section-reviews-luxury {
+    background: #fdfbf7 !important;
+    border: none !important;
+    padding: clamp(12px, 2.2vw, 24px) clamp(8px, 2vw, 18px) clamp(16px, 2.6vw, 28px) !important;
+}
+.section-reviews-luxury > .home-section-container {
+    position: relative;
+    border-radius: 22px !important;
+    padding: clamp(16px, 2.6vw, 26px) clamp(12px, 2.2vw, 24px) clamp(14px, 2.2vw, 22px) !important;
+    overflow: hidden;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    box-shadow:
+        0 14px 36px rgba(120, 92, 34, 0.1),
+        0 4px 12px rgba(100, 116, 139, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+    background-color: #f8f5ef;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none'%3E%3Cpath d='M60 12 L66 54 L108 60 L66 66 L60 108 L54 66 L12 60 L54 54 Z' fill='%23C5A028' fill-opacity='0.06' stroke='%23C5A028' stroke-opacity='0.18' stroke-width='0.7'/%3E%3Cpath d='M0 0 L4 18 L18 22 L4 26 L0 44 L-4 26 L-18 22 L-4 18 Z' fill='%2394A3B8' fill-opacity='0.08' stroke='%2394A3B8' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Cpath d='M120 0 L124 18 L138 22 L124 26 L120 44 L116 26 L102 22 L116 18 Z' fill='%2394A3B8' fill-opacity='0.08' stroke='%2394A3B8' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Ccircle cx='30' cy='90' r='2' fill='%23C5A028' fill-opacity='0.22'/%3E%3Ccircle cx='90' cy='30' r='2' fill='%2394A3B8' fill-opacity='0.26'/%3E%3C/svg%3E"),
+        linear-gradient(145deg, #fffdf9 0%, #f1f4f8 46%, #f8f0dc 100%);
+    background-repeat: repeat, no-repeat;
+    background-size: 112px 112px, cover;
+}
+.section-reviews-luxury > .home-section-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 3px;
+    border-radius: 0 0 99px 99px;
+    background: linear-gradient(90deg, transparent, #c5a859 24%, #e2e8f0 50%, #c5a859 76%, transparent);
+    z-index: 2;
+    pointer-events: none;
+}
+.section-reviews-luxury > .home-section-container::after {
+    content: '';
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(ellipse 46% 36% at 28% 30%, rgba(212, 175, 55, 0.2) 0%, transparent 70%),
+        radial-gradient(ellipse 48% 38% at 74% 68%, rgba(148, 163, 184, 0.22) 0%, transparent 70%);
+    animation: dtGoldSilverAurora 11s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+.section-reviews-luxury > .home-section-container > * {
+    position: relative;
+    z-index: 1;
+}
+
+.rev-section-tag {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.16) 0%, rgba(148, 163, 184, 0.18) 100%) !important;
+    color: #7a5a17 !important;
+    border: 1px solid rgba(197, 168, 89, 0.42) !important;
+    border-radius: 999px !important;
+    padding: 3px 9px !important;
+}
+
+.reviews-tab-nav {
+    background: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid rgba(197, 168, 89, 0.3) !important;
+    border-radius: 999px !important;
+    padding: 3px !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.05);
+}
+.rev-tab-pill {
+    border-radius: 999px !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease, color 0.24s ease, box-shadow 0.24s ease !important;
+}
+.rev-tab-pill.active {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    box-shadow: 0 4px 12px rgba(24, 21, 18, 0.2) !important;
+}
+
+.review-card {
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(197, 168, 89, 0.24) !important;
+    border-radius: 15px !important;
+    box-shadow: 0 6px 18px rgba(24, 21, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.24s ease !important;
+}
+.review-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(197, 168, 89, 0.56) !important;
+    box-shadow: 0 12px 26px rgba(138, 104, 31, 0.13) !important;
+}
+.rev-avatar {
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.32), 0 3px 8px rgba(24, 21, 18, 0.12) !important;
+}
+
+/* ── Compact Refined Mobile Typography & Section Heights ── */
+@media (max-width: 767px) {
+    #section-recently-viewed,
+    .section-reviews-luxury {
+        padding: 10px 10px 12px !important;
+    }
+    #section-recently-viewed > .home-section-container,
+    .section-reviews-luxury > .home-section-container {
+        border-radius: 16px !important;
+        padding: 12px 10px 11px !important;
+    }
+    .home-section-tag,
+    .reels-section-tag,
+    .rev-section-tag,
+    .home-section-tag.trending-tag {
+        font-size: 0.52rem !important;
+        padding: 2px 7px !important;
+        letter-spacing: 0.06em !important;
+    }
+    .home-section-title,
+    .rec-title,
+    .home-trending-section .home-section-title,
+    .section-reviews-luxury .home-section-title,
+    #section-recently-viewed .home-section-title {
+        font-size: 1rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: -0.01em !important;
+    }
+    .home-section-desc,
+    .rec-subtitle,
+    .trending-section-subtitle,
+    .deal-section-subtitle {
+        font-size: 0.66rem !important;
+        line-height: 1.32 !important;
+        margin-top: 2px !important;
+    }
+    .rev-header-flex {
+        gap: 8px !important;
+        margin-bottom: 10px !important;
+    }
+    .reviews-tab-nav {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: 2px !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .reviews-tab-nav::-webkit-scrollbar {
+        display: none;
+    }
+    .rev-tab-pill {
+        padding: 5px 8px !important;
+        font-size: 0.6rem !important;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+    .rev-tab-pill svg {
+        width: 11px !important;
+        height: 11px !important;
+    }
+    .review-card {
+        border-radius: 12px !important;
+        padding: 10px !important;
+    }
+    .rev-text {
+        font-size: 0.69rem !important;
+        line-height: 1.38 !important;
+    }
+    .rev-name {
+        font-size: 0.72rem !important;
+    }
+    .rev-role {
+        font-size: 0.58rem !important;
     }
 }
 
