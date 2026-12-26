@@ -3439,12 +3439,12 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
 
             <!-- Placement Filter Pills -->
-            <div class="dt-pill-nav">
-                <a href="/admin/marketing/banners.php" class="dt-pill active" id="pillAllCount">All Placements (2)</a>
-                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill " id="pillHeroCount">Hero Sliders (2)</a>
-                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill " id="pillPromoCount">Promo Strips (0)</a>
-                <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill ">Sidebar</a>
-                <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill ">Promotional Popup</a>
+            <div class="dt-pill-nav" id="dtBannerPillNav">
+                <a href="/admin/marketing/banners.php" class="dt-pill active" data-placement="" id="pillAllCount">All Placements (0)</a>
+                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill" data-placement="hero" id="pillHeroCount">Hero Sliders (0)</a>
+                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill" data-placement="promo_strip" id="pillPromoCount">Promo Strips (0)</a>
+                <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill" data-placement="sidebar" id="pillSidebarCount">Sidebar (0)</a>
+                <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill" data-placement="popup" id="pillPopupCount">Promotional Popup (0)</a>
             </div>
 
             <!-- Active Banners Grid -->
@@ -3649,6 +3649,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Placement *</label>
                     <select name="placement" id="inpPlacement" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 8px; font-weight:600;">
                         <option value="hero">Hero Slider (Top)</option>
+                        <option value="slider">Hero Slider (Studio / Video)</option>
                         <option value="promo_strip">Promotional Strip</option>
                         <option value="sidebar">Sidebar Banner</option>
                         <option value="popup">Promotional Popup</option>
@@ -3661,14 +3662,28 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
 
                 <div style="grid-column: 1 / -1;">
-                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Desktop Image URL *</label>
-                    <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.png" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Desktop Image / Video URL *</label>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.png or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                        <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:#FAF5E8; border:1.5px solid #C5A859; color:#6F5218; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            <span>Upload</span>
+                            <input type="file" accept="image/*,video/mp4,video/webm" style="display:none;" onchange="dtUploadBannerMedia(this, 'inpImageUrl')">
+                        </label>
+                    </div>
                 </div>
 
                 <div style="grid-column: 1 / -1;">
-                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Mobile Image URL (Optional)</label>
-                    <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.png" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Mobile Image / Video URL (Optional)</label>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.png or .mp4" style="flex:1; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                        <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:#FAF5E8; border:1.5px solid #C5A859; color:#6F5218; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            <span>Upload</span>
+                            <input type="file" accept="image/*,video/mp4,video/webm" style="display:none;" onchange="dtUploadBannerMedia(this, 'inpMobImageUrl')">
+                        </label>
+                    </div>
                 </div>
+
+                <div id="dtBannerModalPreviewBox" style="grid-column: 1 / -1; display:none; border:1px solid #E2DFD7; border-radius:8px; overflow:hidden; background:#181512; max-height:140px; position:relative;"></div>
 
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Target Click URL</label>
@@ -3736,13 +3751,68 @@ async function dtBannerApiPost(payload) {
     return data;
 }
 
+function dtNormBannerPlacement(p) {
+    const k = String(p || 'hero').trim().toLowerCase();
+    return k;
+}
+
+function dtMatchesBannerFilter(bannerPlacement, filterPlacement) {
+    const bp = dtNormBannerPlacement(bannerPlacement);
+    const fp = String(filterPlacement || '').trim().toLowerCase();
+    if (!fp) return true;
+    if (fp === 'hero' || fp === 'slider') return bp === 'hero' || bp === 'slider';
+    return bp === fp;
+}
+
+function dtUpdateBannerModalPreview() {
+    const box = document.getElementById('dtBannerModalPreviewBox');
+    const url = (document.getElementById('inpImageUrl')?.value || '').trim();
+    if (!box) return;
+    if (!url) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(url);
+    box.style.display = 'block';
+    box.innerHTML = isVid
+        ? '<video src="' + dtBannerEsc(url) + '" autoplay muted loop playsinline controls style="width:100%;height:140px;object-fit:cover;display:block;"></video>'
+        : '<img src="' + dtBannerEsc(url) + '" onerror="this.style.display=\'none\'" style="width:100%;height:140px;object-fit:cover;display:block;">';
+}
+
+async function dtUploadBannerMedia(input, targetId) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    dtBannerNotify('Uploading ' + file.name + '...', 'info');
+    try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/upload.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF-Token': dtBannerCsrf() },
+            body: fd
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data || !data.success || !data.url) {
+            throw new Error((data && data.message) || 'Upload failed (HTTP ' + res.status + ')');
+        }
+        const el = document.getElementById(targetId);
+        if (el) el.value = data.url;
+        if (targetId === 'inpImageUrl') dtUpdateBannerModalPreview();
+        dtBannerNotify('Uploaded & ready!', 'success');
+    } catch (err) {
+        dtBannerNotify(err.message || 'Upload failed.', 'error');
+    } finally {
+        input.value = '';
+    }
+}
+
 function dtRenderBanners(allBanners) {
     DT_LIVE_BANNERS = Array.isArray(allBanners) ? allBanners : [];
-    const activePlacement = new URLSearchParams(window.location.search).get('placement') || DT_BANNER_PLACEMENT || '';
+    const activePlacement = String(new URLSearchParams(window.location.search).get('placement') || DT_BANNER_PLACEMENT || '').trim().toLowerCase();
     const total = DT_LIVE_BANNERS.length;
-    const active = DT_LIVE_BANNERS.filter(b => (b.status || 'active') === 'active').length;
-    const hero = DT_LIVE_BANNERS.filter(b => (b.placement || 'hero') === 'hero').length;
-    const promo = DT_LIVE_BANNERS.filter(b => b.placement === 'promo_strip').length;
+    const active = DT_LIVE_BANNERS.filter(b => String(b.status || 'active').toLowerCase() === 'active').length;
+    const hero = DT_LIVE_BANNERS.filter(b => dtMatchesBannerFilter(b.placement, 'hero')).length;
+    const promo = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'promo_strip').length;
+    const sidebar = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'sidebar').length;
+    const popup = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'popup').length;
 
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setText('kpiTotalBanners', String(total));
@@ -3753,18 +3823,41 @@ function dtRenderBanners(allBanners) {
     setText('pillAllCount', 'All Placements (' + total + ')');
     setText('pillHeroCount', 'Hero Sliders (' + hero + ')');
     setText('pillPromoCount', 'Promo Strips (' + promo + ')');
+    setText('pillSidebarCount', 'Sidebar (' + sidebar + ')');
+    setText('pillPopupCount', 'Promotional Popup (' + popup + ')');
+
+    // Sync active pill highlight to URL ?placement=...
+    document.querySelectorAll('#dtBannerPillNav .dt-pill').forEach(pill => {
+        const dp = String(pill.getAttribute('data-placement') || '').trim().toLowerCase();
+        const isMatch = activePlacement
+            ? (dp === activePlacement || ((activePlacement === 'slider' || activePlacement === 'hero') && dp === 'hero'))
+            : dp === '';
+        pill.classList.toggle('active', isMatch);
+    });
 
     const grid = document.getElementById('dtBannerGrid');
     if (!grid) return;
     const visible = activePlacement
-        ? DT_LIVE_BANNERS.filter(b => (b.placement || 'hero') === activePlacement)
+        ? DT_LIVE_BANNERS.filter(b => dtMatchesBannerFilter(b.placement, activePlacement))
         : DT_LIVE_BANNERS;
 
     if (visible.length === 0) {
+        const lblMap = { hero: 'Hero Sliders', slider: 'Hero Sliders', promo_strip: 'Promo Strips', sidebar: 'Sidebar', popup: 'Promotional Popup' };
+        const pLbl = lblMap[activePlacement] || activePlacement || 'this placement';
         grid.innerHTML =
             '<div style="grid-column:1/-1;background:#FFFFFF;border:1.5px dashed var(--dt-border);border-radius:12px;padding:36px;text-align:center;color:#64748B;">' +
-            '<h4 style="margin:0 0 4px 0;color:#1E293B;">No banners found for this placement.</h4>' +
-            '<p style="margin:0;font-size:13px;">Click "Add New Banner" to create a live campaign in the database.</p></div>';
+            '<h4 style="margin:0 0 6px 0;color:#1E293B;">No banners found for ' + dtBannerEsc(pLbl) + '.</h4>' +
+            '<p style="margin:0 0 14px;font-size:13px;">' +
+                (total > 0
+                    ? 'You have <strong>' + total + '</strong> live banner(s) under other placements.'
+                    : 'Click "Add New Banner" to create a live campaign in the database.') +
+            '</p>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+                (total > 0 && activePlacement
+                    ? '<a href="/admin/marketing/banners.php" class="dt-btn-pale" style="text-decoration:none;" onclick="event.preventDefault();history.pushState({}, \'\', \'/admin/marketing/banners.php\');dtRenderBanners(DT_LIVE_BANNERS);">View All (' + total + ')</a>'
+                    : '') +
+                '<button type="button" class="dt-btn-gold" onclick="openBannerModal()">+ Add ' + dtBannerEsc(activePlacement ? pLbl : 'Banner') + '</button>' +
+            '</div></div>';
         return;
     }
 
@@ -3791,6 +3884,7 @@ function dtRenderBanners(allBanners) {
             '<div class="dt-banner-card" data-banner-id="' + id + '">' +
                 '<div class="dt-banner-preview" style="' + previewStyle + '">' +
                     vidLayer +
+                    (isVid ? '<span style="position:absolute;top:10px;right:10px;z-index:3;background:rgba(15,23,42,0.8);color:#FDE68A;border:1px solid rgba(212,175,55,0.6);font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:0.06em;">VIDEO</span>' : '') +
                     '<div class="dt-banner-preview-content" style="position:relative;z-index:2;">' +
                         (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
                         '<h3 class="dt-banner-title">' + dtBannerEsc(title) + '</h3>' +
@@ -3865,12 +3959,14 @@ async function dtDeleteBanner(id, btn) {
 }
 
 function openBannerModal() {
+    const curPlacement = String(new URLSearchParams(window.location.search).get('placement') || 'hero').trim().toLowerCase();
     document.getElementById('modalHeading').innerHTML = '<span>Add Promotional Banner</span>';
     document.getElementById('formAction').value = 'create_banner';
     document.getElementById('bannerId').value = '';
     document.getElementById('inpTitle').value = '';
     document.getElementById('inpSubtitle').value = '';
-    document.getElementById('inpPlacement').value = 'hero';
+    const selP = document.getElementById('inpPlacement');
+    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup'].includes(curPlacement) ? curPlacement : 'hero';
     document.getElementById('inpBadge').value = '';
     document.getElementById('inpImageUrl').value = '/assets/images/product1.png';
     document.getElementById('inpMobImageUrl').value = '';
@@ -3880,6 +3976,7 @@ function openBannerModal() {
     document.getElementById('inpStatus').value = 'active';
     document.getElementById('btnSubmitModal').textContent = 'Create Banner';
     document.getElementById('bannerModal').style.display = 'flex';
+    dtUpdateBannerModalPreview();
 }
 
 function openEditBannerModal(banner) {
@@ -3888,7 +3985,9 @@ function openEditBannerModal(banner) {
     document.getElementById('bannerId').value = banner.id || '';
     document.getElementById('inpTitle').value = banner.title || '';
     document.getElementById('inpSubtitle').value = banner.subtitle || '';
-    document.getElementById('inpPlacement').value = banner.placement || 'hero';
+    const selP = document.getElementById('inpPlacement');
+    const bp = String(banner.placement || 'hero').trim().toLowerCase();
+    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup'].includes(bp) ? bp : 'hero';
     document.getElementById('inpBadge').value = banner.badge_text || banner.badge || '';
     document.getElementById('inpImageUrl').value = banner.image_url || banner.image || '';
     document.getElementById('inpMobImageUrl').value = banner.image_mobile_url || banner.image_mobile || '';
@@ -3898,6 +3997,7 @@ function openEditBannerModal(banner) {
     document.getElementById('inpStatus').value = banner.status || 'active';
     document.getElementById('btnSubmitModal').textContent = 'Update Banner';
     document.getElementById('bannerModal').style.display = 'flex';
+    dtUpdateBannerModalPreview();
 }
 
 function closeBannerModal() {
@@ -3907,6 +4007,19 @@ function closeBannerModal() {
 document.addEventListener('DOMContentLoaded', function() {
     // Hydrate real live DB banners immediately (replaces any static snapshot on Workers)
     dtLoadLiveBanners();
+
+    // Instant 0 ms placement tab switching (no full page reload)
+    document.querySelectorAll('#dtBannerPillNav .dt-pill').forEach(function(pill) {
+        pill.addEventListener('click', function(ev) {
+            if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+            ev.preventDefault();
+            history.pushState({}, '', pill.getAttribute('href'));
+            dtRenderBanners(DT_LIVE_BANNERS);
+        });
+    });
+    window.addEventListener('popstate', function() {
+        dtRenderBanners(DT_LIVE_BANNERS);
+    });
 
     // Wire Create / Edit modal form directly to /api/content.php
     const form = document.getElementById('bannerForm');
