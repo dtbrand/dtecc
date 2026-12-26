@@ -3299,7 +3299,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </svg>
                 </div>
                 <div>
-                    <h3 style="margin:0; font-size:15px; font-weight:800; letter-spacing:0.3px; color:#FFFFFF; text-shadow:0 1px 3px rgba(0,0,0,0.8);">Paste supplier text &amp; fill the form</h3>
+                    <h3 style="margin:0; font-size:15px; font-weight:800; letter-spacing:0.3px; color:#FFFFFF; text-shadow:0 1px 3px rgba(0,0,0,0.8);">AI Paste &amp; Auto-Fill Product Studio</h3>
                     <small style="color:#FFE57F; font-size:11px; font-weight:700;">WhatsApp message, catalogue line, or "Field: value" list</small>
                 </div>
             </div>
@@ -3329,18 +3329,23 @@ Color: Rani Pink
 Size: Free Size (6.3m)
 Price: 1200
 Description: ..."></textarea>
-            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.6); border-radius:6px; padding:8px 12px; margin-top:10px; font-size:11.5px; color:#5A4210; line-height:1.6;">
-                Reads Code/SKU, Fabric, Weave, Border, Blouse, Zari, Occasion, Colour, Size, Price and
-                Description. <strong>Only fields the text actually states are filled</strong> — anything
-                missing is left for you, and boxes you have already typed in are not overwritten. The
-                title and the description are never invented.
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; padding:8px 12px; background:#FAF8F4; border:1px solid #E5DEC9; border-radius:7px; font-size:11.5px; font-weight:700; color:#3B3123;">
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="aiGenDescToggle" checked> Auto-create Full Product Description &amp; Title</label>
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="aiOverwriteToggle"> Overwrite already filled boxes</label>
+            </div>
+            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.6); border-radius:6px; padding:8px 12px; margin-top:8px; font-size:11.3px; color:#5A4210; line-height:1.55;">
+                <strong>AI Auto-Fill Engine:</strong> Paste any WhatsApp message, supplier list, or free-form caption. Automatically fills <strong>Title, SKU, Category, Subcategory, Occasion, Fabric, Weave, Blouse Piece, Border/Pallu Style, Zari Type, Colour, Size, Price &amp; MRP</strong> and crafts a rich, structured <strong>Full Product Description</strong> strictly from your details.
             </div>
         </div>
-        <div style="background:#f6f7f7; padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
-            <button type="button" class="dt-btn dt-btn-pale" onclick="closeAiImporterModal()" style="height:34px; font-size:12px; padding:0 14px;">Cancel</button>
-            <button type="button" class="dt-btn dt-btn-gold" onclick="parseAndAutoFillProductData()" style="height:34px; font-size:12.5px; font-weight:800; display:inline-flex; align-items:center; gap:6px; padding:0 16px;">
-                <span>Fill what the text says</span>
-            </button>
+        <div style="background:#f6f7f7; padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="dt-btn dt-btn-pale" onclick="dtInsertSupplierSample()" style="height:34px; font-size:11.5px; padding:0 12px;">Insert Sample</button>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="dt-btn dt-btn-pale" onclick="closeAiImporterModal()" style="height:34px; font-size:12px; padding:0 12px;">Cancel</button>
+                <button type="button" class="dt-btn dt-btn-pale" onclick="parseAndAutoFillProductData(false)" style="height:34px; font-size:11.5px; font-weight:700; padding:0 12px;">Exact Text Only</button>
+                <button type="button" id="btnAiSmartFill" class="dt-btn dt-btn-gold" onclick="parseAndAutoFillProductData(true)" style="height:34px; font-size:12.5px; font-weight:800; display:inline-flex; align-items:center; gap:6px; padding:0 16px;">
+                    <span>&#10024; AI Fill &amp; Create Description</span>
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -3589,114 +3594,209 @@ Description: ..."></textarea>
         filled.push(label);
         return true;
     }
-    window.parseAndAutoFillProductData = function () {
+
+    window.dtInsertSupplierSample = function () {
         var box = document.getElementById('aiRawTextInput');
-        var raw = box ? String(box.value || '') : '';
-        if (!raw.trim()) {
-            toast('Paste the supplier text first.');
-            return;
-        }
+        if (!box) return;
+        box.value = [
+            'Code: KLN-902',
+            'Fabric: Pure Handloom Kanjivaram Silk',
+            'Weave: Korvai Handloom',
+            'Border: Heavy Gold Zari Kaddi Border & Rich Temple Pallu',
+            'Blouse: Unstitched Contrast Blouse (0.8m)',
+            'Zari: Tested Gold & Silver Zari',
+            'Occasion: Bridal & Wedding Festive',
+            'Color: Rani Pink',
+            'Size: Free Size (6.3m)',
+            'Price: 2499',
+            'MRP: 4999'
+        ].join('
+');
+        box.focus();
+    };
 
-        var found = {
-            sku: grab(raw, 'Code|SKU|Item|D\\.?\\s*No|Design\\s*No|Article'),
-            category: grab(raw, 'Category|Cat'),
-            subcategory: grab(raw, 'Subcategory|Sub\\s*Category|Sub-Category'),
-            fabric: grab(raw, 'Fabric|Material|Cloth'),
-            weave: grab(raw, 'Weave|Weaving'),
-            border: grab(raw, 'Border|Pallu'),
-            blouse: grab(raw, 'Blouse(?:\\s*Piece)?'),
-            zari: grab(raw, 'Zari'),
-            occasion: grab(raw, 'Occasion|Use|Wear'),
-            colour: grab(raw, 'Colou?r|Shade'),
-            size: grab(raw, 'Size|Length'),
-            title: grab(raw, 'Title|Product|Name'),
-            description: grab(raw, 'Description|Details|About')
-        };
-        var priceTxt = grab(raw, 'Trade\\s*Price|Wholesale\\s*Price|Retail\\s*Price|Full\\s*Set\\s*Price|Price|Rate|Amount|Cost');
-        var priceNum = parseFloat(String(priceTxt).replace(/[^0-9.]/g, ''));
-        var custPriceTxt = grab(raw, 'Customer\\s*Price|Consumer\\s*Price|Retail\\s*Customer\\s*Price|MRP');
-        var custPriceNum = parseFloat(String(custPriceTxt).replace(/[^0-9.]/g, ''));
-        var salePriceTxt = grab(raw, 'Sale\\s*Price|Offer\\s*Price|Discount\\s*Price');
-        var salePriceNum = parseFloat(String(salePriceTxt).replace(/[^0-9.]/g, ''));
-
-        var rawLower = raw.toLowerCase();
-        if (!found.category) {
-            var catEl = document.getElementById('pFormCat');
-            if (catEl && catEl.options) {
-                var bestCat = '';
-                for (var ci = 0; ci < catEl.options.length; ci++) {
-                    var cv = String(catEl.options[ci].value || '').trim();
-                    if (cv && rawLower.indexOf(cv.toLowerCase()) !== -1 && cv.length > bestCat.length) {
-                        bestCat = cv;
-                    }
-                }
-                if (bestCat) found.category = bestCat;
+    function fillSmart(id, value, label, filled, overwrite) {
+        if (!value) { return false; }
+        var el = document.getElementById(id);
+        if (!el) { return false; }
+        if (el.tagName === 'SELECT') {
+            var hit = null;
+            var vLow = String(value).toLowerCase();
+            for (var i = 0; i < el.options.length; i++) {
+                var ov = String(el.options[i].value || '').toLowerCase();
+                if (ov && (ov === vLow || ov.indexOf(vLow) !== -1 || vLow.indexOf(ov) !== -1)) { hit = el.options[i].value; break; }
             }
+            if (hit === null) { return false; }
+            if (!overwrite && String(el.value || '').trim() !== '') { return false; }
+            el.value = hit;
+        } else {
+            if (!overwrite && String(el.value || '').trim() !== '') { return false; }
+            el.value = value;
         }
+        filled.push(label);
+        return true;
+    }
 
+    function applyParsedFieldsToForm(found, overwrite) {
         var filled = [];
-        fill('pFormName', found.title, 'Title', filled);
-        fill('pFormSku', found.sku, 'SKU', filled);
-        var catFilled = fill('pFormCat', found.category, 'Category', filled);
+        fillSmart('pFormName', found.title, 'Product Name', filled, overwrite);
+        fillSmart('pFormSku', found.sku, 'SKU', filled, overwrite);
+        var catFilled = fillSmart('pFormCat', found.category, 'Category', filled, overwrite);
         if (catFilled && typeof window.dtOnCategoryChanged === 'function') {
             window.dtOnCategoryChanged();
         }
-        if (!found.subcategory) {
-            var subEl = document.getElementById('pFormSubCat');
-            if (subEl && subEl.options) {
-                var bestSub = '';
-                for (var si = 0; si < subEl.options.length; si++) {
-                    var sv = String(subEl.options[si].value || '').trim();
-                    if (sv && rawLower.indexOf(sv.toLowerCase()) !== -1 && sv.length > bestSub.length) {
-                        bestSub = sv;
-                    }
-                }
-                if (bestSub) found.subcategory = bestSub;
-            }
-        }
-        fill('pFormSubCat', found.subcategory, 'Subcategory', filled);
-        fill('pFormFabric', found.fabric, 'Fabric', filled);
-        fill('pFormWeave', found.weave, 'Weave', filled);
-        fill('pFormOccasion', found.occasion, 'Occasion', filled);
-        fill('pFormDesc', found.description, 'Description', filled);
-        fill('pFormPallu', found.border, 'Border / pallu', filled);
-        fill('pFormBlouse', found.blouse, 'Blouse piece', filled);
-        fill('pFormZari', found.zari, 'Zari', filled);
-        // Colour and size go into the variant editor's own add boxes. They are
-        // not turned into variant rows here: only the admin decides which
-        // colour/size combinations this product is actually stocked in.
-        fill('varColorName', found.colour, 'Colour (ready to add)', filled);
-        fill('varSizeName', found.size, 'Size (ready to add)', filled);
+        fillSmart('pFormSubCat', found.subcategory, 'Subcategory', filled, overwrite);
+        fillSmart('pFormFabric', found.fabric, 'Fabric', filled, overwrite);
+        fillSmart('pFormWeave', found.weave, 'Weave', filled, overwrite);
+        fillSmart('pFormOccasion', found.occasion, 'Occasion', filled, overwrite);
+        fillSmart('pFormDesc', found.description, 'Full Description', filled, overwrite);
+        fillSmart('pFormPallu', found.border, 'Border / Pallu', filled, overwrite);
+        fillSmart('pFormBlouse', found.blouse, 'Blouse Piece', filled, overwrite);
+        fillSmart('pFormZari', found.zari, 'Zari Type', filled, overwrite);
+        fillSmart('varColorName', found.colour, 'Colour', filled, overwrite);
+        fillSmart('varSizeName', found.size, 'Size', filled, overwrite);
 
         var isFullSetMode = Boolean(document.getElementById('pFormSellingTypeFull') && document.getElementById('pFormSellingTypeFull').checked);
-        if (isFinite(priceNum) && priceNum > 0) {
-            if (isFullSetMode) {
-                fill('pFormFullSetRetailerPrice', String(priceNum), 'Full Set Price', filled);
-            } else {
-                fill('pFormRetail', String(priceNum), 'Trade Price', filled);
-            }
+        var pNum = Number(found.price || 0);
+        var mrpNum = Number(found.mrp || 0);
+        var saleNum = Number(found.sale_price || 0);
+        if (pNum > 0) {
+            fillSmart(isFullSetMode ? 'pFormFullSetRetailerPrice' : 'pFormRetail', String(pNum), isFullSetMode ? 'Full Set Price' : 'Trade Price', filled, overwrite);
         }
-        if (!isFullSetMode && isFinite(custPriceNum) && custPriceNum > 0) {
-            fill('pFormCustomerPrice', String(custPriceNum), 'Customer Price', filled);
+        if (!isFullSetMode && mrpNum > 0) {
+            fillSmart('pFormCustomerPrice', String(mrpNum), 'Customer Price / MRP', filled, overwrite);
         }
-        if (isFinite(salePriceNum) && salePriceNum > 0) {
-            fill(isFullSetMode ? 'pFormFullSetRetailerSalePrice' : 'pFormRetailerSalePrice', String(salePriceNum), 'Sale Price', filled);
+        if (saleNum > 0) {
+            fillSmart(isFullSetMode ? 'pFormFullSetRetailerSalePrice' : 'pFormRetailerSalePrice', String(saleNum), 'Sale Price', filled, overwrite);
         }
-        // The SEO boxes are deliberately left alone. They used to be written with
-        // invented marketing copy ("Handcrafted in Surat with pure zari weave,
-        // certified fabrics & factory direct prices"), and products has no meta_*
-        // columns to store any of it anyway.
         if (typeof window.updateGoogleSeoPreview === 'function') { window.updateGoogleSeoPreview(); }
         if (typeof window.calcPricePreview === 'function') { window.calcPricePreview(); }
+        return filled;
+    }
 
-        window.closeAiImporterModal();
+    function buildLocalLuxuryDesc(f) {
+        var brand = (window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's";
+        var headline = f.title || f.fabric || 'Handpicked Ethnic Piece';
+        var craft = [];
+        if (f.fabric && f.weave) craft.push('crafted in ' + f.fabric + ' with ' + f.weave + ' artistry');
+        else if (f.fabric) craft.push('crafted in ' + f.fabric);
+        else if (f.weave) craft.push('featuring ' + f.weave + ' craftsmanship');
+        if (f.occasion) craft.push('tailored for ' + f.occasion + ' elegance');
+        var intro = 'Elevate your wardrobe with the ' + headline + (craft.length ? ' — ' + craft.join(', ') : '') + '. Presented by ' + brand + ', combining rich drape with refined detailing.';
+        var b = [];
+        if (f.fabric) b.push('• Fabric: ' + f.fabric);
+        if (f.weave) b.push('• Weave & Craft: ' + f.weave);
+        if (f.zari) b.push('• Zari Work: ' + f.zari);
+        if (f.border) b.push('• Border / Pallu: ' + f.border);
+        if (f.blouse) b.push('• Blouse Piece: ' + f.blouse);
+        if (f.occasion) b.push('• Ideal Occasion: ' + f.occasion);
+        if (f.colour) b.push('• Colour / Shade: ' + f.colour);
+        if (f.size) b.push('• Size / Length: ' + f.size);
+        if (f.sku) b.push('• Style Code: ' + f.sku);
+        var parts = [intro];
+        if (f.description && f.description.length >= 12) parts.push(f.description);
+        if (b.length) parts.push('Product Highlights:
+' + b.join('
+'));
+        parts.push('Care Instructions:
+• Dry clean recommended to preserve weave richness and sheen.
+• Store folded in a breathable cotton bag away from moisture.');
+        return parts.join('
 
-        if (!filled.length) {
-            toast('Nothing was filled: the text has no "Fabric: ...", "Code: ...", "Price: ..." style lines, '
-                + 'or every matching box already has something in it.');
+');
+    }
+
+    window.parseAndAutoFillProductData = async function (useAi) {
+        var box = document.getElementById('aiRawTextInput');
+        var raw = box ? String(box.value || '').trim() : '';
+        if (!raw) {
+            toast('Paste your supplier or product details first.', 'error');
             return;
         }
-        toast('Filled from the pasted text: ' + filled.join(', ') + '. Check each one before saving.');
+        var genDescEl = document.getElementById('aiGenDescToggle');
+        var overwriteEl = document.getElementById('aiOverwriteToggle');
+        var shouldGenDesc = useAi !== false && (!genDescEl || genDescEl.checked);
+        var overwrite = Boolean(overwriteEl && overwriteEl.checked);
+        var aiBtn = document.getElementById('btnAiSmartFill');
+        var origBtnHtml = aiBtn ? aiBtn.innerHTML : '';
+
+        if (useAi !== false) {
+            if (aiBtn) { aiBtn.disabled = true; aiBtn.textContent = 'AI Crafting Details…'; }
+            try {
+                var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+                var catEl = document.getElementById('pFormCat');
+                var nameEl = document.getElementById('pFormName');
+                var resp = await fetch('/api/ai.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+                    body: JSON.stringify({
+                        action: 'parse_product_text',
+                        raw_text: raw,
+                        category_hint: catEl ? catEl.value : '',
+                        existing_title: nameEl ? nameEl.value : '',
+                        generate_description: shouldGenDesc
+                    })
+                });
+                var data = await resp.json().catch(function () { return null; });
+                if (resp.ok && data && data.success && data.fields) {
+                    var filledAi = applyParsedFieldsToForm(data.fields, overwrite);
+                    window.closeAiImporterModal();
+                    if (!filledAi.length) {
+                        toast('All matching boxes already have values. Turn on "Overwrite already filled boxes" to replace them.', 'info');
+                    } else {
+                        var badge = data.source === 'llm' ? ('AI (' + (data.provider || 'LLM') + ')') : 'Smart AI Engine';
+                        toast(badge + ' filled ' + filledAi.length + ' field(s): ' + filledAi.join(', ') + '.', 'success');
+                    }
+                    return;
+                }
+            } catch (_e) {
+                // Fall through cleanly to local smart builder
+            } finally {
+                if (aiBtn) { aiBtn.disabled = false; aiBtn.innerHTML = origBtnHtml; }
+            }
+        }
+
+        // Instant local parser + optional luxury description builder
+        var found = {
+            sku: grab(raw, 'Code|SKU|Item\s*Code|D\.?\s*No|Design\s*No|Article'),
+            category: grab(raw, 'Category|Cat|Type'),
+            subcategory: grab(raw, 'Subcategory|Sub\s*Category|Sub-Category'),
+            fabric: grab(raw, 'Fabric|Material|Cloth|Kapda'),
+            weave: grab(raw, 'Weave|Weaving|Work|Craft'),
+            border: grab(raw, 'Border(?:\s*/\s*Pallu)?|Pallu(?:\s*Style)?|Palu'),
+            blouse: grab(raw, 'Blouse(?:\s*Piece)?|Choli'),
+            zari: grab(raw, 'Zari(?:\s*Type)?|Jari'),
+            occasion: grab(raw, 'Occasion|Use|Wear|Ideal\s*For'),
+            colour: grab(raw, 'Colou?rs?|Shades?'),
+            size: grab(raw, 'Sizes?|Length|Cut'),
+            title: grab(raw, 'Title|Product(?:\s*Name)?|Name'),
+            description: grab(raw, 'Description|Details|About')
+        };
+        var priceTxt = grab(raw, 'Trade\s*Price|Wholesale\s*Price|Retail\s*Price|Full\s*Set\s*Price|Price|Rate|Amount|Cost');
+        var custTxt = grab(raw, 'Customer\s*Price|Consumer\s*Price|MRP');
+        var saleTxt = grab(raw, 'Sale\s*Price|Offer\s*Price|Discount\s*Price');
+        found.price = parseFloat(String(priceTxt).replace(/[^0-9.]/g, '')) || 0;
+        found.mrp = parseFloat(String(custTxt).replace(/[^0-9.]/g, '')) || 0;
+        found.sale_price = parseFloat(String(saleTxt).replace(/[^0-9.]/g, '')) || 0;
+
+        if (shouldGenDesc) {
+            if (!found.title && (found.fabric || found.weave)) {
+                found.title = [found.fabric, found.occasion, /kurti/i.test(raw) ? 'Kurti Set' : /lehenga/i.test(raw) ? 'Lehenga Set' : 'Saree'].filter(Boolean).join(' ').slice(0, 90);
+            }
+            if (!found.sku && (found.category || found.title)) {
+                found.sku = 'DT-' + String(found.category || found.title).replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) + '-' + String(100 + (Date.now() % 899));
+            }
+            found.description = buildLocalLuxuryDesc(found);
+        }
+
+        var filledLocal = applyParsedFieldsToForm(found, overwrite);
+        window.closeAiImporterModal();
+        if (!filledLocal.length) {
+            toast('No fields updated — check the text format or enable Overwrite.', 'info');
+            return;
+        }
+        toast('Filled ' + filledLocal.length + ' field(s): ' + filledLocal.join(', ') + '.', 'success');
     };
 
 

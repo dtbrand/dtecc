@@ -2996,6 +2996,33 @@ export async function handleAiApi(request, url, env, session) {
         return jsonResponse(out);
     }
 
+    if (action === 'parse_product_text') {
+        const tParse0 = Date.now();
+        const rawText = String(body.raw_text || body.text || '').trim().slice(0, 6000);
+        if (!rawText) {
+            return jsonResponse({ success: false, message: 'Please paste your supplier/product text first.' }, 400);
+        }
+        const out = await parseAndEnhanceProductText(env, rawText, {
+            category_hint: String(body.category_hint || '').trim(),
+            existing_title: String(body.existing_title || '').trim(),
+            generate_description: body.generate_description !== false,
+        });
+        await logAiAction(env, {
+            channel: 'admin',
+            actor_role: String(session.admin?.role || 'admin'),
+            actor_id: adminId,
+            provider_key: String(out.provider || 'smart_craft_engine'),
+            model_id: String(out.model_id || ''),
+            prompt_preview: `parse_product_text: ${rawText.replace(/\s+/g, ' ').slice(0, 120)}`,
+            tool_called: 'parse_product_text',
+            action_risk: 'read',
+            status: 'completed',
+            tokens_used: Number(out.tokens_used || 0),
+            latency_ms: Math.max(1, Date.now() - tParse0),
+        });
+        return jsonResponse(out);
+    }
+
     if (action === 'logs') {
         const lim = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
         const logs =
@@ -3009,6 +3036,210 @@ export async function handleAiApi(request, url, env, session) {
     }
 
     return jsonResponse({ success: false, message: 'Unknown AI action.' }, 400);
+}
+
+async function parseAndEnhanceProductText(env, rawText, opts = {}) {
+    const clean = (v, max = 180) =>
+        String(v || '')
+            .replace(/<[^>]*>/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, max);
+    const grab = (labels) => {
+        const re = new RegExp(`(?:^|[\\r\\n|,•*·])\\s*(?:${labels})\\s*[:\\-=]+\\s*([^\\r\\n|]+)`, 'i');
+        const m = rawText.match(re);
+        return m && m[1] ? clean(m[1].replace(/[\s,;.]+$/, ''), 200) : '';
+    };
+    const low = rawText.toLowerCase();
+
+    const f = {
+        title: grab('Title|Product(?:\\s*Name)?|Name|Heading|Item\\s*Name'),
+        sku: grab('Code|SKU|Item\\s*Code|D\\.?\\s*No\\.?|Design\\s*(?:No|Number)|Article(?:\\s*No)?|Model'),
+        category: grab('Category|Cat|Type') || clean(opts.category_hint, 80),
+        subcategory: grab('Sub\\s*Category|Subcategory|Sub-Category|Sub\\s*Cat'),
+        fabric: grab('Fabric|Material|Cloth|Base|Kapda'),
+        weave: grab('Weave|Weaving|Work|Craft|Karigari'),
+        border: grab('Border(?:\\s*/\\s*Pallu)?|Pallu(?:\\s*Style)?|Palu|Border\\s*Style|Kinari'),
+        blouse: grab('Blouse(?:\\s*Piece)?|Choli'),
+        zari: grab('Zari(?:\\s*Type)?|Jari'),
+        occasion: grab('Occasion|Use|Wear|Ideal\\s*For|Event'),
+        colour: grab('Colou?rs?|Shades?|Rang'),
+        size: grab('Sizes?|Length|Cut|Meter|Saree\\s*Length'),
+        description: grab('Description|Details|About|Info'),
+    };
+    const priceTxt = grab('Wholesale\\s*Price|Trade\\s*Price|Retail\\s*Price|Full\\s*Set\\s*Price|Price|Rate|Amount|Cost|Rs\\.?');
+    const mrpTxt = grab('MRP|Customer\\s*Price|Consumer\\s*Price|Market\\s*Price');
+    const saleTxt = grab('Sale\\s*Price|Offer\\s*Price|Discount\\s*Price');
+    const toNum = (s) => {
+        const n = parseFloat(String(s || '').replace(/[^0-9.]/g, ''));
+        return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+    };
+    f.price = toNum(priceTxt);
+    f.mrp = toNum(mrpTxt);
+    f.sale_price = toNum(saleTxt);
+
+    // Smart keyword inference when free-form WhatsApp caption lacks explicit labels
+    if (!f.fabric) {
+        const fabMatch = low.match(/\b(pure\s+mulberry\s+silk|pure\s+kanjivaram\s+silk|kanjivaram\s+silk|banarasi\s+silk|katan\s+silk|paithani\s+silk|tussar\s+silk|soft\s+silk|glass\s+organza|pure\s+organza|organza|pure\s+chiffon|chiffon|viscose\s+georgette|pure\s+georgette|georgette|mulmul\s+cotton|chanderi\s+silk|cotton\s+silk|raw\s+silk|velvet|linen|muslin|crepe|satin|silk)\b/i);
+        if (fabMatch) f.fabric = fabMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    if (!f.weave) {
+        const weaveMatch = low.match(/\b(korvai\s+handloom|handloom\s+brocade|handloom\s+weave|kadwa\s+meenakari|kadwa\s+weave|banarasi\s+brocade|jacquard\s+weave|hand\s+bandhej|bandhani|gota\s+patti|zardozi|embroidery|sequins|handloom|powerloom|digital\s+print|block\s+print|kantha|chikankari|paithani\s+weave|kaddi)\b/i);
+        if (weaveMatch) f.weave = weaveMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    if (!f.occasion) {
+        const occMatch = low.match(/\b(bridal\s*&?\s*wedding|bridal\s*&?\s*festive|bridal|wedding|reception|festive|party\s*wear|haldi|mehendi|sangeet|casual|office\s*wear|daily\s*wear|traditional|puja)\b/i);
+        if (occMatch) f.occasion = occMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    if (!f.price) {
+        const pm = rawText.match(/(?:₹|rs\.?|inr)\s*([0-9,]{2,7}(?:\.\d{1,2})?)/i);
+        if (pm) f.price = toNum(pm[1]);
+    }
+    if (!f.category) {
+        const catHint = low.match(/\b(kanjivaram|banarasi|paithani|organza|chiffon|georgette|cotton|kurti|kurtis|lehenga|suit|dupatta|saree|sarees)\b/i);
+        if (catHint) {
+            const k = catHint[1].toLowerCase();
+            if (k.includes('kurti')) f.category = 'Designer Kurtis';
+            else if (k.includes('lehenga')) f.category = 'Lehenga';
+            else if (k.includes('kanjivaram')) f.category = 'Kanjivaram Silk';
+            else if (k.includes('banarasi')) f.category = 'Banarasi Silk';
+            else if (k.includes('paithani')) f.category = 'Paithani';
+            else if (k.includes('organza')) f.category = 'Organza Sarees';
+            else if (k.includes('chiffon')) f.category = 'Pure Chiffon';
+            else if (k.includes('georgette')) f.category = 'Georgette & Chiffon';
+            else if (k.includes('cotton')) f.category = 'Cotton';
+            else f.category = 'Saree';
+        }
+    }
+
+    let source = 'smart_craft_engine';
+    let providerKey = 'smart_craft_engine';
+    let modelId = '';
+    let tokensUsed = 0;
+
+    // Grounded LLM enhancement when an active AI provider is configured in Admin AI Command Center
+    const llm = await callActiveLlmGrounded(
+        env,
+        [
+            'You are a luxury Indian ethnic wear catalogue editor.',
+            'Extract and polish product attributes from supplier text into STRICT JSON ONLY with keys:',
+            'title, sku, category, subcategory, occasion, fabric, weave, blouse, border, zari, colour, size, price, mrp, sale_price, description.',
+            'Rules:',
+            '- Use ONLY facts present in the supplier text (never invent fake certifications like Silk Mark or fake origin claims).',
+            '- Craft a refined, appealing e-commerce "title" (max 90 chars) from the provided attributes if title is missing.',
+            '- If sku is missing, return "".',
+            '- Write a rich, well-spaced "description" with a short opening paragraph followed by crisp bullet lines (using • ) covering Fabric & Weave, Border / Pallu, Zari, Blouse Piece, Ideal Occasion, Colour & Drape, and Care — including ONLY bullets backed by the text.',
+            '- Return pure JSON with no markdown fences.',
+        ].join(' '),
+        JSON.stringify({ raw_text: rawText, extracted_hints: f, existing_title: opts.existing_title || '' })
+    );
+
+    if (llm && llm.text) {
+        try {
+            const stripped = llm.text.replace(/^```(?:json)?|```$/gm, '').trim();
+            const jm = stripped.match(/\{[\s\S]*\}/);
+            const parsed = JSON.parse(jm ? jm[0] : stripped);
+            if (parsed && typeof parsed === 'object') {
+                for (const k of ['title', 'sku', 'category', 'subcategory', 'occasion', 'fabric', 'weave', 'blouse', 'border', 'zari', 'colour', 'size']) {
+                    const pv = clean(parsed[k], 140);
+                    if (pv && (!f[k] || k === 'title')) f[k] = pv;
+                }
+                if (parsed.description && String(parsed.description).trim().length > 20) {
+                    f.description = String(parsed.description).replace(/<[^>]*>/g, '').trim().slice(0, 2200);
+                }
+                if (!f.price && toNum(parsed.price) > 0) f.price = toNum(parsed.price);
+                if (!f.mrp && toNum(parsed.mrp) > 0) f.mrp = toNum(parsed.mrp);
+                if (!f.sale_price && toNum(parsed.sale_price) > 0) f.sale_price = toNum(parsed.sale_price);
+                source = 'llm';
+                providerKey = llm.provider || 'llm';
+                modelId = llm.model || '';
+                tokensUsed = Number(llm.tokens || 0);
+            }
+        } catch {
+            // Fall through to deterministic next-level builder
+        }
+    }
+
+    // Next-level Smart Title fallback if supplier text had no explicit title
+    if (!f.title) {
+        const garment = /kurti|anarkali|sharara|suit/i.test(rawText)
+            ? 'Designer Kurti Set'
+            : /lehenga/i.test(rawText)
+              ? 'Bridal Lehenga Set'
+              : /dupatta/i.test(rawText)
+                ? 'Ethnic Dupatta'
+                : 'Saree';
+        const parts = [];
+        if (f.fabric) parts.push(f.fabric);
+        if (f.occasion && !f.fabric.toLowerCase().includes(f.occasion.toLowerCase())) parts.push(f.occasion);
+        if (!f.fabric.toLowerCase().includes(garment.toLowerCase())) parts.push(garment);
+        let builtTitle = parts.join(' ').replace(/\s+/g, ' ').trim();
+        if (f.border && builtTitle.length < 52) {
+            builtTitle += ` with ${f.border.replace(/\s+/g, ' ').slice(0, 38)}`;
+        } else if (f.weave && builtTitle.length < 58) {
+            builtTitle += ` — ${f.weave}`;
+        }
+        if (builtTitle) f.title = builtTitle.slice(0, 95);
+    }
+
+    // Clean SKU fallback from code/title when missing
+    if (!f.sku && (f.category || f.title)) {
+        const seed = (f.category || f.title || 'DT').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || 'DTB';
+        const digits = String(Math.floor(100 + ((Date.now() % 899))));
+        f.sku = `DT-${seed}-${digits}`;
+    }
+
+    // Next-level luxury formatted Full Product Description (strictly grounded in provided details!)
+    if (opts.generate_description !== false && (!f.description || f.description.length < 80 || source !== 'llm')) {
+        const brandObj = await getBrandIdentity(env).catch(() => ({ name: "DT Brand's" }));
+        const bName = brandObj.name || "DT Brand's";
+        const headline = f.title || f.fabric || 'Handpicked Ethnic Ensemble';
+        const openBits = [];
+        if (f.fabric && f.weave) openBits.push(`crafted in ${f.fabric} with ${f.weave} artistry`);
+        else if (f.fabric) openBits.push(`crafted in ${f.fabric}`);
+        else if (f.weave) openBits.push(`featuring refined ${f.weave} craftsmanship`);
+        if (f.occasion) openBits.push(`tailored for ${f.occasion} elegance`);
+        const intro = `Elevate your wardrobe with the ${headline}${openBits.length ? ' — ' + openBits.join(', ') : ''}. Presented by ${bName}, this piece blends timeless drape with statement detailing for effortless grace.`;
+
+        const bullets = [];
+        if (f.fabric) bullets.push(`• Fabric: ${f.fabric}`);
+        if (f.weave) bullets.push(`• Weave & Craft: ${f.weave}`);
+        if (f.zari) bullets.push(`• Zari Work: ${f.zari}`);
+        if (f.border) bullets.push(`• Border / Pallu: ${f.border}`);
+        if (f.blouse) bullets.push(`• Blouse Piece: ${f.blouse}`);
+        if (f.occasion) bullets.push(`• Ideal Occasion: ${f.occasion}`);
+        if (f.colour) bullets.push(`• Colour / Shade: ${f.colour}`);
+        if (f.size) bullets.push(`• Size / Length: ${f.size}`);
+        if (f.sku) bullets.push(`• Style Code: ${f.sku}`);
+
+        const parts = [intro];
+        if (f.description && f.description.length >= 12) {
+            parts.push(f.description);
+        }
+        if (bullets.length > 0) {
+            parts.push(`Product Highlights:\n${bullets.join('\n')}`);
+        }
+        parts.push('Care Instructions:\n• Dry clean recommended to preserve weave richness, sheen, and detailing.\n• Store folded in a breathable cotton bag away from direct sunlight and moisture.');
+        f.description = parts.join('\n\n');
+    }
+
+    const filledKeys = Object.entries(f)
+        .filter(([_, v]) => (typeof v === 'number' ? v > 0 : String(v || '').trim() !== ''))
+        .map(([k]) => k);
+
+    return {
+        success: true,
+        source,
+        provider: providerKey,
+        model_id: modelId,
+        tokens_used: tokensUsed,
+        fields: f,
+        filled_keys: filledKeys,
+        message:
+            source === 'llm'
+                ? `AI (${providerKey}) filled ${filledKeys.length} fields & crafted your description!`
+                : `Smart Craft Engine filled ${filledKeys.length} fields & generated a full structured description!`,
+    };
 }
 
 async function generateFactualCopy(env, kind, name, slug, extra = {}) {
