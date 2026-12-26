@@ -3079,6 +3079,106 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             .replace(/\n{3,}/g, '\n\n')
             .trim();
     const clean = (v, max = 180, isSku = false) => stripNoisy(v, isSku).slice(0, max);
+    const shortOccasion = (v) => {
+        const s = clean(v, 80);
+        if (!s) return '';
+        const l = s.toLowerCase();
+        if (/\bbridal\b/.test(l)) return 'Bridal';
+        if (/\bwedding|shaadi|marriage\b/.test(l)) return 'Wedding';
+        if (/\breception\b/.test(l)) return 'Reception';
+        if (/\bengagement|ring\s*ceremony\b/.test(l)) return 'Engagement';
+        if (/\bsangeet\b/.test(l)) return 'Sangeet';
+        if (/\bmehendi|mehndi\b/.test(l)) return 'Mehendi';
+        if (/\bhaldi\b/.test(l)) return 'Haldi';
+        if (/\bfestive|festival|diwali|navratri|karwa|eid\b/.test(l)) return 'Festive';
+        if (/\bparty\b/.test(l)) return 'Party Wear';
+        if (/\boffice|formal|work\s*wear\b/.test(l)) return 'Office Wear';
+        if (/\bdaily|casual|everyday|regular\b/.test(l)) return 'Daily Wear';
+        if (/\bpuja|pooja|temple|traditional|ethnic\b/.test(l)) return 'Pooja Wear';
+        const seen = new Set();
+        const words = s
+            .replace(/&/g, ' ')
+            .split(/\s+/)
+            .filter((w) => {
+                const k = w.toLowerCase();
+                if (!k || k === 'and' || k === 'for' || k === 'wear' || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+        return words.slice(0, 2).join(' ').slice(0, 20);
+    };
+    const shortProductTitle = (rawTitle, fabricHint = '', occHint = '', garmentHint = '') => {
+        const stop = new Set([
+            'pure', 'heavy', 'rich', 'soft', 'finish', 'new', 'latest', 'collection',
+            'design', 'designer', 'premium', 'luxury', 'best', 'quality', 'super',
+            'original', 'authentic', 'exclusive', 'special', 'fancy', 'unique',
+            'style', 'type', 'very', 'with', 'for', 'and', 'the', 'of', 'in', 'to',
+            'on', 'at', 'by', 'from', 'all', 'good', 'nice', 'beautiful', 'gorgeous',
+            'elegant', 'trending', 'viral', 'hot', 'hand', 'crafted', 'wear', 'look',
+            'free', 'size', 'unstitched', 'piece', 'unstich', 'full',
+        ]);
+        const canon = (w) => {
+            const k = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (k === 'sarees' || k === 'sari' || k === 'saris') return 'saree';
+            if (k === 'kurtis' || k === 'kurta') return 'kurti';
+            if (k === 'lehengas' || k === 'lahanga') return 'lehenga';
+            if (k === 'dupattas') return 'dupatta';
+            if (k === 'suits') return 'suit';
+            if (k === 'colours' || k === 'color' || k === 'colors') return 'colour';
+            return k;
+        };
+        const synonymGroup = (k) => {
+            if (k === 'bridal' || k === 'wedding' || k === 'marriage' || k === 'shaadi' || k === 'festive' || k === 'festival' || k === 'reception' || k === 'party' || k === 'haldi' || k === 'mehendi' || k === 'sangeet' || k === 'puja' || k === 'pooja') return 'GRP_OCC';
+            if (k === 'handloom' || k === 'loom' || k === 'handwoven') return 'GRP_LOOM';
+            return k;
+        };
+        const garmentSet = new Set(['saree', 'kurti', 'lehenga', 'dupatta', 'suit', 'set']);
+        const addUnique = (src, out, seen, maxWords, allowStop = false, skipGarment = false) => {
+            const toks = clean(src, 120).replace(/&/g, ' ').split(/\s+/);
+            for (const rawW of toks) {
+                if (out.length >= maxWords) break;
+                const w = rawW.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+                if (!w) continue;
+                const c = canon(w);
+                if (!c || c.length < 2) continue;
+                if (skipGarment && garmentSet.has(c)) continue;
+                if (!allowStop && stop.has(c)) continue;
+                const g = synonymGroup(c);
+                if (seen.has(c) || seen.has(g)) continue;
+                seen.add(c);
+                seen.add(g);
+                out.push(c === 'saree' ? 'Saree' : c === 'kurti' ? 'Kurti' : c === 'lehenga' ? 'Lehenga' : c === 'dupatta' ? 'Dupatta' : w.charAt(0).toUpperCase() + w.slice(1));
+            }
+        };
+        const garmentWord = garmentHint || 'Saree';
+        const out = [];
+        const seen = new Set();
+        const base = clean(rawTitle, 140);
+        if (base) {
+            addUnique(base, out, seen, 4, false, true);
+        }
+        // If explicit title was missing OR only contained the garment word (e.g. "Product: Kurti"), build from fabric + short occasion
+        if (out.length === 0) {
+            addUnique(fabricHint, out, seen, 3, false, true);
+            const occShort = shortOccasion(occHint);
+            if (occShort && out.length <= 3) addUnique(occShort, out, seen, 4, false, true);
+        }
+        // Always place garment noun once cleanly at the end
+        for (const gw of garmentWord.split(/\s+/)) {
+            const c = canon(gw);
+            if (c && !seen.has(c) && out.length < 6) {
+                seen.add(c);
+                out.push(gw.charAt(0).toUpperCase() + gw.slice(1));
+            }
+        }
+        let result = out.join(' ').replace(/\s+/g, ' ').trim();
+        while (result.length > 52 && out.length > 2) {
+            const dropIdx = out.length - garmentWord.split(/\s+/).length - 1;
+            out.splice(dropIdx >= 1 ? dropIdx : 0, 1);
+            result = out.join(' ').replace(/\s+/g, ' ').trim();
+        }
+        return clean(result, 52);
+    };
     const grab = (labels, isSku = false) => {
         const re = new RegExp(`(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:${labels})[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)`, 'i');
         const m = rawText.match(re);
@@ -3160,7 +3260,8 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             'title, sku, category, subcategory, occasion, fabric, weave, blouse, border, zari, colour, size, price, mrp, sale_price, description.',
             'Rules:',
             '- Use ONLY facts present in the supplier text (never invent fake certifications like Silk Mark or fake origin claims).',
-            '- Craft a refined, appealing e-commerce "title" (max 90 chars) from the provided attributes if title is missing.',
+            '- Craft a SHORT, crisp, luxury e-commerce "title" (3 to 6 words, max 52 chars). NO duplicate words, NO filler words (pure, heavy, soft finish, latest, new, collection), NO border/blouse/length details inside title. Example: "Kanjivaram Silk Bridal Saree".',
+            '- Keep "occasion" SHORT (1 to 2 words max, max 18 chars), e.g. "Bridal", "Wedding", "Festive", "Party Wear", "Daily Wear", "Office Wear", "Haldi", "Pooja Wear". Never combine multiple occasions like "Bridal & Wedding Festive".',
             '- If sku is missing, return "".',
             '- STRICT CLEAN TEXT RULE: NEVER use symbols like *, **, -, (, ), [, ], •, —, emojis, or markdown anywhere in title, fields, or description.',
             '- Write a rich, well-spaced "description" with a short opening paragraph followed by clean plain lines (NO bullets, NO dashes, NO parentheses) covering Fabric & Weave, Border / Pallu, Zari, Blouse Piece, Ideal Occasion, Colour & Drape, and Care — including ONLY facts backed by the text.',
@@ -3195,26 +3296,21 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         }
     }
 
-    // Next-level Smart Title fallback if supplier text had no explicit title
-    if (!f.title) {
-        const garment = /kurti|anarkali|sharara|suit/i.test(rawText)
-            ? 'Designer Kurti Set'
-            : /lehenga/i.test(rawText)
-              ? 'Bridal Lehenga Set'
-              : /dupatta/i.test(rawText)
-                ? 'Ethnic Dupatta'
-                : 'Saree';
-        const parts = [];
-        if (f.fabric) parts.push(f.fabric);
-        if (f.occasion && !f.fabric.toLowerCase().includes(f.occasion.toLowerCase())) parts.push(f.occasion);
-        if (!f.fabric.toLowerCase().includes(garment.toLowerCase())) parts.push(garment);
-        let builtTitle = parts.join(' ').replace(/\s+/g, ' ').trim();
-        if (f.border && builtTitle.length < 52) {
-            builtTitle += ` with ${clean(f.border, 38)}`;
-        } else if (f.weave && builtTitle.length < 58) {
-            builtTitle += ` ${clean(f.weave, 32)}`;
-        }
-        if (builtTitle) f.title = clean(builtTitle, 95);
+    // Always normalize Occasion to a short 1-2 word label (e.g. "Bridal", "Festive", "Party Wear")
+    if (f.occasion) f.occasion = shortOccasion(f.occasion);
+
+    // Next-level Short, Zero-Duplicate Smart Title
+    const garmentLabel = /kurti|anarkali|sharara|suit/i.test(rawText)
+        ? 'Kurti Set'
+        : /lehenga/i.test(rawText)
+          ? 'Lehenga Set'
+          : /dupatta/i.test(rawText)
+            ? 'Dupatta'
+            : 'Saree';
+    if (f.title) {
+        f.title = shortProductTitle(f.title, f.fabric, f.occasion, garmentLabel);
+    } else if (f.fabric || f.weave || f.category) {
+        f.title = shortProductTitle('', f.fabric || f.weave || f.category, f.occasion, garmentLabel);
     }
 
     // Clean SKU fallback from code/title when missing
@@ -3233,7 +3329,9 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         if (f.fabric && f.weave) openBits.push(`crafted in ${f.fabric} with ${f.weave} artistry`);
         else if (f.fabric) openBits.push(`crafted in ${f.fabric}`);
         else if (f.weave) openBits.push(`featuring refined ${f.weave} craftsmanship`);
-        if (f.occasion) openBits.push(`tailored for ${f.occasion} elegance`);
+        if (f.occasion && !headline.toLowerCase().includes(f.occasion.toLowerCase())) {
+            openBits.push(`ideal for ${f.occasion} wear`);
+        }
         const intro = `Elevate your wardrobe with the ${headline}${openBits.length ? ', ' + openBits.join(', ') : ''}. Presented by ${bName}, this piece blends timeless drape with statement detailing for effortless grace.`;
 
         const highlights = [];

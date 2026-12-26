@@ -3339,7 +3339,7 @@ Description: ..."></textarea>
                 <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="aiOverwriteToggle"> Overwrite already filled boxes</label>
             </div>
             <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.6); border-radius:6px; padding:8px 12px; margin-top:8px; font-size:11.3px; color:#5A4210; line-height:1.55;">
-                <strong>AI Auto-Fill Engine:</strong> Paste any WhatsApp message, supplier list, or free-form caption. Automatically fills <strong>Title, SKU, Category, Subcategory, Occasion, Fabric, Weave, Blouse Piece, Border/Pallu Style, Zari Type, Colour, Size, Price &amp; MRP</strong> and crafts a rich, structured <strong>Full Product Description</strong> strictly from your details. Clean text output — automatically removes symbols like <strong>*</strong>, <strong>-</strong>, <strong>(</strong>, <strong>)</strong>, bullets, and emojis (keeps hyphen only inside SKU codes).
+                <strong>AI Auto-Fill Engine:</strong> Paste any WhatsApp message, supplier list, or free-form caption. Automatically fills a <strong>short, zero-duplicate Title</strong>, <strong>short Occasion</strong>, SKU, Category, Subcategory, Fabric, Weave, Blouse Piece, Border/Pallu Style, Zari Type, Colour, Size, Price &amp; MRP, and crafts a clean <strong>Full Product Description</strong> — automatically removing symbols like <strong>*</strong>, <strong>-</strong>, <strong>(</strong>, <strong>)</strong>, bullets, and emojis (keeps hyphen only inside SKU codes).
             </div>
         </div>
         <div style="background:#f6f7f7; padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3610,6 +3610,105 @@ Description: ..."></textarea>
             .trim();
     }
 
+    /** Shorten occasion into a crisp 1-2 word label (e.g. Bridal, Festive, Party Wear). */
+    function shortOccasion(v) {
+        var s = cleanAiSymbols(v);
+        if (!s) return '';
+        var l = s.toLowerCase();
+        if (/\bbridal\b/.test(l)) return 'Bridal';
+        if (/\bwedding|shaadi|marriage\b/.test(l)) return 'Wedding';
+        if (/\breception\b/.test(l)) return 'Reception';
+        if (/\bengagement|ring\s*ceremony\b/.test(l)) return 'Engagement';
+        if (/\bsangeet\b/.test(l)) return 'Sangeet';
+        if (/\bmehendi|mehndi\b/.test(l)) return 'Mehendi';
+        if (/\bhaldi\b/.test(l)) return 'Haldi';
+        if (/\bfestive|festival|diwali|navratri|karwa|eid\b/.test(l)) return 'Festive';
+        if (/\bparty\b/.test(l)) return 'Party Wear';
+        if (/\boffice|formal|work\s*wear\b/.test(l)) return 'Office Wear';
+        if (/\bdaily|casual|everyday|regular\b/.test(l)) return 'Daily Wear';
+        if (/\bpuja|pooja|temple|traditional|ethnic\b/.test(l)) return 'Pooja Wear';
+        var seen = {};
+        var words = s.replace(/&/g, ' ').split(/\s+/).filter(function (w) {
+            var k = w.toLowerCase();
+            if (!k || k === 'and' || k === 'for' || k === 'wear' || seen[k]) return false;
+            seen[k] = true;
+            return true;
+        });
+        return words.slice(0, 2).join(' ').slice(0, 20);
+    }
+
+    /** Build a short, clean, zero-duplicate product title (max 6 words, max 52 chars). */
+    function shortProductTitle(rawTitle, fabricHint, occHint, garmentHint) {
+        var stop = {
+            pure: 1, heavy: 1, rich: 1, soft: 1, finish: 1, 'new': 1, latest: 1,
+            collection: 1, design: 1, designer: 1, premium: 1, luxury: 1, best: 1,
+            quality: 1, 'super': 1, original: 1, authentic: 1, exclusive: 1, special: 1,
+            fancy: 1, unique: 1, style: 1, type: 1, very: 1, 'with': 1, 'for': 1,
+            and: 1, the: 1, of: 1, 'in': 1, to: 1, on: 1, at: 1, by: 1, from: 1,
+            all: 1, good: 1, nice: 1, beautiful: 1, gorgeous: 1, elegant: 1,
+            trending: 1, viral: 1, hot: 1, hand: 1, crafted: 1, wear: 1, look: 1,
+            free: 1, size: 1, unstitched: 1, piece: 1, unstich: 1, full: 1
+        };
+        function canon(w) {
+            var k = String(w || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (k === 'sarees' || k === 'sari' || k === 'saris') return 'saree';
+            if (k === 'kurtis' || k === 'kurta') return 'kurti';
+            if (k === 'lehengas' || k === 'lahanga') return 'lehenga';
+            if (k === 'dupattas') return 'dupatta';
+            if (k === 'suits') return 'suit';
+            if (k === 'colours' || k === 'color' || k === 'colors') return 'colour';
+            return k;
+        }
+        function group(k) {
+            if (k === 'bridal' || k === 'wedding' || k === 'marriage' || k === 'shaadi' || k === 'festive' || k === 'festival' || k === 'reception' || k === 'party' || k === 'haldi' || k === 'mehendi' || k === 'sangeet' || k === 'puja' || k === 'pooja') return 'GRP_OCC';
+            if (k === 'handloom' || k === 'loom' || k === 'handwoven') return 'GRP_LOOM';
+            return k;
+        }
+        var garmentSet = { saree: 1, kurti: 1, lehenga: 1, dupatta: 1, suit: 1, set: 1 };
+        function addUnique(src, out, seen, maxW, skipGarment) {
+            var toks = cleanAiSymbols(src).replace(/&/g, ' ').split(/\s+/);
+            for (var i = 0; i < toks.length && out.length < maxW; i++) {
+                var w = toks[i].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+                if (!w) continue;
+                var c = canon(w);
+                if (!c || c.length < 2 || stop[c]) continue;
+                if (skipGarment && garmentSet[c]) continue;
+                var g = group(c);
+                if (seen[c] || seen[g]) continue;
+                seen[c] = true;
+                seen[g] = true;
+                out.push(c === 'saree' ? 'Saree' : c === 'kurti' ? 'Kurti' : c === 'lehenga' ? 'Lehenga' : c === 'dupatta' ? 'Dupatta' : (w.charAt(0).toUpperCase() + w.slice(1)));
+            }
+        }
+        var garmentWord = garmentHint || 'Saree';
+        var out = [];
+        var seen = {};
+        var base = cleanAiSymbols(rawTitle);
+        if (base) {
+            addUnique(base, out, seen, 4, true);
+        }
+        if (out.length === 0) {
+            addUnique(fabricHint, out, seen, 3, true);
+            var occS = shortOccasion(occHint);
+            if (occS && out.length <= 3) addUnique(occS, out, seen, 4, true);
+        }
+        var gParts = garmentWord.split(/\s+/);
+        for (var j = 0; j < gParts.length && out.length < 6; j++) {
+            var gc = canon(gParts[j]);
+            if (gc && !seen[gc]) {
+                seen[gc] = true;
+                out.push(gParts[j].charAt(0).toUpperCase() + gParts[j].slice(1));
+            }
+        }
+        var res = out.join(' ').replace(/\s+/g, ' ').trim();
+        while (res.length > 52 && out.length > 2) {
+            var dropIdx = out.length - gParts.length - 1;
+            out.splice(dropIdx >= 1 ? dropIdx : 0, 1);
+            res = out.join(' ').replace(/\s+/g, ' ').trim();
+        }
+        return cleanAiSymbols(res).slice(0, 52);
+    }
+
     /** Value after a "Label: ..." marker, or '' when the text does not say. */
     function grab(raw, labels, isSku) {
         var re = new RegExp('(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:' + labels + ')[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)', 'i');
@@ -3742,7 +3841,7 @@ Description: ..."></textarea>
         if (fab && wv) craft.push('crafted in ' + fab + ' with ' + wv + ' artistry');
         else if (fab) craft.push('crafted in ' + fab);
         else if (wv) craft.push('featuring ' + wv + ' craftsmanship');
-        if (occ) craft.push('tailored for ' + occ + ' elegance');
+        if (occ && headline.toLowerCase().indexOf(occ.toLowerCase()) === -1) craft.push('ideal for ' + occ + ' wear');
         var intro = 'Elevate your wardrobe with the ' + headline + (craft.length ? ', ' + craft.join(', ') : '') + '. Presented by ' + brand + ', combining rich drape with refined detailing.';
         var lines = [];
         if (fab) lines.push('Fabric: ' + fab);
@@ -3835,9 +3934,15 @@ Description: ..."></textarea>
         found.mrp = parseFloat(String(custTxt).replace(/[^0-9.]/g, '')) || 0;
         found.sale_price = parseFloat(String(saleTxt).replace(/[^0-9.]/g, '')) || 0;
 
+        if (found.occasion) found.occasion = shortOccasion(found.occasion);
+        var garmentType = /kurti|anarkali|sharara|suit/i.test(raw) ? 'Kurti Set' : /lehenga/i.test(raw) ? 'Lehenga Set' : /dupatta/i.test(raw) ? 'Dupatta' : 'Saree';
+        if (found.title) {
+            found.title = shortProductTitle(found.title, found.fabric, found.occasion, garmentType);
+        }
+
         if (shouldGenDesc) {
-            if (!found.title && (found.fabric || found.weave)) {
-                found.title = cleanAiSymbols([found.fabric, found.occasion, /kurti/i.test(raw) ? 'Kurti Set' : /lehenga/i.test(raw) ? 'Lehenga Set' : 'Saree'].filter(Boolean).join(' ')).slice(0, 90);
+            if (!found.title && (found.fabric || found.weave || found.category)) {
+                found.title = shortProductTitle('', found.fabric || found.weave || found.category, found.occasion, garmentType);
             }
             if (!found.sku && (found.category || found.title)) {
                 found.sku = 'DT-' + String(found.category || found.title).replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) + '-' + String(100 + (Date.now() % 899));
