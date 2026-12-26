@@ -4473,20 +4473,28 @@ window.DT_SAVED_ADDRESSES = [];
         var html = '';
 
         cart.forEach(function(item) {
+            var isFs = String(item.selling_type || item.product_type || '').toLowerCase() === 'full_set';
+            var fsPcs = isFs ? Math.max(1, parseInt(item.full_set_pieces || 1, 10) || 1) : 1;
+            var itemMcq = isFs ? 1 : Math.max(1, parseInt(item.mcq || 1, 10) || 1);
             var priceNum = parseFloat(String(item.price || '0').replace(/[^0-9.]/g, '')) || 0;
+            var perPc = parseFloat(String(item.per_piece_price || '0').replace(/[^0-9.]/g, '')) || 0;
+            if (isFs && fsPcs > 1 && perPc <= 0) perPc = Math.round((priceNum / fsPcs) * 100) / 100;
             var qty = parseInt(item.qty || item.quantity || 1, 10) || 1;
             var itemTotal = priceNum * qty;
             subtotal += itemTotal;
             var imgSrc = item.image || item.img || '/assets/images/no-image.svg';
-            var itemName = item.name || item.title || 'Ethnic Attire';
+            var itemName = String(item.name || item.title || 'Ethnic Attire').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            var coMeta = isFs
+                ? `<strong>Full Set (${fsPcs} pcs/set)</strong> | ${qty} ${qty === 1 ? 'Set' : 'Sets'} (${qty * fsPcs} pcs)${perPc > 0 ? ' @ ₹' + Math.round(perPc).toLocaleString('en-IN') + '/pc' : ''}`
+                : `${item.size ? 'Size: <strong>' + item.size + '</strong> | ' : ''}${item.color ? 'Color: <strong>' + item.color + '</strong> | ' : ''}Qty: <strong>${qty}${itemMcq > 1 ? ' pcs (MCQ ' + itemMcq + ')' : ''}</strong>`;
 
             html += `
                 <div class="co-item-row">
                     <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
-                        <div class="co-item-meta">Size: <strong>${item.size || 'Free Size'}</strong> | Color: <strong>${item.color || 'Standard'}</strong> | Qty: <strong>${qty}</strong></div>
-                        <div class="co-item-price">₹${itemTotal.toLocaleString('en-IN')}</div>
+                        <div class="co-item-meta">${coMeta}</div>
+                        <div class="co-item-price">₹${Math.round(itemTotal).toLocaleString('en-IN')}</div>
                     </div>
                 </div>
             `;
