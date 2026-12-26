@@ -115,24 +115,28 @@
                 var mediaUrl = explicitVid && isVideoUrl(explicitVid) ? explicitVid : chosenImg;
                 var isVid =
                     isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                var posterAttr =
-                    isVid && chosenImg && !isVideoUrl(chosenImg) ? ' poster="' + esc(chosenImg) + '"' : '';
+                var posterAttr = '';
                 var badge = b.badge_text || b.badge || '';
                 var title = b.title || "DT Brand's";
                 var sub = b.subtitle || '';
                 var ctaText = b.button_text || b.cta_text || 'Explore Collection';
                 var ctaLink = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
+                var isFirstSlide = idx === 0;
                 var mediaHtml = isVid
                     ? '<video src="' +
                       esc(mediaUrl) +
                       '"' +
                       posterAttr +
-                      ' class="coyu-video-bg" autoplay muted playsinline webkit-playsinline preload="auto" loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;"></video>'
+                      ' class="coyu-video-bg"' +
+                      (isFirstSlide ? ' autoplay preload="auto"' : ' preload="metadata"') +
+                      ' muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +
                       '" alt="' +
                       esc(title) +
-                      '" class="coyu-video-poster" decoding="async" style="object-position:top center;" />';
+                      '" class="coyu-video-poster" decoding="async"' +
+                      (isFirstSlide ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') +
+                      ' style="object-position:top center;" />';
                 var headingTag = idx === 0 ? 'h1' : 'h2';
                 return (
                     '<div class="coyu-video-slide' +

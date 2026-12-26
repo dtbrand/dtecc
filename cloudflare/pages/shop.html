@@ -8407,7 +8407,7 @@ body.reels-open #dtMobileBottomNav {
             var mediaHtml = '';
             if (vidSrc !== '') {
                 var isStartSlide = idx === (typeof startIdx === 'number' ? startIdx : 0);
-                mediaHtml = '<video class="reel-video" src="' + reEsc(vidSrc) + '" loop playsinline webkit-playsinline preload="auto"' + (isStartSlide ? ' autoplay' : '') + (isMuted ? ' muted' : '') + ' disablepictureinpicture style="background:#0f0d0a;"></video>' +
+                mediaHtml = '<video class="reel-video" src="' + reEsc(vidSrc) + '" loop playsinline webkit-playsinline preload="' + (isStartSlide ? 'auto' : 'metadata') + '"' + (isStartSlide ? ' autoplay' : '') + (isMuted ? ' muted' : '') + ' disablepictureinpicture style="background:#0f0d0a;"></video>' +
                             '<div class="reel-buffer-ring" aria-hidden="true"></div>';
             } else if (embedSrc !== '') {
                 mediaHtml = '<iframe class="reel-video reel-embed" src="' + reEsc(embedSrc) + '" title="' + pName + '" ' +
@@ -8567,6 +8567,7 @@ body.reels-open #dtMobileBottomNav {
         if (!slide) return;
         var video = slide.querySelector('video');
         if (video) {
+            if (video.getAttribute('preload') !== 'auto') video.setAttribute('preload', 'auto');
             // Toggle sleek gold spinner only while frames buffer (never flash a photo)
             var setBuf = function(on) { slide.classList.toggle('is-buffering', !!on); };
             if (!video.__dtBufBound) {

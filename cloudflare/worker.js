@@ -1178,8 +1178,8 @@ ${pdpBootstrapLines}
                         const ctaLink = safeUrl(b.link_url || b.cta_link || b.cta_url, '/shop');
                         const tag = idx === 0 ? 'h1' : 'h2';
                         const mediaHtml = isVid
-                            ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg" autoplay muted playsinline webkit-playsinline preload="auto" loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;"></video>`
-                            : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async" style="object-position:top center;" />`;
+                            ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg"${idx === 0 ? ' autoplay preload="auto"' : ' preload="metadata"'} muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>`
+                            : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"'} style="object-position:top center;" />`;
                         return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(ctaLink)}" class="coyu-slide-cta-primary"><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
                     })
                     .join('');
@@ -1282,9 +1282,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd1"></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd2"></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd1');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd2');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
