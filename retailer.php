@@ -1239,7 +1239,7 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
                     </p>
 
                     <!-- Dynamic Saved Address Cards Grid (Renders ALL User Addresses from Database) -->
-                    <div id="wsUserAddressListContainer" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px;">
+                    <div id="wsUserAddressListContainer" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap:16px; margin-bottom:20px;">
                         <?php if (empty($userSavedAddresses)): ?>
                             <!-- Fallback Initial Billing Card -->
                             <div style="background:linear-gradient(145deg, #FFFCF7 0%, #FAF5E8 100%); border:1.5px solid rgba(212,175,55,0.45); border-radius:14px; padding:16px; position:relative; box-shadow:0 3px 12px rgba(180,83,9,0.06); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">

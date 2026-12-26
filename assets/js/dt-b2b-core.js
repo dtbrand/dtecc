@@ -1980,6 +1980,18 @@
         channel = channel || detectChannel();
         var list = document.getElementById('wsTicketList');
         if (!list) return;
+        // Preserve any in-progress reply drafts across 15s live-sync re-renders
+        var savedDrafts = {};
+        var focusedKey = null;
+        var activeEl = document.activeElement;
+        list.querySelectorAll('.ws-ticket-card[data-ticket-key]').forEach(function (card) {
+            var k = card.getAttribute('data-ticket-key');
+            var ta = card.querySelector('.dt-sup-reply-input');
+            if (k && ta) {
+                if (ta.value) savedDrafts[k] = ta.value;
+                if (activeEl === ta) focusedKey = k;
+            }
+        });
         tickets = Array.isArray(tickets) ? tickets : [];
         window.b2bTickets = tickets;
 
@@ -2246,6 +2258,23 @@
                 );
             })
             .join('');
+
+        // Restore in-progress reply drafts & scroll open threads to latest message
+        list.querySelectorAll('.ws-ticket-card[data-ticket-key]').forEach(function (card) {
+            var k = card.getAttribute('data-ticket-key');
+            var msgBox = card.querySelector('.dt-sup-messages');
+            if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+            var ta = card.querySelector('.dt-sup-reply-input');
+            if (ta && k && savedDrafts[k]) {
+                ta.value = savedDrafts[k];
+                if (focusedKey === k) {
+                    try {
+                        ta.focus();
+                        ta.setSelectionRange(ta.value.length, ta.value.length);
+                    } catch (_e) {}
+                }
+            }
+        });
     }
 
     function replyTicket(channel, ticketDbId, ticketCode, message, callbacks) {

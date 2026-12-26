@@ -2121,8 +2121,9 @@
 
     /* ── Render Support Tickets ── */
     function renderTicketsView() {
+        var liveTickets = Array.isArray(window.b2bTickets) ? window.b2bTickets : activeTicketsList;
         if (window.DT_B2B && typeof window.DT_B2B.renderTickets === 'function') {
-            window.DT_B2B.renderTickets(activeTicketsList, 'wholesale');
+            window.DT_B2B.renderTickets(liveTickets, 'wholesale');
             return;
         }
         var list = document.getElementById('wsTicketList');
