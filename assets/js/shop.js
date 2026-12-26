@@ -1739,7 +1739,31 @@
             }
         });
 
-        // Handle sorting — newest added products appear FIRST by default ('recommended' & 'newest')
+        // Per-refresh merchandising seed (Flipkart/Amazon-style fresh order every reload on /shop!)
+        if (!window.dtShopRefreshSeed) {
+            var prevShopSeed = 0;
+            try {
+                prevShopSeed = parseInt(sessionStorage.getItem('dt_shop_last_seed') || '0', 10) || 0;
+            } catch (_e) {}
+            var freshShopSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+            if (freshShopSeed === prevShopSeed) freshShopSeed = (freshShopSeed + 7919) >>> 0;
+            window.dtShopRefreshSeed = freshShopSeed;
+            try {
+                sessionStorage.setItem('dt_shop_last_seed', String(freshShopSeed));
+            } catch (_e) {}
+        }
+        var dtShopJitter = function (id, salt) {
+            var x = (Number(window.dtShopRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 1597334677)) >>> 0;
+            x ^= x << 13;
+            x ^= x >>> 17;
+            x ^= x << 5;
+            return (x >>> 0) / 4294967296;
+        };
+
+        // Handle sorting
+        // - 'recommended' (default): Flipkart/Amazon-style per-refresh rotation (guaranteed fresh #1 card on reload)
+        // - 'newest': strictly created_at DESC, id DESC (newest added product ALWAYS #1)
+        // - 'trending': real D1 trending score + gentle seeded tie-break
         var sortMode = st.sortBy || 'recommended';
         var grid = document.getElementById('productsGrid');
         if (grid) {
@@ -1756,25 +1780,79 @@
                 if (sortMode === 'price_asc') return pA - pB || idB - idA;
                 if (sortMode === 'price_desc') return pB - pA || idB - idA;
                 if (sortMode === 'discount') return dB - dA || idB - idA;
+                if (sortMode === 'newest') return tB - tA || idB - idA;
                 if (sortMode === 'trending') {
-                    var tScore = function (el) {
+                    var tScore = function (el, id) {
                         return (
                             (parseInt(el.dataset.soldQty || '0', 10) || 0) * 3 +
                             (el.dataset.isBestseller === '1' ? 40 : 0) +
                             (el.dataset.isFeatured === '1' ? 25 : 0) +
                             (el.dataset.isNewArrival === '1' ? 15 : 0) +
                             (parseInt(el.dataset.reviewsCount || '0', 10) || 0) * 2 +
-                            (parseFloat(el.dataset.rating || '0') || 0) * 3
+                            (parseFloat(el.dataset.rating || '0') || 0) * 3 +
+                            dtShopJitter(id, 41) * 14
                         );
                     };
-                    return tScore(b) - tScore(a) || idB - idA;
+                    return tScore(b, idB) - tScore(a, idA) || idB - idA;
                 }
-                if (sortMode === 'newest') return tB - tA || idB - idA;
-                return tB - tA || idB - idA;
+                // recommended: fresh per-refresh order weighted slightly toward new/featured/bestseller
+                var rScore = function (el, id) {
+                    var boost =
+                        (el.dataset.isNewArrival === '1' ? 0.18 : 0) +
+                        (el.dataset.isFeatured === '1' ? 0.14 : 0) +
+                        (el.dataset.isBestseller === '1' ? 0.12 : 0);
+                    return dtShopJitter(id, 17) + boost;
+                };
+                return rScore(b, idB) - rScore(a, idA) || idB - idA;
             });
+
+            // Guarantee visible #1 card changes on every reload when >= 2 matching cards exist
+            if (sortMode === 'recommended') {
+                var visibleSorted = sortedCards.filter(function (c) {
+                    return c.style.display !== 'none';
+                });
+                if (visibleSorted.length >= 2) {
+                    var prevFirst = '';
+                    try {
+                        prevFirst = String(sessionStorage.getItem('dt_shop_prev_first') || '');
+                    } catch (_e) {}
+                    if (
+                        grid.dataset.dtShopSeedApplied !== String(window.dtShopRefreshSeed) &&
+                        prevFirst &&
+                        String(visibleSorted[0].dataset.productId || '') === prevFirst
+                    ) {
+                        var firstIdx = sortedCards.indexOf(visibleSorted[0]);
+                        var secondIdx = sortedCards.indexOf(visibleSorted[1]);
+                        if (firstIdx !== -1 && secondIdx !== -1) {
+                            var tmpCard = sortedCards[firstIdx];
+                            sortedCards[firstIdx] = sortedCards[secondIdx];
+                            sortedCards[secondIdx] = tmpCard;
+                        }
+                    }
+                    if (grid.dataset.dtShopSeedApplied !== String(window.dtShopRefreshSeed)) {
+                        var newFirst = sortedCards.find(function (c) {
+                            return c.style.display !== 'none';
+                        });
+                        if (newFirst && newFirst.dataset.productId) {
+                            try {
+                                sessionStorage.setItem('dt_shop_prev_first', String(newFirst.dataset.productId));
+                            } catch (_e) {}
+                        }
+                    }
+                }
+            }
+
             sortedCards.forEach(function (c) {
                 grid.appendChild(c);
             });
+            if (grid.dataset.dtShopSeedApplied !== String(window.dtShopRefreshSeed)) {
+                grid.dataset.dtShopSeedApplied = String(window.dtShopRefreshSeed);
+                if (sortMode === 'recommended' || sortMode === 'trending') {
+                    grid.classList.remove('dt-fresh-grid');
+                    void grid.offsetWidth;
+                    grid.classList.add('dt-fresh-grid');
+                }
+            }
         }
 
         // Show/Hide Empty State
@@ -1802,6 +1880,36 @@
 
         // Sync Desktop Sidebar badges
         syncSidebarUI();
+    };
+
+    window.refreshShopFeed = function () {
+        var btn = document.getElementById('shopRefreshBtn');
+        if (btn) {
+            btn.classList.remove('is-spinning');
+            void btn.offsetWidth;
+            btn.classList.add('is-spinning');
+            setTimeout(function () {
+                btn.classList.remove('is-spinning');
+            }, 620);
+        }
+        window.dtShopRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        try {
+            sessionStorage.setItem('dt_shop_last_seed', String(window.dtShopRefreshSeed));
+        } catch (_e) {}
+        if (window.masterFilterState) {
+            window.masterFilterState.sortBy = 'recommended';
+            var sel = document.getElementById('ptbSortSelect');
+            if (sel) sel.value = 'recommended';
+            document.querySelectorAll('.sort-option').forEach(function (o) {
+                var act = o.dataset.sort === 'recommended';
+                o.classList.toggle('active', act);
+                o.setAttribute('aria-checked', act ? 'true' : 'false');
+            });
+        }
+        var gridEl = document.getElementById('productsGrid');
+        if (gridEl) delete gridEl.dataset.dtShopSeedApplied;
+        window.applyMasterFilters();
+        if (typeof window.showToast === 'function') window.showToast('Fresh picks shuffled', 'filter');
     };
 
     /* Apply URL query presets (?sort=newest, ?new_arrival=1, ?filter=new) */

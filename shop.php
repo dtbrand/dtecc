@@ -389,6 +389,10 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
         <div class="products-top-bar">
             <span class="ptb-count" id="ptbCount">Showing <?= $total_products ?> Products</span>
             <div class="ptb-sort-wrap">
+                <button type="button" class="rec-refresh-btn" id="shopRefreshBtn" onclick="if(typeof window.refreshShopFeed==='function')window.refreshShopFeed();" aria-label="Shuffle fresh picks" style="margin-right:6px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    <span>Fresh Picks</span>
+                </button>
                 <span class="ptb-sort-label">Sort by:</span>
                 <select class="ptb-sort-select" id="ptbSortSelect" aria-label="Sort products">
                     <option value="recommended">Recommended</option>
@@ -561,7 +565,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
 <script>
         window.shopProductsData = <?= json_encode(array_values($products)) ?>;
     </script>
-    <script src="/assets/js/shop.js?v=shop7"></script>
+    <script src="/assets/js/shop.js?v=shop8"></script>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <?php include_once __DIR__ . '/Shared/reels.php'; ?>
