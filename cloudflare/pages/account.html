@@ -13140,26 +13140,79 @@ if (!window.allProducts || !window.allProducts.length) {
             if (footer) footer.style.display = 'flex';
             var html = '';
             var totalPrice = 0;
+            var escCd = function(s) {
+                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            };
+            var liveCatList = (Array.isArray(window.allProducts) && window.allProducts.length ? window.allProducts : []) ||
+                (Array.isArray(window.shopProductsData) ? window.shopProductsData : []);
             items.forEach(function(item, idx) {
-                var qty = item.qty || 1;
-                var priceNum = parseCartPrice(item.price);
-                totalPrice += priceNum * qty;
-                var imgUrl = item.image || item.img || '/assets/images/no-image.svg';
+                var pid = parseInt(item.product_id || item.id, 10) || 0;
+                var liveProd = liveCatList.find(function(lp) { return lp && parseInt(lp.id, 10) === pid; }) || null;
+                var isFullSet = String(item.selling_type || item.product_type || (liveProd && liveProd.selling_type) || '').toLowerCase() === 'full_set';
+                var liveActiveVars = (liveProd && Array.isArray(liveProd.variants))
+                    ? liveProd.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+                    : [];
+                var fsPieces = isFullSet
+                    ? Math.max(1, parseInt(item.full_set_pieces || (liveProd && (liveProd.full_set_pieces || liveProd.moq_full_set)) || liveActiveVars.length || 1, 10) || 1)
+                    : 1;
+                var itemMcq = isFullSet ? 1 : Math.max(1, parseInt(item.mcq || (liveProd && liveProd.wholesaler_mcq) || 1, 10) || 1);
+                var qty = Math.max(1, parseInt(item.qty || item.quantity || 1, 10) || 1);
+                var rawPrice = parseCartPrice(item.price);
+                var perPiece = parseCartPrice(item.per_piece_price || 0);
+                var setPrice = rawPrice;
+                if (isFullSet && fsPieces > 1) {
+                    var liveUnit = liveProd ? parseCartPrice(liveProd.effective_price || liveProd.price || 0) : 0;
+                    // Auto-repair stale cached items where price held per-piece rate (e.g. 999 instead of 999*2=1998)
+                    if (perPiece <= 0 && liveUnit > 0 && Math.abs(rawPrice - liveUnit) < 1) {
+                        perPiece = liveUnit;
+                        setPrice = Math.round(liveUnit * fsPieces * 100) / 100;
+                        item.price = setPrice;
+                        item.per_piece_price = perPiece;
+                        item.full_set_pieces = fsPieces;
+                    } else if (perPiece <= 0) {
+                        perPiece = Math.round((setPrice / fsPieces) * 100) / 100;
+                    }
+                }
+                var lineTotal = setPrice * qty;
+                totalPrice += lineTotal;
+                var oldBase = parseCartPrice(item.old_price || 0);
+                if (isFullSet && fsPieces > 1 && liveProd) {
+                    var liveOld = parseCartPrice(liveProd.old_price || liveProd.mrp || 0);
+                    if (liveOld > 0 && Math.abs(oldBase - liveOld) < 1) oldBase = Math.round(liveOld * fsPieces * 100) / 100;
+                }
+                var imgUrl = item.image || item.img || (liveProd && (liveProd.primary_image || liveProd.image)) || '/assets/images/no-image.svg';
+
+                var badgeHtml = isFullSet
+                    ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.6rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#181410;background:linear-gradient(135deg,#f8de88,#c5a028);border-radius:999px;padding:2px 8px;margin-bottom:3px;width:fit-content;">Full Set • ' + fsPieces + ' pcs/set</span>'
+                    : (itemMcq > 1
+                        ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.6rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#7c5c16;background:#faf3e0;border:1px solid #d4af37;border-radius:999px;padding:2px 8px;margin-bottom:3px;width:fit-content;">MCQ Lot • ' + itemMcq + ' pcs</span>'
+                        : '');
+                var metaParts = [];
+                if (isFullSet) {
+                    metaParts.push((qty * fsPieces) + ' pcs total');
+                    if (perPiece > 0) metaParts.push('₹' + Math.round(perPiece).toLocaleString('en-IN') + '/pc');
+                } else {
+                    if (item.size) metaParts.push('Size: ' + escCd(item.size));
+                    if (item.color) metaParts.push('Color: ' + escCd(item.color));
+                    if (itemMcq > 1 && perPiece > 0) metaParts.push('₹' + Math.round(perPiece).toLocaleString('en-IN') + '/pc');
+                }
+                var qtyLabel = isFullSet ? (qty + (qty === 1 ? ' Set' : ' Sets')) : (itemMcq > 1 ? (qty + ' pcs') : String(qty));
 
                 html += '<div class="cd-item" data-index="' + idx + '">' +
-                    '<img src="' + imgUrl + '" alt="' + (item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/product1.png\';" />' +
+                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
                     '<div class="cd-item-info">' +
-                        '<h4 class="cd-item-title">' + (item.name || 'Ethnic Wear') + '</h4>' +
-                        '<span class="cd-item-meta">Size: ' + (item.size || 'Free Size') + ' &bull; Color: ' + (item.color || 'Standard') + '</span>' +
+                        badgeHtml +
+                        '<h4 class="cd-item-title">' + escCd(item.name || 'Ethnic Wear') + '</h4>' +
+                        (metaParts.length ? '<span class="cd-item-meta">' + metaParts.join(' &bull; ') + '</span>' : '') +
                         '<div class="cd-price-row">' +
-                            '<span class="cd-item-price">₹' + Number(priceNum * qty).toLocaleString('en-IN') + '</span>' +
-                            (item.old_price ? '<span class="cd-item-old">₹' + Number(item.old_price * qty).toLocaleString('en-IN') + '</span>' : '') +
+                            '<span class="cd-item-price">₹' + Math.round(lineTotal).toLocaleString('en-IN') + '</span>' +
+                            (oldBase * qty > lineTotal ? '<span class="cd-item-old">₹' + Math.round(oldBase * qty).toLocaleString('en-IN') + '</span>' : '') +
                         '</div>' +
                         '<div class="cd-qty-wrap">' +
-                            '<button class="cd-qty-btn cd-minus-btn" onclick="window.updateCartQty(' + idx + ', -1)" title="Decrease Quantity"><svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="3" fill="none"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>' +
-                            '<span class="cd-qty-num">' + qty + '</span>' +
-                            '<button class="cd-qty-btn cd-plus-btn" onclick="window.updateCartQty(' + idx + ', 1)" title="Increase Quantity"><svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="3" fill="none"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>' +
-                            '<button class="cd-remove-btn" onclick="window.removeFromCart(' + idx + ')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> <span>Remove</span></button>' +
+                            '<button type="button" class="cd-qty-btn cd-minus-btn" onclick="window.updateCartQty(' + idx + ', -1)" title="Decrease Quantity"><svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="3" fill="none"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>' +
+                            '<span class="cd-qty-num" style="min-width:auto;padding:0 8px;">' + escCd(qtyLabel) + '</span>' +
+                            '<button type="button" class="cd-qty-btn cd-plus-btn" onclick="window.updateCartQty(' + idx + ', 1)" title="Increase Quantity"><svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="3" fill="none"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>' +
+                            '<button type="button" class="cd-remove-btn" onclick="window.removeFromCart(' + idx + ')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> <span>Remove</span></button>' +
                         '</div>' +
                     '</div>' +
                 '</div>';
@@ -13173,7 +13226,7 @@ if (!window.allProducts || !window.allProducts.length) {
             wrap.innerHTML = srvWarnHtml + html;
         }
 
-        if (totalValEl) totalValEl.textContent = '₹' + Number(totalPrice).toLocaleString('en-IN');
+        if (totalValEl) totalValEl.textContent = '₹' + Math.round(totalPrice).toLocaleString('en-IN');
 
         /* Synchronize all header and sheet badges */
         if (typeof window.updateGlobalBadges === 'function') {
@@ -13183,17 +13236,65 @@ if (!window.allProducts || !window.allProducts.length) {
 
     window.addRecToCart = function(productId) {
         var products = window.allProducts || window.catalogProducts || window.products || [];
-        var p = products.find(function(x) { return x.id == productId || String(x.id) === String(productId); });
-        if (p && typeof window.addToCart === 'function') {
+        var p = products.find(function(x) { return x && (x.id == productId || String(x.id) === String(productId)); });
+        if (!p) return;
+
+        var u = window.DT_LOGGED_USER || window.DT_AUTH_USER || {};
+        var role = String(window.DT_USER_ROLE || window.currentUserRole || u.role || u.type || (window.isWholesaleUser ? 'wholesale' : '') || '').trim().toLowerCase();
+        if (!role && window.location) {
+            if (/wholesale/i.test(window.location.pathname)) role = 'wholesale';
+            else if (/retailer/i.test(window.location.pathname)) role = 'retailer';
+            else if (/reseller/i.test(window.location.pathname)) role = 'reseller';
+        }
+        if (role === 'wholesaler') role = 'wholesale';
+        var tradeOk = role === 'wholesale' || role === 'retailer' || role === 'admin';
+        var isFullSet = String(p.selling_type || '').toLowerCase() === 'full_set';
+
+        if (isFullSet) {
+            if (!tradeOk) {
+                if (typeof window.showToast === 'function') window.showToast('Full Set lots are for Retailers & Wholesalers only.');
+                return;
+            }
+            var vars = Array.isArray(p.variants) ? p.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; }) : [];
+            var fsPcs = Math.max(1, parseInt(p.full_set_pieces || p.moq_full_set || vars.length || 1, 10) || 1);
+            if (typeof window.dtAddToCart === 'function') {
+                window.dtAddToCart(p, { qty: 1, full_set_pieces: fsPcs, size: 'Full Set', color: 'All Colors', openDrawer: true });
+            }
+            return;
+        }
+        if (role === 'wholesale') {
+            var mcq = Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
+            if (typeof window.dtAddToCart === 'function') {
+                window.dtAddToCart(p, { qty: mcq, mcq: mcq, openDrawer: true });
+            }
+            return;
+        }
+        // Single-piece for Retailer / Reseller / Customer / Guest: open option picker if multiple options exist
+        var optVars = Array.isArray(p.variants) ? p.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; }) : [];
+        var cLen = (Array.isArray(p.colors) ? p.colors : []).filter(function(c) { return String(c || '').trim(); }).length;
+        var sLen = (Array.isArray(p.sizes || p.size) ? (p.sizes || p.size) : []).filter(function(s) { return String(s || '').trim(); }).length;
+        if (optVars.length > 1 || cLen > 1 || sLen > 1) {
+            var qvFn = window.openQuickViewModal || window.openQuickView || window.openQV;
+            if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer();
+            if (typeof qvFn === 'function') { qvFn(p.id); return; }
+            window.location.href = '/product.php?id=' + encodeURIComponent(p.id);
+            return;
+        }
+        if (typeof window.dtAddToCart === 'function') {
+            window.dtAddToCart(p, { qty: 1, openDrawer: true });
+        } else if (typeof window.addToCart === 'function') {
             window.addToCart(p);
         }
     };
 
     window.updateCartQty = function(idx, delta) {
         if (!window.cartState || !window.cartState[idx]) return;
-        var step = Math.max(1, parseInt(window.cartState[idx].mcq, 10) || 1);
-        window.cartState[idx].qty += delta * step;
-        if (window.cartState[idx].qty <= 0) {
+        var row = window.cartState[idx];
+        var isFs = String(row.selling_type || row.product_type || '').toLowerCase() === 'full_set';
+        var step = isFs ? 1 : Math.max(1, parseInt(row.mcq, 10) || 1);
+        var curQty = parseInt(row.qty || row.quantity || 1, 10) || 1;
+        row.qty = curQty + delta * step;
+        if (row.qty <= 0) {
             window.cartState.splice(idx, 1);
         }
         saveCart(window.cartState);
@@ -17375,7 +17476,7 @@ window.DT_SAVED_ADDRESSES = [];
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
-    <script src="/assets/js/dt-footer-live.js?v=suc11" defer></script>
+    <script src="/assets/js/dt-footer-live.js?v=suc12" defer></script>
 </footer>
     <script src="/assets/js/dt-pdf-invoice.js?v=uni2"></script>
     <script>
@@ -17391,7 +17492,7 @@ window.DT_SAVED_ADDRESSES = [];
         }
     };
     </script>
-    <script src="/assets/js/dt-cart-sync.js?v=1798241800"></script>
+    <script src="/assets/js/dt-cart-sync.js?v=role1"></script>
     <script src="/assets/js/dt-personal-link.js?v=1797510362"></script>
 </body>
 </html>

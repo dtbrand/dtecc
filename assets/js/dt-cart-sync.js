@@ -294,15 +294,20 @@
             var csrfTok = getCsrfToken();
             var payloadItems = (cartItems || [])
                 .map(function (x) {
+                    var isFsPay = x.selling_type === 'full_set' || x.product_type === 'full_set';
+                    var fsPcsPay = isFsPay ? Math.max(1, parseInt(x.full_set_pieces || 1, 10) || 1) : 1;
+                    var perPcPay = parsePriceNum(x.per_piece_price || 0);
+                    if (perPcPay <= 0) {
+                        perPcPay = isFsPay && fsPcsPay > 1 ? parsePriceNum(x.price) / fsPcsPay : parsePriceNum(x.price);
+                    }
                     return {
                         id: parseInt(x.product_id || x.id, 10),
                         variant_id: x.variant_id ? parseInt(x.variant_id, 10) : null,
                         qty: parseInt(x.qty || x.quantity, 10) || 1,
                         size: x.size || '',
                         color: x.color || '',
-                        quoted_unit_price: parsePriceNum(x.price),
-                        lot_type:
-                            x.selling_type === 'full_set' || x.product_type === 'full_set' ? 'full_set' : 'single',
+                        quoted_unit_price: Math.round(perPcPay * 100) / 100,
+                        lot_type: isFsPay ? 'full_set' : 'single',
                     };
                 })
                 .filter(function (x) {
@@ -328,22 +333,36 @@
                         var current = readJsonList(CART_KEY);
                         var changed = false;
                         res.items.forEach(function (srv) {
+                            var isFullSetSrv =
+                                String(srv.lot_type || srv.selling_type || '').toLowerCase() === 'full_set';
+                            var srvPid = parseInt(srv.product_id || srv.id, 10);
                             var match = current.find(function (loc) {
+                                var locPid = parseInt(loc.product_id || loc.id, 10);
+                                if (locPid !== srvPid) return false;
+                                var isFullSetLoc =
+                                    String(loc.selling_type || loc.product_type || '').toLowerCase() === 'full_set';
+                                if (isFullSetSrv || isFullSetLoc) {
+                                    return isFullSetSrv && isFullSetLoc;
+                                }
+                                if (srv.variant_id && loc.variant_id) {
+                                    return parseInt(loc.variant_id, 10) === parseInt(srv.variant_id, 10);
+                                }
                                 return (
-                                    parseInt(loc.product_id || loc.id, 10) === parseInt(srv.product_id || srv.id, 10) &&
                                     String(loc.size || '') === String(srv.size || '') &&
                                     String(loc.color || '') === String(srv.color || '')
                                 );
                             });
                             if (!match) return;
-                            var isFullSetSrv =
-                                String(srv.lot_type || srv.selling_type || '').toLowerCase() === 'full_set';
                             var syncedPrice =
                                 isFullSetSrv && Number(srv.set_price) > 0
                                     ? Number(srv.set_price)
                                     : Number(srv.unit_price || 0);
-                            if (syncedPrice > 0 && Number(match.price) !== syncedPrice) {
+                            if (syncedPrice > 0 && Math.abs(Number(match.price || 0) - syncedPrice) > 0.01) {
                                 match.price = syncedPrice;
+                                changed = true;
+                            }
+                            if (Number(srv.unit_price) > 0 && Math.abs(Number(match.per_piece_price || 0) - Number(srv.unit_price)) > 0.01) {
+                                match.per_piece_price = Number(srv.unit_price);
                                 changed = true;
                             }
                             if (isFullSetSrv && Number(srv.full_set_pieces) > 0) {
@@ -353,10 +372,19 @@
                                     changed = true;
                                 }
                             }
+                            if (!isFullSetSrv && Number(srv.mcq) > 1 && Number(match.mcq || 1) !== Number(srv.mcq)) {
+                                match.mcq = Number(srv.mcq);
+                                changed = true;
+                            }
+                            if (Array.isArray(srv.assortment_components) && srv.assortment_components.length > 0) {
+                                match.assortment_components = srv.assortment_components;
+                                changed = true;
+                            }
                         });
                         if (changed) {
                             writeJsonList(CART_KEY, current);
                             dtSyncBadges();
+                            if (typeof window.renderCart === 'function') window.renderCart();
                         }
                     }
                 })
@@ -496,12 +524,25 @@
         if (!p || !parseInt(p.product_id || p.id, 10)) return false;
 
         var pProdId = parseInt(p.product_id || p.id, 10);
+        var liveCatalog =
+            (Array.isArray(window.allProducts) && window.allProducts.length ? window.allProducts : null) ||
+            (Array.isArray(window.shopProductsData) ? window.shopProductsData : []);
+        var liveRef = liveCatalog.find(function (it) {
+            return it && parseInt(it.product_id || it.id, 10) === pProdId;
+        });
+        if (liveRef) {
+            p = Object.assign({}, liveRef, p);
+            if (!p.full_set_pieces && liveRef.full_set_pieces) p.full_set_pieces = liveRef.full_set_pieces;
+            if (!p.wholesaler_mcq && liveRef.wholesaler_mcq) p.wholesaler_mcq = liveRef.wholesaler_mcq;
+            if (!p.selling_type && liveRef.selling_type) p.selling_type = liveRef.selling_type;
+            if (!Array.isArray(p.variants) && Array.isArray(liveRef.variants)) p.variants = liveRef.variants;
+        }
         var pVariantId = opts.variant_id || (p.variant_id ? parseInt(p.variant_id, 10) : null);
         var pType =
             p.product_type || (p.selling_type === 'full_set' || p.selling_type === 'set' ? 'full_set' : 'single_piece');
         var pSellingType = p.selling_type || (pType === 'full_set' ? 'full_set' : 'single_piece');
 
-        var authUserObj = window.DT_LOGGED_USER || window.DT_CURRENT_USER || window.b2bUser || null;
+        var authUserObj = window.DT_LOGGED_USER || window.DT_AUTH_USER || window.DT_CURRENT_USER || window.b2bUser || null;
         if (!authUserObj) {
             try {
                 var storedAuth = JSON.parse(localStorage.getItem('dtbrands_user') || 'null');
@@ -509,14 +550,22 @@
             } catch (e) {}
         }
         var curRole = String(
-            window.currentUserRole ||
+            window.DT_USER_ROLE ||
+                window.currentUserRole ||
                 (window.isWholesaleUser ? 'wholesale' : '') ||
                 (authUserObj && (authUserObj.type || authUserObj.role)) ||
-                'guest'
+                ''
         )
             .toLowerCase()
             .trim();
+        if (!curRole && window.location) {
+            if (/wholesale/i.test(window.location.pathname)) curRole = 'wholesale';
+            else if (/retailer/i.test(window.location.pathname)) curRole = 'retailer';
+            else if (/reseller/i.test(window.location.pathname)) curRole = 'reseller';
+        }
+        if (!curRole) curRole = 'guest';
         if (curRole === 'wholesaler') curRole = 'wholesale';
+        if (curRole === 'retail') curRole = 'customer';
         if (window.isWholesaleUser && curRole === 'guest') curRole = 'wholesale';
         var isTradeRole = curRole === 'admin' || curRole === 'wholesale' || curRole === 'retailer';
         if (p.is_purchasable === false || (pSellingType === 'full_set' && !isTradeRole)) {
@@ -524,12 +573,37 @@
             return false;
         }
 
-        var itemMcq = Math.max(1, parseInt(opts.mcq || p.mcq || p.wholesaler_mcq || 1, 10) || 1);
+        // Compute authoritative Full Set pieces & per-piece vs set price
+        var fsActiveVars = Array.isArray(p.variants)
+            ? p.variants.filter(function (v) {
+                  return v && String(v.status || 'active').toLowerCase() === 'active';
+              })
+            : [];
+        var fsPieces =
+            pSellingType === 'full_set'
+                ? Math.max(
+                      1,
+                      parseInt(
+                          opts.full_set_pieces || p.full_set_pieces || p.moq_full_set || p.full_set_mcq || fsActiveVars.length || 1,
+                          10
+                      ) || 1
+                  )
+                : 1;
+
+        var itemMcq =
+            pSellingType === 'full_set'
+                ? 1
+                : Math.max(1, parseInt(opts.mcq || p.wholesaler_mcq || p.mcq || p.moq_single || 1, 10) || 1);
         if (curRole === 'wholesale' && pSellingType === 'single_piece' && opts.qty < itemMcq) {
             opts.qty = itemMcq;
         }
+        if (pSellingType === 'full_set') {
+            if (!opts.size) opts.size = 'Full Set';
+            if (!opts.color) opts.color = 'All Colors';
+            if (opts.qty < 1) opts.qty = 1;
+        }
 
-        var unitPrice = parsePriceNum(
+        var perPiecePrice = parsePriceNum(
             p.effective_price ??
                 p.price ??
                 p.effective_customer_price ??
@@ -539,12 +613,23 @@
                 p.selling_price ??
                 0
         );
-        if (unitPrice <= 0 && (p.retail_price || p.mrp)) {
-            unitPrice = Math.max(
+        if (perPiecePrice <= 0 && (p.retail_price || p.mrp)) {
+            perPiecePrice = Math.max(
                 0,
                 parsePriceNum(p.retail_price || p.mrp) - parsePriceNum(p.sale_discount || p.sale_price || 0)
             );
         }
+        var unitPrice =
+            pSellingType === 'full_set' && fsPieces > 1
+                ? Math.round(perPiecePrice * fsPieces * 100) / 100
+                : perPiecePrice;
+        var oldBase = parsePriceNum(p.old_price || p.mrp || 0);
+        var storedOld =
+            oldBase > 0
+                ? pSellingType === 'full_set' && fsPieces > 1
+                    ? Math.round(oldBase * fsPieces * 100) / 100
+                    : oldBase
+                : null;
 
         var cart = readJsonList(CART_KEY);
         var idx = cart.findIndex(function (x) {
@@ -563,7 +648,14 @@
             if (pVariantId && !cart[idx].variant_id) cart[idx].variant_id = pVariantId;
             if (p.sku && !cart[idx].sku) cart[idx].sku = p.sku;
             if (unitPrice > 0) cart[idx].price = unitPrice;
-            cart[idx].mcq = Math.max(itemMcq, parseInt(cart[idx].mcq || 1, 10) || 1);
+            if (perPiecePrice > 0) cart[idx].per_piece_price = perPiecePrice;
+            cart[idx].mcq = itemMcq;
+            if (pSellingType === 'full_set') {
+                cart[idx].full_set_pieces = fsPieces;
+                cart[idx].selling_type = 'full_set';
+                cart[idx].product_type = 'full_set';
+            }
+            if (storedOld) cart[idx].old_price = storedOld;
         } else {
             cart.push({
                 id: pProdId,
@@ -574,7 +666,8 @@
                 sku: p.sku || '',
                 name: p.name || p.title || 'Ethnic Wear',
                 price: unitPrice,
-                old_price: parsePriceNum(p.old_price || p.mrp || 0) || null,
+                per_piece_price: perPiecePrice,
+                old_price: storedOld,
                 image:
                     p.image ||
                     p.img ||
@@ -585,10 +678,7 @@
                 color: opts.color || '',
                 qty: opts.qty,
                 mcq: itemMcq,
-                full_set_pieces:
-                    pSellingType === 'full_set'
-                        ? Math.max(1, parseInt(opts.full_set_pieces || p.full_set_pieces || 1, 10) || 1)
-                        : 1,
+                full_set_pieces: fsPieces,
             });
         }
 

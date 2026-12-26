@@ -609,10 +609,49 @@
         var price = Math.round(Number(p.effective_price ?? p.effective_customer_price ?? p.price ?? 0));
         var mrp = Math.round(Number(p.old_price || p.mrp || 0));
         var disc = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : Number(p.discount || 0);
+        var curRoleRec = String(
+            window.DT_USER_ROLE ||
+                window.currentUserRole ||
+                (window.DT_LOGGED_USER && (window.DT_LOGGED_USER.role || window.DT_LOGGED_USER.type)) ||
+                (window.isWholesaleUser ? 'wholesale' : '') ||
+                ''
+        )
+            .trim()
+            .toLowerCase();
+        if (!curRoleRec && window.location) {
+            if (/wholesale/i.test(window.location.pathname)) curRoleRec = 'wholesale';
+            else if (/retailer/i.test(window.location.pathname)) curRoleRec = 'retailer';
+            else if (/reseller/i.test(window.location.pathname)) curRoleRec = 'reseller';
+        }
+        if (curRoleRec === 'wholesaler') curRoleRec = 'wholesale';
+        var isFsRec = String(p.selling_type || '').toLowerCase() === 'full_set';
+        var actVarsRec = Array.isArray(p.variants)
+            ? p.variants.filter(function (v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+            : [];
+        var fsPcsRec = isFsRec ? Math.max(1, parseInt(p.full_set_pieces || p.moq_full_set || actVarsRec.length || 1, 10) || 1) : 1;
+        var mcqRec = isFsRec ? 1 : Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
+        var optCntRec = Math.max(
+            actVarsRec.length,
+            (Array.isArray(p.colors) ? p.colors : []).filter(function (c) { return String(c || '').trim(); }).length,
+            (Array.isArray(p.sizes || p.size) ? p.sizes || p.size : []).filter(function (s) { return String(s || '').trim(); }).length,
+            1
+        );
+        var addLbl = 'ADD';
+        var metaNote = '';
+        if (isFsRec) {
+            addLbl = 'SET (' + fsPcsRec + ')';
+            metaNote = '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">Full Set • ' + fsPcsRec + ' pcs</div>';
+        } else if (curRoleRec === 'wholesale' && mcqRec > 1) {
+            addLbl = 'LOT (' + mcqRec + ')';
+            metaNote = '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">MCQ: ' + mcqRec + ' pcs</div>';
+        } else if (!isWish && optCntRec > 1) {
+            addLbl = 'OPTIONS';
+        }
+
         var btnFn = isWish ? 'window.addRecToWishlist(' + pid + ')' : 'window.addRecToCart(' + pid + ')';
         var btnSvg = isWish
             ? '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span>SAVE</span>'
-            : '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>ADD</span>';
+            : '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>' + esc(addLbl) + '</span>';
         var discBadge = disc > 0 ? '<span class="dt-dw-disc-badge">' + disc + '% OFF</span>' : '';
         var mrpHtml = mrp > price && price > 0 ? '<span class="dt-dw-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '';
         return (
@@ -622,6 +661,7 @@
             '<img src="' + esc(img) + '" alt="' + esc(title) + '" class="' + cls + '-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
             '</a>' +
             '<h5 class="' + cls + '-rec-title"><a href="/product.php?id=' + pid + '" style="color:inherit;text-decoration:none;">' + esc(title) + '</a></h5>' +
+            metaNote +
             '<div class="' + (isWish ? 'wd-rec-price-row' : 'cd-price-row') + '">' +
             '<div class="dt-dw-price-stack"><span class="' + cls + '-rec-price">' + (price > 0 ? '₹' + price.toLocaleString('en-IN') : 'Enquire') + '</span>' + mrpHtml + '</div>' +
             '<button type="button" class="' + cls + '-rec-add-btn" onclick="' + btnFn + '">' + btnSvg + '</button>' +
