@@ -2620,9 +2620,9 @@ export function applyBrandText(input, brandName) {
  */
 export function applyBrandHtml(html, brand) {
     const rawName = String((brand && brand.name) || brand || "DT Brand's").trim() || "DT Brand's";
-    let out = String(html ?? '');
-    if (!out || !/jai\s+hanuman/i.test(out)) return out;
-    // Keep apostrophe literal so JSON/double-quoted JS never prints "&#39;", while still escaping <, >, &, "
+    const src = String(html ?? '');
+    if (!src || !/jai\s+hanuman/i.test(src)) return src;
+
     const htmlSafe = rawName
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -2632,20 +2632,53 @@ export function applyBrandHtml(html, brand) {
         .replace(/\\/g, '\\\\')
         .replace(/'/g, "\\'")
         .replace(/</g, '\\u003c')
-        .replace(/>/g, '\\u003e');
+        .replace(/>/g, '\\u003e')
+        .replace(/\r?\n/g, ' ');
     const jsDoubleSafe = rawName
         .replace(/\\/g, '\\\\')
         .replace(/"/g, '\\"')
         .replace(/</g, '\\u003c')
-        .replace(/>/g, '\\u003e');
-    out = out
-        .replace(/DT\s+Brand\\?'s\s*(?:&amp;|&|•|&bull;|\/|\()\s*Jai\s+Hanuman\s+Tex\)?/gi, (m) =>
-            m.includes("\\'") ? jsSingleSafe : m.includes('&amp;') ? htmlSafe : jsDoubleSafe
-        )
-        .replace(/DT\s+Brand&#0*39;s\s*(?:&amp;|&|•|&bull;|\/|\()\s*Jai\s+Hanuman\s+Tex\)?/gi, htmlSafe)
-        .replace(/DT\s+Brands\s+Jai\s+Hanuman\s+Tex/gi, jsDoubleSafe)
-        .replace(/Jai\s+Hanuman\s+Tex\s*(?:•|&bull;)\s*Surat/gi, `${htmlSafe} • Surat`)
-        .replace(/AI\s+Concierge\s*(?:•|&bull;)\s*Jai\s+Hanuman\s+Tex/gi, `AI Concierge • ${jsSingleSafe}`)
-        .replace(/Jai\s+Hanuman\s+Tex/gi, htmlSafe);
-    return out;
+        .replace(/>/g, '\\u003e')
+        .replace(/\r?\n/g, ' ');
+
+    const replaceInText = (text, rep) =>
+        text
+            .replace(/DT\s+Brand\\?'s\s+and\s+Jai\s+Hanuman\s+Tex/gi, rep)
+            .replace(/DT\s+Brand&#0*39;s\s+and\s+Jai\s+Hanuman\s+Tex/gi, rep)
+            .replace(/DT\s+Brand\\?'s\s*(?:&amp;|&|•|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?/gi, rep)
+            .replace(/DT\s+Brand&#0*39;s\s*(?:&amp;|&|•|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?/gi, rep)
+            .replace(/DT\s+Brands\s+Jai\s+Hanuman\s+Tex/gi, rep)
+            .replace(/Jai\s+Hanuman\s+Tex\s*(?:•|&bull;)\s*Surat/gi, `${rep} • Surat`)
+            .replace(/AI\s+Concierge\s*(?:•|&bull;)\s*Jai\s+Hanuman\s+Tex/gi, `AI Concierge • ${rep}`)
+            .replace(/Jai\s+Hanuman\s+Tex/gi, rep);
+
+    // Replace ONLY inside JS string literals per-line (handles regex literals like /'/ safely)
+    const replaceInsideJsStrings = (code) => {
+        if (!/jai\s+hanuman/i.test(code)) return code;
+        return code
+            .split('\n')
+            .map((line) => {
+                if (!/jai\s+hanuman/i.test(line)) return line;
+                // Single left-to-right pass handles both "..." and '...' (and HTML quotes nested inside) cleanly
+                return line.replace(/"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g, (full, dInner, sInner) => {
+                    if (dInner !== undefined) {
+                        return /jai\s+hanuman/i.test(dInner) ? '"' + replaceInText(dInner, jsDoubleSafe) + '"' : full;
+                    }
+                    return /jai\s+hanuman/i.test(sInner) ? "'" + replaceInText(sInner, jsSingleSafe) + "'" : full;
+                });
+            })
+            .join('\n');
+    };
+
+    // Process <script> blocks separately from HTML markup
+    return src.replace(/(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi, (full, openTag, attrs, body, closeTag) => {
+        if (!/jai\s+hanuman/i.test(body)) return full;
+        if (/application\/ld\+json/i.test(attrs || '')) {
+            return openTag + replaceInText(body, jsDoubleSafe) + closeTag;
+        }
+        return openTag + replaceInsideJsStrings(body) + closeTag;
+    }).replace(/(^|<\/script>)([\s\S]*?)(?=<script\b|$)/gi, (full, prefix, chunk) => {
+        if (!/jai\s+hanuman/i.test(chunk)) return full;
+        return prefix + replaceInText(chunk, htmlSafe);
+    });
 }
