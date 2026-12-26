@@ -1662,3 +1662,26 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits(window_start);
+
+-- Core High-Frequency Performance Indexes (Admin Panel + Storefront)
+CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON orders(customer_phone);
+CREATE INDEX IF NOT EXISTS idx_orders_fulfillment ON orders(fulfillment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_channel ON orders(channel);
+CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product_id ON order_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
+CREATE INDEX IF NOT EXISTS idx_products_category_name ON products(category_name);
+CREATE INDEX IF NOT EXISTS idx_products_sku ON products(sku);
+CREATE INDEX IF NOT EXISTS idx_product_variants_product_id ON product_variants(product_id);
+CREATE INDEX IF NOT EXISTS idx_customers_type_status ON customers(type, status);
+CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
+CREATE INDEX IF NOT EXISTS idx_customers_created_at ON customers(created_at);
+CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews(product_id, status);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_cust_status ON support_tickets(customer_id, status);
+CREATE INDEX IF NOT EXISTS idx_returns_order_number ON returns(order_number);
+CREATE INDEX IF NOT EXISTS idx_shipments_order_number ON shipments(order_number);
+CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number);

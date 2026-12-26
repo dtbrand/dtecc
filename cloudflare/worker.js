@@ -1746,6 +1746,11 @@ export default {
             if (path === '/api' || path.startsWith('/api/')) {
                 if (request.method !== 'GET' && request.method !== 'HEAD') {
                     invalidateAdminDashboardCache();
+                    try {
+                        return await routeApiRequest(request, url, env, session, ctx);
+                    } finally {
+                        invalidateAdminDashboardCache();
+                    }
                 }
                 return routeApiRequest(request, url, env, session, ctx);
             }

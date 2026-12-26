@@ -153,12 +153,19 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
         brandsList,
         hsnRows,
     ] = await Promise.all([
-        env.DB.prepare('SELECT * FROM products ORDER BY id ASC').all(),
+        env.DB.prepare(
+            `SELECT id, sku, hsn_code, title, category_name, retail_price, wholesale_price, reseller_price,
+                    moq_full_set, moq_half_set, stock_qty, primary_image, badge, fabric, status,
+                    is_featured, is_bestseller, is_new_arrival
+             FROM products ORDER BY id ASC`
+        ).all(),
         env.DB.prepare("SELECT * FROM categories WHERE status = 'active' ORDER BY display_order ASC").all(),
         env.DB.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200').all(),
         env.DB.prepare(
             `SELECT oi.order_id, oi.product_id, oi.product_title, oi.quantity, oi.total_price, p.category_name
-             FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id`
+             FROM order_items oi
+             LEFT JOIN products p ON p.id = oi.product_id
+             WHERE oi.order_id IN (SELECT id FROM orders ORDER BY id DESC LIMIT 200)`
         ).all(),
         env.DB.prepare('SELECT * FROM customers ORDER BY id DESC LIMIT 200').all(),
         env.DB.prepare("SELECT COUNT(*) AS cnt FROM reviews WHERE status = 'pending'").first(),
