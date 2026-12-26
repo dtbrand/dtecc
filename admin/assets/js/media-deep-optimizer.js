@@ -28,8 +28,48 @@
 
     var autoQueue = [];
     var autoRunning = false;
+    var batchCancelRequested = false;
     var completedUrls = {};
     var queuedUrls = {};
+
+    var PRESETS = {
+        ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 950000 },
+        balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
+        studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1850000 },
+    };
+
+    window.dtGetDeepOptSettings = function () {
+        var auto = true;
+        var preset = 'balanced';
+        var includeVideos = false;
+        try {
+            var a = localStorage.getItem('dt_deep_opt_auto');
+            if (a === '0' || a === 'false') auto = false;
+            var p = localStorage.getItem('dt_deep_opt_preset');
+            if (p && PRESETS[p]) preset = p;
+            var v = localStorage.getItem('dt_deep_opt_videos');
+            if (v === '1' || v === 'true') includeVideos = true;
+        } catch (_e) {}
+        return {
+            auto: auto,
+            preset: preset,
+            includeVideos: includeVideos,
+            config: PRESETS[preset] || PRESETS.balanced,
+        };
+    };
+
+    window.dtSetDeepOptSettings = function (patch) {
+        try {
+            if (patch && typeof patch.auto === 'boolean') localStorage.setItem('dt_deep_opt_auto', patch.auto ? '1' : '0');
+            if (patch && patch.preset && PRESETS[patch.preset]) localStorage.setItem('dt_deep_opt_preset', patch.preset);
+            if (patch && typeof patch.includeVideos === 'boolean') localStorage.setItem('dt_deep_opt_videos', patch.includeVideos ? '1' : '0');
+        } catch (_e) {}
+        return window.dtGetDeepOptSettings();
+    };
+
+    window.dtCancelDeepOptBatch = function () {
+        batchCancelRequested = true;
+    };
 
     function getCsrf() {
         return (
@@ -389,6 +429,7 @@
             var origBlob = await res.blob();
             var oldSize = origBlob.size || Number(item.size || 0);
 
+            var sCfg = window.dtGetDeepOptSettings().config;
             var optResult;
             if (isVideo) {
                 if (!cfg.allowVideoReencode && origBlob.size > 15 * 1024 * 1024) {
@@ -406,8 +447,8 @@
                 }
                 onProgress({ phase: 'optimizing', pct: 20, message: 'Deep compressing video…' });
                 optResult = await window.dtDeepOptimizeVideo(origBlob, {
-                    maxWidth: cfg.videoMaxWidth || 720,
-                    videoBitsPerSecond: cfg.videoBitsPerSecond || 1350000,
+                    maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 720,
+                    videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 1350000,
                     onProgress: function (vp) {
                         onProgress({ phase: 'optimizing', pct: 20 + Math.round(vp * 0.6), message: 'Compressing video ' + vp + '%…' });
                     },
@@ -415,8 +456,8 @@
             } else {
                 onProgress({ phase: 'optimizing', pct: 35, message: 'Pass-2 WebP deep optimizing…' });
                 optResult = await window.dtDeepOptimizeImage(origBlob, {
-                    maxWidth: cfg.maxWidth || 1440,
-                    quality: cfg.quality || 0.72,
+                    maxWidth: cfg.maxWidth || sCfg.maxWidth || 1440,
+                    quality: cfg.quality || sCfg.quality || 0.72,
                 });
             }
 
@@ -498,6 +539,8 @@
      */
     window.dtQueuePostSaveDeepOptimize = function (item, opts) {
         if (!item || !item.url || completedUrls[item.url] || queuedUrls[item.url]) return;
+        var st = window.dtGetDeepOptSettings();
+        if (!st.auto && !(opts && opts.force)) return;
         queuedUrls[item.url] = true;
         autoQueue.push({ item: item, opts: opts || {} });
         if (autoRunning) return;
@@ -530,15 +573,26 @@
     window.dtDeepOptimizeGalleryBatch = async function (items, opts) {
         var cfg = opts || {};
         var onStep = typeof cfg.onStep === 'function' ? cfg.onStep : function () {};
+        var sCfg = window.dtGetDeepOptSettings();
+        batchCancelRequested = false;
         var targets = (Array.isArray(items) ? items : []).filter(function (i) {
             return i && (i.deletable || i.source === 'upload') && i.ext !== 'svg' && i.ext !== 'gif';
+        });
+        // Prioritize heaviest files first so biggest mobile speed wins happen immediately!
+        targets.sort(function (a, b) {
+            return Number(b.size || 0) - Number(a.size || 0);
         });
         var optimizedCount = 0;
         var skippedCount = 0;
         var errorCount = 0;
         var totalSavedBytes = 0;
+        var cancelled = false;
 
         for (var i = 0; i < targets.length; i++) {
+            if (batchCancelRequested) {
+                cancelled = true;
+                break;
+            }
             var item = targets[i];
             onStep({
                 index: i + 1,
@@ -550,9 +604,11 @@
                 totalSavedBytes: totalSavedBytes,
             });
             var res = await window.dtReoptimizeGalleryItem(item, {
-                allowVideoReencode: Boolean(cfg.allowVideoReencode),
-                maxWidth: cfg.maxWidth || 1440,
-                quality: cfg.quality || 0.72,
+                allowVideoReencode: cfg.allowVideoReencode !== undefined ? Boolean(cfg.allowVideoReencode) : sCfg.includeVideos,
+                maxWidth: cfg.maxWidth || sCfg.config.maxWidth,
+                quality: cfg.quality || sCfg.config.quality,
+                videoMaxWidth: cfg.videoMaxWidth || sCfg.config.videoMaxWidth,
+                videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.config.videoBitsPerSecond,
             });
             if (res.status === 'optimized') {
                 optimizedCount++;
@@ -580,12 +636,17 @@
             skippedCount: skippedCount,
             errorCount: errorCount,
             totalSavedBytes: totalSavedBytes,
+            cancelled: cancelled,
         };
     };
 
     window.DT_MEDIA_DEEP_OPT = {
-        version: '1.0.0',
+        version: '1.1.0',
+        presets: PRESETS,
         completed: completedUrls,
+        getSettings: window.dtGetDeepOptSettings,
+        setSettings: window.dtSetDeepOptSettings,
+        cancelBatch: window.dtCancelDeepOptBatch,
         optimizeImage: window.dtDeepOptimizeImage,
         optimizeVideo: window.dtDeepOptimizeVideo,
         reoptimizeItem: window.dtReoptimizeGalleryItem,

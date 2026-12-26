@@ -7886,6 +7886,20 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             contentType: cleanMime,
             uploadedBy: session.admin?.email || existing.uploaded_by || 'admin',
         });
+        // Clean stale KV chunk manifest when a previously chunked object shrinks into a single KV blob
+        if (env.KV && String(existing.storage_backend || '') === 'cloudflare_kv_chunked' && stored.storage_backend === 'cloudflare_kv') {
+            try {
+                const rawMan = await env.KV.get(`manifest:${fileKey}`);
+                if (rawMan) {
+                    const man = JSON.parse(rawMan);
+                    const total = Number(man?.totalChunks || 0);
+                    for (let ci = 0; ci < total; ci++) {
+                        await env.KV.delete(`chunk:${fileKey}:${ci}`).catch(() => null);
+                    }
+                    await env.KV.delete(`manifest:${fileKey}`).catch(() => null);
+                }
+            } catch {}
+        }
         const savedBytes = oldSize > 0 ? Math.max(0, oldSize - newSize) : 0;
         const savedPct = oldSize > 0 ? Math.max(1, Math.round((savedBytes / oldSize) * 100)) : 0;
         await logAudit(

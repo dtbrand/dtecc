@@ -3368,10 +3368,35 @@ window.showToast = window.showToast || function(msg, type) {
                     <div class="ml-pills" id="mlFilterPills">
                         <button type="button" class="ml-pill active" data-filter="all">All <span class="ml-pill-count" id="mlCntAll">0</span></button>
                         <button type="button" class="ml-pill" data-filter="upload">Uploads <span class="ml-pill-count" id="mlCntUpload">0</span></button>
+                        <button type="button" class="ml-pill" data-filter="heavy">Heavy (&gt;250 KB) <span class="ml-pill-count" id="mlCntHeavy">0</span></button>
                         <button type="button" class="ml-pill" data-filter="image">Images <span class="ml-pill-count" id="mlCntImage">0</span></button>
                         <button type="button" class="ml-pill" data-filter="video">Videos <span class="ml-pill-count" id="mlCntVideo">0</span></button>
                         <button type="button" class="ml-pill" data-filter="webp">WebP <span class="ml-pill-count" id="mlCntWebp">0</span></button>
                         <button type="button" class="ml-pill" data-filter="pngjpg">PNG / JPG <span class="ml-pill-count" id="mlCntPngJpg">0</span></button>
+                    </div>
+                    <!-- Pass-2 Post-Save Deep Optimizer Studio Bar -->
+                    <div id="mlDeepOptBar" style="margin-top:10px; padding:9px 12px; background:linear-gradient(135deg,#FFFDF8 0%,#FAF5E8 100%); border:1px solid rgba(212,175,55,0.55); border-radius:9px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.74rem; color:#5A4210;">
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <strong style="color:#181512;">&#9889; Pass-2 Deep Optimizer</strong>
+                            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700;">
+                                <input type="checkbox" id="mlDeepAutoToggle" checked style="accent-color:#8A681F;"> Auto after save
+                            </label>
+                            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700;">
+                                <input type="checkbox" id="mlDeepVideoToggle" style="accent-color:#8A681F;"> Include videos (&le;25 MB)
+                            </label>
+                            <select id="mlDeepPresetSelect" aria-label="Optimization preset" style="height:28px; border:1px solid #D4AF37; border-radius:6px; background:#fff; color:#181512; font-size:0.72rem; font-weight:700; padding:0 8px;">
+                                <option value="balanced">Balanced (1440px • q0.72)</option>
+                                <option value="ultra_light">Ultra Light (1200px • q0.62)</option>
+                                <option value="studio_crisp">Studio Crisp (1600px • q0.80)</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span id="mlDeepStatsText" style="font-weight:700; color:#15803D;">Saved this session: 0 KB</span>
+                            <button type="button" id="mlDeepCancelBtn" class="ml-btn del" style="display:none; height:26px; padding:0 10px;">Stop</button>
+                        </div>
+                    </div>
+                    <div id="mlDeepProgWrap" style="display:none; margin-top:6px; height:6px; background:#EFEAE0; border-radius:999px; overflow:hidden;">
+                        <div id="mlDeepProgFill" style="height:100%; width:0%; background:linear-gradient(90deg,#8A681F,#D4AF37); transition:width 0.2s ease;"></div>
                     </div>
                 </div>
 
@@ -3468,7 +3493,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt3"></script>
-<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt1"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt2"></script>
 <script>
 (function () {
     'use strict';
@@ -3548,7 +3573,9 @@ window.showToast = window.showToast || function(msg, type) {
         setT('mlKpiVideos', String(videos));
         setT('mlKpiSize', fmtBytes(bytes));
         setT('mlCntAll', String(total));
+        const heavy = ALL_ITEMS.filter(i => Number(i.size || 0) > 250 * 1024).length;
         setT('mlCntUpload', String(uploads));
+        setT('mlCntHeavy', String(heavy));
         setT('mlCntImage', String(images));
         setT('mlCntVideo', String(videos));
         setT('mlCntWebp', String(webp));
@@ -3559,6 +3586,7 @@ window.showToast = window.showToast || function(msg, type) {
         const q = ACTIVE_QUERY.trim().toLowerCase();
         const list = ALL_ITEMS.filter(i => {
             if (ACTIVE_FILTER === 'upload' && i.source !== 'upload') return false;
+            if (ACTIVE_FILTER === 'heavy' && Number(i.size || 0) <= 250 * 1024) return false;
             if (ACTIVE_FILTER === 'image' && i.kind !== 'image') return false;
             if (ACTIVE_FILTER === 'video' && i.kind !== 'video') return false;
             if (ACTIVE_FILTER === 'webp' && i.ext !== 'webp') return false;
@@ -3860,6 +3888,31 @@ window.showToast = window.showToast || function(msg, type) {
 
         document.getElementById('mlSearch').addEventListener('input', e => { ACTIVE_QUERY = e.target.value; render(); });
         document.getElementById('mlSort').addEventListener('change', e => { ACTIVE_SORT = e.target.value; render(); });
+        let SESSION_SAVED_BYTES = 0;
+        const deepAutoChk = document.getElementById('mlDeepAutoToggle');
+        const deepVidChk = document.getElementById('mlDeepVideoToggle');
+        const deepPresetSel = document.getElementById('mlDeepPresetSelect');
+        const deepStatsTxt = document.getElementById('mlDeepStatsText');
+        const deepCancelBtn = document.getElementById('mlDeepCancelBtn');
+        const deepProgWrap = document.getElementById('mlDeepProgWrap');
+        const deepProgFill = document.getElementById('mlDeepProgFill');
+        if (typeof window.dtGetDeepOptSettings === 'function') {
+            const ds = window.dtGetDeepOptSettings();
+            if (deepAutoChk) deepAutoChk.checked = ds.auto;
+            if (deepVidChk) deepVidChk.checked = ds.includeVideos;
+            if (deepPresetSel) deepPresetSel.value = ds.preset;
+        }
+        if (deepAutoChk) deepAutoChk.addEventListener('change', () => window.dtSetDeepOptSettings && window.dtSetDeepOptSettings({ auto: deepAutoChk.checked }));
+        if (deepVidChk) deepVidChk.addEventListener('change', () => window.dtSetDeepOptSettings && window.dtSetDeepOptSettings({ includeVideos: deepVidChk.checked }));
+        if (deepPresetSel) deepPresetSel.addEventListener('change', () => window.dtSetDeepOptSettings && window.dtSetDeepOptSettings({ preset: deepPresetSel.value }));
+        if (deepCancelBtn) deepCancelBtn.addEventListener('click', () => { window.dtCancelDeepOptBatch && window.dtCancelDeepOptBatch(); deepCancelBtn.textContent = 'Stopping…'; });
+        window.addEventListener('dt:media-deep-optimized', (ev) => {
+            const det = ev && ev.detail;
+            if (det && det.status === 'optimized' && Number(det.savedBytes || 0) > 0) {
+                SESSION_SAVED_BYTES += Number(det.savedBytes || 0);
+                if (deepStatsTxt) deepStatsTxt.textContent = 'Saved this session: ' + fmtBytes(SESSION_SAVED_BYTES);
+            }
+        });
         const deepAllBtn = document.getElementById('mlDeepOptAllBtn');
         if (deepAllBtn) {
             deepAllBtn.addEventListener('click', async () => {
@@ -3870,21 +3923,30 @@ window.showToast = window.showToast || function(msg, type) {
                     return;
                 }
                 deepAllBtn.disabled = true;
+                if (deepCancelBtn) { deepCancelBtn.style.display = 'inline-flex'; deepCancelBtn.textContent = 'Stop'; }
+                if (deepProgWrap) deepProgWrap.style.display = 'block';
+                if (deepProgFill) deepProgFill.style.width = '4%';
                 const origTxt = deepAllBtn.innerHTML;
                 const summary = await window.dtDeepOptimizeGalleryBatch(targets, {
-                    allowVideoReencode: false,
+                    allowVideoReencode: Boolean(deepVidChk && deepVidChk.checked),
                     onStep: (st) => {
                         deepAllBtn.textContent = 'Pass-2 ' + st.index + '/' + st.total + '…';
+                        if (deepProgFill) deepProgFill.style.width = Math.max(4, Math.round((st.index / Math.max(1, st.total)) * 100)) + '%';
                         if (st.result && st.result.status === 'optimized') {
                             st.item.size = st.result.newSize;
                             st.item.saved_pct_p2 = st.result.savedPct;
+                            st.item.mtime = Math.floor(Date.now() / 1000);
                             render();
                         }
                     }
                 });
                 deepAllBtn.disabled = false;
                 deepAllBtn.innerHTML = origTxt;
-                if (summary.optimizedCount > 0) {
+                if (deepCancelBtn) deepCancelBtn.style.display = 'none';
+                setTimeout(() => { if (deepProgWrap) deepProgWrap.style.display = 'none'; }, 1200);
+                if (summary.cancelled) {
+                    notify('Pass-2 stopped — saved ' + fmtBytes(summary.totalSavedBytes) + ' across ' + summary.optimizedCount + ' file(s).', 'info');
+                } else if (summary.optimizedCount > 0) {
                     notify('Pass-2 optimized ' + summary.optimizedCount + ' file(s), saved ' + fmtBytes(summary.totalSavedBytes) + '!', 'success');
                 } else {
                     notify('All ' + summary.total + ' gallery files are already optimal.', 'info');
