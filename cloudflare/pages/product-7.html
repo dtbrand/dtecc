@@ -8837,7 +8837,7 @@ window.DT_SAVED_ADDRESSES = [];
         window.pdpVideosData = [];
         window.pdpWhatsAppNumber = "917046363528";
     </script>
-    <script src="/assets/js/singleproduct.js?v=pdp2"></script>
+    <script src="/assets/js/singleproduct.js?v=pdp3"></script>
 
 <!-- ════════════ SMART WHATSAPP SHARE MODAL (Meesho-Grade Flow) ════════════ -->
 <!-- Include JSZip for optional Archive Packaging -->
@@ -10587,9 +10587,9 @@ body.reels-open #dtMobileBottomNav {
 
             var mediaHtml = '';
             if (vidSrc !== '') {
-                mediaHtml = '<video class="reel-video" loop playsinline preload="auto"' + (poster ? ' poster="' + reEsc(poster) + '"' : '') + (isMuted ? ' muted' : '') + '>' +
-                              '<source src="' + reEsc(vidSrc) + '" type="video/mp4">' +
-                          '</video>';
+                var isStartSlide = idx === (typeof startIdx === 'number' ? startIdx : 0);
+                mediaHtml = '<video class="reel-video" src="' + reEsc(vidSrc) + '" loop playsinline webkit-playsinline preload="auto"' + (isStartSlide ? ' autoplay' : '') + (isMuted ? ' muted' : '') + ' disablepictureinpicture style="background:#0f0d0a;"></video>' +
+                            '<div class="reel-buffer-ring" aria-hidden="true"></div>';
             } else if (embedSrc !== '') {
                 mediaHtml = '<iframe class="reel-video reel-embed" src="' + reEsc(embedSrc) + '" title="' + pName + '" ' +
                               'allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" ' +
@@ -10696,9 +10696,12 @@ body.reels-open #dtMobileBottomNav {
         if (targetIndex < 0 || targetIndex >= slides.length) targetIndex = 0;
         if (slides[targetIndex]) {
             slides[targetIndex].scrollIntoView();
-            setTimeout(function() {
-                playSlide(slides[targetIndex]);
-            }, 100);
+            // Direct instant playback (zero 100ms delay, zero poster flash)
+            playSlide(slides[targetIndex]);
+            if (slides[targetIndex + 1]) {
+                var nextVid = slides[targetIndex + 1].querySelector('video');
+                if (nextVid && nextVid.preload !== 'auto') nextVid.preload = 'auto';
+            }
         }
         return true;
     };
@@ -10745,6 +10748,19 @@ body.reels-open #dtMobileBottomNav {
         if (!slide) return;
         var video = slide.querySelector('video');
         if (video) {
+            // Toggle sleek gold spinner only while frames buffer (never flash a photo)
+            var setBuf = function(on) { slide.classList.toggle('is-buffering', !!on); };
+            if (!video.__dtBufBound) {
+                video.__dtBufBound = true;
+                video.addEventListener('waiting', function() { setBuf(true); });
+                video.addEventListener('loadstart', function() { if (video.readyState < 2) setBuf(true); });
+                video.addEventListener('playing', function() { setBuf(false); });
+                video.addEventListener('canplay', function() { setBuf(false); });
+                video.addEventListener('loadeddata', function() { setBuf(false); });
+                video.addEventListener('error', function() { setBuf(false); });
+            }
+            if (video.readyState >= 2) setBuf(false);
+            else setBuf(true);
             video.muted = isMuted;
             var playPromise = video.play();
             if (playPromise !== undefined) {
@@ -10962,7 +10978,7 @@ body.reels-open #dtMobileBottomNav {
 <script src="/assets/js/dt-cart-sync.js?v=1798241800"></script>
 
 <!-- ════════════ MASTER LUXURY FOOTER ════════════ -->
-<link rel="stylesheet" href="/assets/css/footer.css?v=crm21">
+<link rel="stylesheet" href="/assets/css/footer.css?v=crm22">
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">

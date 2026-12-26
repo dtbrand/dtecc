@@ -1170,8 +1170,7 @@ ${pdpBootstrapLines}
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                        const posterAttr =
-                            isVid && deskImg && !isVidUrl(deskImg) ? ` poster="${escapeHtml(deskImg)}"` : '';
+                        const posterAttr = '';
                         const badge = b.badge_text || b.badge || '';
                         const title = b.title || "DT Brand's";
                         const sub = b.subtitle || '';

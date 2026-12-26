@@ -1042,9 +1042,7 @@
                         '<div class="pdp-lb-video-wrap">' +
                         '<video src="' +
                         item.src +
-                        '" ' +
-                        (item.poster ? 'poster="' + item.poster + '"' : '') +
-                        ' controls autoplay playsinline preload="auto"></video>' +
+                        '" controls autoplay playsinline webkit-playsinline preload="auto" style="background:#0f0d0a;"></video>' +
                         '</div>' +
                         '</div>'
                     );

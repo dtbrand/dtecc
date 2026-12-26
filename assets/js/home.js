@@ -2883,7 +2883,7 @@
                     var rReviews = Number(rp.reviews_count || 0);
                     var noImg = rImg === '/assets/images/no-image.svg';
                     var coverHtml = useVideoCover
-                        ? '<video src="' + escHomeAttr(vidUrl) + '"' + (!noImg ? ' poster="' + escHomeAttr(rImg) + '"' : '') + ' class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="metadata"></video>'
+                        ? '<video src="' + escHomeAttr(vidUrl) + '" class="reel-img reel-cover-video" autoplay muted playsinline webkit-playsinline loop preload="auto" disablepictureinpicture style="background:#0f0d0a;"></video>'
                         : '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />';
                     return (
                         '<div class="home-reel-card" data-product-id="' + escHomeAttr(pid) + '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' + pid + ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +

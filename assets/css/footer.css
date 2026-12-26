@@ -3294,3 +3294,31 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     background: #f5e9cb;
     border-color: #b8860b;
 }
+
+/* Direct Instant Video Reels (zero poster photo flash, sleek buffering ring) */
+.reel-media-box,
+.reel-slide {
+    background: #0f0d0a !important;
+}
+.reel-slide .reel-buffer-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 38px;
+    height: 38px;
+    margin: -19px 0 0 -19px;
+    border-radius: 50%;
+    border: 3px solid rgba(212, 175, 55, 0.22);
+    border-top-color: #f3d97e;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+    transition: opacity 0.16s ease;
+    animation: dtReelBufSpin 0.8s linear infinite;
+}
+.reel-slide.is-buffering .reel-buffer-ring {
+    opacity: 1;
+}
+@keyframes dtReelBufSpin {
+    to { transform: rotate(360deg); }
+}
