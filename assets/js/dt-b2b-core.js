@@ -4322,6 +4322,11 @@
             if (typeof window.showWsToast === 'function') window.showWsToast('Order details not found. Please refresh.', 'error');
             return;
         }
+        // Close Order Details modal if opened from inside it so modals never stack
+        var detModal = document.getElementById('wsOrderDetailsModal');
+        if (detModal && detModal.classList.contains('active')) {
+            detModal.classList.remove('active');
+        }
         if (kind === 'cancel') {
             openOrderCancelModal(ord, ch);
         } else if (kind === 'return_exchange') {

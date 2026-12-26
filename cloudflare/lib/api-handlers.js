@@ -4447,7 +4447,7 @@ async function handleOrders(request, url, env, session) {
             let deliveredRaw = String(ord.delivered_at || '').trim();
             if (!deliveredRaw) {
                 const ev = await env.DB.prepare(
-                    "SELECT created_at FROM shipment_events WHERE UPPER(order_number) = UPPER(?) AND LOWER(COALESCE(status, '')) LIKE '%deliver%' ORDER BY id DESC LIMIT 1"
+                    "SELECT created_at FROM shipping_audit_logs WHERE UPPER(order_number) = UPPER(?) AND LOWER(COALESCE(event_type, '')) LIKE '%deliver%' ORDER BY id DESC LIMIT 1"
                 )
                     .bind(ord.order_number)
                     .first()
