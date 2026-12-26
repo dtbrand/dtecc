@@ -617,7 +617,9 @@ if (!window.allProducts || !window.allProducts.length) {
         if (typeof window.dtRemoveWishlistItem === 'function' && item && item.id) {
             window.dtRemoveWishlistItem(item.id);
         }
-        if (typeof window.dtAddToCart === 'function') {
+        if (typeof window.dtSmartAdd === 'function') {
+            window.dtSmartAdd(item);
+        } else if (typeof window.dtAddToCart === 'function') {
             window.dtAddToCart(item, { qty: 1, openDrawer: true });
         } else if (typeof window.addToCart === 'function') {
             window.addToCart(item);

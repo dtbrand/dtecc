@@ -722,9 +722,22 @@ if (!window.allProducts || !window.allProducts.length) {
             return;
         }
         if (role === 'wholesale') {
+            var wsVars = Array.isArray(p.variants) ? p.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; }) : [];
             var mcq = Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
+            if (wsVars.length > 0 && mcq <= 1) {
+                mcq = Math.max(1, wsVars.reduce(function(s, v) { return s + Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1); }, 0));
+            }
+            var cCnt = (Array.isArray(p.colors) ? p.colors : []).filter(function(c) { return String(c || '').trim(); }).length;
+            var sCnt = (Array.isArray(p.sizes || p.size) ? (p.sizes || p.size) : []).filter(function(s) { return String(s || '').trim(); }).length;
             if (typeof window.dtAddToCart === 'function') {
-                window.dtAddToCart(p, { qty: mcq, mcq: mcq, openDrawer: true });
+                window.dtAddToCart(p, {
+                    qty: mcq,
+                    mcq: mcq,
+                    lot_type: 'single',
+                    color: cCnt > 0 ? ('All Colors (' + cCnt + ')') : '',
+                    size: sCnt > 0 ? ('All Sizes (' + sCnt + ')') : '',
+                    openDrawer: true
+                });
             }
             return;
         }

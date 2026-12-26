@@ -13682,7 +13682,10 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     .toLowerCase();
                 const lotType = lotRaw === 'full_set' || lotRaw === 'set' ? 'full_set' : 'single';
                 const qty = Math.max(1, Number(it.qty || it.quantity || 1));
-                const key = `${pid}|${vid || 0}|${color.toLowerCase()}|${size.toLowerCase()}|${lotType}`;
+                const key =
+                    lotType === 'full_set'
+                        ? `${pid}|0|full_set`
+                        : `${pid}|${vid || 0}|${color.toLowerCase()}|${size.toLowerCase()}|${lotType}`;
                 if (merged.has(key)) {
                     merged.get(key).quantity += qty;
                 } else {
@@ -13758,13 +13761,16 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 const nextList = [];
                 for (const row of existing) {
                     const sameProd = Number(row.product_id) === pid;
+                    const rowLot = String(row.lot_type || 'single').toLowerCase();
                     const sameVar =
-                        vid && row.variant_id
-                            ? Number(row.variant_id) === vid
-                            : Number(row.variant_id || 0) === Number(vid || 0) &&
-                              String(row.color || '').toLowerCase() === cLow &&
-                              String(row.size || '').toLowerCase() === sLow &&
-                              String(row.lot_type || 'single').toLowerCase() === lLow;
+                        lLow === 'full_set' || rowLot === 'full_set'
+                            ? lLow === rowLot
+                            : vid && row.variant_id
+                              ? Number(row.variant_id) === vid
+                              : Number(row.variant_id || 0) === Number(vid || 0) &&
+                                String(row.color || '').toLowerCase() === cLow &&
+                                String(row.size || '').toLowerCase() === sLow &&
+                                rowLot === lLow;
                     if (sameProd && sameVar) {
                         matched = true;
                         if (qtyVal > 0 || action === 'add') {
@@ -13791,9 +13797,18 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             const sTarget = String(body.size || '')
                 .trim()
                 .toLowerCase();
+            const lotTargetRaw = String(body.lot_type || '')
+                .trim()
+                .toLowerCase();
+            const lotTarget = lotTargetRaw === 'full_set' || lotTargetRaw === 'set' ? 'full_set' : lotTargetRaw;
             const existing = await loadStoredCart();
             const filtered = existing.filter((row) => {
                 if (Number(row.product_id) !== pid) return true;
+                const rowLot = String(row.lot_type || 'single').toLowerCase();
+                if (lotTarget === 'full_set') {
+                    return rowLot !== 'full_set';
+                }
+                if (lotTarget && rowLot !== lotTarget) return true;
                 if (vid !== null && Number(row.variant_id || 0) !== vid) return true;
                 if (cTarget && String(row.color || '').toLowerCase() !== cTarget) return true;
                 if (sTarget && String(row.size || '').toLowerCase() !== sTarget) return true;

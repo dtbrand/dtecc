@@ -2903,91 +2903,7 @@
 
     /* ── Direct Add Wholesale Lot to Cart with Smart Button Feedback ── */
     window.directAddWholesaleToCart = function (prodOrId, btn) {
-        try {
-            var prod =
-                typeof prodOrId === 'object' && prodOrId !== null
-                    ? prodOrId
-                    : (window.allProducts || []).find(function (p) {
-                          return Number(p.id) === Number(prodOrId);
-                      }) || null;
-            // The fallback here used to invent a product at Rs 2,199 with an MOQ of 12,
-            // so an id that is no longer in the catalogue still produced a priced line.
-            if (!prod || !prod.id) {
-                if (typeof window.showWsToast === 'function') {
-                    window.showWsToast('That product is not in the catalogue any more. Please refresh the page.');
-                }
-                return;
-            }
-            var raw = localStorage.getItem('dtbrands_cart');
-            var cart = raw ? JSON.parse(raw) : [];
-            var prodId = prod.id;
-            var exists = cart.find(function (item) {
-                return Number(item.id) === Number(prodId);
-            });
-            var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.wholesale_price ?? 0);
-            var isFullSet = String(prod.selling_type || '').toLowerCase() === 'full_set';
-            var fullSetPcs = Math.max(
-                1,
-                Number(prod.full_set_pieces || prod.wholesaler_mcq || prod.moq_full_set || prod.moq || 1)
-            );
-            var mcqQty = Math.max(
-                1,
-                Number(prod.wholesaler_mcq || prod.full_set_pieces || prod.moq || prod.moq_single || 1)
-            );
-            var addQty = isFullSet ? fullSetPcs : mcqQty;
-            var allCols = Array.isArray(prod.colors) && prod.colors.length
-                ? prod.colors.filter(Boolean).join(', ')
-                : String(prod.color || '');
-            var allSizes = Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
-                ? (prod.sizes || prod.size).filter(Boolean).join(', ')
-                : '';
-            if (exists) {
-                exists.qty = (Number(exists.qty) || 0) + addQty;
-                exists.moq = addQty;
-                exists.mcq = addQty;
-                if (isFullSet) exists.full_set_pieces = fullSetPcs;
-            } else {
-                cart.push({
-                    id: prod.id,
-                    product_id: prod.id,
-                    name: prod.name || prod.title || 'Product',
-                    price: unitPrice,
-                    wholesale_price: unitPrice,
-                    retail_price: Number(prod.old_price) || Number(prod.mrp) || Number(prod.retail_price) || 0,
-                    qty: addQty,
-                    image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
-                    color: allCols,
-                    size: allSizes,
-                    moq: addQty,
-                    mcq: addQty,
-                    full_set_pieces: isFullSet ? fullSetPcs : 1,
-                    product_type: isFullSet ? 'full_set' : 'single_piece',
-                    selling_type: prod.selling_type || 'single_piece',
-                    category: prod.category || prod.category_name || '',
-                });
-            }
-            localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
-            if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
-            window.updateWholesaleCartBadge();
-
-            // Button Ripple & Check Animation
-            if (btn) {
-                btn.classList.add('added');
-                btn.innerHTML =
-                    '<svg style="width:14px;height:14px;stroke:#FFFFFF;fill:none;stroke-width:2.8;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-                setTimeout(function () {
-                    btn.classList.remove('added');
-                    btn.innerHTML =
-                        '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
-                }, 1400);
-            }
-
-            if (typeof window.showWsToast === 'function') {
-                window.showWsToast('Added ' + prod.name + ' (' + addQty + ' Pcs Lot) to Cart!', 'cart');
-            }
-        } catch (e) {
-            console.error(e);
-        }
+        return directAddWholesaleToCart(prodOrId, btn);
     };
     window.openQuickOrderModal = function (prodOrId) {
         var prod =
@@ -4339,7 +4255,7 @@
 })();
 
 // ── Direct Wholesale / Retailer Cart & Wishlist Helper Functions ──
-function directAddWholesaleToCart(prodOrId, _btn) {
+function directAddWholesaleToCart(prodOrId, btn) {
     try {
         var prod =
             typeof prodOrId === 'object' && prodOrId !== null
@@ -4347,73 +4263,133 @@ function directAddWholesaleToCart(prodOrId, _btn) {
                 : (window.allProducts || []).find(function (p) {
                       return Number(p.id) === Number(prodOrId);
                   }) || null;
-        // The fallback here used to invent a product at Rs 2,199 with an MOQ of 12,
-        // so an id that is no longer in the catalogue still produced a priced line.
         if (!prod || !prod.id) {
             if (typeof window.showWsToast === 'function') {
                 window.showWsToast('That product is not in the catalogue any more. Please refresh the page.');
             }
             return;
         }
-        var raw = localStorage.getItem('dtbrands_cart');
-        var cart = raw ? JSON.parse(raw) : [];
-        var prodId = prod.id;
-        var exists = cart.find(function (item) {
-            return Number(item.id) === Number(prodId);
-        });
-        var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.wholesale_price ?? 0);
+        var activeVars = Array.isArray(prod.variants)
+            ? prod.variants.filter(function (v) {
+                  return v && String(v.status || 'active').toLowerCase() === 'active';
+              })
+            : [];
         var isFullSet = String(prod.selling_type || '').toLowerCase() === 'full_set';
         var fullSetPcs = Math.max(
             1,
-            Number(prod.full_set_pieces || prod.wholesaler_mcq || prod.moq_full_set || prod.moq || 1)
+            Number(prod.full_set_pieces || prod.moq_full_set || activeVars.length || prod.wholesaler_mcq || 1)
         );
-        var mcqQty = Math.max(
-            1,
-            Number(prod.wholesaler_mcq || prod.full_set_pieces || prod.moq || prod.moq_single || 1)
-        );
-        var addQty = isFullSet ? fullSetPcs : mcqQty;
-        var allCols = Array.isArray(prod.colors) && prod.colors.length
-            ? prod.colors.filter(Boolean).join(', ')
-            : String(prod.color || '');
-        var allSizes = Array.isArray(prod.sizes || prod.size) && (prod.sizes || prod.size).length
-            ? (prod.sizes || prod.size).filter(Boolean).join(', ')
-            : '';
-        if (exists) {
-            exists.qty = (Number(exists.qty) || 0) + addQty;
-            exists.moq = addQty;
-            exists.mcq = addQty;
-            if (isFullSet) exists.full_set_pieces = fullSetPcs;
-        } else {
-            cart.push({
-                id: prod.id,
-                product_id: prod.id,
-                name: prod.name || prod.title || 'Product',
-                price: unitPrice,
-                wholesale_price: unitPrice,
-                retail_price: Number(prod.old_price) || Number(prod.mrp) || Number(prod.retail_price) || 0,
-                qty: addQty,
-                image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
-                color: allCols,
-                size: allSizes,
-                moq: addQty,
-                mcq: addQty,
-                full_set_pieces: isFullSet ? fullSetPcs : 1,
-                product_type: isFullSet ? 'full_set' : 'single_piece',
-                selling_type: prod.selling_type || 'single_piece',
-                category: prod.category || prod.category_name || '',
-            });
+        var mcqQty = Math.max(1, Number(prod.wholesaler_mcq || prod.moq_single || prod.moq || 1));
+        if (!isFullSet && activeVars.length > 0 && mcqQty <= 1) {
+            mcqQty = Math.max(
+                1,
+                activeVars.reduce(function (s, v) {
+                    return s + Math.max(1, Number(v.mcq_ratio || 1));
+                }, 0)
+            );
         }
-        localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
-        window.cartState = cart;
-        if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
-        if (typeof window.renderCart === 'function') window.renderCart();
-        if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
-        if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
-        if (typeof window.showWsToast === 'function')
+        var colSet = {};
+        var sizeSet = {};
+        activeVars.forEach(function (v) {
+            var cn = String(v.color_name || v.color || '').trim();
+            var sn = String(v.size_name || v.size || '').trim();
+            if (cn) colSet[cn] = true;
+            if (sn) sizeSet[sn] = true;
+        });
+        var cCount = Object.keys(colSet).length || (Array.isArray(prod.colors) ? prod.colors.filter(Boolean).length : 0);
+        var sCount =
+            Object.keys(sizeSet).length ||
+            (Array.isArray(prod.sizes || prod.size) ? (prod.sizes || prod.size).filter(Boolean).length : 0);
+
+        if (typeof window.dtAddToCart === 'function') {
+            var added = window.dtAddToCart(
+                prod,
+                isFullSet
+                    ? {
+                          qty: 1,
+                          full_set_pieces: fullSetPcs,
+                          lot_type: 'full_set',
+                          size: 'Full Set',
+                          color: 'All Colors',
+                          openDrawer: true,
+                      }
+                    : {
+                          qty: mcqQty,
+                          mcq: mcqQty,
+                          lot_type: 'single',
+                          size: sCount > 0 ? 'All Sizes (' + sCount + ')' : '',
+                          color: cCount > 0 ? 'All Colors (' + cCount + ')' : '',
+                          openDrawer: true,
+                      }
+            );
+            if (!added) return;
+        } else {
+            var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.wholesale_price ?? 0);
+            var setPrice = isFullSet ? Math.round(unitPrice * fullSetPcs * 100) / 100 : unitPrice;
+            var raw = localStorage.getItem('dtbrands_cart');
+            var cart = raw ? JSON.parse(raw) : [];
+            var lotColor = isFullSet ? 'All Colors' : cCount > 0 ? 'All Colors (' + cCount + ')' : '';
+            var lotSize = isFullSet ? 'Full Set' : sCount > 0 ? 'All Sizes (' + sCount + ')' : '';
+            var exists = cart.find(function (item) {
+                if (Number(item.product_id || item.id) !== Number(prod.id)) return false;
+                var itemFs = String(item.selling_type || item.product_type || '').toLowerCase() === 'full_set';
+                return isFullSet ? itemFs : !itemFs && !item.variant_id;
+            });
+            if (exists) {
+                exists.qty = (Number(exists.qty) || 0) + (isFullSet ? 1 : mcqQty);
+                exists.price = setPrice;
+                exists.per_piece_price = unitPrice;
+                exists.mcq = isFullSet ? 1 : mcqQty;
+                if (isFullSet) exists.full_set_pieces = fullSetPcs;
+            } else {
+                cart.push({
+                    id: prod.id,
+                    product_id: prod.id,
+                    name: prod.name || prod.title || 'Product',
+                    price: setPrice,
+                    per_piece_price: unitPrice,
+                    wholesale_price: unitPrice,
+                    retail_price: Number(prod.old_price) || Number(prod.mrp) || Number(prod.retail_price) || 0,
+                    qty: isFullSet ? 1 : mcqQty,
+                    image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
+                    color: lotColor,
+                    size: lotSize,
+                    moq: isFullSet ? 1 : mcqQty,
+                    mcq: isFullSet ? 1 : mcqQty,
+                    full_set_pieces: isFullSet ? fullSetPcs : 1,
+                    product_type: isFullSet ? 'full_set' : 'single_piece',
+                    selling_type: isFullSet ? 'full_set' : 'single_piece',
+                    category: prod.category || prod.category_name || '',
+                });
+            }
+            localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
+            window.cartState = cart;
+            if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
+            if (typeof window.renderCart === 'function') window.renderCart();
+            if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
+            if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
+        }
+        if (typeof window.updateWholesaleCartBadge === 'function') window.updateWholesaleCartBadge();
+        if (btn) {
+            btn.classList.add('added');
+            btn.innerHTML =
+                '<svg style="width:14px;height:14px;stroke:#FFFFFF;fill:none;stroke-width:2.8;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+            setTimeout(function () {
+                btn.classList.remove('added');
+                btn.innerHTML =
+                    '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
+            }, 1400);
+        }
+        if (typeof window.showWsToast === 'function') {
             window.showWsToast(
-                'Added ' + (isFullSet ? 'Full Set (' + addQty + ' pcs)' : 'MCQ (' + addQty + ' pcs)') + ' of ' + (prod.name || prod.title) + ' to Cart!',
+                'Added ' +
+                    (isFullSet ? 'Full Set (' + fullSetPcs + ' pcs)' : 'MCQ Lot (' + mcqQty + ' pcs)') +
+                    ' of ' +
+                    (prod.name || prod.title) +
+                    ' to Cart!',
                 'cart'
             );
+        }
     } catch (e) {
         console.error('directAddWholesaleToCart error:', e);
     }

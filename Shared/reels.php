@@ -1157,13 +1157,19 @@ body.reels-open .dt-ai-launcher {
             .filter(function(s) { return String(s || '').trim() !== ''; });
         var colors = (Array.isArray(p.colors) ? p.colors : (p.color ? [p.color] : []))
             .filter(function(c) { return String(c || '').trim() !== ''; });
+        var isWsAssort = meta.mode === 'wholesale_mcq';
         var opts = {
             // IMPORTANT: For full_set, qty = 1 set & full_set_pieces = pieces per set (prevents N*N bug!)
             qty: meta.mode === 'full_set' ? 1 : meta.qty,
             full_set_pieces: meta.mode === 'full_set' ? meta.qty : 1,
             lot_type: meta.mode === 'full_set' ? 'full_set' : 'single',
-            size: meta.mode === 'full_set' ? 'Full Set' : (sizes[0] || ''),
-            color: meta.mode === 'full_set' ? 'All Colors' : (colors[0] || ''),
+            mcq: isWsAssort ? meta.qty : 1,
+            size: meta.mode === 'full_set'
+                ? 'Full Set'
+                : (isWsAssort ? (sizes.length > 0 ? 'All Sizes (' + sizes.length + ')' : '') : (sizes[0] || '')),
+            color: meta.mode === 'full_set'
+                ? 'All Colors'
+                : (isWsAssort ? (colors.length > 0 ? 'All Colors (' + colors.length + ')' : '') : (colors[0] || '')),
             openDrawer: true
         };
         if (typeof window.dtAddToCart === 'function') {

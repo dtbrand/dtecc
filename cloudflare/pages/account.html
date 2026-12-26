@@ -12373,13 +12373,19 @@ body.reels-open .dt-ai-launcher {
             .filter(function(s) { return String(s || '').trim() !== ''; });
         var colors = (Array.isArray(p.colors) ? p.colors : (p.color ? [p.color] : []))
             .filter(function(c) { return String(c || '').trim() !== ''; });
+        var isWsAssort = meta.mode === 'wholesale_mcq';
         var opts = {
             // IMPORTANT: For full_set, qty = 1 set & full_set_pieces = pieces per set (prevents N*N bug!)
             qty: meta.mode === 'full_set' ? 1 : meta.qty,
             full_set_pieces: meta.mode === 'full_set' ? meta.qty : 1,
             lot_type: meta.mode === 'full_set' ? 'full_set' : 'single',
-            size: meta.mode === 'full_set' ? 'Full Set' : (sizes[0] || ''),
-            color: meta.mode === 'full_set' ? 'All Colors' : (colors[0] || ''),
+            mcq: isWsAssort ? meta.qty : 1,
+            size: meta.mode === 'full_set'
+                ? 'Full Set'
+                : (isWsAssort ? (sizes.length > 0 ? 'All Sizes (' + sizes.length + ')' : '') : (sizes[0] || '')),
+            color: meta.mode === 'full_set'
+                ? 'All Colors'
+                : (isWsAssort ? (colors.length > 0 ? 'All Colors (' + colors.length + ')' : '') : (colors[0] || '')),
             openDrawer: true
         };
         if (typeof window.dtAddToCart === 'function') {
@@ -13263,9 +13269,22 @@ if (!window.allProducts || !window.allProducts.length) {
             return;
         }
         if (role === 'wholesale') {
+            var wsVars = Array.isArray(p.variants) ? p.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; }) : [];
             var mcq = Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
+            if (wsVars.length > 0 && mcq <= 1) {
+                mcq = Math.max(1, wsVars.reduce(function(s, v) { return s + Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1); }, 0));
+            }
+            var cCnt = (Array.isArray(p.colors) ? p.colors : []).filter(function(c) { return String(c || '').trim(); }).length;
+            var sCnt = (Array.isArray(p.sizes || p.size) ? (p.sizes || p.size) : []).filter(function(s) { return String(s || '').trim(); }).length;
             if (typeof window.dtAddToCart === 'function') {
-                window.dtAddToCart(p, { qty: mcq, mcq: mcq, openDrawer: true });
+                window.dtAddToCart(p, {
+                    qty: mcq,
+                    mcq: mcq,
+                    lot_type: 'single',
+                    color: cCnt > 0 ? ('All Colors (' + cCnt + ')') : '',
+                    size: sCnt > 0 ? ('All Sizes (' + sCnt + ')') : '',
+                    openDrawer: true
+                });
             }
             return;
         }
@@ -14157,7 +14176,9 @@ if (!window.allProducts || !window.allProducts.length) {
         if (typeof window.dtRemoveWishlistItem === 'function' && item && item.id) {
             window.dtRemoveWishlistItem(item.id);
         }
-        if (typeof window.dtAddToCart === 'function') {
+        if (typeof window.dtSmartAdd === 'function') {
+            window.dtSmartAdd(item);
+        } else if (typeof window.dtAddToCart === 'function') {
             window.dtAddToCart(item, { qty: 1, openDrawer: true });
         } else if (typeof window.addToCart === 'function') {
             window.addToCart(item);
@@ -17500,7 +17521,7 @@ window.DT_SAVED_ADDRESSES = [];
         }
     };
     </script>
-    <script src="/assets/js/dt-cart-sync.js?v=role1"></script>
+    <script src="/assets/js/dt-cart-sync.js?v=role2"></script>
     <script src="/assets/js/dt-personal-link.js?v=1797510362"></script>
 </body>
 </html>

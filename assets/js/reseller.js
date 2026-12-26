@@ -2896,34 +2896,53 @@ function directAddWholesaleToCart(prodOrId, btn) {
             }
             return;
         }
-        var raw = localStorage.getItem('dtbrands_cart');
-        var cart = raw ? JSON.parse(raw) : [];
-        var prodId = prod.id;
-        var exists = cart.find(function (item) {
-            return Number(item.id) === Number(prodId);
-        });
-        var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.reseller_price ?? prod.wholesale_price ?? 0);
-        var addQty = Number(prod.moq) > 0 ? Number(prod.moq) : 1;
-        if (exists) {
-            exists.qty = (Number(exists.qty) || addQty) + addQty;
+        if (typeof window.dtSmartAdd === 'function') {
+            window.dtSmartAdd(prod, btn);
         } else {
-            cart.push({
-                id: prod.id,
-                name: prod.name,
-                price: unitPrice,
-                reseller_price: unitPrice,
-                retail_price: Number(prod.retail_price) || Number(prod.old_price) || unitPrice,
-                selling_type: prod.selling_type || 'single_piece',
-                qty: addQty,
-                image: prod.image || '/assets/images/no-image.svg',
-                color: prod.color || '',
-                moq: addQty,
-                category: prod.category || '',
-            });
+            var addQty = Math.max(1, Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || 1));
+            var actVars = Array.isArray(prod.variants)
+                ? prod.variants.filter(function (v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+                : [];
+            var cLen = (Array.isArray(prod.colors) ? prod.colors : prod.color ? [prod.color] : []).filter(Boolean).length;
+            var sLen = (Array.isArray(prod.sizes || prod.size) ? (prod.sizes || prod.size) : prod.size ? [prod.size] : []).filter(Boolean).length;
+            if (actVars.length > 1 || cLen > 1 || sLen > 1) {
+                var qvFn = window.openQuickViewModal || window.openQuickView || window.openQV;
+                if (typeof qvFn === 'function') { qvFn(prod.id); return; }
+                window.location.href = '/product.php?id=' + encodeURIComponent(prod.id);
+                return;
+            }
+            if (typeof window.dtAddToCart === 'function') {
+                window.dtAddToCart(prod, { qty: addQty, lot_type: 'single', openDrawer: true });
+            } else {
+                var raw = localStorage.getItem('dtbrands_cart');
+                var cart = raw ? JSON.parse(raw) : [];
+                var exists = cart.find(function (item) { return Number(item.id) === Number(prod.id); });
+                var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.reseller_price ?? prod.wholesale_price ?? 0);
+                if (exists) {
+                    exists.qty = (Number(exists.qty) || 0) + addQty;
+                } else {
+                    cart.push({
+                        id: prod.id,
+                        product_id: prod.id,
+                        name: prod.name || prod.title,
+                        price: unitPrice,
+                        reseller_price: unitPrice,
+                        retail_price: Number(prod.retail_price) || Number(prod.old_price) || unitPrice,
+                        selling_type: 'single_piece',
+                        product_type: 'single_piece',
+                        qty: addQty,
+                        image: prod.primary_image || prod.image || '/assets/images/no-image.svg',
+                        color: prod.color || '',
+                        moq: addQty,
+                        mcq: addQty,
+                        category: prod.category || '',
+                    });
+                }
+                localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
+                if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
+            }
         }
-        localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
-        if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
-        updateWholesaleCartBadge();
+        if (typeof updateWholesaleCartBadge === 'function') updateWholesaleCartBadge();
 
         // Button Ripple & Check Animation
         if (btn) {
@@ -2935,10 +2954,6 @@ function directAddWholesaleToCart(prodOrId, btn) {
                 btn.innerHTML =
                     '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
             }, 1400);
-        }
-
-        if (typeof window.showWsToast === 'function') {
-            showWsToast('Added ' + prod.name + ' (' + addQty + ' Pcs Lot) to Cart!', 'cart');
         }
     } catch (e) {
         console.error(e);

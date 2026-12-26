@@ -503,16 +503,8 @@
             }
         }
 
-        if (!opts.size && p) {
-            opts.size = Array.isArray(p.size)
-                ? p.size[0] || ''
-                : Array.isArray(p.sizes)
-                  ? p.sizes[0] || ''
-                  : p.size || '';
-        }
-        if (!opts.color && p) {
-            opts.color = Array.isArray(p.colors) ? p.colors[0] || '' : p.color || '';
-        }
+        // Keep caller-supplied size/color only; role-aware defaults are resolved inside dtAddToCart
+        // so full_set and wholesale MCQ assortment lots are never overwritten with colors[0]/sizes[0].
         return { p: p, opts: opts };
     }
 
@@ -594,13 +586,56 @@
             pSellingType === 'full_set'
                 ? 1
                 : Math.max(1, parseInt(opts.mcq || p.wholesaler_mcq || p.mcq || p.moq_single || 1, 10) || 1);
-        if (curRole === 'wholesale' && pSellingType === 'single_piece' && opts.qty < itemMcq) {
-            opts.qty = itemMcq;
-        }
+        var isAssortStr = function (c, s) {
+            var cs = String(c || '').trim();
+            var ss = String(s || '').trim();
+            return (!cs || /^All (?:Configured )?Color/i.test(cs)) && (!ss || /^All (?:Configured )?Size/i.test(ss));
+        };
+        var prodColorsArr = (Array.isArray(p.colors) ? p.colors : p.color ? [p.color] : []).filter(function (c) {
+            return String(c || '').trim() !== '';
+        });
+        var prodSizesArr = (Array.isArray(p.sizes) ? p.sizes : Array.isArray(p.size) ? p.size : p.size ? [p.size] : []).filter(function (s) {
+            return String(s || '').trim() !== '';
+        });
+        var isWholesaleAssort = false;
         if (pSellingType === 'full_set') {
-            if (!opts.size) opts.size = 'Full Set';
-            if (!opts.color) opts.color = 'All Colors';
+            pVariantId = null;
+            opts.size = 'Full Set';
+            opts.color = 'All Colors';
             if (opts.qty < 1) opts.qty = 1;
+        } else if (curRole === 'wholesale' && !pVariantId) {
+            // Wholesale MCQ lots on single-piece products are always assorted across active variants
+            var activeColorSet = {};
+            var activeSizeSet = {};
+            fsActiveVars.forEach(function (v) {
+                var cn = String(v.color_name || v.color || '').trim();
+                var sn = String(v.size_name || v.size || '').trim();
+                if (cn) activeColorSet[cn] = true;
+                if (sn) activeSizeSet[sn] = true;
+            });
+            var actC = Object.keys(activeColorSet).length || prodColorsArr.length;
+            var actS = Object.keys(activeSizeSet).length || prodSizesArr.length;
+            if (fsActiveVars.length > 0 && itemMcq <= 1) {
+                itemMcq = Math.max(
+                    1,
+                    fsActiveVars.reduce(function (sum, v) {
+                        return sum + Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1);
+                    }, 0)
+                );
+            }
+            if (isAssortStr(opts.color, opts.size) || !opts.variant_id) {
+                isWholesaleAssort = true;
+                opts.color = actC > 0 ? 'All Colors (' + actC + ')' : '';
+                opts.size = actS > 0 ? 'All Sizes (' + actS + ')' : '';
+            }
+            if (opts.qty < itemMcq) {
+                opts.qty = itemMcq;
+            } else if (itemMcq > 1 && opts.qty % itemMcq !== 0) {
+                opts.qty = Math.ceil(opts.qty / itemMcq) * itemMcq;
+            }
+        } else {
+            if (!opts.size) opts.size = prodSizesArr[0] || '';
+            if (!opts.color) opts.color = prodColorsArr[0] || '';
         }
 
         var perPiecePrice = parsePriceNum(
@@ -633,11 +668,20 @@
 
         var cart = readJsonList(CART_KEY);
         var idx = cart.findIndex(function (x) {
+            var xPid = parseInt(x.product_id || x.id, 10);
+            if (xPid !== pProdId) return false;
+            var xIsFs =
+                String(x.selling_type || x.product_type || x.lot_type || '').toLowerCase() === 'full_set';
+            if (pSellingType === 'full_set' || xIsFs) {
+                return pSellingType === 'full_set' && xIsFs;
+            }
+            if (isWholesaleAssort) {
+                return !x.variant_id && isAssortStr(x.color, x.size);
+            }
             if (pVariantId && x.variant_id) {
                 return parseInt(x.variant_id, 10) === pVariantId;
             }
             return (
-                parseInt(x.product_id || x.id, 10) === pProdId &&
                 String(x.size || '') === String(opts.size || '') &&
                 String(x.color || '') === String(opts.color || '')
             );
@@ -821,6 +865,115 @@
         syncHeartButtons(readJsonList(WISH_KEY));
     }
 
+    // ── GLOBAL: dtSmartAdd (role-aware 1-click handler for Home / Cards / Wishlist / B2B) ──
+    window.dtSmartAdd = function (productIdOrObj, triggerBtn) {
+        var resolved = normalizeAddArgs(productIdOrObj, { openDrawer: true });
+        var p = resolved.p;
+        if (!p || !parseInt(p.product_id || p.id, 10)) return false;
+        var pProdId = parseInt(p.product_id || p.id, 10);
+        var liveCatalog =
+            (Array.isArray(window.allProducts) && window.allProducts.length ? window.allProducts : null) ||
+            (Array.isArray(window.shopProductsData) ? window.shopProductsData : []);
+        var liveRef = liveCatalog.find(function (it) {
+            return it && parseInt(it.product_id || it.id, 10) === pProdId;
+        });
+        if (liveRef) p = Object.assign({}, liveRef, p);
+
+        var authObj = window.DT_LOGGED_USER || window.DT_AUTH_USER || window.DT_CURRENT_USER || window.b2bUser || null;
+        if (!authObj) {
+            try {
+                var stored = JSON.parse(localStorage.getItem('dtbrands_user') || 'null');
+                if (stored && typeof stored === 'object') authObj = stored;
+            } catch (e) {}
+        }
+        var role = String(
+            window.DT_USER_ROLE ||
+                window.currentUserRole ||
+                (window.isWholesaleUser ? 'wholesale' : '') ||
+                (authObj && (authObj.type || authObj.role)) ||
+                ''
+        )
+            .toLowerCase()
+            .trim();
+        if (!role && window.location) {
+            if (/wholesale/i.test(window.location.pathname)) role = 'wholesale';
+            else if (/retailer/i.test(window.location.pathname)) role = 'retailer';
+            else if (/reseller/i.test(window.location.pathname)) role = 'reseller';
+        }
+        if (role === 'wholesaler') role = 'wholesale';
+        var isTrade = role === 'admin' || role === 'wholesale' || role === 'retailer';
+        var isFs = String(p.selling_type || p.product_type || '').toLowerCase() === 'full_set';
+
+        if (isFs) {
+            if (!isTrade) {
+                dtToast('Full Set catalog lots are exclusively available to verified Retailers and Wholesalers.', 'remove');
+                return false;
+            }
+            var actFs = Array.isArray(p.variants)
+                ? p.variants.filter(function (v) {
+                      return v && String(v.status || 'active').toLowerCase() === 'active';
+                  })
+                : [];
+            var fsPcs = Math.max(1, parseInt(p.full_set_pieces || p.moq_full_set || actFs.length || 1, 10) || 1);
+            return window.dtAddToCart(p, {
+                qty: 1,
+                full_set_pieces: fsPcs,
+                size: 'Full Set',
+                color: 'All Colors',
+                openDrawer: true,
+            });
+        }
+        if (role === 'wholesale') {
+            var actWs = Array.isArray(p.variants)
+                ? p.variants.filter(function (v) {
+                      return v && String(v.status || 'active').toLowerCase() === 'active';
+                  })
+                : [];
+            var wsMcq = Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
+            if (actWs.length > 0 && wsMcq <= 1) {
+                wsMcq = Math.max(
+                    1,
+                    actWs.reduce(function (sum, v) {
+                        return sum + Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1);
+                    }, 0)
+                );
+            }
+            return window.dtAddToCart(p, {
+                qty: wsMcq,
+                mcq: wsMcq,
+                openDrawer: true,
+            });
+        }
+        // Single-piece for Customer / Guest / Reseller / Retailer: open option picker if multiple options
+        var actVars = Array.isArray(p.variants)
+            ? p.variants.filter(function (v) {
+                  return v && String(v.status || 'active').toLowerCase() === 'active';
+              })
+            : [];
+        var cLen = (Array.isArray(p.colors) ? p.colors : p.color ? [p.color] : []).filter(function (c) {
+            return String(c || '').trim() !== '';
+        }).length;
+        var sLen = (Array.isArray(p.sizes) ? p.sizes : Array.isArray(p.size) ? p.size : p.size ? [p.size] : []).filter(
+            function (s) {
+                return String(s || '').trim() !== '';
+            }
+        ).length;
+        if (actVars.length > 1 || cLen > 1 || sLen > 1) {
+            if (role === 'retailer' && typeof window.openRetailerVariantPicker === 'function') {
+                window.openRetailerVariantPicker(p, triggerBtn);
+                return true;
+            }
+            var qvFn = window.openQuickViewModal || window.openQuickView || window.openQV;
+            if (typeof qvFn === 'function') {
+                qvFn(pProdId);
+                return true;
+            }
+            window.location.href = '/product.php?id=' + encodeURIComponent(pProdId);
+            return true;
+        }
+        return window.dtAddToCart(p, { qty: 1, openDrawer: true });
+    };
+
     // ── Unified Public Bridges ──────────────────────────────────────────────
     window.addToCart = function (productOrId, sizeOrOpts, color, qty) {
         return window.dtAddToCart(productOrId, sizeOrOpts, color, qty);
@@ -853,7 +1006,11 @@
         var item = idx >= 0 ? list.splice(idx, 1)[0] : findProduct(pid);
         writeJsonList(WISH_KEY, list);
         if (item) {
-            window.dtAddToCart(item, { qty: 1, openDrawer: true });
+            if (typeof window.dtSmartAdd === 'function') {
+                window.dtSmartAdd(item);
+            } else {
+                window.dtAddToCart(item, { qty: 1, openDrawer: true });
+            }
         }
         dtSyncBadges();
         syncWishlistWithServer('remove', pid, null);
