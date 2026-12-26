@@ -155,12 +155,14 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
     ] = await Promise.all([
         env.DB.prepare('SELECT * FROM products ORDER BY id ASC').all(),
         env.DB.prepare("SELECT * FROM categories WHERE status = 'active' ORDER BY display_order ASC").all(),
-        env.DB.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200').all(),
+        env.DB.prepare(
+            "SELECT * FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 200"
+        ).all(),
         env.DB.prepare(
             `SELECT oi.order_id, oi.product_id, oi.product_title, oi.quantity, oi.total_price, p.category_name
              FROM order_items oi
              LEFT JOIN products p ON p.id = oi.product_id
-             WHERE oi.order_id IN (SELECT id FROM orders ORDER BY id DESC LIMIT 200)`
+             WHERE oi.order_id IN (SELECT id FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 200)`
         ).all(),
         env.DB.prepare('SELECT * FROM customers ORDER BY id DESC LIMIT 200').all(),
         env.DB.prepare("SELECT COUNT(*) AS cnt FROM reviews WHERE status = 'pending'").first(),
@@ -240,10 +242,23 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
     const lowStockCount = allProducts.filter((p) => Number(p.stock_qty || 0) <= 10).length;
     const inStockCount = allProducts.filter((p) => String(p.status || '').toLowerCase() === 'in_stock').length;
 
-    const fulfilMap = { unfulfilled: 0, processing: 0, dispatched: 0, delivered: 0, cancelled: 0, refunded: 0 };
+    const fulfilMap = {
+        unfulfilled: 0,
+        pending: 0,
+        confirmed: 0,
+        processing: 0,
+        packed: 0,
+        dispatched: 0,
+        shipped: 0,
+        out_for_delivery: 0,
+        delivered: 0,
+        cancelled: 0,
+        refunded: 0,
+    };
     for (const o of allOrders) {
         const k = String(o.fulfillment_status || 'unfulfilled').toLowerCase();
         if (Object.prototype.hasOwnProperty.call(fulfilMap, k)) fulfilMap[k] += 1;
+        if (k === 'shipped') fulfilMap.dispatched += 1;
         if (String(o.payment_status || '').toLowerCase() === 'refunded') {
             fulfilMap.refunded += 1;
         }

@@ -4188,7 +4188,9 @@ async function handleOrders(request, url, env, session) {
                 "SELECT * FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 200"
             ).all(),
             env.DB.prepare(
-                'SELECT oi.*, p.primary_image FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id'
+                `SELECT oi.*, p.primary_image FROM order_items oi
+                 LEFT JOIN products p ON p.id = oi.product_id
+                 WHERE oi.order_id IN (SELECT id FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 200)`
             ).all(),
         ]);
         const itemsByOrder = new Map();

@@ -712,16 +712,83 @@
                     if (st && cEl && counts[st] !== undefined) cEl.textContent = String(counts[st]);
                 });
                 var pendingTotal = counts.pending + counts.processing + counts.confirmed + counts.packed;
+                var inPrepTotal = counts.pending + counts.confirmed + counts.processing;
                 var transitTotal = counts.shipped + counts.out_for_delivery;
+                var todayStr = new Date().toISOString().slice(0, 10);
+                var outToday = 0;
+                var deliveredPaidVal = 0;
+                var deliveredCodVal = 0;
+                allMapped.forEach(function (o) {
+                    if ((o.status === 'shipped' || o.status === 'out_for_delivery') && String(o.date || '').slice(0, 10) === todayStr) {
+                        outToday++;
+                    }
+                    if (o.status === 'delivered') {
+                        var ps = String(o.payment_status || '').toLowerCase();
+                        if (ps === 'paid' || ps === 'captured' || ps === 'completed') deliveredPaidVal += Number(o.amount || 0);
+                        else deliveredCodVal += Number(o.amount || 0);
+                    }
+                });
                 document.querySelectorAll('.dt-master-kpi-card').forEach(function (card) {
                     var tag = (card.querySelector('.dt-kpi-tag') || {}).textContent || '';
                     var numEl = card.querySelector('.dt-kpi-main-number');
+                    var pillEl = card.querySelector('.dt-kpi-trend-pill');
+                    var footSpan = card.querySelector('.dt-kpi-footer span:first-child');
                     if (!numEl) return;
-                    if (tag.indexOf('TOTAL') !== -1) numEl.textContent = counts.all.toLocaleString('en-IN');
-                    else if (tag.indexOf('PENDING') !== -1) numEl.textContent = pendingTotal.toLocaleString('en-IN');
-                    else if (tag.indexOf('TRANSIT') !== -1) numEl.textContent = transitTotal.toLocaleString('en-IN');
-                    else if (tag.indexOf('DELIVERED') !== -1)
+                    if (tag.indexOf('TOTAL') !== -1) {
+                        numEl.textContent = counts.all.toLocaleString('en-IN');
+                        if (pillEl) pillEl.textContent = counts.all > 0 ? 'Live D1' : 'Empty';
+                        if (footSpan) footSpan.textContent = 'Active Wholesale + Retail Orders';
+                    } else if (tag.indexOf('PENDING') !== -1) {
+                        numEl.textContent = pendingTotal.toLocaleString('en-IN');
+                        if (pillEl) pillEl.textContent = pendingTotal.toLocaleString('en-IN') + ' Action Req.';
+                        if (footSpan) footSpan.textContent = inPrepTotal + ' In Prep • ' + counts.packed + ' Ready';
+                    } else if (tag.indexOf('TRANSIT') !== -1) {
+                        numEl.textContent = transitTotal.toLocaleString('en-IN');
+                        if (pillEl) pillEl.textContent = outToday + ' Out Today';
+                        if (footSpan) footSpan.textContent = transitTotal + ' In Transit';
+                    } else if (tag.indexOf('DELIVERED') !== -1) {
                         numEl.textContent = counts.delivered.toLocaleString('en-IN');
+                        if (footSpan) {
+                            var settledStrong = footSpan.querySelector('strong');
+                            var delLbl =
+                                deliveredPaidVal > 0 && deliveredCodVal > 0
+                                    ? '₹' + inr(deliveredPaidVal) + ' Paid • ₹' + inr(deliveredCodVal) + ' COD'
+                                    : deliveredCodVal > 0
+                                      ? '₹' + inr(deliveredCodVal) + ' COD Pending'
+                                      : '₹' + inr(deliveredPaidVal) + ' Settled';
+                            if (settledStrong) settledStrong.textContent = delLbl;
+                            else footSpan.textContent = delLbl;
+                        }
+                    }
+                });
+
+                // Sync sidebar Orders badge & All Orders + workflow sub-item badges live from D1
+                var ordSbBadge = document.getElementById('admNavOrdersBadge');
+                if (ordSbBadge) ordSbBadge.textContent = counts.all.toLocaleString('en-IN');
+                var ordNavItem = document.getElementById('navItem-orders');
+                if (ordNavItem) ordNavItem.setAttribute('data-title', 'Orders (' + counts.all + ')');
+                var subBadgeMap = [
+                    ['/admin/orders/index.php', counts.all],
+                    ['/admin/orders/pending.php', counts.pending],
+                    ['/admin/orders/confirmed.php', counts.confirmed],
+                    ['/admin/orders/processing.php', counts.processing],
+                    ['/admin/orders/packed.php', counts.packed],
+                    ['/admin/orders/shipped.php', counts.shipped],
+                    ['/admin/orders/out-for-delivery.php', counts.out_for_delivery],
+                    ['/admin/orders/delivered.php', counts.delivered],
+                ];
+                subBadgeMap.forEach(function (pair) {
+                    var link = document.querySelector('#admSubmenu-orders a[href="' + pair[0] + '"]');
+                    if (!link) return;
+                    var b = link.querySelector('.adm-nav-badge');
+                    if (b) {
+                        b.textContent = String(pair[1]);
+                    } else if (pair[1] > 0) {
+                        b = document.createElement('span');
+                        b.className = 'adm-nav-badge';
+                        b.textContent = String(pair[1]);
+                        link.appendChild(b);
+                    }
                 });
 
                 var shown =
@@ -805,9 +872,21 @@
                             '" class="dt-status-badge ' +
                             esc(o.status) +
                             '"><span class="dt-status-dot"></span><span>' +
-                            esc(o.status.replace(/_/g, ' ')) +
+                            esc(
+                                o.status
+                                    .replace(/_/g, ' ')
+                                    .replace(/\b\w/g, function (ch) {
+                                        return ch.toUpperCase();
+                                    })
+                            ) +
                             '</span></span></td>' +
-                            '  <td class="col-source"><span class="dt-kpi-badge up" style="font-size:9.5px; padding:1px 5px; background:#F8FAFC; border:1px solid #E2E8F0; color:#475569;">' +
+                            '  <td class="col-source"><span class="dt-kpi-badge up" style="font-size:9px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; padding:2px 6px; border-radius:99px; ' +
+                            (String(o.source || '').toLowerCase() === 'wholesale'
+                                ? 'background:#FAF5E8; border:1px solid #C5A859; color:#6F5218;'
+                                : String(o.source || '').toLowerCase() === 'reseller'
+                                  ? 'background:#EFF6FF; border:1px solid #93C5FD; color:#1D4ED8;'
+                                  : 'background:#F8FAFC; border:1px solid #E2E8F0; color:#475569;') +
+                            '">' +
                             esc(o.source) +
                             '</span></td>' +
                             '  <td class="col-actions" style="text-align:right;"><div class="dt-row-actions" style="justify-content:flex-end; gap:3px;">' +

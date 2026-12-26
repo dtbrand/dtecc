@@ -703,23 +703,32 @@
             ['/admin/products/', sc.products],
             ['/admin/catalogue/', sc.categories],
             ['/admin/orders/', sc.orders],
+            ['/admin/orders/index.php', sc.orders],
             ['/admin/customers/wholesalers.php', sc.wholesale],
             ['/admin/customers/resellers.php', sc.resellers],
             ['/admin/customers/', sc.customers],
         ];
         badgeMap.forEach(([href, val]) => {
             if (typeof val !== 'number') return;
-            const link = document.querySelector(`.adm-sidebar a[href="${href}"]`);
-            if (!link) return;
-            const badge = link.querySelector('.adm-nav-badge, .adm-sb-count, .adm-badge');
-            if (!badge) return;
-            const txt = badge.textContent.trim();
-            if (/^\d[\d,]*$/.test(txt)) {
-                badge.textContent = val.toLocaleString('en-IN');
-            } else if (/^\d[\d,]*\s+Cats$/i.test(txt)) {
-                badge.textContent = val.toLocaleString('en-IN') + ' Cats';
-            }
+            document.querySelectorAll(`.adm-sidebar a[href="${href}"]`).forEach((link) => {
+                const badge = link.querySelector('.adm-nav-badge, .adm-sb-count, .adm-badge');
+                if (!badge) return;
+                const txt = badge.textContent.trim();
+                if (/^\d[\d,]*$/.test(txt)) {
+                    badge.textContent = val.toLocaleString('en-IN');
+                } else if (/^\d[\d,]*\s+Cats$/i.test(txt)) {
+                    badge.textContent = val.toLocaleString('en-IN') + ' Cats';
+                }
+            });
         });
+        const ordTitleBadge = document.getElementById('navItem-orders');
+        if (ordTitleBadge && typeof sc.orders === 'number') {
+            ordTitleBadge.setAttribute('data-title', `Orders (${sc.orders.toLocaleString('en-IN')})`);
+        }
+        const ordersBadgeById = document.getElementById('admNavOrdersBadge');
+        if (ordersBadgeById && typeof sc.orders === 'number') {
+            ordersBadgeById.textContent = sc.orders.toLocaleString('en-IN');
+        }
 
         const totalOrdersAll = Number(k.total_orders || 0);
         const totalSalesAll = Number(k.total_sales || 0);
