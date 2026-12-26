@@ -1487,9 +1487,7 @@
                       escShopAttr(prod.badge) +
                       '</span>'
                     : '') +
-                '<span class="card-cat-photo-tag">' +
-                escShopAttr(cat) +
-                '</span></div>' +
+                '</div>' +
                 '<div class="card-body">' +
                 (Number(prod.rating || 0) > 0
                     ? '<div class="card-meta-tag-row">' +

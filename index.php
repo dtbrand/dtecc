@@ -627,7 +627,7 @@ $total_products = count($products);
                 <div class="rec-header-titles">
                     <div class="rec-ai-badge-wrap">
                         <span class="rec-ai-badge"><span class="rec-sparkle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> AI PERSONALIZED PICKS</span>
-                        <span class="rec-match-pill">● 98% Match Rate</span>
+                        <span class="rec-match-pill">● Live Personalized</span>
                     </div>
                     <h2 class="home-section-title rec-title" id="recommendedTitle">Recommended For You</h2>
                     <p class="rec-subtitle">Tailored ethnic collections curated from Surat looms based on your browsing & boutique trends.</p>

@@ -2831,6 +2831,12 @@
         // Sync #recommendedGrid (real affinity + D1 ranked order, zero fake match %)
         var recGrid = document.getElementById('recommendedGrid');
         if (recGrid) {
+            var recMatchPill = document.querySelector('.rec-match-pill');
+            if (recMatchPill) {
+                recMatchPill.textContent = topAffinityCat
+                    ? '● Matched to ' + topAffinityCat
+                    : '● ' + visibleList.length + (visibleList.length === 1 ? ' Live Pick' : ' Live Picks');
+            }
             var recTitleEl = document.getElementById('recommendedTitle');
             if (recTitleEl && topAffinityCat) {
                 recTitleEl.textContent = 'Recommended For You — ' + topAffinityCat;

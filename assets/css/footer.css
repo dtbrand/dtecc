@@ -2984,6 +2984,38 @@ body:has(#mfOverlay.active) .dt-ai-launcher {
     box-shadow: 0 8px 20px rgba(24, 21, 18, 0.28), inset 0 1px 0 rgba(254, 243, 199, 0.35) !important;
 }
 
+/* ── Truthful Recommendation Badges (Zero Fake % Match) ── */
+.rec-badge-ai.is-affinity {
+    background: linear-gradient(135deg, #181410 0%, #433217 100%) !important;
+    color: #f8de88 !important;
+    border: 1px solid #d4af37 !important;
+}
+.rec-badge-ai.is-new {
+    background: linear-gradient(135deg, #065f46 0%, #047857 100%) !important;
+    color: #ecfdf5 !important;
+    border: 1px solid rgba(167, 243, 208, 0.55) !important;
+}
+.rec-badge-ai.is-best {
+    background: linear-gradient(135deg, #9a3412 0%, #c2410c 100%) !important;
+    color: #fff7ed !important;
+    border: 1px solid rgba(253, 186, 116, 0.5) !important;
+}
+.rec-badge-ai.is-featured {
+    background: linear-gradient(135deg, #7c5c16 0%, #c5a028 100%) !important;
+    color: #fffdf8 !important;
+    border: 1px solid rgba(254, 243, 199, 0.55) !important;
+}
+.rec-badge-ai.is-rated {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%) !important;
+    color: #eff6ff !important;
+    border: 1px solid rgba(191, 219, 254, 0.5) !important;
+}
+.rec-badge-ai.is-deal {
+    background: linear-gradient(135deg, #9f1239 0%, #be123c 100%) !important;
+    color: #fff1f2 !important;
+    border: 1px solid rgba(254, 205, 211, 0.5) !important;
+}
+
 /* ── Royal Gold & Silver Silk Search Overlay & Predictive Dropdown ── */
 #mobileSearchSuggestionsDropdown {
     top: 52px !important;
