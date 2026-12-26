@@ -591,7 +591,7 @@
             el.innerHTML =
                 '<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\'s"></div>' +
                 '<div class="dt-spl-brand">DT BRAND\'S</div>' +
-                '<div class="dt-spl-sub">Jai Hanuman Tex • Surat</div>' +
+                '<div class="dt-spl-sub">Surat • Official Store</div>' +
                 '<div class="dt-spl-bar"><span></span></div>';
             document.body.appendChild(el);
             setTimeout(function () {

@@ -54,7 +54,7 @@ $dtFooterPhpVer = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
         $dtFooterSiteHref = $dtFooterSiteUrl !== '' ? ($dtFooterSiteUrl . '/') : '/';
     ?>
     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-        <span>© <?php echo date('Y'); ?> <strong>DT Brand's & Jai Hanuman Tex</strong>. All Rights Reserved.</span>
+        <span>© <?php echo date('Y'); ?> <strong data-dt-brand-name><?php echo htmlspecialchars((function_exists('dt_get_setting') ? (dt_get_setting('store_title') ?: dt_get_setting('store_name')) : '') ?: "DT Brand's"); ?></strong>. All Rights Reserved.</span>
         <a href="<?= htmlspecialchars($dtFooterSiteHref, ENT_QUOTES, 'UTF-8') ?>" target="_blank" style="color:#8A681F; font-weight:700; text-decoration:none;"><?= htmlspecialchars($dtFooterSiteLabel, ENT_QUOTES, 'UTF-8') ?> <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:3px; vertical-align:middle;"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
     </div>
 </footer>

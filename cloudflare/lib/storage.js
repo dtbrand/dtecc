@@ -2,7 +2,7 @@
  * Cloudflare Cloud Storage (R2 + KV + D1 metadata) and Transactional Email Service.
  */
 
-import { toBase64Url } from './utils.js';
+import { getBrandIdentity, toBase64Url } from './utils.js';
 
 export const KV_SINGLE_MAX_BYTES = 20 * 1024 * 1024; // Keep single KV values safely under 25 MiB hard cap
 export const KV_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MiB chunks: fast parallel upload, low Worker RAM, instant Range seeks
@@ -710,6 +710,8 @@ export async function sendTransactionalEmail(
         return { success: false, status: 'invalid_recipient', message: 'Valid recipient email required.' };
     }
 
+    const brandIdentity = await getBrandIdentity(env);
+    const brandDisplayName = brandIdentity.name || "DT Brand's";
     if (!cleanFrom) {
         provider = 'cloudflare_outbox_pending_domain';
         status = 'queued';
@@ -718,7 +720,7 @@ export async function sendTransactionalEmail(
         provider = 'cloudflare_email_service';
         try {
             const res = await env.EMAIL.send({
-                from: { email: cleanFrom, name: "DT Brand's & Jai Hanuman Tex" },
+                from: { email: cleanFrom, name: brandDisplayName },
                 to: [cleanTo],
                 subject,
                 html,
@@ -939,9 +941,11 @@ export async function sendMarketingEmailCampaign(
 
     let sent = 0;
     let failed = 0;
-    const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">DT Brand's &amp; Jai Hanuman Tex, Surat • To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
+    const mktBrand = await getBrandIdentity(env);
+    const mktName = mktBrand.name || "DT Brand's";
+    const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">${mktName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &bull; Surat &bull; To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
     const fullHtml = `${html}${footerHtml}`;
-    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\nDT Brand's & Jai Hanuman Tex, Surat. Reply UNSUBSCRIBE to opt out.`;
+    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
 
     for (const email of validEmails.slice(0, 100)) {
         let status = 'failed';
@@ -955,7 +959,7 @@ export async function sendMarketingEmailCampaign(
                     'content-type': 'application/json',
                 },
                 body: JSON.stringify({
-                    from: `DT Brand's <${cleanFrom}>`,
+                    from: `${mktName} <${cleanFrom}>`,
                     to: [email],
                     subject,
                     html: fullHtml,

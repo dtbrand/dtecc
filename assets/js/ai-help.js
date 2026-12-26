@@ -560,7 +560,7 @@
         var sub = document.getElementById('dtccStatusSub');
         var existing = document.getElementById('dtccTypingRow');
         if (sub) {
-            sub.textContent = active ? 'typing...' : 'AI Concierge • Jai Hanuman Tex';
+            sub.textContent = active ? 'typing...' : 'AI Concierge • ' + ((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's");
             sub.classList.toggle('is-typing', active);
         }
         var box = document.getElementById('dtAiHelpMessages');
@@ -593,7 +593,7 @@
         if (!box) return;
         box.innerHTML =
             '<div class="dtcc-date-pill">Today</div>' +
-            '<div class="dtcc-enc-note">Official DT Brand\'s &amp; Jai Hanuman Tex Concierge • Live catalogue prices, verified policies &amp; order tracking.</div>';
+            '<div class="dtcc-enc-note">Official ' + String((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's").replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' Concierge • Live catalogue prices, verified policies &amp; order tracking.</div>';
         appendMessageRow(
             '<div class="dt-ai-msg is-bot">' +
                 '<div><strong>Namaste!</strong> Welcome to <strong>DT Brand\'s</strong> ✨</div>' +

@@ -254,7 +254,7 @@
             return;
         }
 
-        var text = "Namaste DT Brand's / Jai Hanuman Tex!\nI would like to place an instant WhatsApp order:\n\n";
+        var text = "Namaste " + ((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's") + "!\nI would like to place an instant WhatsApp order:\n\n";
         var grand = 0;
         cart.forEach(function (item, i) {
             var total = item.price * item.qty;

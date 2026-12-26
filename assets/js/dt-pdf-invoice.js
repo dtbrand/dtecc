@@ -11,7 +11,7 @@
     var sellerPromise = null;
 
     var DEFAULT_SELLER = {
-        name: "DT Brand's & Jai Hanuman Tex",
+        name: (typeof window !== 'undefined' && window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's",
         brand_name: "DT Brand's",
         logo_url: '/assets/images/logo.png',
         address: 'Ring Road, Surat Textile Market, Surat, Gujarat 395002',

@@ -62,7 +62,7 @@ echo dt_set_save_button(); ?>
                 <div class="adm-form-grid">
                     <div class="adm-form-group">
                         <label class="adm-form-label">Store Title</label>
-                        <input type="text" class="adm-form-input" id="dtSet-store_title" value="<?= htmlspecialchars(dt_set('store_title', "DT Brand's (Jai Hanuman Tex)")) ?>">
+                        <input type="text" class="adm-form-input" id="dtSet-store_title" value="<?= htmlspecialchars(dt_set('store_title', "DT Brand's")) ?>">
                     </div>
                     <div class="adm-form-group">
                         <label class="adm-form-label">Store Tagline</label>

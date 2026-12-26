@@ -1113,7 +1113,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
                 <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;">
                 <div class="co-title-group">
                     <h2>Secure Luxury Checkout</h2>
-                    <span>DT Brand's &amp; Jai Hanuman Tex</span>
+                    <span data-dt-brand-name>DT Brand's</span>
                 </div>
             </div>
             <button class="co-close-btn" id="closeCheckoutBtn" aria-label="Close Checkout" style="display:inline-flex; align-items:center; justify-content:center;">
@@ -1484,7 +1484,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
                 <h2 class="dt-suc-title">Order Placed Successfully!</h2>
                 <button type="button" class="dt-suc-order-pill" id="coSuccessOrderId" title="Tap to copy order ID">#KLN-847291</button>
                 <p class="dt-suc-desc" id="coSuccessDesc">
-                    Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice is generated and queued for priority dispatch.
+                    Thank you for choosing <span data-dt-brand-name>DT Brand's</span>. Your order invoice is generated and queued for priority dispatch.
                 </p>
                 <div class="dt-suc-receipt" id="coSuccessReceipt" style="display:none;"></div>
                 <div class="dt-suc-actions">
@@ -2523,7 +2523,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
                 key: rzpData.key_id,
                 amount: rzpData.amount_paise,
                 currency: rzpData.currency || 'INR',
-                name: "DT Brand's & Jai Hanuman Tex",
+                name: (window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's",
                 description: 'Order #' + order.order_number,
                 order_id: rzpData.gateway_order_id,
                 prefill: {

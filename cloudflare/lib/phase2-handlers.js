@@ -7,7 +7,9 @@
  */
 
 import {
+    applyBrandText,
     ensureB2bAndLinkSchema,
+    getBrandIdentity,
     jsonResponse,
     logAudit,
     normalizePhone10,
@@ -163,19 +165,19 @@ function resolveLanguageInstruction(rawLang) {
 
 const LOCALIZED_REPLIES = {
     greeting: {
-        'en-in': "Namaste! Welcome to **DT Brand's & Jai Hanuman Tex** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!",
-        'hi-latn': 'Namaste! **DT Brand\'s & Jai Hanuman Tex** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?',
-        'hi-in': 'नमस्ते! **DT Brand\'s & Jai Hanuman Tex** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?',
-        'gu-in': 'નમસ્તે! **DT Brand\'s & Jai Hanuman Tex** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું — સિલ્ક સાડી, બનારસી કલેક્શન, શિપિંગ કે ઓર્ડર ટ્રેકિંગ?',
-        'mr-in': 'नमस्कार! **DT Brand\'s & Jai Hanuman Tex** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?',
-        'bn-in': 'নমস্কার! **DT Brand\'s & Jai Hanuman Tex**-এ আপনাকে স্বাগতম ✨ বলুন আমি কীভাবে সাহায্য করতে পারি — সিল্ক শাড়ি, বেনারসি কালেকশন, শিপিং বা অর্ডার ট্র্যাকিং?',
-        'ta-in': 'வணக்கம்! **DT Brand\'s & Jai Hanuman Tex**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும் — சில்க் புடவை, பனாரசி கலெக்ஷன், ஷிப்பிங் அல்லது ஆர்டர் டிராக்கிங்?',
-        'te-in': 'నమస్కారం! **DT Brand\'s & Jai Hanuman Tex** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి — సిల్క్ చీరలు, బనారసీ కలెక్షన్, షిప్పింగ్ లేదా ఆర్డర్ ట్రాకింగ్?',
-        'kn-in': 'ನಮಸ್ಕಾರ! **DT Brand\'s & Jai Hanuman Tex** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು — ಸಿಲ್ಕ್ ಸೀರೆಗಳು, ಬನಾರಸಿ ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್?',
-        'ml-in': 'നമസ്കാരം! **DT Brand\'s & Jai Hanuman Tex**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം — സിൽക്ക് സാരികൾ, ബനാറസി കളക്ഷൻ, ഷിപ്പിംഗ് അല്ലെങ്കിൽ ഓർഡർ ട്രാക്കിംഗ്?',
-        'pa-in': 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand\'s & Jai Hanuman Tex** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰਾਂ — ਸਿਲਕ ਸਾੜ੍ਹੀ, ਬਨਾਰਸੀ ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ ਜਾਂ ਆਰਡਰ ਟਰੈਕਿੰਗ?',
-        'or-in': 'ନମସ୍କାର! **DT Brand\'s & Jai Hanuman Tex** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି — ସିଲ୍କ ଶାଢ଼ୀ, ବନାରସୀ କଲେକ୍ସନ, ଶିପିଂ କିମ୍ବା ଅର୍ଡର ଟ୍ରାକିଂ?',
-        'ur-in': 'آداب! **DT Brand\'s & Jai Hanuman Tex** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں — سلک ساڑھی، بنارسی کلیکشن، شپنگ یا آرڈر ٹریکنگ؟',
+        'en-in': "Namaste! Welcome to **DT Brand's** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!",
+        'hi-latn': 'Namaste! **DT Brand\'s** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?',
+        'hi-in': 'नमस्ते! **DT Brand\'s** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?',
+        'gu-in': 'નમસ્તે! **DT Brand\'s** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું — સિલ્ક સાડી, બનારસી કલેક્શન, શિપિંગ કે ઓર્ડર ટ્રેકિંગ?',
+        'mr-in': 'नमस्कार! **DT Brand\'s** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?',
+        'bn-in': 'নমস্কার! **DT Brand\'s**-এ আপনাকে স্বাগতম ✨ বলুন আমি কীভাবে সাহায্য করতে পারি — সিল্ক শাড়ি, বেনারসি কালেকশন, শিপিং বা অর্ডার ট্র্যাকিং?',
+        'ta-in': 'வணக்கம்! **DT Brand\'s**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும் — சில்க் புடவை, பனாரசி கலெக்ஷன், ஷிப்பிங் அல்லது ஆர்டர் டிராக்கிங்?',
+        'te-in': 'నమస్కారం! **DT Brand\'s** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి — సిల్క్ చీరలు, బనారసీ కలెక్షన్, షిప్పింగ్ లేదా ఆర్డర్ ట్రాకింగ్?',
+        'kn-in': 'ನಮಸ್ಕಾರ! **DT Brand\'s** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು — ಸಿಲ್ಕ್ ಸೀರೆಗಳು, ಬನಾರಸಿ ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್?',
+        'ml-in': 'നമസ്കാരം! **DT Brand\'s**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം — സിൽക്ക് സാരികൾ, ബനാറസി കളക്ഷൻ, ഷിപ്പിംഗ് അല്ലെങ്കിൽ ഓർഡർ ട്രാക്കിംഗ്?',
+        'pa-in': 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand\'s** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰਾਂ — ਸਿਲਕ ਸਾੜ੍ਹੀ, ਬਨਾਰਸੀ ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ ਜਾਂ ਆਰਡਰ ਟਰੈਕਿੰਗ?',
+        'or-in': 'ନମସ୍କାର! **DT Brand\'s** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି — ସିଲ୍କ ଶାଢ଼ୀ, ବନାରସୀ କଲେକ୍ସନ, ଶିପିଂ କିମ୍ବା ଅର୍ଡର ଟ୍ରାକିଂ?',
+        'ur-in': 'آداب! **DT Brand\'s** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں — سلک ساڑھی، بنارسی کلیکشن، شپنگ یا آرڈر ٹریکنگ؟',
     },
     small_talk: {
         'en-in': "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.",
@@ -193,19 +195,19 @@ const LOCALIZED_REPLIES = {
         'ur-in': 'میں بالکل ٹھیک ہوں، شکریہ! 😊 آپ کیسے ہیں؟ بتائیے آج کون سی ساڑھی دکھاؤں؟',
     },
     brand_location: {
-        'en-in': "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's & Jai Hanuman Tex** dispatches directly from our Surat depot across India. ✨",
-        'hi-latn': 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s & Jai Hanuman Tex** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528',
-        'hi-in': 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s & Jai Hanuman Tex** सीधे सूरत डिपो से पूरे भारत में डिस्पैच करता है। ✨',
-        'gu-in': 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s & Jai Hanuman Tex** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨',
-        'mr-in': 'आम्ही **सूरत, गुजरात** (भारताचे टेक्सटाईल हब) येथून आहोत! **DT Brand\'s & Jai Hanuman Tex** थेट सूरत डेपोमधून संपूर्ण भारतात डिस्पॅच करते. ✨',
-        'bn-in': 'আমরা **সুরাট, গুজরাট** (ভারতের টেক্সটাইল হাব) থেকে! **DT Brand\'s & Jai Hanuman Tex** সরাসরি সুরাট ডিপো থেকে সারা ভারতে ডিসপ্যাচ করে। ✨',
-        'ta-in': 'நாங்கள் **சூரத், குஜராத்** (இந்தியாவின் டெக்ஸ்டைல் ஹப்) இருந்து செயல்படுகிறோம்! **DT Brand\'s & Jai Hanuman Tex** இந்தியா முழுவதும் நேரடி டிஸ்பாட்ச் செய்கிறது. ✨',
-        'te-in': 'మేము **సూరత్, గుజరాత్** (భారత టెక్స్‌టైల్ హబ్) నుండి! **DT Brand\'s & Jai Hanuman Tex** దేశవ్యాప్తంగా నేరుగా డిస్పాచ్ చేస్తుంది. ✨',
-        'kn-in': 'ನಾವು **ಸೂರತ್, ಗುಜರಾತ್** ನಿಂದ! **DT Brand\'s & Jai Hanuman Tex** ಭಾರತದಾದ್ಯಂತ ನೇರ ಡಿಸ್ಪ್ಯಾಚ್ ನೀಡುತ್ತದೆ. ✨',
-        'ml-in': 'ഞങ്ങൾ **സൂറത്ത്, ഗുജറാത്ത്** നിന്നാണ്! **DT Brand\'s & Jai Hanuman Tex** ഇന്ത്യ മുഴുവൻ നേരിട്ട് ഡിസ്പാച്ച് ചെയ്യുന്നു. ✨',
-        'pa-in': 'ਅਸੀਂ **ਸੂਰਤ, ਗੁਜਰਾਤ** ਤੋਂ ਹਾਂ! **DT Brand\'s & Jai Hanuman Tex** ਪੂਰੇ ਭਾਰਤ ਵਿੱਚ ਸਿੱਧਾ ਡਿਸਪੈਚ ਦਿੰਦਾ ਹੈ। ✨',
-        'or-in': 'ଆମେ **ସୁରତ, ଗୁଜରାଟ** ରୁ! **DT Brand\'s & Jai Hanuman Tex** ସାରା ଭାରତକୁ ସିଧାସଳଖ ଡିସପ୍ୟାଚ୍ କରେ। ✨',
-        'ur-in': 'ہم **سورت، گجرات** (انڈیا کے ٹیکسٹائل حب) سے ہیں! **DT Brand\'s & Jai Hanuman Tex** پورے بھارت میں براہِ راست ڈسپیچ کرتا ہے۔ ✨',
+        'en-in': "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's** dispatches directly from our Surat depot across India. ✨",
+        'hi-latn': 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528',
+        'hi-in': 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s** सीधे सूरत डिपो से पूरे भारत में डिस्पैच करता है। ✨',
+        'gu-in': 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨',
+        'mr-in': 'आम्ही **सूरत, गुजरात** (भारताचे टेक्सटाईल हब) येथून आहोत! **DT Brand\'s** थेट सूरत डेपोमधून संपूर्ण भारतात डिस्पॅच करते. ✨',
+        'bn-in': 'আমরা **সুরাট, গুজরাট** (ভারতের টেক্সটাইল হাব) থেকে! **DT Brand\'s** সরাসরি সুরাট ডিপো থেকে সারা ভারতে ডিসপ্যাচ করে। ✨',
+        'ta-in': 'நாங்கள் **சூரத், குஜராத்** (இந்தியாவின் டெக்ஸ்டைல் ஹப்) இருந்து செயல்படுகிறோம்! **DT Brand\'s** இந்தியா முழுவதும் நேரடி டிஸ்பாட்ச் செய்கிறது. ✨',
+        'te-in': 'మేము **సూరత్, గుజరాత్** (భారత టెక్స్‌టైల్ హబ్) నుండి! **DT Brand\'s** దేశవ్యాప్తంగా నేరుగా డిస్పాచ్ చేస్తుంది. ✨',
+        'kn-in': 'ನಾವು **ಸೂರತ್, ಗುಜರಾತ್** ನಿಂದ! **DT Brand\'s** ಭಾರತದಾದ್ಯಂತ ನೇರ ಡಿಸ್ಪ್ಯಾಚ್ ನೀಡುತ್ತದೆ. ✨',
+        'ml-in': 'ഞങ്ങൾ **സൂറത്ത്, ഗുജറാത്ത്** നിന്നാണ്! **DT Brand\'s** ഇന്ത്യ മുഴുവൻ നേരിട്ട് ഡിസ്പാച്ച് ചെയ്യുന്നു. ✨',
+        'pa-in': 'ਅਸੀਂ **ਸੂਰਤ, ਗੁਜਰਾਤ** ਤੋਂ ਹਾਂ! **DT Brand\'s** ਪੂਰੇ ਭਾਰਤ ਵਿੱਚ ਸਿੱਧਾ ਡਿਸਪੈਚ ਦਿੰਦਾ ਹੈ। ✨',
+        'or-in': 'ଆମେ **ସୁରତ, ଗୁଜରାଟ** ରୁ! **DT Brand\'s** ସାରା ଭାରତକୁ ସିଧାସଳଖ ଡିସପ୍ୟାଚ୍ କରେ। ✨',
+        'ur-in': 'ہم **سورت، گجرات** (انڈیا کے ٹیکسٹائل حب) سے ہیں! **DT Brand\'s** پورے بھارت میں براہِ راست ڈسپیچ کرتا ہے۔ ✨',
     },
     human_handoff: {
         'en-in': "Of course! I've added direct handoff options to our **Surat support team** below. Chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.",
@@ -1581,7 +1583,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             { code: 'pa-IN', rx: /\b(?:punjabi|ਪੰਜਾਬੀ)\b/i, reply: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?' },
             { code: 'or-IN', rx: /\b(?:odia|oriya|ଓଡ଼ିଆ)\b/i, reply: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?' },
             { code: 'ur-IN', rx: /\b(?:urdu|اردو)\b/i, reply: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟' },
-            { code: 'en-IN', rx: /\b(?:english|angrezi)\b/i, reply: "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand's info, shipping, or your order status." },
+            { code: 'en-IN', rx: /\b(?:english|angrezi)\b/i, reply: "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand\'s info, shipping, or your order status." },
         ];
         const isLangRequest =
             /\b(baat\s*k[ar]o|baat\s*kar|bolo|boli|bolna|talk\s*in|speak\s*in|reply\s*in|switch\s*to|change\s*lang|language|bhasha|mein|me\b|in\b)/i.test(
@@ -1655,7 +1657,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     replyText = getLocalizedReply('small_talk', activeLangKey);
                 } else if (isOrigin) {
                     toolCalled = 'brand_location';
-                    facts.push("DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.");
+                    facts.push("DT Brand's is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.");
                     replyText = getLocalizedReply('brand_location', activeLangKey);
                 } else if (isBrandAbout) {
                     toolCalled = 'brand_info';
@@ -1672,11 +1674,11 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     const catList = bCats.map((c) => String(c.name || '')).filter(Boolean).join(', ') || 'Kanjivaram Silk, Banarasi Silk, Paithani, Organza, Georgette, Cotton, Designer Kurtis';
                     const liveCnt = Number(bStat?.cnt || 0);
                     facts.push(
-                        `DT Brand's & Jai Hanuman Tex is based in Surat, Gujarat (India's textile hub). Products/makes: ${catList} (${liveCnt} active items, starting ₹${Number(bStat?.min_p || 0)}). Serves Retail, Reseller, Retailer & Wholesale buyers with direct Surat depot Pan-India dispatch. Payments: Razorpay, Cashfree, UPI QR, eligible COD. Official WhatsApp: +91 70463 63528.`
+                        `DT Brand's is based in Surat, Gujarat (India's textile hub). Products/makes: ${catList} (${liveCnt} active items, starting ₹${Number(bStat?.min_p || 0)}). Serves Retail, Reseller, Retailer & Wholesale buyers with direct Surat depot Pan-India dispatch. Payments: Razorpay, Cashfree, UPI QR, eligible COD. Official WhatsApp: +91 70463 63528.`
                     );
                     if (activeLangKey === 'hi-in') {
                         replyText =
-                            `**DT Brand's & Jai Hanuman Tex के बारे में**\n` +
+                            `**DT Brand's के बारे में**\n` +
                             `• **कहाँ से हैं:** सूरत, गुजरात (India का Textile Hub)\n` +
                             `• **हम क्या बनाते व बेचते हैं:** ${catList} (${liveCnt} लाइव प्रोडक्ट्स)\n` +
                             `• **कैसे काम करता है:** सीधे सूरत डिपो से पूरे भारत में Retail, Reseller, Retailer और Wholesale डिस्पैच (बिना किसी मिडलमैन के)\n` +
@@ -1684,7 +1686,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                             `• **सपोर्ट WhatsApp:** +91 70463 63528`;
                     } else if (activeLangKey === 'hi-latn') {
                         replyText =
-                            `**DT Brand's & Jai Hanuman Tex — Full Brand Profile**\n` +
+                            `**DT Brand's — Full Brand Profile**\n` +
                             `• **Kahan se hain:** Surat, Gujarat (India ka Textile Hub)\n` +
                             `• **Kya banate aur bechte hain:** ${catList} (${liveCnt} live products)\n` +
                             `• **Kaise kaam karta hai:** Direct Surat depot se poore India me Retail, Reseller, Retailer aur Wholesale dispatch\n` +
@@ -1692,7 +1694,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                             `• **Official WhatsApp:** +91 70463 63528`;
                     } else {
                         replyText =
-                            `**About DT Brand's & Jai Hanuman Tex**\n` +
+                            `**About DT Brand's**\n` +
                             `• **Origin:** Surat, Gujarat (India's Textile Hub)\n` +
                             `• **What We Make & Offer:** ${catList} (${liveCnt} active products)\n` +
                             `• **How We Serve:** Direct Surat depot Pan-India dispatch for Retail, Reseller, Retailer & Wholesale accounts\n` +
@@ -1725,10 +1727,10 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     }
                 } else if (isTrust) {
                     toolCalled = 'trust_info';
-                    facts.push("DT Brand's & Jai Hanuman Tex uses server-verified payments (Razorpay, Cashfree, UPI, eligible COD) and dispatches directly from Surat with live tracking and WhatsApp support (+91 70463 63528).");
+                    facts.push("DT Brand's uses server-verified payments (Razorpay, Cashfree, UPI, eligible COD) and dispatches directly from Surat with live tracking and WhatsApp support (+91 70463 63528).");
                     replyText = activeLangKey === 'hi-latn'
-                        ? "Bilkul bharosa kar sakte hain! 🙏 **DT Brand's & Jai Hanuman Tex** direct Surat depot se dispatch karta hai, server-verified **Razorpay / Cashfree / UPI / eligible COD** payments leta hai, aur har order par live tracking + WhatsApp support (+91 70463 63528) milta hai."
-                        : "You can shop with complete confidence! 🙏 **DT Brand's & Jai Hanuman Tex** dispatches directly from Surat with server-verified payments (Razorpay, Cashfree, UPI & eligible COD), live courier tracking, and WhatsApp support (+91 70463 63528).";
+                        ? "Bilkul bharosa kar sakte hain! 🙏 **DT Brand's** direct Surat depot se dispatch karta hai, server-verified **Razorpay / Cashfree / UPI / eligible COD** payments leta hai, aur har order par live tracking + WhatsApp support (+91 70463 63528) milta hai."
+                        : "You can shop with complete confidence! 🙏 **DT Brand's** dispatches directly from Surat with server-verified payments (Razorpay, Cashfree, UPI & eligible COD), live courier tracking, and WhatsApp support (+91 70463 63528).";
                 } else if (isOffer) {
                     toolCalled = 'offers_info';
                     facts.push('Check checkout for active coupons. Approved Wholesale and Retailer accounts automatically receive tiered trade rates.');
@@ -1782,8 +1784,8 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     const llm = await callActiveLlmGrounded(
         env,
         isWaChannel
-            ? `You are a warm, smart, natural Indian female stylist chatting on WhatsApp for DT Brand's & Jai Hanuman Tex (Surat, Gujarat). Reply like a real human on WhatsApp: crisp (1–2 short lines, max 45 words), helpful, direct, match the customer's exact language/tone (Hinglish if they say "kya hai"/"kaise ho", English if English, Hindi/Gujarati script if they use it). Never paste giant canned menus, never repeat yourself, and ONLY state verified FACTS (never invent prices, order statuses, or fake discounts).${langInstruction}`
-            : `You are a warm, natural Indian female stylist at DT Brand's & Jai Hanuman Tex (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros, zero repeating what the user already said. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.${langInstruction}`,
+            ? `You are a warm, smart, natural Indian female stylist chatting on WhatsApp for DT Brand's (Surat, Gujarat). Reply like a real human on WhatsApp: crisp (1–2 short lines, max 45 words), helpful, direct, match the customer's exact language/tone (Hinglish if they say "kya hai"/"kaise ho", English if English, Hindi/Gujarati script if they use it). Never paste giant canned menus, never repeat yourself, and ONLY state verified FACTS (never invent prices, order statuses, or fake discounts).${langInstruction}`
+            : `You are a warm, natural Indian female stylist at DT Brand's (Surat). Reply like a real person on WhatsApp: short (1–3 crisp lines), friendly, direct, zero extra filler, zero robotic intros, zero repeating what the user already said. Use ONLY the verified FACTS below — never invent prices, discounts, certifications, order statuses, or trade rates.${langInstruction}`,
         `USER ROLE: ${role}${recentHistoryText ? `\nRECENT CONVERSATION:\n${recentHistoryText}` : ''}\nCURRENT MESSAGE: ${cleanMsg}\nVERIFIED FACTS:\n${facts.join('\n')}`,
         isWaChannel ? { fastMode: true, maxTokens: 240 } : {}
     );
@@ -2817,7 +2819,7 @@ export async function handleAiApi(request, url, env, session) {
             const langInstruction = resolveLanguageInstruction(body.language || '');
             const llm = await callActiveLlmGrounded(
                 env,
-                `You are DT Brand's & Jai Hanuman Tex Admin Business Copilot. Answer concisely using ONLY the verified D1 tool output below. Never invent numbers, order IDs, customer details, or claim write actions were executed.${langInstruction}`,
+                `You are DT Brand's Admin Business Copilot. Answer concisely using ONLY the verified D1 tool output below. Never invent numbers, order IDs, customer details, or claim write actions were executed.${langInstruction}`,
                 `ADMIN QUESTION: ${clean}\nTOOL: ${toolCalled}\nBASELINE SUMMARY: ${reply}\nVERIFIED D1 DATA:\n${JSON.stringify(data).slice(0, 3500)}`
             );
             if (llm) {
@@ -3032,7 +3034,7 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
         .catch(() => ({ c: 0 }));
     const skuCount = Number(cntRow?.c || 0);
 
-    let title = `${cleanName} Catalogue | DT Brand's & Jai Hanuman Tex`.slice(0, 60);
+    let title = `${cleanName} Catalogue | DT Brand's`.slice(0, 60);
     const bits = [
         fabric ? `Fabric: ${fabric}` : '',
         weave ? `Weave: ${weave}` : '',
@@ -3040,11 +3042,11 @@ async function generateFactualCopy(env, kind, name, slug, extra = {}) {
     ].filter(Boolean);
     const detail = bits.length > 0 ? ` (${bits.join(', ')})` : '';
     let description =
-        `Browse ${cleanName}${detail} from DT Brand's & Jai Hanuman Tex in Surat. Verified tier pricing for retail, reseller, retailer, and wholesale accounts.`.slice(
+        `Browse ${cleanName}${detail} from DT Brand's in Surat. Verified tier pricing for retail, reseller, retailer, and wholesale accounts.`.slice(
             0,
             160
         );
-    let keywords = `${cleanName.toLowerCase()}, dt brands, jai hanuman tex, surat textile, ethnic wear`;
+    let keywords = `${cleanName.toLowerCase()}, dt brands, DT Brand's, surat textile, ethnic wear`;
     let bannerTitle = cleanName;
     let bannerSubtitle = 'Browse active catalogue selections directly from our Surat depot.';
     let bannerCta = 'Explore Catalogue';
@@ -3225,6 +3227,7 @@ export async function resolveWhatsAppCloudConfig(env) {
 
 export async function sendMetaWhatsAppMessage(env, opts = {}) {
     const cfg = await resolveWhatsAppCloudConfig(env);
+    const waBrand = await getBrandIdentity(env);
     const digits = String(opts.to || '').replace(/\D+/g, '');
     const normTo = digits.length === 10 ? `91${digits}` : digits;
     if (normTo.length < 10 || normTo.length > 15) {
@@ -3253,7 +3256,7 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
     const mediaType = String(opts.mediaType || '').trim().toLowerCase();
     const mediaUrl = String(opts.mediaUrl || '').trim();
     const mediaId = String(opts.mediaId || '').trim();
-    const mediaCaption = String(opts.text || opts.caption || '').trim().slice(0, 1024);
+    const mediaCaption = applyBrandText(String(opts.text || opts.caption || '').trim(), waBrand.name).slice(0, 1024);
     const mediaFilename = String(opts.mediaFilename || '').trim().slice(0, 120);
     let payload;
     if (tplName) {
@@ -3877,7 +3880,7 @@ export function buildInvoicePdfBytes(order, items = []) {
     // Header band (deep emerald)
     rect(0, 742, 595, 100, '0.03 0.37 0.33');
     cmds.push('1 1 1 rg');
-    text(40, 800, 18, 'F2', "DT BRAND'S & JAI HANUMAN TEX");
+    text(40, 800, 18, 'F2', "DT Brand's");
     text(40, 782, 9.5, 'F1', 'Surat, Gujarat (India Textile Hub) | Official WhatsApp: +91 70463 63528');
     text(40, 767, 9, 'F1', 'https://dt.dt-brands.workers.dev');
     text(440, 800, 15, 'F2', 'TAX INVOICE');
@@ -3949,7 +3952,7 @@ export function buildInvoicePdfBytes(order, items = []) {
 
     // Footer
     line(40, 92, 555, 92, 0.7);
-    text(40, 74, 8.2, 'F1', "This is a computer-generated invoice from DT Brand's & Jai Hanuman Tex, Surat.");
+    text(40, 74, 8.2, 'F1', "This is a computer-generated invoice from DT Brand's, Surat.");
     text(40, 60, 8.2, 'F1', 'For returns, exchange or dispatch help, reply on WhatsApp: +91 70463 63528');
 
     const streamStr = cmds.join('\n');
@@ -4057,7 +4060,7 @@ async function fetchPublicCatalogRows(env) {
             id: String(p.sku || `DT-${p.id}`).trim(),
             productId: Number(p.id),
             title: String(p.title || 'DT Saree').trim().slice(0, 150),
-            description: String(p.description || `${p.title || ''} — ${p.fabric || 'Pure Silk'} by DT Brand's & Jai Hanuman Tex, Surat.`).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 999),
+            description: String(p.description || `${p.title || ''} — ${p.fabric || 'Pure Silk'} by DT Brand's, Surat.`).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 999),
             availability: Number(p.stock_qty || 0) > 0 ? 'in stock' : 'out of stock',
             condition: 'new',
             price: `${basePrice.toFixed(2)} INR`,
@@ -4072,6 +4075,7 @@ async function fetchPublicCatalogRows(env) {
 }
 
 export async function buildMetaCatalogFeedXml(env) {
+    const xmlBrand = await getBrandIdentity(env);
     const items = await fetchPublicCatalogRows(env);
     const body = items
         .map(
@@ -4094,15 +4098,16 @@ export async function buildMetaCatalogFeedXml(env) {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
   <channel>
-    <title>DT Brand's &amp; Jai Hanuman Tex — WhatsApp Catalog Feed</title>
+    <title>${xmlEsc(xmlBrand.name)} — WhatsApp Catalog Feed</title>
     <link>https://dt.dt-brands.workers.dev/shop</link>
-    <description>Live WhatsApp &amp; Meta Commerce Manager product feed synced from DT Brand's D1 catalog.</description>
+    <description>Live WhatsApp &amp; Meta Commerce Manager product feed synced from ${xmlEsc(xmlBrand.name)} D1 catalog.</description>
 ${body}
   </channel>
 </rss>`;
 }
 
 export async function buildMetaCatalogFeedCsv(env) {
+    const xmlBrand = await getBrandIdentity(env);
     const items = await fetchPublicCatalogRows(env);
     const cols = ['id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'brand', 'product_type', 'custom_label_0'];
     const lines = [cols.join(',')];
@@ -4195,13 +4200,13 @@ export async function sendInteractiveCategoryCatalog(env, conv, opts = {}) {
     });
     const interactive = {
         type: 'list',
-        header: { type: 'text', text: "DT Brand's Live Catalog" },
+        header: { type: 'text', text: "DT Brand\'s Live Catalog" },
         body: {
             text: isHiLatn
                 ? `Namaste! Neeche button dabakar apni pasand ki category chuniye — photos, ${role.toUpperCase()} rates aur order buttons turant milenge.`
                 : `Welcome! Tap below to browse categories — view live photos, ${role.toUpperCase()} rates, and shop directly on WhatsApp.`,
         },
-        footer: { text: "DT Brand's & Jai Hanuman Tex, Surat" },
+        footer: { text: "DT Brand's, Surat" },
         action: {
             button: 'Browse Categories',
             sections: [
@@ -4291,7 +4296,7 @@ async function sendProductCarouselMessage(env, conv, products, headerBodyText, r
                 type: 'cta_url',
                 header: { type: 'image', image: { link: first.imgUrl } },
                 body: { text: cap.slice(0, 1024) },
-                footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                footer: { text: "DT Brand's" },
                 action: {
                     name: 'cta_url',
                     parameters: {
@@ -4361,7 +4366,7 @@ export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, rol
                     type: 'product_list',
                     header: { type: 'text', text: catLabel.slice(0, 60) },
                     body: { text: `Explore our latest ${catLabel} from Surat depot. Tap any card to view & order!` },
-                    footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                    footer: { text: "DT Brand's" },
                     action: {
                         catalog_id: cfg.catalogId,
                         sections: [
@@ -4396,7 +4401,7 @@ export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, rol
             interactive: {
                 type: 'button',
                 body: { text: `More in *${catLabel}* — pick an option below:` },
-                footer: { text: "DT Brand's & Jai Hanuman Tex" },
+                footer: { text: "DT Brand's" },
                 action: {
                     buttons: [
                         { type: 'reply', reply: { id: 'btn_catalog', title: 'Other Categories' } },

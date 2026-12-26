@@ -2535,3 +2535,116 @@ export async function buildLiveCatalogTaxonomy(env, options = {}) {
         total_available_products: visibleProds.length,
     };
 }
+
+// ── Centralized Dynamic Brand Identity Engine (single source of truth from D1 `settings`) ──
+let _brandIdentityCache = null;
+let _brandIdentityCacheTs = 0;
+
+export function invalidateBrandIdentityCache() {
+    _brandIdentityCache = null;
+    _brandIdentityCacheTs = 0;
+}
+
+export async function getBrandIdentity(env, opts = {}) {
+    const now = Date.now();
+    const force = Boolean(opts && opts.force);
+    if (!force && _brandIdentityCache && now - _brandIdentityCacheTs < 10000) {
+        return _brandIdentityCache;
+    }
+    const fallback = {
+        name: "DT Brand's",
+        legal_name: "DT Brand's",
+        tagline: 'Premium Ethnic Wear, Reseller & Wholesale Hub',
+        phone: '+91 70463 63528',
+        whatsapp: '917046363528',
+        email: '',
+        logo_url: '/assets/images/logo.png',
+        address: 'Surat, Gujarat',
+        gstin: '',
+        state: '24-Gujarat',
+    };
+    if (!env || !env.DB) return fallback;
+    try {
+        const res = await env.DB.prepare(
+            "SELECT key_name, value FROM settings WHERE key_name IN ('store_title','store_name','site_name','company_legal_name','store_tagline','support_phone','whatsapp_display','contact_whatsapp_hotline','whatsapp_number','support_email','contact_support_email','logo_url','site_logo','brand_logo','warehouse_address','contact_showroom_address','company_address','company_gstin','contact_gstin','company_state')"
+        ).all();
+        const m = {};
+        for (const r of res?.results || []) {
+            const v = String(r.value ?? '').trim();
+            if (v) m[String(r.key_name || '')] = v;
+        }
+        const primaryName = m.store_title || m.store_name || m.site_name || m.company_legal_name || fallback.name;
+        const legalName = m.store_title || m.company_legal_name || m.store_name || m.site_name || primaryName;
+        const rawEmail = m.support_email || m.contact_support_email || '';
+        const cleanEmail = rawEmail && !/arniya\.in|yourdomain\.com/i.test(rawEmail) ? rawEmail : '';
+        const waDigits =
+            (m.contact_whatsapp_hotline || m.whatsapp_number || m.support_phone || fallback.whatsapp).replace(/\D+/g, '') ||
+            fallback.whatsapp;
+        const identity = {
+            name: primaryName,
+            legal_name: legalName,
+            tagline: m.store_tagline || fallback.tagline,
+            phone: m.whatsapp_display || m.support_phone || m.contact_whatsapp_hotline || m.whatsapp_number || fallback.phone,
+            whatsapp: waDigits,
+            email: cleanEmail,
+            logo_url: m.logo_url || m.site_logo || m.brand_logo || fallback.logo_url,
+            address: m.warehouse_address || m.contact_showroom_address || m.company_address || fallback.address,
+            gstin: m.company_gstin || m.contact_gstin || '',
+            state: m.company_state || fallback.state,
+        };
+        _brandIdentityCache = identity;
+        _brandIdentityCacheTs = now;
+        return identity;
+    } catch {
+        return fallback;
+    }
+}
+
+/**
+ * Replace legacy hardcoded "DT Brand's & Jai Hanuman Tex" strings with the live D1 Store Title.
+ */
+export function applyBrandText(input, brandName) {
+    const cleanBrand = String(brandName || "DT Brand's").trim() || "DT Brand's";
+    const s = String(input ?? '');
+    if (!s || (!/jai\s+hanuman/i.test(s) && !/dt\s+brands\s+jai/i.test(s))) return s;
+    return s
+        .replace(/DT\s+Brand'?s\s*(?:&amp;|&|\u2022|&bull;|\/|\(|—|-)\s*Jai\s+Hanuman\s+Tex\)?/gi, cleanBrand)
+        .replace(/DT\s+Brands\s+Jai\s+Hanuman\s+Tex/gi, cleanBrand)
+        .replace(/Jai\s+Hanuman\s+Tex\s*(?:&bull;|\u2022|-|—)\s*Surat/gi, `${cleanBrand} • Surat`)
+        .replace(/Jai\s+Hanuman\s+Tex/gi, cleanBrand);
+}
+
+/**
+ * Rewrite legacy hardcoded brand text inside full HTML responses while properly escaping HTML entities.
+ */
+export function applyBrandHtml(html, brand) {
+    const rawName = String((brand && brand.name) || brand || "DT Brand's").trim() || "DT Brand's";
+    let out = String(html ?? '');
+    if (!out || !/jai\s+hanuman/i.test(out)) return out;
+    // Keep apostrophe literal so JSON/double-quoted JS never prints "&#39;", while still escaping <, >, &, "
+    const htmlSafe = rawName
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const jsSingleSafe = rawName
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e');
+    const jsDoubleSafe = rawName
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e');
+    out = out
+        .replace(/DT\s+Brand\\?'s\s*(?:&amp;|&|•|&bull;|\/|\()\s*Jai\s+Hanuman\s+Tex\)?/gi, (m) =>
+            m.includes("\\'") ? jsSingleSafe : m.includes('&amp;') ? htmlSafe : jsDoubleSafe
+        )
+        .replace(/DT\s+Brand&#0*39;s\s*(?:&amp;|&|•|&bull;|\/|\()\s*Jai\s+Hanuman\s+Tex\)?/gi, htmlSafe)
+        .replace(/DT\s+Brands\s+Jai\s+Hanuman\s+Tex/gi, jsDoubleSafe)
+        .replace(/Jai\s+Hanuman\s+Tex\s*(?:•|&bull;)\s*Surat/gi, `${htmlSafe} • Surat`)
+        .replace(/AI\s+Concierge\s*(?:•|&bull;)\s*Jai\s+Hanuman\s+Tex/gi, `AI Concierge • ${jsSingleSafe}`)
+        .replace(/Jai\s+Hanuman\s+Tex/gi, htmlSafe);
+    return out;
+}

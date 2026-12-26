@@ -20,10 +20,12 @@ import {
     escapeHtml,
     formatPersonalLink,
     generatePrivateLinkCode,
+    getBrandIdentity,
     getSigningSecret,
     getTicketsForCustomer,
     getWalletForCustomer,
     hashPassword,
+    invalidateBrandIdentityCache,
     jsonResponse,
     logAudit,
     normalizePhone10,
@@ -152,7 +154,7 @@ export async function evaluateCoupon(env, rawCode, subtotal, channel = 'all') {
 function getApiDirectory(env) {
     return {
         success: true,
-        platform: "DT Brand's & Jai Hanuman Tex — Cloudflare Edge API",
+        platform: "DT Brand's — Cloudflare Edge API",
         version: '2.0.0',
         status: 'operational',
         services: getStorageStatus(env),
@@ -2484,12 +2486,14 @@ async function handleAuth(request, url, env, session) {
                 request
             );
         }
+        const regBrand = await getBrandIdentity(env);
+        const regBrandName = regBrand.name;
         if (grantStatus !== 'active') {
             if (email) {
                 await sendTransactionalEmail(env, {
                     to: email,
                     subject: `B2B Application Received — ${escapeHtml(name)}`,
-                    html: `<p>Namaste ${escapeHtml(name)},</p><p>Your <strong>${escapeHtml(reqType.toUpperCase())}</strong> partner application has been submitted for admin KYC approval on DT Brand's &amp; Jai Hanuman Tex.</p>`,
+                    html: `<p>Namaste ${escapeHtml(name)},</p><p>Your <strong>${escapeHtml(reqType.toUpperCase())}</strong> partner application has been submitted for admin KYC approval on ${escapeHtml(regBrandName)}.</p>`,
                     eventType: 'customer_pending_kyc',
                 });
             }
@@ -2498,7 +2502,7 @@ async function handleAuth(request, url, env, session) {
                     to: phone,
                     subject: `B2B KYC Pending — ${name}`,
                     templateKey: 'customer_pending_kyc',
-                    text: `Namaste ${name}! Your ${reqType.toUpperCase()} partner application on DT Brand's & Jai Hanuman Tex has been received and is under KYC review. We'll notify you on WhatsApp once activated.`,
+                    text: `Namaste ${name}! Your ${reqType.toUpperCase()} partner application on ${regBrandName} has been received and is under KYC review. We'll notify you on WhatsApp once activated.`,
                 });
             }
             return jsonResponse(
@@ -2517,8 +2521,8 @@ async function handleAuth(request, url, env, session) {
         if (email) {
             await sendTransactionalEmail(env, {
                 to: email,
-                subject: `Welcome to DT Brand's — ${escapeHtml(name)}`,
-                html: `<p>Namaste ${escapeHtml(name)},</p><p>Your <strong>${escapeHtml(reqType.toUpperCase())}</strong> account is now active on DT Brand's &amp; Jai Hanuman Tex.</p>`,
+                subject: `Welcome to ${regBrandName} — ${escapeHtml(name)}`,
+                html: `<p>Namaste ${escapeHtml(name)},</p><p>Your <strong>${escapeHtml(reqType.toUpperCase())}</strong> account is now active on ${escapeHtml(regBrandName)}.</p>`,
                 eventType: 'customer_welcome',
             });
         }
@@ -2527,7 +2531,7 @@ async function handleAuth(request, url, env, session) {
                 to: phone,
                 subject: `Welcome — ${name}`,
                 templateKey: 'customer_welcome',
-                text: `Namaste ${name}! Welcome to DT Brand's & Jai Hanuman Tex. Your ${reqType.toUpperCase()} account is now active. Explore our latest Surat loom collections: ${url.origin}/shop.php`,
+                text: `Namaste ${name}! Welcome to ${regBrandName}. Your ${reqType.toUpperCase()} account is now active. Explore our latest Surat loom collections: ${url.origin}/shop.php`,
             });
         }
         const secret = await getSigningSecret(env);
@@ -2850,11 +2854,12 @@ async function handleAuth(request, url, env, session) {
             if (!identity.includes('@')) {
                 return jsonResponse({ success: false, message: 'Valid email address is required for Email OTP.' }, 400);
             }
+            const otpBrand = await getBrandIdentity(env);
             const sendRes = await sendTransactionalEmail(env, {
                 to: identity,
-                subject: `Your DT Brand's Verification OTP: ${otp}`,
-                html: `<div style="font-family:Inter,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e5dec9;border-radius:14px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:18px 22px;font-weight:800;font-size:18px;">DT Brand's &amp; Jai Hanuman Tex</div><div style="padding:24px;color:#181512;"><p style="margin:0 0 12px;">Namaste,</p><p style="margin:0 0 16px;">Your one-time verification code for <strong>${escapeHtml(purpose)}</strong> is:</p><div style="background:#faf5e8;border:1.5px solid #d4af37;border-radius:10px;padding:14px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#181512;">${otp}</div><p style="font-size:12px;color:#6e624d;margin:16px 0 0;">Valid for 10 minutes. Never share this OTP with anyone.</p></div></div>`,
-                text: `Your DT Brand's ${purpose} OTP is ${otp}. Valid for 10 minutes. Do not share with anyone.`,
+                subject: `Your ${otpBrand.name} Verification OTP: ${otp}`,
+                html: `<div style="font-family:Inter,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e5dec9;border-radius:14px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:18px 22px;font-weight:800;font-size:18px;">${escapeHtml(otpBrand.name)}</div><div style="padding:24px;color:#181512;"><p style="margin:0 0 12px;">Namaste,</p><p style="margin:0 0 16px;">Your one-time verification code for <strong>${escapeHtml(purpose)}</strong> is:</p><div style="background:#faf5e8;border:1.5px solid #d4af37;border-radius:10px;padding:14px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#181512;">${otp}</div><p style="font-size:12px;color:#6e624d;margin:16px 0 0;">Valid for 10 minutes. Never share this OTP with anyone.</p></div></div>`,
+                text: `Your ${otpBrand.name} ${purpose} OTP is ${otp}. Valid for 10 minutes. Do not share with anyone.`,
                 eventType: 'email_otp',
             });
             return jsonResponse(
@@ -5570,7 +5575,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     currency: 'INR',
                     receipt: orderNumber,
                     payment_capture: 1,
-                    notes: { order_number: orderNumber, store: "DT Brand's & Jai Hanuman Tex" },
+                    notes: { order_number: orderNumber, store: (await getBrandIdentity(env)).name },
                 }),
             });
             const rzpData = await rzpRes.json().catch(() => ({}));
@@ -5627,7 +5632,8 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             upiCfg = {};
         }
         const upiVpa = String(upiCfg.upi_vpa || upiSetting?.value || '917046363528@okaxis').trim();
-        const payeeName = String(upiCfg.upi_name || 'DT Brands Jai Hanuman Tex').trim();
+        const payeeBrand = await getBrandIdentity(env);
+        const payeeName = String(upiCfg.upi_name || payeeBrand.name).trim();
         const mcc = String(upiCfg.mcc || '5691').trim();
         const custName = String(body.customer_name || existingOrder?.customer_name || '').trim();
         const note = `Order ${orderNumber}${custName ? ` - ${custName.slice(0, 15)}` : ''}`;
@@ -8916,6 +8922,27 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: false, message: 'No valid settings supplied.' }, 400);
             }
             let savedCount = 0;
+            const submittedKeys = new Map(cleanEntries);
+            // Automatically keep store_title, store_name, site_name, and company_legal_name in sync
+            // when the admin updates the Store Title / Brand Name in General Settings!
+            const updatedBrandTitle = String(
+                submittedKeys.get('store_title') ||
+                    submittedKeys.get('store_name') ||
+                    submittedKeys.get('site_name') ||
+                    ''
+            ).trim();
+            if (updatedBrandTitle) {
+                for (const aliasKey of ['store_title', 'store_name', 'site_name']) {
+                    if (!submittedKeys.has(aliasKey)) {
+                        cleanEntries.push([aliasKey, updatedBrandTitle]);
+                        submittedKeys.set(aliasKey, updatedBrandTitle);
+                    }
+                }
+                if (!submittedKeys.has('company_legal_name')) {
+                    cleanEntries.push(['company_legal_name', updatedBrandTitle]);
+                    submittedKeys.set('company_legal_name', updatedBrandTitle);
+                }
+            }
             for (const [k, valStr] of cleanEntries) {
                 await env.DB.prepare(
                     'INSERT INTO settings (key_name, value, value_text) VALUES (?, ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text'
@@ -8924,6 +8951,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     .run();
                 savedCount++;
             }
+            invalidateBrandIdentityCache();
             await logAudit(
                 env,
                 session.admin.email,
@@ -8933,10 +8961,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 `Saved ${savedCount} configuration keys`,
                 request
             );
+            const liveBrand = await getBrandIdentity(env, { force: true });
             return jsonResponse({
                 success: true,
                 saved_count: savedCount,
-                message: 'Settings saved cleanly in Cloudflare D1.',
+                brand: liveBrand,
+                message: updatedBrandTitle
+                    ? `Settings saved & synced across store as "${updatedBrandTitle}".`
+                    : 'Settings saved cleanly in Cloudflare D1.',
             });
         }
         const rows = await env.DB.prepare('SELECT key_name, value, category FROM settings ORDER BY id ASC').all();
@@ -13148,7 +13180,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 .all()
                 .catch(() => ({ results: [] })),
             env.DB.prepare(
-                "SELECT key_name, value FROM settings WHERE key_name IN ('store_name','site_name','company_legal_name','store_tagline','logo_url','site_logo','brand_logo','contact_showroom_address','warehouse_address','company_address','company_state','company_gstin','contact_gstin','contact_whatsapp_hotline','whatsapp_number','whatsapp_display','support_phone','contact_support_email','support_email','invoice_terms','bank_name','bank_account_no','bank_account','bank_ifsc','upi_vpa','store_upi_id')"
+                "SELECT key_name, value FROM settings WHERE key_name IN ('store_title','store_name','site_name','company_legal_name','store_tagline','logo_url','site_logo','brand_logo','contact_showroom_address','warehouse_address','company_address','company_state','company_gstin','contact_gstin','contact_whatsapp_hotline','whatsapp_number','whatsapp_display','support_phone','contact_support_email','support_email','invoice_terms','bank_name','bank_account_no','bank_account','bank_ifsc','upi_vpa','store_upi_id')"
             )
                 .all()
                 .catch(() => ({ results: [] })),
@@ -13168,10 +13200,11 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
         const rawPubState = pubMap.company_state || '24-Gujarat';
         const cleanPubState = rawPubState === 'Gujarat' ? '24-Gujarat' : rawPubState;
+        const livePubBrand = pubMap.store_title || pubMap.store_name || pubMap.site_name || "DT Brand's";
         const publicContact = {
-            brand_name: pubMap.store_name || pubMap.site_name || "DT Brand's",
-            company_legal_name:
-                pubMap.company_legal_name || pubMap.store_name || pubMap.site_name || "DT Brand's & Jai Hanuman Tex",
+            brand_name: livePubBrand,
+            store_title: livePubBrand,
+            company_legal_name: pubMap.store_title || pubMap.company_legal_name || pubMap.store_name || pubMap.site_name || livePubBrand,
             logo_url: pubMap.logo_url || pubMap.site_logo || pubMap.brand_logo || '/assets/images/logo.png',
             tagline: pubMap.store_tagline || '',
             address:

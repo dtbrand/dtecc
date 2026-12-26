@@ -1,5 +1,5 @@
 /**
- * DT Brand's & Jai Hanuman Tex — Cloudflare Edge Live D1 Hydrator
+ * DT Brand's — Cloudflare Edge Live D1 Hydrator
  *
  * Keeps every static-exported admin module (settings, products, categories,
  * brands, attributes, orders, order view/invoice/packing-slip/shipping-label,
@@ -5264,7 +5264,7 @@
                         b.meta_description ||
                             'Explore official ' +
                                 b.name +
-                                " catalog at factory wholesale prices from DT Brand's & Jai Hanuman Tex Surat."
+                                " catalog at factory wholesale prices from DT Brand's Surat."
                     );
                     var sl = document.getElementById('editBrandShopLink');
                     if (sl) sl.setAttribute('href', '/shop?brand=' + encodeURIComponent(b.name || ''));
@@ -6852,7 +6852,7 @@
                     var titleVal =
                         saved.meta_title ||
                         (routeStr === '/'
-                            ? "DT Brand's & Jai Hanuman Tex | Surat Direct Wholesale Sarees & Lehengas"
+                            ? "DT Brand's | Surat Direct Wholesale Sarees & Lehengas"
                             : 'Pure ' + cleanName + " Wholesale | DT Brand's Surat");
                     var descVal =
                         saved.meta_description ||
@@ -6947,3 +6947,23 @@
         boot();
     }
 })();
+
+    /* Live Brand Title Sync (keeps admin header, sidebar, footer copyright & title synced to D1 store_title) */
+    (function dtApplyLiveAdminBrand() {
+        function sync(brand) {
+            var name = String((brand && brand.name) || (window.DT_BRAND && window.DT_BRAND.name) || '').trim();
+            if (!name) return;
+            document.querySelectorAll('.adm-footer strong, [data-dt-brand-name]').forEach(function (el) {
+                el.textContent = name;
+            });
+            document.querySelectorAll('.adm-brand-title, .adm-logo-text').forEach(function (el) {
+                if (el.textContent && /DT\s+BRAND/i.test(el.textContent)) el.textContent = name.toUpperCase();
+            });
+            if (document.title && /jai\s+hanuman/i.test(document.title)) {
+                document.title = document.title.replace(/DT\s+Brand'?s\s*(?:&|\(|\/)\s*Jai\s+Hanuman\s+Tex\)?/gi, name).replace(/Jai\s+Hanuman\s+Tex/gi, name);
+            }
+        }
+        window.dtApplyLiveBrand = sync;
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { sync(window.DT_BRAND); });
+        else sync(window.DT_BRAND);
+    })();

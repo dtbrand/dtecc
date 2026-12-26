@@ -3106,7 +3106,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="adm-form-grid">
                     <div class="adm-form-group">
                         <label class="adm-form-label">Store Title</label>
-                        <input type="text" class="adm-form-input" id="dtSet-store_title" value="DT Brand&#039;s (Jai Hanuman Tex)">
+                        <input type="text" class="adm-form-input" id="dtSet-store_title" value="DT Brand&#039;s">
                     </div>
                     <div class="adm-form-group">
                         <label class="adm-form-label">Store Tagline</label>
@@ -3145,7 +3145,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 
         <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-        <span>© 2026 <strong>DT Brand's & Jai Hanuman Tex</strong>. All Rights Reserved.</span>
+        <span>© 2026 <strong data-dt-brand-name>DT Brand's</strong>. All Rights Reserved.</span>
         <a href="/" target="_blank" style="color:#8A681F; font-weight:700; text-decoration:none;">View Storefront <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:3px; vertical-align:middle;"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
     </div>
 </footer>
@@ -3212,6 +3212,11 @@ function dtSettingsSave(btn) {
     .then(function (d) {
         btn.disabled = false;
         if (d && d.success === false) { showToastSafe(d.message || 'Save failed'); return; }
+        if (payload.store_title) {
+            window.DT_BRAND = Object.assign({}, window.DT_BRAND || {}, (d && d.brand) || { name: payload.store_title });
+            document.querySelectorAll('.adm-footer strong, [data-dt-brand-name]').forEach(function (el) { el.textContent = payload.store_title; });
+            document.title = document.title.replace(/—\s*.+$/, '— ' + payload.store_title);
+        }
         if (typeof window.showToast === 'function') window.showToast(d.message || 'Settings saved.');
     })
     .catch(function () { btn.disabled = false; showToastSafe('Could not reach the server'); });

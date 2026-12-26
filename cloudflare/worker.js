@@ -13,6 +13,7 @@ import {
     REF_COOKIE,
     SESSION_COOKIE,
     SID_COOKIE,
+    applyBrandHtml,
     buildCookieHeader,
     buildLiveCatalogTaxonomy,
     checkRateLimit,
@@ -23,6 +24,7 @@ import {
     ensurePersonalLinkForUser,
     ensureRuntimeSchema,
     escapeHtml,
+    getBrandIdentity,
     getSessionContext,
     getSigningSecret,
     getTicketsForCustomer,
@@ -250,9 +252,11 @@ async function handleAdminRoutes(request, url, env, session) {
             return new Response('Admin login template not found.', { status: 404 });
         }
         let html = rewriteOriginUrls(await assetRes.text(), url);
+        const loginBrand = await getBrandIdentity(env);
+        html = applyBrandHtml(html, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf2"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf2"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -377,10 +381,13 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         /<meta\s+name=["']csrf-token["'][^>]*>/gi,
         () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
     );
+    const adminBrand = await getBrandIdentity(env);
+    html = applyBrandHtml(html, adminBrand);
+    const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     if (html.toLowerCase().includes('</head>')) {
-        html = injectBeforeFirstTag(html, '</head>', bridgeHeadScript);
+        html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
     }
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf9"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf9"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf9"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf10"></script>`;
     html = html.toLowerCase().includes('</body>')
         ? injectBeforeLastTag(html, '</body>', bridgeTag)
         : `${bridgeHeadScript}\n${html}\n${bridgeTag}`;
@@ -471,7 +478,7 @@ async function handlePersonalLinkRoute(request, url, env, code) {
                         <span>Unlock Private Storefront</span>
                     </button>
                 </form>
-                <div style="margin-top:14px;text-align:center;font-size:0.76rem;color:#64748B;">Secured by DT Brand's &amp; Jai Hanuman Tex</div>
+                <div style="margin-top:14px;text-align:center;font-size:0.76rem;color:#64748B;">Secured by ${escapeHtml((await getBrandIdentity(env)).name)}</div>
             </div>
             <script>
             document.getElementById('plForm').addEventListener('submit', function(e) {
@@ -661,16 +668,17 @@ async function buildB2bHydrationScript(url, env, session, templateName, savedAdd
                 monthly: summary.monthly,
             };
         } else if (session.isAdmin && session.admin) {
+            const adminPreviewBrand = await getBrandIdentity(env);
             b2bUser = {
                 id: 0,
                 type: cfg.defaultType,
                 name: session.admin.name || 'DT Admin Preview',
                 email: session.admin.email || '',
-                phone: '7046363528',
-                rawPhone: '7046363528',
-                companyName: "DT Brand's & Jai Hanuman Tex",
-                company_name: "DT Brand's & Jai Hanuman Tex",
-                business_name: "DT Brand's & Jai Hanuman Tex",
+                phone: adminPreviewBrand.whatsapp.slice(-10) || '7046363528',
+                rawPhone: adminPreviewBrand.whatsapp.slice(-10) || '7046363528',
+                companyName: adminPreviewBrand.name,
+                company_name: adminPreviewBrand.name,
+                business_name: adminPreviewBrand.name,
                 gstin: '',
                 city: 'Surat',
                 state: 'Gujarat',
@@ -1256,16 +1264,21 @@ ${pdpBootstrapLines}
         .filter(Boolean)
         .join('\n');
 
+    const storeBrand = await getBrandIdentity(env);
+    const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
+    const storeBrandUpper = escapeHtml(storeBrand.name.toUpperCase());
+    const storeBrandJsAttr = storeBrand.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const instantSplashBody =
-        '<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML=\'<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\\\'s"></div><div class="dt-spl-brand">DT BRAND\\\'S</div><div class="dt-spl-sub">Jai Hanuman Tex • Surat</div><div class="dt-spl-bar"><span></span></div>\';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>';
+        `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
     const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
+    html = applyBrandHtml(html, storeBrand);
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(
             html,
             '</head>',
-            `${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
+            `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
         );
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
@@ -1750,11 +1763,12 @@ export default {
 
                 let emailNotification = null;
                 if (email && email.includes('@')) {
+                    const cBrand = await getBrandIdentity(env);
                     emailNotification = await sendTransactionalEmail(env, {
                         to: email,
                         from: `noreply@${url.hostname}`,
                         subject: `Enquiry Received: ${subject}`,
-                        html: `<p>Dear ${escapeHtml(name)},</p><p>Thank you for contacting DT Brand's &amp; Jai Hanuman Tex. Our Surat concierge team will reply shortly.</p>`,
+                        html: `<p>Dear ${escapeHtml(name)},</p><p>Thank you for contacting ${escapeHtml(cBrand.name)}. Our Surat concierge team will reply shortly.</p>`,
                         eventType: 'contact_enquiry',
                     });
                 }
