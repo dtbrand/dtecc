@@ -1273,7 +1273,7 @@
                         }
                         var sc = document.createElement('script');
                         sc.id = 'dtUniPdfScript';
-                        sc.src = '/assets/js/dt-pdf-invoice.js?v=uni1';
+                        sc.src = '/assets/js/dt-pdf-invoice.js?v=uni3';
                         sc.onload = function () {
                             if (window.DT_PDF) cb(window.DT_PDF);
                         };

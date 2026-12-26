@@ -11101,7 +11101,15 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         .all()
                         .catch(() => ({ results: [] }))
                 ).results || [];
-            const pdfBytes = buildInvoicePdfBytes(order, items);
+            const brandInfo = await getBrandIdentity(env);
+            const pdfBytes = buildInvoicePdfBytes(order, items, {
+                brandName: brandInfo.name || brandInfo.legal_name,
+                sellerAddress: brandInfo.address,
+                sellerPhone: brandInfo.phone,
+                sellerState: brandInfo.state,
+                sellerGstin: brandInfo.gstin,
+                portalHost: url.host || 'dt.dt-brands.workers.dev',
+            });
             const safeFn = `Invoice-${String(order.order_number || order.id).replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
             return new Response(pdfBytes, {
                 status: 200,

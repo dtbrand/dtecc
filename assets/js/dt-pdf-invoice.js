@@ -378,20 +378,24 @@
     function computeHsnGroups(norm) {
         var groups = {};
         var baseTotal = norm.itemsSum > 0 ? norm.itemsSum : norm.subtotal;
+        var netGoods = Math.max(0, norm.subtotal - norm.discount - norm.walletDiscount);
+        var taxableTotal = norm.tax > 0 && norm.taxableAmount > 0 ? norm.taxableAmount : netGoods || baseTotal;
         for (var i = 0; i < norm.items.length; i++) {
             var it = norm.items[i];
             var h = it.hsn || '5407';
-            var itemTax =
-                norm.tax > 0 && baseTotal > 0
-                    ? Math.round(norm.tax * (it.totalPrice / baseTotal) * 100) / 100
-                    : 0;
+            var share = baseTotal > 0 ? it.totalPrice / baseTotal : 1 / Math.max(1, norm.items.length);
+            var itemTax = norm.tax > 0 ? Math.round(norm.tax * share * 100) / 100 : 0;
+            var itemTaxable =
+                norm.gstMode === 'inclusive' && norm.tax > 0
+                    ? Math.round(taxableTotal * share * 100) / 100
+                    : Math.round(it.totalPrice * 100) / 100;
             if (!groups[h]) groups[h] = { hsn: h, taxable: 0, gst: 0 };
-            groups[h].taxable += it.totalPrice;
+            groups[h].taxable += itemTaxable;
             groups[h].gst += itemTax;
         }
         var keys = Object.keys(groups);
         if (!keys.length) {
-            return [{ hsn: '5407', taxable: norm.subtotal, gst: norm.tax }];
+            return [{ hsn: '5407', taxable: taxableTotal, gst: norm.tax }];
         }
         return keys.map(function (k) {
             return groups[k];
@@ -407,15 +411,20 @@
         var hsnGroups = computeHsnGroups(norm);
         var taxColTitle = norm.isSameState ? 'CGST + SGST' : 'IGST';
 
+        var netGoodsForPct = Math.max(0, norm.subtotal - norm.discount - norm.walletDiscount);
+        var taxableTotalForPct = norm.tax > 0 && norm.taxableAmount > 0 ? norm.taxableAmount : netGoodsForPct || baseTotal;
+
         var itemRows = norm.items
             .map(function (it, idx) {
-                var iGst =
-                    norm.tax > 0 && baseTotal > 0
-                        ? Math.round(norm.tax * (it.totalPrice / baseTotal) * 100) / 100
-                        : 0;
+                var share = baseTotal > 0 ? it.totalPrice / baseTotal : 1 / Math.max(1, norm.items.length);
+                var iGst = norm.tax > 0 ? Math.round(norm.tax * share * 100) / 100 : 0;
+                var iTaxable =
+                    norm.gstMode === 'inclusive' && norm.tax > 0
+                        ? taxableTotalForPct * share
+                        : it.totalPrice;
                 var gstPct =
-                    norm.tax > 0 && it.totalPrice > 0
-                        ? ((iGst / it.totalPrice) * 100).toFixed(1).replace(/\.0$/, '') + '%'
+                    norm.tax > 0 && iTaxable > 0
+                        ? ((iGst / iTaxable) * 100).toFixed(1).replace(/\.0$/, '') + '%'
                         : 'Incl.';
                 var metaBits = [];
                 if (it.sku) metaBits.push('SKU: ' + escHtml(it.sku));
@@ -577,7 +586,7 @@
             '<table class="dti-tax-tbl"><thead><tr>' +
             '<th>HSN/SAC</th><th>Taxable (&#8377;)</th><th>Rate</th><th>' + taxColTitle + '</th><th>Total Tax</th>' +
             '</tr></thead><tbody>' + taxRows +
-            '<tr style="font-weight:800;background:#FAF5E8;"><td>TOTAL</td><td class="dti-r">' + fmtNum(norm.itemsSum) + '</td><td class="dti-c">&mdash;</td><td class="dti-r">' + fmtNum(norm.tax) + '</td><td class="dti-r">' + fmtNum(norm.tax) + '</td></tr>' +
+            '<tr style="font-weight:800;background:#FAF5E8;"><td>TOTAL</td><td class="dti-r">' + fmtNum(norm.tax > 0 && norm.taxableAmount > 0 ? norm.taxableAmount : norm.itemsSum) + '</td><td class="dti-c">&mdash;</td><td class="dti-r">' + fmtNum(norm.tax) + '</td><td class="dti-r">' + fmtNum(norm.tax) + '</td></tr>' +
             '</tbody></table></div>' +
             '<div class="dti-sum-r">' +
             '<div class="dti-sum-row"><span>Sub Total</span><strong>' + fmtInrHtml(norm.subtotal) + '</strong></div>' +
@@ -767,14 +776,30 @@
                     (r != null ? r : 0.09).toFixed(3) + ' ' + (g != null ? g : 0.08).toFixed(3) + ' ' + (b != null ? b : 0.07).toFixed(3) + ' rg ' +
                     '1 0 0 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Tm (' + pdfEsc(txt) + ') Tj ET');
             },
+            estimateWidth: function (txt, size, bold) {
+                var safe = toPdfAscii(txt);
+                var sz = size || 9;
+                var sum = 0;
+                for (var i = 0; i < safe.length; i++) {
+                    var ch = safe.charCodeAt(i);
+                    if (ch === 32) sum += 0.28;
+                    else if (ch === 105 || ch === 108 || ch === 46 || ch === 44 || ch === 58 || ch === 59 || ch === 124 || ch === 39) sum += 0.27;
+                    else if (ch === 73 || ch === 106 || ch === 116 || ch === 102 || ch === 114) sum += 0.34;
+                    else if (ch === 77 || ch === 87 || ch === 109 || ch === 119 || ch === 37) sum += bold ? 0.86 : 0.8;
+                    else if (ch >= 65 && ch <= 90) sum += bold ? 0.68 : 0.63;
+                    else if (ch >= 48 && ch <= 57) sum += bold ? 0.56 : 0.54;
+                    else sum += bold ? 0.55 : 0.5;
+                }
+                return sum * sz;
+            },
             textRight: function (xRight, y, txt, size, bold, r, g, b) {
                 var safe = toPdfAscii(txt);
-                var est = safe.length * (size || 9) * (bold ? 0.54 : 0.5);
+                var est = this.estimateWidth(safe, size, bold);
                 this.text(Math.max(32, xRight - est), y, safe, size, bold, r, g, b);
             },
             textCenter: function (xCenter, y, txt, size, bold, r, g, b) {
                 var safe = toPdfAscii(txt);
-                var est = safe.length * (size || 9) * (bold ? 0.54 : 0.5);
+                var est = this.estimateWidth(safe, size, bold);
                 this.text(Math.max(32, xCenter - est / 2), y, safe, size, bold, r, g, b);
             },
             build: function () {
@@ -798,15 +823,22 @@
         c.textCenter(X + W / 2, 790, 'TAX INVOICE', 14, true, 0.09, 0.08, 0.07);
         c.textCenter(X + W / 2, 779, 'ORIGINAL FOR RECIPIENT', 7, true, 0.54, 0.41, 0.12);
 
-        // Seller Block (Real brand name, address, phone, email, GSTIN, state)
+        // Seller Block (DT Logo emblem + real brand name, address, phone, GSTIN, state, portal URL)
         c.rectFill(X, 706, W, 68, 1, 1, 1);
         c.line(X, 706, X + W, 706, 0.09, 0.08, 0.07, 0.9);
-        c.text(X + 12, 756, seller.name, 13, true, 0.09, 0.08, 0.07);
-        var sAddr = wrapLines(seller.address, 68);
-        c.text(X + 12, 742, sAddr[0] || '', 8, false, 0.25, 0.23, 0.2);
-        if (sAddr[1]) c.text(X + 12, 731, sAddr[1], 8, false, 0.25, 0.23, 0.2);
-        c.text(X + 12, 718, 'Phone: ' + seller.phone + (seller.gstin ? '  |  GSTIN: ' + seller.gstin : '') + '  |  State: ' + seller.state, 8, true, 0.15, 0.13, 0.11);
-        if (seller.email) c.textRight(X + W - 12, 756, 'Email: ' + seller.email, 8, false, 0.25, 0.23, 0.2);
+        // Royal DT Logo badge matching Master Print PDF
+        c.rectFill(X + 12, 720, 42, 42, 1, 1, 1);
+        c.rectStroke(X + 12, 720, 42, 42, 0.77, 0.66, 0.35, 1.1);
+        c.text(X + 18, 735, 'D', 20, true, 0.24, 0.25, 0.27);
+        c.text(X + 32, 735, 'T', 20, true, 0.07, 0.61, 0.74);
+        c.text(X + 64, 754, seller.name, 13.5, true, 0.09, 0.08, 0.07);
+        var sAddr = wrapLines(seller.address, 64);
+        c.text(X + 64, 741, sAddr[0] || '', 7.9, false, 0.25, 0.23, 0.2);
+        if (sAddr[1]) c.text(X + 64, 731, sAddr[1], 7.9, false, 0.25, 0.23, 0.2);
+        c.text(X + 64, 718, 'Phone: ' + seller.phone + (seller.gstin ? '  |  GSTIN: ' + seller.gstin : '') + '  |  State: ' + seller.state, 7.6, true, 0.15, 0.13, 0.11);
+        var portalHost = (window.location && window.location.host) ? window.location.host : 'dt.dt-brands.workers.dev';
+        c.textRight(X + W - 12, 754, 'Portal: ' + portalHost, 7.6, true, 0.35, 0.31, 0.25);
+        if (seller.email) c.textRight(X + W - 12, 742, 'Email: ' + seller.email, 7.3, false, 0.35, 0.31, 0.25);
 
         // Bill To | Invoice Details
         c.line(X + 318, 622, X + 318, 706, 0.09, 0.08, 0.07, 0.9);
@@ -826,24 +858,28 @@
         c.text(X + 328, 639, 'Payment: ' + norm.paymentMethod, 8.2, false);
         if (norm.awb) c.text(X + 328, 628, 'AWB: ' + norm.awb, 7.8, false);
 
-        // Ship To Strip
-        c.rectFill(X, 588, W, 34, 0.99, 0.98, 0.96);
-        c.line(X, 588, X + W, 588, 0.09, 0.08, 0.07, 0.9);
-        c.text(X + 12, 608, 'SHIP TO', 8, true, 0.54, 0.41, 0.12);
+        // Ship To Strip (2-line wrap so phone number never clips!)
         var shipStr = (norm.buyerCompany || norm.buyerName) + ' - ' + norm.buyerAddress + (norm.buyerPhone ? ' | Ph: +91 ' + norm.buyerPhone : '');
-        c.text(X + 12, 596, wrapLines(shipStr, 96)[0] || '', 8, false);
+        var shipLines = wrapLines(shipStr, 92);
+        var shipBoxH = shipLines.length > 1 ? 42 : 34;
+        var shipBot = 622 - shipBoxH;
+        c.rectFill(X, shipBot, W, shipBoxH, 0.99, 0.98, 0.96);
+        c.line(X, shipBot, X + W, shipBot, 0.09, 0.08, 0.07, 0.9);
+        c.text(X + 12, 608, 'SHIP TO', 8, true, 0.54, 0.41, 0.12);
+        c.text(X + 12, 596, shipLines[0] || '', 7.8, false);
+        if (shipLines[1]) c.text(X + 12, 586, shipLines[1], 7.8, false);
 
         // Items Table Header (Obsidian + Cream)
-        var y = 588;
+        var y = shipBot;
         function drawCols(yTop) {
             c.rectFill(X, yTop - 22, W, 22, 0.09, 0.08, 0.07);
-            c.text(X + 8, yTop - 14, '#', 8, true, 0.98, 0.96, 0.91);
-            c.text(X + 28, yTop - 14, 'ITEM NAME', 8, true, 0.98, 0.96, 0.91);
-            c.textCenter(X + 292, yTop - 14, 'HSN/SAC', 8, true, 0.98, 0.96, 0.91);
-            c.textRight(X + 356, yTop - 14, 'QTY', 8, true, 0.98, 0.96, 0.91);
-            c.textRight(X + 416, yTop - 14, 'PRICE/UNIT', 7.6, true, 0.98, 0.96, 0.91);
-            c.textRight(X + 474, yTop - 14, 'GST', 8, true, 0.98, 0.96, 0.91);
-            c.textRight(X + W - 8, yTop - 14, 'AMOUNT', 8, true, 0.98, 0.96, 0.91);
+            c.text(X + 8, yTop - 14, '#', 7.8, true, 0.98, 0.96, 0.91);
+            c.text(X + 26, yTop - 14, 'ITEM NAME', 7.8, true, 0.98, 0.96, 0.91);
+            c.textCenter(X + 286, yTop - 14, 'HSN/SAC', 7.6, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 342, yTop - 14, 'QTY', 7.6, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 402, yTop - 14, 'PRICE/UNIT', 7.2, true, 0.98, 0.96, 0.91);
+            c.textRight(X + 462, yTop - 14, 'GST', 7.6, true, 0.98, 0.96, 0.91);
+            c.textRight(X + W - 12, yTop - 14, 'AMOUNT', 7.6, true, 0.98, 0.96, 0.91);
             return yTop - 22;
         }
         y = drawCols(y);
@@ -862,15 +898,20 @@
             }
             var rowH = it.sku || it.variant || it.rateNote ? 28 : 20;
             var iGst = norm.tax > 0 && baseSum > 0 ? Math.round(norm.tax * (it.totalPrice / baseSum) * 100) / 100 : 0;
-            c.text(X + 8, y - 12, String(idx + 1), 8.2, false);
-            c.text(X + 28, y - 11, wrapLines(it.title, 42)[0] || '', 8.4, true);
+            c.text(X + 8, y - 12, String(idx + 1), 8.0, false);
+            c.text(X + 26, y - 11, wrapLines(it.title, 40)[0] || '', 8.2, true);
             var sub = [it.sku ? 'SKU: ' + it.sku : '', it.variant || '', it.rateNote || ''].filter(Boolean).join(' | ');
-            if (sub) c.text(X + 28, y - 21, wrapLines(sub, 48)[0] || '', 7, false, 0.42, 0.39, 0.34);
-            c.textCenter(X + 292, y - 12, it.hsn, 8, false);
-            c.textRight(X + 356, y - 12, String(it.qty), 8.2, false);
-            c.textRight(X + 416, y - 12, fmtNum(it.unitPrice), 8.2, false);
-            c.textRight(X + 474, y - 12, iGst > 0 ? fmtNum(iGst) : 'Incl.', 7.8, false);
-            c.textRight(X + W - 8, y - 12, fmtNum(it.totalPrice), 8.4, true);
+            var subLines = sub ? wrapLines(sub, 50) : [];
+            if (subLines[0]) c.text(X + 26, y - 21, subLines[0], 6.7, false, 0.42, 0.39, 0.34);
+            if (subLines[1]) {
+                c.text(X + 26, y - 29, subLines[1], 6.7, false, 0.42, 0.39, 0.34);
+                rowH = 36;
+            }
+            c.textCenter(X + 286, y - 12, it.hsn, 7.8, false);
+            c.textRight(X + 342, y - 12, String(it.qty), 8.0, false);
+            c.textRight(X + 402, y - 12, fmtNum(it.unitPrice), 7.8, false);
+            c.textRight(X + 462, y - 12, iGst > 0 ? fmtNum(iGst) : 'Incl.', 7.4, false);
+            c.textRight(X + W - 12, y - 12, fmtNum(it.totalPrice), 8.0, true);
             y -= rowH;
             c.line(X, y, X + W, y, 0.82, 0.79, 0.74, 0.5);
         }
@@ -878,10 +919,10 @@
         // Table Total Row
         c.rectFill(X, y - 20, W, 20, 0.98, 0.96, 0.91);
         c.line(X, y, X + W, y, 0.09, 0.08, 0.07, 0.9);
-        c.text(X + 8, y - 13, 'Total', 8.6, true);
-        c.textRight(X + 356, y - 13, String(totalQty), 8.6, true);
-        c.textRight(X + 474, y - 13, fmtRs(norm.tax), 8, true);
-        c.textRight(X + W - 8, y - 13, fmtRs(norm.itemsSum), 8.6, true);
+        c.text(X + 8, y - 13, 'Total', 8.2, true);
+        c.textRight(X + 342, y - 13, String(totalQty), 8.2, true);
+        c.textRight(X + 462, y - 13, fmtRs(norm.tax), 7.6, true);
+        c.textRight(X + W - 12, y - 13, fmtRs(norm.itemsSum), 8.0, true);
         y -= 20;
         c.line(X, y, X + W, y, 0.09, 0.08, 0.07, 0.9);
 
@@ -937,9 +978,9 @@
         c.rectFill(X + 10, ty - 15, 280, 15, 0.98, 0.96, 0.91);
         c.rectStroke(X + 10, ty - 15, 280, 15, 0.65, 0.6, 0.52, 0.5);
         c.text(X + 14, ty - 10, 'TOTAL', 7.4, true);
-        c.textRight(X + 128, ty - 10, fmtNum(norm.itemsSum), 7.4, true);
-        c.textRight(X + 228, ty - 10, fmtNum(norm.tax), 7.4, true);
-        c.textRight(X + 286, ty - 10, fmtNum(norm.tax), 7.4, true);
+        c.textRight(X + 128, ty - 10, fmtNum(norm.taxableAmount > 0 && norm.tax > 0 ? norm.taxableAmount : norm.itemsSum), 7.2, true);
+        c.textRight(X + 228, ty - 10, fmtNum(norm.tax), 7.2, true);
+        c.textRight(X + 286, ty - 10, fmtNum(norm.tax), 7.2, true);
 
         // Right: Totals & Words (all non-zero lines, never dropping Discount when Shipping > 0)
         var ry = y - 14;
@@ -966,16 +1007,19 @@
         c.text(X + 310, payY - 12, 'Balance Due', 7.9, true);
         c.textRight(X + W - 10, payY - 12, fmtRs(norm.balanceAmount), 7.9, true, norm.balanceAmount > 0 ? 0.72 : 0.08, norm.balanceAmount > 0 ? 0.11 : 0.5, 0.12);
 
-        // Footer: Terms & Signatory
+        // Footer: Terms & Signatory (full wrapped text, never truncated!)
         c.text(X + 12, sumBot - 18, 'TERMS AND CONDITIONS', 7.8, true, 0.54, 0.41, 0.12);
-        var tLines = wrapLines(seller.terms, 58);
-        c.text(X + 12, sumBot - 31, tLines[0] || '', 7.4, false, 0.3, 0.27, 0.23);
-        if (tLines[1]) c.text(X + 12, sumBot - 41, tLines[1], 7.4, false, 0.3, 0.27, 0.23);
+        var tLines = wrapLines(seller.terms, 54);
+        var termY = sumBot - 31;
+        for (var ti = 0; ti < Math.min(tLines.length, 4); ti++) {
+            c.text(X + 12, termY, tLines[ti], 7.4, false, 0.3, 0.27, 0.23);
+            termY -= 10;
+        }
         if (seller.bank_name && seller.bank_account) {
-            c.text(X + 12, sumBot - 55, 'Bank: ' + seller.bank_name + ' | A/c: ' + seller.bank_account + (seller.bank_ifsc ? ' | IFSC: ' + seller.bank_ifsc : ''), 7.2, true);
+            c.text(X + 12, termY - 4, 'Bank: ' + seller.bank_name + ' | A/c: ' + seller.bank_account + (seller.bank_ifsc ? ' | IFSC: ' + seller.bank_ifsc : ''), 7.2, true);
         }
         c.textRight(X + W - 12, sumBot - 18, 'For ' + seller.name + ':', 8.2, true);
-        c.line(X + W - 138, sumBot - 52, X + W - 12, sumBot - 52, 0.54, 0.41, 0.12, 0.7);
+        c.line(X + W - 144, sumBot - 52, X + W - 12, sumBot - 52, 0.54, 0.41, 0.12, 0.7);
         c.textRight(X + W - 26, sumBot - 62, 'Authorized Signatory', 7.4, false, 0.4, 0.36, 0.3);
 
         pageStreams.push(c.build());
