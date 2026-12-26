@@ -2991,18 +2991,71 @@
         if (waPrice)
             waPrice.textContent = pPrice > 0 ? '₹' + Math.round(pPrice).toLocaleString('en-IN') : 'Price on request';
 
-        // 8. Related Products Track
+        // 8. Related Products Track ("You May Also Admire" — D1 scored & role-safe)
+        var relSecEl = document.getElementById('pdpRelatedSection');
         var relTrackEl = document.getElementById('pdpRelTrack');
         if (relTrackEl) {
+            var pdpRoleLow = String((window.DT_LOGGED_USER && window.DT_LOGGED_USER.role) || window.DT_USER_ROLE || '')
+                .trim()
+                .toLowerCase();
+            var pdpTradeOk =
+                pdpRoleLow === 'wholesale' ||
+                pdpRoleLow === 'wholesaler' ||
+                pdpRoleLow === 'retailer' ||
+                pdpRoleLow === 'admin' ||
+                Boolean(window.isWholesaleUser);
+            var curCat = String(prod.category_name || prod.category || '').trim().toLowerCase();
+            var curSub = String(prod.subcategory || '').trim().toLowerCase();
+            var curFab = String(prod.fabric || '').trim().toLowerCase();
+            var curOcc = String(prod.occasion || '').trim().toLowerCase();
+            var curPrice = Number(prod.effective_price ?? prod.price ?? 0);
+
             var relPool =
                 Array.isArray(prod.recommendations) && prod.recommendations.length > 0
-                    ? prod.recommendations
+                    ? prod.recommendations.filter(function (it) {
+                          if (!it || Number(it.id) === Number(prod.id)) return false;
+                          if (String(it.status || '').toLowerCase() === 'draft') return false;
+                          if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
+                          return true;
+                      })
                     : (Array.isArray(window.allProducts) ? window.allProducts : [])
                           .filter(function (it) {
-                              return it && Number(it.id) !== Number(prod.id);
+                              if (!it || Number(it.id) === Number(prod.id)) return false;
+                              if (String(it.status || '').toLowerCase() === 'draft') return false;
+                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
+                              return true;
                           })
-                          .slice(0, 12);
+                          .map(function (it) {
+                              var sc = 0;
+                              var rc = String(it.category_name || it.category || '').trim().toLowerCase();
+                              var rs = String(it.subcategory || '').trim().toLowerCase();
+                              var rf = String(it.fabric || '').trim().toLowerCase();
+                              var ro = String(it.occasion || '').trim().toLowerCase();
+                              var rp = Number(it.effective_price ?? it.price ?? 0);
+                              if (curCat && rc && rc === curCat) sc += 10;
+                              if (curSub && rs && rs === curSub) sc += 6;
+                              if (curOcc && ro && ro === curOcc) sc += 5;
+                              if (curFab && rf && (rf === curFab || rf.indexOf(curFab) !== -1 || curFab.indexOf(rf) !== -1))
+                                  sc += 4;
+                              if (curPrice > 0 && rp > 0 && Math.abs(rp - curPrice) / curPrice <= 0.4) sc += 3;
+                              if (it.has_video || (Array.isArray(it.videos) && it.videos.length > 0)) sc += 2;
+                              if (it.is_featured) sc += 2;
+                              if (it.is_bestseller) sc += 2;
+                              if (it.is_new_arrival) sc += 2;
+                              if (Number(it.discount || 0) > 0) sc += 1;
+                              if (it.in_stock !== false) sc += 2;
+                              return { it: it, sc: sc };
+                          })
+                          .sort(function (a, b) {
+                              return b.sc - a.sc || Number(b.it.id) - Number(a.it.id);
+                          })
+                          .slice(0, 10)
+                          .map(function (x) {
+                              return x.it;
+                          });
+
             if (relPool.length > 0) {
+                if (relSecEl) relSecEl.style.display = '';
                 relTrackEl.innerHTML = relPool
                     .map(function (rel) {
                         var rName = String(rel.name || rel.title || 'Untitled product');
@@ -3014,22 +3067,34 @@
                                 ? Math.round(((rMrp - rPrice) / rMrp) * 100)
                                 : Number(rel.discount || 0);
                         var rCat = String(rel.category_name || rel.category || '').trim() || 'ETHNIC WEAR';
+                        var rNew =
+                            Number(rel.is_new_arrival || 0) === 1 ||
+                            rel.is_new_arrival === true ||
+                            /new/i.test(String(rel.badge || ''));
+                        var rLow = rel.stock_qty !== undefined && Number(rel.stock_qty) > 0 && Number(rel.stock_qty) <= 5;
+                        var rAvailLbl = rel.in_stock === false ? 'Pre-Order' : rNew ? 'New Arrival' : rLow ? 'Low Stock' : 'In Stock';
+                        var rHasVid = Boolean(rel.has_video || (Array.isArray(rel.videos) && rel.videos.length > 0));
                         return (
                             '<a href="/product.php?id=' +
                             Number(rel.id) +
-                            '" class="pdp-rel-card">' +
+                            '" class="pdp-rel-card" data-product-id="' +
+                            Number(rel.id) +
+                            '">' +
                             '<div class="pdp-rel-img-wrap">' +
-                            '<div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div>' +
+                            '<div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>' +
+                            escPdpHtml(rAvailLbl) +
+                            (rHasVid ? ' • Reel' : '') +
+                            '</span></div>' +
                             '<img src="' +
                             escPdpHtml(rImg) +
                             '" alt="' +
                             escPdpHtml(rName) +
-                            '" loading="lazy" decoding="async" /></div>' +
+                            '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" /></div>' +
                             '<div class="pdp-rel-body">' +
                             '<div class="pdp-rel-cat-row"><span class="pdp-rel-cat">' +
                             escPdpHtml(rCat) +
                             '</span>' +
-                            (rDisc > 0 && rMrp > rPrice
+                            (rDisc > 0
                                 ? '<span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span>'
                                 : '') +
                             '</div>' +
@@ -3047,6 +3112,8 @@
                     })
                     .join('');
                 if (typeof window.rebuildRelDots === 'function') window.rebuildRelDots();
+            } else if (relSecEl) {
+                relSecEl.style.display = 'none';
             }
         }
 

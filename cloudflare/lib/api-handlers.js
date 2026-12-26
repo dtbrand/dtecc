@@ -2021,11 +2021,11 @@ async function handleProducts(request, url, env, session, path) {
             );
         }
 
-        const recSql = isTradeRole
-            ? "SELECT * FROM products WHERE id != ? AND status != 'draft' LIMIT 4"
-            : "SELECT * FROM products WHERE id != ? AND status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' LIMIT 4";
+        const recPoolSql = isTradeRole
+            ? "SELECT * FROM products WHERE id != ? AND status != 'draft' ORDER BY id DESC LIMIT 60"
+            : "SELECT * FROM products WHERE id != ? AND status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' ORDER BY id DESC LIMIT 60";
         const [recRows] = await Promise.all([
-            env.DB.prepare(recSql).bind(product.id).all(),
+            env.DB.prepare(recPoolSql).bind(product.id).all(),
             enrichProductsWithMediaAndVariants(
                 env,
                 [product],
@@ -2033,6 +2033,42 @@ async function handleProducts(request, url, env, session, path) {
                 session.isAdmin && effectiveRole === 'admin'
             ),
         ]);
+
+        // Smart affinity scoring for "You May Also Admire" / "Related & Pair It With"
+        const pCat = String(product.category_name || '').trim().toLowerCase();
+        const pSub = String(product.subcategory || '').trim().toLowerCase();
+        const pFab = String(product.fabric || '').trim().toLowerCase();
+        const pOcc = String(product.occasion || '').trim().toLowerCase();
+        const pPrice = Number(product.effective_price || 0);
+        const scoredRecs = (recRows.results || [])
+            .map((r) => normalizeProduct(r, effectiveRole))
+            .filter((r) => r && Number(r.id) !== Number(product.id))
+            .map((r) => {
+                let sc = 0;
+                const rc = String(r.category_name || '').trim().toLowerCase();
+                const rs = String(r.subcategory || '').trim().toLowerCase();
+                const rf = String(r.fabric || '').trim().toLowerCase();
+                const ro = String(r.occasion || '').trim().toLowerCase();
+                const rp = Number(r.effective_price || 0);
+                if (pCat && rc && rc === pCat) sc += 10;
+                if (pSub && rs && rs === pSub) sc += 6;
+                if (pOcc && ro && ro === pOcc) sc += 5;
+                if (pFab && rf && (rf === pFab || rf.includes(pFab) || pFab.includes(rf))) sc += 4;
+                if (pPrice > 0 && rp > 0 && Math.abs(rp - pPrice) / pPrice <= 0.4) sc += 3;
+                if (r.has_video) sc += 2;
+                if (r.is_featured) sc += 2;
+                if (r.is_bestseller) sc += 2;
+                if (r.is_new_arrival) sc += 2;
+                if (Number(r.discount || 0) > 0) sc += 1;
+                if (r.in_stock) sc += 2;
+                return { r, sc };
+            })
+            .sort((a, b) => b.sc - a.sc || Number(b.r.id) - Number(a.r.id))
+            .slice(0, 10)
+            .map((x) => x.r);
+
+        await enrichProductsWithMediaAndVariants(env, scoredRecs, effectiveRole, false).catch(() => null);
+        product.recommendations = scoredRecs;
 
         const [analyticsOrd, analyticsCart, analyticsWish] = await Promise.all([
             env.DB.prepare(
@@ -2064,7 +2100,7 @@ async function handleProducts(request, url, env, session, path) {
         return jsonResponse({
             success: true,
             product,
-            recommendations: (recRows.results || []).map((r) => normalizeProduct(r, effectiveRole)),
+            recommendations: scoredRecs,
         });
     }
 
@@ -2123,8 +2159,40 @@ async function handleProducts(request, url, env, session, path) {
             return tB - tA || Number(b.id) - Number(a.id);
         });
     list = list.slice(0, limit);
-    await enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin');
-    return jsonResponse({ success: true, count: list.length, products: list });
+    const [_, soldRes] = await Promise.all([
+        enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin'),
+        env.DB.prepare('SELECT product_id, COALESCE(SUM(quantity), 0) AS sold_qty FROM order_items GROUP BY product_id')
+            .all()
+            .catch(() => ({ results: [] })),
+    ]);
+    const soldById = {};
+    for (const sr of soldRes?.results || []) {
+        soldById[Number(sr.product_id || 0)] = Number(sr.sold_qty || 0);
+    }
+    for (const item of list) {
+        item.sold_qty = soldById[Number(item.id)] || 0;
+    }
+    if (sort === 'trending') {
+        list.sort((a, b) => {
+            const sa =
+                (a.sold_qty || 0) * 3 +
+                (a.is_bestseller ? 40 : 0) +
+                (a.is_featured ? 25 : 0) +
+                (a.is_new_arrival ? 15 : 0) +
+                Number(a.reviews_count || 0) * 2 +
+                Number(a.rating || 0) * 3;
+            const sb =
+                (b.sold_qty || 0) * 3 +
+                (b.is_bestseller ? 40 : 0) +
+                (b.is_featured ? 25 : 0) +
+                (b.is_new_arrival ? 15 : 0) +
+                Number(b.reviews_count || 0) * 2 +
+                Number(b.rating || 0) * 3;
+            return sb - sa || Number(b.id) - Number(a.id);
+        });
+    }
+    const maxDiscount = list.reduce((mx, p) => Math.max(mx, Number(p.discount || 0)), 0);
+    return jsonResponse({ success: true, count: list.length, max_discount: maxDiscount, products: list });
 }
 
 function normalizeCustomerType(raw) {

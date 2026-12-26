@@ -488,7 +488,7 @@ $total_products = count($products);
             <div class="home-deal-header">
                 <div class="deal-header-left">
                     <span class="home-section-tag deal-tag"><span class="deal-live-dot" aria-hidden="true"></span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>LIMITED TIME FLASH SALE</span>
-                    <h2 class="home-section-title deal-section-title">Deal of the Day — Up to 30% OFF</h2>
+                    <h2 class="home-section-title deal-section-title">Deal of the Day — Live Flash Offers</h2>
                     <p class="deal-section-subtitle">Handpicked Surat heirloom weaves at limited-window atelier flash pricing</p>
                 </div>
                 <div class="deal-header-actions">

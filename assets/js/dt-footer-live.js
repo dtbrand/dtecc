@@ -629,26 +629,85 @@
         );
     }
 
+    function isDrawerTradeRole() {
+        var r = String((window.DT_LOGGED_USER && window.DT_LOGGED_USER.role) || window.DT_USER_ROLE || '')
+            .trim()
+            .toLowerCase();
+        return r === 'wholesale' || r === 'wholesaler' || r === 'retailer' || r === 'admin';
+    }
+
     function pickRelatedProducts(liveProds, currentItems) {
+        var tradeOk = isDrawerTradeRole();
         var addedIds = {};
         var prefCats = {};
+        var prefFabs = {};
+        var prefOccs = {};
+        var avgPrice = 0;
+        var priceCnt = 0;
+        var liveById = {};
+        (liveProds || []).forEach(function (lp) {
+            if (lp && lp.id) liveById[String(lp.id)] = lp;
+        });
+
+        var recordSignal = function (obj, weight) {
+            if (!obj) return;
+            var id = String(obj.id || obj.product_id || '');
+            var live = id && liveById[id] ? liveById[id] : obj;
+            var c = String(live.category_name || live.category || obj.category || '').trim().toLowerCase();
+            var f = String(live.fabric || obj.fabric || '').trim().toLowerCase();
+            var o = String(live.occasion || obj.occasion || '').trim().toLowerCase();
+            if (c) prefCats[c] = (prefCats[c] || 0) + weight;
+            if (f) prefFabs[f] = (prefFabs[f] || 0) + weight;
+            if (o) prefOccs[o] = (prefOccs[o] || 0) + weight;
+        };
+
         (currentItems || []).forEach(function (it) {
             if (!it) return;
             var id = String(it.id || it.product_id || '');
             if (id) addedIds[id] = true;
-            var c = String(it.category || it.category_name || '').trim().toLowerCase();
-            if (c) prefCats[c] = true;
+            recordSignal(it, 6);
+            var live = id && liveById[id] ? liveById[id] : it;
+            var pr = Number(live.effective_price ?? live.price ?? it.price ?? 0);
+            if (pr > 0) {
+                avgPrice += pr;
+                priceCnt++;
+            }
         });
-        var candidates = liveProds.filter(function (p) {
-            return p && p.id && !addedIds[String(p.id)];
+        if (priceCnt > 0) avgPrice = avgPrice / priceCnt;
+
+        try {
+            var rv = JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || '[]');
+            if (Array.isArray(rv)) rv.slice(0, 8).forEach(function (x) { recordSignal(x, 2); });
+        } catch (_e) {}
+
+        var candidates = (liveProds || []).filter(function (p) {
+            if (!p || !p.id) return false;
+            if (String(p.status || '').toLowerCase() === 'draft') return false;
+            if (p.in_stock === false || String(p.status || '').toLowerCase() === 'out_of_stock') return false;
+            if (!tradeOk && String(p.selling_type || '').toLowerCase() === 'full_set') return false;
+            if (addedIds[String(p.id)]) return false;
+            return true;
         });
+
         candidates.sort(function (a, b) {
-            var ca = prefCats[String(a.category_name || a.category || '').trim().toLowerCase()] ? 1 : 0;
-            var cb = prefCats[String(b.category_name || b.category || '').trim().toLowerCase()] ? 1 : 0;
-            if (ca !== cb) return cb - ca;
-            var sa = (a.is_featured ? 4 : 0) + (a.is_bestseller ? 2 : 0) + (Number(a.discount || 0) > 0 ? 1 : 0);
-            var sb = (b.is_featured ? 4 : 0) + (b.is_bestseller ? 2 : 0) + (Number(b.discount || 0) > 0 ? 1 : 0);
-            return sb - sa || Number(b.id) - Number(a.id);
+            var score = function (p) {
+                var c = String(p.category_name || p.category || '').trim().toLowerCase();
+                var f = String(p.fabric || '').trim().toLowerCase();
+                var o = String(p.occasion || '').trim().toLowerCase();
+                var pr = Number(p.effective_price ?? p.price ?? 0);
+                var s = 0;
+                if (c && prefCats[c]) s += prefCats[c];
+                if (f && prefFabs[f]) s += Math.min(6, prefFabs[f]);
+                if (o && prefOccs[o]) s += Math.min(6, prefOccs[o]);
+                if (avgPrice > 0 && pr > 0 && Math.abs(pr - avgPrice) / avgPrice <= 0.4) s += 2;
+                if (hasRealDrawerVideo(p)) s += 1;
+                if (p.is_featured) s += 3;
+                if (p.is_bestseller) s += 2;
+                if (p.is_new_arrival) s += 2;
+                if (Number(p.discount || 0) > 0) s += 1;
+                return s;
+            };
+            return score(b) - score(a) || Number(b.id) - Number(a.id);
         });
         return candidates.slice(0, 6);
     }

@@ -1415,13 +1415,29 @@
                         var live = window.allProducts.find(function (ap) {
                             return ap && Number(ap.id) === Number(it && it.id);
                         });
-                        if (!live) return null; // Drop restricted/Full Set items on role downgrade (T13-056)
-                        return Object.assign({}, it, {
-                            price: Number(live.effective_price || live.price || it.price) || 0,
-                            old_price: Number(live.old_price || live.mrp || it.old_price) || 0,
-                        });
+                        if (!live || String(live.status || '').toLowerCase() === 'draft') return null;
+                        var lPrice = Number(live.effective_price ?? live.price ?? it.price) || 0;
+                        var lMrp = Number(live.old_price || live.mrp || it.old_price) || 0;
+                        var lDisc =
+                            lMrp > lPrice && lPrice > 0
+                                ? Math.round(((lMrp - lPrice) / lMrp) * 100)
+                                : Number(live.discount || 0);
+                        return {
+                            id: live.id,
+                            name: live.name || live.title || it.name,
+                            price: lPrice,
+                            old_price: lMrp,
+                            discount: lDisc > 0 ? lDisc + '% OFF' : '',
+                            image: live.primary_image || live.image || it.image || '/assets/images/no-image.svg',
+                            category: String(live.category_name || live.category || it.category || 'ETHNIC WEAR').toUpperCase(),
+                            fabric: live.fabric || it.fabric || '',
+                            in_stock: live.in_stock !== false && Number(live.stock_qty ?? 1) > 0,
+                        };
                     })
                     .filter(Boolean);
+                try {
+                    localStorage.setItem('dtbrands_recently_viewed', JSON.stringify(items));
+                } catch (_e) {}
             }
 
             // ── REAL RECENTLY VIEWED ONLY: hide section if user has no actual history ──
@@ -2428,7 +2444,7 @@
         );
     }
 
-    function buildHomeRecCardInnerHtml(prod, aiScore) {
+    function buildHomeRecCardInnerHtml(prod, badgeLabel, badgeKind) {
         var pid = Number(prod.id || 0);
         var title = prod.name || prod.title || 'Ethnic Attire';
         var cat = prod.category_name || prod.category || 'Sarees';
@@ -2446,6 +2462,7 @@
                   reviews +
                   ')</span>'
                 : '';
+        var lbl = badgeLabel ? String(badgeLabel) : disc > 0 ? disc + '% Off' : 'Curated Pick';
         return (
             '<div class="rec-img-wrap">' +
             '<a href="/product.php?id=' +
@@ -2458,9 +2475,11 @@
             escHomeAttr(title) +
             '" class="rec-card-img" loading="lazy" /></a>' +
             '<div class="rec-badges-top">' +
-            '<span class="rec-badge-ai"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
-            aiScore +
-            '% Match</span>' +
+            '<span class="rec-badge-ai' +
+            (badgeKind ? ' is-' + escHomeAttr(badgeKind) : '') +
+            '"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
+            escHomeAttr(lbl) +
+            '</span>' +
             (disc > 0 ? '<span class="rec-badge-disc">' + disc + '% OFF</span>' : '') +
             '</div>' +
             '<div class="rec-overlay-actions">' +
@@ -2658,10 +2677,7 @@
                     '" aria-label="Share" onclick="event.stopPropagation();event.preventDefault();if(typeof window.shareProductCard===\'function\'){window.shareProductCard(' +
                     Number(pid) +
                     ');}">' +
-                    '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>' +
-                    '<span class="card-cat-photo-tag">' +
-                    escHomeAttr(cat) +
-                    '</span></div>' +
+                    '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></div>' +
                     '<div class="card-body"><div class="card-sku-rating-row"><span class="card-sku-text">' +
                     escHomeAttr(prod.sku || '') +
                     '</span>' +
@@ -2699,87 +2715,175 @@
                     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button></div></div>';
                 pGrid.appendChild(art);
             });
+
+            // Re-order #productsGrid (Trending Now) by real D1 trending score + newest tie-break
+            Array.from(pGrid.querySelectorAll('.product-card[data-product-id]'))
+                .sort(function (a, b) {
+                    var pa = byId[String(a.dataset.productId || '')] || {};
+                    var pb = byId[String(b.dataset.productId || '')] || {};
+                    var tScore = function (p) {
+                        return (
+                            Number(p.sold_qty || 0) * 3 +
+                            (p.is_bestseller ? 40 : 0) +
+                            (p.is_featured ? 25 : 0) +
+                            (p.is_new_arrival ? 15 : 0) +
+                            Number(p.reviews_count || 0) * 2 +
+                            Number(p.rating || 0) * 3
+                        );
+                    };
+                    return tScore(pb) - tScore(pa) || Number(pb.id || 0) - Number(pa.id || 0);
+                })
+                .forEach(function (c) {
+                    pGrid.appendChild(c);
+                });
         }
 
-        // Sync #homeDealsGrid (update existing + add newly published deal products)
+        // Build real user personalization affinity from Recently Viewed + Wishlist + Cart
+        var affinityCats = {};
+        var affinityFabs = {};
+        var affinityIds = {};
+        var addAffinity = function (rawList, wCat, wFab) {
+            if (!Array.isArray(rawList)) return;
+            rawList.slice(0, 12).forEach(function (it) {
+                if (!it) return;
+                var id = String(it.id || it.product_id || '');
+                if (id) affinityIds[id] = true;
+                var live = (id && byId[id]) || it;
+                var c = String(live.category_name || live.category || it.category || '').trim().toLowerCase();
+                var f = String(live.fabric || it.fabric || '').trim().toLowerCase();
+                if (c) affinityCats[c] = (affinityCats[c] || 0) + wCat;
+                if (f) affinityFabs[f] = (affinityFabs[f] || 0) + wFab;
+            });
+        };
+        try {
+            addAffinity(JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || '[]'), 3, 2);
+            addAffinity(JSON.parse(localStorage.getItem('dtbrands_wishlist') || '[]'), 4, 2);
+            addAffinity(window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]'), 5, 3);
+        } catch (_e) {}
+        var topAffinityCat = '';
+        var topAffinityScore = 0;
+        Object.keys(affinityCats).forEach(function (ck) {
+            if (affinityCats[ck] > topAffinityScore) {
+                topAffinityScore = affinityCats[ck];
+                var samp = visibleList.find(function (vp) {
+                    return String(vp.category_name || vp.category || '').trim().toLowerCase() === ck;
+                });
+                topAffinityCat = samp ? String(samp.category_name || samp.category || '').trim() : ck;
+            }
+        });
+        var calcAffinity = function (p) {
+            var c = String(p.category_name || p.category || '').trim().toLowerCase();
+            var f = String(p.fabric || '').trim().toLowerCase();
+            var sc = 0;
+            if (c && affinityCats[c]) sc += affinityCats[c];
+            if (f && affinityFabs[f]) sc += affinityFabs[f];
+            sc += (p.is_featured ? 4 : 0) + (p.is_bestseller ? 3 : 0) + (p.is_new_arrival ? 3 : 0);
+            sc += Number(p.sold_qty || 0) * 2 + (Number(p.discount || 0) > 0 ? 1 : 0);
+            if (p.has_video) sc += 2;
+            return sc;
+        };
+
+        // Sync #homeDealsGrid (strictly sorted by real highest discount % first + dynamic headline)
         var dealsGrid = document.getElementById('homeDealsGrid');
+        var dealsSec = document.getElementById('section-deals');
         if (dealsGrid) {
-            var dealPool = visibleList.filter(function (p) {
-                return (
-                    Number(p.discount || 0) > 0 ||
-                    Number(p.old_price || p.mrp || 0) > Number(p.effective_price ?? p.price ?? 0)
-                );
-            });
-            if (dealPool.length === 0) dealPool = visibleList;
-            var dealMap = {};
-            dealPool.slice(0, 12).forEach(function (dp) {
-                dealMap[String(dp.id)] = dp;
-            });
-            var seenDealIds = {};
-            Array.from(dealsGrid.querySelectorAll('.home-deal-card')).forEach(function (dealCard) {
-                var wBtn = dealCard.querySelector('.deal-card-wish-btn[data-id]');
-                var did = String(dealCard.dataset.productId || (wBtn && wBtn.dataset.id) || '');
-                var p = byId[did];
-                if (!p) {
-                    dealCard.remove();
-                    return;
-                }
-                seenDealIds[did] = true;
-                dealCard.dataset.productId = did;
-                dealCard.innerHTML = buildHomeDealCardHtml(p);
-            });
-            Object.keys(dealMap).forEach(function (did) {
-                if (seenDealIds[did]) return;
-                var card = document.createElement('div');
-                card.className = 'home-deal-card';
-                card.dataset.productId = did;
-                card.innerHTML = buildHomeDealCardHtml(dealMap[did]);
-                dealsGrid.appendChild(card);
-            });
+            var getDiscPct = function (p) {
+                var pr = Number(p.effective_price ?? p.price ?? 0);
+                var op = Number(p.old_price || p.mrp || 0);
+                return op > pr && pr > 0 ? Math.round(((op - pr) / op) * 100) : Math.max(0, Number(p.discount || 0));
+            };
+            var discountedPool = visibleList
+                .filter(function (p) {
+                    return getDiscPct(p) > 0;
+                })
+                .sort(function (a, b) {
+                    return getDiscPct(b) - getDiscPct(a) || Number(b.id) - Number(a.id);
+                });
+            var realMaxDisc = discountedPool.length > 0 ? getDiscPct(discountedPool[0]) : 0;
+            var dealTitleEl = document.querySelector('.deal-section-title');
+            if (dealTitleEl) {
+                dealTitleEl.textContent =
+                    realMaxDisc > 0
+                        ? 'Deal of the Day — Up to ' + realMaxDisc + '% OFF'
+                        : 'Curated Atelier Picks — Direct Factory Rates';
+            }
+            var dealPool = discountedPool.length > 0 ? discountedPool.slice(0, 12) : visibleList.slice(0, 12);
+            if (dealPool.length === 0) {
+                dealsGrid.innerHTML = '';
+                if (dealsSec) dealsSec.style.display = 'none';
+            } else {
+                if (dealsSec) dealsSec.style.display = '';
+                dealsGrid.innerHTML = dealPool
+                    .map(function (dp) {
+                        return (
+                            '<div class="home-deal-card" data-product-id="' +
+                            escHomeAttr(dp.id) +
+                            '">' +
+                            buildHomeDealCardHtml(dp) +
+                            '</div>'
+                        );
+                    })
+                    .join('');
+            }
             if (typeof syncDealsScrollState === 'function') syncDealsScrollState();
         }
 
-        // Sync #recommendedGrid (update existing + append newly published featured/bestseller/new_arrival/all items)
+        // Sync #recommendedGrid (real affinity + D1 ranked order, zero fake match %)
         var recGrid = document.getElementById('recommendedGrid');
         if (recGrid) {
-            var seenRecIds = {};
-            Array.from(recGrid.querySelectorAll('.rec-card[data-product-id]')).forEach(function (rc) {
-                var rid = String(rc.dataset.productId || '');
-                var p = byId[rid];
-                if (!p) {
-                    rc.remove();
-                    return;
-                }
-                seenRecIds[rid] = true;
-                rc.dataset.category = p.category_name || p.category || '';
-                var rPrice = Number(p.effective_price ?? p.price ?? 0);
-                var rp = rc.querySelector('.rec-card-price');
-                if (rp) rp.textContent = '₹' + Math.round(rPrice).toLocaleString('en-IN');
-                var rTitle = rc.querySelector('.rec-card-title a');
-                if (rTitle && (p.name || p.title)) rTitle.textContent = p.name || p.title;
-                var rImg = rc.querySelector('.rec-card-img');
-                if (rImg && (p.primary_image || p.image)) rImg.src = p.primary_image || p.image;
-            });
+            var recTitleEl = document.getElementById('recommendedTitle');
+            if (recTitleEl && topAffinityCat) {
+                recTitleEl.textContent = 'Recommended For You — ' + topAffinityCat;
+            }
             var recCandidates = visibleList.slice().sort(function (a, b) {
-                var scoreA = (a.is_featured ? 4 : 0) + (a.is_bestseller ? 2 : 0) + (a.is_new_arrival ? 1 : 0);
-                var scoreB = (b.is_featured ? 4 : 0) + (b.is_bestseller ? 2 : 0) + (b.is_new_arrival ? 1 : 0);
-                return scoreB - scoreA || Number(b.id) - Number(a.id);
+                var aAff = calcAffinity(a) - (affinityIds[String(a.id)] ? 1 : 0);
+                var bAff = calcAffinity(b) - (affinityIds[String(b.id)] ? 1 : 0);
+                return bAff - aAff || Number(b.id) - Number(a.id);
             });
-            recCandidates.forEach(function (p, idx) {
-                var rid = String(p.id || '');
-                if (!rid || seenRecIds[rid]) return;
-                var art = document.createElement('article');
-                art.className = 'rec-card';
-                art.dataset.category = p.category_name || p.category || '';
-                art.dataset.productId = rid;
-                art.innerHTML = buildHomeRecCardInnerHtml(p, 95 + (idx % 5));
-                recGrid.appendChild(art);
-            });
+            recGrid.innerHTML = recCandidates
+                .slice(0, 16)
+                .map(function (p) {
+                    var cLow = String(p.category_name || p.category || '').trim().toLowerCase();
+                    var lbl = 'Curated Pick';
+                    var kind = 'curated';
+                    if (cLow && affinityCats[cLow] >= 3) {
+                        lbl = 'Picked For You';
+                        kind = 'affinity';
+                    } else if (p.is_new_arrival || /new/i.test(String(p.badge || ''))) {
+                        lbl = 'New Arrival';
+                        kind = 'new';
+                    } else if (p.is_bestseller) {
+                        lbl = 'Best Seller';
+                        kind = 'best';
+                    } else if (p.is_featured) {
+                        lbl = 'Featured';
+                        kind = 'featured';
+                    } else if (Number(p.rating || 0) >= 4.5) {
+                        lbl = 'Top Rated';
+                        kind = 'rated';
+                    } else if (Number(p.discount || 0) > 0) {
+                        lbl = Math.round(Number(p.discount)) + '% Off';
+                        kind = 'deal';
+                    }
+                    return (
+                        '<article class="rec-card" data-category="' +
+                        escHomeAttr(p.category_name || p.category || '') +
+                        '" data-product-id="' +
+                        escHomeAttr(p.id) +
+                        '">' +
+                        buildHomeRecCardInnerHtml(p, lbl, kind) +
+                        '</article>'
+                    );
+                })
+                .join('');
             if (typeof syncRecFilterPills === 'function') syncRecFilterPills();
             if (typeof syncRecScrollbar === 'function') syncRecScrollbar();
         }
         var recCountEl = document.getElementById('recAllPicksCount');
         if (recCountEl) recCountEl.textContent = String(visibleList.length);
+
+        // Keep Recently Viewed synced with live D1 prices/photos/titles/stock
+        if (typeof renderRecentlyViewed === 'function') renderRecentlyViewed();
 
         // Live hydrate the 4 hero Quick Access Bento cards from real D1 /api/products.php data
         var qShopSub = document.getElementById('quickShopSub');
@@ -2863,7 +2967,7 @@
                     return getFirstVideoUrl(p) !== '' || getFirstEmbedUrl(p) !== '';
                 })
                 .sort(function (a, b) {
-                    return Number(b.id) - Number(a.id);
+                    return calcAffinity(b) - calcAffinity(a) || Number(b.id) - Number(a.id);
                 })
                 .slice(0, 12);
 
