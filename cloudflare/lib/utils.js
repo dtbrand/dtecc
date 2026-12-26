@@ -2957,7 +2957,7 @@ export async function getStorePricingSettings(env, opts = {}) {
         gst_mode: 'inclusive', // 'inclusive' keeps checkout prices tax-paid while splitting exact CGST/SGST or IGST
         gst_rate_apparel: 5,
         gst_threshold_amount: 1000,
-        gst_rate_above_threshold: 12,
+        gst_rate_above_threshold: 5,
         cod_fee: 0,
         other_charges: 0,
         seller_state: '24-Gujarat',
@@ -3025,24 +3025,8 @@ export async function computeOrderPricing(env, opts = {}) {
     const codFee = netGoods > 0 && (payMethod === 'cod' || payMethod === 'cash_on_delivery') ? round2(cfg.cod_fee) : 0;
     const otherCharges = netGoods > 0 ? round2(cfg.other_charges) : 0;
 
-    // Determine effective Indian apparel GST rate from line items vs threshold slab
-    let gstRate = cfg.gst_enabled ? cfg.gst_rate_apparel : 0;
-    if (cfg.gst_enabled && items.length > 0 && netGoods > 0) {
-        let weightedRateSum = 0;
-        let lineSum = 0;
-        for (const it of items) {
-            const unit = Number(it.unit_price ?? it.price ?? 0);
-            const qty = Math.max(1, Number(it.quantity ?? it.qty ?? 1));
-            const lineVal = Number(it.total_price ?? unit * qty);
-            if (lineVal <= 0) continue;
-            const itemRate = unit > cfg.gst_threshold_amount ? cfg.gst_rate_above_threshold : cfg.gst_rate_apparel;
-            weightedRateSum += lineVal * itemRate;
-            lineSum += lineVal;
-        }
-        if (lineSum > 0) {
-            gstRate = round2(weightedRateSum / lineSum);
-        }
-    }
+    // Fixed flat GST rate (default 5% across all textiles & order values)
+    const gstRate = cfg.gst_enabled ? cfg.gst_rate_apparel : 0;
 
     let taxableAmount = netGoods;
     let gstAmount = 0;
