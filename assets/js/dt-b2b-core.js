@@ -1428,7 +1428,14 @@
         var tcks = Array.isArray(data.tickets) ? data.tickets : [];
         var tckSig = tcks
             .map(function (t) {
-                return [t.id, t.status || '', t.admin_reply || ''].join(':');
+                return [
+                    t.id,
+                    t.status || '',
+                    t.admin_reply || '',
+                    t.version || 1,
+                    t.message_count || (Array.isArray(t.messages) ? t.messages.length : 0),
+                    t.last_message_at || t.updated_at || '',
+                ].join(':');
             })
             .join('|');
         var wBal = data.wallet ? Number(data.wallet.balance || 0) : 0;
@@ -1957,88 +1964,424 @@
         }
     }
 
+    var b2bTicketFilter = 'all';
+    var b2bExpandedTickets = {};
+
+    function getSupportContactInfo() {
+        var pub = window.DT_PUBLIC_SETTINGS || window.DT_PUBLIC_CONTACT || {};
+        var phoneRaw = String(pub.whatsapp || pub.support_whatsapp || pub.phone || '917046363528').replace(/\D+/g, '');
+        var waPhone = phoneRaw.length === 10 ? '91' + phoneRaw : phoneRaw || '917046363528';
+        var brand = String(pub.store_title || pub.brand_name || "DT Brand's").trim() || "DT Brand's";
+        return { waPhone: waPhone, brand: brand };
+    }
+
     function renderTickets(tickets, channel) {
         syncSupportOrderDropdown(window.b2bOrders);
+        channel = channel || detectChannel();
         var list = document.getElementById('wsTicketList');
         if (!list) return;
         tickets = Array.isArray(tickets) ? tickets : [];
-        if (tickets.length === 0) {
+        window.b2bTickets = tickets;
+
+        // Compute live KPI counts
+        var totalCnt = tickets.length;
+        var openCnt = 0;
+        var awaitCnt = 0;
+        var resolvedCnt = 0;
+        tickets.forEach(function (t) {
+            var st = String((t && t.status) || 'In Progress').trim().toLowerCase();
+            if (st === 'resolved' || st === 'closed') resolvedCnt++;
+            else if (st === 'awaiting customer') {
+                openCnt++;
+                awaitCnt++;
+            } else {
+                openCnt++;
+            }
+        });
+
+        var kpiHost = document.getElementById('wsSupportKpis');
+        if (kpiHost) {
+            kpiHost.innerHTML =
+                '<div class="dt-sup-kpi"><span class="dt-sup-kpi-val">' +
+                totalCnt +
+                '</span><span class="dt-sup-kpi-lbl">Total</span></div>' +
+                '<div class="dt-sup-kpi is-open"><span class="dt-sup-kpi-val">' +
+                openCnt +
+                '</span><span class="dt-sup-kpi-lbl">Open</span></div>' +
+                '<div class="dt-sup-kpi is-await"><span class="dt-sup-kpi-val">' +
+                awaitCnt +
+                '</span><span class="dt-sup-kpi-lbl">Awaiting You</span></div>' +
+                '<div class="dt-sup-kpi is-done"><span class="dt-sup-kpi-val">' +
+                resolvedCnt +
+                '</span><span class="dt-sup-kpi-lbl">Resolved</span></div>';
+        }
+        var filterHost = document.getElementById('wsSupportFilterRow');
+        if (filterHost) {
+            filterHost.innerHTML =
+                [
+                    { key: 'all', lbl: 'All (' + totalCnt + ')' },
+                    { key: 'open', lbl: 'Open (' + openCnt + ')' },
+                    { key: 'awaiting', lbl: 'Replied (' + awaitCnt + ')' },
+                    { key: 'resolved', lbl: 'Resolved (' + resolvedCnt + ')' },
+                ]
+                    .map(function (f) {
+                        return (
+                            '<button type="button" class="dt-sup-chip' +
+                            (b2bTicketFilter === f.key ? ' is-active' : '') +
+                            '" onclick="window.dtFilterTickets(\'' +
+                            f.key +
+                            '\')">' +
+                            esc(f.lbl) +
+                            '</button>'
+                        );
+                    })
+                    .join('');
+        }
+
+        // Update header WhatsApp Concierge href with live brand & WhatsApp number
+        var contact = getSupportContactInfo();
+        var labelCh = channel === 'retailer' ? 'Retailer' : channel === 'reseller' ? 'Reseller' : 'Wholesale';
+        var headerWa = document.getElementById('wsConciergeWaBtn');
+        if (headerWa) {
+            headerWa.href =
+                'https://api.whatsapp.com/send?phone=' +
+                encodeURIComponent(contact.waPhone) +
+                '&text=' +
+                encodeURIComponent(
+                    'Hi ' + contact.brand + ', I am a registered ' + labelCh + ' partner and need support.'
+                );
+        }
+
+        var filtered = tickets.filter(function (t) {
+            var st = String((t && t.status) || 'In Progress').trim().toLowerCase();
+            if (b2bTicketFilter === 'open') return st !== 'resolved' && st !== 'closed';
+            if (b2bTicketFilter === 'awaiting') return st === 'awaiting customer';
+            if (b2bTicketFilter === 'resolved') return st === 'resolved' || st === 'closed';
+            return true;
+        });
+
+        if (filtered.length === 0) {
             list.innerHTML =
-                '<div style="padding:24px 16px;text-align:center;background:#FAF8F4;border:1.5px dashed #D4AF37;border-radius:12px;color:#64748B;">' +
-                '<div style="font-weight:800;color:#111827;font-size:0.9rem;margin-bottom:4px;">No Support Tickets Yet</div>' +
-                '<div style="font-size:0.78rem;">Raise a query on the left to connect directly with DT Brand\'s Concierge Desk.</div>' +
+                '<div class="dt-sup-empty">' +
+                '<div class="dt-sup-empty-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>' +
+                '<div class="dt-sup-empty-title">' +
+                (tickets.length === 0 ? 'No Support Tickets Yet' : 'No Tickets in This Filter') +
+                '</div>' +
+                '<div class="dt-sup-empty-sub">' +
+                (tickets.length === 0
+                    ? 'Raise a query in the form to connect directly with ' + esc(contact.brand) + ' Concierge Desk.'
+                    : 'Try switching the filter chip above to view all conversations.') +
+                '</div>' +
                 '</div>';
             return;
         }
+
         var waIcon =
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
-        var replyIcon =
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-        list.innerHTML = tickets
-            .map(function (t) {
-                var isResolved = String(t.status || '').toLowerCase() === 'resolved';
-                var statusColor = isResolved ? '#15803D' : '#D97706';
-                var statusBg = isResolved ? 'rgba(21,128,61,0.08)' : 'rgba(217,119,6,0.08)';
-                var statusBorder = isResolved ? 'rgba(21,128,61,0.25)' : 'rgba(217,119,6,0.25)';
-                var labelCh = channel === 'retailer' ? 'Retailer' : channel === 'reseller' ? 'Reseller' : 'Wholesale';
-                var replyText = String(t.admin_reply || '').trim();
-                var replyHtml = replyText
-                    ? '<div class="ws-ticket-reply" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(21,128,61,0.06);border:1px solid rgba(21,128,61,0.22);font-size:0.76rem;color:#14532D;line-height:1.45;">' +
-                      '<div style="font-weight:800;font-size:0.70rem;text-transform:uppercase;letter-spacing:0.04em;color:#15803D;margin-bottom:2px;display:flex;align-items:center;gap:5px;">' +
-                      replyIcon +
-                      '<span>DT Concierge Reply</span>' +
-                      '</div>' +
-                      '<div>' +
-                      esc(replyText) +
-                      '</div>' +
-                      '</div>'
-                    : '';
+        var sendIcon =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
+        var checkIcon =
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+        list.innerHTML = filtered
+            .map(function (t, idx) {
+                var tidKey = String(t.db_id || t.id || idx);
+                var stRaw = String(t.status || 'In Progress').trim();
+                var stLow = stRaw.toLowerCase();
+                var isResolved = stLow === 'resolved' || stLow === 'closed';
+                var isAwaiting = stLow === 'awaiting customer';
+                var statusCls = isResolved ? 'is-resolved' : isAwaiting ? 'is-awaiting' : 'is-open';
+                var statusText = isAwaiting ? 'Concierge Replied' : stRaw || 'In Progress';
+
+                var msgs = Array.isArray(t.messages) && t.messages.length ? t.messages.slice() : [];
+                if (msgs.length === 0 && String(t.message || '').trim()) {
+                    msgs.push({
+                        sender_role: 'customer',
+                        sender_name: 'You',
+                        message: String(t.message),
+                        created_at: t.date || '',
+                    });
+                    if (String(t.admin_reply || '').trim()) {
+                        msgs.push({
+                            sender_role: 'admin',
+                            sender_name: contact.brand + ' Concierge',
+                            message: String(t.admin_reply),
+                            created_at: t.updated_at || t.date || '',
+                        });
+                    }
+                }
+                var isExpanded =
+                    b2bExpandedTickets[tidKey] !== undefined
+                        ? Boolean(b2bExpandedTickets[tidKey])
+                        : idx === 0 || isAwaiting;
+
+                var threadHtml = msgs
+                    .map(function (m) {
+                        var isAdmin = String(m.sender_role || '').toLowerCase() === 'admin';
+                        var who = isAdmin ? contact.brand + ' Concierge' : 'You';
+                        var when = formatReadableDate(m.created_at || '') || '';
+                        return (
+                            '<div class="dt-sup-bubble ' +
+                            (isAdmin ? 'is-admin' : 'is-user') +
+                            '">' +
+                            '<div class="dt-sup-bubble-meta"><strong>' +
+                            esc(who) +
+                            '</strong>' +
+                            (when ? '<span>' + esc(when) + '</span>' : '') +
+                            '</div>' +
+                            '<div class="dt-sup-bubble-text">' +
+                            esc(m.message || '') +
+                            '</div>' +
+                            '</div>'
+                        );
+                    })
+                    .join('');
+
+                var msgCountLabel = msgs.length === 1 ? '1 message' : msgs.length + ' messages';
+                var refText = String(t.orderId || 'General').trim();
+                var waHref =
+                    'https://api.whatsapp.com/send?phone=' +
+                    encodeURIComponent(contact.waPhone) +
+                    '&text=' +
+                    encodeURIComponent(
+                        'Hi ' +
+                            contact.brand +
+                            ', following up on ' +
+                            labelCh +
+                            ' Ticket #' +
+                            (t.id || '') +
+                            (refText && refText !== 'General' ? ' (Order: ' + refText + ')' : '')
+                    );
+
                 return (
-                    '<div class="ws-ticket-card">' +
-                    '<div class="ws-ticket-head" style="flex-wrap:wrap;gap:6px;">' +
-                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                    '<strong class="ws-order-id-cell" style="font-size:0.86rem;">Ticket #' +
+                    '<article class="ws-ticket-card dt-sup-card' +
+                    (isAwaiting ? ' has-new-reply' : '') +
+                    '" data-ticket-key="' +
+                    esc(tidKey) +
+                    '">' +
+                    '<div class="dt-sup-card-top">' +
+                    '<div class="dt-sup-id-block">' +
+                    '<span class="dt-sup-code">#' +
                     esc(t.id) +
-                    '</strong>' +
-                    '<span style="font-size:0.70rem;color:var(--ws-text-muted);">• Ref: <strong>' +
-                    esc(t.orderId || 'General') +
-                    '</strong></span>' +
-                    '</div>' +
-                    '<span style="font-size:0.70rem;font-weight:800;color:' +
-                    statusColor +
-                    ';background:' +
-                    statusBg +
-                    ';border:1px solid ' +
-                    statusBorder +
-                    ';padding:2px 8px;border-radius:12px;display:inline-flex;align-items:center;">' +
-                    (isResolved
-                        ? esc(t.status)
-                        : '<span class="ws-pulse-dot"></span> ' + esc(t.status || 'In Progress')) +
+                    '</span>' +
+                    '<span class="dt-sup-cat">' +
+                    esc(t.category || 'General Query') +
                     '</span>' +
                     '</div>' +
-                    '<div style="font-size:0.82rem;font-weight:700;color:var(--ws-text-main);margin:4px 0 2px;">' +
-                    esc(t.category) +
-                    '</div>' +
-                    '<p style="font-size:0.78rem;color:var(--ws-text-sub);margin:0;line-height:1.4;background:#FAF8F4;padding:8px 10px;border-radius:6px;border:1px solid var(--ws-border);">"' +
-                    esc(t.message) +
-                    '"</p>' +
-                    replyHtml +
-                    '<div style="font-size:0.72rem;color:var(--ws-text-muted);margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
+                    '<span class="dt-sup-status ' +
+                    statusCls +
+                    '">' +
+                    (isResolved ? '' : '<span class="ws-pulse-dot"></span>') +
                     '<span>' +
-                    esc(formatReadableDate(t.date || t.created_at || '') || t.date || t.created_at || 'Recent') +
+                    esc(statusText) +
                     '</span>' +
-                    '<a href="https://api.whatsapp.com/send?phone=917046363528&text=' +
-                    encodeURIComponent('Hi, following up on ' + labelCh + ' Ticket #' + (t.id || '')) +
-                    '" target="_blank" rel="noopener noreferrer" style="color:#15803D;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">' +
+                    '</span>' +
+                    '</div>' +
+                    '<div class="dt-sup-meta-row">' +
+                    '<span class="dt-sup-ref">Order: <strong>' +
+                    esc(refText) +
+                    '</strong></span>' +
+                    '<span class="dt-sup-dot">&bull;</span>' +
+                    '<span>' +
+                    esc(formatReadableDate(t.updated_at || t.date || '') || 'Recent') +
+                    '</span>' +
+                    '<span class="dt-sup-dot">&bull;</span>' +
+                    '<span>' +
+                    esc(msgCountLabel) +
+                    '</span>' +
+                    '</div>' +
+                    (!isExpanded
+                        ? '<p class="dt-sup-preview">' +
+                          esc(
+                              (msgs.length ? msgs[msgs.length - 1].message : t.message || '').slice(0, 140)
+                          ) +
+                          '</p>'
+                        : '') +
+                    '<div class="dt-sup-thread' +
+                    (isExpanded ? ' is-open' : '') +
+                    '" id="dtSupThread_' +
+                    esc(tidKey) +
+                    '">' +
+                    '<div class="dt-sup-messages">' +
+                    threadHtml +
+                    '</div>' +
+                    '<form class="dt-sup-reply-form" onsubmit="window.dtReplyTicket(event, ' +
+                    Number(t.db_id || 0) +
+                    ', \'' +
+                    esc(t.id || '') +
+                    '\')">' +
+                    '<textarea class="dt-sup-reply-input" rows="2" required placeholder="' +
+                    (isResolved ? 'Reply to reopen this ticket...' : 'Type your follow-up message to Concierge...') +
+                    '"></textarea>' +
+                    '<div class="dt-sup-reply-btns">' +
+                    '<button type="submit" class="dt-sup-btn-send">' +
+                    sendIcon +
+                    '<span>Send Reply</span></button>' +
+                    (!isResolved
+                        ? '<button type="button" class="dt-sup-btn-resolve" onclick="window.dtResolveTicket(' +
+                          Number(t.db_id || 0) +
+                          ', \'' +
+                          esc(t.id || '') +
+                          '\')">' +
+                          checkIcon +
+                          '<span>Mark Resolved</span></button>'
+                        : '') +
+                    '</div>' +
+                    '</form>' +
+                    '</div>' +
+                    '<div class="dt-sup-card-foot">' +
+                    '<button type="button" class="dt-sup-toggle-btn" onclick="window.dtToggleTicketThread(\'' +
+                    esc(tidKey) +
+                    '\')">' +
+                    (isExpanded ? 'Hide Conversation' : 'View Thread & Reply') +
+                    '</button>' +
+                    '<a href="' +
+                    waHref +
+                    '" target="_blank" rel="noopener noreferrer" class="dt-sup-wa-link">' +
                     waIcon +
-                    '<span>WhatsApp Followup</span>' +
+                    '<span>WhatsApp</span>' +
                     '</a>' +
                     '</div>' +
-                    '</div>'
+                    '</article>'
                 );
             })
             .join('');
     }
+
+    function replyTicket(channel, ticketDbId, ticketCode, message, callbacks) {
+        var payload = {
+            action: 'reply_ticket',
+            csrf_token: getCsrfToken(),
+            db_id: Number(ticketDbId || 0),
+            ticket_id: String(ticketCode || ''),
+            message: String(message || '').trim(),
+        };
+        return fetch(getEndpoint(channel), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .catch(function () {
+                if (callbacks && typeof callbacks.onError === 'function') {
+                    callbacks.onError('Network error sending reply.');
+                }
+                return null;
+            })
+            .then(function (res) {
+                if (!res) return null;
+                if (res.success) {
+                    if (Array.isArray(res.tickets)) {
+                        window.b2bTickets = res.tickets;
+                        renderTickets(res.tickets, channel);
+                    }
+                    if (callbacks && typeof callbacks.onSuccess === 'function') callbacks.onSuccess(res);
+                } else if (callbacks && typeof callbacks.onError === 'function') {
+                    callbacks.onError((res && (res.message || res.error)) || 'Could not send reply.');
+                }
+                return res;
+            });
+    }
+
+    function resolveTicket(channel, ticketDbId, ticketCode, callbacks) {
+        var payload = {
+            action: 'resolve_ticket',
+            csrf_token: getCsrfToken(),
+            db_id: Number(ticketDbId || 0),
+            ticket_id: String(ticketCode || ''),
+        };
+        return fetch(getEndpoint(channel), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .catch(function () {
+                if (callbacks && typeof callbacks.onError === 'function') {
+                    callbacks.onError('Network error updating ticket.');
+                }
+                return null;
+            })
+            .then(function (res) {
+                if (!res) return null;
+                if (res.success) {
+                    if (Array.isArray(res.tickets)) {
+                        window.b2bTickets = res.tickets;
+                        renderTickets(res.tickets, channel);
+                    }
+                    if (callbacks && typeof callbacks.onSuccess === 'function') callbacks.onSuccess(res);
+                } else if (callbacks && typeof callbacks.onError === 'function') {
+                    callbacks.onError((res && (res.message || res.error)) || 'Could not mark ticket resolved.');
+                }
+                return res;
+            });
+    }
+
+    window.dtFilterTickets = function (key) {
+        b2bTicketFilter = key || 'all';
+        renderTickets(window.b2bTickets || [], detectChannel());
+    };
+    window.dtToggleTicketThread = function (key) {
+        var cur = Boolean(b2bExpandedTickets[key]);
+        var el = document.getElementById('dtSupThread_' + key);
+        if (el) {
+            cur = el.classList.contains('is-open');
+        }
+        b2bExpandedTickets[key] = !cur;
+        renderTickets(window.b2bTickets || [], detectChannel());
+    };
+    window.dtReplyTicket = function (ev, dbId, code) {
+        if (ev) ev.preventDefault();
+        var form = ev && ev.target;
+        var input = form ? form.querySelector('textarea') : null;
+        var btn = form ? form.querySelector('button[type="submit"]') : null;
+        var msg = input ? String(input.value || '').trim() : '';
+        if (!msg) return;
+        if (btn) {
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+        }
+        b2bExpandedTickets[String(dbId || code)] = true;
+        replyTicket(detectChannel(), dbId, code, msg, {
+            onSuccess: function (res) {
+                if (input) input.value = '';
+                if (typeof window.showWsToast === 'function') {
+                    window.showWsToast(res.message || 'Reply sent to Concierge!', 'success');
+                }
+            },
+            onError: function (err) {
+                if (typeof window.showWsToast === 'function') window.showWsToast(err, 'error');
+            },
+        }).finally(function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.style.opacity = '';
+            }
+        });
+    };
+    window.dtResolveTicket = function (dbId, code) {
+        if (!confirm('Mark Ticket #' + code + ' as Resolved?')) return;
+        resolveTicket(detectChannel(), dbId, code, {
+            onSuccess: function (res) {
+                if (typeof window.showWsToast === 'function') {
+                    window.showWsToast(res.message || 'Ticket marked Resolved!', 'success');
+                }
+            },
+            onError: function (err) {
+                if (typeof window.showWsToast === 'function') window.showWsToast(err, 'error');
+            },
+        });
+    };
 
     function submitTicket(channel, formData, callbacks) {
         var payload = {
@@ -3528,6 +3871,8 @@
         hydrateDashboard: hydrateDashboard,
         renderTickets: renderTickets,
         submitTicket: submitTicket,
+        replyTicket: replyTicket,
+        resolveTicket: resolveTicket,
         submitCreditBoost: submitCreditBoost,
         calcRealAnalytics: calcRealAnalytics,
         openRealInvoiceModal: openRealInvoiceModal,

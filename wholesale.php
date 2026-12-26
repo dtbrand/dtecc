@@ -1739,77 +1739,77 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
                  TAB 8: SUPPORT & TICKETS
             ═══════════════════════════════════════ -->
             <section class="ws-tab-pane" id="tabPaneSupport">
-                <div class="ws-card">
-                    <div class="ws-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                        <div class="ws-card-title-group">
-                            <h3 style="margin:0; font-size:1.05rem;">Wholesale Concierge & Support</h3>
+                <div class="dt-sup-shell">
+                    <div class="dt-sup-header">
+                        <div>
+                            <h3 class="dt-sup-title">Wholesale Concierge &amp; Support</h3>
+                            <p class="dt-sup-sub"><span class="dt-sup-live-dot"></span><span>Real-time sync with Admin Support Desk &bull; Auto-updates every 15s</span></p>
                         </div>
-                        <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%20DT%20Brand%27s%2C%20I%20am%20a%20registered%20Wholesaler%20and%20require%20urgent%20support" target="_blank" class="ws-btn ws-btn-wa ws-btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.979-.275-.1-.475-.15-.675.15-.2.3-.775.979-.95 1.179-.175.2-.35.225-.65.075-.3-.15-1.267-.467-2.414-1.49-1.049-.935-1.758-2.09-1.963-2.44-.205-.35-.022-.54.128-.69.135-.135.301-.35.451-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.675-1.628-.925-2.228-.244-.585-.492-.505-.675-.515-.175-.01-.375-.01-.575-.01-.2 0-.525.075-.8.375s-1.05 1.028-1.05 2.505 1.075 2.905 1.225 3.105c.15.2 2.115 3.23 5.125 4.53 3.01 1.3 3.01.867 3.56.817.55-.05 1.78-.727 2.03-1.428.25-.7.25-1.3.175-1.428-.075-.128-.275-.203-.575-.353z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.662 1.435 5.176L2 22l4.981-1.307C8.423 21.536 10.155 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18c-1.63 0-3.14-.492-4.407-1.336l-.316-.209-2.955.775.789-2.88-.228-.363C3.965 14.675 3.5 13.385 3.5 12c0-4.687 3.813-8.5 8.5-8.5s8.5 3.813 8.5 8.5-3.813 8.5-8.5 8.5z"/></svg>
-                            <span>WhatsApp Concierge</span>
-                        </a>
+                        <div class="dt-sup-head-actions">
+                            <button type="button" class="dt-sup-refresh-btn" onclick="if(window.DT_B2B&&window.DT_B2B.refreshDashboardLive){window.DT_B2B.refreshDashboardLive('wholesale',{quiet:false});}">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                                <span>Refresh</span>
+                            </button>
+                            <a id="wsConciergeWaBtn" href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%20DT%20Brand%27s%2C%20I%20am%20a%20registered%20Wholesale%20and%20require%20support" target="_blank" rel="noopener noreferrer" class="dt-sup-wa-pill">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.979-.275-.1-.475-.15-.675.15-.2.3-.775.979-.95 1.179-.175.2-.35.225-.65.075-.3-.15-1.267-.467-2.414-1.49-1.049-.935-1.758-2.09-1.963-2.44-.205-.35-.022-.54.128-.69.135-.135.301-.35.451-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.675-1.628-.925-2.228-.244-.585-.492-.505-.675-.515-.175-.01-.375-.01-.575-.01-.2 0-.525.075-.8.375s-1.05 1.028-1.05 2.505 1.075 2.905 1.225 3.105c.15.2 2.115 3.23 5.125 4.53 3.01 1.3 3.01.867 3.56.817.55-.05 1.78-.727 2.03-1.428.25-.7.25-1.3.175-1.428-.075-.128-.275-.203-.575-.353z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.662 1.435 5.176L2 22l4.981-1.307C8.423 21.536 10.155 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18c-1.63 0-3.14-.492-4.407-1.336l-.316-.209-2.955.775.789-2.88-.228-.363C3.965 14.675 3.5 13.385 3.5 12c0-4.687 3.813-8.5 8.5-8.5s8.5 3.813 8.5 8.5-3.813 8.5-8.5 8.5z"/></svg>
+                                <span>WhatsApp Concierge</span>
+                            </a>
+                        </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(clamp(260px, 45vw, 320px), 1fr)); gap:16px;">
+                    <div class="dt-sup-kpis" id="wsSupportKpis">
+                        <div class="dt-sup-kpi"><span class="dt-sup-kpi-val">0</span><span class="dt-sup-kpi-lbl">Total</span></div>
+                        <div class="dt-sup-kpi is-open"><span class="dt-sup-kpi-val">0</span><span class="dt-sup-kpi-lbl">Open</span></div>
+                        <div class="dt-sup-kpi is-await"><span class="dt-sup-kpi-val">0</span><span class="dt-sup-kpi-lbl">Awaiting You</span></div>
+                        <div class="dt-sup-kpi is-done"><span class="dt-sup-kpi-val">0</span><span class="dt-sup-kpi-lbl">Resolved</span></div>
+                    </div>
 
-                        <!-- Open New Ticket Form -->
-                        <div style="background:#FAF8F4; padding:18px; border-radius:12px; border:1.5px solid var(--ws-border); box-shadow:0 2px 8px rgba(0,0,0,0.02);">
-                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--ws-border);">
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--ws-gold-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                                <h4 style="font-size:0.95rem; font-weight:800; color:var(--ws-gold-primary); margin:0; font-family:var(--ws-font-serif);">
-                                    Create Support Ticket
+                    <div class="dt-sup-grid">
+                        <div class="dt-sup-form-card">
+                            <div class="dt-sup-panel-head">
+                                <h4 class="dt-sup-panel-title">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    <span>Create Support Ticket</span>
                                 </h4>
                             </div>
-
                             <form id="wsTicketForm" onsubmit="handleCreateTicket(event)">
                                 <div class="ws-form-group">
                                     <label class="ws-label" for="ticketOrderId">Related Order ID <span class="req">*</span></label>
                                     <select id="ticketOrderId" class="ws-select" required>
                                         <option value="General Inquiry">General / Custom Catalog Inquiry</option>
-                                        <?php if (!empty($b2bOrders)): ?>
-                                            <?php foreach ($b2bOrders as $ord): ?>
-                                                <option value="<?= htmlspecialchars($ord['id']) ?>"><?= htmlspecialchars($ord['id']) ?> (<?= htmlspecialchars($ord['productName']) ?> <?= htmlspecialchars($ord['qty']) ?> Pcs)</option>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
                                     </select>
                                 </div>
-
                                 <div class="ws-form-group">
                                     <label class="ws-label" for="ticketCategory">Issue Category <span class="req">*</span></label>
                                     <select id="ticketCategory" class="ws-select" required>
-                                        <option value="Logistics & Dispatch">Logistics & Dispatch Inquiry</option>
-                                        <option value="Bulk Pricing Negotiation">Bulk Lot Pricing & Discount Enquiry</option>
+                                        <option value="Logistics & Dispatch">Logistics &amp; Dispatch Inquiry</option>
+                                        <option value="Bulk Pricing Negotiation">Bulk Lot Pricing &amp; Discount Enquiry</option>
                                         <option value="GST Tax Invoice Issue">GST Input Tax Credit Invoice Query</option>
-                                        <option value="Quality Inspection">Sample & Quality Assurance Query</option>
+                                        <option value="Quality Inspection">Sample &amp; Quality Assurance Query</option>
+                                        <option value="Order Return / Exchange">Return / Exchange Assistance</option>
                                     </select>
                                 </div>
-
                                 <div class="ws-form-group">
                                     <label class="ws-label" for="ticketMessage">Detailed Issue Narrative <span class="req">*</span></label>
                                     <textarea id="ticketMessage" class="ws-textarea" required placeholder="Describe your inquiry or order feedback in detail..."></textarea>
                                 </div>
-
-                                <button type="submit" class="ws-btn ws-btn-primary" style="width:100%; height:42px; font-size:0.86rem; font-weight:700; justify-content:center; border-radius:8px; display:inline-flex; align-items:center; gap:8px;">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                                <button type="submit" class="ws-btn ws-btn-primary" style="width:100%; height:44px; font-size:0.88rem; font-weight:800; justify-content:center; border-radius:999px; display:inline-flex; align-items:center; gap:8px;">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                                     <span>Submit Support Ticket</span>
                                 </button>
                             </form>
                         </div>
 
-                        <!-- Ticket History List -->
                         <div>
-                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--ws-border);">
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--ws-gold-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                                <h4 style="font-size:0.95rem; font-weight:800; color:var(--ws-gold-primary); margin:0; font-family:var(--ws-font-serif);">
-                                    Support Ticket History
+                            <div class="dt-sup-panel-head">
+                                <h4 class="dt-sup-panel-title">
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                                    <span>Support Ticket History</span>
                                 </h4>
                             </div>
-
-                            <div class="ws-ticket-list" id="wsTicketList">
-                                <!-- Populated dynamically by JS -->
-                            </div>
+                            <div class="dt-sup-filters" id="wsSupportFilterRow"></div>
+                            <div class="ws-ticket-list" id="wsTicketList"></div>
                         </div>
-
                     </div>
                 </div>
             </section>

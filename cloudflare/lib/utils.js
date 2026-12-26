@@ -2020,21 +2020,83 @@ export async function getTicketsForCustomer(env, customerId, channel = '') {
     if (cid <= 0) return [];
     await ensureB2bAndLinkSchema(env);
     const sql = channel
-        ? 'SELECT * FROM support_tickets WHERE customer_id = ? AND channel = ? ORDER BY id DESC LIMIT 50'
-        : 'SELECT * FROM support_tickets WHERE customer_id = ? ORDER BY id DESC LIMIT 50';
+        ? 'SELECT * FROM support_tickets WHERE customer_id = ? AND channel = ? AND deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 ORDER BY id DESC LIMIT 50'
+        : 'SELECT * FROM support_tickets WHERE customer_id = ? AND deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 ORDER BY id DESC LIMIT 50';
     const res = channel
         ? await env.DB.prepare(sql).bind(cid, channel).all()
         : await env.DB.prepare(sql).bind(cid).all();
-    return (res.results || []).map((t) => ({
-        id: t.ticket_code || `TCK-${t.id}`,
-        db_id: Number(t.id),
-        orderId: t.order_number || 'General',
-        category: t.category || 'General Query',
-        message: t.message || '',
-        status: t.status || 'In Progress',
-        admin_reply: t.admin_reply || '',
-        date: t.created_at || '',
-    }));
+    const rows = res.results || [];
+    const msgsByTid = new Map();
+    if (rows.length > 0) {
+        const ids = rows.map((t) => Number(t.id)).filter((n) => n > 0);
+        if (ids.length > 0) {
+            const ph = ids.map(() => '?').join(',');
+            const mRes = await env.DB.prepare(
+                `SELECT id, ticket_id, sender_role, sender_name, message, delivery_status, created_at
+                 FROM support_messages
+                 WHERE ticket_id IN (${ph}) AND COALESCE(is_internal, 0) = 0
+                 ORDER BY id ASC`
+            )
+                .bind(...ids)
+                .all()
+                .catch(() => ({ results: [] }));
+            for (const m of mRes.results || []) {
+                const k = Number(m.ticket_id);
+                if (!msgsByTid.has(k)) msgsByTid.set(k, []);
+                msgsByTid.get(k).push({
+                    id: Number(m.id),
+                    sender_role: String(m.sender_role || 'customer'),
+                    sender_name: String(m.sender_name || ''),
+                    message: String(m.message || ''),
+                    delivery_status: String(m.delivery_status || ''),
+                    created_at: String(m.created_at || ''),
+                });
+            }
+        }
+    }
+    return rows.map((t) => {
+        const tid = Number(t.id);
+        let thread = msgsByTid.get(tid) || [];
+        if (thread.length === 0 && String(t.message || '').trim()) {
+            thread = [
+                {
+                    id: 0,
+                    sender_role: 'customer',
+                    sender_name: 'You',
+                    message: String(t.message),
+                    delivery_status: 'received',
+                    created_at: String(t.created_at || ''),
+                },
+            ];
+            if (String(t.admin_reply || '').trim()) {
+                thread.push({
+                    id: -1,
+                    sender_role: 'admin',
+                    sender_name: 'Concierge Desk',
+                    message: String(t.admin_reply),
+                    delivery_status: 'recorded',
+                    created_at: String(t.updated_at || t.created_at || ''),
+                });
+            }
+        }
+        const lastMsg = thread.length > 0 ? thread[thread.length - 1] : null;
+        return {
+            id: t.ticket_code || `TCK-${tid}`,
+            db_id: tid,
+            orderId: t.order_number || 'General',
+            category: t.category || 'General Query',
+            message: t.message || '',
+            status: t.status || 'In Progress',
+            admin_reply: t.admin_reply || '',
+            version: Number(t.version || 1),
+            date: t.created_at || '',
+            updated_at: t.updated_at || t.created_at || '',
+            message_count: thread.length,
+            last_sender_role: lastMsg ? lastMsg.sender_role : 'customer',
+            last_message_at: lastMsg ? lastMsg.created_at : String(t.updated_at || t.created_at || ''),
+            messages: thread,
+        };
+    });
 }
 
 export function formatReadableOrderDate(rawDate) {

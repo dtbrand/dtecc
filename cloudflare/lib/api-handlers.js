@@ -15175,6 +15175,13 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const tid = Number(ins.meta?.last_row_id || 0);
         const code = `TCK-${1000 + tid}`;
         await env.DB.prepare('UPDATE support_tickets SET ticket_code = ? WHERE id = ?').bind(code, tid).run();
+        const partnerName = String(session.user?.name || session.user?.business_name || `${channel} Partner`).trim();
+        await env.DB.prepare(
+            "INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, 'customer', ?, ?, ?, 0, 'received')"
+        )
+            .bind(tid, userId, partnerName, message)
+            .run()
+            .catch(() => {});
         await logAudit(
             env,
             session.user?.email || session.user?.phone || 'partner',
@@ -15197,6 +15204,80 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             },
             201
         );
+    }
+
+    if (action === 'reply_ticket' || action === 'resolve_ticket') {
+        if (userId <= 0) return jsonResponse({ success: false, error: 'Authenticated partner session required.' }, 401);
+        const rawTid = Number(body.db_id || body.ticket_db_id || 0);
+        const rawCode = String(body.ticket_id || body.ticket_code || body.id || '').trim();
+        const tkt =
+            rawTid > 0
+                ? await env.DB.prepare(
+                      'SELECT * FROM support_tickets WHERE id = ? AND customer_id = ? AND channel = ? AND deleted_at IS NULL LIMIT 1'
+                  )
+                      .bind(rawTid, userId, channel)
+                      .first()
+                : await env.DB.prepare(
+                      'SELECT * FROM support_tickets WHERE (ticket_code = ? OR id = ?) AND customer_id = ? AND channel = ? AND deleted_at IS NULL LIMIT 1'
+                  )
+                      .bind(rawCode, Number(rawCode) || 0, userId, channel)
+                      .first();
+        if (!tkt) {
+            return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+        }
+        const tid = Number(tkt.id);
+        if (action === 'resolve_ticket') {
+            await env.DB.prepare(
+                "UPDATE support_tickets SET status = 'Resolved', version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            )
+                .bind(tid)
+                .run();
+            await logAudit(
+                env,
+                session.user?.email || session.user?.phone || 'partner',
+                'resolve_ticket',
+                'support_ticket',
+                tid,
+                `Partner marked ${tkt.ticket_code} Resolved`,
+                request
+            );
+            const tickets = await getTicketsForCustomer(env, userId, channel);
+            return jsonResponse({
+                success: true,
+                tickets,
+                ticket: tickets.find((t) => t.db_id === tid) || null,
+                message: `Ticket #${tkt.ticket_code} marked as Resolved.`,
+            });
+        }
+        const replyMsg = String(body.message || body.reply || '').trim();
+        if (!replyMsg) {
+            return jsonResponse({ success: false, message: 'Reply message is required.' }, 400);
+        }
+        const partnerName = String(session.user?.name || session.user?.business_name || `${channel} Partner`).trim();
+        await env.DB.batch([
+            env.DB.prepare(
+                "INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, 'customer', ?, ?, ?, 0, 'received')"
+            ).bind(tid, userId, partnerName, replyMsg),
+            env.DB.prepare(
+                "UPDATE support_tickets SET status = 'In Progress', version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            ).bind(tid),
+        ]);
+        await logAudit(
+            env,
+            session.user?.email || session.user?.phone || 'partner',
+            'reply_ticket',
+            'support_ticket',
+            tid,
+            replyMsg,
+            request
+        );
+        const tickets = await getTicketsForCustomer(env, userId, channel);
+        return jsonResponse({
+            success: true,
+            tickets,
+            ticket: tickets.find((t) => t.db_id === tid) || null,
+            message: `Reply sent on Ticket #${tkt.ticket_code}!`,
+        });
     }
 
     if (action === 'get_crm_customers' && channel === 'reseller') {

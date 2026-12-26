@@ -5803,11 +5803,14 @@ export async function handleSupportApi(request, url, env, session) {
                         COALESCE(c.name, 'Storefront Buyer') AS customer_name,
                         COALESCE(c.phone, '') AS customer_phone,
                         COALESCE(c.email, '') AS customer_email,
-                        COALESCE(c.type, t.channel) AS customer_type
+                        COALESCE(c.type, t.channel) AS customer_type,
+                        (SELECT COUNT(*) FROM support_messages sm WHERE sm.ticket_id = t.id AND COALESCE(sm.is_internal, 0) = 0) AS message_count,
+                        (SELECT sm2.sender_role FROM support_messages sm2 WHERE sm2.ticket_id = t.id AND COALESCE(sm2.is_internal, 0) = 0 ORDER BY sm2.id DESC LIMIT 1) AS last_sender_role,
+                        (SELECT sm3.created_at FROM support_messages sm3 WHERE sm3.ticket_id = t.id AND COALESCE(sm3.is_internal, 0) = 0 ORDER BY sm3.id DESC LIMIT 1) AS last_message_at
                  FROM support_tickets t
                  LEFT JOIN customers c ON c.id = t.customer_id
                  WHERE ${archFilterSql}
-                 ORDER BY t.id DESC
+                 ORDER BY t.updated_at DESC, t.id DESC
                  LIMIT 250`
             ).all();
         } catch {
