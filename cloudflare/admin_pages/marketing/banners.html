@@ -3856,6 +3856,9 @@ function dtRenderBanners(allBanners) {
                 (total > 0 && activePlacement
                     ? '<a href="/admin/marketing/banners.php" class="dt-btn-pale" style="text-decoration:none;" onclick="event.preventDefault();history.pushState({}, \'\', \'/admin/marketing/banners.php\');dtRenderBanners(DT_LIVE_BANNERS);">View All (' + total + ')</a>'
                     : '') +
+                (activePlacement === 'promo_strip'
+                    ? '<a href="/admin/marketing/announcements.php" class="dt-btn-pale" style="text-decoration:none;">Manage Top Announcement Bar</a>'
+                    : '') +
                 '<button type="button" class="dt-btn-gold" onclick="openBannerModal()">+ Add ' + dtBannerEsc(activePlacement ? pLbl : 'Banner') + '</button>' +
             '</div></div>';
         return;

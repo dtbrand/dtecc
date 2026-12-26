@@ -194,6 +194,116 @@
         }
     }
 
+    function applyPromoStrips(banners) {
+        if (!Array.isArray(banners)) return;
+        var strips = banners
+            .filter(function (b) {
+                var p = String(b.placement || '').trim().toLowerCase();
+                var st = String(b.status || 'active').trim().toLowerCase();
+                return p === 'promo_strip' && st === 'active';
+            })
+            .sort(function (a, b) {
+                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+            });
+        var existing = document.getElementById('dtLivePromoStripsWrap');
+        if (strips.length === 0) {
+            if (existing) existing.remove();
+            return;
+        }
+        var anchor = document.querySelector('.home-quick-access-section');
+        if (!anchor) return;
+        if (!existing) {
+            existing = document.createElement('section');
+            existing.id = 'dtLivePromoStripsWrap';
+            existing.setAttribute('aria-label', 'Promotional Strips');
+            existing.style.cssText = 'max-width:1280px;margin:14px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;';
+            anchor.parentNode.insertBefore(existing, anchor.nextSibling);
+        }
+        existing.innerHTML = strips
+            .map(function (b) {
+                var img = b.image_url || b.image || '';
+                var isVid = isVideoUrl(img);
+                var title = b.title || "Special Offer";
+                var sub = b.subtitle || '';
+                var badge = b.badge_text || b.badge || '';
+                var ctaText = b.button_text || b.cta_text || 'Shop Now';
+                var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
+                var bgMedia = isVid
+                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;pointer-events:none;"></video>'
+                    : img
+                      ? '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.36;pointer-events:none;">'
+                      : '';
+                return (
+                    '<a href="' + esc(href) + '" style="position:relative;overflow:hidden;border-radius:16px;padding:18px 20px;background:linear-gradient(135deg,#181512 0%,#2B2318 100%);border:1.5px solid #C5A859;color:#FAF5E8;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:92px;box-shadow:0 8px 24px rgba(24,21,18,0.12);">' +
+                    bgMedia +
+                    '<div style="position:relative;z-index:2;min-width:0;">' +
+                    (badge ? '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#D4AF37;color:#181512;font-size:10px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:5px;">' + esc(badge) + '</span>' : '') +
+                    '<div style="font-size:1.05rem;font-weight:800;line-height:1.25;color:#FFFFFF;">' + esc(title) + '</div>' +
+                    (sub ? '<div style="font-size:0.8rem;color:#F3E5AB;margin-top:3px;">' + esc(sub) + '</div>' : '') +
+                    '</div>' +
+                    '<span style="position:relative;z-index:2;flex-shrink:0;padding:8px 14px;border-radius:999px;background:linear-gradient(135deg,#C5A859,#E7CC7D);color:#181512;font-size:12px;font-weight:800;white-space:nowrap;">' + esc(ctaText) + ' &rarr;</span>' +
+                    '</a>'
+                );
+            })
+            .join('');
+    }
+
+    function applyPromotionalPopup(banners) {
+        if (!Array.isArray(banners)) return;
+        var popups = banners
+            .filter(function (b) {
+                var p = String(b.placement || '').trim().toLowerCase();
+                var st = String(b.status || 'active').trim().toLowerCase();
+                return p === 'popup' && st === 'active';
+            })
+            .sort(function (a, b) {
+                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+            });
+        if (popups.length === 0) return;
+        var p = popups[0];
+        var dismissKey = 'dt_popup_dismissed_' + (p.id || '0');
+        try {
+            if (sessionStorage.getItem(dismissKey) === '1') return;
+        } catch (_e) {}
+        if (document.getElementById('dtLivePromoPopup')) return;
+        if (window.location.pathname.indexOf('/checkout') !== -1 || window.location.pathname.indexOf('/admin') !== -1) return;
+
+        var img = p.image_url || p.image || '';
+        var isVid = isVideoUrl(img);
+        var title = p.title || "Special Offer";
+        var sub = p.subtitle || '';
+        var badge = p.badge_text || p.badge || '';
+        var ctaText = p.button_text || p.cta_text || 'Explore Now';
+        var href = safeHref(p.link_url || p.cta_link || p.cta_url, '/shop');
+
+        var wrap = document.createElement('div');
+        wrap.id = 'dtLivePromoPopup';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:1900000;background:rgba(15,12,8,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        wrap.innerHTML =
+            '<div style="position:relative;max-width:420px;width:100%;background:#FFFDF8;border:2px solid #C5A859;border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">' +
+            '<button type="button" id="dtLivePromoPopupClose" aria-label="Close" style="position:absolute;top:10px;right:10px;z-index:5;width:32px;height:32px;border-radius:999px;border:1px solid rgba(197,168,89,0.6);background:rgba(24,21,18,0.78);color:#fff;font-size:19px;font-weight:700;cursor:pointer;line-height:1;">&times;</button>' +
+            (img
+                ? isVid
+                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
+                    : '<img src="' + esc(img) + '" alt="' + esc(title) + '" style="width:100%;max-height:240px;object-fit:cover;display:block;">'
+                : '') +
+            '<div style="padding:18px 20px 20px;">' +
+            (badge ? '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#FAF5E8;border:1px solid #C5A859;color:#6F5218;font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">' + esc(badge) + '</span>' : '') +
+            '<h3 style="margin:0 0 6px;font-size:1.2rem;font-weight:800;color:#181512;">' + esc(title) + '</h3>' +
+            (sub ? '<p style="margin:0 0 14px;font-size:0.86rem;color:#574E42;line-height:1.45;">' + esc(sub) + '</p>' : '') +
+            '<a href="' + esc(href) + '" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 22px;border-radius:999px;background:linear-gradient(135deg,#B8860B,#D4AF37,#E6CA65);color:#181512;font-weight:800;font-size:0.9rem;text-decoration:none;box-shadow:0 6px 16px rgba(184,134,11,0.35);">' + esc(ctaText) + ' &rarr;</a>' +
+            '</div></div>';
+
+        var closePopup = function () {
+            try { sessionStorage.setItem(dismissKey, '1'); } catch (_e) {}
+            wrap.remove();
+        };
+        wrap.addEventListener('click', function (ev) { if (ev.target === wrap) closePopup(); });
+        document.body.appendChild(wrap);
+        var closeBtn = document.getElementById('dtLivePromoPopupClose');
+        if (closeBtn) closeBtn.addEventListener('click', closePopup);
+    }
+
     function applyAnnouncements(announcements) {
         if (!Array.isArray(announcements)) return;
         var active = announcements.filter(function (a) {
@@ -596,6 +706,8 @@
                     applySeo(data.seo);
                     applySocialChannels(data.social_channels);
                 }
+                applyPromoStrips(data.banners || data.hero_banners);
+                applyPromotionalPopup(data.banners || data.hero_banners);
             }
 
             if (pData && pData.success) {
