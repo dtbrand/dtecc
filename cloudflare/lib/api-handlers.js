@@ -4230,6 +4230,71 @@ async function handleOrders(request, url, env, session) {
             const effCourier = courier || String(ord.courier_name || '').trim();
             const cleanTracking = ['—', '-'].includes(tracking) ? '' : tracking;
             const effAwb = cleanTracking || String(ord.tracking_number || '').trim();
+            if (status.toLowerCase() === 'cancelled') {
+                // Keep Admin dropdown cancellation consistent with action='cancel': restore stock & hard-delete from D1.
+                const resRowsAdm = await env.DB.prepare(
+                    "SELECT * FROM stock_reservations WHERE order_id = ? AND status IN ('held', 'consumed') ORDER BY variant_id ASC, product_id ASC"
+                )
+                    .bind(ord.id)
+                    .all()
+                    .catch(() => ({ results: [] }));
+                const restockedP = new Map();
+                for (const rr of resRowsAdm.results || []) {
+                    const claimed = await env.DB.prepare(
+                        "UPDATE stock_reservations SET status = 'released', released_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('held', 'consumed')"
+                    )
+                        .bind(rr.id)
+                        .run();
+                    if ((claimed.meta?.changes || 0) < 1) continue;
+                    const qp = Math.max(1, Number(rr.qty_pieces || 1));
+                    if (Number(rr.variant_id || 0) > 0) {
+                        await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?')
+                            .bind(qp, Number(rr.variant_id))
+                            .run();
+                    }
+                    if (Number(rr.product_id || 0) > 0) {
+                        restockedP.set(Number(rr.product_id), (restockedP.get(Number(rr.product_id)) || 0) + qp);
+                    }
+                }
+                for (const [rp, pq] of restockedP.entries()) {
+                    await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?').bind(pq, rp).run();
+                }
+                const ordUp = String(ord.order_number || '').trim().toUpperCase();
+                const lp = `%${ordUp}%`;
+                await env.DB.prepare(
+                    'DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE UPPER(order_number) = ?)'
+                )
+                    .bind(ordUp)
+                    .run()
+                    .catch(() => null);
+                await env.DB.prepare('DELETE FROM support_tickets WHERE UPPER(order_number) = ?').bind(ordUp).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM returns WHERE UPPER(order_number) = ?').bind(ordUp).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM shipping_audit_logs WHERE UPPER(order_number) = ?').bind(ordUp).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM shipments WHERE UPPER(order_number) = ?').bind(ordUp).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM notifications WHERE UPPER(message) LIKE ? OR UPPER(link) LIKE ?')
+                    .bind(lp, lp)
+                    .run()
+                    .catch(() => null);
+                await env.DB.prepare('DELETE FROM order_items WHERE order_id = ?').bind(ord.id).run();
+                await env.DB.prepare('DELETE FROM stock_reservations WHERE order_id = ?').bind(ord.id).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(ord.id).run();
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'cancel_delete_order',
+                    'order',
+                    ord.order_number,
+                    `Admin status->cancelled permanently removed #${ord.order_number}`,
+                    request
+                );
+                return jsonResponse({
+                    success: true,
+                    deleted: true,
+                    order_number: ord.order_number,
+                    status: 'cancelled',
+                    message: `Order #${ord.order_number} cancelled, stock restored, and permanently removed.`,
+                });
+            }
             await env.DB.prepare(
                 "UPDATE orders SET fulfillment_status = ?, tracking_number = COALESCE(NULLIF(?, ''), tracking_number), courier_name = COALESCE(NULLIF(?, ''), courier_name), payment_status = COALESCE(?, payment_status) WHERE id = ?"
             )
@@ -4672,33 +4737,59 @@ async function handleOrders(request, url, env, session) {
                     .bind(pQty, rPid)
                     .run();
             }
-            const reason = String(body.reason || 'Cancelled');
+            const reason = String(body.reason || 'Cancelled').trim().slice(0, 300);
+            const ordNumUpper = String(ord.order_number || '').trim().toUpperCase();
+            // Cascade hard-delete cancelled order and all linked detail rows from D1
+            // (reserved stock was already atomically restored above).
+            const likePat = `%${ordNumUpper}%`;
             await env.DB.prepare(
-                "UPDATE orders SET fulfillment_status = 'cancelled', order_state = 'cancelled', cancelled_at = CURRENT_TIMESTAMP, cancelled_reason = ? WHERE id = ?"
+                'DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE UPPER(order_number) = ?)'
             )
-                .bind(reason, ord.id)
-                .run();
-            await pushNotification(env, {
-                type: 'warning',
-                title: `Order Cancelled: #${ord.order_number}`,
-                message: `${session.isAdmin ? 'Admin' : ord.customer_name || 'Partner'} cancelled Order #${ord.order_number}. Reason: ${reason}`,
-                link: `/admin/orders/view.php?id=${encodeURIComponent(ord.order_number)}`,
-            });
-            if (Number(ord.customer_id || 0) > 0) {
-                await pushNotification(env, {
-                    customer_id: Number(ord.customer_id),
-                    type: 'order',
-                    title: `Order #${ord.order_number} Cancelled`,
-                    message: `Your order #${ord.order_number} has been cancelled (${reason}). Reserved stock has been released.`,
-                    link: `/track.php?order=${encodeURIComponent(ord.order_number)}`,
-                });
-            }
+                .bind(ordNumUpper)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM support_tickets WHERE UPPER(order_number) = ?')
+                .bind(ordNumUpper)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM returns WHERE UPPER(order_number) = ?')
+                .bind(ordNumUpper)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM shipping_audit_logs WHERE UPPER(order_number) = ?')
+                .bind(ordNumUpper)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM shipments WHERE UPPER(order_number) = ?')
+                .bind(ordNumUpper)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM notifications WHERE UPPER(message) LIKE ? OR UPPER(link) LIKE ?')
+                .bind(likePat, likePat)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM order_items WHERE order_id = ?').bind(ord.id).run();
+            await env.DB.prepare('DELETE FROM stock_reservations WHERE order_id = ?')
+                .bind(ord.id)
+                .run()
+                .catch(() => null);
+            await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(ord.id).run();
+            await logAudit(
+                env,
+                session.isAdmin ? session.admin?.email : session.user?.email || session.user?.phone || 'customer',
+                'cancel_delete_order',
+                'order',
+                ord.order_number,
+                `Cancelled & permanently removed #${ord.order_number} (${reason}); restored ${restoredList.length} reservation(s).`,
+                request
+            );
             return jsonResponse({
                 success: true,
+                deleted: true,
                 order_number: ord.order_number,
                 status: 'cancelled',
                 restored_items: restoredList,
-                message: 'Order cancelled and reserved stock restored.',
+                message: `Order #${ord.order_number} cancelled, stock restored, and permanently removed.`,
             });
         }
 

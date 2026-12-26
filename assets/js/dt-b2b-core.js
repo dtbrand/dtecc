@@ -4106,7 +4106,7 @@
             ' &bull; ₹' +
             Math.round(Number(orderObj.total || orderObj.total_amount || 0)).toLocaleString('en-IN') +
             '</div></div><button type="button" class="dt-lc-close" aria-label="Close">&times;</button></div>' +
-            '<div class="dt-lc-warn">Cancelling before dispatch will immediately release stock and notify our dispatch desk.</div>' +
+            '<div class="dt-lc-warn">Cancelling before dispatch will immediately restore stock and permanently remove this order from your panel, Admin panel, and database.</div>' +
             '<div class="dt-lc-lbl">Select Cancellation Reason</div>' +
             '<div class="dt-lc-chips">' +
             reasons
@@ -4167,8 +4167,19 @@
                 .then(function (res) {
                     if (res.ok && res.d && res.d.success) {
                         closeLifecycleModal();
+                        if (Array.isArray(window.b2bOrders)) {
+                            var ordUpper = String(ordNo).toUpperCase();
+                            window.b2bOrders = window.b2bOrders.filter(function (x) {
+                                return String((x && (x.order_number || x.id)) || '').toUpperCase() !== ordUpper;
+                            });
+                            syncSupportOrderDropdown(window.b2bOrders);
+                            syncOrderAndTrackingFilterCounts(window.b2bOrders);
+                        }
                         if (typeof window.showWsToast === 'function') {
-                            window.showWsToast(res.d.message || 'Order #' + ordNo + ' cancelled.', 'success');
+                            window.showWsToast(
+                                res.d.message || 'Order #' + ordNo + ' cancelled and removed.',
+                                'success'
+                            );
                         }
                         refreshDashboardLive(channel || detectChannel(), { quiet: false });
                     } else {
