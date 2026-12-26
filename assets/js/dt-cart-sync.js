@@ -178,6 +178,7 @@
                 'pdpCartCount',
                 'mobileCartBadge',
                 'wsCartBadge',
+                'wsDockCartBadge',
                 'dockCartBadge',
                 'homeDrawerCartBadge',
             ].forEach(function (id) {
@@ -196,6 +197,7 @@
                 'pdpWishlistCount',
                 'mobileWishBadge',
                 'wsWishlistBadge',
+                'headerWishlistBadge',
                 'homeDrawerWishlistBadge',
             ].forEach(function (id) {
                 var el = document.getElementById(id);

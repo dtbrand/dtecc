@@ -2917,10 +2917,7 @@
         initSmartCatalogAutoSliders();
     }
 
-    /* ── Direct Add Retail Lot to Cart with Smart Button Feedback ── */
-    window.directAddWholesaleToCart = function (prodOrId, btn) {
-        return directAddWholesaleToCart(prodOrId, btn);
-    };
+    /* ── Direct Add Retail Lot to Cart lives at global scope below (avoid self-recursive IIFE wrapper) ── */
     window.openQuickOrderModal = function (prodOrId) {
         var prod =
             typeof prodOrId === 'object' && prodOrId !== null

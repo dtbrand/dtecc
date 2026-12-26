@@ -2443,7 +2443,9 @@
                 });
             }
             localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
+            window.cartState = cart;
             if (typeof window.dtSyncCartServer === 'function') window.dtSyncCartServer();
+            if (typeof window.dtSyncBadges === 'function') window.dtSyncBadges();
             window.updateWholesaleCartBadge();
             if (typeof window.openCartDrawer === 'function') {
                 window.openCartDrawer();
@@ -2942,10 +2944,7 @@
         initSmartCatalogAutoSliders();
     }
 
-    /* ── Direct Add Wholesale Lot to Cart with Smart Button Feedback ── */
-    window.directAddWholesaleToCart = function (prodOrId, btn) {
-        return directAddWholesaleToCart(prodOrId, btn);
-    };
+    /* ── Direct Add Wholesale Lot to Cart lives at global scope below (avoid self-recursive IIFE wrapper) ── */
     window.openQuickOrderModal = function (prodOrId) {
         var prod =
             typeof prodOrId === 'object' && prodOrId !== null

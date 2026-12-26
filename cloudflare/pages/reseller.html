@@ -3926,7 +3926,7 @@ if (!window.allProducts || !window.allProducts.length) {
         var wishQty = wishList.length;
 
         /* 1. Header Cart Badges */
-        ['cartBadge', 'pdpCartCount', 'headerCartBadge', 'mobileCartBadge', 'wsCartBadge'].forEach(function(id) {
+        ['cartBadge', 'pdpCartCount', 'headerCartBadge', 'mobileCartBadge', 'wsCartBadge', 'wsDockCartBadge'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) {
                 el.textContent = cartQty;
@@ -12805,7 +12805,7 @@ body.reels-open .dt-ai-launcher {
     else initReelsControls();
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=role2"></script>
+<script src="/assets/js/dt-cart-sync.js?v=role3"></script>
     <script src="/assets/js/dt-footer-live.js?v=suc12" defer></script>
 </body>
 </html>
