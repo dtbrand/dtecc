@@ -463,6 +463,19 @@
         if (uploadFile.size <= CHUNK_THRESHOLD_BYTES) {
             var singlePayload = await xhrSingleUpload(uploadFile, csrf, onProgress);
             onProgress({ phase: 'done', pct: 100, loaded: uploadFile.size, total: uploadFile.size, message: 'Uploaded!' });
+            var sUrl = singlePayload && (singlePayload.url || singlePayload.public_url);
+            if (!cfg.skipDeepOptimize && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+                window.dtQueuePostSaveDeepOptimize({
+                    file_key: singlePayload.file_key || '',
+                    name: singlePayload.filename || uploadFile.name,
+                    url: sUrl,
+                    size: singlePayload.size || singlePayload.size_bytes || uploadFile.size,
+                    kind: contentType.indexOf('video/') === 0 ? 'video' : 'image',
+                    ext: String(uploadFile.name || '').split('.').pop().toLowerCase(),
+                    source: 'upload',
+                    deletable: true,
+                });
+            }
             return { payload: singlePayload, opt: opt, meta: meta };
         }
 
@@ -576,6 +589,19 @@
                 chunkTotal: totalChunks,
                 message: 'Uploaded & Ready!',
             });
+            var cUrl = completeData.url || completeData.public_url;
+            if (!cfg.skipDeepOptimize && cUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+                window.dtQueuePostSaveDeepOptimize({
+                    file_key: completeData.file_key || '',
+                    name: completeData.filename || uploadFile.name,
+                    url: cUrl,
+                    size: completeData.size || completeData.size_bytes || uploadFile.size,
+                    kind: contentType.indexOf('video/') === 0 ? 'video' : 'image',
+                    ext: String(uploadFile.name || '').split('.').pop().toLowerCase(),
+                    source: 'upload',
+                    deletable: true,
+                });
+            }
             return { payload: completeData, opt: opt, meta: meta };
         } catch (err) {
             aborted = true;

@@ -204,6 +204,7 @@ function getApiDirectory(env) {
             upload: '/api/upload.php',
             media: '/api/media/index.php',
             media_delete: '/api/media/delete.php',
+            media_optimize: '/api/media/optimize.php',
             download_product_media: '/api/download_product_media.php',
             notifications: '/api/notifications.php',
             reports: '/api/reports.php',
@@ -7814,6 +7815,101 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         if (!fileKey) return jsonResponse({ success: false, message: 'file_key required.' }, 400);
         await deleteCloudObject(env, fileKey);
         return jsonResponse({ success: true, deleted: fileKey, message: 'Media file deleted from cloud storage.' });
+    }
+
+    if (path === '/api/media/optimize.php') {
+        const deny = requireAdmin(session, 'optimize cloud media');
+        if (deny) return deny;
+        if (request.method !== 'POST') return jsonResponse({ success: false, message: 'Method Not Allowed' }, 405);
+
+        const ct = (request.headers.get('content-type') || '').toLowerCase();
+        if (!ct.includes('multipart/form-data')) {
+            return jsonResponse({ success: false, message: 'multipart/form-data with file and file_key required.' }, 400);
+        }
+        const fd = await request.formData();
+        const file = fd.get('file') || fd.get('media');
+        let fileKey = String(fd.get('file_key') || '').trim();
+        const pubUrl = String(fd.get('url') || '').trim();
+        if (!file || typeof file === 'string') {
+            return jsonResponse({ success: false, message: 'Optimized file binary is required.' }, 400);
+        }
+        let existing = null;
+        if (fileKey) {
+            existing = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+                .bind(fileKey)
+                .first()
+                .catch(() => null);
+        }
+        if (!existing && pubUrl) {
+            existing = await env.DB.prepare('SELECT * FROM media_files WHERE public_url = ? LIMIT 1')
+                .bind(pubUrl)
+                .first()
+                .catch(() => null);
+        }
+        if (!existing) {
+            return jsonResponse({ success: false, message: 'Media file not found in library.' }, 404);
+        }
+        fileKey = String(existing.file_key);
+        const oldSize = Math.max(0, Number(existing.size_bytes || 0));
+        const cleanMime = String(file.type || existing.content_type || 'application/octet-stream')
+            .split(';')[0]
+            .trim()
+            .toLowerCase();
+        if (!/^(image\/(jpeg|jpg|png|webp|avif)|video\/(mp4|webm|quicktime))$/.test(cleanMime)) {
+            return jsonResponse({ success: false, message: `Unsupported optimized MIME type: ${cleanMime}` }, 400);
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const newSize = bytes.byteLength;
+        if (newSize <= 0) {
+            return jsonResponse({ success: false, message: 'Empty optimized file rejected.' }, 400);
+        }
+        // Strict non-destructive guard: never replace if not strictly smaller
+        if (oldSize > 0 && newSize >= oldSize) {
+            return jsonResponse({
+                success: true,
+                skipped: true,
+                reason: 'already_optimal',
+                file_key: fileKey,
+                public_url: existing.public_url,
+                old_size: oldSize,
+                new_size: oldSize,
+                saved_bytes: 0,
+                saved_pct: 0,
+                content_type: existing.content_type,
+                message: 'Existing file is already smaller or equal.',
+            });
+        }
+        const stored = await storeCloudObject(env, {
+            fileKey,
+            filename: existing.filename || file.name || fileKey,
+            bytes,
+            contentType: cleanMime,
+            uploadedBy: session.admin?.email || existing.uploaded_by || 'admin',
+        });
+        const savedBytes = oldSize > 0 ? Math.max(0, oldSize - newSize) : 0;
+        const savedPct = oldSize > 0 ? Math.max(1, Math.round((savedBytes / oldSize) * 100)) : 0;
+        await logAudit(
+            env,
+            session.admin?.email || 'admin',
+            'media_deep_optimize',
+            'media',
+            fileKey,
+            `Pass-2 optimized ${existing.filename}: ${oldSize} -> ${newSize} bytes (-${savedPct}%)`,
+            request
+        );
+        return jsonResponse({
+            success: true,
+            skipped: false,
+            file_key: fileKey,
+            public_url: stored.url || existing.public_url,
+            old_size: oldSize,
+            new_size: newSize,
+            saved_bytes: savedBytes,
+            saved_pct: savedPct,
+            content_type: cleanMime,
+            storage_backend: stored.storage_backend,
+            message: `Deep optimized (-${savedPct}%)`,
+        });
     }
 
     if (path === '/api/upload.php') {

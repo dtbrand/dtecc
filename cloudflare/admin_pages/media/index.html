@@ -3352,6 +3352,9 @@ window.showToast = window.showToast || function(msg, type) {
                                 <option value="smallest">Sort: Smallest Size</option>
                                 <option value="name">Sort: Name (A–Z)</option>
                             </select>
+                            <button type="button" id="mlDeepOptAllBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:0.75rem; font-weight:800; white-space:nowrap;" title="Run Pass-2 Deep Optimization on all saved gallery uploads">
+                                &#9889; Deep Optimize All
+                            </button>
                             <div class="ml-view-toggle" role="group" aria-label="View layout">
                                 <button type="button" class="ml-view-btn active" id="mlViewGrid" title="Grid View">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -3455,6 +3458,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
                 <button type="button" class="dt-btn dt-btn-gold" id="mlModalCopyFull" style="width:100%; justify-content:center;">Copy Full URL</button>
                 <div style="display:flex; gap:8px;">
+                    <button type="button" id="mlModalOptimize" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; height:36px; font-weight:700;">&#9889; Re-Optimize</button>
                     <a id="mlModalOpen" target="_blank" rel="noopener" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; text-decoration:none;">Open</a>
                     <button type="button" id="mlModalDelete" class="ml-btn del" style="flex:1; height:36px;">Delete</button>
                 </div>
@@ -3463,7 +3467,8 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 
-<script src="/admin/assets/js/media-optimizer.js?v=opt2"></script>
+<script src="/admin/assets/js/media-optimizer.js?v=opt3"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt1"></script>
 <script>
 (function () {
     'use strict';
@@ -3594,6 +3599,7 @@ window.showToast = window.showToast || function(msg, type) {
                         '<div class="ml-badges-top">' +
                             '<span class="ml-tag ext">' + esc((item.ext || 'FILE').toUpperCase()) + '</span>' +
                             (isFresh ? '<span class="ml-tag new">NEW</span>' : (item.source === 'upload' ? '<span class="ml-tag src">UPLOAD</span>' : '')) +
+                            (item.saved_pct_p2 > 0 ? '<span class="ml-tag" style="background:#15803D;color:#fff;">-' + item.saved_pct_p2 + '%</span>' : '') +
                         '</div>' +
                     '</div>' +
                     '<div class="ml-body">' +
@@ -3641,6 +3647,31 @@ window.showToast = window.showToast || function(msg, type) {
         document.getElementById('mlModalDate').textContent = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleString('en-IN') : '—';
         document.getElementById('mlModalUrl').value = fullUrl(item.url);
         document.getElementById('mlModalOpen').href = item.url;
+        const optBtn = document.getElementById('mlModalOptimize');
+        if (optBtn) {
+            optBtn.style.display = (item.deletable && item.ext !== 'svg' && item.ext !== 'gif') ? 'inline-flex' : 'none';
+            optBtn.disabled = false;
+            optBtn.innerHTML = '&#9889; Re-Optimize';
+            optBtn.onclick = async function () {
+                if (typeof window.dtReoptimizeGalleryItem !== 'function') return;
+                optBtn.disabled = true;
+                optBtn.textContent = 'Optimizing…';
+                const r = await window.dtReoptimizeGalleryItem(item, { allowVideoReencode: true });
+                if (r.status === 'optimized') {
+                    item.size = r.newSize;
+                    item.saved_pct_p2 = r.savedPct;
+                    document.getElementById('mlModalSize').textContent = fmtBytes(r.newSize) + ' (-' + r.savedPct + '%)';
+                    notify('Pass-2 ' + r.message, 'success');
+                    render();
+                } else if (r.status === 'error') {
+                    notify(r.message || 'Optimization failed.', 'error');
+                } else {
+                    notify('Already optimal (' + fmtBytes(item.size) + ').', 'info');
+                }
+                optBtn.disabled = false;
+                optBtn.innerHTML = '&#9889; Re-Optimize';
+            };
+        }
         const delBtn = document.getElementById('mlModalDelete');
         delBtn.style.display = item.deletable ? 'inline-flex' : 'none';
         document.getElementById('mlModalBg').classList.add('open');
@@ -3701,6 +3732,7 @@ window.showToast = window.showToast || function(msg, type) {
                 if (typeof window.dtSmartUploadMedia === 'function') {
                     const result = await window.dtSmartUploadMedia(file, {
                         csrfToken: getCsrf(),
+                        skipDeepOptimize: true,
                         onProgress: function (p) {
                             if (barFill) barFill.style.width = Math.max(2, Number(p.pct || 0)) + '%';
                             const spd = p.speedBps && typeof window.dtFormatSpeed === 'function' ? ' • ' + window.dtFormatSpeed(p.speedBps) : '';
@@ -3763,6 +3795,30 @@ window.showToast = window.showToast || function(msg, type) {
                     '</div>' +
                     '<div class="ml-queue-bar"><span style="width:100%;"></span></div>';
                 row.querySelector('button').addEventListener('click', () => copyText(fullUrl(newUrl), 'Direct link copied!'));
+
+                // Auto Pass-2 Deep Optimization right after gallery save!
+                if (typeof window.dtQueuePostSaveDeepOptimize === 'function' && newItem.ext !== 'svg' && newItem.ext !== 'gif') {
+                    const p2Badge = document.createElement('span');
+                    p2Badge.className = 'ml-queue-badge';
+                    p2Badge.style.cssText = 'background:#FEF3C7;color:#92400E;margin-left:6px;';
+                    p2Badge.textContent = 'Pass-2 queued…';
+                    const topSpan = row.querySelector('.ml-queue-top > span');
+                    if (topSpan) topSpan.appendChild(p2Badge);
+                    window.dtQueuePostSaveDeepOptimize(newItem, {
+                        onDone: function (r) {
+                            if (r && r.status === 'optimized') {
+                                newItem.size = r.newSize;
+                                newItem.saved_pct_p2 = r.savedPct;
+                                p2Badge.style.cssText = 'background:#DCFCE7;color:#15803D;margin-left:6px;';
+                                p2Badge.textContent = 'Pass-2 -' + r.savedPct + '% (' + fmtBytes(r.newSize) + ')';
+                                render();
+                            } else {
+                                p2Badge.style.cssText = 'background:#F1F5F9;color:#475569;margin-left:6px;';
+                                p2Badge.textContent = 'Already Optimal ✓';
+                            }
+                        }
+                    });
+                }
                 notify('Uploaded ' + newItem.name + optText, 'success');
             } catch (err) {
                 row.className = 'ml-queue-item err';
@@ -3804,6 +3860,37 @@ window.showToast = window.showToast || function(msg, type) {
 
         document.getElementById('mlSearch').addEventListener('input', e => { ACTIVE_QUERY = e.target.value; render(); });
         document.getElementById('mlSort').addEventListener('change', e => { ACTIVE_SORT = e.target.value; render(); });
+        const deepAllBtn = document.getElementById('mlDeepOptAllBtn');
+        if (deepAllBtn) {
+            deepAllBtn.addEventListener('click', async () => {
+                if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
+                const targets = ALL_ITEMS.filter(i => i.deletable && i.ext !== 'svg' && i.ext !== 'gif');
+                if (!targets.length) {
+                    notify('No uploaded gallery files to optimize yet.', 'info');
+                    return;
+                }
+                deepAllBtn.disabled = true;
+                const origTxt = deepAllBtn.innerHTML;
+                const summary = await window.dtDeepOptimizeGalleryBatch(targets, {
+                    allowVideoReencode: false,
+                    onStep: (st) => {
+                        deepAllBtn.textContent = 'Pass-2 ' + st.index + '/' + st.total + '…';
+                        if (st.result && st.result.status === 'optimized') {
+                            st.item.size = st.result.newSize;
+                            st.item.saved_pct_p2 = st.result.savedPct;
+                            render();
+                        }
+                    }
+                });
+                deepAllBtn.disabled = false;
+                deepAllBtn.innerHTML = origTxt;
+                if (summary.optimizedCount > 0) {
+                    notify('Pass-2 optimized ' + summary.optimizedCount + ' file(s), saved ' + fmtBytes(summary.totalSavedBytes) + '!', 'success');
+                } else {
+                    notify('All ' + summary.total + ' gallery files are already optimal.', 'info');
+                }
+            });
+        }
         document.querySelectorAll('.ml-pill').forEach(pill => {
             pill.addEventListener('click', () => {
                 ACTIVE_FILTER = pill.dataset.filter;
