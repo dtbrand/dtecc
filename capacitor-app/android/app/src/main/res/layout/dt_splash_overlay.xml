@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dtSplashRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/dt_splash_bg"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <FrameLayout
+            android:layout_width="172dp"
+            android:layout_height="172dp">
+
+            <View
+                android:id="@+id/dtSplashRing"
+                android:layout_width="172dp"
+                android:layout_height="172dp"
+                android:layout_gravity="center"
+                android:background="@drawable/dt_splash_ring" />
+
+            <View
+                android:id="@+id/dtSplashPlate"
+                android:layout_width="142dp"
+                android:layout_height="142dp"
+                android:layout_gravity="center"
+                android:background="@drawable/dt_logo_plate" />
+
+            <ImageView
+                android:id="@+id/dtSplashLogo"
+                android:layout_width="112dp"
+                android:layout_height="78dp"
+                android:layout_gravity="center"
+                android:contentDescription="DT Brand's"
+                android:scaleType="fitCenter"
+                android:src="@drawable/dt_splash_logo" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/dtSplashTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:fontFamily="serif"
+            android:letterSpacing="0.18"
+            android:text="DT BRAND'S"
+            android:textColor="#FAF5E8"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/dtSplashSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:letterSpacing="0.22"
+            android:text="JAI HANUMAN TEX • SURAT"
+            android:textColor="#D4AF37"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="180dp"
+            android:layout_height="3.5dp"
+            android:layout_marginTop="28dp"
+            android:background="#2B2318">
+
+            <View
+                android:id="@+id/dtSplashProgressBar"
+                android:layout_width="76dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/dt_progress_gold" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/dtSplashStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:letterSpacing="0.06"
+            android:text="Loading live collection..."
+            android:textColor="#C9BA97"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,30 @@
+{
+  "name": "dt-brand-capacitor-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DT Brand's & Jai Hanuman Tex — 100% Original UI Capacitor Android & iOS App",
+  "scripts": {
+    "sync:www": "node scripts/sync-www.mjs",
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "cap:sync": "node scripts/sync-www.mjs && npx cap sync",
+    "build:android": "node scripts/sync-www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/camera": "^9.0.2",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/network": "^9.0.3",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

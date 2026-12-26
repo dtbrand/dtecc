@@ -1,0 +1,41 @@
+{
+  "appId": "com.dtbrand.app",
+  "appName": "DT Brand's",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://dt.dt-brands.workers.dev",
+    "cleartext": false,
+    "errorPath": "offline.html",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "allowNavigation": [
+      "dt.dt-brands.workers.dev",
+      "*.razorpay.com",
+      "*.cashfree.com"
+    ]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#14110E",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "LIGHT"
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#FFFFFF",
+      "overlaysWebView": false
+    }
+  }
+}

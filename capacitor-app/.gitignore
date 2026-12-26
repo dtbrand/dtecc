@@ -1,0 +1,22 @@
+# Generated web bundle (rebuilt by scripts/sync-www.mjs and CI)
+www/
+node_modules/
+
+# Capacitor synced web assets (rebuilt by npx cap sync)
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+ios/App/App/public/
+ios/App/App/config.xml
+ios/App/App/capacitor.config.json
+ios/build/
+ios/DerivedData/
+
+# Build artifacts & local configs
+*.apk
+*.aab
+*.ipa
+*.zip
+.DS_Store
+Thumbs.db

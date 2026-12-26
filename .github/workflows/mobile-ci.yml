@@ -1,0 +1,56 @@
+name: Mobile CI (Flutter Android & iOS)
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'cloudflare/lib/mobile-handlers.js'
+      - 'api/mobile_*.php'
+      - 'api/user_notifications.php'
+      - 'api/image_search.php'
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Analyze, Test & Build Android APK/AAB
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release --dart-define=DT_ENV=staging
+      - run: flutter build appbundle --release --dart-define=DT_ENV=staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dt-brand-android-release
+          path: |
+            mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/build/app/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: Verify iOS Build (No Codesign)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build ios --release --no-codesign --dart-define=DT_ENV=staging
