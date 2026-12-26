@@ -11106,6 +11106,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 brandName: brandInfo.name || brandInfo.legal_name,
                 sellerAddress: brandInfo.address,
                 sellerPhone: brandInfo.phone,
+                sellerEmail: brandInfo.email || '',
                 sellerState: brandInfo.state,
                 sellerGstin: brandInfo.gstin,
                 portalHost: url.host || 'dt.dt-brands.workers.dev',

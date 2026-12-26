@@ -1283,14 +1283,14 @@
                         ensureUniInv(function (pdfApi) {
                             var buyerObj = {
                                 name: custName,
-                                company_name: o.company_name || o.business_name || '',
+                                company_name: o.billing_firm || o.company_name || o.business_name || '',
                                 phone: phone,
                                 email: o.customer_email || '',
-                                gstin: o.customer_gstin || '',
-                                address: o.shipping_address || '',
-                                city: o.shipping_city || '',
-                                state: o.shipping_state || '',
-                                pincode: o.shipping_pincode || '',
+                                gstin: o.billing_gstin || o.customer_gstin || '',
+                                address: o.shipping_address || o.billing_address || '',
+                                city: o.city || o.shipping_city || '',
+                                state: o.state || o.shipping_state || '',
+                                pincode: o.pincode || o.shipping_pincode || '',
                             };
                             pdfApi.currentOrder = o;
                             pdfApi.currentBuyer = buyerObj;

@@ -3929,12 +3929,14 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     const sellerPhone = String(opts.sellerPhone || '+91 70463 63528').trim();
     const sellerState = String(opts.sellerState || '24-Gujarat').trim();
     const sellerGstin = String(opts.sellerGstin || '').trim();
+    const sellerEmail = String(opts.sellerEmail || '').trim();
     const portalHost = String(opts.portalHost || 'dt.dt-brands.workers.dev').trim();
     const termsText = String(
         opts.terms || 'Goods once sold will not be taken back or exchanged. Subject to Surat Jurisdiction. Thank you for doing business with us.'
     ).trim();
 
-    const ops = [];
+    const pageStreams = [];
+    let ops = [];
     const rectFill = (x, y, w, h, r, g, b) => {
         ops.push(`${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg`);
         ops.push(`${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`);
@@ -3994,16 +3996,20 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
         0.11
     );
     textRight(X + W - 12, 754, `Portal: ${portalHost}`, 7.6, true, 0.35, 0.31, 0.25);
+    if (sellerEmail) textRight(X + W - 12, 742, `Email: ${sellerEmail}`, 7.3, false, 0.35, 0.31, 0.25);
 
     // Bill To | Invoice Details
     const buyerName = String(o.customer_name || 'Valued Customer').trim();
     const buyerPhone = String(o.customer_phone || '').replace(/\D+/g, '');
     const buyerPhoneDisp = buyerPhone ? (buyerPhone.length === 10 ? `+91 ${buyerPhone}` : `+${buyerPhone}`) : 'N/A';
-    const buyerAddr = [o.shipping_address, o.city, o.state, o.pincode]
-        .map((v) => String(v || '').trim())
-        .filter(Boolean)
-        .join(', ')
-        .replace(/,\s*,+/g, ', ') || 'Surat Dispatch';
+    const rawShipAddr = String(o.shipping_address || o.billing_address || '').trim();
+    const addrParts = rawShipAddr ? [rawShipAddr] : [];
+    const lowerRawAddr = rawShipAddr.toLowerCase();
+    for (const extra of [o.city || o.shipping_city, o.state || o.shipping_state, o.pincode || o.shipping_pincode]) {
+        const val = String(extra || '').trim();
+        if (val && !lowerRawAddr.includes(val.toLowerCase())) addrParts.push(val);
+    }
+    const buyerAddr = addrParts.join(', ').replace(/,\s*,+/g, ', ').replace(/^,\s*|\s*,$/g, '') || 'Surat Dispatch';
     const buyerState = String(o.state || o.shipping_state || 'Gujarat').trim() || 'Gujarat';
     const ordNum = String(o.order_number || o.id || '').replace(/^#/, '');
     const dateDisp = String(o.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -4065,7 +4071,7 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
                   },
               ];
     let itemsSum = 0;
-    const normItems = rawList.slice(0, 18).map((it) => {
+    const normItems = rawList.map((it) => {
         const q = Math.max(1, Number(it.quantity || it.qty || 1));
         let uPrice = Number(it.unit_price ?? it.price ?? 0);
         let tPrice = Number(it.total_price ?? it.amount ?? uPrice * q);
@@ -4126,17 +4132,27 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     const paidAmount = isPaid ? pTotal : Number(o.paid_amount || 0);
     const balanceAmount = Math.max(0, Math.round((pTotal - paidAmount) * 100) / 100);
 
-    // Obsidian Table Header
-    let y = shipBot;
-    rectFill(X, y - 22, W, 22, 0.09, 0.08, 0.07);
-    text(X + 8, y - 14, '#', 7.8, true, 0.98, 0.96, 0.91);
-    text(X + 26, y - 14, 'ITEM NAME', 7.8, true, 0.98, 0.96, 0.91);
-    textCenter(X + 286, y - 14, 'HSN/SAC', 7.6, true, 0.98, 0.96, 0.91);
-    textRight(X + 342, y - 14, 'QTY', 7.6, true, 0.98, 0.96, 0.91);
-    textRight(X + 402, y - 14, 'PRICE/UNIT', 7.2, true, 0.98, 0.96, 0.91);
-    textRight(X + 462, y - 14, 'GST', 7.6, true, 0.98, 0.96, 0.91);
-    textRight(X + W - 12, y - 14, 'AMOUNT', 7.6, true, 0.98, 0.96, 0.91);
-    y -= 22;
+    // Obsidian Table Header (reusable across continuation pages)
+    const drawTableHeader = (yTop) => {
+        rectFill(X, yTop - 22, W, 22, 0.09, 0.08, 0.07);
+        text(X + 8, yTop - 14, '#', 7.8, true, 0.98, 0.96, 0.91);
+        text(X + 26, yTop - 14, 'ITEM NAME', 7.8, true, 0.98, 0.96, 0.91);
+        textCenter(X + 286, yTop - 14, 'HSN/SAC', 7.6, true, 0.98, 0.96, 0.91);
+        textRight(X + 342, yTop - 14, 'QTY', 7.6, true, 0.98, 0.96, 0.91);
+        textRight(X + 402, yTop - 14, 'PRICE/UNIT', 7.2, true, 0.98, 0.96, 0.91);
+        textRight(X + 462, yTop - 14, 'GST', 7.6, true, 0.98, 0.96, 0.91);
+        textRight(X + W - 12, yTop - 14, 'AMOUNT', 7.6, true, 0.98, 0.96, 0.91);
+        return yTop - 22;
+    };
+    const startContinuationPage = (showTableHeader) => {
+        pageStreams.push(ops.join('\n'));
+        ops = [];
+        rectFill(X, 808, W, 6, 0.77, 0.66, 0.35);
+        rectStroke(X, 28, W, 786, 0.09, 0.08, 0.07, 1.1);
+        text(X + 12, 794, `${brandName} - Invoice #${ordNum} (Cont.)`, 9.5, true, 0.54, 0.41, 0.12);
+        return showTableHeader ? drawTableHeader(780) : 780;
+    };
+    let y = drawTableHeader(shipBot);
 
     let totalQty = 0;
     const baseSum = itemsSum > 0 ? itemsSum : pSub;
@@ -4153,6 +4169,10 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
         if (!hsnGroups[it.hsn]) hsnGroups[it.hsn] = { hsn: it.hsn, taxable: 0, gst: 0 };
         hsnGroups[it.hsn].taxable += iTaxable;
         hsnGroups[it.hsn].gst += iGst;
+
+        if (y < 235) {
+            y = startContinuationPage(true);
+        }
 
         let rowH = it.sku || it.variant || it.rateNote ? 28 : 20;
         text(X + 8, y - 12, String(i + 1), 8.0, false);
@@ -4171,7 +4191,6 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
         textRight(X + W - 12, y - 12, pdfFmtNum(it.totalPrice), 8.0, true);
         y -= rowH;
         line(X, y, X + W, y, 0.82, 0.79, 0.74, 0.5);
-        if (y < 230) break;
     }
 
     // Table Total Row
@@ -4202,7 +4221,10 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     if (pOther > 0) extraLines.push(['Other Charges', `Rs. ${pdfFmtNum(pOther)}`]);
 
     const sumH = Math.max(138, 102 + extraLines.length * 11);
-    const sumBot = Math.max(96, y - sumH);
+    if (y - sumH < 96) {
+        y = startContinuationPage(false);
+    }
+    const sumBot = y - sumH;
     line(X + 300, sumBot, X + 300, y, 0.09, 0.08, 0.07, 0.9);
     line(X, sumBot, X + W, sumBot, 0.09, 0.08, 0.07, 0.9);
 
@@ -4272,27 +4294,31 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     line(X + W - 144, sumBot - 52, X + W - 12, sumBot - 52, 0.54, 0.41, 0.12, 0.7);
     textRight(X + W - 26, sumBot - 62, 'Authorized Signatory', 7.4, false, 0.4, 0.36, 0.3);
 
-    const streamStr = ops.join('\n');
-    const objs = [
-        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
-        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
-        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj\n',
-        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n',
-        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> endobj\n',
-        `6 0 obj << /Length ${streamStr.length} >> stream\n${streamStr}\nendstream endobj\n`,
-    ];
+    pageStreams.push(ops.join('\n'));
+    const objs = [];
+    const pageIds = [];
+    for (let i = 0; i < pageStreams.length; i++) pageIds.push(`${5 + i * 2} 0 R`);
+    objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objs[2] = `<< /Type /Pages /Kids [${pageIds.join(' ')}] /Count ${pageStreams.length} >>`;
+    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    for (let p = 0; p < pageStreams.length; p++) {
+        const sBody = pageStreams[p];
+        objs[5 + p * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + p * 2} 0 R >>`;
+        objs[6 + p * 2] = `<< /Length ${sBody.length} >>\nstream\n${sBody}\nendstream`;
+    }
     let pdf = '%PDF-1.4\n';
     const offsets = [0];
-    for (const oStr of objs) {
-        offsets.push(pdf.length);
-        pdf += oStr;
+    for (let id = 1; id < objs.length; id++) {
+        offsets[id] = pdf.length;
+        pdf += `${id} 0 obj\n${objs[id]}\nendobj\n`;
     }
     const xrefPos = pdf.length;
-    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-    for (let i = 1; i <= objs.length; i++) {
+    pdf += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+    for (let i = 1; i < objs.length; i++) {
         pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
     }
-    pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    pdf += `trailer << /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
     return new TextEncoder().encode(pdf);
 }
 
@@ -4785,6 +4811,7 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
             brandName: invBrand.name || invBrand.legal_name,
             sellerAddress: invBrand.address,
             sellerPhone: invBrand.phone,
+            sellerEmail: invBrand.email || '',
             sellerState: invBrand.state,
             sellerGstin: invBrand.gstin,
         });
