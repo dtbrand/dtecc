@@ -2342,12 +2342,78 @@ export async function enrichB2bOrders(env, rawOrders) {
             : ord.productName || ord.product_name || `Order #${orderNumber}`;
         const rawStatus = ord.fulfillment_status || ord.order_status || ord.status || 'processing';
         const statusDisplay = mapOrderDisplayStatus(rawStatus);
+        const fulLow = String(rawStatus || 'processing')
+            .trim()
+            .toLowerCase();
+        const isCancelledOrder = fulLow === 'cancelled' || fulLow === 'canceled' || fulLow === 'rejected';
+        const isDeliveredOrder = fulLow === 'delivered' || fulLow === 'completed';
+        const isPreShipStatus = [
+            'pending',
+            'confirmed',
+            'processing',
+            'packed',
+            'ready_to_dispatch',
+            'unfulfilled',
+            'placed',
+            'new',
+        ].includes(fulLow);
+        const isShippedOrder =
+            !isDeliveredOrder &&
+            !isCancelledOrder &&
+            (['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
+                fulLow
+            ) ||
+                Boolean(realAwb));
+        const canCancelOrder = !isCancelledOrder && !isDeliveredOrder && !isShippedOrder && isPreShipStatus && !realAwb;
+
+        let deliveredAtRaw = '';
+        if (isDeliveredOrder) {
+            deliveredAtRaw = String(ord.delivered_at || '').trim();
+            if (!deliveredAtRaw && shipmentEvents.length > 0) {
+                const delivEv = shipmentEvents.find((ev) =>
+                    String(ev.status || ev.event_type || ev.description || '')
+                        .toLowerCase()
+                        .includes('deliver')
+                );
+                if (delivEv) deliveredAtRaw = String(delivEv.created_at || delivEv.timestamp || '').trim();
+            }
+            if (!deliveredAtRaw) {
+                deliveredAtRaw = String(
+                    latestShip?.updated_at || latestShip?.created_at || ord.updated_at || ord.created_at || ''
+                ).trim();
+            }
+        }
+        let returnWindowOpen = false;
+        let returnWindowHoursLeft = 0;
+        let deliveredMs = NaN;
+        if (isDeliveredOrder && deliveredAtRaw) {
+            const iso = deliveredAtRaw.includes('T')
+                ? deliveredAtRaw
+                : deliveredAtRaw.replace(' ', 'T') +
+                  (deliveredAtRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(deliveredAtRaw) ? '' : 'Z');
+            deliveredMs = Date.parse(iso);
+            if (!Number.isNaN(deliveredMs)) {
+                const windowMs = 3 * 24 * 60 * 60 * 1000;
+                const elapsed = Date.now() - deliveredMs;
+                if (elapsed >= -60000 && elapsed <= windowMs) {
+                    returnWindowOpen = true;
+                    returnWindowHoursLeft = Math.max(0, Math.ceil((windowMs - Math.max(0, elapsed)) / 3600000));
+                }
+            }
+        }
 
         return {
             ...ord,
             db_id: oid,
             id: orderNumber,
             order_number: orderNumber,
+            delivered_at: deliveredAtRaw,
+            delivered_at_display: deliveredAtRaw ? formatReadableOrderDate(deliveredAtRaw) : '',
+            can_cancel: canCancelOrder,
+            is_shipped: isShippedOrder,
+            is_delivered: isDeliveredOrder,
+            return_window_open: returnWindowOpen,
+            return_window_hours_left: returnWindowHoursLeft,
             created_at: ord.created_at || '',
             created_at_display: formatReadableOrderDateTime(ord.created_at || ord.date || ''),
             date: formatReadableOrderDate(ord.created_at || ord.date || ''),

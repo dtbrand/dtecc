@@ -3897,7 +3897,446 @@
         return isCatMatch && isSubMatch && isPriceMatch;
     }
 
+    // ═══ Order Lifecycle Smart Action Engine (Cancel / Return & Exchange / Support) ═══
+    function getOrderLifecycleAction(o) {
+        if (!o) return { kind: 'support', label: 'Support', category: 'Other Query', hint: '' };
+        var orderKey = String(o.order_number || o.id || '').trim();
+        var rawFul = String(o.fulfillment_status || o.order_status || o.status || 'processing')
+            .trim()
+            .toLowerCase();
+        var awb = String(o.awb || o.tracking_number || '').trim();
+        var isCancelled = rawFul === 'cancelled' || rawFul === 'canceled' || rawFul === 'rejected';
+        var isDelivered =
+            typeof o.is_delivered === 'boolean'
+                ? o.is_delivered
+                : rawFul === 'delivered' || rawFul === 'completed';
+
+        if (isCancelled) {
+            return {
+                kind: 'support',
+                label: 'Support',
+                category: 'Other Query',
+                hint: '',
+                orderKey: orderKey,
+            };
+        }
+
+        if (isDelivered) {
+            var windowOpen = false;
+            var hrsLeft = 0;
+            if (typeof o.return_window_open === 'boolean') {
+                windowOpen = o.return_window_open;
+                hrsLeft = Math.max(0, Number(o.return_window_hours_left || 0));
+            } else {
+                var dRaw = String(o.delivered_at || o.updated_at || o.created_at || '').trim();
+                if (dRaw) {
+                    var iso = dRaw.includes('T')
+                        ? dRaw
+                        : dRaw.replace(' ', 'T') + (dRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(dRaw) ? '' : 'Z');
+                    var dMs = Date.parse(iso);
+                    if (!Number.isNaN(dMs)) {
+                        var winMs = 3 * 24 * 60 * 60 * 1000;
+                        var elapsed = Date.now() - dMs;
+                        if (elapsed >= -60000 && elapsed <= winMs) {
+                            windowOpen = true;
+                            hrsLeft = Math.max(0, Math.ceil((winMs - Math.max(0, elapsed)) / 3600000));
+                        }
+                    }
+                }
+            }
+            if (windowOpen) {
+                var dLeft = Math.floor(hrsLeft / 24);
+                var hintTxt = dLeft >= 1 ? dLeft + 'd ' + (hrsLeft % 24) + 'h left' : hrsLeft + 'h left';
+                return {
+                    kind: 'return_exchange',
+                    label: 'Return & Exchange',
+                    category: 'Return & Exchange',
+                    hint: hintTxt,
+                    hoursLeft: hrsLeft,
+                    orderKey: orderKey,
+                };
+            }
+            return {
+                kind: 'support',
+                label: 'Support',
+                category: 'Other Query',
+                hint: '',
+                orderKey: orderKey,
+            };
+        }
+
+        var isShipped =
+            typeof o.is_shipped === 'boolean'
+                ? o.is_shipped
+                : ['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
+                      rawFul
+                  ) || Boolean(awb);
+        var canCancel =
+            typeof o.can_cancel === 'boolean'
+                ? o.can_cancel
+                : !isShipped &&
+                  !awb &&
+                  ['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
+                      rawFul
+                  );
+
+        if (canCancel) {
+            return {
+                kind: 'cancel',
+                label: 'Cancel Order',
+                category: 'Other Query',
+                hint: '',
+                orderKey: orderKey,
+            };
+        }
+        return {
+            kind: 'support',
+            label: 'Support',
+            category: 'Dispatch & Tracking Related',
+            hint: '',
+            orderKey: orderKey,
+        };
+    }
+
+    function renderOrderActionButton(o, channel, compact) {
+        var act = getOrderLifecycleAction(o);
+        var oKeyAttr = esc(act.orderKey || '');
+        var chAttr = esc(channel || detectChannel());
+        var extraCls = compact ? ' is-compact' : '';
+        if (act.kind === 'cancel') {
+            return (
+                '<button type="button" class="dt-ord-act-btn is-cancel' +
+                extraCls +
+                '" data-order-key="' +
+                oKeyAttr +
+                '" data-channel="' +
+                chAttr +
+                '" onclick="event.stopPropagation();window.dtHandleOrderLifecycle(this,\'cancel\')">' +
+                '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>' +
+                '<span>Cancel Order</span></button>'
+            );
+        }
+        if (act.kind === 'return_exchange') {
+            return (
+                '<button type="button" class="dt-ord-act-btn is-return' +
+                extraCls +
+                '" data-order-key="' +
+                oKeyAttr +
+                '" data-channel="' +
+                chAttr +
+                '" onclick="event.stopPropagation();window.dtHandleOrderLifecycle(this,\'return_exchange\')">' +
+                '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>' +
+                '<span>Return &amp; Exchange</span>' +
+                (act.hint ? '<em class="dt-ord-act-hint">' + esc(act.hint) + '</em>' : '') +
+                '</button>'
+            );
+        }
+        var catEsc = esc(act.category || 'Other Query');
+        return (
+            '<button type="button" class="dt-ord-act-btn is-support' +
+            extraCls +
+            '" data-order-key="' +
+            oKeyAttr +
+            '" data-channel="' +
+            chAttr +
+            '" data-category="' +
+            catEsc +
+            '" onclick="event.stopPropagation();window.dtHandleOrderLifecycle(this,\'support\')">' +
+            '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>' +
+            '<span>Support</span></button>'
+        );
+    }
+
+    function openOrderSupport(orderObj, channel, category) {
+        var ordNo = String((orderObj && (orderObj.order_number || orderObj.id)) || '').trim();
+        var cat = category || 'Other Query';
+        if (typeof window.switchWsTab === 'function') {
+            window.switchWsTab('support');
+        }
+        setTimeout(function () {
+            syncSupportOrderDropdown(window.b2bOrders);
+            var sel = document.getElementById('ticketOrderId');
+            if (sel && ordNo) {
+                var found = Array.from(sel.options).some(function (op) {
+                    return op.value === ordNo;
+                });
+                if (!found) {
+                    var opt = document.createElement('option');
+                    opt.value = ordNo;
+                    opt.textContent = ordNo;
+                    sel.appendChild(opt);
+                }
+                sel.value = ordNo;
+            }
+            var catSel = document.getElementById('ticketCategory');
+            if (catSel && cat) {
+                var matchOpt = Array.from(catSel.options).find(function (op) {
+                    return String(op.value || '').toLowerCase() === String(cat).toLowerCase();
+                });
+                if (matchOpt) catSel.value = matchOpt.value;
+            }
+            var msgEl = document.getElementById('ticketMessage');
+            if (msgEl) {
+                try {
+                    msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    msgEl.focus();
+                } catch (_e) {}
+            }
+        }, 80);
+    }
+
+    function closeLifecycleModal() {
+        var old = document.getElementById('dtLifecycleModalBd');
+        if (old) old.remove();
+    }
+
+    function openOrderCancelModal(orderObj, channel) {
+        closeLifecycleModal();
+        if (!orderObj) return;
+        var ordNo = String(orderObj.order_number || orderObj.id || '').trim();
+        var reasons = ['Ordered by mistake', 'Changed size / color', 'Delivery time concern', 'Found better option'];
+        var selectedReason = reasons[0];
+        var bd = document.createElement('div');
+        bd.id = 'dtLifecycleModalBd';
+        bd.className = 'dt-lc-backdrop';
+        bd.innerHTML =
+            '<div class="dt-lc-modal" role="dialog" aria-modal="true" aria-label="Cancel Order">' +
+            '<div class="dt-lc-head"><div><h4 class="dt-lc-title">Cancel Order</h4><div class="dt-lc-sub">Order #' +
+            esc(ordNo) +
+            ' &bull; ₹' +
+            Math.round(Number(orderObj.total || orderObj.total_amount || 0)).toLocaleString('en-IN') +
+            '</div></div><button type="button" class="dt-lc-close" aria-label="Close">&times;</button></div>' +
+            '<div class="dt-lc-warn">Cancelling before dispatch will immediately release stock and notify our dispatch desk.</div>' +
+            '<div class="dt-lc-lbl">Select Cancellation Reason</div>' +
+            '<div class="dt-lc-chips">' +
+            reasons
+                .map(function (r, i) {
+                    return (
+                        '<button type="button" class="dt-lc-chip' +
+                        (i === 0 ? ' is-active' : '') +
+                        '" data-val="' +
+                        esc(r) +
+                        '">' +
+                        esc(r) +
+                        '</button>'
+                    );
+                })
+                .join('') +
+            '</div>' +
+            '<textarea id="dtLcNote" class="dt-lc-note" rows="2" placeholder="Optional note for our team..."></textarea>' +
+            '<div class="dt-lc-actions">' +
+            '<button type="button" class="dt-lc-btn-ghost" id="dtLcKeep">Keep Order</button>' +
+            '<button type="button" class="dt-lc-btn-danger" id="dtLcConfirmCancel">Confirm Cancel</button>' +
+            '</div></div>';
+        document.body.appendChild(bd);
+        bd.addEventListener('click', function (e) {
+            if (e.target === bd) closeLifecycleModal();
+        });
+        bd.querySelector('.dt-lc-close').addEventListener('click', closeLifecycleModal);
+        document.getElementById('dtLcKeep').addEventListener('click', closeLifecycleModal);
+        bd.querySelectorAll('.dt-lc-chip').forEach(function (c) {
+            c.addEventListener('click', function () {
+                bd.querySelectorAll('.dt-lc-chip').forEach(function (x) {
+                    x.classList.remove('is-active');
+                });
+                c.classList.add('is-active');
+                selectedReason = c.getAttribute('data-val') || reasons[0];
+            });
+        });
+        document.getElementById('dtLcConfirmCancel').addEventListener('click', function () {
+            var btn = this;
+            var note = String((document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || '').trim();
+            btn.disabled = true;
+            btn.textContent = 'Cancelling...';
+            fetch('/api/orders.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: getHeaders(),
+                body: JSON.stringify({
+                    action: 'cancel',
+                    order_id: ordNo,
+                    reason: selectedReason + (note ? ' — ' + note : ''),
+                    csrf_token: getCsrfToken(),
+                }),
+            })
+                .then(function (r) {
+                    return r.json().then(function (d) {
+                        return { ok: r.ok, d: d };
+                    });
+                })
+                .then(function (res) {
+                    if (res.ok && res.d && res.d.success) {
+                        closeLifecycleModal();
+                        if (typeof window.showWsToast === 'function') {
+                            window.showWsToast(res.d.message || 'Order #' + ordNo + ' cancelled.', 'success');
+                        }
+                        refreshDashboardLive(channel || detectChannel(), { quiet: false });
+                    } else {
+                        btn.disabled = false;
+                        btn.textContent = 'Confirm Cancel';
+                        if (typeof window.showWsToast === 'function') {
+                            window.showWsToast(
+                                (res.d && (res.d.message || res.d.error)) || 'Could not cancel order.',
+                                'error'
+                            );
+                        }
+                    }
+                })
+                .catch(function () {
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Cancel';
+                    if (typeof window.showWsToast === 'function') {
+                        window.showWsToast('Network error cancelling order.', 'error');
+                    }
+                });
+        });
+    }
+
+    function openOrderReturnModal(orderObj, channel) {
+        closeLifecycleModal();
+        if (!orderObj) return;
+        var ordNo = String(orderObj.order_number || orderObj.id || '').trim();
+        var act = getOrderLifecycleAction(orderObj);
+        var reqType = 'Return';
+        var reasons = ['Damaged / Defective Piece', 'Wrong Color / Size Received', 'Incomplete Full Set', 'Quality Issue'];
+        var selectedReason = reasons[0];
+        var bd = document.createElement('div');
+        bd.id = 'dtLifecycleModalBd';
+        bd.className = 'dt-lc-backdrop';
+        bd.innerHTML =
+            '<div class="dt-lc-modal" role="dialog" aria-modal="true" aria-label="Return or Exchange Order">' +
+            '<div class="dt-lc-head"><div><h4 class="dt-lc-title">Return &amp; Exchange</h4><div class="dt-lc-sub">Order #' +
+            esc(ordNo) +
+            (act.hint ? ' &bull; <strong style="color:#0f766e;">' + esc(act.hint) + '</strong>' : '') +
+            '</div></div><button type="button" class="dt-lc-close" aria-label="Close">&times;</button></div>' +
+            '<div class="dt-lc-toggle-row">' +
+            '<button type="button" class="dt-lc-seg is-active" data-type="Return">Return &amp; Refund</button>' +
+            '<button type="button" class="dt-lc-seg" data-type="Exchange">Exchange Piece/Set</button>' +
+            '</div>' +
+            '<div class="dt-lc-lbl">Select Reason</div>' +
+            '<div class="dt-lc-chips">' +
+            reasons
+                .map(function (r, i) {
+                    return (
+                        '<button type="button" class="dt-lc-chip' +
+                        (i === 0 ? ' is-active' : '') +
+                        '" data-val="' +
+                        esc(r) +
+                        '">' +
+                        esc(r) +
+                        '</button>'
+                    );
+                })
+                .join('') +
+            '</div>' +
+            '<textarea id="dtLcNote" class="dt-lc-note" rows="3" placeholder="Describe the issue (photos can also be shared on WhatsApp Concierge)..."></textarea>' +
+            '<div class="dt-lc-actions">' +
+            '<button type="button" class="dt-lc-btn-ghost" id="dtLcCancelRet">Cancel</button>' +
+            '<button type="button" class="dt-lc-btn-primary" id="dtLcConfirmRet">Submit Request</button>' +
+            '</div></div>';
+        document.body.appendChild(bd);
+        bd.addEventListener('click', function (e) {
+            if (e.target === bd) closeLifecycleModal();
+        });
+        bd.querySelector('.dt-lc-close').addEventListener('click', closeLifecycleModal);
+        document.getElementById('dtLcCancelRet').addEventListener('click', closeLifecycleModal);
+        bd.querySelectorAll('.dt-lc-seg').forEach(function (s) {
+            s.addEventListener('click', function () {
+                bd.querySelectorAll('.dt-lc-seg').forEach(function (x) {
+                    x.classList.remove('is-active');
+                });
+                s.classList.add('is-active');
+                reqType = s.getAttribute('data-type') || 'Return';
+            });
+        });
+        bd.querySelectorAll('.dt-lc-chip').forEach(function (c) {
+            c.addEventListener('click', function () {
+                bd.querySelectorAll('.dt-lc-chip').forEach(function (x) {
+                    x.classList.remove('is-active');
+                });
+                c.classList.add('is-active');
+                selectedReason = c.getAttribute('data-val') || reasons[0];
+            });
+        });
+        document.getElementById('dtLcConfirmRet').addEventListener('click', function () {
+            var btn = this;
+            var note = String((document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || '').trim();
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+            fetch('/api/orders.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: getHeaders(),
+                body: JSON.stringify({
+                    action: 'return_request',
+                    order_id: ordNo,
+                    request_type: reqType,
+                    reason: selectedReason,
+                    note: note,
+                    csrf_token: getCsrfToken(),
+                }),
+            })
+                .then(function (r) {
+                    return r.json().then(function (d) {
+                        return { ok: r.ok, d: d };
+                    });
+                })
+                .then(function (res) {
+                    if (res.ok && res.d && res.d.success) {
+                        closeLifecycleModal();
+                        if (typeof window.showWsToast === 'function') {
+                            window.showWsToast(res.d.message || reqType + ' request submitted!', 'success');
+                        }
+                        refreshDashboardLive(channel || detectChannel(), { quiet: false });
+                        if (res.d.ticket_code && typeof window.switchWsTab === 'function') {
+                            window.switchWsTab('support');
+                        }
+                    } else {
+                        btn.disabled = false;
+                        btn.textContent = 'Submit Request';
+                        if (typeof window.showWsToast === 'function') {
+                            window.showWsToast(
+                                (res.d && (res.d.message || res.d.error)) || 'Could not submit request.',
+                                'error'
+                            );
+                        }
+                    }
+                })
+                .catch(function () {
+                    btn.disabled = false;
+                    btn.textContent = 'Submit Request';
+                    if (typeof window.showWsToast === 'function') {
+                        window.showWsToast('Network error submitting request.', 'error');
+                    }
+                });
+        });
+    }
+
+    window.dtHandleOrderLifecycle = function (btnEl, kind) {
+        if (!btnEl) return;
+        var key = btnEl.getAttribute('data-order-key') || '';
+        var ch = btnEl.getAttribute('data-channel') || detectChannel();
+        var cat = btnEl.getAttribute('data-category') || 'Other Query';
+        var ord = getOrderByKey(key);
+        if (!ord) {
+            if (typeof window.showWsToast === 'function') window.showWsToast('Order details not found. Please refresh.', 'error');
+            return;
+        }
+        if (kind === 'cancel') {
+            openOrderCancelModal(ord, ch);
+        } else if (kind === 'return_exchange') {
+            openOrderReturnModal(ord, ch);
+        } else {
+            openOrderSupport(ord, ch, cat);
+        }
+    };
+
     window.DT_B2B = {
+        getOrderLifecycleAction: getOrderLifecycleAction,
+        renderOrderActionButton: renderOrderActionButton,
+        openOrderSupport: openOrderSupport,
+        openOrderCancelModal: openOrderCancelModal,
+        openOrderReturnModal: openOrderReturnModal,
         renderFullWalletPassbook: renderFullWalletPassbook,
         refreshWalletLive: refreshWalletLive,
         renderSavedAddressesGrid: renderSavedAddressesGrid,

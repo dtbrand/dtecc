@@ -7150,3 +7150,211 @@ body {
     .dt-sup-reply-input { font-size: 16px; }
     .dt-sup-bubble { max-width: 96%; }
 }
+
+/* ═══ Order Lifecycle Action Buttons & Modals (Cancel / Return & Exchange / Support) ═══ */
+.dt-ord-act-row {
+    margin-top: 8px;
+    display: flex;
+    width: 100%;
+}
+.dt-ord-act-btn {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+    white-space: nowrap;
+}
+.dt-ord-act-btn:active { transform: scale(0.98); }
+.dt-ord-act-btn.is-compact {
+    width: auto;
+    height: 31px;
+    padding: 0 10px;
+    font-size: 0.73rem;
+    border-radius: 8px;
+}
+.dt-ord-act-btn.is-cancel {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1.5px solid #fca5a5;
+}
+.dt-ord-act-btn.is-cancel:hover { background: #fee2e2; }
+.dt-ord-act-btn.is-return {
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    color: #065f46;
+    border: 1.5px solid #34d399;
+}
+.dt-ord-act-btn.is-return:hover { background: #a7f3d0; }
+.dt-ord-act-btn.is-support {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    color: #92400e;
+    border: 1.5px solid #d4af37;
+}
+.dt-ord-act-btn.is-support:hover { background: #fde68a; }
+.dt-ord-act-hint {
+    font-style: normal;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(6, 95, 70, 0.12);
+    color: #065f46;
+}
+.dt-lc-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 13, 10, 0.62);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1500;
+}
+.dt-lc-modal {
+    width: 100%;
+    max-width: 440px;
+    background: #fffdf8;
+    border: 1.5px solid #d4af37;
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.dt-lc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.dt-lc-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #1f1912;
+    font-family: var(--ws-font-serif, Georgia, serif);
+}
+.dt-lc-sub {
+    font-size: 0.78rem;
+    color: #6b5e4b;
+    margin-top: 2px;
+}
+.dt-lc-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(197, 168, 89, 0.45);
+    background: #ffffff;
+    color: #241b0f;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.dt-lc-warn {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+.dt-lc-toggle-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.dt-lc-seg {
+    height: 38px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(197, 168, 89, 0.45);
+    background: #ffffff;
+    color: #4f412e;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.dt-lc-seg.is-active {
+    background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+    color: #ecfdf5;
+    border-color: #059669;
+}
+.dt-lc-lbl {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #7c5c19;
+    margin-bottom: 7px;
+}
+.dt-lc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+}
+.dt-lc-chip {
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(197, 168, 89, 0.48);
+    background: #ffffff;
+    color: #3f362a;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.dt-lc-chip.is-active {
+    background: linear-gradient(135deg, #1b1610 0%, #3d2e14 60%, #8a681f 100%);
+    color: #fef3c7;
+    border-color: #d4af37;
+}
+.dt-lc-note {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 1.5px solid rgba(197, 168, 89, 0.42);
+    padding: 9px 11px;
+    font-size: 15px;
+    background: #ffffff;
+    color: #1f1912;
+    resize: vertical;
+    margin-bottom: 14px;
+}
+.dt-lc-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 8px;
+}
+.dt-lc-btn-ghost,
+.dt-lc-btn-danger,
+.dt-lc-btn-primary {
+    height: 42px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.dt-lc-btn-ghost {
+    border: 1px solid rgba(197, 168, 89, 0.5);
+    background: #ffffff;
+    color: #4f412e;
+}
+.dt-lc-btn-danger {
+    border: 1px solid #991b1b;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    color: #ffffff;
+}
+.dt-lc-btn-primary {
+    border: 1px solid #065f46;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    color: #ffffff;
+}

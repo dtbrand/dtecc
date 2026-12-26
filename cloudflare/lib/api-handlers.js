@@ -4411,6 +4411,140 @@ async function handleOrders(request, url, env, session) {
             );
         }
 
+        if (action === 'return_request') {
+            if (!session.isAdmin) {
+                const csrfErr = await verifyAdminCsrf(request, url, env, session);
+                if (csrfErr) return csrfErr;
+                if (!session.user) {
+                    return jsonResponse({ success: false, message: 'Sign in required to request return or exchange.' }, 401);
+                }
+            }
+            const key = String(body.order_id || body.id || body.order_number || '').trim();
+            const reqType = String(body.request_type || 'Return').trim().toLowerCase() === 'exchange' ? 'Exchange' : 'Return';
+            const reasonRaw = String(body.reason || '').trim();
+            const noteRaw = String(body.note || body.message || '').trim();
+            if (!key) return jsonResponse({ success: false, message: 'Order ID required.' }, 400);
+            if (!reasonRaw) return jsonResponse({ success: false, message: 'Please select a reason.' }, 400);
+            const ord = await env.DB.prepare(
+                'SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+            )
+                .bind(Number(key) || -1, key)
+                .first();
+            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (!session.isAdmin) {
+                const ownerMatch =
+                    Number(ord.customer_id) === Number(session.user.id) ||
+                    normalizePhone10(ord.customer_phone) === normalizePhone10(session.user.phone);
+                if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            const curFul = String(ord.fulfillment_status || ord.order_status || '').trim().toLowerCase();
+            if (curFul !== 'delivered' && curFul !== 'completed') {
+                return jsonResponse(
+                    { success: false, message: 'Return & Exchange is available only after delivery.' },
+                    409
+                );
+            }
+            let deliveredRaw = String(ord.delivered_at || '').trim();
+            if (!deliveredRaw) {
+                const ev = await env.DB.prepare(
+                    "SELECT created_at FROM shipment_events WHERE UPPER(order_number) = UPPER(?) AND LOWER(COALESCE(status, '')) LIKE '%deliver%' ORDER BY id DESC LIMIT 1"
+                )
+                    .bind(ord.order_number)
+                    .first()
+                    .catch(() => null);
+                deliveredRaw = String(ev?.created_at || ord.updated_at || ord.created_at || '').trim();
+            }
+            if (deliveredRaw && !session.isAdmin) {
+                const iso = deliveredRaw.includes('T')
+                    ? deliveredRaw
+                    : deliveredRaw.replace(' ', 'T') +
+                      (deliveredRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(deliveredRaw) ? '' : 'Z');
+                const deliveredMs = Date.parse(iso);
+                if (!Number.isNaN(deliveredMs) && Date.now() - deliveredMs > 3 * 24 * 60 * 60 * 1000) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'return_window_expired',
+                            message: 'The 3-day Return & Exchange window has closed. Please contact Support instead.',
+                        },
+                        409
+                    );
+                }
+            }
+            const existingRma = await env.DB.prepare(
+                "SELECT id, status FROM returns WHERE UPPER(order_number) = UPPER(?) AND status NOT IN ('rejected', 'cancelled') ORDER BY id DESC LIMIT 1"
+            )
+                .bind(ord.order_number)
+                .first()
+                .catch(() => null);
+            if (existingRma) {
+                return jsonResponse({
+                    success: true,
+                    idempotent: true,
+                    rma_number: `RMA-${1000 + Number(existingRma.id)}`,
+                    message: `A ${reqType} request (RMA-${1000 + Number(existingRma.id)}) is already active for this order.`,
+                });
+            }
+            const fullReason = `${reqType}: ${reasonRaw}${noteRaw ? ' — ' + noteRaw : ''}`.slice(0, 500);
+            const refundAmt = reqType === 'Return' ? Math.max(0, Number(ord.total_amount || 0)) : 0;
+            const ins = await env.DB.prepare(
+                'INSERT INTO returns (order_number, customer_phone, reason, refund_amount, status) VALUES (?, ?, ?, ?, ?)'
+            )
+                .bind(ord.order_number, String(ord.customer_phone || session.user?.phone || ''), fullReason, refundAmt, 'requested')
+                .run();
+            const rid = Number(ins.meta?.last_row_id || 0);
+            const rmaNumber = `RMA-${1000 + rid}`;
+
+            // Also create a linked Support Ticket so Admin sees it live in both Returns & Support Desk
+            let ticketCode = '';
+            const cid = Number(ord.customer_id || session.user?.id || 0);
+            if (cid > 0) {
+                await ensureB2bAndLinkSchema(env);
+                const ch = String(ord.channel || session.user?.type || 'wholesale').toLowerCase();
+                const normCh = ['wholesale', 'retailer', 'reseller'].includes(ch) ? ch : 'storefront';
+                const tmpCode = `TCK-RMA-${Date.now().toString(36).toUpperCase()}`;
+                const tIns = await env.DB.prepare(
+                    "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, 'Return & Exchange', ?, 'In Progress')"
+                )
+                    .bind(tmpCode, cid, normCh, ord.order_number, `[${rmaNumber}] ${fullReason}`)
+                    .run()
+                    .catch(() => null);
+                const tid = Number(tIns?.meta?.last_row_id || 0);
+                if (tid > 0) {
+                    ticketCode = `TCK-${1000 + tid}`;
+                    await env.DB.prepare('UPDATE support_tickets SET ticket_code = ? WHERE id = ?')
+                        .bind(ticketCode, tid)
+                        .run()
+                        .catch(() => {});
+                    await env.DB.prepare(
+                        "INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, 'customer', ?, ?, ?, 0, 'received')"
+                    )
+                        .bind(tid, cid, String(session.user?.name || ord.customer_name || 'Partner'), `[${rmaNumber}] ${fullReason}`)
+                        .run()
+                        .catch(() => {});
+                }
+            }
+            await logAudit(
+                env,
+                session.isAdmin ? session.admin?.email : session.user?.email || session.user?.phone || 'customer',
+                'return_request',
+                'return',
+                rid,
+                `${rmaNumber} for ${ord.order_number}: ${fullReason}`,
+                request
+            );
+            return jsonResponse(
+                {
+                    success: true,
+                    id: rid,
+                    rma_number: rmaNumber,
+                    ticket_code: ticketCode,
+                    message: `${reqType} request ${rmaNumber} submitted${ticketCode ? ' (Ticket #' + ticketCode + ')' : ''}!`,
+                },
+                201
+            );
+        }
+
         if (action === 'cancel') {
             if (!session.isAdmin) {
                 const csrfErr = await verifyAdminCsrf(request, url, env, session);
@@ -4443,7 +4577,14 @@ async function handleOrders(request, url, env, session) {
                     message: 'Order already cancelled.',
                 });
             }
-            if (!session.isAdmin && !['pending', 'processing', 'unfulfilled'].includes(curFul)) {
+            const hasShippedAwb = Boolean(String(ord.tracking_number || ord.awb || '').trim());
+            if (
+                !session.isAdmin &&
+                (hasShippedAwb ||
+                    !['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
+                        curFul
+                    ))
+            ) {
                 return jsonResponse({ success: false, message: 'Dispatched orders cannot be self-cancelled.' }, 409);
             }
             const resRows = await env.DB.prepare(
