@@ -3857,3 +3857,152 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
 @keyframes dtReelBufSpin {
     to { transform: rotate(360deg); }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   MYNTRA LUXE SILKY SCROLL EXPERIENCE (GPU-Only, Zero Scroll-Trap)
+══════════════════════════════════════════════════════════════════ */
+html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+}
+body {
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+}
+/* Top 2.5px Champagne-Gold scroll progress thread (GPU scaleX only) */
+#dtScrollProgress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2.5px;
+    z-index: 20000005;
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    pointer-events: none;
+    background: linear-gradient(90deg, #9a741b 0%, #d4af37 38%, #fef08a 68%, #cbd5e1 100%);
+    box-shadow: 0 0 8px rgba(212, 175, 55, 0.55);
+    will-change: transform;
+}
+/* Crisp sticky header elevation after scrolling */
+body.dt-scrolled header,
+body.dt-scrolled .site-header,
+body.dt-scrolled .main-header {
+    box-shadow: 0 6px 20px rgba(20, 16, 12, 0.08) !important;
+}
+/* Subtle smooth reveal for below-the-fold sections (never hides above-fold) */
+.dt-scroll-sec {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dt-scroll-sec.is-inview {
+    opacity: 1;
+    transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .dt-scroll-sec { opacity: 1 !important; transform: none !important; transition: none !important; }
+}
+html.dt-slow-net .dt-scroll-sec {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+}
+/* Magnetic horizontal carousel momentum & scroll-snap (Myntra feel) */
+.home-trending-section #productsGrid,
+#homeDealsGrid,
+#recommendedGrid,
+#recentlyViewedTrack,
+#homeReelsTrack,
+#pdpRelTrack,
+.cat-slider-track,
+.main-cat-slider-track,
+.rec-filter-pills-bar {
+    -webkit-overflow-scrolling: touch !important;
+    scroll-snap-type: x proximity !important;
+    overscroll-behavior-x: contain !important;
+    scroll-padding-inline: 12px !important;
+}
+.home-trending-section #productsGrid > *,
+#homeDealsGrid > *,
+#recommendedGrid > *,
+#recentlyViewedTrack > *,
+#homeReelsTrack > *,
+#pdpRelTrack > * {
+    scroll-snap-align: start;
+}
+@media (max-width: 1023px) {
+    .home-trending-section #productsGrid,
+    #homeDealsGrid,
+    #recommendedGrid,
+    #recentlyViewedTrack,
+    #homeReelsTrack,
+    #pdpRelTrack,
+    .rec-filter-pills-bar {
+        scrollbar-width: none !important;
+    }
+    .home-trending-section #productsGrid::-webkit-scrollbar,
+    #homeDealsGrid::-webkit-scrollbar,
+    #recommendedGrid::-webkit-scrollbar,
+    #recentlyViewedTrack::-webkit-scrollbar,
+    #homeReelsTrack::-webkit-scrollbar,
+    #pdpRelTrack::-webkit-scrollbar,
+    .rec-filter-pills-bar::-webkit-scrollbar {
+        display: none !important;
+    }
+}
+/* Subtle bottom-left Obsidian-Gold Back-to-Top pill (never overlaps right-side Help pill) */
+#dtBackToTopBtn {
+    position: fixed;
+    left: 14px;
+    bottom: 88px;
+    z-index: 9990;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(212, 175, 55, 0.72);
+    background: linear-gradient(135deg, #181410 0%, #332716 100%);
+    color: #f8de88;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(14, 10, 6, 0.32), inset 0 1px 0 rgba(248, 222, 136, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(14px) scale(0.88);
+    transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#dtBackToTopBtn.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+#dtBackToTopBtn:active {
+    transform: scale(0.92);
+}
+#dtBackToTopBtn svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+}
+@media (min-width: 1024px) {
+    #dtBackToTopBtn {
+        left: 22px;
+        bottom: 24px;
+        width: 42px;
+        height: 42px;
+    }
+}
+body:has(#mfOverlay.open) #dtBackToTopBtn,
+body:has(#sortSheet.open) #dtBackToTopBtn,
+body:has(#reelsModalOverlay.open) #dtBackToTopBtn,
+body:has(#quickViewOverlay.open) #dtBackToTopBtn,
+body:has(#smartShareOverlay.active) #dtBackToTopBtn,
+body.mf-open #dtBackToTopBtn,
+body.sort-open #dtBackToTopBtn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}

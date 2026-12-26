@@ -688,4 +688,113 @@
         }
     });
     window.dtSyncStorefrontLive = syncStorefrontLive;
+
+    /* ── Myntra Luxe Silky Scroll Controller (Progress Rail, Smart Scroll Classes, Reveal & Back-to-Top) ── */
+    function initMyntraScrollEngine() {
+        try {
+            if (window._dtScrollEngineReady) return;
+            window._dtScrollEngineReady = true;
+
+            // 1. Gold top scroll-progress rail
+            var prog = document.getElementById('dtScrollProgress');
+            if (!prog && document.body) {
+                prog = document.createElement('div');
+                prog.id = 'dtScrollProgress';
+                prog.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(prog);
+            }
+
+            // 2. Bottom-left Obsidian-Gold Back-to-Top pill (zero overlap with Help button on right)
+            var topBtn = document.getElementById('dtBackToTopBtn');
+            if (!topBtn && document.body) {
+                topBtn = document.createElement('button');
+                topBtn.type = 'button';
+                topBtn.id = 'dtBackToTopBtn';
+                topBtn.setAttribute('aria-label', 'Back to top');
+                topBtn.innerHTML =
+                    '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+                topBtn.addEventListener('click', function () {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+                document.body.appendChild(topBtn);
+            }
+
+            // 3. Single passive rAF-throttled scroll handler (silky 60fps on Android)
+            var lastY = window.scrollY || window.pageYOffset || 0;
+            var ticking = false;
+            var updateScrollState = function () {
+                ticking = false;
+                var y = window.scrollY || window.pageYOffset || 0;
+                var docEl = document.documentElement;
+                var maxScroll = Math.max(1, (docEl.scrollHeight || 0) - (window.innerHeight || 0));
+                if (prog) {
+                    var ratio = Math.max(0, Math.min(1, y / maxScroll));
+                    prog.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+                }
+                if (document.body) {
+                    document.body.classList.toggle('dt-scrolled', y > 36);
+                    if (y > 140 && y - lastY > 14) {
+                        document.body.classList.add('dt-scrolling-down');
+                    } else if (lastY - y > 8 || y <= 80) {
+                        document.body.classList.remove('dt-scrolling-down');
+                    }
+                }
+                if (topBtn) {
+                    topBtn.classList.toggle('is-visible', y > 480);
+                }
+                lastY = y;
+            };
+            window.addEventListener(
+                'scroll',
+                function () {
+                    if (!ticking) {
+                        ticking = true;
+                        window.requestAnimationFrame(updateScrollState);
+                    }
+                },
+                { passive: true }
+            );
+            updateScrollState();
+
+            // 4. Lightweight section reveal via IntersectionObserver (below-fold only, skipped on slow net / reduced motion)
+            var reduced =
+                window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var slowNet = document.documentElement && document.documentElement.classList.contains('dt-slow-net');
+            if (!reduced && !slowNet && typeof IntersectionObserver !== 'undefined') {
+                var secTargets = document.querySelectorAll(
+                    '#section-deals, #section-recommended, #section-recently-viewed, #section-reels, #pdpRelatedSection'
+                );
+                if (secTargets.length) {
+                    var vh = window.innerHeight || 720;
+                    var secObs = new IntersectionObserver(
+                        function (entries) {
+                            entries.forEach(function (ent) {
+                                if (ent.isIntersecting) {
+                                    ent.target.classList.add('is-inview');
+                                    secObs.unobserve(ent.target);
+                                }
+                            });
+                        },
+                        { rootMargin: '90px 0px', threshold: 0.01 }
+                    );
+                    secTargets.forEach(function (sec) {
+                        var rect = sec.getBoundingClientRect ? sec.getBoundingClientRect() : null;
+                        if (rect && rect.top < vh * 0.92) {
+                            sec.classList.add('is-inview');
+                        } else {
+                            sec.classList.add('dt-scroll-sec');
+                            secObs.observe(sec);
+                        }
+                    });
+                }
+            }
+        } catch {
+            /* ignore */
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initMyntraScrollEngine);
+    } else {
+        initMyntraScrollEngine();
+    }
 })();
