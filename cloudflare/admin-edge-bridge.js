@@ -729,6 +729,14 @@
         if (ordersBadgeById && typeof sc.orders === 'number') {
             ordersBadgeById.textContent = sc.orders.toLocaleString('en-IN');
         }
+        const prodsAllBadge = document.getElementById('admNavProductsAllBadge');
+        if (prodsAllBadge && typeof sc.products === 'number') {
+            prodsAllBadge.textContent = sc.products.toLocaleString('en-IN');
+        }
+        const prodsNavItem = document.getElementById('navItem-products');
+        if (prodsNavItem && typeof sc.products === 'number') {
+            prodsNavItem.setAttribute('data-title', `Products (${sc.products.toLocaleString('en-IN')} SKUs)`);
+        }
 
         const totalOrdersAll = Number(k.total_orders || 0);
         const totalSalesAll = Number(k.total_sales || 0);
