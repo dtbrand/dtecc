@@ -3615,8 +3615,7 @@ Description: ..."></textarea>
             'Size: Free Size (6.3m)',
             'Price: 2499',
             'MRP: 4999'
-        ].join('
-');
+        ].join('\n');
         box.focus();
     };
 
@@ -3700,15 +3699,9 @@ Description: ..."></textarea>
         if (f.sku) b.push('• Style Code: ' + f.sku);
         var parts = [intro];
         if (f.description && f.description.length >= 12) parts.push(f.description);
-        if (b.length) parts.push('Product Highlights:
-' + b.join('
-'));
-        parts.push('Care Instructions:
-• Dry clean recommended to preserve weave richness and sheen.
-• Store folded in a breathable cotton bag away from moisture.');
-        return parts.join('
-
-');
+        if (b.length) parts.push('Product Highlights:\n' + b.join('\n'));
+        parts.push('Care Instructions:\n• Dry clean recommended to preserve weave richness and sheen.\n• Store folded in a breathable cotton bag away from moisture.');
+        return parts.join('\n\n');
     }
 
     window.parseAndAutoFillProductData = async function (useAi) {
@@ -3811,7 +3804,7 @@ Description: ..."></textarea>
         if (!prev) return;
         var u = inp ? String(inp.value || '').trim() : '';
         if (!u) { prev.innerHTML = 'No Img'; return; }
-        prev.innerHTML = '<img src="' + u.replace(/"/g, '&quot;') + '" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.parentNode.textContent='No Img'">';
+        prev.innerHTML = '<img src="' + u.replace(/"/g, '&quot;') + '" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.parentNode.textContent=\'No Img\'">';
     };
 
     window.dtUploadTaxPhoto = async function (fileInput, targetInputId, prevId, statusId) {
