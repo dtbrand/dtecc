@@ -3039,22 +3039,56 @@ export async function handleAiApi(request, url, env, session) {
 }
 
 async function parseAndEnhanceProductText(env, rawText, opts = {}) {
-    const clean = (v, max = 180) =>
+    const stripNoisy = (v, isSku = false) => {
+        let s = String(v || '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+            .replace(/[*•·~#_{}[\]|<>]+/g, ' ')
+            .replace(/[()]/g, ' ');
+        if (isSku) {
+            s = s.replace(/[^A-Za-z0-9\-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').toUpperCase();
+        } else {
+            s = s
+                .replace(/\s*[—–]+\s*/g, ' ')
+                .replace(/\s*-\s*/g, ' ')
+                .replace(/(?:^|\s)[,\.;:!?]+/g, ' ')
+                .replace(/[,;:]+$/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+        return s;
+    };
+    const stripNoisyMultiline = (v) =>
         String(v || '')
             .replace(/<[^>]*>/g, '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, max);
-    const grab = (labels) => {
-        const re = new RegExp(`(?:^|[\\r\\n|,•*·])\\s*(?:${labels})\\s*[:\\-=]+\\s*([^\\r\\n|]+)`, 'i');
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+            .replace(/[*•·~#_{}[\]|<>]+/g, '')
+            .replace(/[()]/g, ' ')
+            .replace(/[—–]+/g, ' ')
+            .split(/\r?\n/)
+            .map((line) => {
+                let s = line.replace(/^\s*[-:;,.]+\s*/, '').trim();
+                if (!s) return '';
+                s = s.replace(/\b([A-Z]{2,}[A-Z0-9]*-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g, (m) => m.replace(/-/g, '__SKUDASH__'));
+                s = s.replace(/[-]+/g, ' ');
+                s = s.replace(/__SKUDASH__/g, '-');
+                s = s.replace(/\s{2,}/g, ' ').trim();
+                return s;
+            })
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    const clean = (v, max = 180, isSku = false) => stripNoisy(v, isSku).slice(0, max);
+    const grab = (labels, isSku = false) => {
+        const re = new RegExp(`(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:${labels})[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)`, 'i');
         const m = rawText.match(re);
-        return m && m[1] ? clean(m[1].replace(/[\s,;.]+$/, ''), 200) : '';
+        return m && m[1] ? clean(m[1].replace(/[\s,;.]+$/, ''), 200, isSku) : '';
     };
     const low = rawText.toLowerCase();
 
     const f = {
         title: grab('Title|Product(?:\\s*Name)?|Name|Heading|Item\\s*Name'),
-        sku: grab('Code|SKU|Item\\s*Code|D\\.?\\s*No\\.?|Design\\s*(?:No|Number)|Article(?:\\s*No)?|Model'),
+        sku: grab('Code|SKU|Item\\s*Code|D\\.?\\s*No\\.?|Design\\s*(?:No|Number)|Article(?:\\s*No)?|Model', true),
         category: grab('Category|Cat|Type') || clean(opts.category_hint, 80),
         subcategory: grab('Sub\\s*Category|Subcategory|Sub-Category|Sub\\s*Cat'),
         fabric: grab('Fabric|Material|Cloth|Base|Kapda'),
@@ -3128,7 +3162,8 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             '- Use ONLY facts present in the supplier text (never invent fake certifications like Silk Mark or fake origin claims).',
             '- Craft a refined, appealing e-commerce "title" (max 90 chars) from the provided attributes if title is missing.',
             '- If sku is missing, return "".',
-            '- Write a rich, well-spaced "description" with a short opening paragraph followed by crisp bullet lines (using • ) covering Fabric & Weave, Border / Pallu, Zari, Blouse Piece, Ideal Occasion, Colour & Drape, and Care — including ONLY bullets backed by the text.',
+            '- STRICT CLEAN TEXT RULE: NEVER use symbols like *, **, -, (, ), [, ], •, —, emojis, or markdown anywhere in title, fields, or description.',
+            '- Write a rich, well-spaced "description" with a short opening paragraph followed by clean plain lines (NO bullets, NO dashes, NO parentheses) covering Fabric & Weave, Border / Pallu, Zari, Blouse Piece, Ideal Occasion, Colour & Drape, and Care — including ONLY facts backed by the text.',
             '- Return pure JSON with no markdown fences.',
         ].join(' '),
         JSON.stringify({ raw_text: rawText, extracted_hints: f, existing_title: opts.existing_title || '' })
@@ -3141,11 +3176,11 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             const parsed = JSON.parse(jm ? jm[0] : stripped);
             if (parsed && typeof parsed === 'object') {
                 for (const k of ['title', 'sku', 'category', 'subcategory', 'occasion', 'fabric', 'weave', 'blouse', 'border', 'zari', 'colour', 'size']) {
-                    const pv = clean(parsed[k], 140);
+                    const pv = clean(parsed[k], 140, k === 'sku');
                     if (pv && (!f[k] || k === 'title')) f[k] = pv;
                 }
                 if (parsed.description && String(parsed.description).trim().length > 20) {
-                    f.description = String(parsed.description).replace(/<[^>]*>/g, '').trim().slice(0, 2200);
+                    f.description = stripNoisyMultiline(parsed.description).slice(0, 2200);
                 }
                 if (!f.price && toNum(parsed.price) > 0) f.price = toNum(parsed.price);
                 if (!f.mrp && toNum(parsed.mrp) > 0) f.mrp = toNum(parsed.mrp);
@@ -3175,11 +3210,11 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         if (!f.fabric.toLowerCase().includes(garment.toLowerCase())) parts.push(garment);
         let builtTitle = parts.join(' ').replace(/\s+/g, ' ').trim();
         if (f.border && builtTitle.length < 52) {
-            builtTitle += ` with ${f.border.replace(/\s+/g, ' ').slice(0, 38)}`;
+            builtTitle += ` with ${clean(f.border, 38)}`;
         } else if (f.weave && builtTitle.length < 58) {
-            builtTitle += ` — ${f.weave}`;
+            builtTitle += ` ${clean(f.weave, 32)}`;
         }
-        if (builtTitle) f.title = builtTitle.slice(0, 95);
+        if (builtTitle) f.title = clean(builtTitle, 95);
     }
 
     // Clean SKU fallback from code/title when missing
@@ -3199,28 +3234,28 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         else if (f.fabric) openBits.push(`crafted in ${f.fabric}`);
         else if (f.weave) openBits.push(`featuring refined ${f.weave} craftsmanship`);
         if (f.occasion) openBits.push(`tailored for ${f.occasion} elegance`);
-        const intro = `Elevate your wardrobe with the ${headline}${openBits.length ? ' — ' + openBits.join(', ') : ''}. Presented by ${bName}, this piece blends timeless drape with statement detailing for effortless grace.`;
+        const intro = `Elevate your wardrobe with the ${headline}${openBits.length ? ', ' + openBits.join(', ') : ''}. Presented by ${bName}, this piece blends timeless drape with statement detailing for effortless grace.`;
 
-        const bullets = [];
-        if (f.fabric) bullets.push(`• Fabric: ${f.fabric}`);
-        if (f.weave) bullets.push(`• Weave & Craft: ${f.weave}`);
-        if (f.zari) bullets.push(`• Zari Work: ${f.zari}`);
-        if (f.border) bullets.push(`• Border / Pallu: ${f.border}`);
-        if (f.blouse) bullets.push(`• Blouse Piece: ${f.blouse}`);
-        if (f.occasion) bullets.push(`• Ideal Occasion: ${f.occasion}`);
-        if (f.colour) bullets.push(`• Colour / Shade: ${f.colour}`);
-        if (f.size) bullets.push(`• Size / Length: ${f.size}`);
-        if (f.sku) bullets.push(`• Style Code: ${f.sku}`);
+        const highlights = [];
+        if (f.fabric) highlights.push(`Fabric: ${f.fabric}`);
+        if (f.weave) highlights.push(`Weave & Craft: ${f.weave}`);
+        if (f.zari) highlights.push(`Zari Work: ${f.zari}`);
+        if (f.border) highlights.push(`Border / Pallu: ${f.border}`);
+        if (f.blouse) highlights.push(`Blouse Piece: ${f.blouse}`);
+        if (f.occasion) highlights.push(`Ideal Occasion: ${f.occasion}`);
+        if (f.colour) highlights.push(`Colour / Shade: ${f.colour}`);
+        if (f.size) highlights.push(`Size / Length: ${f.size}`);
+        if (f.sku) highlights.push(`Style Code: ${f.sku}`);
 
         const parts = [intro];
         if (f.description && f.description.length >= 12) {
-            parts.push(f.description);
+            parts.push(stripNoisyMultiline(f.description));
         }
-        if (bullets.length > 0) {
-            parts.push(`Product Highlights:\n${bullets.join('\n')}`);
+        if (highlights.length > 0) {
+            parts.push(`Product Highlights\n${highlights.join('\n')}`);
         }
-        parts.push('Care Instructions:\n• Dry clean recommended to preserve weave richness, sheen, and detailing.\n• Store folded in a breathable cotton bag away from direct sunlight and moisture.');
-        f.description = parts.join('\n\n');
+        parts.push('Care Instructions\nDry clean recommended to preserve weave richness, sheen, and detailing.\nStore folded in a breathable cotton bag away from direct sunlight and moisture.');
+        f.description = stripNoisyMultiline(parts.join('\n\n'));
     }
 
     const filledKeys = Object.entries(f)

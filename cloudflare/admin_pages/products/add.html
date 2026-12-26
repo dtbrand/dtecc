@@ -3334,7 +3334,7 @@ Description: ..."></textarea>
                 <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="aiOverwriteToggle"> Overwrite already filled boxes</label>
             </div>
             <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.6); border-radius:6px; padding:8px 12px; margin-top:8px; font-size:11.3px; color:#5A4210; line-height:1.55;">
-                <strong>AI Auto-Fill Engine:</strong> Paste any WhatsApp message, supplier list, or free-form caption. Automatically fills <strong>Title, SKU, Category, Subcategory, Occasion, Fabric, Weave, Blouse Piece, Border/Pallu Style, Zari Type, Colour, Size, Price &amp; MRP</strong> and crafts a rich, structured <strong>Full Product Description</strong> strictly from your details.
+                <strong>AI Auto-Fill Engine:</strong> Paste any WhatsApp message, supplier list, or free-form caption. Automatically fills <strong>Title, SKU, Category, Subcategory, Occasion, Fabric, Weave, Blouse Piece, Border/Pallu Style, Zari Type, Colour, Size, Price &amp; MRP</strong> and crafts a rich, structured <strong>Full Product Description</strong> strictly from your details. Clean text output — automatically removes symbols like <strong>*</strong>, <strong>-</strong>, <strong>(</strong>, <strong>)</strong>, bullets, and emojis (keeps hyphen only inside SKU codes).
             </div>
         </div>
         <div style="background:#f6f7f7; padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3562,12 +3562,55 @@ Description: ..."></textarea>
         if (modal) { modal.style.display = 'none'; }
     };
 
+    /** Remove noisy markdown/punctuation symbols (*, -, (, ), bullets, emojis) from AI text. */
+    function cleanAiSymbols(v, isSku) {
+        var s = String(v || '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+            .replace(/[*•·~#_{}[\]|<>]+/g, ' ')
+            .replace(/[()]/g, ' ');
+        if (isSku) {
+            s = s.replace(/[^A-Za-z0-9\-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').toUpperCase();
+        } else {
+            s = s
+                .replace(/[—–]+/g, ' ')
+                .replace(/\s*-\s*/g, ' ')
+                .replace(/(?:^|\s)[,\.;:!?]+/g, ' ')
+                .replace(/[,;:]+$/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+        return s;
+    }
+
+    function cleanAiMultiline(v) {
+        return String(v || '')
+            .replace(/<[^>]*>/g, '')
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+            .replace(/[*•·~#_{}[\]|<>]+/g, '')
+            .replace(/[()]/g, ' ')
+            .replace(/[—–]+/g, ' ')
+            .split(/\r?\n/)
+            .map(function (line) {
+                var s = line.replace(/^\s*[-:;,.]+\s*/, '').trim();
+                if (!s) return '';
+                s = s.replace(/\b([A-Z]{2,}[A-Z0-9]*-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g, function (m) {
+                    return m.replace(/-/g, '__SKUDASH__');
+                });
+                s = s.replace(/[-]+/g, ' ').replace(/__SKUDASH__/g, '-').replace(/\s{2,}/g, ' ').trim();
+                return s;
+            })
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    }
+
     /** Value after a "Label: ..." marker, or '' when the text does not say. */
-    function grab(raw, labels) {
-        var re = new RegExp('(?:^|[\\r\\n|,])\\s*(?:' + labels + ')\\s*[:\\-=]\\s*([^\\r\\n|]+)', 'i');
+    function grab(raw, labels, isSku) {
+        var re = new RegExp('(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:' + labels + ')[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)', 'i');
         var m = raw.match(re);
         if (!m || !m[1]) { return ''; }
-        return m[1].trim().replace(/[\s,;.]+$/, '');
+        return cleanAiSymbols(m[1].trim().replace(/[\s,;.]+$/, ''), Boolean(isSku));
     }
 
     /**
@@ -3618,9 +3661,14 @@ Description: ..."></textarea>
         if (!value) { return false; }
         var el = document.getElementById(id);
         if (!el) { return false; }
+        var isPriceField = (id === 'pFormRetail' || id === 'pFormFullSetRetailerPrice' || id === 'pFormCustomerPrice' || id === 'pFormRetailerSalePrice' || id === 'pFormFullSetRetailerSalePrice');
+        var cleanVal = isPriceField
+            ? String(value)
+            : (id === 'pFormDesc' ? cleanAiMultiline(value) : cleanAiSymbols(value, id === 'pFormSku'));
+        if (!cleanVal) { return false; }
         if (el.tagName === 'SELECT') {
             var hit = null;
-            var vLow = String(value).toLowerCase();
+            var vLow = cleanVal.toLowerCase();
             for (var i = 0; i < el.options.length; i++) {
                 var ov = String(el.options[i].value || '').toLowerCase();
                 if (ov && (ov === vLow || ov.indexOf(vLow) !== -1 || vLow.indexOf(ov) !== -1)) { hit = el.options[i].value; break; }
@@ -3630,7 +3678,7 @@ Description: ..."></textarea>
             el.value = hit;
         } else {
             if (!overwrite && String(el.value || '').trim() !== '') { return false; }
-            el.value = value;
+            el.value = cleanVal;
         }
         filled.push(label);
         return true;
@@ -3674,29 +3722,38 @@ Description: ..."></textarea>
     }
 
     function buildLocalLuxuryDesc(f) {
-        var brand = (window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's";
-        var headline = f.title || f.fabric || 'Handpicked Ethnic Piece';
+        var brand = cleanAiSymbols((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's");
+        var headline = cleanAiSymbols(f.title || f.fabric || 'Handpicked Ethnic Piece');
+        var fab = cleanAiSymbols(f.fabric);
+        var wv = cleanAiSymbols(f.weave);
+        var occ = cleanAiSymbols(f.occasion);
+        var zari = cleanAiSymbols(f.zari);
+        var border = cleanAiSymbols(f.border);
+        var blouse = cleanAiSymbols(f.blouse);
+        var colour = cleanAiSymbols(f.colour);
+        var size = cleanAiSymbols(f.size);
+        var sku = cleanAiSymbols(f.sku, true);
         var craft = [];
-        if (f.fabric && f.weave) craft.push('crafted in ' + f.fabric + ' with ' + f.weave + ' artistry');
-        else if (f.fabric) craft.push('crafted in ' + f.fabric);
-        else if (f.weave) craft.push('featuring ' + f.weave + ' craftsmanship');
-        if (f.occasion) craft.push('tailored for ' + f.occasion + ' elegance');
-        var intro = 'Elevate your wardrobe with the ' + headline + (craft.length ? ' — ' + craft.join(', ') : '') + '. Presented by ' + brand + ', combining rich drape with refined detailing.';
-        var b = [];
-        if (f.fabric) b.push('• Fabric: ' + f.fabric);
-        if (f.weave) b.push('• Weave & Craft: ' + f.weave);
-        if (f.zari) b.push('• Zari Work: ' + f.zari);
-        if (f.border) b.push('• Border / Pallu: ' + f.border);
-        if (f.blouse) b.push('• Blouse Piece: ' + f.blouse);
-        if (f.occasion) b.push('• Ideal Occasion: ' + f.occasion);
-        if (f.colour) b.push('• Colour / Shade: ' + f.colour);
-        if (f.size) b.push('• Size / Length: ' + f.size);
-        if (f.sku) b.push('• Style Code: ' + f.sku);
+        if (fab && wv) craft.push('crafted in ' + fab + ' with ' + wv + ' artistry');
+        else if (fab) craft.push('crafted in ' + fab);
+        else if (wv) craft.push('featuring ' + wv + ' craftsmanship');
+        if (occ) craft.push('tailored for ' + occ + ' elegance');
+        var intro = 'Elevate your wardrobe with the ' + headline + (craft.length ? ', ' + craft.join(', ') : '') + '. Presented by ' + brand + ', combining rich drape with refined detailing.';
+        var lines = [];
+        if (fab) lines.push('Fabric: ' + fab);
+        if (wv) lines.push('Weave & Craft: ' + wv);
+        if (zari) lines.push('Zari Work: ' + zari);
+        if (border) lines.push('Border / Pallu: ' + border);
+        if (blouse) lines.push('Blouse Piece: ' + blouse);
+        if (occ) lines.push('Ideal Occasion: ' + occ);
+        if (colour) lines.push('Colour / Shade: ' + colour);
+        if (size) lines.push('Size / Length: ' + size);
+        if (sku) lines.push('Style Code: ' + sku);
         var parts = [intro];
-        if (f.description && f.description.length >= 12) parts.push(f.description);
-        if (b.length) parts.push('Product Highlights:\n' + b.join('\n'));
-        parts.push('Care Instructions:\n• Dry clean recommended to preserve weave richness and sheen.\n• Store folded in a breathable cotton bag away from moisture.');
-        return parts.join('\n\n');
+        if (f.description && f.description.length >= 12) parts.push(cleanAiMultiline(f.description));
+        if (lines.length) parts.push('Product Highlights\n' + lines.join('\n'));
+        parts.push('Care Instructions\nDry clean recommended to preserve weave richness and sheen.\nStore folded in a breathable cotton bag away from moisture.');
+        return cleanAiMultiline(parts.join('\n\n'));
     }
 
     window.parseAndAutoFillProductData = async function (useAi) {
@@ -3752,30 +3809,30 @@ Description: ..."></textarea>
 
         // Instant local parser + optional luxury description builder
         var found = {
-            sku: grab(raw, 'Code|SKU|Item\s*Code|D\.?\s*No|Design\s*No|Article'),
+            sku: grab(raw, 'Code|SKU|Item\\s*Code|D\\.?\\s*No\\.?|Design\\s*No|Article', true),
             category: grab(raw, 'Category|Cat|Type'),
-            subcategory: grab(raw, 'Subcategory|Sub\s*Category|Sub-Category'),
+            subcategory: grab(raw, 'Subcategory|Sub\\s*Category|Sub-Category'),
             fabric: grab(raw, 'Fabric|Material|Cloth|Kapda'),
             weave: grab(raw, 'Weave|Weaving|Work|Craft'),
-            border: grab(raw, 'Border(?:\s*/\s*Pallu)?|Pallu(?:\s*Style)?|Palu'),
-            blouse: grab(raw, 'Blouse(?:\s*Piece)?|Choli'),
-            zari: grab(raw, 'Zari(?:\s*Type)?|Jari'),
-            occasion: grab(raw, 'Occasion|Use|Wear|Ideal\s*For'),
+            border: grab(raw, 'Border(?:\\s*/\\s*Pallu)?|Pallu(?:\\s*Style)?|Palu'),
+            blouse: grab(raw, 'Blouse(?:\\s*Piece)?|Choli'),
+            zari: grab(raw, 'Zari(?:\\s*Type)?|Jari'),
+            occasion: grab(raw, 'Occasion|Use|Wear|Ideal\\s*For'),
             colour: grab(raw, 'Colou?rs?|Shades?'),
             size: grab(raw, 'Sizes?|Length|Cut'),
-            title: grab(raw, 'Title|Product(?:\s*Name)?|Name'),
+            title: grab(raw, 'Title|Product(?:\\s*Name)?|Name'),
             description: grab(raw, 'Description|Details|About')
         };
-        var priceTxt = grab(raw, 'Trade\s*Price|Wholesale\s*Price|Retail\s*Price|Full\s*Set\s*Price|Price|Rate|Amount|Cost');
-        var custTxt = grab(raw, 'Customer\s*Price|Consumer\s*Price|MRP');
-        var saleTxt = grab(raw, 'Sale\s*Price|Offer\s*Price|Discount\s*Price');
+        var priceTxt = grab(raw, 'Trade\\s*Price|Wholesale\\s*Price|Retail\\s*Price|Full\\s*Set\\s*Price|Price|Rate|Amount|Cost');
+        var custTxt = grab(raw, 'Customer\\s*Price|Consumer\\s*Price|MRP');
+        var saleTxt = grab(raw, 'Sale\\s*Price|Offer\\s*Price|Discount\\s*Price');
         found.price = parseFloat(String(priceTxt).replace(/[^0-9.]/g, '')) || 0;
         found.mrp = parseFloat(String(custTxt).replace(/[^0-9.]/g, '')) || 0;
         found.sale_price = parseFloat(String(saleTxt).replace(/[^0-9.]/g, '')) || 0;
 
         if (shouldGenDesc) {
             if (!found.title && (found.fabric || found.weave)) {
-                found.title = [found.fabric, found.occasion, /kurti/i.test(raw) ? 'Kurti Set' : /lehenga/i.test(raw) ? 'Lehenga Set' : 'Saree'].filter(Boolean).join(' ').slice(0, 90);
+                found.title = cleanAiSymbols([found.fabric, found.occasion, /kurti/i.test(raw) ? 'Kurti Set' : /lehenga/i.test(raw) ? 'Lehenga Set' : 'Saree'].filter(Boolean).join(' ')).slice(0, 90);
             }
             if (!found.sku && (found.category || found.title)) {
                 found.sku = 'DT-' + String(found.category || found.title).replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) + '-' + String(100 + (Date.now() % 899));
