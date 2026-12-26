@@ -3449,6 +3449,9 @@ window.showToast = window.showToast || function(msg, type) {
                 <a href="/admin/marketing/banners.php?placement=shop_banner" class="dt-pill" data-placement="shop_banner" id="pillShopCount">Shop Hero Banner</a>
             </div>
 
+            <!-- Live Recommended Upload Size Guide Bar -->
+            <div id="dtBannerSizeGuideBar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:linear-gradient(135deg,#FFFDF7,#FAF4E3);border:1px solid rgba(197,168,89,0.55);border-radius:10px;padding:10px 14px;margin:10px 0 14px;font-size:12px;color:#3B3123;"></div>
+
             <!-- Active Banners Grid -->
             <div class="dt-banner-grid" id="dtBannerGrid">
                 <div style="grid-column:1/-1;background:#FFFFFF;border:1px solid #E2DFD7;border-radius:12px;padding:36px;text-align:center;color:#64748B;font-size:13px;">Loading live banners from D1…</div>
@@ -3538,7 +3541,7 @@ window.showToast = window.showToast || function(msg, type) {
 
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Placement *</label>
-                    <select name="placement" id="inpPlacement" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 8px; font-weight:600;">
+                    <select name="placement" id="inpPlacement" onchange="dtUpdatePlacementSizeHints()" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 8px; font-weight:600;">
                         <option value="hero">Hero Slider (Top)</option>
                         <option value="slider">Hero Slider (Studio / Video)</option>
                         <option value="promo_strip">Promotional Strip</option>
@@ -3554,8 +3557,13 @@ window.showToast = window.showToast || function(msg, type) {
                     <input type="text" name="badge_text" id="inpBadge" placeholder="e.g. 40% OFF or FESTIVE" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
 
+                <div id="dtModalSizeHintBox" style="grid-column: 1 / -1; background:linear-gradient(135deg,#FFFDF7,#FAF4E3); border:1px solid rgba(197,168,89,0.55); border-radius:8px; padding:9px 12px; font-size:11.5px; color:#3B3123; line-height:1.45;"></div>
+
                 <div style="grid-column: 1 / -1;">
-                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Desktop Image / Video URL *</label>
+                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                        <span>Desktop Image / Video URL *</span>
+                        <span id="dtDeskSizePill" style="font-size:10.5px; font-weight:800; color:#6F5218; background:#FAF5E8; border:1px solid rgba(197,168,89,0.5); padding:1px 7px; border-radius:999px;">1920 × 680 px</span>
+                    </label>
                     <div style="display:flex; gap:8px; align-items:center;">
                         <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.png or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                         <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:#FAF5E8; border:1.5px solid #C5A859; color:#6F5218; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
@@ -3566,7 +3574,10 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
 
                 <div style="grid-column: 1 / -1;">
-                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Mobile Image / Video URL (Optional)</label>
+                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                        <span>Mobile Image / Video URL <span id="dtMobRecTag" style="font-weight:600; color:#64748B;">(Optional)</span></span>
+                        <span id="dtMobSizePill" style="font-size:10.5px; font-weight:800; color:#1D4ED8; background:#EFF6FF; border:1px solid #BFDBFE; padding:1px 7px; border-radius:999px;">1080 × 1440 px</span>
+                    </label>
                     <div style="display:flex; gap:8px; align-items:center;">
                         <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.png or .mp4" style="flex:1; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                         <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:#FAF5E8; border:1.5px solid #C5A859; color:#6F5218; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
@@ -3642,6 +3653,123 @@ async function dtBannerApiPost(payload) {
         throw new Error((data && data.message) || ('Request failed (HTTP ' + res.status + ')'));
     }
     return data;
+}
+
+const DT_BANNER_SIZE_SPECS = {
+    hero: {
+        label: 'Hero Slider',
+        desktop: '1920 × 680 px',
+        desktopAlt: '16:6 landscape',
+        mobile: '1080 × 1440 px',
+        mobileAlt: '3:4 portrait',
+        dual: true,
+        tip: 'Upload separate Desktop (wide) & Mobile (portrait) files so faces never crop. WebP/JPG <300 KB or H.264 MP4 <20 MB.'
+    },
+    slider: {
+        label: 'Hero Slider (Studio / Video)',
+        desktop: '1920 × 680 px',
+        desktopAlt: '16:6 landscape',
+        mobile: '1080 × 1440 px',
+        mobileAlt: '3:4 portrait',
+        dual: true,
+        tip: 'Upload separate Desktop (wide) & Mobile (portrait) files so faces never crop. WebP/JPG <300 KB or H.264 MP4 <20 MB.'
+    },
+    signature_collection: {
+        label: 'Signature Collections',
+        desktop: '800 × 400 px',
+        desktopAlt: '2:1 landscape',
+        mobile: '800 × 400 px',
+        mobileAlt: 'same image works',
+        dual: false,
+        tip: 'Card height is fixed at 180px with dark bottom text overlay — keep the main subject slightly above center.'
+    },
+    shop_banner: {
+        label: 'Shop Hero Banner',
+        desktop: '600 × 780 px',
+        desktopAlt: '3:4 portrait',
+        mobile: '600 × 780 px',
+        mobileAlt: 'same portrait image',
+        dual: false,
+        tip: 'Dark gold background is automatic CSS — your file renders inside the right thumbnail frame (105×135px desktop, 68×90px mobile).'
+    },
+    promo_strip: {
+        label: 'Promo Strips',
+        desktop: '1200 × 200 px',
+        desktopAlt: 'or 800 × 250 for 2–3 cards',
+        mobile: '800 × 250 px',
+        mobileAlt: 'wide horizontal',
+        dual: false,
+        tip: 'Used as a soft background behind text + CTA button (min-height 92px). Use clean textures or soft-contrast imagery.'
+    },
+    popup: {
+        label: 'Promotional Popup',
+        desktop: '840 × 480 px',
+        desktopAlt: '7:4 / 16:9 landscape',
+        mobile: '840 × 480 px',
+        mobileAlt: 'same image works',
+        dual: false,
+        tip: 'Modal caps at 420px wide × 240px image height. Keep offer text centered so edges stay crisp on small phones.'
+    },
+    sidebar: {
+        label: 'Sidebar Banner',
+        desktop: '600 × 800 px',
+        desktopAlt: '3:4 portrait',
+        mobile: '600 × 800 px',
+        mobileAlt: 'same portrait image',
+        dual: false,
+        tip: 'Use a clean vertical portrait graphic under 250 KB with high contrast text.'
+    }
+};
+
+function dtRenderPageSizeGuide(activePlacement) {
+    const bar = document.getElementById('dtBannerSizeGuideBar');
+    if (!bar) return;
+    const key = String(activePlacement || '').trim().toLowerCase();
+    const spec = DT_BANNER_SIZE_SPECS[key];
+    if (spec) {
+        bar.innerHTML =
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<span style="font-weight:800;color:#6F5218;text-transform:uppercase;font-size:10.5px;letter-spacing:0.05em;">Recommended Size · ' + dtBannerEsc(spec.label) + '</span>' +
+                '<span style="background:#fff;border:1px solid rgba(197,168,89,0.55);border-radius:999px;padding:2px 9px;font-weight:700;color:#181512;">Desktop: <strong style="color:#6F5218;">' + dtBannerEsc(spec.desktop) + '</strong> <span style="color:#64748B;font-weight:600;">(' + dtBannerEsc(spec.desktopAlt) + ')</span></span>' +
+                '<span style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:999px;padding:2px 9px;font-weight:700;color:#1E3A8A;">Mobile: <strong>' + dtBannerEsc(spec.mobile) + '</strong> <span style="color:#3B82F6;font-weight:600;">(' + dtBannerEsc(spec.mobileAlt) + ')</span></span>' +
+            '</div>' +
+            '<span style="font-size:11px;color:#5C5142;">' + dtBannerEsc(spec.tip) + '</span>';
+    } else {
+        bar.innerHTML =
+            '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
+                '<span style="font-weight:800;color:#6F5218;text-transform:uppercase;font-size:10.5px;letter-spacing:0.05em;">Quick Size Guide</span>' +
+                '<span style="background:#fff;border:1px solid #E2DFD7;border-radius:999px;padding:2px 8px;font-size:11px;"><strong>Hero:</strong> 1920×680 D · 1080×1440 M</span>' +
+                '<span style="background:#fff;border:1px solid #E2DFD7;border-radius:999px;padding:2px 8px;font-size:11px;"><strong>Signature:</strong> 800×400</span>' +
+                '<span style="background:#fff;border:1px solid #E2DFD7;border-radius:999px;padding:2px 8px;font-size:11px;"><strong>Shop:</strong> 600×780</span>' +
+                '<span style="background:#fff;border:1px solid #E2DFD7;border-radius:999px;padding:2px 8px;font-size:11px;"><strong>Promo Strip:</strong> 1200×200</span>' +
+                '<span style="background:#fff;border:1px solid #E2DFD7;border-radius:999px;padding:2px 8px;font-size:11px;"><strong>Popup:</strong> 840×480</span>' +
+            '</div>';
+    }
+}
+
+function dtUpdatePlacementSizeHints() {
+    const p = String((document.getElementById('inpPlacement') || {}).value || 'hero').trim().toLowerCase();
+    const spec = DT_BANNER_SIZE_SPECS[p] || DT_BANNER_SIZE_SPECS.hero;
+    const dPill = document.getElementById('dtDeskSizePill');
+    const mPill = document.getElementById('dtMobSizePill');
+    const mTag = document.getElementById('dtMobRecTag');
+    const box = document.getElementById('dtModalSizeHintBox');
+    if (dPill) dPill.textContent = spec.desktop + ' (' + spec.desktopAlt + ')';
+    if (mPill) mPill.textContent = spec.mobile + ' (' + spec.mobileAlt + ')';
+    if (mTag) {
+        mTag.textContent = spec.dual ? '(Strongly Recommended)' : '(Optional — same image works)';
+        mTag.style.color = spec.dual ? '#B45309' : '#64748B';
+    }
+    if (box) {
+        box.innerHTML =
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">' +
+                '<strong style="color:#6F5218;">' + dtBannerEsc(spec.label) + ' Sizes:</strong>' +
+                '<span>Desktop <strong>' + dtBannerEsc(spec.desktop) + '</strong></span>' +
+                '<span style="color:#CBD5E1;">|</span>' +
+                '<span style="color:#1E40AF;">Mobile <strong>' + dtBannerEsc(spec.mobile) + '</strong></span>' +
+            '</div>' +
+            '<div style="color:#5C5142;font-size:11px;">' + dtBannerEsc(spec.tip) + '</div>';
+    }
 }
 
 function dtNormBannerPlacement(p) {
@@ -3723,7 +3851,7 @@ function dtRenderBanners(allBanners) {
     setText('pillSigCount', 'Signature Collections (' + sig + ')');
     setText('pillShopCount', 'Shop Hero Banner (' + shopB + ')');
 
-    // Sync active pill highlight to URL ?placement=...
+    // Sync active pill highlight & live size guide bar to URL ?placement=...
     document.querySelectorAll('#dtBannerPillNav .dt-pill').forEach(pill => {
         const dp = String(pill.getAttribute('data-placement') || '').trim().toLowerCase();
         const isMatch = activePlacement
@@ -3731,6 +3859,7 @@ function dtRenderBanners(allBanners) {
             : dp === '';
         pill.classList.toggle('active', isMatch);
     });
+    dtRenderPageSizeGuide(activePlacement);
 
     const grid = document.getElementById('dtBannerGrid');
     if (!grid) return;
@@ -3912,6 +4041,7 @@ function openBannerModal() {
     document.getElementById('inpStatus').value = 'active';
     document.getElementById('btnSubmitModal').textContent = 'Create Banner';
     document.getElementById('bannerModal').style.display = 'flex';
+    dtUpdatePlacementSizeHints();
     dtUpdateBannerModalPreview();
 }
 
@@ -3933,6 +4063,7 @@ function openEditBannerModal(banner) {
     document.getElementById('inpStatus').value = banner.status || 'active';
     document.getElementById('btnSubmitModal').textContent = 'Update Banner';
     document.getElementById('bannerModal').style.display = 'flex';
+    dtUpdatePlacementSizeHints();
     dtUpdateBannerModalPreview();
 }
 
