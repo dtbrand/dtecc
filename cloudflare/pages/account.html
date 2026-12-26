@@ -11877,6 +11877,8 @@ body.reels-open .dt-ai-launcher {
 
     function getFullSetQty(p) {
         if (!p) return 1;
+        var fsp = Number(p.full_set_pieces || 0);
+        if (fsp > 1) return fsp;
         var mq = Number(p.moq_full_set || p.full_set_mcq || p.moq || 0);
         if (mq > 1) return mq;
         var vars = Array.isArray(p.variants) ? p.variants.filter(function(v) {
@@ -12357,9 +12359,14 @@ body.reels-open .dt-ai-launcher {
             return;
         }
         // Multi-option single-piece items open Quick View so customer/retailer picks exact Color & Size
-        if (meta.mode === 'options' && typeof window.openQuickViewModal === 'function') {
+        if (meta.mode === 'options') {
+            var qvFn = window.openQuickViewModal || window.openQuickView || window.openQV;
             window.closeReelsModal();
-            window.openQuickViewModal(p.id);
+            if (typeof qvFn === 'function') {
+                qvFn(p.id);
+            } else {
+                window.location.href = '/product.php?id=' + encodeURIComponent(p.id);
+            }
             return;
         }
         var sizes = (Array.isArray(p.sizes) ? p.sizes : (Array.isArray(p.size) ? p.size : []))
@@ -12367,8 +12374,10 @@ body.reels-open .dt-ai-launcher {
         var colors = (Array.isArray(p.colors) ? p.colors : (p.color ? [p.color] : []))
             .filter(function(c) { return String(c || '').trim() !== ''; });
         var opts = {
-            qty: meta.qty,
-            lot_type: meta.lotType || 'single',
+            // IMPORTANT: For full_set, qty = 1 set & full_set_pieces = pieces per set (prevents N*N bug!)
+            qty: meta.mode === 'full_set' ? 1 : meta.qty,
+            full_set_pieces: meta.mode === 'full_set' ? meta.qty : 1,
+            lot_type: meta.mode === 'full_set' ? 'full_set' : 'single',
             size: meta.mode === 'full_set' ? 'Full Set' : (sizes[0] || ''),
             color: meta.mode === 'full_set' ? 'All Colors' : (colors[0] || ''),
             openDrawer: true
