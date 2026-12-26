@@ -1188,12 +1188,27 @@
 
     function goToBanner(idx) {
         if (!bannerTrack) return;
-        bannerCurrent = (idx + bannerTotal) % bannerTotal;
+        bannerTotal = bannerTrack.children.length || 1;
+        bannerDots = document.querySelectorAll('.hero-banner-dot');
+        bannerCurrent = ((idx % bannerTotal) + bannerTotal) % bannerTotal;
         bannerTrack.style.transform = 'translateX(-' + bannerCurrent * 100 + '%)';
         bannerDots.forEach(function (dot, dIdx) {
             dot.classList.toggle('active', dIdx === bannerCurrent);
         });
     }
+    window.dtReinitShopBannerSlider = function () {
+        bannerCurrent = 0;
+        bannerDots = document.querySelectorAll('.hero-banner-dot');
+        bannerDots.forEach(function (dot) {
+            dot.onclick = function (e) {
+                e.stopPropagation();
+                goToBanner(parseInt(dot.getAttribute('data-slide') || '0', 10));
+                startBannerAutoplay();
+            };
+        });
+        goToBanner(0);
+        startBannerAutoplay();
+    };
 
     function startBannerAutoplay() {
         stopBannerAutoplay();

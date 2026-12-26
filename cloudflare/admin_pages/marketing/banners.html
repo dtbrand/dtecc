@@ -3445,6 +3445,8 @@ window.showToast = window.showToast || function(msg, type) {
                 <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill" data-placement="promo_strip" id="pillPromoCount">Promo Strips</a>
                 <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill" data-placement="sidebar" id="pillSidebarCount">Sidebar</a>
                 <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill" data-placement="popup" id="pillPopupCount">Promotional Popup</a>
+                <a href="/admin/marketing/banners.php?placement=signature_collection" class="dt-pill" data-placement="signature_collection" id="pillSigCount">Signature Collections</a>
+                <a href="/admin/marketing/banners.php?placement=shop_banner" class="dt-pill" data-placement="shop_banner" id="pillShopCount">Shop Hero Banner</a>
             </div>
 
             <!-- Active Banners Grid -->
@@ -3542,6 +3544,8 @@ window.showToast = window.showToast || function(msg, type) {
                         <option value="promo_strip">Promotional Strip</option>
                         <option value="sidebar">Sidebar Banner</option>
                         <option value="popup">Promotional Popup</option>
+                        <option value="signature_collection">Home: Signature Collections (3-Card Row)</option>
+                        <option value="shop_banner">Shop Page: Top Hero Banner Slider</option>
                     </select>
                 </div>
 
@@ -3702,6 +3706,8 @@ function dtRenderBanners(allBanners) {
     const promo = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'promo_strip').length;
     const sidebar = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'sidebar').length;
     const popup = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'popup').length;
+    const sig = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'signature_collection').length;
+    const shopB = DT_LIVE_BANNERS.filter(b => dtNormBannerPlacement(b.placement) === 'shop_banner').length;
 
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setText('kpiTotalBanners', String(total));
@@ -3714,6 +3720,8 @@ function dtRenderBanners(allBanners) {
     setText('pillPromoCount', 'Promo Strips (' + promo + ')');
     setText('pillSidebarCount', 'Sidebar (' + sidebar + ')');
     setText('pillPopupCount', 'Promotional Popup (' + popup + ')');
+    setText('pillSigCount', 'Signature Collections (' + sig + ')');
+    setText('pillShopCount', 'Shop Hero Banner (' + shopB + ')');
 
     // Sync active pill highlight to URL ?placement=...
     document.querySelectorAll('#dtBannerPillNav .dt-pill').forEach(pill => {
@@ -3731,17 +3739,25 @@ function dtRenderBanners(allBanners) {
         : DT_LIVE_BANNERS;
 
     if (visible.length === 0) {
-        const lblMap = { hero: 'Hero Sliders', slider: 'Hero Sliders', promo_strip: 'Promo Strips', sidebar: 'Sidebar', popup: 'Promotional Popup' };
+        const lblMap = { hero: 'Hero Sliders', slider: 'Hero Sliders', promo_strip: 'Promo Strips', sidebar: 'Sidebar', popup: 'Promotional Popup', signature_collection: 'Signature Collections', shop_banner: 'Shop Hero Banner' };
         const pLbl = lblMap[activePlacement] || activePlacement || 'this placement';
+        const seedBtnHtml = (activePlacement === 'signature_collection' || activePlacement === 'shop_banner')
+            ? '<button type="button" class="dt-btn-pale" onclick="dtSeedDefaultPlacement(\'' + activePlacement + '\', this)">Load Default 3 ' + (activePlacement === 'signature_collection' ? 'Cards' : 'Slides') + ' into D1</button>'
+            : '';
         grid.innerHTML =
             '<div style="grid-column:1/-1;background:#FFFFFF;border:1.5px dashed var(--dt-border);border-radius:12px;padding:36px;text-align:center;color:#64748B;">' +
             '<h4 style="margin:0 0 6px 0;color:#1E293B;">No banners found for ' + dtBannerEsc(pLbl) + '.</h4>' +
             '<p style="margin:0 0 14px;font-size:13px;">' +
-                (total > 0
-                    ? 'You have <strong>' + total + '</strong> live banner(s) under other placements.'
-                    : 'Click "Add New Banner" to create a live campaign in the database.') +
+                (activePlacement === 'signature_collection'
+                    ? 'The Home Page is currently showing the default 3 cards. Load them into D1 to edit, reorder, or replace!'
+                    : activePlacement === 'shop_banner'
+                      ? 'The Shop Page is currently showing the default 3 hero slides. Load them into D1 to edit, reorder, or replace!'
+                      : total > 0
+                        ? 'You have <strong>' + total + '</strong> live banner(s) under other placements.'
+                        : 'Click "Add New Banner" to create a live campaign in the database.') +
             '</p>' +
             '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+                seedBtnHtml +
                 (total > 0 && activePlacement
                     ? '<a href="/admin/marketing/banners.php" class="dt-btn-pale" style="text-decoration:none;" onclick="event.preventDefault();history.pushState({}, \'\', \'/admin/marketing/banners.php\');dtRenderBanners(DT_LIVE_BANNERS);">View All (' + total + ')</a>'
                     : '') +
@@ -3850,6 +3866,34 @@ async function dtDeleteBanner(id, btn) {
     }
 }
 
+async function dtSeedDefaultPlacement(placement, btn) {
+    const presets = {
+        signature_collection: [
+            { title: 'Royal Velvet & Zardozi Lehengas', subtitle: 'Handcrafted bridal couture from Surat', badge_text: 'BRIDAL COUTURE', button_text: 'Explore Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.png', display_order: 1 },
+            { title: 'Heritage Banarasi & Kanjivaram', subtitle: 'Pure zari handloom silk sarees', badge_text: 'FESTIVE SILKS', button_text: 'Explore Silks', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product2.png', display_order: 2 },
+            { title: 'Anarkali & Sharara Sets', subtitle: 'Party wear ethnic kurtis & ensembles', badge_text: 'PARTY WEAR', button_text: 'Explore Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.png', display_order: 3 },
+        ],
+        shop_banner: [
+            { title: 'Royal Banarasi & Kanjeevaram', subtitle: 'Flat 25% OFF • Pure Zari Heritage Weaves', badge_text: 'FESTIVE SILK UTSAV', button_text: 'Explore Sarees', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product1.png', display_order: 1 },
+            { title: 'Designer Anarkali & Kurtis', subtitle: 'From ₹1,499 • Pure Georgette & Cotton', badge_text: 'NEW SEASON DROP', button_text: 'Shop Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.png', display_order: 2 },
+            { title: 'Velvet & Zardozi Lehengas', subtitle: 'Complimentary Custom Fit Available', badge_text: 'ROYAL BRIDAL COUTURE', button_text: 'View Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.png', display_order: 3 },
+        ],
+    };
+    const items = presets[placement];
+    if (!items) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Loading into D1…'; }
+    try {
+        for (const it of items) {
+            await dtBannerApiPost({ action: 'create_banner', placement, status: 'active', ...it });
+        }
+        dtBannerNotify('Loaded 3 editable items into D1!', 'success');
+        await dtLoadLiveBanners();
+    } catch (err) {
+        dtBannerNotify(err.message || 'Could not seed defaults.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
 function openBannerModal() {
     const curPlacement = String(new URLSearchParams(window.location.search).get('placement') || 'hero').trim().toLowerCase();
     document.getElementById('modalHeading').innerHTML = '<span>Add Promotional Banner</span>';
@@ -3858,7 +3902,7 @@ function openBannerModal() {
     document.getElementById('inpTitle').value = '';
     document.getElementById('inpSubtitle').value = '';
     const selP = document.getElementById('inpPlacement');
-    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup'].includes(curPlacement) ? curPlacement : 'hero';
+    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup', 'signature_collection', 'shop_banner'].includes(curPlacement) ? curPlacement : 'hero';
     document.getElementById('inpBadge').value = '';
     document.getElementById('inpImageUrl').value = '/assets/images/product1.png';
     document.getElementById('inpMobImageUrl').value = '';
@@ -3879,7 +3923,7 @@ function openEditBannerModal(banner) {
     document.getElementById('inpSubtitle').value = banner.subtitle || '';
     const selP = document.getElementById('inpPlacement');
     const bp = String(banner.placement || 'hero').trim().toLowerCase();
-    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup'].includes(bp) ? bp : 'hero';
+    if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup', 'signature_collection', 'shop_banner'].includes(bp) ? bp : 'hero';
     document.getElementById('inpBadge').value = banner.badge_text || banner.badge || '';
     document.getElementById('inpImageUrl').value = banner.image_url || banner.image || '';
     document.getElementById('inpMobImageUrl').value = banner.image_mobile_url || banner.image_mobile || '';

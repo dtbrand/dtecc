@@ -194,6 +194,102 @@
         }
     }
 
+    function applySignatureCollections(banners) {
+        if (!Array.isArray(banners)) return;
+        var grid = document.querySelector('.collections-banner-grid');
+        if (!grid) return;
+        var cards = banners
+            .filter(function (b) {
+                var p = String(b.placement || '').trim().toLowerCase();
+                var st = String(b.status || 'active').trim().toLowerCase();
+                return p === 'signature_collection' && st === 'active';
+            })
+            .sort(function (a, b) {
+                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+            });
+        if (cards.length === 0) return; // keep default 3 cards until customized in Admin
+        grid.innerHTML = cards
+            .map(function (b, idx) {
+                var img = b.image_url || b.image || '/assets/images/product' + ((idx % 6) + 1) + '.png';
+                var isVid = isVideoUrl(img);
+                var title = b.title || 'Collection';
+                var badge = b.badge_text || b.badge || 'CURATED';
+                var cta = b.button_text || b.cta_text || 'Explore';
+                var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
+                var cls = idx % 3 === 0 ? 'col-bridal' : idx % 3 === 1 ? 'col-festive' : 'col-party';
+                var bgStyle = isVid
+                    ? 'position:relative;overflow:hidden;background:#181512;'
+                    : 'background-image:linear-gradient(180deg,rgba(15,12,8,0.12) 0%,rgba(15,12,8,0.78) 100%),url(\'' + esc(img) + '\');background-size:cover;background-position:center;';
+                var vidEl = isVid
+                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
+                    : '';
+                return (
+                    '<div class="col-banner-card ' + cls + '" style="cursor:pointer;' + bgStyle + '" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
+                    vidEl +
+                    '<div class="col-banner-content" style="position:relative;z-index:2;">' +
+                    '<span class="col-tag">' + esc(badge) + '</span>' +
+                    '<h3 class="col-title">' + esc(title) + '</h3>' +
+                    '<span class="col-link">' + esc(cta) + ' <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span>' +
+                    '</div></div>'
+                );
+            })
+            .join('');
+    }
+
+    function applyShopHeroBanners(banners) {
+        if (!Array.isArray(banners)) return;
+        var track = document.getElementById('heroBannerTrack');
+        if (!track) return;
+        var slides = banners
+            .filter(function (b) {
+                var p = String(b.placement || '').trim().toLowerCase();
+                var st = String(b.status || 'active').trim().toLowerCase();
+                return p === 'shop_banner' && st === 'active';
+            })
+            .sort(function (a, b) {
+                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+            });
+        if (slides.length === 0) return; // keep default 3 slides until customized in Admin
+        track.innerHTML = slides
+            .map(function (b, idx) {
+                var img = b.image_url || b.image || '/assets/images/product' + ((idx % 6) + 1) + '.png';
+                var isVid = isVideoUrl(img);
+                var title = b.title || 'Featured Collection';
+                var sub = b.subtitle || '';
+                var badge = b.badge_text || b.badge || 'FEATURED';
+                var cta = b.button_text || b.cta_text || 'Explore Collection';
+                var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
+                var cls = 'hero-slide-' + ((idx % 3) + 1);
+                var media = isVid
+                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
+                    : '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" />';
+                return (
+                    '<div class="hero-banner-slide ' + cls + '" style="cursor:pointer;" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
+                    '<div class="hero-slide-content">' +
+                    '<span class="hero-slide-tag">' + esc(badge) + '</span>' +
+                    '<h2 class="hero-slide-title">' + esc(title) + '</h2>' +
+                    (sub ? '<p class="hero-slide-desc">' + esc(sub) + '</p>' : '') +
+                    '<button type="button" class="hero-slide-btn dt-btn dt-btn-gold">' + esc(cta) + ' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button>' +
+                    '</div>' +
+                    '<div class="hero-slide-img-wrap">' + media + '</div>' +
+                    '</div>'
+                );
+            })
+            .join('');
+        var dotsWrap = document.getElementById('heroBannerDots');
+        if (dotsWrap) {
+            dotsWrap.innerHTML = slides
+                .map(function (_s, idx) {
+                    return '<span class="hero-banner-dot' + (idx === 0 ? ' active' : '') + '" data-slide="' + idx + '"></span>';
+                })
+                .join('');
+        }
+        track.style.transform = 'translateX(0%)';
+        if (typeof window.dtReinitShopBannerSlider === 'function') {
+            window.dtReinitShopBannerSlider();
+        }
+    }
+
     function applyPromoStrips(banners) {
         if (!Array.isArray(banners)) return;
         var strips = banners
@@ -708,6 +804,8 @@
                 }
                 applyPromoStrips(data.banners || data.hero_banners);
                 applyPromotionalPopup(data.banners || data.hero_banners);
+                applySignatureCollections(data.banners || data.hero_banners);
+                applyShopHeroBanners(data.banners || data.hero_banners);
             }
 
             if (pData && pData.success) {
