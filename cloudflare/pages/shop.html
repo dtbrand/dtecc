@@ -4300,8 +4300,8 @@ body.qv-modal-open #dtMobileBottomNav {
         var qtyStep = isWholesaleLot ? minQty : 1;
         var selectedQty = minQty;
         var canBuyInitial = isFullSet ? (p.in_stock !== false) : (stockNum > 0);
-        var qvAtcDefaultLabel = isFullSet ? 'ADD FULL SET TO BAG' : (isWholesaleLot ? 'ADD MCQ LOT TO BAG' : 'ADD TO BAG');
-        var qvBuyDefaultLabel = isFullSet ? 'BUY FULL SET NOW' : (isWholesaleLot ? 'BUY MCQ LOT NOW' : 'BUY NOW');
+        var qvAtcDefaultLabel = isFullSet ? 'ADD FULL SET TO BAG' : (isWholesaleLot ? 'ADD MCQ (' + wMcq + ' PCS)' : 'ADD TO BAG');
+        var qvBuyDefaultLabel = isFullSet ? 'BUY FULL SET NOW' : (isWholesaleLot ? 'BUY MCQ (' + wMcq + ' PCS)' : 'BUY NOW');
         var qvPriceSuffix = isLotMode && effPrice > 0 ? ' / pc' : '';
 
         var lotBreakdownHtml = '';

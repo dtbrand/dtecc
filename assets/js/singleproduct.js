@@ -706,12 +706,25 @@
             if (chosenSize) return vs === chosenSize.toLowerCase().trim();
             return true;
         });
+        if (!matched && chosenColor) {
+            matched = variants.find(function (v) {
+                return (
+                    String(v.status || 'active')
+                        .toLowerCase()
+                        .trim() === 'active' &&
+                    String(v.color || v.color_name || '')
+                        .toLowerCase()
+                        .trim() === chosenColor.toLowerCase().trim()
+                );
+            });
+        }
 
         return {
             variant_id: matched ? matched.id || matched.variant_id || null : null,
             sku: matched && matched.sku ? matched.sku : currentProduct.sku || '',
             color: chosenColor,
             size: chosenSize,
+            image: (matched && matched.image) || resolvePdpColorImage(chosenColor, currentProduct) || '',
             price: matched && Number(matched.price) > 0 ? Number(matched.price) : activeUnitPrice,
             stock:
                 matched && matched.stock_qty !== undefined
@@ -772,7 +785,11 @@
             selling_type: sel.selling_type,
             name: currentProduct.name,
             sku: sel.sku || currentProduct.sku,
-            image: currentProduct.image,
+            image:
+                sel.image ||
+                resolvePdpColorImage(sel.color, currentProduct) ||
+                currentProduct.primary_image ||
+                currentProduct.image,
             size: sel.size,
             color: sel.color,
             qty: currentQty,
@@ -831,7 +848,11 @@
             selling_type: sel.selling_type,
             name: currentProduct.name,
             sku: sel.sku || currentProduct.sku,
-            image: currentProduct.image,
+            image:
+                sel.image ||
+                resolvePdpColorImage(sel.color, currentProduct) ||
+                currentProduct.primary_image ||
+                currentProduct.image,
             size: sel.size,
             color: sel.color,
             qty: currentQty,
@@ -3647,7 +3668,15 @@
             }
             return;
         }
-        if (prod.in_stock === false || (Number(prod.stock_qty || 0) <= 0 && (prod.selling_type || '') !== 'full_set')) {
+        var hasActiveVarStock =
+            Array.isArray(prod.variants) &&
+            prod.variants.some(function (v) {
+                return v && String(v.status || 'active').toLowerCase() === 'active' && Number(v.stock_qty || 0) > 0;
+            });
+        if (
+            prod.in_stock === false ||
+            (Number(prod.stock_qty || 0) <= 0 && !hasActiveVarStock && (prod.selling_type || '') !== 'full_set')
+        ) {
             if (typeof window.showToast === 'function') {
                 window.showToast('This product is currently out of stock.');
             }
