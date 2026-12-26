@@ -17,37 +17,78 @@
 
     var PALETTE = [
         { name: 'Crimson Red', hex: '#991b1b' },
+        { name: 'Sindoor Red', hex: '#b91c1c' },
         { name: 'Ruby Red', hex: '#dc2626' },
-        { name: 'Deep Maroon', hex: '#831843' },
-        { name: 'Wine / Burgundy', hex: '#701a75' },
+        { name: 'Brick Red', hex: '#a52a2a' },
+        { name: 'Deep Maroon', hex: '#6b1126' },
+        { name: 'Wine Maroon', hex: '#581c2e' },
+        { name: 'Burgundy', hex: '#701a45' },
         { name: 'Rani Pink', hex: '#db2777' },
+        { name: 'Hot Pink', hex: '#ec4899' },
         { name: 'Rose Pink', hex: '#f43f5e' },
-        { name: 'Baby Pink', hex: '#f472b6' },
+        { name: 'Dusty Rose', hex: '#c08081' },
+        { name: 'Onion Pink', hex: '#b56576' },
+        { name: 'Baby Pink', hex: '#f9a8d4' },
+        { name: 'Peach Pink', hex: '#fda481' },
+        { name: 'Coral Pink', hex: '#fb7185' },
         { name: 'Magenta', hex: '#c026d3' },
+        { name: 'Fuchsia', hex: '#d946ef' },
         { name: 'Rust Orange', hex: '#c2410c' },
+        { name: 'Burnt Orange', hex: '#9a3412' },
+        { name: 'Terracotta', hex: '#cb6d51' },
         { name: 'Tangerine', hex: '#ea580c' },
+        { name: 'Saffron Orange', hex: '#f97316' },
+        { name: 'Copper Gold', hex: '#b87333' },
+        { name: 'Antique Gold', hex: '#a17a26' },
+        { name: 'Champagne Gold', hex: '#d4af6a' },
+        { name: 'Mustard Gold', hex: '#c58f1a' },
         { name: 'Mustard Yellow', hex: '#d97706' },
-        { name: 'Golden Yellow', hex: '#eab308' },
-        { name: 'Bottle Green', hex: '#166534' },
+        { name: 'Haldi Yellow', hex: '#eab308' },
+        { name: 'Lemon Yellow', hex: '#facc15' },
+        { name: 'Bottle Green', hex: '#14532d' },
+        { name: 'Dark Forest Green', hex: '#166534' },
         { name: 'Emerald Green', hex: '#15803d' },
         { name: 'Parrot Green', hex: '#22c55e' },
         { name: 'Mehendi Olive', hex: '#65a30d' },
+        { name: 'Olive Green', hex: '#556b2f' },
+        { name: 'Sage Green', hex: '#8fa998' },
+        { name: 'Pista Green', hex: '#a3c9a8' },
+        { name: 'Mint Green', hex: '#6ee7b7' },
+        { name: 'Rama Green', hex: '#0d9488' },
         { name: 'Peacock Teal', hex: '#0f766e' },
+        { name: 'Dark Teal', hex: '#115e59' },
         { name: 'Sea Green', hex: '#14b8a6' },
-        { name: 'Cyan Aqua', hex: '#06b6d4' },
-        { name: 'Royal Blue', hex: '#1e40af' },
+        { name: 'Turquoise', hex: '#06b6d4' },
+        { name: 'Morpankhi Blue', hex: '#0369a1' },
+        { name: 'Teal Blue', hex: '#0e7490' },
+        { name: 'Royal Blue', hex: '#1d4ed8' },
+        { name: 'Cobalt Blue', hex: '#1e40af' },
         { name: 'Navy Blue', hex: '#1e3a8a' },
-        { name: 'Sky Blue', hex: '#38bdf8' },
+        { name: 'Midnight Blue', hex: '#172554' },
         { name: 'Indigo Blue', hex: '#3730a3' },
-        { name: 'Lavender Purple', hex: '#9333ea' },
-        { name: 'Violet / Plum', hex: '#581c87' },
+        { name: 'Denim Blue', hex: '#4f6d9a' },
+        { name: 'Sky Blue', hex: '#38bdf8' },
+        { name: 'Powder Blue', hex: '#93c5fd' },
+        { name: 'Lavender', hex: '#a78bfa' },
+        { name: 'Lilac', hex: '#c4b5fd' },
+        { name: 'Mauve', hex: '#9d7aa6' },
+        { name: 'Purple', hex: '#7e22ce' },
+        { name: 'Jamun Purple', hex: '#581c87' },
+        { name: 'Wine Purple', hex: '#4c1d4c' },
         { name: 'Jet Black', hex: '#18181b' },
         { name: 'Charcoal Grey', hex: '#3f3f46' },
+        { name: 'Steel Grey', hex: '#6b7280' },
         { name: 'Silver Grey', hex: '#9ca3af' },
-        { name: 'Pearl White', hex: '#ffffff' },
-        { name: 'Off White / Cream', hex: '#fef9c3' },
-        { name: 'Beige / Biscuit', hex: '#d6d3d1' },
-        { name: 'Chocolate Brown', hex: '#78350f' },
+        { name: 'Light Grey', hex: '#d1d5db' },
+        { name: 'Pearl White', hex: '#f8fafc' },
+        { name: 'Ivory Cream', hex: '#f5f0e1' },
+        { name: 'Off White', hex: '#f3f1ea' },
+        { name: 'Cream Gold', hex: '#ede2c4' },
+        { name: 'Beige', hex: '#d6c7b2' },
+        { name: 'Taupe', hex: '#8c7a6b' },
+        { name: 'Chocolate Brown', hex: '#6b3a1e' },
+        { name: 'Coffee Brown', hex: '#4e2e1e' },
+        { name: 'Saddle Brown', hex: '#8b4513' },
     ];
 
     var SIZE_PRESETS = [
@@ -62,8 +103,11 @@
         'XXL (44)',
     ];
 
-    var colours = []; // [{ name, hex }]
+    var colours = []; // [{ name, hex, image }]
     var sizes = []; // [name]
+    var pendingColourImage = '';
+    var pendingColourUploading = false;
+    var lastAutoColourIdx = -1;
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -94,7 +138,28 @@
         return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
     }
 
-    /** Closest trade name to a picked swatch. Only ever a suggestion. */
+    function rgbToHex(r, g, b) {
+        var c = function (n) {
+            var h = Math.max(0, Math.min(255, Math.round(n))).toString(16);
+            return h.length === 1 ? '0' + h : h;
+        };
+        return ('#' + c(r) + c(g) + c(b)).toUpperCase();
+    }
+
+    /** Perceptual redmean color distance (far more accurate than naive RGB for fabrics). */
+    function colorDist(a, b) {
+        var rmean = (a.r + b.r) / 2;
+        var dr = a.r - b.r;
+        var dg = a.g - b.g;
+        var db = a.b - b.b;
+        return Math.sqrt(
+            (2 + rmean / 256) * dr * dr +
+                4 * dg * dg +
+                (2 + (255 - rmean) / 256) * db * db
+        );
+    }
+
+    /** Closest real Indian trade colour name to any hex swatch. */
     function closestColourName(hex) {
         var t = hexToRgb(hex);
         if (!t) {
@@ -104,13 +169,375 @@
             bestD = Infinity;
         for (var i = 0; i < PALETTE.length; i++) {
             var c = hexToRgb(PALETTE[i].hex);
-            var d = Math.pow(t.r - c.r, 2) + Math.pow(t.g - c.g, 2) + Math.pow(t.b - c.b, 2);
+            var d = colorDist(t, c);
             if (d < bestD) {
                 bestD = d;
                 best = PALETTE[i].name;
             }
         }
         return best;
+    }
+
+    /**
+     * AI Center-Weighted Dominant Garment Colour Detector.
+     * Samples the uploaded photo on a tiny offscreen canvas, ignores pure white/grey
+     * studio backgrounds and extreme shadow borders, clusters vibrant fabric hues,
+     * and returns up to 3 real Indian trade colour candidates.
+     */
+    function detectImageDominantColours(file) {
+        return new Promise(function (resolve) {
+            var objUrl = '';
+            try {
+                objUrl = URL.createObjectURL(file);
+            } catch (_e) {
+                resolve([]);
+                return;
+            }
+            var img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = function () {
+                try {
+                    var maxSide = 120;
+                    var w = img.naturalWidth || img.width || maxSide;
+                    var h = img.naturalHeight || img.height || maxSide;
+                    var scale = Math.min(1, maxSide / Math.max(w, h));
+                    var cw = Math.max(16, Math.round(w * scale));
+                    var ch = Math.max(16, Math.round(h * scale));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = cw;
+                    canvas.height = ch;
+                    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, cw, ch);
+                    var data = ctx.getImageData(0, 0, cw, ch).data;
+
+                    function bucketPixels(strictFilter) {
+                        var buckets = {};
+                        for (var y = 0; y < ch; y++) {
+                            var ny = (y / ch) * 2 - 1;
+                            for (var x = 0; x < cw; x++) {
+                                var nx = (x / cw) * 2 - 1;
+                                var idx = (y * cw + x) * 4;
+                                var a = data[idx + 3];
+                                if (a < 180) continue;
+                                var r = data[idx];
+                                var g = data[idx + 1];
+                                var b = data[idx + 2];
+                                var mx = Math.max(r, g, b);
+                                var mn = Math.min(r, g, b);
+                                var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                                var sat = mx === 0 ? 0 : (mx - mn) / mx;
+                                if (strictFilter) {
+                                    // Skip studio white/off-white backdrop, pale grey wall & crushed black shadow noise
+                                    if (luma > 236 && sat < 0.16) continue;
+                                    if (luma > 196 && sat < 0.08) continue;
+                                    if (luma < 18 && sat < 0.22) continue;
+                                }
+                                var distCenter = Math.sqrt(nx * nx + ny * ny);
+                                var centerW = Math.max(0.25, 1.35 - distCenter * 0.78);
+                                var outerPenalty = Math.abs(nx) > 0.82 || Math.abs(ny) > 0.82 ? 0.35 : 1;
+                                var score = centerW * outerPenalty * (strictFilter ? 1 + sat * 1.45 : 1);
+                                var kr = Math.min(240, Math.round(r / 24) * 24);
+                                var kg = Math.min(240, Math.round(g / 24) * 24);
+                                var kb = Math.min(240, Math.round(b / 24) * 24);
+                                var key = kr + ',' + kg + ',' + kb;
+                                var bk = buckets[key];
+                                if (!bk) {
+                                    buckets[key] = { rSum: r * score, gSum: g * score, bSum: b * score, w: score };
+                                } else {
+                                    bk.rSum += r * score;
+                                    bk.gSum += g * score;
+                                    bk.bSum += b * score;
+                                    bk.w += score;
+                                }
+                            }
+                        }
+                        return Object.keys(buckets)
+                            .map(function (k) {
+                                var bk = buckets[k];
+                                return {
+                                    r: bk.rSum / bk.w,
+                                    g: bk.gSum / bk.w,
+                                    b: bk.bSum / bk.w,
+                                    w: bk.w,
+                                };
+                            })
+                            .sort(function (x, y) {
+                                return y.w - x.w;
+                            });
+                    }
+
+                    var rawList = bucketPixels(true);
+                    if (!rawList.length) {
+                        rawList = bucketPixels(false);
+                    }
+                    // Merge visually close buckets into clean colour clusters
+                    var clusters = [];
+                    var totalW = 0;
+                    for (var i = 0; i < rawList.length; i++) {
+                        var p = rawList[i];
+                        totalW += p.w;
+                        var merged = false;
+                        for (var j = 0; j < clusters.length; j++) {
+                            var cl = clusters[j];
+                            if (colorDist(p, cl) < 52) {
+                                var nw = cl.w + p.w;
+                                cl.r = (cl.r * cl.w + p.r * p.w) / nw;
+                                cl.g = (cl.g * cl.w + p.g * p.w) / nw;
+                                cl.b = (cl.b * cl.w + p.b * p.w) / nw;
+                                cl.w = nw;
+                                merged = true;
+                                break;
+                            }
+                        }
+                        if (!merged) {
+                            clusters.push({ r: p.r, g: p.g, b: p.b, w: p.w });
+                        }
+                    }
+                    clusters.sort(function (x, y) {
+                        return y.w - x.w;
+                    });
+                    var out = [];
+                    var usedNames = {};
+                    for (var k = 0; k < clusters.length && out.length < 3; k++) {
+                        var cl2 = clusters[k];
+                        var hex = rgbToHex(cl2.r, cl2.g, cl2.b);
+                        var name = closestColourName(hex);
+                        if (!name || usedNames[name]) continue;
+                        usedNames[name] = true;
+                        out.push({
+                            name: name,
+                            hex: hex,
+                            pct: totalW > 0 ? Math.max(1, Math.round((cl2.w / totalW) * 100)) : 0,
+                        });
+                    }
+                    URL.revokeObjectURL(objUrl);
+                    resolve(out);
+                } catch (_err) {
+                    URL.revokeObjectURL(objUrl);
+                    resolve([]);
+                }
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(objUrl);
+                resolve([]);
+            };
+            img.src = objUrl;
+        });
+    }
+
+    /** Smart uploader helper (prefers auto-WebP dtSmartUploadMedia when loaded). */
+    function smartUploadColourFile(file) {
+        if (typeof window.dtSmartUploadMedia === 'function') {
+            var csrf =
+                window.DT_ADMIN_CSRF_TOKEN ||
+                window.DT_CSRF_TOKEN ||
+                (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                '';
+            return window
+                .dtSmartUploadMedia(file, { csrfToken: csrf })
+                .then(function (r) {
+                    var u = (r && r.payload && (r.payload.url || r.payload.public_url)) || '';
+                    if (!u) throw new Error('Upload returned no image URL.');
+                    return u;
+                });
+        }
+        if (typeof window.dtUploadMedia === 'function') {
+            return window.dtUploadMedia(file);
+        }
+        return Promise.reject(new Error('The uploader is not loaded on this page.'));
+    }
+
+    function renderColourPhotoPreview(src, label) {
+        var prev = el('dtColorPhotoPreview');
+        if (!prev) return;
+        if (!src) {
+            prev.style.display = 'none';
+            prev.innerHTML = '';
+            return;
+        }
+        prev.style.display = 'inline-flex';
+        prev.innerHTML =
+            '<img src="' +
+            esc(src) +
+            '" alt="" style="width:28px; height:28px; object-fit:cover; border-radius:4px; border:1px solid #D4AF37;">' +
+            '<button type="button" id="dtClearColorPhotoBtn" title="Clear colour photo"' +
+            ' style="position:absolute; top:-6px; right:-6px; width:16px; height:16px; border-radius:50%; border:1px solid #fff; background:#b32d2e; color:#fff; font-size:10px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;">&times;</button>';
+        if (label) {
+            prev.title = label;
+        }
+    }
+
+    function renderColourAiStatus(message, candidates, color) {
+        var box = el('dtColorAiStatus');
+        if (!box) return;
+        if (!message && (!candidates || !candidates.length)) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+        }
+        box.style.display = 'flex';
+        var html =
+            '<span style="font-size:11px; font-weight:700; color:' +
+            esc(color || '#5A4210') +
+            ';">' +
+            esc(message || '') +
+            '</span>';
+        if (candidates && candidates.length) {
+            html += candidates
+                .map(function (c, i) {
+                    return (
+                        '<button type="button" data-ai-shade-idx="' +
+                        i +
+                        '" data-ai-shade-hex="' +
+                        esc(c.hex) +
+                        '" data-ai-shade-name="' +
+                        esc(c.name) +
+                        '" style="display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; border:1px solid ' +
+                        (i === 0 ? '#8A681F' : '#D4AF37') +
+                        '; background:' +
+                        (i === 0 ? '#FAF5E8' : '#fff') +
+                        '; color:#181512; font-size:10.5px; font-weight:700; cursor:pointer;">' +
+                        '<span style="width:9px; height:9px; border-radius:50%; background:' +
+                        esc(c.hex) +
+                        '; border:1px solid rgba(0,0,0,0.2);"></span>' +
+                        '<span>' +
+                        esc(c.name) +
+                        (c.pct ? ' ' + c.pct + '%' : '') +
+                        '</span></button>'
+                    );
+                })
+                .join('');
+        }
+        box.innerHTML = html;
+    }
+
+    function updateMatchingRowsForColour(colourName, hex, imageUrl) {
+        var rows = document.querySelectorAll('#dtVariantRows tr[data-vrow]');
+        var cLow = String(colourName || '').toLowerCase();
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (String(r.getAttribute('data-vcolour') || '').toLowerCase() !== cLow) continue;
+            if (hex) r.setAttribute('data-vhex', hex);
+            if (imageUrl) {
+                r.setAttribute('data-vimage', imageUrl);
+                var th = r.querySelector('[data-vthumb]');
+                if (th) {
+                    th.innerHTML =
+                        '<img src="' +
+                        esc(imageUrl) +
+                        '" alt="" style="width:38px; height:38px; object-fit:cover; border-radius:4px; border:1px solid #c3c4c7;">';
+                }
+            }
+        }
+    }
+
+    function handleColourPhotoSelected(file) {
+        if (!file) return;
+        if (!/^image\//i.test(file.type || '') && !/\.(jpe?g|png|webp|avif|bmp|gif)$/i.test(file.name || '')) {
+            toast('Please select a valid image file (JPG, PNG, WebP).', 'error');
+            return;
+        }
+        var picker = el('varColorPicker');
+        var hexEl = el('varColorHex');
+        var nameEl = el('varColorName');
+        var btn = el('dtColorPhotoBtn');
+        var origBtnHtml = btn ? btn.innerHTML : '';
+
+        var localPreview = '';
+        try {
+            localPreview = URL.createObjectURL(file);
+        } catch (_e) {}
+        renderColourPhotoPreview(localPreview, file.name);
+        renderColourAiStatus('AI checking real colour & uploading photo…', [], '#8A681F');
+        pendingColourUploading = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Analyzing…';
+        }
+
+        Promise.all([
+            detectImageDominantColours(file),
+            smartUploadColourFile(file).catch(function (err) {
+                return { __uploadError: err };
+            }),
+        ]).then(function (res) {
+            pendingColourUploading = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
+            }
+            var candidates = res[0] || [];
+            var upRes = res[1];
+            var uploadedUrl = '';
+            if (upRes && typeof upRes === 'string') {
+                uploadedUrl = upRes;
+                pendingColourImage = uploadedUrl;
+                renderColourPhotoPreview(uploadedUrl, file.name);
+            } else {
+                var errMsg = (upRes && upRes.__uploadError && upRes.__uploadError.message) || 'Photo upload failed.';
+                toast(errMsg, 'error');
+            }
+
+            if (!candidates.length) {
+                renderColourAiStatus(
+                    uploadedUrl
+                        ? 'Photo uploaded — could not detect colour automatically, pick a shade or type name.'
+                        : 'Could not detect colour from image.',
+                    [],
+                    uploadedUrl ? '#5A4210' : '#b32d2e'
+                );
+                return;
+            }
+
+            var top = candidates[0];
+            if (picker) picker.value = top.hex;
+            if (hexEl) hexEl.value = top.hex;
+            if (nameEl) nameEl.value = top.name;
+
+            // Auto-save colour + uploaded photo straight into colours[] & variant rows!
+            if (uploadedUrl) {
+                var existingIdx = -1;
+                for (var i = 0; i < colours.length; i++) {
+                    if (colours[i].name.toLowerCase() === top.name.toLowerCase()) {
+                        existingIdx = i;
+                        break;
+                    }
+                }
+                if (existingIdx !== -1) {
+                    colours[existingIdx].hex = top.hex;
+                    colours[existingIdx].image = uploadedUrl;
+                    lastAutoColourIdx = existingIdx;
+                    updateMatchingRowsForColour(top.name, top.hex, uploadedUrl);
+                    renderColourChips();
+                    renderColourAiStatus(
+                        'AI updated "' + top.name + '" (' + top.hex + ') & linked photo. Other shades:',
+                        candidates,
+                        '#15803D'
+                    );
+                    toast('AI detected "' + top.name + '" & updated its photo!', 'success');
+                } else {
+                    colours.push({ name: top.name.slice(0, 50), hex: top.hex, image: uploadedUrl });
+                    lastAutoColourIdx = colours.length - 1;
+                    pendingColourImage = '';
+                    if (nameEl) nameEl.value = '';
+                    renderColourChips();
+                    buildMatrix();
+                    updateMatchingRowsForColour(top.name, top.hex, uploadedUrl);
+                    renderColourAiStatus(
+                        'AI saved "' + top.name + '" (' + top.hex + ') with photo! Tap to switch shade:',
+                        candidates,
+                        '#15803D'
+                    );
+                    toast('AI detected "' + top.name + '" & saved photo to colour!', 'success');
+                }
+            } else {
+                renderColourAiStatus(
+                    'AI detected "' + top.name + '" (' + top.hex + '). Tap a shade:',
+                    candidates,
+                    '#8A681F'
+                );
+            }
+        });
     }
 
     function renderColourChips() {
@@ -124,12 +551,17 @@
         }
         box.innerHTML = colours
             .map(function (c, i) {
+                var swatch = c.image
+                    ? '<img src="' +
+                      esc(c.image) +
+                      '" alt="" style="width:18px; height:18px; border-radius:4px; object-fit:cover; border:1px solid #D4AF37;">'
+                    : '<span style="width:10px; height:10px; border-radius:50%; background:' +
+                      esc(c.hex) +
+                      '; display:inline-block; border:1px solid #fff;"></span>';
                 return (
                     '<span class="adm-badge gold" style="display:inline-flex; align-items:center; gap:5px;' +
                     ' font-size:11px; padding:3px 8px;">' +
-                    '<span style="width:10px; height:10px; border-radius:50%; background:' +
-                    esc(c.hex) +
-                    '; display:inline-block; border:1px solid #fff;"></span>' +
+                    swatch +
                     '<span>' +
                     esc(c.name) +
                     '</span>' +
@@ -293,32 +725,39 @@
             return;
         }
         var keep = currentRows();
+        var colourImgMap = {};
+        colours.forEach(function (c) {
+            if (c.name && c.image) {
+                colourImgMap[c.name.toLowerCase()] = c.image;
+            }
+        });
         var pairs = [];
         if (colours.length && sizes.length) {
             colours.forEach(function (c) {
                 sizes.forEach(function (s) {
-                    pairs.push({ colour: c.name, hex: c.hex, size: s });
+                    pairs.push({ colour: c.name, hex: c.hex, image: c.image || '', size: s });
                 });
             });
         } else if (colours.length) {
             colours.forEach(function (c) {
-                pairs.push({ colour: c.name, hex: c.hex, size: '' });
+                pairs.push({ colour: c.name, hex: c.hex, image: c.image || '', size: '' });
             });
         } else {
             sizes.forEach(function (s) {
-                pairs.push({ colour: '', hex: '', size: s });
+                pairs.push({ colour: '', hex: '', image: '', size: s });
             });
         }
 
         body.innerHTML = '';
         pairs.forEach(function (p) {
             var prev = keep[rowKey(p.colour, p.size)] || {};
+            var fallbackImg = p.image || colourImgMap[String(p.colour || '').toLowerCase()] || '';
             body.appendChild(
                 buildRow({
                     colour: p.colour,
                     size: p.size,
                     hex: p.hex || prev.hex || '',
-                    image: prev.image || '',
+                    image: prev.image || fallbackImg || '',
                     sku: prev.sku || '',
                     stock_qty: prev.stock_qty || 0,
                     mcq_ratio: prev.mcq_ratio || 1,
@@ -343,13 +782,35 @@
             toast('Type a colour name.');
             return;
         }
+        if (pendingColourUploading) {
+            toast('Please wait — colour photo is still uploading.', 'info');
+            return;
+        }
+        var foundIdx = -1;
         for (var i = 0; i < colours.length; i++) {
             if (colours[i].name.toLowerCase() === name.toLowerCase()) {
-                toast('"' + name + '" is already on the list.');
-                return;
+                foundIdx = i;
+                break;
             }
         }
-        colours.push({ name: name.slice(0, 50), hex: hex });
+        if (foundIdx !== -1) {
+            if (pendingColourImage) {
+                colours[foundIdx].hex = hex;
+                colours[foundIdx].image = pendingColourImage;
+                updateMatchingRowsForColour(colours[foundIdx].name, hex, pendingColourImage);
+                pendingColourImage = '';
+                renderColourPhotoPreview('');
+                renderColourChips();
+                toast('Updated photo for "' + name + '".', 'success');
+                return;
+            }
+            toast('"' + name + '" is already on the list.');
+            return;
+        }
+        colours.push({ name: name.slice(0, 50), hex: hex, image: pendingColourImage || '' });
+        pendingColourImage = '';
+        lastAutoColourIdx = -1;
+        renderColourPhotoPreview('');
         if (nameEl) {
             nameEl.value = '';
         }
@@ -379,17 +840,12 @@
     }
 
     function uploadRowPhoto(row, file) {
-        if (typeof window.dtUploadMedia !== 'function') {
-            toast('The uploader is not loaded on this page.');
-            return;
-        }
         var thumb = row.querySelector('[data-vthumb]');
         if (thumb) {
             thumb.innerHTML = '<span style="font-size:9.5px; color:#646970;">Uploading…</span>';
         }
         row.setAttribute('data-uploading', '1');
-        window
-            .dtUploadMedia(file)
+        smartUploadColourFile(file)
             .then(function (url) {
                 row.removeAttribute('data-uploading');
                 row.setAttribute('data-vimage', url);
@@ -399,6 +855,16 @@
                         esc(url) +
                         '" alt="" style="width:38px; height:38px;' +
                         ' object-fit:cover; border-radius:4px; border:1px solid #c3c4c7;">';
+                }
+                var cName = String(row.getAttribute('data-vcolour') || '').trim();
+                if (cName) {
+                    for (var i = 0; i < colours.length; i++) {
+                        if (colours[i].name.toLowerCase() === cName.toLowerCase() && !colours[i].image) {
+                            colours[i].image = url;
+                            renderColourChips();
+                            break;
+                        }
+                    }
                 }
             })
             .catch(function (err) {
@@ -459,15 +925,17 @@
             }
             var hex = String(v.color_hex || v.hex || '').trim() || closestHexFor(colour);
             if (colour) {
-                var known = false;
+                var knownIdx = -1;
                 for (var i = 0; i < colours.length; i++) {
                     if (colours[i].name.toLowerCase() === colour.toLowerCase()) {
-                        known = true;
+                        knownIdx = i;
                         break;
                     }
                 }
-                if (!known) {
-                    colours.push({ name: colour, hex: hex });
+                if (knownIdx === -1) {
+                    colours.push({ name: colour, hex: hex, image: v.image || '' });
+                } else if (!colours[knownIdx].image && v.image) {
+                    colours[knownIdx].image = v.image;
                 }
             }
             if (size && sizes.indexOf(size) === -1) {
@@ -715,6 +1183,19 @@
         if (addC) {
             addC.addEventListener('click', addColour);
         }
+        var colorPhotoBtn = el('dtColorPhotoBtn');
+        var colorPhotoInp = el('varColorPhotoInput');
+        if (colorPhotoBtn && colorPhotoInp) {
+            colorPhotoBtn.addEventListener('click', function () {
+                colorPhotoInp.click();
+            });
+            colorPhotoInp.addEventListener('change', function () {
+                if (colorPhotoInp.files && colorPhotoInp.files[0]) {
+                    handleColourPhotoSelected(colorPhotoInp.files[0]);
+                }
+                colorPhotoInp.value = '';
+            });
+        }
         var addS = el('dtAddSizeBtn');
         if (addS) {
             addS.addEventListener('click', function () {
@@ -756,6 +1237,49 @@
                 return;
             }
 
+            var clearColPhoto = t.closest('#dtClearColorPhotoBtn');
+            if (clearColPhoto) {
+                pendingColourImage = '';
+                renderColourPhotoPreview('');
+                renderColourAiStatus('', [], '');
+                return;
+            }
+
+            var aiShade = t.closest('[data-ai-shade-name]');
+            if (aiShade) {
+                var sHex = aiShade.getAttribute('data-ai-shade-hex') || '#8A681F';
+                var sName = aiShade.getAttribute('data-ai-shade-name') || '';
+                if (picker) picker.value = sHex;
+                if (hexEl) hexEl.value = sHex;
+                if (lastAutoColourIdx >= 0 && colours[lastAutoColourIdx]) {
+                    var oldName = colours[lastAutoColourIdx].name;
+                    var dup = colours.some(function (c, idx) {
+                        return idx !== lastAutoColourIdx && c.name.toLowerCase() === sName.toLowerCase();
+                    });
+                    if (!dup) {
+                        var keepImg = colours[lastAutoColourIdx].image || '';
+                        colours[lastAutoColourIdx].name = sName;
+                        colours[lastAutoColourIdx].hex = sHex;
+                        var rows = document.querySelectorAll('#dtVariantRows tr[data-vrow]');
+                        for (var ri = 0; ri < rows.length; ri++) {
+                            if (String(rows[ri].getAttribute('data-vcolour') || '').toLowerCase() === oldName.toLowerCase()) {
+                                rows[ri].setAttribute('data-vcolour', sName);
+                                rows[ri].setAttribute('data-vhex', sHex);
+                                if (keepImg) rows[ri].setAttribute('data-vimage', keepImg);
+                                var tdCol = rows[ri].children[1];
+                                if (tdCol) tdCol.textContent = sName;
+                            }
+                        }
+                        renderColourChips();
+                        if (typeof window.dtRecalculateFullSetPreview === 'function') window.dtRecalculateFullSetPreview();
+                        toast('Switched colour to "' + sName + '" (' + sHex + ').', 'success');
+                        return;
+                    }
+                }
+                if (nameEl) nameEl.value = sName;
+                return;
+            }
+
             var preset = t.closest('[data-size-preset]');
             if (preset) {
                 addSize(preset.getAttribute('data-size-preset'));
@@ -764,7 +1288,10 @@
 
             var dropC = t.closest('[data-drop-colour]');
             if (dropC) {
-                colours.splice(parseInt(dropC.getAttribute('data-drop-colour'), 10), 1);
+                var dropIdx = parseInt(dropC.getAttribute('data-drop-colour'), 10);
+                colours.splice(dropIdx, 1);
+                if (dropIdx === lastAutoColourIdx) lastAutoColourIdx = -1;
+                else if (dropIdx < lastAutoColourIdx) lastAutoColourIdx--;
                 renderColourChips();
                 buildMatrix();
                 return;
