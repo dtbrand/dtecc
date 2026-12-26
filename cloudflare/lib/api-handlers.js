@@ -8323,6 +8323,38 @@ async function handleMediaAndStorage(request, url, env, session, path) {
                 return jsonResponse({ success: false, message: 'Too many chunks requested for this file.' }, 400);
             }
 
+            await ensureMediaDedupeColumns();
+            const initHash = String(body.content_hash || '').trim().toLowerCase().slice(0, 128);
+            const skipDedupe = url.searchParams.get('skip_dedupe') === '1' || body.skip_dedupe === true;
+            if (initHash && /^[a-f0-9]{64}$/.test(initHash) && !skipDedupe) {
+                const existingChunkDup = await env.DB.prepare(
+                    'SELECT * FROM media_files WHERE content_hash = ? ORDER BY id ASC LIMIT 1'
+                )
+                    .bind(initHash)
+                    .first()
+                    .catch(() => null);
+                if (existingChunkDup && existingChunkDup.public_url) {
+                    return jsonResponse(
+                        {
+                            success: true,
+                            duplicate: true,
+                            deduplicated: true,
+                            file_key: existingChunkDup.file_key,
+                            filename: existingChunkDup.filename,
+                            url: existingChunkDup.public_url,
+                            public_url: existingChunkDup.public_url,
+                            size: Number(existingChunkDup.size_bytes || totalSize),
+                            size_bytes: Number(existingChunkDup.size_bytes || totalSize),
+                            content_type: existingChunkDup.content_type || metaCheck.cleanMime,
+                            storage_backend: existingChunkDup.storage_backend || 'cloudflare_kv_chunked',
+                            content_hash: initHash,
+                            message: 'Duplicate video/file detected before upload — reused existing copy (0 B uploaded).',
+                        },
+                        200
+                    );
+                }
+            }
+
             const rand = new Uint8Array(4);
             crypto.getRandomValues(rand);
             const fileKey = `uploads/dt_${Date.now()}_${toBase64Url(rand)}.${metaCheck.ext}`;
@@ -8388,6 +8420,14 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             }
             try {
                 const stored = await completeChunkedUpload(env, upSess);
+                const compHash = String(body.content_hash || '').trim().toLowerCase().slice(0, 128);
+                if (compHash && /^[a-f0-9]{64}$/.test(compHash)) {
+                    await ensureMediaDedupeColumns();
+                    await env.DB.prepare('UPDATE media_files SET content_hash = ? WHERE file_key = ?')
+                        .bind(compHash, stored.file_key)
+                        .run()
+                        .catch(() => null);
+                }
                 await logAudit(
                     env,
                     session.admin.email,
@@ -8397,7 +8437,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
                     `Uploaded ${stored.filename} (${stored.storage_backend}, ${stored.total_chunks} chunks)`,
                     request
                 );
-                return jsonResponse({ success: true, public_url: stored.url, ...stored }, 201);
+                return jsonResponse({ success: true, public_url: stored.url, content_hash: compHash, ...stored }, 201);
             } catch (err) {
                 return jsonResponse({ success: false, message: err instanceof Error ? err.message : 'Upload finalization failed.' }, 409);
             }

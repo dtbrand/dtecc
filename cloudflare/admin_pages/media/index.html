@@ -3423,6 +3423,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <div id="mlDedupeProgWrap" style="display:none; margin-top:6px; height:6px; background:#FFE4E6; border-radius:999px; overflow:hidden;">
                         <div id="mlDedupeProgFill" style="height:100%; width:0%; background:linear-gradient(90deg,#BE123C,#FB7185); transition:width 0.2s ease;"></div>
                     </div>
+                    <div id="mlDedupePreview" style="display:none; margin-top:8px; padding:10px 12px; background:#fff; border:1px solid #FECDD3; border-radius:9px; flex-direction:column; gap:8px;"></div>
                 </div>
 
                 <!-- Media Grid / List -->
@@ -3517,7 +3518,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 
-<script src="/admin/assets/js/media-optimizer.js?v=opt3"></script>
+<script src="/admin/assets/js/media-optimizer.js?v=opt4"></script>
 <script src="/admin/assets/js/media-deep-optimizer.js?v=dopt2"></script>
 <script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
 <script>
@@ -3985,7 +3986,90 @@ window.showToast = window.showToast || function(msg, type) {
         const dedupeStatsTxt = document.getElementById('mlDedupeStatsText');
         const dedupeProgWrap = document.getElementById('mlDedupeProgWrap');
         const dedupeProgFill = document.getElementById('mlDedupeProgFill');
+        const dedupePreview = document.getElementById('mlDedupePreview');
         let dedupeBusy = false;
+
+        function renderDedupePreview(scan) {
+            if (!dedupePreview) return;
+            if (!scan || !Array.isArray(scan.groups) || !scan.groups.length) {
+                dedupePreview.style.display = 'none';
+                dedupePreview.innerHTML = '';
+                return;
+            }
+            const shown = scan.groups.slice(0, 6);
+            const rowsHtml = shown.map((g, gi) => {
+                const k = g.keep;
+                const keepThumb = k.kind === 'video'
+                    ? '<video src="' + esc(k.url) + '" muted playsinline preload="metadata" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:2px solid #15803D;"></video>'
+                    : '<img src="' + esc(k.url) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:2px solid #15803D;">';
+                const dupThumbs = g.deletes.slice(0, 4).map((d) => {
+                    const t = d.kind === 'video'
+                        ? '<video src="' + esc(d.url) + '" muted playsinline preload="metadata" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:2px solid #E11D48;opacity:0.8;"></video>'
+                        : '<img src="' + esc(d.url) + '" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:2px solid #E11D48;opacity:0.8;">';
+                    return '<div title="Will delete: ' + esc(d.name) + ' (' + esc(fmtBytes(d.size)) + ')" style="position:relative;">' + t + '</div>';
+                }).join('');
+                const extra = g.deletes.length > 4 ? '<span style="font-size:0.7rem;font-weight:700;color:#9F1239;">+' + (g.deletes.length - 4) + '</span>' : '';
+                return (
+                    '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:7px 9px;background:#FFFBFB;border:1px solid #FFE4E6;border-radius:8px;font-size:0.72rem;">' +
+                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                            '<span style="font-weight:800;color:#15803D;">KEEP</span>' + keepThumb +
+                            '<span style="color:#64748B;">&larr; ' + esc(g.reason === 'exact' ? 'EXACT' : 'VISUAL') + ' &larr;</span>' +
+                            '<span style="font-weight:800;color:#BE123C;">DEL (' + g.deletes.length + ')</span>' + dupThumbs + extra +
+                        '</div>' +
+                        '<div style="display:flex;align-items:center;gap:8px;">' +
+                            '<span style="font-weight:700;color:#9F1239;">Save ' + esc(fmtBytes(g.reclaim_bytes)) + '</span>' +
+                            '<button type="button" class="ml-btn del" data-del-grp="' + gi + '" style="height:26px;padding:0 9px;">Delete</button>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+            const moreTxt = scan.groups.length > 6 ? '<div style="font-size:0.7rem;color:#64748B;">Showing top 6 of ' + scan.groups.length + ' duplicate groups.</div>' : '';
+            dedupePreview.innerHTML =
+                '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:0.74rem;font-weight:800;color:#881337;">' +
+                    '<span>Review ' + scan.groups.length + ' Duplicate Group(s) &bull; ' + scan.duplicateCount + ' File(s) &bull; ' + esc(fmtBytes(scan.reclaimableBytes)) + ' Recoverable</span>' +
+                    '<button type="button" id="mlDedupePreviewDelAll" class="ml-btn del" style="height:26px;padding:0 10px;background:#E11D48;color:#fff;border-color:#E11D48;">Delete All Safely</button>' +
+                '</div>' + rowsHtml + moreTxt;
+            dedupePreview.style.display = 'flex';
+
+            dedupePreview.querySelectorAll('[data-del-grp]').forEach((b) => {
+                b.addEventListener('click', async () => {
+                    const gIdx = Number(b.getAttribute('data-del-grp'));
+                    const grp = LAST_DEDUPE_SCAN.groups[gIdx];
+                    if (!grp) return;
+                    b.disabled = true;
+                    try {
+                        const cleaned = await window.dtCleanGalleryDuplicates([grp]);
+                        const delSet = new Set(cleaned.deleted_keys || []);
+                        ALL_ITEMS = ALL_ITEMS.filter(it => !delSet.has(it.file_key));
+                        SESSION_DEDUPED_COUNT += Number(cleaned.deleted_count || 0);
+                        SESSION_DEDUPED_BYTES += Number(cleaned.reclaimed_bytes || 0);
+                        const remGroups = LAST_DEDUPE_SCAN.groups.filter((_, idx) => idx !== gIdx);
+                        const nextDupKeys = {};
+                        const nextKeepKeys = {};
+                        let nextCount = 0;
+                        let nextReclaim = 0;
+                        remGroups.forEach(rg => {
+                            nextKeepKeys[rg.keep_key] = true;
+                            rg.delete_keys.forEach(dk => { nextDupKeys[dk] = { keepKey: rg.keep_key, reason: rg.reason }; nextCount++; });
+                            nextReclaim += rg.reclaim_bytes;
+                        });
+                        LAST_DEDUPE_SCAN = { groups: remGroups, keepKeys: nextKeepKeys, dupKeys: nextDupKeys, duplicateCount: nextCount, reclaimableBytes: nextReclaim };
+                        renderDedupePreview(LAST_DEDUPE_SCAN);
+                        render();
+                        updateDedupeStatusLine(
+                            remGroups.length ? 'Found ' + nextCount + ' duplicate(s) (' + fmtBytes(nextReclaim) + ' recoverable)' : 'Gallery clean! ' + SESSION_DEDUPED_COUNT + ' removed (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)',
+                            remGroups.length ? '#BE123C' : '#15803D'
+                        );
+                        notify('Deleted ' + cleaned.deleted_count + ' duplicate(s) & remapped ' + cleaned.remapped_refs + ' link(s)!', 'success');
+                    } catch (err) {
+                        notify(err.message || 'Group delete failed.', 'error');
+                        b.disabled = false;
+                    }
+                });
+            });
+            const allBtn = document.getElementById('mlDedupePreviewDelAll');
+            if (allBtn && dedupeCleanBtn) allBtn.addEventListener('click', () => dedupeCleanBtn.click());
+        }
 
         if (typeof window.dtGetDedupeSettings === 'function') {
             const dds = window.dtGetDedupeSettings();
@@ -4051,11 +4135,13 @@ window.showToast = window.showToast || function(msg, type) {
                     SESSION_DEDUPED_COUNT += Number(cleaned.deleted_count || 0);
                     SESSION_DEDUPED_BYTES += Number(cleaned.reclaimed_bytes || 0);
                     LAST_DEDUPE_SCAN = { groups: [], keepKeys: {}, dupKeys: {}, duplicateCount: 0, reclaimableBytes: 0 };
+                    renderDedupePreview(LAST_DEDUPE_SCAN);
                     render();
                     const msg = 'Auto-deleted ' + cleaned.deleted_count + ' dup(s), freed ' + fmtBytes(cleaned.reclaimed_bytes) + (cleaned.remapped_refs > 0 ? ', remapped ' + cleaned.remapped_refs + ' link(s)' : '') + '!';
                     updateDedupeStatusLine('Cleaned! ' + SESSION_DEDUPED_COUNT + ' removed (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)', '#15803D');
                     notify(msg, 'success');
                 } else {
+                    renderDedupePreview(scan);
                     updateDedupeStatusLine(
                         'Found ' + scan.duplicateCount + ' duplicate(s) (' + fmtBytes(scan.reclaimableBytes) + ' recoverable)',
                         '#BE123C'
@@ -4090,6 +4176,7 @@ window.showToast = window.showToast || function(msg, type) {
                     SESSION_DEDUPED_COUNT += Number(cleaned.deleted_count || 0);
                     SESSION_DEDUPED_BYTES += Number(cleaned.reclaimed_bytes || 0);
                     LAST_DEDUPE_SCAN = { groups: [], keepKeys: {}, dupKeys: {}, duplicateCount: 0, reclaimableBytes: 0 };
+                    renderDedupePreview(LAST_DEDUPE_SCAN);
                     render();
                     updateDedupeStatusLine('Cleaned! ' + SESSION_DEDUPED_COUNT + ' removed (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)', '#15803D');
                     notify('Deleted ' + cleaned.deleted_count + ' duplicate(s), freed ' + fmtBytes(cleaned.reclaimed_bytes) + (cleaned.remapped_refs > 0 ? ', remapped ' + cleaned.remapped_refs + ' link(s)' : '') + '!', 'success');
@@ -4137,6 +4224,9 @@ window.showToast = window.showToast || function(msg, type) {
                     notify('Pass-2 stopped — saved ' + fmtBytes(summary.totalSavedBytes) + ' across ' + summary.optimizedCount + ' file(s).', 'info');
                 } else if (summary.optimizedCount > 0) {
                     notify('Pass-2 optimized ' + summary.optimizedCount + ' file(s), saved ' + fmtBytes(summary.totalSavedBytes) + '!', 'success');
+                    if (typeof window.dtRunMediaDedupeFlow === 'function') {
+                        window.dtRunMediaDedupeFlow({ autoDelete: Boolean(dedupeAutoChk && dedupeAutoChk.checked), silentIfClean: true });
+                    }
                 } else {
                     notify('All ' + summary.total + ' gallery files are already optimal.', 'info');
                 }

@@ -442,9 +442,28 @@
         throw lastErr || new Error('Chunk upload failed after retries.');
     }
 
+    var MAX_CLIENT_SHA256_BYTES = 60 * 1024 * 1024;
+
+    async function computeFileSha256Hex(file) {
+        if (!file || !file.size || file.size > MAX_CLIENT_SHA256_BYTES || !window.crypto || !window.crypto.subtle) {
+            return '';
+        }
+        try {
+            var buf = await file.arrayBuffer();
+            var digest = await window.crypto.subtle.digest('SHA-256', buf);
+            var u8 = new Uint8Array(digest);
+            var hex = '';
+            for (var i = 0; i < u8.length; i++) hex += u8[i].toString(16).padStart(2, '0');
+            return hex;
+        } catch (_e) {
+            return '';
+        }
+    }
+
     /**
      * Unified smart uploader for photos & large videos.
-     * Automatically optimizes photos to WebP and uploads files > 8 MB in fast parallel 6 MB chunks.
+     * Automatically optimizes photos to WebP, deduplicates by SHA-256 before chunk upload,
+     * and uploads files > 8 MB in fast parallel 6 MB chunks.
      */
     window.dtSmartUploadMedia = async function (rawFile, opts) {
         var cfg = opts || {};
@@ -462,9 +481,16 @@
         // Single-shot fast upload for <= 8 MB
         if (uploadFile.size <= CHUNK_THRESHOLD_BYTES) {
             var singlePayload = await xhrSingleUpload(uploadFile, csrf, onProgress);
-            onProgress({ phase: 'done', pct: 100, loaded: uploadFile.size, total: uploadFile.size, message: 'Uploaded!' });
+            var isSingleDup = Boolean(singlePayload && (singlePayload.duplicate || singlePayload.deduplicated));
+            onProgress({
+                phase: 'done',
+                pct: 100,
+                loaded: uploadFile.size,
+                total: uploadFile.size,
+                message: isSingleDup ? 'Duplicate skipped — reused existing!' : 'Uploaded!',
+            });
             var sUrl = singlePayload && (singlePayload.url || singlePayload.public_url);
-            if (!cfg.skipDeepOptimize && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+            if (!isSingleDup && !cfg.skipDeepOptimize && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
                 window.dtQueuePostSaveDeepOptimize({
                     file_key: singlePayload.file_key || '',
                     name: singlePayload.filename || uploadFile.name,
@@ -476,7 +502,7 @@
                     deletable: true,
                 });
             }
-            return { payload: singlePayload, opt: opt, meta: meta };
+            return { payload: singlePayload, opt: opt, meta: meta, duplicate: isSingleDup };
         }
 
         // Parallel Chunked Upload for large Reels & HD Videos (> 8 MB)
@@ -489,8 +515,9 @@
             pct: 3,
             loaded: 0,
             total: uploadFile.size,
-            message: 'Starting fast chunked stream...',
+            message: 'Checking duplicates & starting stream...',
         });
+        var contentHash = await computeFileSha256Hex(uploadFile);
 
         var initRes = await fetch('/api/upload.php?action=init', {
             method: 'POST',
@@ -501,9 +528,20 @@
                 content_type: contentType,
                 total_size: uploadFile.size,
                 chunk_size: chunkSize,
+                content_hash: contentHash || undefined,
             }),
         });
         var initData = await initRes.json().catch(function () { return {}; });
+        if (initRes.ok && initData && initData.success && (initData.duplicate || initData.deduplicated)) {
+            onProgress({
+                phase: 'done',
+                pct: 100,
+                loaded: uploadFile.size,
+                total: uploadFile.size,
+                message: 'Duplicate skipped — reused existing (0 B uploaded)!',
+            });
+            return { payload: initData, opt: opt, meta: meta, duplicate: true };
+        }
         if (!initRes.ok || !initData || !initData.success || !initData.upload_id) {
             throw new Error((initData && initData.message) || 'Could not initialize chunked upload.');
         }
@@ -574,7 +612,7 @@
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: headers,
-                body: JSON.stringify({ upload_id: uploadId }),
+                body: JSON.stringify({ upload_id: uploadId, content_hash: contentHash || undefined }),
             });
             var completeData = await completeRes.json().catch(function () { return {}; });
             if (!completeRes.ok || !completeData || !completeData.success || !(completeData.url || completeData.public_url)) {
