@@ -2375,9 +2375,13 @@
         var orderNum = norm ? norm.orderNum : String(o.order_number || o.id || '');
         var items = norm ? norm.items : Array.isArray(o.items) ? o.items : [];
         var subtotal = norm ? norm.subtotal : Number(o.subtotal || o.total || 0);
+        var taxableAmount = norm ? norm.taxableAmount : Number(o.taxable_amount || subtotal || 0);
         var tax = norm ? norm.tax : Number(o.tax || o.gst_amount || 0);
         var shipping = norm ? norm.shipping : Number(o.shipping_fee || 0);
         var discount = norm ? norm.discount : Number(o.discount || 0);
+        var walletDiscount = norm ? norm.walletDiscount : Number(o.wallet_discount || 0);
+        var codFee = norm ? norm.codFee : Number(o.cod_fee || 0);
+        var otherCharges = norm ? norm.otherCharges : Number(o.other_charges || 0);
         var total = norm ? norm.total : Number(o.total_amount || o.total || 0);
         var paidAmount = norm ? norm.paidAmount : 0;
         var balanceAmount = norm ? norm.balanceAmount : total;
@@ -2492,15 +2496,18 @@
             });
         }
 
-        setText('invTaxableTotalVal', fmt(subtotal));
+        setText('invTaxableTotalVal', fmt(taxableAmount));
         setText('invTaxIgstAmt', fmt(tax));
         setText('invTaxGrandTotal', fmt(tax));
         setText(
             'invSubTotalRight',
             '₹ ' +
                 fmt(subtotal) +
+                (discount > 0 ? ' (-Disc ₹' + fmt(discount) + ')' : '') +
+                (walletDiscount > 0 ? ' (-Wallet ₹' + fmt(walletDiscount) + ')' : '') +
                 (shipping > 0 ? ' (+Ship ₹' + fmt(shipping) + ')' : '') +
-                (discount > 0 ? ' (-Disc ₹' + fmt(discount) + ')' : '')
+                (codFee > 0 ? ' (+COD ₹' + fmt(codFee) + ')' : '') +
+                (otherCharges > 0 ? ' (+Other ₹' + fmt(otherCharges) + ')' : '')
         );
         setText('invTotalRight', '₹ ' + fmt(total));
         setText('invAmountInWords', numberToIndianWords(total));
