@@ -205,6 +205,7 @@ function getApiDirectory(env) {
             media: '/api/media/index.php',
             media_delete: '/api/media/delete.php',
             media_optimize: '/api/media/optimize.php',
+            media_dedupe: '/api/media/dedupe.php',
             download_product_media: '/api/download_product_media.php',
             notifications: '/api/notifications.php',
             reports: '/api/reports.php',
@@ -7790,11 +7791,308 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         });
     }
 
+    async function ensureMediaDedupeColumns() {
+        for (const col of [
+            "ALTER TABLE media_files ADD COLUMN content_hash TEXT DEFAULT ''",
+            "ALTER TABLE media_files ADD COLUMN visual_hash TEXT DEFAULT ''",
+        ]) {
+            await env.DB.prepare(col).run().catch(() => null);
+        }
+    }
+
+    async function computeSha256Hex(bytes) {
+        const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+        const digest = await crypto.subtle.digest('SHA-256', u8);
+        return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function mediaUrlVariants(rawUrl) {
+        const s = String(rawUrl || '').trim();
+        if (!s) return [];
+        const set = new Set([s]);
+        try {
+            const pathPart = /^https?:\/\//i.test(s) ? new URL(s).pathname : s;
+            if (pathPart) {
+                set.add(pathPart);
+                set.add(decodeURIComponent(pathPart));
+                if (pathPart.startsWith('/media/')) {
+                    const rawKey = decodeURIComponent(pathPart.slice('/media/'.length));
+                    set.add(`/media/${encodeURIComponent(rawKey)}`);
+                    set.add(`/media/${rawKey}`);
+                }
+            }
+        } catch {
+            /* ignore malformed URL */
+        }
+        return [...set].filter(Boolean);
+    }
+
+    function normMediaLookupKey(rawUrl) {
+        const s = String(rawUrl || '').trim();
+        if (!s) return '';
+        try {
+            const pathPart = /^https?:\/\//i.test(s) ? new URL(s).pathname : s;
+            return decodeURIComponent(pathPart).split('?')[0].split('#')[0].toLowerCase();
+        } catch {
+            return s.split('?')[0].split('#')[0].toLowerCase();
+        }
+    }
+
+    async function collectMediaUsageMap() {
+        const counts = {};
+        const bump = (raw) => {
+            const k = normMediaLookupKey(raw);
+            if (!k || !k.includes('/media/')) return;
+            counts[k] = (counts[k] || 0) + 1;
+        };
+        const bumpJsonArr = (rawJson) => {
+            if (!rawJson) return;
+            try {
+                const arr = JSON.parse(String(rawJson));
+                if (Array.isArray(arr)) arr.forEach(bump);
+            } catch {
+                /* ignore invalid JSON */
+            }
+        };
+        const queries = [
+            ['SELECT primary_image, gallery_json, videos_json FROM products', (r) => { bump(r.primary_image); bumpJsonArr(r.gallery_json); bumpJsonArr(r.videos_json); }],
+            ['SELECT image_url FROM product_media', (r) => bump(r.image_url)],
+            ['SELECT swatch_image FROM product_colors', (r) => bump(r.swatch_image)],
+            ['SELECT image FROM product_variants', (r) => bump(r.image)],
+            ['SELECT image, banner_image FROM categories', (r) => { bump(r.image); bump(r.banner_image); }],
+            ['SELECT image, banner_image FROM subcategories', (r) => { bump(r.image); bump(r.banner_image); }],
+            ['SELECT logo_url FROM brands', (r) => bump(r.logo_url)],
+            ['SELECT image_url, image_mobile_url FROM banners', (r) => { bump(r.image_url); bump(r.image_mobile_url); }],
+            ['SELECT image_url FROM curated_collections', (r) => bump(r.image_url)],
+            ['SELECT og_image FROM seo_metadata', (r) => bump(r.og_image)],
+        ];
+        for (const [sql, fn] of queries) {
+            const res = await env.DB.prepare(sql).all().catch(() => ({ results: [] }));
+            for (const row of res.results || []) fn(row);
+        }
+        return counts;
+    }
+
+    async function remapMediaReferencesInDb(oldUrl, keepUrl) {
+        const oldVars = mediaUrlVariants(oldUrl);
+        if (!oldVars.length || !keepUrl) return 0;
+        const oldNorm = normMediaLookupKey(oldUrl);
+        const keepNorm = normMediaLookupKey(keepUrl);
+        if (!oldNorm || oldNorm === keepNorm) return 0;
+
+        let remapped = 0;
+        const scalarTargets = [
+            ['products', 'primary_image'],
+            ['product_media', 'image_url'],
+            ['product_colors', 'swatch_image'],
+            ['product_variants', 'image'],
+            ['categories', 'image'],
+            ['categories', 'banner_image'],
+            ['subcategories', 'image'],
+            ['subcategories', 'banner_image'],
+            ['brands', 'logo_url'],
+            ['banners', 'image_url'],
+            ['banners', 'image_mobile_url'],
+            ['curated_collections', 'image_url'],
+            ['seo_metadata', 'og_image'],
+        ];
+        for (const [tbl, col] of scalarTargets) {
+            for (const v of oldVars) {
+                const res = await env.DB.prepare(`UPDATE ${tbl} SET ${col} = ? WHERE ${col} = ?`)
+                    .bind(keepUrl, v)
+                    .run()
+                    .catch(() => null);
+                remapped += Number(res?.meta?.changes || 0);
+            }
+        }
+
+        // Remap and deduplicate JSON array columns in `products`
+        const prodsRes = await env.DB.prepare('SELECT id, gallery_json, videos_json FROM products')
+            .all()
+            .catch(() => ({ results: [] }));
+        for (const p of prodsRes.results || []) {
+            for (const col of ['gallery_json', 'videos_json']) {
+                const raw = p[col];
+                if (!raw || typeof raw !== 'string') continue;
+                let arr;
+                try {
+                    arr = JSON.parse(raw);
+                } catch {
+                    continue;
+                }
+                if (!Array.isArray(arr) || !arr.length) continue;
+                let changed = false;
+                const seen = new Set();
+                const next = [];
+                for (const entry of arr) {
+                    let val = entry;
+                    if (typeof entry === 'string') {
+                        if (normMediaLookupKey(entry) === oldNorm) {
+                            val = keepUrl;
+                            changed = true;
+                        }
+                        const nKey = normMediaLookupKey(val) || val;
+                        if (!seen.has(nKey)) {
+                            seen.add(nKey);
+                            next.push(val);
+                        } else if (changed) {
+                            // Deduplicated after remapping
+                        } else {
+                            next.push(val);
+                        }
+                    } else if (entry && typeof entry === 'object' && typeof entry.url === 'string') {
+                        if (normMediaLookupKey(entry.url) === oldNorm) {
+                            val = { ...entry, url: keepUrl };
+                            changed = true;
+                        }
+                        const nKey = normMediaLookupKey(val.url) || val.url;
+                        if (!seen.has(nKey)) {
+                            seen.add(nKey);
+                            next.push(val);
+                        }
+                    } else {
+                        next.push(entry);
+                    }
+                }
+                if (changed) {
+                    await env.DB.prepare(`UPDATE products SET ${col} = ? WHERE id = ?`)
+                        .bind(JSON.stringify(next), Number(p.id))
+                        .run()
+                        .catch(() => null);
+                    remapped += 1;
+                }
+            }
+        }
+        return remapped;
+    }
+
     if (path === '/api/media/index.php') {
         const deny = requireAdmin(session, 'list cloud media');
         if (deny) return deny;
-        const rows = await env.DB.prepare('SELECT * FROM media_files ORDER BY id DESC LIMIT 200').all();
-        return jsonResponse({ success: true, services: getStorageStatus(env), files: rows.results || [] });
+        await ensureMediaDedupeColumns();
+        const rows = await env.DB.prepare('SELECT * FROM media_files ORDER BY id DESC LIMIT 500').all();
+        const usageMap = await collectMediaUsageMap();
+        const files = (rows.results || []).map((f) => ({
+            ...f,
+            usage_count: Number(usageMap[normMediaLookupKey(f.public_url)] || 0),
+        }));
+        return jsonResponse({ success: true, services: getStorageStatus(env), usage_map: usageMap, files });
+    }
+
+    if (path === '/api/media/dedupe.php') {
+        const deny = requireAdmin(session, 'dedupe cloud media');
+        if (deny) return deny;
+        if (request.method !== 'POST') return jsonResponse({ success: false, message: 'Method Not Allowed' }, 405);
+        await ensureMediaDedupeColumns();
+        const body = await readRequestBody(request);
+        const act = String(body.action || 'dedupe').trim().toLowerCase();
+
+        if (act === 'save_hashes') {
+            const updates = Array.isArray(body.updates) ? body.updates : [];
+            let saved = 0;
+            for (const u of updates.slice(0, 200)) {
+                const fk = String(u?.file_key || '').trim();
+                if (!fk) continue;
+                const ch = String(u?.content_hash || '').trim().slice(0, 128);
+                const vh = String(u?.visual_hash || '').trim().slice(0, 256);
+                if (!ch && !vh) continue;
+                if (ch && vh) {
+                    await env.DB.prepare('UPDATE media_files SET content_hash = ?, visual_hash = ? WHERE file_key = ?')
+                        .bind(ch, vh, fk)
+                        .run()
+                        .catch(() => null);
+                } else if (ch) {
+                    await env.DB.prepare('UPDATE media_files SET content_hash = ? WHERE file_key = ?')
+                        .bind(ch, fk)
+                        .run()
+                        .catch(() => null);
+                } else {
+                    await env.DB.prepare('UPDATE media_files SET visual_hash = ? WHERE file_key = ?')
+                        .bind(vh, fk)
+                        .run()
+                        .catch(() => null);
+                }
+                saved += 1;
+            }
+            return jsonResponse({ success: true, saved });
+        }
+
+        const groups = Array.isArray(body.groups) ? body.groups : [];
+        const remapRefs = body.remap_refs !== false;
+        if (!groups.length) {
+            return jsonResponse({
+                success: true,
+                deleted_count: 0,
+                reclaimed_bytes: 0,
+                remapped_refs: 0,
+                deleted_keys: [],
+                skipped_keys: [],
+                message: 'No duplicate groups provided.',
+            });
+        }
+
+        let deletedCount = 0;
+        let reclaimedBytes = 0;
+        let remappedRefs = 0;
+        const deletedKeys = [];
+        const skippedKeys = [];
+
+        for (const grp of groups.slice(0, 200)) {
+            const keepKey = String(grp?.keep_key || '').trim();
+            const delKeys = Array.isArray(grp?.delete_keys) ? grp.delete_keys : [];
+            if (!keepKey || !delKeys.length) continue;
+            const keepRow = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+                .bind(keepKey)
+                .first()
+                .catch(() => null);
+            if (!keepRow) {
+                skippedKeys.push(...delKeys.map((k) => String(k || '').trim()).filter(Boolean));
+                continue;
+            }
+            for (const rawDel of delKeys) {
+                const delKey = String(rawDel || '').trim();
+                if (!delKey || delKey === keepKey) continue;
+                const dupRow = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+                    .bind(delKey)
+                    .first()
+                    .catch(() => null);
+                if (!dupRow) {
+                    skippedKeys.push(delKey);
+                    continue;
+                }
+                if (remapRefs && dupRow.public_url && keepRow.public_url && dupRow.public_url !== keepRow.public_url) {
+                    remappedRefs += await remapMediaReferencesInDb(dupRow.public_url, keepRow.public_url);
+                }
+                await deleteCloudObject(env, delKey);
+                deletedCount += 1;
+                reclaimedBytes += Math.max(0, Number(dupRow.size_bytes || 0));
+                deletedKeys.push(delKey);
+            }
+        }
+
+        if (deletedCount > 0) {
+            await logAudit(
+                env,
+                session.admin?.email || 'admin',
+                'media_auto_dedupe',
+                'media',
+                `dedupe:${deletedCount}`,
+                `Removed ${deletedCount} duplicate media file(s), reclaimed ${reclaimedBytes} bytes, remapped ${remappedRefs} live ref(s).`,
+                request
+            );
+        }
+        return jsonResponse({
+            success: true,
+            deleted_count: deletedCount,
+            reclaimed_bytes: reclaimedBytes,
+            remapped_refs: remappedRefs,
+            deleted_keys: deletedKeys,
+            skipped_keys: skippedKeys,
+            message:
+                deletedCount > 0
+                    ? `Removed ${deletedCount} duplicate file(s) and remapped ${remappedRefs} live reference(s).`
+                    : 'No duplicates needed removal.',
+        });
     }
 
     if (path === '/api/media/delete.php') {
@@ -7902,6 +8200,14 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         }
         const savedBytes = oldSize > 0 ? Math.max(0, oldSize - newSize) : 0;
         const savedPct = oldSize > 0 ? Math.max(1, Math.round((savedBytes / oldSize) * 100)) : 0;
+        await ensureMediaDedupeColumns();
+        const optHash = await computeSha256Hex(bytes).catch(() => '');
+        if (optHash) {
+            await env.DB.prepare('UPDATE media_files SET content_hash = ? WHERE file_key = ?')
+                .bind(optHash, fileKey)
+                .run()
+                .catch(() => null);
+        }
         await logAudit(
             env,
             session.admin?.email || 'admin',
@@ -8151,6 +8457,37 @@ async function handleMediaAndStorage(request, url, env, session, path) {
                 413
             );
         }
+        await ensureMediaDedupeColumns();
+        const contentHash = await computeSha256Hex(bytes).catch(() => '');
+        const skipDedupe = url.searchParams.get('skip_dedupe') === '1';
+        if (contentHash && !skipDedupe) {
+            const existingDup = await env.DB.prepare(
+                'SELECT * FROM media_files WHERE content_hash = ? ORDER BY id ASC LIMIT 1'
+            )
+                .bind(contentHash)
+                .first()
+                .catch(() => null);
+            if (existingDup && existingDup.public_url) {
+                return jsonResponse(
+                    {
+                        success: true,
+                        duplicate: true,
+                        deduplicated: true,
+                        file_key: existingDup.file_key,
+                        filename: existingDup.filename,
+                        url: existingDup.public_url,
+                        public_url: existingDup.public_url,
+                        size: Number(existingDup.size_bytes || bytes.byteLength),
+                        size_bytes: Number(existingDup.size_bytes || bytes.byteLength),
+                        content_type: existingDup.content_type || metaCheck.cleanMime,
+                        storage_backend: existingDup.storage_backend || 'cloudflare_kv',
+                        content_hash: contentHash,
+                        message: 'Duplicate detected — reused existing gallery file (0 B added).',
+                    },
+                    200
+                );
+            }
+        }
         const rand = new Uint8Array(4);
         crypto.getRandomValues(rand);
         const fileKey = `uploads/dt_${Date.now()}_${toBase64Url(rand)}.${metaCheck.ext}`;
@@ -8161,6 +8498,12 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             contentType: metaCheck.cleanMime,
             uploadedBy: session.admin?.email || 'admin',
         });
+        if (contentHash) {
+            await env.DB.prepare('UPDATE media_files SET content_hash = ? WHERE file_key = ?')
+                .bind(contentHash, fileKey)
+                .run()
+                .catch(() => null);
+        }
         await logAudit(
             env,
             session.admin.email,
@@ -8170,7 +8513,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             `Uploaded ${metaCheck.filename} (${stored.storage_backend})`,
             request
         );
-        return jsonResponse({ success: true, public_url: stored.url, ...stored }, 201);
+        return jsonResponse({ success: true, public_url: stored.url, content_hash: contentHash, ...stored }, 201);
     }
 
     return jsonResponse({ success: false, message: 'Unsupported media route.' }, 404);

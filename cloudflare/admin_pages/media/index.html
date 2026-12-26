@@ -3355,6 +3355,9 @@ window.showToast = window.showToast || function(msg, type) {
                             <button type="button" id="mlDeepOptAllBtn" class="dt-btn dt-btn-gold" style="height:36px; padding:0 12px; font-size:0.75rem; font-weight:800; white-space:nowrap;" title="Run Pass-2 Deep Optimization on all saved gallery uploads">
                                 &#9889; Deep Optimize All
                             </button>
+                            <button type="button" id="mlDedupeCleanBtn" class="dt-btn dt-btn-pale" style="height:36px; padding:0 12px; font-size:0.75rem; font-weight:800; white-space:nowrap; border-color:#E11D48; color:#9F1239; background:#FFF1F2;" title="Find and safely delete duplicate photos &amp; videos (auto-remaps live product links)">
+                                &#129529; Clean Duplicates <span id="mlDedupeBtnCount" style="display:none; margin-left:4px; background:#E11D48; color:#fff; border-radius:999px; padding:1px 6px; font-size:0.65rem;">0</span>
+                            </button>
                             <div class="ml-view-toggle" role="group" aria-label="View layout">
                                 <button type="button" class="ml-view-btn active" id="mlViewGrid" title="Grid View">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -3369,6 +3372,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <button type="button" class="ml-pill active" data-filter="all">All <span class="ml-pill-count" id="mlCntAll">0</span></button>
                         <button type="button" class="ml-pill" data-filter="upload">Uploads <span class="ml-pill-count" id="mlCntUpload">0</span></button>
                         <button type="button" class="ml-pill" data-filter="heavy">Heavy (&gt;250 KB) <span class="ml-pill-count" id="mlCntHeavy">0</span></button>
+                        <button type="button" class="ml-pill" data-filter="dupes" style="border-color:#FECDD3; color:#9F1239;">Duplicates <span class="ml-pill-count" id="mlCntDupes" style="background:#FFE4E6; color:#9F1239;">0</span></button>
                         <button type="button" class="ml-pill" data-filter="image">Images <span class="ml-pill-count" id="mlCntImage">0</span></button>
                         <button type="button" class="ml-pill" data-filter="video">Videos <span class="ml-pill-count" id="mlCntVideo">0</span></button>
                         <button type="button" class="ml-pill" data-filter="webp">WebP <span class="ml-pill-count" id="mlCntWebp">0</span></button>
@@ -3397,6 +3401,27 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div id="mlDeepProgWrap" style="display:none; margin-top:6px; height:6px; background:#EFEAE0; border-radius:999px; overflow:hidden;">
                         <div id="mlDeepProgFill" style="height:100%; width:0%; background:linear-gradient(90deg,#8A681F,#D4AF37); transition:width 0.2s ease;"></div>
+                    </div>
+                    <!-- Smart Auto Duplicate Photo & Video Cleaner Bar -->
+                    <div id="mlDedupeBar" style="margin-top:8px; padding:9px 12px; background:linear-gradient(135deg,#FFFBFB 0%,#FFF1F2 100%); border:1px solid rgba(225,29,72,0.28); border-radius:9px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.74rem; color:#881337;">
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <strong style="color:#181512;">&#129529; Auto Duplicate Cleaner</strong>
+                            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700;">
+                                <input type="checkbox" id="mlDedupeAutoToggle" checked style="accent-color:#E11D48;"> Auto-delete duplicates
+                            </label>
+                            <select id="mlDedupeModeSelect" aria-label="Duplicate detection mode" style="height:28px; border:1px solid #FDA4AF; border-radius:6px; background:#fff; color:#181512; font-size:0.72rem; font-weight:700; padding:0 8px;">
+                                <option value="smart">Smart Visual + Hash (Photos &amp; Videos)</option>
+                                <option value="exact">Exact File Hash Only (100% Identical)</option>
+                            </select>
+                            <button type="button" id="mlDedupeScanBtn" class="ml-btn copy" style="height:26px; padding:0 10px; flex:0 0 auto; border-color:#FDA4AF; background:#fff; color:#9F1239;">Scan Now</button>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span id="mlDedupeStatsText" style="font-weight:700; color:#9F1239;">Ready to scan gallery</span>
+                            <button type="button" id="mlDedupeCancelBtn" class="ml-btn del" style="display:none; height:26px; padding:0 10px;">Stop</button>
+                        </div>
+                    </div>
+                    <div id="mlDedupeProgWrap" style="display:none; margin-top:6px; height:6px; background:#FFE4E6; border-radius:999px; overflow:hidden;">
+                        <div id="mlDedupeProgFill" style="height:100%; width:0%; background:linear-gradient(90deg,#BE123C,#FB7185); transition:width 0.2s ease;"></div>
                     </div>
                 </div>
 
@@ -3494,6 +3519,7 @@ window.showToast = window.showToast || function(msg, type) {
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt3"></script>
 <script src="/admin/assets/js/media-deep-optimizer.js?v=dopt2"></script>
+<script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
 <script>
 (function () {
     'use strict';
@@ -3502,6 +3528,9 @@ window.showToast = window.showToast || function(msg, type) {
     let ACTIVE_SORT = 'newest';
     let ACTIVE_QUERY = '';
     let ACTIVE_MODAL_ITEM = null;
+    let LAST_DEDUPE_SCAN = { groups: [], keepKeys: {}, dupKeys: {}, duplicateCount: 0, reclaimableBytes: 0 };
+    let SESSION_DEDUPED_COUNT = 0;
+    let SESSION_DEDUPED_BYTES = 0;
     const FRESH_URLS = new Set();
 
     function esc(v) {
@@ -3543,6 +3572,9 @@ window.showToast = window.showToast || function(msg, type) {
             kind: isVideo ? 'video' : (ext === 'pdf' ? 'file' : 'image'),
             source: 'upload',
             backend: String(f.storage_backend || ''),
+            content_hash: String(f.content_hash || ''),
+            visual_hash: String(f.visual_hash || ''),
+            usage_count: Number(f.usage_count || 0),
             mtime: ts ? Math.floor(ts / 1000) : (Number(f.id || 0) ? Math.floor(Date.now() / 1000) + Number(f.id) : 0),
             updated_at: rawDate,
             deletable: true
@@ -3574,8 +3606,15 @@ window.showToast = window.showToast || function(msg, type) {
         setT('mlKpiSize', fmtBytes(bytes));
         setT('mlCntAll', String(total));
         const heavy = ALL_ITEMS.filter(i => Number(i.size || 0) > 250 * 1024).length;
+        const dupesCount = Number((LAST_DEDUPE_SCAN && LAST_DEDUPE_SCAN.duplicateCount) || 0);
         setT('mlCntUpload', String(uploads));
         setT('mlCntHeavy', String(heavy));
+        setT('mlCntDupes', String(dupesCount));
+        const dedupeBadge = document.getElementById('mlDedupeBtnCount');
+        if (dedupeBadge) {
+            dedupeBadge.textContent = String(dupesCount);
+            dedupeBadge.style.display = dupesCount > 0 ? 'inline-block' : 'none';
+        }
         setT('mlCntImage', String(images));
         setT('mlCntVideo', String(videos));
         setT('mlCntWebp', String(webp));
@@ -3587,6 +3626,7 @@ window.showToast = window.showToast || function(msg, type) {
         const list = ALL_ITEMS.filter(i => {
             if (ACTIVE_FILTER === 'upload' && i.source !== 'upload') return false;
             if (ACTIVE_FILTER === 'heavy' && Number(i.size || 0) <= 250 * 1024) return false;
+            if (ACTIVE_FILTER === 'dupes' && !(LAST_DEDUPE_SCAN.dupKeys[i.file_key] || LAST_DEDUPE_SCAN.keepKeys[i.file_key])) return false;
             if (ACTIVE_FILTER === 'image' && i.kind !== 'image') return false;
             if (ACTIVE_FILTER === 'video' && i.kind !== 'video') return false;
             if (ACTIVE_FILTER === 'webp' && i.ext !== 'webp') return false;
@@ -3626,13 +3666,17 @@ window.showToast = window.showToast || function(msg, type) {
                         thumb +
                         '<div class="ml-badges-top">' +
                             '<span class="ml-tag ext">' + esc((item.ext || 'FILE').toUpperCase()) + '</span>' +
-                            (isFresh ? '<span class="ml-tag new">NEW</span>' : (item.source === 'upload' ? '<span class="ml-tag src">UPLOAD</span>' : '')) +
+                            (LAST_DEDUPE_SCAN.dupKeys[item.file_key]
+                                ? '<span class="ml-tag" style="background:#E11D48;color:#fff;">' + (LAST_DEDUPE_SCAN.dupKeys[item.file_key].reason === 'exact' ? 'EXACT DUP' : 'DUP') + '</span>'
+                                : (LAST_DEDUPE_SCAN.keepKeys[item.file_key]
+                                    ? '<span class="ml-tag" style="background:#15803D;color:#fff;">KEEP</span>'
+                                    : (isFresh ? '<span class="ml-tag new">NEW</span>' : (item.source === 'upload' ? '<span class="ml-tag src">UPLOAD</span>' : '')))) +
                             (item.saved_pct_p2 > 0 ? '<span class="ml-tag" style="background:#15803D;color:#fff;">-' + item.saved_pct_p2 + '%</span>' : '') +
                         '</div>' +
                     '</div>' +
                     '<div class="ml-body">' +
                         '<div class="ml-name" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
-                        '<div class="ml-meta"><span>' + esc(fmtBytes(item.size)) + '</span><span>' + esc(dateLabel) + '</span></div>' +
+                        '<div class="ml-meta"><span>' + esc(fmtBytes(item.size)) + (item.usage_count > 0 ? ' • Used &times;' + item.usage_count : '') + '</span><span>' + esc(dateLabel) + '</span></div>' +
                         '<div class="ml-link-row">' +
                             '<input type="text" class="ml-link-input" readonly value="' + esc(abs) + '" onclick="this.select();">' +
                         '</div>' +
@@ -3791,6 +3835,20 @@ window.showToast = window.showToast || function(msg, type) {
                 }
 
                 const newUrl = payload.url || payload.public_url;
+                if (payload.duplicate || payload.deduplicated) {
+                    const existItem = ALL_ITEMS.find(x => x.url === newUrl || x.file_key === payload.file_key);
+                    row.className = 'ml-queue-item ok';
+                    row.innerHTML =
+                        '<div class="ml-queue-top">' +
+                            '<span><strong>Duplicate Skipped:</strong> ' + esc(file.name) + ' <span class="ml-queue-badge" style="background:#15803D;color:#fff;">REUSED EXISTING</span> • 0 B added</span>' +
+                            '<button type="button" class="ml-btn copy" style="flex:0 0 auto; padding:0 12px;">Copy Link</button>' +
+                        '</div>' +
+                        '<div class="ml-queue-bar"><span style="width:100%;"></span></div>';
+                    row.querySelector('button').addEventListener('click', () => copyText(fullUrl(newUrl), 'Existing canonical link copied!'));
+                    if (existItem) FRESH_URLS.add(existItem.url);
+                    notify('Duplicate skipped — reused existing gallery file (0 B added)!', 'info');
+                    continue;
+                }
                 const newItem = normalizeApiItem({
                     file_key: payload.file_key || payload.filename || file.name,
                     filename: payload.filename || (opt.file && opt.file.name) || file.name,
@@ -3798,6 +3856,7 @@ window.showToast = window.showToast || function(msg, type) {
                     size_bytes: payload.size || payload.size_bytes || (opt.file && opt.file.size) || file.size,
                     mime_type: payload.mime || payload.mime_type || payload.content_type || (opt.file && opt.file.type) || file.type,
                     storage_backend: payload.storage_backend || '',
+                    content_hash: payload.content_hash || '',
                     updated_at: new Date().toISOString()
                 });
                 newItem.mtime = Math.floor(Date.now() / 1000) + 1;
@@ -3866,6 +3925,10 @@ window.showToast = window.showToast || function(msg, type) {
             // Replace with real live API/D1 list so deleted files never reappear
             ALL_ITEMS = data.files.map(normalizeApiItem).filter(it => Boolean(it.url));
             render();
+            if (typeof window.dtRunMediaDedupeFlow === 'function') {
+                const ds = typeof window.dtGetDedupeSettings === 'function' ? window.dtGetDedupeSettings() : { auto: true };
+                window.dtRunMediaDedupeFlow({ autoDelete: Boolean(ds.auto), silentIfClean: true });
+            }
         } catch { /* keep current items if offline */ }
         finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
     }
@@ -3914,6 +3977,132 @@ window.showToast = window.showToast || function(msg, type) {
             }
         });
         const deepAllBtn = document.getElementById('mlDeepOptAllBtn');
+        const dedupeAutoChk = document.getElementById('mlDedupeAutoToggle');
+        const dedupeModeSel = document.getElementById('mlDedupeModeSelect');
+        const dedupeScanBtn = document.getElementById('mlDedupeScanBtn');
+        const dedupeCleanBtn = document.getElementById('mlDedupeCleanBtn');
+        const dedupeCancelBtn = document.getElementById('mlDedupeCancelBtn');
+        const dedupeStatsTxt = document.getElementById('mlDedupeStatsText');
+        const dedupeProgWrap = document.getElementById('mlDedupeProgWrap');
+        const dedupeProgFill = document.getElementById('mlDedupeProgFill');
+        let dedupeBusy = false;
+
+        if (typeof window.dtGetDedupeSettings === 'function') {
+            const dds = window.dtGetDedupeSettings();
+            if (dedupeAutoChk) dedupeAutoChk.checked = dds.auto;
+            if (dedupeModeSel) dedupeModeSel.value = dds.mode;
+        }
+        if (dedupeAutoChk) dedupeAutoChk.addEventListener('change', () => window.dtSetDedupeSettings && window.dtSetDedupeSettings({ auto: dedupeAutoChk.checked }));
+        if (dedupeModeSel) dedupeModeSel.addEventListener('change', () => window.dtSetDedupeSettings && window.dtSetDedupeSettings({ mode: dedupeModeSel.value }));
+        if (dedupeCancelBtn) dedupeCancelBtn.addEventListener('click', () => { window.dtCancelDedupeScan && window.dtCancelDedupeScan(); dedupeCancelBtn.textContent = 'Stopping…'; });
+
+        function updateDedupeStatusLine(text, color) {
+            if (dedupeStatsTxt) {
+                dedupeStatsTxt.textContent = text;
+                dedupeStatsTxt.style.color = color || '#9F1239';
+            }
+        }
+
+        async function runDedupeFlow(opts) {
+            opts = opts || {};
+            if (dedupeBusy || typeof window.dtScanGalleryDuplicates !== 'function') return;
+            const targets = ALL_ITEMS.filter(i => i.deletable && i.ext !== 'svg' && i.ext !== 'pdf');
+            if (!targets.length) {
+                updateDedupeStatusLine('No uploaded media to scan', '#64748B');
+                return;
+            }
+            dedupeBusy = true;
+            if (dedupeScanBtn) dedupeScanBtn.disabled = true;
+            if (dedupeCleanBtn) dedupeCleanBtn.disabled = true;
+            if (dedupeCancelBtn) { dedupeCancelBtn.style.display = 'inline-flex'; dedupeCancelBtn.textContent = 'Stop'; }
+            if (dedupeProgWrap) dedupeProgWrap.style.display = 'block';
+            if (dedupeProgFill) dedupeProgFill.style.width = '4%';
+            updateDedupeStatusLine('Scanning ' + targets.length + ' files…', '#9F1239');
+
+            try {
+                const scan = await window.dtScanGalleryDuplicates(ALL_ITEMS, {
+                    mode: dedupeModeSel ? dedupeModeSel.value : undefined,
+                    onProgress: (st) => {
+                        if (dedupeProgFill) dedupeProgFill.style.width = Math.max(4, Math.round((st.index / Math.max(1, st.total)) * 100)) + '%';
+                        updateDedupeStatusLine('Scanning ' + st.index + '/' + st.total + '…', '#9F1239');
+                    }
+                });
+                LAST_DEDUPE_SCAN = scan;
+                render();
+
+                if (scan.cancelled) {
+                    updateDedupeStatusLine('Scan stopped • ' + scan.duplicateCount + ' duplicate(s) found', '#92400E');
+                    return;
+                }
+                if (!scan.groups.length) {
+                    const cleanMsg = SESSION_DEDUPED_COUNT > 0
+                        ? 'Gallery clean! Removed ' + SESSION_DEDUPED_COUNT + ' dup(s) (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)'
+                        : 'Gallery clean • 0 duplicates found';
+                    updateDedupeStatusLine(cleanMsg, '#15803D');
+                    if (!opts.silentIfClean) notify('Gallery is clean — 0 duplicates found.', 'success');
+                    return;
+                }
+
+                if (opts.autoDelete && typeof window.dtCleanGalleryDuplicates === 'function') {
+                    updateDedupeStatusLine('Deleting ' + scan.duplicateCount + ' duplicate(s) & remapping links…', '#9F1239');
+                    const cleaned = await window.dtCleanGalleryDuplicates(scan.groups);
+                    const delSet = new Set(cleaned.deleted_keys || []);
+                    ALL_ITEMS = ALL_ITEMS.filter(it => !delSet.has(it.file_key));
+                    SESSION_DEDUPED_COUNT += Number(cleaned.deleted_count || 0);
+                    SESSION_DEDUPED_BYTES += Number(cleaned.reclaimed_bytes || 0);
+                    LAST_DEDUPE_SCAN = { groups: [], keepKeys: {}, dupKeys: {}, duplicateCount: 0, reclaimableBytes: 0 };
+                    render();
+                    const msg = 'Auto-deleted ' + cleaned.deleted_count + ' dup(s), freed ' + fmtBytes(cleaned.reclaimed_bytes) + (cleaned.remapped_refs > 0 ? ', remapped ' + cleaned.remapped_refs + ' link(s)' : '') + '!';
+                    updateDedupeStatusLine('Cleaned! ' + SESSION_DEDUPED_COUNT + ' removed (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)', '#15803D');
+                    notify(msg, 'success');
+                } else {
+                    updateDedupeStatusLine(
+                        'Found ' + scan.duplicateCount + ' duplicate(s) (' + fmtBytes(scan.reclaimableBytes) + ' recoverable)',
+                        '#BE123C'
+                    );
+                    if (!opts.silentIfClean) {
+                        notify('Found ' + scan.duplicateCount + ' duplicate(s) — click Clean Duplicates to delete safely.', 'info');
+                    }
+                }
+            } catch (err) {
+                updateDedupeStatusLine(err.message || 'Dedupe scan failed', '#B91C1C');
+                notify(err.message || 'Duplicate cleaner error.', 'error');
+            } finally {
+                dedupeBusy = false;
+                if (dedupeScanBtn) dedupeScanBtn.disabled = false;
+                if (dedupeCleanBtn) dedupeCleanBtn.disabled = false;
+                if (dedupeCancelBtn) dedupeCancelBtn.style.display = 'none';
+                setTimeout(() => { if (dedupeProgWrap) dedupeProgWrap.style.display = 'none'; }, 1000);
+            }
+        }
+        window.dtRunMediaDedupeFlow = runDedupeFlow;
+
+        if (dedupeScanBtn) dedupeScanBtn.addEventListener('click', () => runDedupeFlow({ autoDelete: false, silentIfClean: false }));
+        if (dedupeCleanBtn) dedupeCleanBtn.addEventListener('click', async () => {
+            if (LAST_DEDUPE_SCAN && LAST_DEDUPE_SCAN.groups && LAST_DEDUPE_SCAN.groups.length) {
+                if (!confirm('Delete ' + LAST_DEDUPE_SCAN.duplicateCount + ' duplicate file(s) (' + fmtBytes(LAST_DEDUPE_SCAN.reclaimableBytes) + ')?\n\nAll live product, variant, banner & category links will automatically point to the kept best copy.')) return;
+                dedupeBusy = true;
+                dedupeCleanBtn.disabled = true;
+                try {
+                    const cleaned = await window.dtCleanGalleryDuplicates(LAST_DEDUPE_SCAN.groups);
+                    const delSet = new Set(cleaned.deleted_keys || []);
+                    ALL_ITEMS = ALL_ITEMS.filter(it => !delSet.has(it.file_key));
+                    SESSION_DEDUPED_COUNT += Number(cleaned.deleted_count || 0);
+                    SESSION_DEDUPED_BYTES += Number(cleaned.reclaimed_bytes || 0);
+                    LAST_DEDUPE_SCAN = { groups: [], keepKeys: {}, dupKeys: {}, duplicateCount: 0, reclaimableBytes: 0 };
+                    render();
+                    updateDedupeStatusLine('Cleaned! ' + SESSION_DEDUPED_COUNT + ' removed (' + fmtBytes(SESSION_DEDUPED_BYTES) + ' freed)', '#15803D');
+                    notify('Deleted ' + cleaned.deleted_count + ' duplicate(s), freed ' + fmtBytes(cleaned.reclaimed_bytes) + (cleaned.remapped_refs > 0 ? ', remapped ' + cleaned.remapped_refs + ' link(s)' : '') + '!', 'success');
+                } catch (err) {
+                    notify(err.message || 'Could not clean duplicates.', 'error');
+                } finally {
+                    dedupeBusy = false;
+                    dedupeCleanBtn.disabled = false;
+                }
+            } else {
+                await runDedupeFlow({ autoDelete: true, silentIfClean: false });
+            }
+        });
         if (deepAllBtn) {
             deepAllBtn.addEventListener('click', async () => {
                 if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
