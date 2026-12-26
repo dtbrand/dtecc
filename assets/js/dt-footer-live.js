@@ -689,6 +689,17 @@
             return true;
         });
 
+        if (!window.dtDrawerRecSeed) {
+            window.dtDrawerRecSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        }
+        var dwJitter = function (id) {
+            var x = (Number(window.dtDrawerRecSeed || 1) ^ (Number(id || 0) * 2654435761)) >>> 0;
+            x ^= x << 13;
+            x ^= x >>> 17;
+            x ^= x << 5;
+            return (x >>> 0) / 4294967296;
+        };
+
         candidates.sort(function (a, b) {
             var score = function (p) {
                 var c = String(p.category_name || p.category || '').trim().toLowerCase();
@@ -705,7 +716,7 @@
                 if (p.is_bestseller) s += 2;
                 if (p.is_new_arrival) s += 2;
                 if (Number(p.discount || 0) > 0) s += 1;
-                return s;
+                return s + dwJitter(p.id) * 1.8;
             };
             return score(b) - score(a) || Number(b.id) - Number(a.id);
         });

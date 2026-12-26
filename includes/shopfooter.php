@@ -858,6 +858,10 @@ input[type=range].mf-range::-moz-range-thumb {
                 <span class="sort-label">Newest First</span>
                 <span class="sort-check"><span class="sort-check-dot"></span></span>
             </li>
+            <li class="sort-option" data-sort="trending" role="radio" aria-checked="false" tabindex="0">
+                <span class="sort-label">Trending Now</span>
+                <span class="sort-check"><span class="sort-check-dot"></span></span>
+            </li>
             <li class="sort-option" data-sort="price_asc" role="radio" aria-checked="false" tabindex="0">
                 <span class="sort-label">Price — Low to High</span>
                 <span class="sort-check"><span class="sort-check-dot"></span></span>

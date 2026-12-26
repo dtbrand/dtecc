@@ -1324,6 +1324,8 @@
             card.dataset.sku = prod.sku || '';
             card.dataset.sellingType = prod.selling_type || 'single_piece';
             card.dataset.rating = String(Number(prod.rating || 0).toFixed(1));
+            card.dataset.reviewsCount = String(Number(prod.reviews_count || 0));
+            card.dataset.soldQty = String(Number(prod.sold_qty || 0));
             card.dataset.isFeatured = prod.is_featured ? '1' : '0';
             card.dataset.isBestseller = prod.is_bestseller ? '1' : '0';
             card.dataset.category = prod.category_name || prod.category || '';
@@ -1427,6 +1429,8 @@
             art.dataset.sku = prod.sku || '';
             art.dataset.sellingType = prod.selling_type || 'single_piece';
             art.dataset.rating = String(Number(prod.rating || 0).toFixed(1));
+            art.dataset.reviewsCount = String(Number(prod.reviews_count || 0));
+            art.dataset.soldQty = String(Number(prod.sold_qty || 0));
             art.dataset.isFeatured = prod.is_featured ? '1' : '0';
             art.dataset.isBestseller = prod.is_bestseller ? '1' : '0';
             art.dataset.category = cat;
@@ -1752,6 +1756,19 @@
                 if (sortMode === 'price_asc') return pA - pB || idB - idA;
                 if (sortMode === 'price_desc') return pB - pA || idB - idA;
                 if (sortMode === 'discount') return dB - dA || idB - idA;
+                if (sortMode === 'trending') {
+                    var tScore = function (el) {
+                        return (
+                            (parseInt(el.dataset.soldQty || '0', 10) || 0) * 3 +
+                            (el.dataset.isBestseller === '1' ? 40 : 0) +
+                            (el.dataset.isFeatured === '1' ? 25 : 0) +
+                            (el.dataset.isNewArrival === '1' ? 15 : 0) +
+                            (parseInt(el.dataset.reviewsCount || '0', 10) || 0) * 2 +
+                            (parseFloat(el.dataset.rating || '0') || 0) * 3
+                        );
+                    };
+                    return tScore(b) - tScore(a) || idB - idA;
+                }
                 if (sortMode === 'newest') return tB - tA || idB - idA;
                 return tB - tA || idB - idA;
             });
@@ -1791,7 +1808,7 @@
     try {
         var qs = new URLSearchParams(window.location.search || '');
         var qSort = String(qs.get('sort') || '').toLowerCase();
-        if (['recommended', 'newest', 'price_asc', 'price_desc', 'discount'].indexOf(qSort) !== -1) {
+        if (['recommended', 'newest', 'trending', 'price_asc', 'price_desc', 'discount'].indexOf(qSort) !== -1) {
             window.masterFilterState.sortBy = qSort;
             var initSortEl = document.getElementById('ptbSortSelect');
             if (initSortEl) initSortEl.value = qSort;

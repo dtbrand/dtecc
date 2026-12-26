@@ -3010,14 +3010,31 @@
             var curOcc = String(prod.occasion || '').trim().toLowerCase();
             var curPrice = Number(prod.effective_price ?? prod.price ?? 0);
 
+            if (!window.dtPdpRelSeed) {
+                window.dtPdpRelSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+            }
+            var pdpRelJitter = function (id) {
+                var x = (Number(window.dtPdpRelSeed || 1) ^ (Number(id || 0) * 2654435761)) >>> 0;
+                x ^= x << 13;
+                x ^= x >>> 17;
+                x ^= x << 5;
+                return (x >>> 0) / 4294967296;
+            };
             var relPool =
                 Array.isArray(prod.recommendations) && prod.recommendations.length > 0
-                    ? prod.recommendations.filter(function (it) {
-                          if (!it || Number(it.id) === Number(prod.id)) return false;
-                          if (String(it.status || '').toLowerCase() === 'draft') return false;
-                          if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
-                          return true;
-                      })
+                    ? prod.recommendations
+                          .filter(function (it) {
+                              if (!it || Number(it.id) === Number(prod.id)) return false;
+                              if (String(it.status || '').toLowerCase() === 'draft') return false;
+                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
+                              return true;
+                          })
+                          .slice()
+                          .sort(function (a, b) {
+                              var cA = curCat && String(a.category_name || a.category || '').trim().toLowerCase() === curCat ? 10 : 0;
+                              var cB = curCat && String(b.category_name || b.category || '').trim().toLowerCase() === curCat ? 10 : 0;
+                              return (cB + pdpRelJitter(b.id) * 2.5) - (cA + pdpRelJitter(a.id) * 2.5);
+                          })
                     : (Array.isArray(window.allProducts) ? window.allProducts : [])
                           .filter(function (it) {
                               if (!it || Number(it.id) === Number(prod.id)) return false;
@@ -3044,7 +3061,7 @@
                               if (it.is_new_arrival) sc += 2;
                               if (Number(it.discount || 0) > 0) sc += 1;
                               if (it.in_stock !== false) sc += 2;
-                              return { it: it, sc: sc };
+                              return { it: it, sc: sc + pdpRelJitter(it.id) * 2.5 };
                           })
                           .sort(function (a, b) {
                               return b.sc - a.sc || Number(b.it.id) - Number(a.it.id);
