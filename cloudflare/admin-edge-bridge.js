@@ -2000,11 +2000,51 @@
 
         function onSearchInput(e) {
             const q = String(e.target.value || '').trim();
+            const ql = q.toLowerCase();
             const localMatches = quickLinks
-                .filter((x) => !q || `${x.label} ${x.hint}`.toLowerCase().includes(q.toLowerCase()))
-                .slice(0, 8)
+                .filter((x) => !q || `${x.label} ${x.hint}`.toLowerCase().includes(ql))
+                .slice(0, 6)
                 .map((x) => ({ ...x, badge: 'Module' }));
-            renderResults(localMatches);
+            const instantDyn = [];
+            if (q && q.length >= 2) {
+                (Array.isArray(window.DT_GLOBAL_ORDERS) ? window.DT_GLOBAL_ORDERS : []).forEach((o) => {
+                    if (instantDyn.length >= 4) return;
+                    const hay = `${o.id || ''} ${o.customer || ''} ${o.phone || ''} ${o.city || ''}`.toLowerCase();
+                    if (hay.includes(ql)) {
+                        instantDyn.push({
+                            label: `Order ${o.id} — ${o.customer}`,
+                            hint: `₹${Number(o.total || 0).toLocaleString('en-IN')} · ${o.status || 'processing'}`,
+                            url: '/admin/orders/view.php?id=' + encodeURIComponent(o.id),
+                            badge: 'Order',
+                        });
+                    }
+                });
+                (Array.isArray(window.DT_GLOBAL_PRODS) ? window.DT_GLOBAL_PRODS : []).forEach((p) => {
+                    if (instantDyn.length >= 8) return;
+                    const hay = `${p.name || ''} ${p.sku || ''} ${p.category || ''}`.toLowerCase();
+                    if (hay.includes(ql)) {
+                        instantDyn.push({
+                            label: `${p.name} (${p.sku})`,
+                            hint: `₹${Number(p.retail_price || 0).toLocaleString('en-IN')} Retail · Stock ${p.stock}`,
+                            url: '/admin/products/edit.php?id=' + encodeURIComponent(p.id),
+                            badge: 'Product',
+                        });
+                    }
+                });
+                (Array.isArray(window.DT_GLOBAL_PARTNERS) ? window.DT_GLOBAL_PARTNERS : []).forEach((c) => {
+                    if (instantDyn.length >= 11) return;
+                    const hay = `${c.name || ''} ${c.phone || ''} ${c.city || ''}`.toLowerCase();
+                    if (hay.includes(ql)) {
+                        instantDyn.push({
+                            label: `${c.name} (${c.phone || ''})`,
+                            hint: `${c.type || 'customer'} · ${c.city || 'India'}`,
+                            url: '/admin/customers/edit.php?id=' + encodeURIComponent(c.db_id || c.id),
+                            badge: 'Customer',
+                        });
+                    }
+                });
+            }
+            renderResults([...instantDyn, ...localMatches].slice(0, 14));
             if (!q) return;
             clearTimeout(searchTimer);
             searchTimer = setTimeout(async () => {
@@ -2490,11 +2530,105 @@
         }
     }
 
+    function initInstantAdminNav() {
+        if (window.__dtInstantNavWired) return;
+        window.__dtInstantNavWired = true;
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const saveData = Boolean(conn && (conn.saveData || /2g/.test(String(conn.effectiveType || ''))));
+        const prefetched = new Set();
+        const MAX_PREFETCH = 14;
+        const supportsSpecRules =
+            typeof HTMLScriptElement !== 'undefined' &&
+            typeof HTMLScriptElement.supports === 'function' &&
+            HTMLScriptElement.supports('speculationrules');
+
+        function isSafeAdminNavUrl(href) {
+            if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) return null;
+            let u;
+            try {
+                u = new URL(href, window.location.origin);
+            } catch {
+                return null;
+            }
+            if (u.origin !== window.location.origin) return null;
+            if (!u.pathname.startsWith('/admin')) return null;
+            if (/^\/admin\/(logout|login)/i.test(u.pathname)) return null;
+            if (/(delete|remove|download|export|backup)/i.test(u.search)) return null;
+            if (u.pathname === window.location.pathname && u.search === window.location.search) return null;
+            return u;
+        }
+
+        function prefetchLink(el) {
+            if (saveData || supportsSpecRules || prefetched.size >= MAX_PREFETCH) return;
+            const a = el && el.closest ? el.closest('a[href]') : null;
+            if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+            const u = isSafeAdminNavUrl(a.getAttribute('href'));
+            if (!u) return;
+            const key = u.pathname + u.search;
+            if (prefetched.has(key)) return;
+            prefetched.add(key);
+            const link = document.createElement('link');
+            link.rel = 'prefetch';
+            link.as = 'document';
+            link.href = key;
+            document.head.appendChild(link);
+        }
+
+        let hoverTimer = null;
+        document.addEventListener(
+            'pointerover',
+            function (ev) {
+                const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                if (!a) return;
+                clearTimeout(hoverTimer);
+                hoverTimer = setTimeout(() => prefetchLink(a), 65);
+            },
+            { passive: true }
+        );
+        document.addEventListener(
+            'touchstart',
+            function (ev) {
+                prefetchLink(ev.target);
+            },
+            { passive: true }
+        );
+        document.addEventListener(
+            'focusin',
+            function (ev) {
+                prefetchLink(ev.target);
+            },
+            { passive: true }
+        );
+
+        document.addEventListener('click', function (ev) {
+            if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+            const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+            if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+            const rawHref = a.getAttribute('href') || '';
+            if (/^\/admin\/logout/i.test(rawHref)) {
+                try {
+                    if (window.__dtApiMemCache) window.__dtApiMemCache.clear();
+                    sessionStorage.clear();
+                } catch {}
+                return;
+            }
+            const u = isSafeAdminNavUrl(rawHref);
+            if (!u) return;
+            document.documentElement.classList.add('dt-nav-loading');
+            a.classList.add('dt-nav-pending');
+            setTimeout(() => {
+                document.documentElement.classList.remove('dt-nav-loading');
+                a.classList.remove('dt-nav-pending');
+            }, 6000);
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         if (window.location.pathname.includes('/admin/login')) {
             initLoginBridge();
             return;
         }
+        initInstantAdminNav();
         wireDashboardActions();
         wireLegacyForms();
         hydrateSidebarAndStatus();

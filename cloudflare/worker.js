@@ -3,7 +3,7 @@
  * Real Enterprise Admin Panel (230+ pages), D1 SQL API Gateway, KV/R2 Cloud Storage & Email Service.
  */
 
-import { buildAdminDashboardPayload } from './lib/admin-data.js';
+import { buildAdminDashboardPayload, invalidateAdminDashboardCache } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
@@ -169,9 +169,21 @@ function resolveAdminTemplateCandidates(path) {
 async function handleAdminRoutes(request, url, env, session) {
     const path = url.pathname;
 
-    // 1. Static CSS/JS/images under /admin/*
+    // 1. Static CSS/JS/images under /admin/* — long-term immutable cache when versioned (?v=...)
     if (path.startsWith('/admin/') && ADMIN_STATIC_EXT_RE.test(path)) {
-        return env.ASSETS.fetch(request);
+        const staticRes = await env.ASSETS.fetch(request);
+        if (!staticRes.ok) return staticRes;
+        const headers = new Headers(staticRes.headers);
+        if (url.searchParams.has('v')) {
+            headers.set('cache-control', 'public, max-age=31536000, immutable');
+        } else {
+            headers.set('cache-control', 'public, max-age=3600, stale-while-revalidate=86400');
+        }
+        return new Response(staticRes.body, {
+            status: staticRes.status,
+            statusText: staticRes.statusText,
+            headers,
+        });
     }
 
     // 2. Logout
@@ -256,7 +268,7 @@ async function handleAdminRoutes(request, url, env, session) {
         html = applyBrandHtml(html, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf3"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf11"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -285,76 +297,135 @@ async function handleAdminRoutes(request, url, env, session) {
 
     let html = rewriteOriginUrls(await assetRes.text(), url);
 
-    const [secret, dash] = await Promise.all([getSigningSecret(env), buildAdminDashboardPayload(env)]);
+    const isDashOverview =
+        path === '/admin/' ||
+        path === '/admin/index.php' ||
+        path === '/admin/admin.php' ||
+        path === '/admin/dashboard' ||
+        path === '/admin/dashboard/' ||
+        path === '/admin/dashboard/index.php';
+    const [secret, dash] = await Promise.all([
+        getSigningSecret(env),
+        buildAdminDashboardPayload(env, { fresh: url.searchParams.has('fresh') }),
+    ]);
     const adminCsrf = await signToken(
         { sid: session.sid, aid: session.admin?.id || 0, exp: Date.now() + 86400000 },
         secret
     );
 
-    const dashJson = safeJsonInline(dash);
+    const needsFullDash =
+        isDashOverview ||
+        path.indexOf('/admin/orders/view') === 0 ||
+        path.indexOf('/admin/orders/invoice') === 0 ||
+        html.includes('window.DT_DASH');
+    const slimDash = {
+        hasOrders: dash.hasOrders,
+        sidebar_counts: dash.sidebar_counts,
+        kpis: dash.kpis,
+        services: dash.services,
+    };
+    const dashJson = safeJsonInline(needsFullDash ? dash : slimDash);
     const csrfJson = safeJsonInline(adminCsrf);
-    const prodsJson = safeJsonInline(dash.products);
-    const ordersJson = safeJsonInline(dash.orders);
-    const partnersJson = safeJsonInline(dash.partners);
-    const catsJson = safeJsonInline(dash.categories_list);
-    const customersRawJson = safeJsonInline(dash.customers_raw || []);
 
-    html = html
-        .replace(/window\.DT_ADMIN_CSRF_TOKEN\s*=\s*'[^']*';/g, () => `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`)
-        .replace(/window\.DT_DASH\s*=\s*\{[^\r\n]*\};/g, () => `window.DT_DASH = ${dashJson};`)
-        .replace(/window\.DT_GLOBAL_PRODS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_PRODS = ${prodsJson};`)
-        .replace(/window\.DT_GLOBAL_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_ORDERS = ${ordersJson};`)
-        .replace(
-            /window\.DT_GLOBAL_PARTNERS\s*=\s*\[[^\r\n]*\];/g,
-            () => `window.DT_GLOBAL_PARTNERS = ${partnersJson};`
-        )
-        .replace(/window\.SERVER_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.SERVER_ORDERS = ${ordersJson};`)
-        .replace(/window\.DT_ORDER_PRODUCTS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_ORDER_PRODUCTS = ${prodsJson};`)
-        .replace(/window\.DT_SHIPPING_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_SHIPPING_ORDERS = ${ordersJson};`)
-        .replace(
-            /window\.DT_AVAILABLE_CATEGORIES\s*=\s*\[[^\r\n]*\];/g,
-            () => `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`
-        )
-        .replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
+    html = html.replace(/window\.DT_ADMIN_CSRF_TOKEN\s*=\s*'[^']*';/g, () => `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`);
+    if (html.includes('window.DT_DASH')) {
+        html = html.replace(/window\.DT_DASH\s*=\s*\{[^\r\n]*\};/g, () => `window.DT_DASH = ${dashJson};`);
+    }
+    if (html.includes('window.DT_GLOBAL_PRODS')) {
+        const prodsJson = safeJsonInline(dash.products);
+        html = html.replace(/window\.DT_GLOBAL_PRODS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_PRODS = ${prodsJson};`);
+    }
+    if (html.includes('window.DT_GLOBAL_ORDERS')) {
+        const ordersJson = safeJsonInline(dash.orders);
+        html = html.replace(/window\.DT_GLOBAL_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_ORDERS = ${ordersJson};`);
+        if (html.includes('window.SERVER_ORDERS')) {
+            html = html.replace(/window\.SERVER_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.SERVER_ORDERS = ${ordersJson};`);
+        }
+        if (html.includes('window.DT_SHIPPING_ORDERS')) {
+            html = html.replace(/window\.DT_SHIPPING_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+        }
+    } else {
+        if (html.includes('window.SERVER_ORDERS')) {
+            const ordersJson = safeJsonInline(dash.orders);
+            html = html.replace(/window\.SERVER_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.SERVER_ORDERS = ${ordersJson};`);
+        }
+        if (html.includes('window.DT_SHIPPING_ORDERS')) {
+            const ordersJson = safeJsonInline(dash.orders);
+            html = html.replace(/window\.DT_SHIPPING_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+        }
+    }
+    if (html.includes('window.DT_ORDER_PRODUCTS')) {
+        const prodsJson = safeJsonInline(dash.products);
+        html = html.replace(/window\.DT_ORDER_PRODUCTS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_ORDER_PRODUCTS = ${prodsJson};`);
+    }
+    if (html.includes('window.DT_GLOBAL_PARTNERS')) {
+        const partnersJson = safeJsonInline(dash.partners);
+        html = html.replace(/window\.DT_GLOBAL_PARTNERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_PARTNERS = ${partnersJson};`);
+    }
+    if (html.includes('window.DT_AVAILABLE_CATEGORIES')) {
+        const catsJson = safeJsonInline(dash.categories_list);
+        html = html.replace(/window\.DT_AVAILABLE_CATEGORIES\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`);
+    }
+    if (html.includes('window.dbCustomersData')) {
+        const customersRawJson = safeJsonInline(dash.customers_raw || []);
+        html = html.replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
+    }
 
+    const specRules = `<script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/admin/*"},{"not":{"href_matches":"/admin/logout*"}},{"not":{"href_matches":"/admin/login*"}},{"not":{"href_matches":"*delete*"}},{"not":{"href_matches":"*remove*"}},{"not":{"href_matches":"*download*"}}]},"eagerness":"moderate"}]}</script>`;
     const bridgeHeadScript = `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />
+${specRules}
 <style id="dtAntiFlickerStyle">
-html.dt-live-loading .adm-content,
-html.dt-live-loading .adm-main-inner,
+@view-transition { navigation: auto; }
 html.dt-live-loading #dtBannersGrid,
 html.dt-live-loading #dtSlidersTbody,
 html.dt-live-loading .dt-sim-viewport,
 html.dt-live-loading #dtMediaGrid,
-html.dt-live-loading #dtMediaListBody,
-html.dt-live-loading .sys-health-grid { opacity: 0 !important; transition: opacity .16s ease; }
-html.dt-live-loading .adm-main,
-html.dt-live-loading .adm-content-wrapper { position: relative; }
-html.dt-live-loading .adm-main::after {
+html.dt-live-loading #dtMediaListBody { opacity: 0.25 !important; transition: opacity .14s ease; }
+html.dt-live-loading .adm-main::after,
+html.dt-nav-loading::after {
   content: '';
   position: fixed;
-  top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, #D4AF37, transparent);
+  top: 0; left: 0; right: 0; height: 2.5px;
+  background: linear-gradient(90deg, transparent, #D4AF37, #F6DC84, #8A681F, transparent);
   background-size: 200% 100%;
-  animation: dtLiveBar 1.1s linear infinite;
-  z-index: 99999;
+  animation: dtLiveBar .95s linear infinite;
+  z-index: 2147483000;
   pointer-events: none;
 }
 @keyframes dtLiveBar { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.adm-nav-item:active, .adm-subnav-item:active, .adm-mob-nav-item:active, .dt-btn:active, .adm-btn-primary:active, .adm-btn-secondary:active {
+  transform: scale(0.975);
+  transition: transform .08s ease;
+}
+.dt-nav-pending {
+  background: linear-gradient(90deg, rgba(212,175,55,0.18), rgba(212,175,55,0.06)) !important;
+  color: #6F5218 !important;
+  transition: background .12s ease, color .12s ease;
+}
 </style>
 <script>
 window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN=${csrfJson};window.DT_CSRF_TOKEN=${csrfJson};window.DT_DASH=window.DT_DASH||${dashJson};
 (function(){
   var p=location.pathname||"";
-  var liveRoutes=/^\\/admin\\/(marketing\\/(banners|sliders|announcements|collections|social|share-templates|homepage|seo|curation|coupons)|media|system\\/health|payments\\/pending|products|orders|customers|reviews|pricing|inventory|whatsapp)/i;
-  if(liveRoutes.test(p)){
+  var liveSwapRoutes=/^\\/admin\\/(marketing\\/(banners|sliders)|media)/i;
+  if(liveSwapRoutes.test(p)){
     document.documentElement.classList.add("dt-live-loading");
-    window.__dtLiveFailSafe=setTimeout(function(){document.documentElement.classList.remove("dt-live-loading");},1600);
+    window.__dtLiveFailSafe=setTimeout(function(){document.documentElement.classList.remove("dt-live-loading");},800);
   }
   window.dtMarkLiveReady=function(){
     if(window.__dtLiveFailSafe){clearTimeout(window.__dtLiveFailSafe);window.__dtLiveFailSafe=null;}
     document.documentElement.classList.remove("dt-live-loading");
   };
-  window.addEventListener("pageshow",function(ev){if(ev&&ev.persisted){location.reload();}});
+  window.addEventListener("pageshow",function(ev){
+    document.documentElement.classList.remove("dt-nav-loading");
+    document.querySelectorAll(".dt-nav-pending").forEach(function(el){el.classList.remove("dt-nav-pending");});
+    if(ev&&ev.persisted){
+      if(typeof window.dtRefreshLiveDashboard==="function")window.dtRefreshLiveDashboard({quiet:true});
+      if(window.DTAdminLiveHydrator&&typeof window.DTAdminLiveHydrator.refreshCurrent==="function")window.DTAdminLiveHydrator.refreshCurrent();
+    }
+  });
+  window.__dtApiMemCache=window.__dtApiMemCache||new Map();
+  window.__dtApiLastMut=0;
   var f=window.fetch;if(!f||f.__dtCsrfPatched)return;
   var w=function(u,o){
     var isReq=typeof Request!=="undefined"&&u instanceof Request;
@@ -364,6 +435,8 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
       o=Object.assign({},o||{});
       if(m==="GET"&&!o.cache)o.cache="no-store";
       if(m!=="GET"&&m!=="HEAD"){
+        window.__dtApiLastMut=Date.now();
+        try{if(window.__dtApiMemCache)window.__dtApiMemCache.clear();}catch(_e){}
         var h=new Headers(o.headers||(isReq?u.headers:{}));
         var tk=window.DT_ADMIN_CSRF_TOKEN||window.DT_CSRF_TOKEN||(document.querySelector('meta[name="csrf-token"]')||{}).content||"";
         if(!h.has("X-CSRF-Token")&&tk)h.set("X-CSRF-Token",tk);
@@ -387,7 +460,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
     }
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf10"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf16"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf11"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf17"></script>`;
     html = html.toLowerCase().includes('</body>')
         ? injectBeforeLastTag(html, '</body>', bridgeTag)
         : `${bridgeHeadScript}\n${html}\n${bridgeTag}`;
@@ -1671,6 +1744,9 @@ export default {
 
             // 5. Complete REST & Legacy API Mapping (/api & /api/*)
             if (path === '/api' || path.startsWith('/api/')) {
+                if (request.method !== 'GET' && request.method !== 'HEAD') {
+                    invalidateAdminDashboardCache();
+                }
                 return routeApiRequest(request, url, env, session, ctx);
             }
 

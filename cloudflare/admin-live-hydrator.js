@@ -50,16 +50,36 @@
         }
     }
     function apiJson(url) {
+        var reqUrl = String(url || '');
+        var bypass = /([?&])(_ts|fresh|nocache)=/i.test(reqUrl) || /\/api\/auth\.php/i.test(reqUrl);
+        var mem = window.__dtApiMemCache;
+        var now = Date.now();
+        if (!bypass && mem && mem.has(reqUrl)) {
+            var hit = mem.get(reqUrl);
+            if (hit && hit.ts > Number(window.__dtApiLastMut || 0) && now - hit.ts < 5000) {
+                return hit.promise;
+            }
+            mem.delete(reqUrl);
+        }
         _pendingHydrations++;
-        return fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+        var p = fetch(reqUrl, { credentials: 'same-origin', cache: 'no-store' })
             .then(function (r) {
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.json();
+            })
+            .catch(function (err) {
+                if (mem) mem.delete(reqUrl);
+                throw err;
             })
             .finally(function () {
                 _pendingHydrations = Math.max(0, _pendingHydrations - 1);
                 markHydrationDone();
             });
+        if (!bypass && mem) {
+            if (mem.size > 40) mem.clear();
+            mem.set(reqUrl, { ts: now, promise: p });
+        }
+        return p;
     }
 
     /* ── 1. Settings Pages (#dtSet-*) & Payment Gateways ── */

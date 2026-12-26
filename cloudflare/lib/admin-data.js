@@ -104,7 +104,20 @@ function buildSalesSeries(orders, range) {
     };
 }
 
-export async function buildAdminDashboardPayload(env) {
+let _adminDashCache = null;
+let _adminDashCacheTs = 0;
+const ADMIN_DASH_CACHE_TTL_MS = 8000;
+
+export function invalidateAdminDashboardCache() {
+    _adminDashCache = null;
+    _adminDashCacheTs = 0;
+}
+
+export async function buildAdminDashboardPayload(env, opts = {}) {
+    const nowMs = Date.now();
+    if (!opts?.fresh && _adminDashCache && nowMs - _adminDashCacheTs < ADMIN_DASH_CACHE_TTL_MS) {
+        return { ..._adminDashCache, services: getStorageStatus(env) };
+    }
     const safeAll = async (sql) => {
         try {
             const res = await env.DB.prepare(sql).all();
@@ -501,7 +514,7 @@ export async function buildAdminDashboardPayload(env) {
                     : String(c.type || 'Lead').toUpperCase(),
         }));
 
-    return {
+    const payload = {
         hasOrders: nonCancelledOrders.length > 0,
         gauge: {
             value: totalStockQty,
@@ -598,4 +611,7 @@ export async function buildAdminDashboardPayload(env) {
             safeParseJsonArray(c.subcategories_json, []).map((s) => ({ category: c.name, name: s }))
         ),
     };
+    _adminDashCache = payload;
+    _adminDashCacheTs = Date.now();
+    return payload;
 }
