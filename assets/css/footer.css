@@ -3076,6 +3076,52 @@ body:has(#mfOverlay.active) .dt-ai-launcher {
     animation: dtSpinOnce 0.58s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ── Royal Cream-Gold Skeleton Shimmer & Smooth Lazy Image Reveal (Flipkart/Myntra Speed) ── */
+@keyframes dtGoldShimmer {
+    0% { background-position: -160% 0; }
+    100% { background-position: 160% 0; }
+}
+.card-image-wrap,
+.rec-img-wrap,
+.deal-img-wrap,
+.rv-img-box,
+.pdp-rel-img-wrap {
+    background-image: linear-gradient(105deg, #f3ede0 25%, #fbf7ec 50%, #e9e2d3 75%);
+    background-size: 220% 100%;
+    animation: dtGoldShimmer 1.6s ease-in-out infinite;
+}
+.card-image-wrap:has(img.dt-img-ready),
+.rec-img-wrap:has(img.dt-img-ready),
+.deal-img-wrap:has(img.dt-img-ready),
+.rv-img-box:has(img.dt-img-ready),
+.pdp-rel-img-wrap:has(img.dt-img-ready) {
+    animation: none;
+    background-image: none;
+    background-color: #faf6ec;
+}
+img.dt-img-lazy {
+    opacity: 0.01;
+    transition: opacity 0.24s ease-out;
+}
+img.dt-img-ready {
+    opacity: 1;
+}
+/* Low-internet / low-RAM Android boost: skip expensive GPU blurs */
+html.dt-slow-net .mf-backdrop,
+html.dt-slow-net .shop-smart-footer,
+html.dt-slow-net .dt-header-blur {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+html.dt-slow-net .card-image-wrap,
+html.dt-slow-net .rec-img-wrap,
+html.dt-slow-net .deal-img-wrap,
+html.dt-slow-net .rv-img-box,
+html.dt-slow-net .pdp-rel-img-wrap,
+html.dt-slow-net .reel-media-box {
+    animation: none !important;
+}
+
 /* ── Royal Gold & Silver Silk Search Overlay & Predictive Dropdown ── */
 #mobileSearchSuggestionsDropdown {
     top: 52px !important;

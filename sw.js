@@ -9,11 +9,13 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v4';
-const MEDIA_CACHE = 'dt-brands-media-v4';
-const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE];
-const MAX_MEDIA_ENTRIES = 120;
-const NAV_TIMEOUT_MS = 6000;
+const SHELL_CACHE = 'dt-brands-shell-v5';
+const MEDIA_CACHE = 'dt-brands-media-v5';
+const HTML_CACHE = 'dt-brands-html-v5';
+const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
+const MAX_MEDIA_ENTRIES = 200;
+const MAX_HTML_ENTRIES = 40;
+const NAV_TIMEOUT_MS = 2600;
 
 const CORE_PRECACHE = [
     '/assets/images/icon-192.png?v=3',
@@ -102,23 +104,34 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2. Storefront HTML navigations: ALWAYS live network (navigationPreload + 6s timeout), offline card if disconnected
+    // 2. Storefront HTML navigations: Fast network-first (2.6s timeout) with cached-shell fallback for slow 2G/3G
+    //    (Never cache private/account/checkout/cart pages so auth & orders stay strictly live.)
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+        const isPrivateHtml = /^\/(account|checkout|cart|orders|wholesale|retailer|reseller|login|logout)/i.test(
+            url.pathname
+        );
         event.respondWith(
             (async () => {
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), NAV_TIMEOUT_MS) : null;
                 try {
                     const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
-                    if (preloaded) {
-                        if (timer) clearTimeout(timer);
-                        return preloaded;
-                    }
-                    const res = await fetch(req, controller ? { signal: controller.signal } : undefined);
+                    const res =
+                        preloaded || (await fetch(req, controller ? { signal: controller.signal } : undefined));
                     if (timer) clearTimeout(timer);
+                    if (!isPrivateHtml && res && res.ok && res.status === 200) {
+                        caches
+                            .open(HTML_CACHE)
+                            .then((c) => c.put(req, res.clone()).then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES)))
+                            .catch(() => null);
+                    }
                     return res;
                 } catch {
                     if (timer) clearTimeout(timer);
+                    if (!isPrivateHtml) {
+                        const cachedHtml = await caches.match(req);
+                        if (cachedHtml) return cachedHtml;
+                    }
                     return offlineResponse();
                 }
             })()
@@ -145,15 +158,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 4. Static images, icons & fonts: Cache-First with bounded FIFO cache
-    if (/\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+    // 4. Static images, /media/* uploaded photos (not streaming videos), icons & fonts: Cache-First bounded FIFO
+    const isMediaPhoto =
+        url.pathname.startsWith('/media/') && !/\.(mp4|webm|mov|m4v|ogv|ogg)(\?|$)/i.test(url.pathname);
+    if (isMediaPhoto || /\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
         event.respondWith(
             caches.open(MEDIA_CACHE).then(async (cache) => {
                 const cached = await cache.match(req);
                 if (cached) return cached;
                 try {
                     const res = await fetch(req);
-                    if (res && res.ok && res.status === 200) {
+                    const cType = String(res && res.headers && res.headers.get('content-type') || '');
+                    if (res && res.ok && res.status === 200 && !cType.startsWith('video/')) {
                         cache.put(req, res.clone()).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES)).catch(() => null);
                     }
                     return res;

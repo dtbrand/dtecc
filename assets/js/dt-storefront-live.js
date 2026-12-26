@@ -383,6 +383,11 @@
         _dtNativeUiReady = true;
         try {
             // 1. Native touch feel, zero tap-highlight flash, smooth view transitions & Flipkart-style top progress bar
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            var isSlowNet = Boolean(conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || ''))));
+            if (isSlowNet && document.documentElement) {
+                document.documentElement.classList.add('dt-slow-net');
+            }
             if (!document.getElementById('dtNativeAppCss')) {
                 var st = document.createElement('style');
                 st.id = 'dtNativeAppCss';
@@ -390,11 +395,12 @@
                     '@view-transition{navigation:auto;}' +
                     'html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain;}' +
                     'a,button,input,select,[role="button"]{touch-action:manipulation;}' +
-                    '.product-card,.pdp-rel-card,.cat-pill,.shop-cat-circle{transition:transform .14s cubic-bezier(.22,1,.36,1);will-change:transform;}' +
-                    '.product-card:active,.pdp-rel-card:active,.cat-pill:active,.shop-cat-circle:active{transform:scale(0.97);}' +
-                    'button:active:not(:disabled){transform:scale(0.97);}' +
-                    '#dtTopNavBar{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:20000010;pointer-events:none;opacity:0;background:linear-gradient(90deg,#B8860B 0%,#F5D061 55%,#FFFFFF 85%,#D4AF37 100%);box-shadow:0 0 8px rgba(245,208,97,0.8);transition:width .28s cubic-bezier(.16,1,.3,1),opacity .18s ease;}' +
-                    '#dtTopNavBar.is-loading{opacity:1;}';
+                    '.product-card,.pdp-rel-card,.cat-pill,.shop-cat-circle,.home-deal-card,.rec-card,.home-reel-card{transition:transform .14s cubic-bezier(.22,1,.36,1);}' +
+                    '.product-card:active,.pdp-rel-card:active,.cat-pill:active,.shop-cat-circle:active,.home-deal-card:active,.rec-card:active,.home-reel-card:active{transform:scale(0.965);}' +
+                    'button:active:not(:disabled){transform:scale(0.965);}' +
+                    '#dtTopNavBar{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:20000010;pointer-events:none;opacity:0;background:linear-gradient(90deg,#B8860B 0%,#F5D061 55%,#FFFFFF 85%,#D4AF37 100%);box-shadow:0 0 8px rgba(245,208,97,0.8);transition:width .24s cubic-bezier(.16,1,.3,1),opacity .16s ease;}' +
+                    '#dtTopNavBar.is-loading{opacity:1;}' +
+                    '#section-deals,#section-recommended,#section-recently-viewed,#section-reels,#pdpRelatedSection{content-visibility:auto;contain-intrinsic-size:auto 420px;}';
                 document.head.appendChild(st);
             }
 
@@ -479,9 +485,29 @@
                 document.head.appendChild(sr);
             }
 
-            // 4. Mark lazy images with async decoding so scrolling stays silky 60fps
-            document.querySelectorAll('img:not([decoding])').forEach(function (im) {
-                im.setAttribute('decoding', 'async');
+            // 4. Smart priority & smooth fade-in lazy images (Flipkart/Myntra 60fps scroll on low internet)
+            var allImgs = document.querySelectorAll('img');
+            allImgs.forEach(function (im, idx) {
+                if (!im.getAttribute('decoding')) im.setAttribute('decoding', 'async');
+                var rect = im.getBoundingClientRect ? im.getBoundingClientRect() : null;
+                var isAboveFold = idx < 3 || (rect && rect.top >= -40 && rect.top < (window.innerHeight || 720));
+                if (isAboveFold) {
+                    if (!im.getAttribute('fetchpriority')) im.setAttribute('fetchpriority', 'high');
+                    if (im.getAttribute('loading') === 'lazy' && idx < 2) im.setAttribute('loading', 'eager');
+                } else {
+                    if (!im.getAttribute('loading')) im.setAttribute('loading', 'lazy');
+                    if (!im.getAttribute('fetchpriority')) im.setAttribute('fetchpriority', 'low');
+                }
+                if (!im.complete && im.dataset.dtFadeBound !== '1') {
+                    im.dataset.dtFadeBound = '1';
+                    im.classList.add('dt-img-lazy');
+                    var doneFn = function () {
+                        im.classList.add('dt-img-ready');
+                        im.classList.remove('dt-img-lazy');
+                    };
+                    im.addEventListener('load', doneFn, { once: true });
+                    im.addEventListener('error', doneFn, { once: true });
+                }
             });
         } catch { /* ignore */ }
     }
@@ -503,6 +529,18 @@
                 l.rel = 'prefetch';
                 l.href = href;
                 document.head.appendChild(l);
+                // Speculatively warm product API JSON so PDP opens in 1 click with zero spinner
+                var pm = href.match(/\/product\.php\?id=(\d+)/i);
+                if (pm && pm[1]) {
+                    var apiKey = '/api/products.php?id=' + pm[1];
+                    if (!_dtPrefetched.has(apiKey)) {
+                        _dtPrefetched.add(apiKey);
+                        var connNow = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                        if (!(connNow && connNow.saveData)) {
+                            fetch(apiKey, { credentials: 'same-origin' }).catch(function () {});
+                        }
+                    }
+                }
             } catch { /* ignore */ }
         };
         document.addEventListener('pointerenter', doPrefetch, { passive: true, capture: true });
@@ -516,6 +554,18 @@
         if (Array.isArray(window.DT_LIVE_ACTIVE_PRODUCT_IDS)) {
             pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null);
         }
+
+        // Paint instantly from 90s sessionStorage catalog snapshot on repeat page taps
+        try {
+            var cachedRaw = sessionStorage.getItem('dt_fast_catalog_v1');
+            if (cachedRaw) {
+                var parsed = JSON.parse(cachedRaw);
+                if (parsed && parsed.ts && Date.now() - parsed.ts < 90000 && Array.isArray(parsed.ids)) {
+                    window.DT_LIVE_ACTIVE_PRODUCT_IDS = parsed.ids;
+                    pruneStaleProductsAndStorage(parsed.ids, parsed.map || null);
+                }
+            }
+        } catch (_e) {}
 
         try {
             var skipContentFetch = !!(window.DT_LIVE_CONTENT && window.DT_LIVE_CONTENT._ssr_fresh);
@@ -557,6 +607,9 @@
                 });
                 window.DT_LIVE_ACTIVE_PRODUCT_IDS = ids;
                 pruneStaleProductsAndStorage(ids, map);
+                try {
+                    sessionStorage.setItem('dt_fast_catalog_v1', JSON.stringify({ ts: Date.now(), ids: ids }));
+                } catch (_e) {}
             }
         } catch {
             /* Keep SSR/fallback content visible if offline */
@@ -620,6 +673,11 @@
         syncStorefrontLive();
         registerPwaServiceWorker();
     }
+    window.addEventListener('dt:order-completed', function () {
+        try {
+            sessionStorage.removeItem('dt_fast_catalog_v1');
+        } catch (_e) {}
+    });
     window.addEventListener('pageshow', function (ev) {
         if (ev && ev.persisted) {
             syncStorefrontLive();
