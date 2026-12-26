@@ -2289,7 +2289,13 @@ export async function enrichB2bOrders(env, rawOrders) {
         }
     }
 
-    return orders.map((ord) => {
+    return orders
+        .filter((o) => {
+            const fs = String(o.fulfillment_status || o.order_status || o.status || '').trim().toLowerCase();
+            const os = String(o.order_state || '').trim().toLowerCase();
+            return fs !== 'cancelled' && fs !== 'canceled' && os !== 'cancelled' && os !== 'canceled';
+        })
+        .map((ord) => {
         const oid = Number(ord.id || 0);
         const items = itemsByOrder.get(oid) || [];
         const first = items[0] || null;
@@ -2385,7 +2391,28 @@ export async function enrichB2bOrders(env, rawOrders) {
                 fulLow
             ) ||
                 Boolean(realAwb));
-        const canCancelOrder = !isCancelledOrder && !isDeliveredOrder && !isShippedOrder && isPreShipStatus && !realAwb;
+        const isPreShipCancelable =
+            !isCancelledOrder && !isDeliveredOrder && !isShippedOrder && isPreShipStatus && !realAwb;
+        let cancelWindowOpen = false;
+        let cancelWindowMinsLeft = 0;
+        if (isPreShipCancelable) {
+            const cRaw = String(ord.created_at || ord.date || '').trim();
+            if (cRaw) {
+                const cIso = cRaw.includes('T')
+                    ? cRaw
+                    : cRaw.replace(' ', 'T') + (cRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(cRaw) ? '' : 'Z');
+                const cMs = Date.parse(cIso);
+                if (!Number.isNaN(cMs)) {
+                    const cancelWinMs = 4 * 60 * 60 * 1000;
+                    const cElapsed = Date.now() - cMs;
+                    if (cElapsed >= -60000 && cElapsed <= cancelWinMs) {
+                        cancelWindowOpen = true;
+                        cancelWindowMinsLeft = Math.max(0, Math.ceil((cancelWinMs - Math.max(0, cElapsed)) / 60000));
+                    }
+                }
+            }
+        }
+        const canCancelOrder = isPreShipCancelable && cancelWindowOpen;
 
         let deliveredAtRaw = '';
         if (isDeliveredOrder) {
@@ -2431,6 +2458,8 @@ export async function enrichB2bOrders(env, rawOrders) {
             delivered_at: deliveredAtRaw,
             delivered_at_display: deliveredAtRaw ? formatReadableOrderDate(deliveredAtRaw) : '',
             can_cancel: canCancelOrder,
+            cancel_window_open: cancelWindowOpen,
+            cancel_window_mins_left: cancelWindowMinsLeft,
             is_shipped: isShippedOrder,
             is_delivered: isDeliveredOrder,
             return_window_open: returnWindowOpen,

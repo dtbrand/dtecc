@@ -7207,6 +7207,10 @@ body {
     background: rgba(6, 95, 70, 0.12);
     color: #065f46;
 }
+.dt-ord-act-hint.is-cancel {
+    background: rgba(185, 28, 28, 0.12);
+    color: #991b1b;
+}
 .dt-lc-backdrop {
     position: fixed;
     inset: 0;

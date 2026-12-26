@@ -3971,28 +3971,53 @@
                 : ['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
                       rawFul
                   ) || Boolean(awb);
-        var canCancel =
-            typeof o.can_cancel === 'boolean'
-                ? o.can_cancel
-                : !isShipped &&
-                  !awb &&
-                  ['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
-                      rawFul
-                  );
-
-        if (canCancel) {
+        var preShipCancelable =
+            !isShipped &&
+            !awb &&
+            ['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
+                rawFul
+            );
+        var cancelOpen = false;
+        var cancelMinsLeft = 0;
+        if (preShipCancelable) {
+            if (typeof o.cancel_window_open === 'boolean') {
+                cancelOpen = o.cancel_window_open;
+                cancelMinsLeft = Math.max(0, Number(o.cancel_window_mins_left || 0));
+            } else {
+                var cRaw = String(o.created_at || o.date || '').trim();
+                if (cRaw) {
+                    var cIso = cRaw.includes('T')
+                        ? cRaw
+                        : cRaw.replace(' ', 'T') + (cRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(cRaw) ? '' : 'Z');
+                    var cMs = Date.parse(cIso);
+                    if (!Number.isNaN(cMs)) {
+                        var cWinMs = 4 * 60 * 60 * 1000;
+                        var cElapsed = Date.now() - cMs;
+                        if (cElapsed >= -60000 && cElapsed <= cWinMs) {
+                            cancelOpen = true;
+                            cancelMinsLeft = Math.max(0, Math.ceil((cWinMs - Math.max(0, cElapsed)) / 60000));
+                        }
+                    }
+                }
+            }
+        }
+        if (preShipCancelable && cancelOpen) {
+            var chLeft = Math.floor(cancelMinsLeft / 60);
+            var cmLeft = cancelMinsLeft % 60;
+            var cHint = chLeft >= 1 ? chLeft + 'h ' + cmLeft + 'm left' : Math.max(1, cmLeft) + 'm left';
             return {
                 kind: 'cancel',
                 label: 'Cancel Order',
                 category: 'Other Query',
-                hint: '',
+                hint: cHint,
+                minsLeft: cancelMinsLeft,
                 orderKey: orderKey,
             };
         }
         return {
             kind: 'support',
             label: 'Support',
-            category: 'Dispatch & Tracking Related',
+            category: isShipped ? 'Dispatch & Tracking Related' : 'Other Query',
             hint: '',
             orderKey: orderKey,
         };
@@ -4013,7 +4038,9 @@
                 chAttr +
                 '" onclick="event.stopPropagation();window.dtHandleOrderLifecycle(this,\'cancel\')">' +
                 '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>' +
-                '<span>Cancel Order</span></button>'
+                '<span>Cancel Order</span>' +
+                (act.hint ? '<em class="dt-ord-act-hint is-cancel">' + esc(act.hint) + '</em>' : '') +
+                '</button>'
             );
         }
         if (act.kind === 'return_exchange') {

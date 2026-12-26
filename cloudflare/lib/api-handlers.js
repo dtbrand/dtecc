@@ -326,7 +326,7 @@ async function handleHealthAndDb(path, env, session, request) {
         `SELECT
             (SELECT COUNT(*) FROM products) AS products,
             (SELECT COUNT(*) FROM categories) AS categories,
-            (SELECT COUNT(*) FROM orders) AS orders,
+            (SELECT COUNT(*) FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled')) AS orders,
             (SELECT COUNT(*) FROM customers) AS customers,
             (SELECT COUNT(*) FROM media_files) AS media_files,
             (SELECT COUNT(*) FROM email_outbox) AS email_outbox`
@@ -4040,7 +4040,7 @@ async function handleOrders(request, url, env, session) {
             }
             const phone10 = normalizePhone10(session.user.phone);
             const ordersRes = await env.DB.prepare(
-                "SELECT * FROM orders WHERE customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?) ORDER BY id DESC LIMIT 50"
+                "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
             )
                 .bind(session.user.id, `%${phone10 || '___'}`)
                 .all();
@@ -4184,7 +4184,9 @@ async function handleOrders(request, url, env, session) {
         const deny = requireAdmin(session, 'list all orders');
         if (deny) return deny;
         const [ordersRes, allItemsRes] = await Promise.all([
-            env.DB.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200').all(),
+            env.DB.prepare(
+                "SELECT * FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 200"
+            ).all(),
             env.DB.prepare(
                 'SELECT oi.*, p.primary_image FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id'
             ).all(),
@@ -4685,24 +4687,34 @@ async function handleOrders(request, url, env, session) {
                 if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
             }
             const curFul = String(ord.fulfillment_status || 'processing').toLowerCase();
-            if (curFul === 'cancelled') {
-                return jsonResponse({
-                    success: true,
-                    idempotent: true,
-                    order_number: ord.order_number,
-                    status: 'cancelled',
-                    message: 'Order already cancelled.',
-                });
-            }
-            const hasShippedAwb = Boolean(String(ord.tracking_number || ord.awb || '').trim());
-            if (
-                !session.isAdmin &&
-                (hasShippedAwb ||
-                    !['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
-                        curFul
-                    ))
-            ) {
-                return jsonResponse({ success: false, message: 'Dispatched orders cannot be self-cancelled.' }, 409);
+            if (curFul !== 'cancelled' && curFul !== 'canceled') {
+                const hasShippedAwb = Boolean(String(ord.tracking_number || ord.awb || '').trim());
+                if (
+                    !session.isAdmin &&
+                    (hasShippedAwb ||
+                        !['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
+                            curFul
+                        ))
+                ) {
+                    return jsonResponse({ success: false, message: 'Dispatched orders cannot be self-cancelled.' }, 409);
+                }
+                if (!session.isAdmin && ord.created_at) {
+                    const cRaw = String(ord.created_at).trim();
+                    const cIso = cRaw.includes('T')
+                        ? cRaw
+                        : cRaw.replace(' ', 'T') + (cRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(cRaw) ? '' : 'Z');
+                    const cMs = Date.parse(cIso);
+                    if (!Number.isNaN(cMs) && Date.now() - cMs > 4 * 60 * 60 * 1000) {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                error: 'cancel_window_expired',
+                                message: 'The 4-hour cancellation window has closed. Please contact Support.',
+                            },
+                            409
+                        );
+                    }
+                }
             }
             const resRows = await env.DB.prepare(
                 "SELECT * FROM stock_reservations WHERE order_id = ? AND status IN ('held', 'consumed') ORDER BY variant_id ASC, product_id ASC"
@@ -8678,7 +8690,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const summary = await env.DB.prepare(
             `SELECT
                 (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE fulfillment_status != 'cancelled') AS revenue,
-                (SELECT COUNT(*) FROM orders) AS total_orders,
+                (SELECT COUNT(*) FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled')) AS total_orders,
                 (SELECT COUNT(*) FROM products) AS total_products,
                 (SELECT COALESCE(SUM(stock_qty), 0) FROM products) AS total_stock,
                 (SELECT COUNT(*) FROM customers) AS total_customers`
@@ -12147,7 +12159,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             const likeQ = `%${q}%`;
             const [ordRes, custRes] = await Promise.all([
                 env.DB.prepare(
-                    'SELECT id, order_number, customer_name, total_amount, fulfillment_status FROM orders WHERE order_number LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? ORDER BY id DESC LIMIT 8'
+                    "SELECT id, order_number, customer_name, total_amount, fulfillment_status FROM orders WHERE (order_number LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 8"
                 )
                     .bind(likeQ, likeQ, likeQ)
                     .all(),
@@ -14876,7 +14888,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const [ordRes, addrRes, wallet, tickets, personalLink, taxonomy, prodRows] = await Promise.all([
             userId > 0
                 ? env.DB.prepare(
-                      "SELECT * FROM orders WHERE customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?) ORDER BY id DESC LIMIT 50"
+                      "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
                   )
                       .bind(userId, `%${phone10 || '___'}`)
                       .all()
@@ -14958,7 +14970,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             .first();
         const phone10 = normalizePhone10(cust?.phone || '');
         const ordRes = await env.DB.prepare(
-            "SELECT * FROM orders WHERE customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?) ORDER BY id DESC LIMIT 50"
+            "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
         )
             .bind(userId, `%${phone10 || '___'}`)
             .all();
