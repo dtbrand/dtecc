@@ -527,6 +527,21 @@
         var nameEl = document.getElementById('pdpSelectedColorName');
         if (nameEl) nameEl.textContent = colorVal;
         syncAvailableSizesForColor(colorVal);
+        var cImg = btn.getAttribute('data-color-img') || resolvePdpColorImage(colorVal, currentProduct);
+        if (cImg) {
+            var thumbEl = document.getElementById('pdpSheetThumb');
+            if (thumbEl) thumbEl.src = cImg;
+            if (typeof window.goToSlide === 'function') {
+                var imgs = document.querySelectorAll('.pdp-gallery-track img, .pdp-gallery-slide img');
+                for (var gi = 0; gi < imgs.length; gi++) {
+                    var s = String(imgs[gi].getAttribute('src') || '');
+                    if (s && (s === cImg || s.indexOf(cImg) !== -1 || cImg.indexOf(s) !== -1)) {
+                        window.goToSlide(gi);
+                        break;
+                    }
+                }
+            }
+        }
     };
 
     // Size Selector
@@ -2255,6 +2270,21 @@
             .replace(/'/g, '&#039;');
     }
 
+    function resolvePdpColorImage(name, prod) {
+        var clean = String(name || '').trim().toLowerCase();
+        if (!clean || !prod || !Array.isArray(prod.variants)) return '';
+        var hit = prod.variants.find(function (v) {
+            return (
+                v &&
+                String(v.color_name || v.color || '')
+                    .trim()
+                    .toLowerCase() === clean &&
+                String(v.image || '').trim() !== ''
+            );
+        });
+        return hit ? String(hit.image || '').trim() : '';
+    }
+
     function resolvePdpColorHex(name, prod) {
         var clean = String(name || '').trim();
         var map = (prod && prod.color_hex_map) || {};
@@ -3365,6 +3395,29 @@
                     pColors
                         .map(function (c) {
                             var isAct = String(c).toLowerCase() === String(initialColor).toLowerCase();
+                            var cImg = resolvePdpColorImage(c, prod);
+                            if (cImg) {
+                                return (
+                                    '<button type="button" class="pdp-color-btn pdp-color-photo-btn ' +
+                                    (isAct ? 'active' : '') +
+                                    '" data-color="' +
+                                    escPdpHtml(c) +
+                                    '" data-color-img="' +
+                                    escPdpHtml(cImg) +
+                                    '" style="width:46px;height:58px;border-radius:8px;overflow:hidden;position:relative;background:#f8f5ef;padding:0;" title="' +
+                                    escPdpHtml(c) +
+                                    '" aria-label="' +
+                                    escPdpHtml(c) +
+                                    '" onclick="selectPdpColor(this)">' +
+                                    '<img src="' +
+                                    escPdpHtml(cImg) +
+                                    '" alt="' +
+                                    escPdpHtml(c) +
+                                    '" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:6px;" />' +
+                                    '<span class="pdp-color-photo-check" aria-hidden="true">&#10003;</span>' +
+                                    '</button>'
+                                );
+                            }
                             return (
                                 '<button type="button" class="pdp-color-btn ' +
                                 (isAct ? 'active' : '') +
@@ -3457,7 +3510,13 @@
 
         var thumbEl = document.getElementById('pdpSheetThumb');
         if (thumbEl) {
-            thumbEl.src = prod.primary_image || prod.image || '/assets/images/no-image.png';
+            var activeColorImg = sel && sel.color ? resolvePdpColorImage(sel.color, prod) : '';
+            thumbEl.src =
+                (sel && sel.image) ||
+                activeColorImg ||
+                prod.primary_image ||
+                prod.image ||
+                '/assets/images/no-image.png';
             thumbEl.alt = prod.name || 'Product';
         }
         var titleEl = document.getElementById('pdpSheetTitle');

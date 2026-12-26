@@ -1441,6 +1441,52 @@ button {
     opacity: 1;
     transform: scale(1);
 }
+.pdp-color-btn.pdp-color-photo-btn {
+    width: 46px;
+    height: 58px;
+    border-radius: 8px;
+    border: 2px solid #ffffff;
+    outline: 1.5px solid rgba(212, 175, 55, 0.45);
+    overflow: hidden;
+    position: relative;
+    background: #faf7f2;
+    padding: 0;
+}
+.pdp-color-btn.pdp-color-photo-btn:hover {
+    transform: translateY(-2px);
+    outline-color: var(--dark-gold, #8a681f);
+}
+.pdp-color-btn.pdp-color-photo-btn.active {
+    outline: 2.5px solid var(--dark-gold, #8a681f);
+    outline-offset: 1px;
+    transform: scale(1.04);
+    box-shadow:
+        0 0 0 3px rgba(212, 175, 55, 0.3),
+        0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.pdp-color-photo-check {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #8a681f;
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #fff;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: all 0.16s ease;
+}
+.pdp-color-btn.pdp-color-photo-btn.active .pdp-color-photo-check {
+    opacity: 1;
+    transform: scale(1);
+}
 
 /* ════════════════════════════════════════════════════
    LUXURY SIZE SELECTOR & SIZE GUIDE PILL
