@@ -393,6 +393,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
                 <select class="ptb-sort-select" id="ptbSortSelect" aria-label="Sort products">
                     <option value="recommended">Recommended</option>
                     <option value="newest">Newest First</option>
+                    <option value="trending">Trending Now</option>
                     <option value="price_asc">Price — Low to High</option>
                     <option value="price_desc">Price — High to Low</option>
                     <option value="discount">Best Discount</option>
@@ -560,7 +561,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
 <script>
         window.shopProductsData = <?= json_encode(array_values($products)) ?>;
     </script>
-    <script src="/assets/js/shop.js?v=1787019062"></script>
+    <script src="/assets/js/shop.js?v=shop7"></script>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <?php include_once __DIR__ . '/Shared/reels.php'; ?>

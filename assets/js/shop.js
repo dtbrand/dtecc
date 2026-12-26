@@ -1808,6 +1808,7 @@
     try {
         var qs = new URLSearchParams(window.location.search || '');
         var qSort = String(qs.get('sort') || '').toLowerCase();
+        if (qSort === 'popular') qSort = 'trending';
         if (['recommended', 'newest', 'trending', 'price_asc', 'price_desc', 'discount'].indexOf(qSort) !== -1) {
             window.masterFilterState.sortBy = qSort;
             var initSortEl = document.getElementById('ptbSortSelect');
