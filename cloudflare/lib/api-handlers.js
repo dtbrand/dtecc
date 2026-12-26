@@ -7837,17 +7837,34 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         const blockedExts = new Set([
             'php', 'phtml', 'phar', 'js', 'mjs', 'html', 'htm', 'exe', 'sh', 'bat', 'cmd', 'py', 'pl', 'cgi', 'asp', 'aspx',
         ]);
+        const extToMime = {
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            png: 'image/png',
+            webp: 'image/webp',
+            gif: 'image/gif',
+            avif: 'image/avif',
+            pdf: 'application/pdf',
+            mp4: 'video/mp4',
+            m4v: 'video/mp4',
+            webm: 'video/webm',
+            mov: 'video/quicktime',
+            json: 'application/json',
+        };
         const validateUploadMeta = (rawName, rawMime) => {
-            const cleanMime = String(rawMime || '').split(';')[0].trim().toLowerCase();
-            if (!allowedMimeExts[cleanMime]) {
-                return { error: `Unsupported MIME type: ${rawMime || 'unknown'}` };
-            }
             const safeName = String(rawName || 'upload.bin').trim();
             const rawExt = safeName.includes('.')
                 ? safeName.split('.').pop().toLowerCase().replace(/[^a-z0-9]/gi, '')
                 : '';
             if (rawExt && blockedExts.has(rawExt)) {
                 return { error: `Disallowed file extension: .${rawExt}` };
+            }
+            let cleanMime = String(rawMime || '').split(';')[0].trim().toLowerCase();
+            if ((!cleanMime || cleanMime === 'application/octet-stream') && rawExt && extToMime[rawExt]) {
+                cleanMime = extToMime[rawExt];
+            }
+            if (!allowedMimeExts[cleanMime]) {
+                return { error: `Unsupported MIME type: ${rawMime || 'unknown'}` };
             }
             return { cleanMime, ext: allowedMimeExts[cleanMime], filename: safeName };
         };
@@ -7964,7 +7981,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
                     `Uploaded ${stored.filename} (${stored.storage_backend}, ${stored.total_chunks} chunks)`,
                     request
                 );
-                return jsonResponse({ success: true, ...stored }, 201);
+                return jsonResponse({ success: true, public_url: stored.url, ...stored }, 201);
             } catch (err) {
                 return jsonResponse({ success: false, message: err instanceof Error ? err.message : 'Upload finalization failed.' }, 409);
             }
@@ -8043,7 +8060,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             `Uploaded ${metaCheck.filename} (${stored.storage_backend})`,
             request
         );
-        return jsonResponse({ success: true, ...stored }, 201);
+        return jsonResponse({ success: true, public_url: stored.url, ...stored }, 201);
     }
 
     return jsonResponse({ success: false, message: 'Unsupported media route.' }, 404);
