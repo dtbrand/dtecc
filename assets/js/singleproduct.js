@@ -579,8 +579,7 @@
                 (currentProduct.selling_type || 'single_piece') === 'single_piece'
             ) {
                 var lots = Math.floor(currentQty / step);
-                fullSetBadge.textContent =
-                    currentQty + ' pieces (' + lots + (lots === 1 ? ' MCQ Lot' : ' MCQ Lots') + ')';
+                fullSetBadge.textContent = currentQty + ' pcs (' + lots + ' MCQ)';
             }
         }
         if (typeof window.syncPdpActionSheetState === 'function') {
@@ -2751,64 +2750,114 @@
                 if (wsVars.length === 0 && (pColors.length > 0 || pSizes.length > 0)) {
                     (pColors.length ? pColors : ['Standard']).forEach(function (c) {
                         (pSizes.length ? pSizes : ['Free Size']).forEach(function (s) {
-                            wsVars.push({ color: c, size: s, sku: pSku });
+                            wsVars.push({ color: c, size: s, sku: pSku, stock_qty: prod.stock_qty || 0 });
                         });
                     });
                 }
+                var mcqUnit = wMcq === 1 ? 'Piece' : 'Pieces';
+                var mcqLotTotal = Math.round(pPrice * wMcq);
+                var wsHasMultiSize = pSizes.length > 1;
                 var wsDiv = document.createElement('div');
                 wsDiv.className = 'pdp-mcq-wholesale-section';
                 wsDiv.style.cssText =
-                    'background:linear-gradient(135deg,#181512 0%,#2A241E 100%);border:1.5px solid #D4AF37;border-radius:10px;padding:16px 18px;color:#FAF5E8;margin:14px 0;box-shadow:0 4px 16px rgba(0,0,0,0.25);';
+                    'background:linear-gradient(135deg,#FFFDF8 0%,#FAF5E8 100%);border:1.5px solid #D4AF37;border-radius:12px;padding:12px 14px;color:#181512;margin:12px 0;box-shadow:0 2px 12px rgba(138,104,31,0.10);';
                 wsDiv.innerHTML =
-                    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid rgba(212,175,55,0.35);padding-bottom:10px;margin-bottom:12px;">' +
-                    '<div style="display:flex;align-items:center;gap:8px;">' +
-                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#D4AF37" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>' +
-                    '<strong style="font-size:13px;color:#FFE57F;letter-spacing:0.5px;">WHOLESALE MCQ LOT (' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+                    '<div style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#181512 0%,#2A241E 100%);color:#FFE57F;border:1px solid #D4AF37;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:800;letter-spacing:0.4px;">' +
+                    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#D4AF37" stroke-width="2.3"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>' +
+                    '<span>MCQ ' +
                     wMcq +
-                    ' PIECES PER LOT)</strong></div>' +
-                    '<span class="adm-badge gold" style="font-size:11px;padding:3px 10px;">' +
-                    pColors.length +
-                    ' Colors &bull; ' +
-                    Math.max(1, pSizes.length) +
-                    ' Sizes &bull; ' +
-                    wMcq +
-                    ' Pcs/Lot</span></div>' +
-                    '<div style="font-size:11px;color:#D6D3D1;margin-bottom:10px;">Each wholesale lot contains all ' +
-                    wMcq +
-                    ' configured Color &times; Size combinations. Rate: <strong>₹' +
+                    ' ' +
+                    mcqUnit +
+                    '</span></div>' +
+                    '<div style="font-size:11.5px;font-weight:700;color:#5A4210;">₹' +
                     Math.round(pPrice).toLocaleString('en-IN') +
-                    '</strong> / piece (<strong>₹' +
-                    Math.round(pPrice * wMcq).toLocaleString('en-IN') +
-                    '</strong> per lot):</div>' +
-                    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;max-height:160px;overflow-y:auto;padding-right:4px;margin-bottom:10px;">' +
+                    ' / pc &bull; <strong style="color:#181512;">₹' +
+                    mcqLotTotal.toLocaleString('en-IN') +
+                    '</strong> set</div></div>' +
+                    '<div style="font-size:11px;color:#64748B;margin-bottom:8px;line-height:1.4;">' +
+                    (wsHasMultiSize
+                        ? 'All ' + wMcq + ' pieces (' + Math.max(1, pColors.length) + ' colours) included in 1 MCQ set'
+                        : 'All ' + wMcq + ' shades included in 1 MCQ set — tap any shade to preview') +
+                    '</div>' +
+                    '<div class="pdp-mcq-shades-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px;">' +
                     wsVars
-                        .map(function (wsv) {
+                        .map(function (wsv, wIdx) {
                             var cNm = wsv.color || wsv.color_name || 'Standard';
                             var sNm = wsv.size || wsv.size_name || 'Standard';
+                            var cHex = resolvePdpColorHex(cNm, prod);
+                            var cImg = String(wsv.image || '').trim();
                             var rCnt = Math.max(1, Number(wsv.mcq_ratio || 1));
+                            var vStock = wsv.stock_qty == null ? Number(prod.stock_qty || 0) : Number(wsv.stock_qty);
+                            var isIn = vStock > 0;
+                            var showSize = wsHasMultiSize || (sNm && !/^standard$|^free\s*size$/i.test(sNm));
+                            var swatchHtml = cImg
+                                ? '<img src="' +
+                                  escPdpHtml(cImg) +
+                                  '" alt="' +
+                                  escPdpHtml(cNm) +
+                                  '" style="width:26px;height:26px;border-radius:6px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
+                                : '<span style="width:22px;height:22px;border-radius:50%;background:' +
+                                  escPdpHtml(cHex) +
+                                  ';display:inline-block;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(138,104,31,0.45);flex-shrink:0;"></span>';
                             return (
-                                '<div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(212,175,55,0.25);border-radius:4px;padding:6px 8px;font-size:11px;">' +
-                                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
-                                '<span style="width:8px;height:8px;border-radius:50%;background:' +
-                                escPdpHtml(resolvePdpColorHex(cNm, prod)) +
-                                ';display:inline-block;border:1px solid #fff;"></span>' +
-                                '<strong style="color:#FAF5E8;">' +
+                                '<button type="button" class="pdp-mcq-shade-chip" data-mcq-img="' +
+                                escPdpHtml(cImg) +
+                                '" data-mcq-colour="' +
                                 escPdpHtml(cNm) +
-                                '</strong><span style="color:#D4AF37;">/</span><span style="color:#D6D3D1;">' +
-                                escPdpHtml(sNm) +
-                                (rCnt > 1 ? ' (' + rCnt + 'x)' : '') +
-                                '</span>' +
-                                (wsv.sku
-                                    ? '<small style="color:#A8A29E;font-size:9.5px;margin-left:auto;">' +
-                                      escPdpHtml(wsv.sku) +
-                                      '</small>'
-                                    : '') +
-                                '</div>'
+                                '" data-mcq-idx="' +
+                                wIdx +
+                                '" onclick="window.previewPdpMcqShade && window.previewPdpMcqShade(this)" style="display:flex;align-items:center;gap:7px;background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:8px;padding:6px 8px;font-size:11px;color:#181512;text-align:left;cursor:pointer;transition:all 0.16s ease;width:100%;">' +
+                                swatchHtml +
+                                '<span style="min-width:0;flex:1;line-height:1.25;">' +
+                                '<strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:#181512;">' +
+                                escPdpHtml(cNm) +
+                                '</strong>' +
+                                '<span style="display:inline-flex;align-items:center;gap:4px;font-size:9.8px;color:#64748B;font-weight:600;">' +
+                                '<span style="width:6px;height:6px;border-radius:50%;background:' +
+                                (isIn ? '#16A34A' : '#DC2626') +
+                                ';display:inline-block;"></span>' +
+                                (showSize ? escPdpHtml(sNm) : isIn ? 'In Set' : 'Out') +
+                                (rCnt > 1 ? ' &bull; ' + rCnt + 'x' : '') +
+                                '</span></span></button>'
                             );
                         })
                         .join('') +
                     '</div><input type="hidden" name="pdp_selected_type" id="pdpSelectedType" value="single_piece_mcq" />';
                 frag.appendChild(wsDiv);
+                window.previewPdpMcqShade = function (btnEl) {
+                    if (!btnEl) return;
+                    document.querySelectorAll('.pdp-mcq-shade-chip').forEach(function (b) {
+                        b.style.borderColor = 'rgba(212,175,55,0.5)';
+                        b.style.boxShadow = 'none';
+                        b.style.background = '#FFFFFF';
+                    });
+                    btnEl.style.borderColor = '#8A681F';
+                    btnEl.style.boxShadow = '0 0 0 2px rgba(212,175,55,0.32)';
+                    btnEl.style.background = '#FFFDF5';
+                    var targetImg = String(btnEl.getAttribute('data-mcq-img') || '').trim();
+                    if (targetImg && typeof window.goToSlide === 'function') {
+                        var imgs = document.querySelectorAll('.pdp-gallery-track img, .pdp-gallery-slide img');
+                        var foundIdx = -1;
+                        for (var gi = 0; gi < imgs.length; gi++) {
+                            var s = String(imgs[gi].getAttribute('src') || '');
+                            if (s && (s === targetImg || s.indexOf(targetImg) !== -1 || targetImg.indexOf(s) !== -1)) {
+                                foundIdx = gi;
+                                break;
+                            }
+                        }
+                        if (foundIdx >= 0) {
+                            window.goToSlide(foundIdx);
+                        } else if (imgs[0]) {
+                            imgs[0].setAttribute('src', targetImg);
+                            window.goToSlide(0);
+                        }
+                    }
+                    var selColor = btnEl.getAttribute('data-mcq-colour') || '';
+                    if (selColor && typeof window.showToast === 'function' && targetImg) {
+                        window.showToast('Previewing ' + selColor + ' shade', 'info');
+                    }
+                };
             } else {
                 // Color, Size & Quantity live exclusively inside the footer Action Sheet popup
                 // so the product body stays clean with zero duplicate controls.
@@ -2825,8 +2874,8 @@
                 mobBar.classList.toggle('is-hidden-for-gate', !isPurchasable);
             }
             if (mobAtcBtn && mobBuyBtn) {
-                var atcText = isFullSet ? 'Add Full Set To Bag' : isWholesale ? 'Add MCQ Lot To Bag' : 'Add To Bag';
-                var buyText = isFullSet ? 'Buy Full Set Now' : isWholesale ? 'Buy MCQ Lot Now' : 'Buy Now';
+                var atcText = isFullSet ? 'Add Full Set To Bag' : isWholesale ? 'Add MCQ (' + wMcq + ' Pcs)' : 'Add To Bag';
+                var buyText = isFullSet ? 'Buy Full Set Now' : isWholesale ? 'Buy MCQ (' + wMcq + ' Pcs)' : 'Buy Now';
                 if (!inStock) {
                     mobAtcBtn.disabled = true;
                     mobBuyBtn.disabled = true;
@@ -3243,29 +3292,36 @@
             }
             html +=
                 '<div class="pdp-sheet-set-box">' +
-                '<div class="pdp-sheet-set-title">Wholesale MCQ Lot (' +
+                '<div class="pdp-sheet-set-title">MCQ ' +
                 wMcq +
-                ' Pcs / Lot)</div>' +
+                (wMcq === 1 ? ' Piece' : ' Pieces') +
+                '</div>' +
                 '<div class="pdp-sheet-set-sub">₹' +
                 Math.round(pPrice).toLocaleString('en-IN') +
-                ' / piece &bull; ₹' +
+                ' / pc &bull; ₹' +
                 Math.round(pPrice * wMcq).toLocaleString('en-IN') +
-                ' per lot</div>' +
+                ' set</div>' +
                 '<div class="pdp-sheet-set-grid">' +
                 wsVars
                     .map(function (wsv) {
                         var cNm = wsv.color || wsv.color_name || 'Standard';
                         var sNm = wsv.size || wsv.size_name || 'Standard';
+                        var cImg = String(wsv.image || '').trim();
+                        var dot = cImg
+                            ? '<img src="' + escPdpHtml(cImg) + '" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
+                            : '<span style="width:9px;height:9px;border-radius:50%;background:' +
+                              escPdpHtml(resolvePdpColorHex(cNm, prod)) +
+                              ';border:1px solid #fff;flex-shrink:0;"></span>';
                         return (
                             '<div class="pdp-sheet-set-chip">' +
-                            '<span style="width:9px;height:9px;border-radius:50%;background:' +
-                            escPdpHtml(resolvePdpColorHex(cNm, prod)) +
-                            ';border:1px solid #fff;flex-shrink:0;"></span>' +
+                            dot +
                             '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                             escPdpHtml(cNm) +
-                            '</strong><span style="color:#D4AF37;">/</span><span>' +
-                            escPdpHtml(sNm) +
-                            '</span></div>'
+                            '</strong>' +
+                            (sNm && !/^standard$|^free\s*size$/i.test(sNm)
+                                ? '<span style="color:#D4AF37;">/</span><span>' + escPdpHtml(sNm) + '</span>'
+                                : '') +
+                            '</div>'
                         );
                     })
                     .join('') +
@@ -3331,7 +3387,7 @@
         var qtyHint = isFullSet
             ? currentQty * fullSetPieces + ' physical pieces'
             : isWholesale
-              ? currentQty + ' pieces (' + Math.max(1, Math.floor(currentQty / wMcq)) + ' MCQ Lot)'
+              ? currentQty + ' pcs (' + Math.max(1, Math.floor(currentQty / wMcq)) + ' MCQ)'
               : Number(prod.stock_qty || 0) > 0
                 ? Number(prod.stock_qty) + ' in stock'
                 : 'Ready to ship';
@@ -3476,12 +3532,12 @@
                     ? isFullSet
                         ? 'BUY FULL SET NOW'
                         : isWholesale
-                          ? 'BUY MCQ LOT NOW'
+                          ? 'BUY MCQ (' + wMcq + ' PCS)'
                           : 'BUY NOW'
                     : isFullSet
                       ? 'ADD FULL SET TO BAG'
                       : isWholesale
-                        ? 'ADD MCQ LOT TO BAG'
+                        ? 'ADD MCQ (' + wMcq + ' PCS)'
                         : 'ADD TO BAG';
             confirmLabel.textContent = blocked
                 ? variantMissing
