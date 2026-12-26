@@ -4591,23 +4591,61 @@ async function handleOrders(request, url, env, session) {
                     (session.sid && String(existingOrd.session_id || '') === String(session.sid)) ||
                     normalizePhone10(existingOrd.customer_phone) === normalizePhone10(customerPhone))
             ) {
+                const reusePricing = await computeOrderPricing(env, {
+                    subtotal: Number(existingOrd.subtotal || 0),
+                    couponDiscount: Number(existingOrd.discount || 0),
+                    walletDiscount: Number(existingOrd.wallet_discount || 0),
+                    channel: existingOrd.channel || 'retail',
+                    state: shipState || existingOrd.state || '',
+                    paymentMethod,
+                });
                 await env.DB.prepare(
-                    "UPDATE orders SET payment_method = ?, shipping_address = COALESCE(NULLIF(?, ''), shipping_address), city = COALESCE(NULLIF(?, ''), city), state = COALESCE(NULLIF(?, ''), state), pincode = COALESCE(NULLIF(?, ''), pincode), notes = COALESCE(NULLIF(?, ''), notes) WHERE id = ?"
+                    "UPDATE orders SET payment_method = ?, shipping_address = COALESCE(NULLIF(?, ''), shipping_address), city = COALESCE(NULLIF(?, ''), city), state = COALESCE(NULLIF(?, ''), state), pincode = COALESCE(NULLIF(?, ''), pincode), notes = COALESCE(NULLIF(?, ''), notes), taxable_amount = ?, gst_rate = ?, gst_mode = ?, gst_amount = ?, cgst_amount = ?, sgst_amount = ?, igst_amount = ?, shipping_fee = ?, cod_fee = ?, other_charges = ?, total_amount = ? WHERE id = ?"
                 )
-                    .bind(paymentMethod, shipAddress, shipCity, shipState, shipPincode, orderNotes, existingOrd.id)
+                    .bind(
+                        paymentMethod,
+                        shipAddress,
+                        shipCity,
+                        shipState,
+                        shipPincode,
+                        orderNotes,
+                        reusePricing.taxable_amount,
+                        reusePricing.gst_rate,
+                        reusePricing.gst_mode,
+                        reusePricing.gst_amount,
+                        reusePricing.cgst_amount,
+                        reusePricing.sgst_amount,
+                        reusePricing.igst_amount,
+                        reusePricing.shipping_fee,
+                        reusePricing.cod_fee,
+                        reusePricing.other_charges,
+                        reusePricing.total_amount,
+                        existingOrd.id
+                    )
                     .run();
                 return jsonResponse({
                     success: true,
                     order_number: existingOrd.order_number,
+                    pricing: reusePricing,
                     order: {
                         id: existingOrd.id,
                         order_number: existingOrd.order_number,
                         customer_name: existingOrd.customer_name,
                         customer_phone: existingOrd.customer_phone,
-                        subtotal: Number(existingOrd.subtotal || 0),
-                        discount: Number(existingOrd.discount || 0),
-                        shipping_fee: Number(existingOrd.shipping_fee || 0),
-                        total_amount: Number(existingOrd.total_amount || 0),
+                        subtotal: reusePricing.subtotal,
+                        discount: reusePricing.coupon_discount,
+                        wallet_discount: reusePricing.wallet_discount,
+                        taxable_amount: reusePricing.taxable_amount,
+                        gst_rate: reusePricing.gst_rate,
+                        gst_mode: reusePricing.gst_mode,
+                        gst_amount: reusePricing.gst_amount,
+                        cgst_amount: reusePricing.cgst_amount,
+                        sgst_amount: reusePricing.sgst_amount,
+                        igst_amount: reusePricing.igst_amount,
+                        shipping_fee: reusePricing.shipping_fee,
+                        cod_fee: reusePricing.cod_fee,
+                        other_charges: reusePricing.other_charges,
+                        total_amount: reusePricing.total_amount,
                         payment_method: paymentMethod,
                         payment_status: existingOrd.payment_status,
                         reused: true,

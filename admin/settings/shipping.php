@@ -14,9 +14,11 @@ require_once __DIR__ . '/_shared.php';
 
 $page_title = "Shipping & Fulfilment Settings";
 $active_nav = "settings";
-$dtKeys = ['warehouse_address', 'warehouse_city', 'warehouse_state', 'warehouse_pincode',
-           'free_shipping_threshold', 'flat_shipping_retail', 'flat_shipping_trade',
-           'default_courier'];
+$dtKeys = [
+    'warehouse_address', 'warehouse_city', 'warehouse_state', 'warehouse_pincode',
+    'free_shipping_threshold', 'flat_shipping_retail', 'flat_shipping_trade', 'default_courier',
+    'cod_fee', 'other_charges', 'gst_mode', 'gst_rate_apparel', 'gst_threshold_amount', 'gst_rate_above_threshold',
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -128,6 +130,33 @@ echo dt_set_save_button(); ?>
                             </span>
                             <input type="number" min="0" id="dtSet-flat_shipping_trade" value="<?= htmlspecialchars(dt_set('flat_shipping_trade', '250')) ?>">
                         </div>
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>COD Handling Fee (INR)</span></label>
+                        <input type="number" min="0" class="adm-form-input" id="dtSet-cod_fee" value="<?= htmlspecialchars(dt_set('cod_fee', '0')) ?>">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>Other / Packaging Charges (INR)</span></label>
+                        <input type="number" min="0" class="adm-form-input" id="dtSet-other_charges" value="<?= htmlspecialchars(dt_set('other_charges', '0')) ?>">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>GST Pricing Mode</span></label>
+                        <select class="adm-form-select" id="dtSet-gst_mode">
+                            <option value="inclusive" <?= dt_set('gst_mode', 'inclusive') === 'inclusive' ? 'selected' : '' ?>>Inclusive (Split inside product price)</option>
+                            <option value="exclusive" <?= dt_set('gst_mode', 'inclusive') === 'exclusive' ? 'selected' : '' ?>>Exclusive (Add GST on top)</option>
+                        </select>
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>GST Base Apparel Rate (%)</span></label>
+                        <input type="number" min="0" max="28" step="0.5" class="adm-form-input" id="dtSet-gst_rate_apparel" value="<?= htmlspecialchars(dt_set('gst_rate_apparel', '5')) ?>">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>GST Slab Threshold (INR / pc)</span></label>
+                        <input type="number" min="0" class="adm-form-input" id="dtSet-gst_threshold_amount" value="<?= htmlspecialchars(dt_set('gst_threshold_amount', '1000')) ?>">
+                    </div>
+                    <div class="adm-form-group">
+                        <label class="adm-form-label"><span>GST Rate Above Threshold (%)</span></label>
+                        <input type="number" min="0" max="28" step="0.5" class="adm-form-input" id="dtSet-gst_rate_above_threshold" value="<?= htmlspecialchars(dt_set('gst_rate_above_threshold', '12')) ?>">
                     </div>
                 </div>
             </div>
