@@ -3383,6 +3383,30 @@ Description: ..."></textarea>
                     </select>
                 </div>
             </div>
+            <div style="margin-bottom:12px;">
+                <label class="adm-form-label" style="font-size:11.5px; font-weight:700; color:#181512; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>Cover Photo (Optional)</span>
+                    <span style="font-size:10px; font-weight:800; color:#6F5218; background:#FAF5E8; border:1px solid rgba(197,168,89,0.5); padding:1px 7px; border-radius:999px;">600 × 600 px · 1:1</span>
+                </label>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <div id="dtQuickCatImgPrev" style="width:52px; height:52px; border-radius:8px; border:1.5px dashed #C5A859; background:#FAF5E8; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; color:#8A681F; font-size:10px; font-weight:700;">No Img</div>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                        <input type="text" id="dtQuickCatImage" class="adm-form-input" placeholder="/assets/images/... or upload" style="width:100%; font-size:11.5px;" oninput="dtPreviewTaxImg('dtQuickCatImage','dtQuickCatImgPrev')">
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <label style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:6px; background:linear-gradient(135deg,#FAF5E8,#F1DFAA); border:1.5px solid #C5A859; color:#6F5218; font-size:11px; font-weight:800; cursor:pointer;">
+                                <span>Upload Photo</span>
+                                <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="dtUploadTaxPhoto(this,'dtQuickCatImage','dtQuickCatImgPrev','dtQuickCatUpStatus')">
+                            </label>
+                            <span id="dtQuickCatUpStatus" style="font-size:10.5px; color:#64748B; font-weight:600;">Auto-WebP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; padding:7px 10px; background:#FAF8F4; border:1px solid #E5DEC9; border-radius:7px; font-size:11.5px; font-weight:700; color:#3B3123;">
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="dtQuickCatShowHome" checked> Show on Home</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="dtQuickCatShowMenu" checked> Show in Menu</label>
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="dtQuickCatFeatured"> Featured</label>
+            </div>
             <div>
                 <label class="adm-form-label" for="dtQuickCatDesc" style="font-size:11.5px; font-weight:700; color:#181512; margin-bottom:4px; display:block;">Description (Optional)</label>
                 <textarea id="dtQuickCatDesc" class="adm-form-textarea" rows="2" placeholder="Brief category description for shop catalogue..." style="width:100%; resize:vertical;"></textarea>
@@ -3448,6 +3472,28 @@ Description: ..."></textarea>
                         <option value="inactive">Hidden (Draft)</option>
                     </select>
                 </div>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label class="adm-form-label" style="font-size:11.5px; font-weight:700; color:#181512; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>Cover Photo (Optional)</span>
+                    <span style="font-size:10px; font-weight:800; color:#6F5218; background:#FAF5E8; border:1px solid rgba(197,168,89,0.5); padding:1px 7px; border-radius:999px;">600 × 600 px · 1:1</span>
+                </label>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <div id="dtQuickSubCatImgPrev" style="width:52px; height:52px; border-radius:8px; border:1.5px dashed #C5A859; background:#FAF5E8; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; color:#8A681F; font-size:10px; font-weight:700;">No Img</div>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                        <input type="text" id="dtQuickSubCatImage" class="adm-form-input" placeholder="/assets/images/... or upload" style="width:100%; font-size:11.5px;" oninput="dtPreviewTaxImg('dtQuickSubCatImage','dtQuickSubCatImgPrev')">
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <label style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:6px; background:linear-gradient(135deg,#FAF5E8,#F1DFAA); border:1.5px solid #C5A859; color:#6F5218; font-size:11px; font-weight:800; cursor:pointer;">
+                                <span>Upload Photo</span>
+                                <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="dtUploadTaxPhoto(this,'dtQuickSubCatImage','dtQuickSubCatImgPrev','dtQuickSubCatUpStatus')">
+                            </label>
+                            <span id="dtQuickSubCatUpStatus" style="font-size:10.5px; color:#64748B; font-weight:600;">Auto-WebP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; padding:7px 10px; background:#FAF8F4; border:1px solid #E5DEC9; border-radius:7px; font-size:11.5px; font-weight:700; color:#3B3123;">
+                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="dtQuickSubCatFeatured"> Featured Subcategory</label>
             </div>
             <div>
                 <label class="adm-form-label" for="dtQuickSubCatDesc" style="font-size:11.5px; font-weight:700; color:#181512; margin-bottom:4px; display:block;">Description (Optional)</label>
@@ -3653,6 +3699,53 @@ Description: ..."></textarea>
         toast('Filled from the pasted text: ' + filled.join(', ') + '. Check each one before saving.');
     };
 
+
+    window.dtPreviewTaxImg = function (inputId, prevId) {
+        var inp = document.getElementById(inputId);
+        var prev = document.getElementById(prevId);
+        if (!prev) return;
+        var u = inp ? String(inp.value || '').trim() : '';
+        if (!u) { prev.innerHTML = 'No Img'; return; }
+        prev.innerHTML = '<img src="' + u.replace(/"/g, '&quot;') + '" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.parentNode.textContent='No Img'">';
+    };
+
+    window.dtUploadTaxPhoto = async function (fileInput, targetInputId, prevId, statusId) {
+        var file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) return;
+        var stEl = document.getElementById(statusId);
+        var setSt = function (msg, color) { if (stEl) { stEl.textContent = msg; stEl.style.color = color || '#64748B'; } };
+        setSt('Optimizing & uploading…', '#8A681F');
+        try {
+            var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+            var uploadedUrl = '';
+            if (typeof window.dtSmartUploadMedia === 'function') {
+                var r = await window.dtSmartUploadMedia(file, {
+                    csrfToken: csrf,
+                    onProgress: function (p) { setSt((p.message || 'Uploading') + ' ' + Math.round(p.pct || 0) + '%', '#8A681F'); }
+                });
+                uploadedUrl = (r && r.payload && (r.payload.url || r.payload.public_url)) || '';
+            } else {
+                var fd = new FormData();
+                fd.append('file', file);
+                var resp = await fetch('/api/upload.php', { method: 'POST', credentials: 'same-origin', headers: csrf ? { 'X-CSRF-Token': csrf } : {}, body: fd });
+                var d = await resp.json().catch(function () { return {}; });
+                if (!resp.ok || !d.success) throw new Error(d.message || ('HTTP ' + resp.status));
+                uploadedUrl = d.url || d.public_url || '';
+            }
+            if (!uploadedUrl) throw new Error('No URL returned.');
+            var el = document.getElementById(targetInputId);
+            if (el) el.value = uploadedUrl;
+            window.dtPreviewTaxImg(targetInputId, prevId);
+            setSt('Uploaded ✓', '#15803D');
+            toast('Cover photo uploaded!', 'success');
+        } catch (err) {
+            setSt('Upload failed', '#DC2626');
+            toast((err && err.message) || 'Cover photo upload failed.', 'error');
+        } finally {
+            fileInput.value = '';
+        }
+    };
+
     window.dtOpenQuickAddCategoryModal = function () {
         var m = document.getElementById('dtQuickAddCatModal');
         if (!m) return;
@@ -3666,6 +3759,12 @@ Description: ..."></textarea>
         if (slugInput) slugInput.value = '';
         var descInput = document.getElementById('dtQuickCatDesc');
         if (descInput) descInput.value = '';
+        var imgIn = document.getElementById('dtQuickCatImage'); if (imgIn) imgIn.value = '';
+        window.dtPreviewTaxImg('dtQuickCatImage','dtQuickCatImgPrev');
+        var stIn = document.getElementById('dtQuickCatUpStatus'); if (stIn) { stIn.textContent = 'Auto-WebP'; stIn.style.color = '#64748B'; }
+        var sh = document.getElementById('dtQuickCatShowHome'); if (sh) sh.checked = true;
+        var sm = document.getElementById('dtQuickCatShowMenu'); if (sm) sm.checked = true;
+        var sf = document.getElementById('dtQuickCatFeatured'); if (sf) sf.checked = false;
     };
 
     window.dtCloseQuickAddCategoryModal = function () {
@@ -3713,7 +3812,12 @@ Description: ..."></textarea>
                 name: name,
                 slug: slug,
                 status: status,
-                description: desc
+                description: desc,
+                image: (document.getElementById('dtQuickCatImage') || {}).value ? document.getElementById('dtQuickCatImage').value.trim() : '',
+                banner_image: (document.getElementById('dtQuickCatImage') || {}).value ? document.getElementById('dtQuickCatImage').value.trim() : '',
+                show_home: !(document.getElementById('dtQuickCatShowHome') && !document.getElementById('dtQuickCatShowHome').checked),
+                show_menu: !(document.getElementById('dtQuickCatShowMenu') && !document.getElementById('dtQuickCatShowMenu').checked),
+                is_featured: !!(document.getElementById('dtQuickCatFeatured') && document.getElementById('dtQuickCatFeatured').checked)
             })
         }).then(function (r) {
             return r.json().catch(function () {
@@ -3775,6 +3879,8 @@ Description: ..."></textarea>
             if (typeof window.dtOnCategoryChanged === 'function') {
                 window.dtOnCategoryChanged();
             }
+            if (typeof window.DT_AVAILABLE_CATEGORIES !== 'undefined' && Array.isArray(window.DT_AVAILABLE_CATEGORIES) && !window.DT_AVAILABLE_CATEGORIES.some(function(c){ return String(c.name||'').toLowerCase() === savedCatName.toLowerCase(); })) { window.DT_AVAILABLE_CATEGORIES.push({ id: res.id || 0, name: savedCatName, slug: res.slug || slug, image: res.image || '' }); }
+            try { new BroadcastChannel('dt_taxonomy_sync').postMessage({ type: 'category_added', name: savedCatName }); } catch(_e) {}
             window.dtCloseQuickAddCategoryModal();
             toast(res.message || ('Category "' + savedCatName + '" created and selected!'), 'success');
         }).catch(function (err) {
@@ -3994,6 +4100,10 @@ Description: ..."></textarea>
         if (slugInput) slugInput.value = '';
         var descInput = document.getElementById('dtQuickSubCatDesc');
         if (descInput) descInput.value = '';
+        var sImgIn = document.getElementById('dtQuickSubCatImage'); if (sImgIn) sImgIn.value = '';
+        window.dtPreviewTaxImg('dtQuickSubCatImage','dtQuickSubCatImgPrev');
+        var sStIn = document.getElementById('dtQuickSubCatUpStatus'); if (sStIn) { sStIn.textContent = 'Auto-WebP'; sStIn.style.color = '#64748B'; }
+        var sFt = document.getElementById('dtQuickSubCatFeatured'); if (sFt) sFt.checked = false;
     };
 
     window.dtCloseQuickAddSubcategoryModal = function () {
@@ -4049,7 +4159,10 @@ Description: ..."></textarea>
                 category_name: parentCatName,
                 slug: slug,
                 status: status,
-                description: desc
+                description: desc,
+                image: (document.getElementById('dtQuickSubCatImage') || {}).value ? document.getElementById('dtQuickSubCatImage').value.trim() : '',
+                banner_image: (document.getElementById('dtQuickSubCatImage') || {}).value ? document.getElementById('dtQuickSubCatImage').value.trim() : '',
+                is_featured: !!(document.getElementById('dtQuickSubCatFeatured') && document.getElementById('dtQuickSubCatFeatured').checked)
             })
         }).then(function (r) {
             return r.json().catch(function () {
@@ -4104,6 +4217,7 @@ Description: ..."></textarea>
             window.DT_CURRENT_SUBCAT = savedSubName;
             window.dtFilterSubcategoriesByCategory(parentCatName, savedSubName);
 
+            try { new BroadcastChannel('dt_taxonomy_sync').postMessage({ type: 'subcategory_added', name: savedSubName, parent: parentCatName }); } catch(_e) {}
             window.dtCloseQuickAddSubcategoryModal();
             toast(res.message || ('Subcategory "' + savedSubName + '" created and selected!'), 'success');
         }).catch(function (err) {

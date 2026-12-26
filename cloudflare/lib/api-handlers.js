@@ -12288,6 +12288,11 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     candidateSlug = `${baseSlug}-${n}`;
                 }
 
+                const subImg = String(body.image || '');
+                const subBan = String(body.banner_image || subImg || '');
+                const subFeat = body.is_featured ? 1 : 0;
+                const subStatus = String(body.status || 'active');
+                const subDesc = String(body.description || '');
                 const ins = await env.DB.prepare(
                     'INSERT INTO subcategories (category_id, name, slug, description, image, banner_image, display_order, is_featured, display_style, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 )
@@ -12295,13 +12300,13 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         categoryId,
                         name,
                         candidateSlug,
-                        String(body.description || ''),
-                        String(body.image || ''),
-                        String(body.banner_image || ''),
+                        subDesc,
+                        subImg,
+                        subBan,
                         Number(body.display_order || 1),
-                        body.is_featured ? 1 : 0,
+                        subFeat,
                         String(body.display_style || 'Grid'),
-                        String(body.status || 'active')
+                        subStatus
                     )
                     .run();
                 return jsonResponse(
@@ -12312,6 +12317,11 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         slug: candidateSlug,
                         category_id: categoryId,
                         category_name: parent.name,
+                        description: subDesc,
+                        image: subImg,
+                        banner_image: subBan,
+                        is_featured: subFeat,
+                        status: subStatus,
                         message: `Subcategory "${name}" created under ${parent.name}.`,
                     },
                     201
@@ -12576,23 +12586,28 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 if (!slugClash) break;
                 cSlug = `${baseCatSlug}-${n}`;
             }
+            const catStatus = String(body.status || 'active');
+            const catDesc = String(body.description || '');
+            const catFeat = body.is_featured || body.featured ? 1 : 0;
+            const catShowMenu = body.show_menu === false || body.show_menu === 0 ? 0 : 1;
+            const catShowHome = body.show_home === false || body.show_home === 0 ? 0 : 1;
             const ins = await env.DB.prepare(
                 "INSERT INTO categories (name, slug, description, short_desc, parent_id, image, banner_image, display_order, status, is_featured, display_style, show_menu, show_home, show_search, show_filters, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))"
             )
                 .bind(
                     name,
                     cSlug,
-                    String(body.description || ''),
+                    catDesc,
                     String(body.short_desc || ''),
                     Number(body.parent_id || 0),
                     covImg,
                     banImg,
                     Number(body.display_order || 1),
-                    String(body.status || 'active'),
-                    body.is_featured || body.featured ? 1 : 0,
+                    catStatus,
+                    catFeat,
                     String(body.display_style || 'Banner + Grid'),
-                    body.show_menu === false || body.show_menu === 0 ? 0 : 1,
-                    body.show_home === false || body.show_home === 0 ? 0 : 1,
+                    catShowMenu,
+                    catShowHome,
                     body.show_search === false || body.show_search === 0 ? 0 : 1,
                     body.show_filters === false || body.show_filters === 0 ? 0 : 1
                 )
@@ -12603,6 +12618,13 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     id: Number(ins.meta?.last_row_id || 0),
                     name,
                     slug: cSlug,
+                    description: catDesc,
+                    image: covImg,
+                    banner_image: banImg,
+                    status: catStatus,
+                    is_featured: catFeat,
+                    show_menu: catShowMenu,
+                    show_home: catShowHome,
                     message: 'Category saved.',
                 },
                 201
