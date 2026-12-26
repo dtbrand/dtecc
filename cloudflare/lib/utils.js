@@ -687,6 +687,27 @@ export async function ensureRuntimeSchema(env) {
     }
 }
 
+export async function pushNotification(env, { user_id = null, customer_id = null, type = 'info', title = '', message = '', link = '' } = {}) {
+    if (!env?.DB || !title || !message) return 0;
+    try {
+        const res = await env.DB.prepare(
+            'INSERT INTO notifications (user_id, customer_id, type, title, message, link, is_read) VALUES (?, ?, ?, ?, ?, ?, 0)'
+        )
+            .bind(
+                user_id ? Number(user_id) : null,
+                customer_id ? Number(customer_id) : null,
+                String(type || 'info').slice(0, 40),
+                String(title).slice(0, 140),
+                String(message).slice(0, 500),
+                String(link || '').slice(0, 240)
+            )
+            .run();
+        return Number(res.meta?.last_row_id || 0);
+    } catch {
+        return 0;
+    }
+}
+
 export function safeParseJsonArray(raw, fallback = []) {
     try {
         const parsed = JSON.parse(raw || '[]');

@@ -1016,6 +1016,122 @@
                     var bAddr = document.getElementById('billingAddressDisplay');
                     if (bAddr) bAddr.textContent = addrLine;
 
+                    // Live Order Lifecycle Panels: Cancel Reason, Return & Exchange RMAs, Linked Support Tickets & Audit Trail
+                    var lcMount = document.getElementById('dtAdminOrderLifecyclePanels');
+                    if (!lcMount) {
+                        var mainHost =
+                            document.querySelector('.dt-order-view-main') ||
+                            (document.querySelector('.dt-item-table') &&
+                                document.querySelector('.dt-item-table').closest('.dt-detail-card') &&
+                                document.querySelector('.dt-item-table').closest('.dt-detail-card').parentElement);
+                        if (mainHost) {
+                            lcMount = document.createElement('div');
+                            lcMount.id = 'dtAdminOrderLifecyclePanels';
+                            lcMount.style.cssText = 'display:flex;flex-direction:column;gap:14px;margin-top:14px;';
+                            mainHost.appendChild(lcMount);
+                        }
+                    }
+                    if (lcMount) {
+                        var lcHtml = [];
+                        if (st === 'cancelled' && o.cancelled_reason) {
+                            lcHtml.push(
+                                '<div style="padding:12px 14px;border-radius:12px;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;">' +
+                                    '<div style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px;">Order Cancelled</div>' +
+                                    '<div style="font-size:13px;"><strong>Reason:</strong> ' +
+                                    esc(o.cancelled_reason) +
+                                    (o.cancelled_at ? ' &bull; <span style="opacity:0.8;">' + esc(String(o.cancelled_at).slice(0, 16)) + '</span>' : '') +
+                                    '</div></div>'
+                            );
+                        }
+                        var oReturns = Array.isArray(o.returns) ? o.returns : [];
+                        if (oReturns.length > 0) {
+                            lcHtml.push(
+                                '<div style="padding:14px;border-radius:12px;background:#ECFDF5;border:1.5px solid #6EE7B7;">' +
+                                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+                                    '<strong style="font-size:13px;color:#065F46;">Return &amp; Exchange Requests (' +
+                                    oReturns.length +
+                                    ')</strong>' +
+                                    '<a href="/admin/orders/returns.php" style="font-size:12px;font-weight:800;color:#047857;text-decoration:none;">Manage RMAs &rarr;</a></div>' +
+                                    oReturns
+                                        .map(function (r) {
+                                            return (
+                                                '<div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12.5px;">' +
+                                                '<strong>RMA-' +
+                                                (1000 + Number(r.id || 0)) +
+                                                '</strong> &bull; <span style="text-transform:uppercase;font-weight:800;color:#065F46;">' +
+                                                esc(r.status || 'requested') +
+                                                '</span><div style="color:#334155;margin-top:2px;">' +
+                                                esc(r.reason || '') +
+                                                '</div></div>'
+                                            );
+                                        })
+                                        .join('') +
+                                    '</div>'
+                            );
+                        }
+                        var oTickets = Array.isArray(o.support_tickets) ? o.support_tickets : [];
+                        if (oTickets.length > 0) {
+                            lcHtml.push(
+                                '<div style="padding:14px;border-radius:12px;background:#EFF6FF;border:1.5px solid #93C5FD;">' +
+                                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+                                    '<strong style="font-size:13px;color:#1E40AF;">Linked Support Tickets (' +
+                                    oTickets.length +
+                                    ')</strong>' +
+                                    '<a href="/admin/customers/support.php" style="font-size:12px;font-weight:800;color:#1D4ED8;text-decoration:none;">Open Support Desk &rarr;</a></div>' +
+                                    oTickets
+                                        .map(function (t) {
+                                            return (
+                                                '<div style="background:#FFFFFF;border:1px solid #BFDBFE;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12.5px;">' +
+                                                '<strong>#' +
+                                                esc(t.ticket_code || 'TCK-' + t.id) +
+                                                '</strong> &bull; ' +
+                                                esc(t.category || 'Query') +
+                                                ' &bull; <span style="font-weight:800;color:#1E40AF;">' +
+                                                esc(t.status || 'In Progress') +
+                                                '</span> (' +
+                                                Number(t.message_count || 1) +
+                                                ' msgs)<div style="color:#334155;margin-top:2px;">' +
+                                                esc(t.message || '') +
+                                                '</div>' +
+                                                (t.admin_reply
+                                                    ? '<div style="margin-top:3px;color:#166534;font-size:11.5px;">Reply: ' +
+                                                      esc(t.admin_reply) +
+                                                      '</div>'
+                                                    : '') +
+                                                '</div>'
+                                            );
+                                        })
+                                        .join('') +
+                                    '</div>'
+                            );
+                        }
+                        var oAudit = Array.isArray(o.audit_logs) ? o.audit_logs : [];
+                        if (oAudit.length > 0) {
+                            lcHtml.push(
+                                '<div style="padding:14px;border-radius:12px;background:#FFFDF8;border:1px solid #E8DCC0;">' +
+                                    '<strong style="font-size:13px;color:#7C5C19;display:block;margin-bottom:8px;">Shipping &amp; Status Audit Timeline</strong>' +
+                                    oAudit
+                                        .slice(0, 8)
+                                        .map(function (ev) {
+                                            return (
+                                                '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #EAE5D9;font-size:12px;">' +
+                                                '<div><strong style="text-transform:uppercase;color:#1F2937;">' +
+                                                esc(String(ev.event_type || '').replace(/_/g, ' ')) +
+                                                '</strong> &mdash; ' +
+                                                esc(ev.details || ev.carrier || '') +
+                                                '</div>' +
+                                                '<span style="color:#64748B;white-space:nowrap;">' +
+                                                esc(String(ev.created_at || '').slice(0, 16)) +
+                                                '</span></div>'
+                                            );
+                                        })
+                                        .join('') +
+                                    '</div>'
+                            );
+                        }
+                        lcMount.innerHTML = lcHtml.join('');
+                    }
+
                     // Sidebar customer/shipping/payment cards
                     document.querySelectorAll('.dt-detail-card').forEach(function (card) {
                         var title = (card.querySelector('.dt-detail-card-title') || {}).textContent || '';

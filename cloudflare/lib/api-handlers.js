@@ -33,6 +33,7 @@ import {
     logAudit,
     normalizePhone10,
     normalizeProduct,
+    pushNotification,
     resolveVariantPrice,
     findMatchingVariant,
     calculateAssortmentQuote,
@@ -4111,6 +4112,29 @@ async function handleOrders(request, url, env, session) {
                 primary_image: it.primary_image || it.image || '/assets/images/product1.png',
                 image: it.image || it.primary_image || '/assets/images/product1.png',
             }));
+            const [linkedReturnsRes, linkedTicketsRes, linkedAuditRes] = await Promise.all([
+                env.DB.prepare('SELECT * FROM returns WHERE UPPER(order_number) = UPPER(?) ORDER BY id DESC LIMIT 20')
+                    .bind(ord.order_number)
+                    .all()
+                    .catch(() => ({ results: [] })),
+                env.DB.prepare(
+                    `SELECT t.id, t.ticket_code, t.channel, t.category, t.message, t.status, t.admin_reply,
+                            t.created_at, t.updated_at,
+                            (SELECT COUNT(*) FROM support_messages sm WHERE sm.ticket_id = t.id AND COALESCE(sm.is_internal, 0) = 0) AS message_count
+                     FROM support_tickets t
+                     WHERE UPPER(t.order_number) = UPPER(?) AND t.deleted_at IS NULL
+                     ORDER BY t.id DESC LIMIT 20`
+                )
+                    .bind(ord.order_number)
+                    .all()
+                    .catch(() => ({ results: [] })),
+                env.DB.prepare(
+                    'SELECT id, event_type, carrier, awb_number, admin_user, details, created_at FROM shipping_audit_logs WHERE UPPER(order_number) = UPPER(?) ORDER BY id DESC LIMIT 30'
+                )
+                    .bind(ord.order_number)
+                    .all()
+                    .catch(() => ({ results: [] })),
+            ]);
             return jsonResponse({
                 success: true,
                 order: {
@@ -4121,6 +4145,9 @@ async function handleOrders(request, url, env, session) {
                     customer_orders_count: Number(cntRes?.cnt || customerMeta?.total_orders || 1),
                     notes_arr: parsedNotes.length > 0 ? parsedNotes : ord.notes ? [String(ord.notes)] : [],
                     items: enrichedItems,
+                    returns: linkedReturnsRes.results || [],
+                    support_tickets: linkedTicketsRes.results || [],
+                    audit_logs: linkedAuditRes.results || [],
                 },
             });
         }
@@ -4268,6 +4295,16 @@ async function handleOrders(request, url, env, session) {
                 `Status -> ${status}`,
                 request
             );
+            if (Number(ord.customer_id || 0) > 0) {
+                const stClean = status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+                await pushNotification(env, {
+                    customer_id: Number(ord.customer_id),
+                    type: 'order',
+                    title: `Order #${ord.order_number} ${stClean}`,
+                    message: `Your order status is now ${stClean}${effCourier ? ' via ' + effCourier : ''}${effAwb ? ' (AWB: ' + effAwb + ')' : ''}.`,
+                    link: `/track.php?order=${encodeURIComponent(ord.order_number)}`,
+                });
+            }
             return jsonResponse({
                 success: true,
                 order_number: ord.order_number,
@@ -4533,6 +4570,21 @@ async function handleOrders(request, url, env, session) {
                 `${rmaNumber} for ${ord.order_number}: ${fullReason}`,
                 request
             );
+            await pushNotification(env, {
+                type: 'alert',
+                title: `New ${reqType} Request (${rmaNumber})`,
+                message: `Order #${ord.order_number} (${ord.customer_name || 'Partner'}) — ${fullReason}`,
+                link: `/admin/orders/returns.php`,
+            });
+            if (cid > 0) {
+                await pushNotification(env, {
+                    customer_id: cid,
+                    type: 'order',
+                    title: `${reqType} Request ${rmaNumber} Received`,
+                    message: `We logged your ${reqType.toLowerCase()} request for Order #${ord.order_number}${ticketCode ? ' (Ticket #' + ticketCode + ')' : ''}.`,
+                    link: `/track.php?order=${encodeURIComponent(ord.order_number)}`,
+                });
+            }
             return jsonResponse(
                 {
                     success: true,
@@ -4626,6 +4678,21 @@ async function handleOrders(request, url, env, session) {
             )
                 .bind(reason, ord.id)
                 .run();
+            await pushNotification(env, {
+                type: 'warning',
+                title: `Order Cancelled: #${ord.order_number}`,
+                message: `${session.isAdmin ? 'Admin' : ord.customer_name || 'Partner'} cancelled Order #${ord.order_number}. Reason: ${reason}`,
+                link: `/admin/orders/view.php?id=${encodeURIComponent(ord.order_number)}`,
+            });
+            if (Number(ord.customer_id || 0) > 0) {
+                await pushNotification(env, {
+                    customer_id: Number(ord.customer_id),
+                    type: 'order',
+                    title: `Order #${ord.order_number} Cancelled`,
+                    message: `Your order #${ord.order_number} has been cancelled (${reason}). Reserved stock has been released.`,
+                    link: `/track.php?order=${encodeURIComponent(ord.order_number)}`,
+                });
+            }
             return jsonResponse({
                 success: true,
                 order_number: ord.order_number,
@@ -15332,6 +15399,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             message,
             request
         );
+        await pushNotification(env, {
+            type: 'support',
+            title: isBoost ? `Credit Boost Request #${code}` : `New ${channel.toUpperCase()} Ticket #${code}`,
+            message: `${partnerName} (${orderNumber || 'General'} • ${category}): ${message.slice(0, 140)}`,
+            link: '/admin/customers/support.php',
+        });
         const tickets = await getTicketsForCustomer(env, userId, channel);
         return jsonResponse(
             {
@@ -15412,6 +15485,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             replyMsg,
             request
         );
+        await pushNotification(env, {
+            type: 'support',
+            title: `Partner Replied on #${tkt.ticket_code}`,
+            message: `${partnerName}: ${replyMsg.slice(0, 150)}`,
+            link: '/admin/customers/support.php',
+        });
         const tickets = await getTicketsForCustomer(env, userId, channel);
         return jsonResponse({
             success: true,

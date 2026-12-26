@@ -14,6 +14,7 @@ import {
     logAudit,
     normalizePhone10,
     normalizeProduct,
+    pushNotification,
     readRequestBody,
     requireAdminPermission,
 } from './utils.js';
@@ -6026,6 +6027,26 @@ export async function handleSupportApi(request, url, env, session) {
             JSON.stringify({ status: nextStatus, is_internal: isInternal }),
             request
         );
+        if (!isInternal && Number(existing.customer_id || 0) > 0) {
+            const notifMsg = replyText
+                ? replyText.slice(0, 160)
+                : `Ticket status updated to ${nextStatus}.`;
+            const targetPath =
+                existing.channel === 'wholesale'
+                    ? '/wholesale.php?tab=support'
+                    : existing.channel === 'retailer'
+                      ? '/retailer.php?tab=support'
+                      : existing.channel === 'reseller'
+                        ? '/reseller.php?tab=support'
+                        : '/account.php';
+            await pushNotification(env, {
+                customer_id: Number(existing.customer_id),
+                type: 'support',
+                title: `Concierge Reply on #${existing.ticket_code}`,
+                message: notifMsg,
+                link: targetPath,
+            });
+        }
 
         const updated = await env.DB.prepare(
             `SELECT t.*, COALESCE(c.name, 'Storefront Buyer') AS customer_name, COALESCE(c.phone, '') AS customer_phone

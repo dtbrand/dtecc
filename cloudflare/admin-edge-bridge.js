@@ -572,9 +572,28 @@
             bellBadge.textContent = String(totalAlerts);
             bellBadge.style.display = totalAlerts > 0 ? 'flex' : 'none';
         }
+        window.dtMarkNotifRead = async function (nid, mode) {
+            try {
+                const csrf =
+                    (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') ||
+                    window.DT_CSRF_TOKEN ||
+                    (document.querySelector('meta[name="csrf-token"]')?.content || '');
+                await fetch('/api/notifications.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify(
+                        mode === 'all_own'
+                            ? { action: 'mark_read', mode: 'all_own', csrf_token: csrf }
+                            : { action: 'mark_read', id: Number(nid || 0), csrf_token: csrf }
+                    ),
+                });
+                if (typeof window.dtOpenHeaderAlerts === 'function') window.dtOpenHeaderAlerts();
+            } catch {}
+        };
         window.dtOpenHeaderAlerts = function (ev) {
             if (ev) ev.preventDefault();
-            const items = [
+            const summaryItems = [
                 {
                     label: `${openOrdersCnt} order(s) awaiting fulfillment`,
                     href: '/admin/orders/',
@@ -597,9 +616,9 @@
                     tab: 'notifications',
                 },
             ];
-            const html =
-                '<div style="display:flex;flex-direction:column;gap:10px;">' +
-                items
+            const summaryHtml =
+                '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">' +
+                summaryItems
                     .map((it) => {
                         const actionAttr =
                             isOverviewDashboard() && typeof window.switchAdmTab === 'function'
@@ -609,12 +628,72 @@
                                           : `window.switchAdmTab('${it.tab}');`
                                   }"`
                                 : `href="${it.href}"`;
-                        return `<a ${actionAttr} style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;border:1px solid #EAE5D9;background:#FAF8F4;color:#111827;text-decoration:none;font-weight:600;font-size:0.86rem;"><span>${escapeText(it.label)}</span><span style="color:#8A681F;font-weight:800;">Open &rarr;</span></a>`;
+                        return `<a ${actionAttr} style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;border:1px solid #EAE5D9;background:#FAF8F4;color:#111827;text-decoration:none;font-weight:600;font-size:0.84rem;"><span>${escapeText(it.label)}</span><span style="color:#8A681F;font-weight:800;">Open &rarr;</span></a>`;
                     })
                     .join('') +
-                '</div>';
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">' +
+                '<a href="/admin/orders/returns.php" style="flex:1;min-width:130px;text-align:center;padding:8px 10px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;font-weight:700;font-size:0.78rem;text-decoration:none;">Returns &amp; RMAs &rarr;</a>' +
+                '<a href="/admin/customers/support.php" style="flex:1;min-width:130px;text-align:center;padding:8px 10px;border-radius:8px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E40AF;font-weight:700;font-size:0.78rem;text-decoration:none;">Support Desk &rarr;</a>' +
+                '</div></div>';
+
+            const feedHostId = 'dtLiveAdminNotifFeed';
+            const shellHtml =
+                summaryHtml +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-top:8px;border-top:1px solid #EAE5D9;">' +
+                '<strong style="font-size:0.82rem;color:#111827;text-transform:uppercase;letter-spacing:0.04em;">Live D1 Activity Alerts</strong>' +
+                '<button type="button" onclick="window.dtMarkNotifRead(0,\'all_own\')" style="border:1px solid #D4AF37;background:#FFFDF8;color:#8A681F;border-radius:999px;padding:4px 10px;font-size:0.72rem;font-weight:700;cursor:pointer;">Mark All Read</button>' +
+                '</div>' +
+                `<div id="${feedHostId}" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;"><div style="text-align:center;padding:12px;color:#64748B;font-size:0.8rem;">Loading live alerts...</div></div>`;
+
             if (typeof window.openUniversalModal === 'function') {
-                window.openUniversalModal('Live Admin Action Queue', html);
+                window.openUniversalModal('Live Admin Action Queue & Alerts', shellHtml);
+                fetch('/api/notifications.php', { credentials: 'same-origin' })
+                    .then((r) => r.json())
+                    .then((data) => {
+                        const host = document.getElementById(feedHostId);
+                        if (!host) return;
+                        const rows = Array.isArray(data.notifications) ? data.notifications : [];
+                        const unread = Number(data.unread_count || 0);
+                        if (bellBadge) {
+                            const combined = unread > 0 ? unread : totalAlerts;
+                            bellBadge.textContent = String(combined);
+                            bellBadge.style.display = combined > 0 ? 'flex' : 'none';
+                        }
+                        if (rows.length === 0) {
+                            host.innerHTML =
+                                '<div style="text-align:center;padding:14px;color:#64748B;font-size:0.8rem;">No recent alerts in D1 yet. New orders, cancellations, RMAs &amp; tickets appear here live.</div>';
+                            return;
+                        }
+                        host.innerHTML = rows
+                            .slice(0, 20)
+                            .map((n) => {
+                                const isRead = Number(n.is_read || 0) === 1;
+                                const bg = isRead ? '#FFFFFF' : '#FFFBEB';
+                                const border = isRead ? '#E5E7EB' : '#D4AF37';
+                                const link = n.link ? escapeText(n.link) : '/admin/notifications/';
+                                const typeCol =
+                                    n.type === 'alert'
+                                        ? '#DC2626'
+                                        : n.type === 'warning'
+                                          ? '#D97706'
+                                          : n.type === 'support'
+                                            ? '#1D4ED8'
+                                            : '#15803D';
+                                return `<div style="padding:9px 11px;border-radius:10px;background:${bg};border:1px solid ${border};display:flex;flex-direction:column;gap:3px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                        <a href="${link}" style="font-weight:800;font-size:0.8rem;color:${typeCol};text-decoration:none;">${escapeText(n.title || 'Alert')}</a>
+                                        ${!isRead ? `<button type="button" onclick="window.dtMarkNotifRead(${Number(n.id)})" style="border:none;background:transparent;color:#8A681F;font-size:0.7rem;font-weight:700;cursor:pointer;">Read</button>` : '<span style="font-size:0.68rem;color:#94A3B8;">Read</span>'}
+                                    </div>
+                                    <div style="font-size:0.76rem;color:#334155;line-height:1.35;">${escapeText(n.message || '')}</div>
+                                    <div style="font-size:0.66rem;color:#94A3B8;">${escapeText(String(n.created_at || '').slice(0, 16))}</div>
+                                </div>`;
+                            })
+                            .join('');
+                    })
+                    .catch(() => {
+                        const host = document.getElementById(feedHostId);
+                        if (host) host.innerHTML = '<div style="text-align:center;padding:12px;color:#DC2626;font-size:0.8rem;">Could not load live notifications.</div>';
+                    });
             } else {
                 notify(`${openOrdersCnt} open order(s) • ${pendTradeCnt} KYC • ${pendRevCnt} review(s)`);
             }
