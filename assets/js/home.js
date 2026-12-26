@@ -2716,7 +2716,31 @@
                 pGrid.appendChild(art);
             });
 
-            // Re-order #productsGrid (Trending Now) by real D1 trending score + newest tie-break
+            // Per-refresh merchandising seed (Flipkart/Amazon-style fresh order every reload, stable during 20s live polls)
+            if (!window.dtRefreshSeed) {
+                var prevSeed = 0;
+                try { prevSeed = parseInt(sessionStorage.getItem('dt_last_feed_seed') || '0', 10) || 0; } catch (_e) {}
+                var freshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+                if (freshSeed === prevSeed) freshSeed = (freshSeed + 7919) >>> 0;
+                window.dtRefreshSeed = freshSeed;
+                try { sessionStorage.setItem('dt_last_feed_seed', String(freshSeed)); } catch (_e) {}
+            }
+            var dtSeededJitter = function (id, salt) {
+                var x = (Number(window.dtRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 1597334677)) >>> 0;
+                x ^= x << 13;
+                x ^= x >>> 17;
+                x ^= x << 5;
+                return (x >>> 0) / 4294967296;
+            };
+            var triggerFreshReveal = function (container) {
+                if (!container || container.dataset.dtRevealSeed === String(window.dtRefreshSeed)) return;
+                container.dataset.dtRevealSeed = String(window.dtRefreshSeed);
+                container.classList.remove('dt-fresh-grid');
+                void container.offsetWidth;
+                container.classList.add('dt-fresh-grid');
+            };
+
+            // Re-order #productsGrid (Trending Now) by real D1 trending tier + per-refresh rotation
             Array.from(pGrid.querySelectorAll('.product-card[data-product-id]'))
                 .sort(function (a, b) {
                     var pa = byId[String(a.dataset.productId || '')] || {};
@@ -2728,7 +2752,8 @@
                             (p.is_featured ? 25 : 0) +
                             (p.is_new_arrival ? 15 : 0) +
                             Number(p.reviews_count || 0) * 2 +
-                            Number(p.rating || 0) * 3
+                            Number(p.rating || 0) * 3 +
+                            dtSeededJitter(p.id, 11) * 18
                         );
                     };
                     return tScore(pb) - tScore(pa) || Number(pb.id || 0) - Number(pa.id || 0);
@@ -2736,6 +2761,7 @@
                 .forEach(function (c) {
                     pGrid.appendChild(c);
                 });
+            triggerFreshReveal(pGrid);
         }
 
         // Build real user personalization affinity from Recently Viewed + Wishlist + Cart
@@ -2783,7 +2809,26 @@
             return sc;
         };
 
-        // Sync #homeDealsGrid (strictly sorted by real highest discount % first + dynamic headline)
+        // Per-refresh rotation helper (shared across Deals, Recommended, Reels)
+        if (!window.dtRefreshSeed) {
+            window.dtRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        }
+        var dtFeedJitter = function (id, salt) {
+            var x = (Number(window.dtRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 2246822519)) >>> 0;
+            x ^= x << 13;
+            x ^= x >>> 17;
+            x ^= x << 5;
+            return (x >>> 0) / 4294967296;
+        };
+        var markFreshGrid = function (el) {
+            if (!el || el.dataset.dtRevealSeed === String(window.dtRefreshSeed)) return;
+            el.dataset.dtRevealSeed = String(window.dtRefreshSeed);
+            el.classList.remove('dt-fresh-grid');
+            void el.offsetWidth;
+            el.classList.add('dt-fresh-grid');
+        };
+
+        // Sync #homeDealsGrid (real highest discount % tier + fresh rotation per refresh)
         var dealsGrid = document.getElementById('homeDealsGrid');
         var dealsSec = document.getElementById('section-deals');
         if (dealsGrid) {
@@ -2797,9 +2842,13 @@
                     return getDiscPct(p) > 0;
                 })
                 .sort(function (a, b) {
-                    return getDiscPct(b) - getDiscPct(a) || Number(b.id) - Number(a.id);
+                    var sA = getDiscPct(a) + dtFeedJitter(a.id, 23) * 4;
+                    var sB = getDiscPct(b) + dtFeedJitter(b.id, 23) * 4;
+                    return sB - sA || Number(b.id) - Number(a.id);
                 });
-            var realMaxDisc = discountedPool.length > 0 ? getDiscPct(discountedPool[0]) : 0;
+            var realMaxDisc = discountedPool.reduce(function (mx, dp) {
+                return Math.max(mx, getDiscPct(dp));
+            }, 0);
             var dealTitleEl = document.querySelector('.deal-section-title');
             if (dealTitleEl) {
                 dealTitleEl.textContent =
@@ -2807,7 +2856,15 @@
                         ? 'Deal of the Day — Up to ' + realMaxDisc + '% OFF'
                         : 'Curated Atelier Picks — Direct Factory Rates';
             }
-            var dealPool = discountedPool.length > 0 ? discountedPool.slice(0, 12) : visibleList.slice(0, 12);
+            var dealPool =
+                discountedPool.length > 0
+                    ? discountedPool.slice(0, 12)
+                    : visibleList
+                          .slice()
+                          .sort(function (a, b) {
+                              return dtFeedJitter(b.id, 29) - dtFeedJitter(a.id, 29);
+                          })
+                          .slice(0, 12);
             if (dealPool.length === 0) {
                 dealsGrid.innerHTML = '';
                 if (dealsSec) dealsSec.style.display = 'none';
@@ -2824,26 +2881,36 @@
                         );
                     })
                     .join('');
+                markFreshGrid(dealsGrid);
             }
             if (typeof syncDealsScrollState === 'function') syncDealsScrollState();
         }
 
-        // Sync #recommendedGrid (real affinity + D1 ranked order, zero fake match %)
+        // Sync #recommendedGrid (real affinity + per-refresh tiered rotation, zero fake match %)
         var recGrid = document.getElementById('recommendedGrid');
         if (recGrid) {
+            var recTitles = [
+                'Recommended For You',
+                'Freshly Curated For You',
+                'Handpicked From Surat Looms',
+                'Inspired By Latest Trends',
+                'Popular Picks Right Now',
+            ];
             var recMatchPill = document.querySelector('.rec-match-pill');
             if (recMatchPill) {
                 recMatchPill.textContent = topAffinityCat
                     ? '● Matched to ' + topAffinityCat
-                    : '● ' + visibleList.length + (visibleList.length === 1 ? ' Live Pick' : ' Live Picks');
+                    : '● ' + visibleList.length + (visibleList.length === 1 ? ' Fresh Pick' : ' Fresh Picks');
             }
             var recTitleEl = document.getElementById('recommendedTitle');
-            if (recTitleEl && topAffinityCat) {
-                recTitleEl.textContent = 'Recommended For You — ' + topAffinityCat;
+            if (recTitleEl) {
+                recTitleEl.textContent = topAffinityCat
+                    ? 'Recommended For You — ' + topAffinityCat
+                    : recTitles[Number(window.dtRefreshSeed || 0) % recTitles.length];
             }
             var recCandidates = visibleList.slice().sort(function (a, b) {
-                var aAff = calcAffinity(a) - (affinityIds[String(a.id)] ? 1 : 0);
-                var bAff = calcAffinity(b) - (affinityIds[String(b.id)] ? 1 : 0);
+                var aAff = calcAffinity(a) - (affinityIds[String(a.id)] ? 1 : 0) + dtFeedJitter(a.id, 37) * 4.5;
+                var bAff = calcAffinity(b) - (affinityIds[String(b.id)] ? 1 : 0) + dtFeedJitter(b.id, 37) * 4.5;
                 return bAff - aAff || Number(b.id) - Number(a.id);
             });
             recGrid.innerHTML = recCandidates
@@ -2882,6 +2949,7 @@
                     );
                 })
                 .join('');
+            markFreshGrid(recGrid);
             if (typeof syncRecFilterPills === 'function') syncRecFilterPills();
             if (typeof syncRecScrollbar === 'function') syncRecScrollbar();
         }
@@ -2973,7 +3041,9 @@
                     return getFirstVideoUrl(p) !== '' || getFirstEmbedUrl(p) !== '';
                 })
                 .sort(function (a, b) {
-                    return calcAffinity(b) - calcAffinity(a) || Number(b.id) - Number(a.id);
+                    var rA = calcAffinity(a) + dtFeedJitter(a.id, 53) * 4;
+                    var rB = calcAffinity(b) + dtFeedJitter(b.id, 53) * 4;
+                    return rB - rA || Number(b.id) - Number(a.id);
                 })
                 .slice(0, 12);
 
@@ -3074,6 +3144,29 @@
             })
             .catch(function () {});
     }
+
+    window.refreshDiscoveryFeed = function () {
+        var btn = document.getElementById('recRefreshBtn');
+        if (btn) {
+            btn.classList.remove('is-spinning');
+            void btn.offsetWidth;
+            btn.classList.add('is-spinning');
+            setTimeout(function () {
+                btn.classList.remove('is-spinning');
+            }, 650);
+        }
+        window.dtRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        try {
+            sessionStorage.setItem('dt_last_feed_seed', String(window.dtRefreshSeed));
+        } catch (_e) {}
+        var list = Array.isArray(window.allProducts) && window.allProducts.length ? window.allProducts : products;
+        syncHomeCatalogDom(list);
+        ['productsGrid', 'homeDealsGrid', 'recommendedGrid', 'homeReelsTrack'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.scrollTo({ left: 0, behavior: 'smooth' });
+        });
+        if (typeof window.showToast === 'function') window.showToast('Fresh picks shuffled for you', 'filter');
+    };
 
     function bootHomeSyncAndSlider() {
         syncHomeCatalogDom(window.shopProductsData || products);

@@ -635,6 +635,10 @@ $total_products = count($products);
 
                 <div class="rec-header-controls">
                     <div class="rec-nav-arrows">
+                        <button type="button" class="rec-refresh-btn" id="recRefreshBtn" onclick="if(typeof window.refreshDiscoveryFeed==='function')window.refreshDiscoveryFeed();" aria-label="Refresh fresh picks">
+                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            <span>Fresh Picks</span>
+                        </button>
                         <button type="button" class="rec-arrow-btn rec-prev-arrow" onclick="window.slideRecommended(-1)" aria-label="Previous Recommendations">
                             <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
                         </button>

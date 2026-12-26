@@ -3472,6 +3472,10 @@ if (typeof window.closeWishlistDrawer !== 'function') {
 
                 <div class="rec-header-controls">
                     <div class="rec-nav-arrows">
+                        <button type="button" class="rec-refresh-btn" id="recRefreshBtn" onclick="if(typeof window.refreshDiscoveryFeed==='function')window.refreshDiscoveryFeed();" aria-label="Refresh fresh picks">
+                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                            <span>Fresh Picks</span>
+                        </button>
                         <button type="button" class="rec-arrow-btn rec-prev-arrow" onclick="window.slideRecommended(-1)" aria-label="Previous Recommendations">
                             <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
                         </button>
@@ -4773,7 +4777,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     </section>
 
     <!-- ════════════ SECTION 30.5: MASTER LUXURY DESIGNER FOOTER ════════════ -->
-    <link rel="stylesheet" href="/assets/css/footer.css?v=crm24">
+    <link rel="stylesheet" href="/assets/css/footer.css?v=crm25">
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -15331,7 +15335,7 @@ window.DT_SAVED_ADDRESSES = [];
 <div class="toast-container" id="toastContainer" aria-live="assertive" aria-atomic="true"></div>
 
 <!-- ════════════ MASTER ENGINE SCRIPT ════════════ -->
-<script src="/assets/js/home.js?v=quick12"></script>
+<script src="/assets/js/home.js?v=quick13"></script>
 
 </body>
 </html>
