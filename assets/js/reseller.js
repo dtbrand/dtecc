@@ -1351,7 +1351,7 @@ function getDynamicAnalyticsData(mode, range) {
     var targetAchieved = totalSpend;
     var targetRemaining = Math.max(0, targetQuota - targetAchieved);
     var gaugePct = targetQuota > 0 ? Math.min(100, Math.round((targetAchieved / targetQuota) * 100)) : 0;
-    var gaugeOffset = Math.round(251 - 251 * (gaugePct / 100));
+    var gaugeOffset = Math.round(251.33 - 251.33 * (Math.min(100, Math.max(0, gaugePct)) / 100));
 
     var cats = real
         ? real.categories.map(function (c) {
@@ -1711,7 +1711,7 @@ function applyCustomDateRange() {
     }
 
     var formatD = function (dStr) {
-        var d = new Date(dStr);
+        var d = new Date(String(dStr).slice(0, 10) + 'T12:00:00');
         var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         return months[d.getMonth()] + ' ' + String(d.getDate()).padStart(2, '0');
     };

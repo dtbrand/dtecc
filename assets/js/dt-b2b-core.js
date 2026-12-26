@@ -3232,42 +3232,83 @@
             });
     }
 
+    function toIstDateKey(raw) {
+        if (!raw) return '';
+        var s = String(raw).trim();
+        var iso = s.indexOf('T') !== -1 ? s : s.replace(' ', 'T');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        if (!iso.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(iso) && /^\d{4}-\d{2}-\d{2}T\d{2}:/.test(iso)) {
+            iso += 'Z';
+        }
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        try {
+            var ist = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+            return (
+                ist.getFullYear() +
+                '-' +
+                String(ist.getMonth() + 1).padStart(2, '0') +
+                '-' +
+                String(ist.getDate()).padStart(2, '0')
+            );
+        } catch (_e) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+    }
+
     function filterOrdersByDate(orders, rangeKey, customStart, customEnd) {
         orders = Array.isArray(orders) ? orders : [];
-        if (!rangeKey || rangeKey === 'all' || rangeKey === 'year') {
-            if (rangeKey === 'year') {
-                var yr = new Date().getFullYear();
-                return orders.filter(function (o) {
-                    var dt = new Date(String(o.created_at || o.date || '').replace(' ', 'T'));
-                    return isNaN(dt.getTime()) || dt.getFullYear() === yr || dt.getFullYear() === yr - 1;
-                });
-            }
+        if (!rangeKey || rangeKey === 'all') {
             return orders;
         }
-        var now = new Date();
-        var startMs = 0;
-        var endMs = now.getTime() + 86400000;
+        var nowIst;
+        try {
+            nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        } catch (_e) {
+            nowIst = new Date();
+        }
+        var fmtKey = function (dtObj) {
+            return (
+                dtObj.getFullYear() +
+                '-' +
+                String(dtObj.getMonth() + 1).padStart(2, '0') +
+                '-' +
+                String(dtObj.getDate()).padStart(2, '0')
+            );
+        };
+        var todayKey = fmtKey(nowIst);
+        var startKey = '';
+        var endKey = '9999-12-31';
+
         if (rangeKey === 'today') {
-            var td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            startMs = td.getTime();
+            startKey = todayKey;
+            endKey = todayKey;
         } else if (rangeKey === 'week') {
-            startMs = now.getTime() - 7 * 86400000;
+            var wk = new Date(nowIst.getFullYear(), nowIst.getMonth(), nowIst.getDate() - 6);
+            startKey = fmtKey(wk);
+            endKey = todayKey;
         } else if (rangeKey === 'month') {
-            startMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+            var mStart = new Date(nowIst.getFullYear(), nowIst.getMonth(), 1);
+            startKey = fmtKey(mStart);
+            endKey = todayKey;
         } else if (rangeKey === 'last_month') {
-            startMs = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-            endMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+            var lmStart = new Date(nowIst.getFullYear(), nowIst.getMonth() - 1, 1);
+            var lmEnd = new Date(nowIst.getFullYear(), nowIst.getMonth(), 0);
+            startKey = fmtKey(lmStart);
+            endKey = fmtKey(lmEnd);
+        } else if (rangeKey === 'year') {
+            startKey = nowIst.getFullYear() + '-01-01';
+            endKey = nowIst.getFullYear() + '-12-31';
         } else if (rangeKey === 'custom' && customStart && customEnd) {
-            startMs = new Date(customStart + 'T00:00:00').getTime();
-            endMs = new Date(customEnd + 'T23:59:59').getTime();
+            startKey = String(customStart).slice(0, 10);
+            endKey = String(customEnd).slice(0, 10);
         } else {
             return orders;
         }
         return orders.filter(function (o) {
-            var dt = new Date(String(o.created_at || o.date || '').replace(' ', 'T'));
-            if (isNaN(dt.getTime())) return true;
-            var t = dt.getTime();
-            return t >= startMs && t <= endMs;
+            var key = toIstDateKey(o.created_at || o.date || '');
+            if (!key) return true;
+            return key >= startKey && key <= endKey;
         });
     }
 

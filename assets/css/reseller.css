@@ -1460,19 +1460,14 @@ body {
     stroke: url(#goldGaugeGrad);
     stroke-width: 14;
     stroke-linecap: round;
-    stroke-dasharray: 236;
-    stroke-dashoffset: 58; /* 75.55% */
-    filter: drop-shadow(0 4px 10px rgba(138, 104, 31, 0.4));
-    transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
-    animation: wsGaugeDrawIn 1.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    stroke-dasharray: 251.33;
+    stroke-dashoffset: 251.33;
+    filter: drop-shadow(0 4px 10px rgba(138, 104, 31, 0.38));
+    transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@keyframes wsGaugeDrawIn {
-    from {
-        stroke-dashoffset: 236;
-    }
-    to {
-        stroke-dashoffset: 58;
-    }
+#targetGaugeIndicatorGlow,
+#targetGaugeIndicatorDot {
+    transition: opacity 0.35s ease;
 }
 .ws-gauge-center-text {
     font-size: 1.65rem;

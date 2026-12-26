@@ -1388,7 +1388,7 @@
         var targetAchieved = totalSpend;
         var targetRemaining = Math.max(0, targetQuota - targetAchieved);
         var gaugePct = targetQuota > 0 ? Math.min(100, Math.round((targetAchieved / targetQuota) * 100)) : 0;
-        var gaugeOffset = Math.round(251 - 251 * (gaugePct / 100));
+        var gaugeOffset = Math.round(251.33 - 251.33 * (Math.min(100, Math.max(0, gaugePct)) / 100));
 
         var cats = real
             ? real.categories.map(function (c) {
@@ -1708,6 +1708,17 @@
 
     /* ── Date Range Modal Controller ── */
     window.openDateRangePicker = function () {
+        var sEl = document.getElementById('customStartDate');
+        var eEl = document.getElementById('customEndDate');
+        try {
+            var nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+            var fmt = function (d) {
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            };
+            var d30 = new Date(nowIst.getFullYear(), nowIst.getMonth(), nowIst.getDate() - 29);
+            if (eEl && (!eEl.value || currentSelectedDateRange !== 'custom')) eEl.value = fmt(nowIst);
+            if (sEl && (!sEl.value || currentSelectedDateRange !== 'custom')) sEl.value = fmt(d30);
+        } catch (_e) {}
         window.showModal('wsDateRangeModal');
     };
 
@@ -1749,7 +1760,7 @@
         }
 
         var formatD = function (dStr) {
-            var d = new Date(dStr);
+            var d = new Date(String(dStr).slice(0, 10) + 'T12:00:00');
             var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
             return months[d.getMonth()] + ' ' + String(d.getDate()).padStart(2, '0');
         };
