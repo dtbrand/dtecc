@@ -160,6 +160,565 @@
     /* ════════════════════════════════════════════════════
        MASTER FILTER ENGINE & STATE MANAGEMENT
     ════════════════════════════════════════════════════ */
+    window.dtPriceBounds = { min: 0, max: 30000 };
+    window.dtGetPriceBounds = function () {
+        var b = window.dtPriceBounds || {};
+        var lo = isFinite(Number(b.min)) ? Number(b.min) : 0;
+        var hi = isFinite(Number(b.max)) ? Number(b.max) : 30000;
+        if (hi <= lo) hi = lo + 1000;
+        return { min: lo, max: hi };
+    };
+
+    var DT_COLOR_HEX_FALLBACK = {
+        navy: '#1a237e',
+        'navy blue': '#1a237e',
+        'royal blue': '#1e40af',
+        blue: '#2563eb',
+        'sky blue': '#38bdf8',
+        turquoise: '#0891b2',
+        teal: '#0f766e',
+        rama: '#0d9488',
+        'rama green': '#0d9488',
+        maroon: '#7f1d1d',
+        wine: '#581c3a',
+        burgundy: '#6b1c33',
+        red: '#b91c1c',
+        'ruby red': '#9f1239',
+        crimson: '#be123c',
+        green: '#15803d',
+        emerald: '#047857',
+        'bottle green': '#064e3b',
+        olive: '#4d7c0f',
+        mint: '#6ee7b7',
+        pink: '#db2777',
+        rani: '#c026d3',
+        'rani pink': '#be185d',
+        rose: '#f43f5e',
+        magenta: '#a21caf',
+        peach: '#fb923c',
+        coral: '#f97316',
+        orange: '#ea580c',
+        rust: '#c2410c',
+        yellow: '#eab308',
+        mustard: '#ca8a04',
+        gold: '#c5a028',
+        golden: '#d4af37',
+        'signature gold': '#d4af37',
+        copper: '#b45309',
+        bronze: '#92400e',
+        purple: '#7e22ce',
+        violet: '#6d28d9',
+        lavender: '#a78bfa',
+        white: '#ffffff',
+        ivory: '#faf6ec',
+        cream: '#f5efe0',
+        beige: '#d6c5a3',
+        brown: '#78350f',
+        grey: '#6b7280',
+        gray: '#6b7280',
+        silver: '#b8c1cc',
+        black: '#181512',
+    };
+
+    function dtResolveColorHex(name, hexMap) {
+        var raw = String(name || '').trim();
+        if (!raw) return '#c5a859';
+        if (hexMap && hexMap[raw]) return hexMap[raw];
+        var low = raw.toLowerCase();
+        if (hexMap && hexMap[low]) return hexMap[low];
+        if (DT_COLOR_HEX_FALLBACK[low]) return DT_COLOR_HEX_FALLBACK[low];
+        var keys = Object.keys(DT_COLOR_HEX_FALLBACK);
+        for (var i = 0; i < keys.length; i++) {
+            if (low.indexOf(keys[i]) !== -1) return DT_COLOR_HEX_FALLBACK[keys[i]];
+        }
+        return '#c5a859';
+    }
+
+    function dtIsProductNew(p) {
+        if (!p) return false;
+        if (p.is_new === true || p.is_new === 1 || p.is_new === '1') return true;
+        if (/new/i.test(String(p.badge || ''))) return true;
+        if (p.created_at) {
+            var ts = Date.parse(String(p.created_at).replace(' ', 'T'));
+            if (isFinite(ts) && Date.now() - ts <= 30 * 86400000) return true;
+        }
+        return false;
+    }
+
+    function dtHasProductVideo(p) {
+        if (!p) return false;
+        if (p.has_video === true || p.has_video === 1 || p.has_video === '1') return true;
+        if (Array.isArray(p.videos) && p.videos.length > 0) return true;
+        return false;
+    }
+
+    function dtFormatShortPrice(val) {
+        var n = Math.round(Number(val) || 0);
+        if (n >= 1000) {
+            var k = n / 1000;
+            return '₹' + (k % 1 === 0 ? k.toFixed(0) : k.toFixed(1).replace(/\.0$/, '')) + 'k';
+        }
+        return '₹' + n.toLocaleString('en-IN');
+    }
+
+    function dtComputeBoundsFromList(list) {
+        var prices = [];
+        (Array.isArray(list) ? list : []).forEach(function (p) {
+            if (!p) return;
+            var pr = Number(p.effective_price || p.price || 0);
+            if (isFinite(pr) && pr > 0) prices.push(pr);
+        });
+        if (!prices.length) return { min: 0, max: 30000 };
+        var rawMin = Math.min.apply(null, prices);
+        var rawMax = Math.max.apply(null, prices);
+        var lo = rawMin < 500 ? 0 : Math.floor(rawMin / 100) * 100;
+        var hi = Math.ceil(rawMax / 500) * 500;
+        if (hi <= lo) hi = lo + 500;
+        if (hi - lo < 500) hi = lo + 500;
+        return { min: lo, max: hi };
+    }
+
+    function dtOrderSize(sz) {
+        var s = String(sz || '').trim().toLowerCase();
+        var order = { xs: 1, s: 2, m: 3, l: 4, xl: 5, xxl: 6, '2xl': 6, '3xl': 7, xxxl: 7, '4xl': 8, '5xl': 9 };
+        if (order[s]) return order[s];
+        if (s.indexOf('free') !== -1) return 20;
+        return 50;
+    }
+
+    var _dtUserChangedPrice = false;
+    window.populateLiveMobileFilters = function () {
+        var liveList = Array.isArray(window.allProducts) ? window.allProducts : [];
+        var st = window.masterFilterState || {};
+        var curCatLower = String(st.category || 'All').toLowerCase().trim();
+
+        var totalLive = liveList.length;
+        var livePill = document.getElementById('mfLiveCatalogPill');
+        if (livePill) {
+            livePill.textContent = totalLive + (totalLive === 1 ? ' Live Item' : ' Live Items');
+        }
+
+        // 1. Live Price Bounds & Smart Preset Buckets
+        var oldBounds = window.dtGetPriceBounds();
+        var newBounds = dtComputeBoundsFromList(liveList);
+        window.dtPriceBounds = newBounds;
+
+        var wasFullRange =
+            !_dtUserChangedPrice ||
+            (Number(st.minPrice) <= oldBounds.min && Number(st.maxPrice) >= oldBounds.max) ||
+            (Number(st.minPrice) === 500 && Number(st.maxPrice) === 30000);
+        if (wasFullRange && window.masterFilterState) {
+            window.masterFilterState.minPrice = newBounds.min;
+            window.masterFilterState.maxPrice = newBounds.max;
+        }
+
+        var stepSize = newBounds.max - newBounds.min <= 2000 ? 50 : 100;
+        ['mfPriceMin', 'mfPriceMax', 'sfPriceMin', 'sfPriceMax'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.min = String(newBounds.min);
+            el.max = String(newBounds.max);
+            el.step = String(stepSize);
+            if (wasFullRange) {
+                el.value = id.indexOf('Min') !== -1 ? String(newBounds.min) : String(newBounds.max);
+            }
+        });
+
+        var mfPricePresets = document.getElementById('mfPricePresets');
+        if (mfPricePresets) {
+            var livePrices = liveList
+                .map(function (p) {
+                    return Number((p && (p.effective_price || p.price)) || 0);
+                })
+                .filter(function (v) {
+                    return isFinite(v) && v > 0;
+                });
+            var presets = [];
+            var lo = newBounds.min;
+            var hi = newBounds.max;
+            var span = hi - lo;
+            if (livePrices.length > 0 && span > 0) {
+                var cuts = [];
+                if (span <= 2500) {
+                    var mid = Math.round((lo + hi) / 2 / 100) * 100;
+                    if (mid > lo && mid < hi) cuts = [mid];
+                } else {
+                    var stepCut = span / 3;
+                    var c1 = Math.round((lo + stepCut) / 100) * 100;
+                    var c2 = Math.round((lo + stepCut * 2) / 100) * 100;
+                    if (c1 > lo && c1 < hi) cuts.push(c1);
+                    if (c2 > c1 && c2 < hi) cuts.push(c2);
+                }
+                var edges = [lo].concat(cuts).concat([hi]);
+                for (var ei = 0; ei < edges.length - 1; ei++) {
+                    var bMin = edges[ei];
+                    var bMax = edges[ei + 1];
+                    var cnt = livePrices.filter(function (pr) {
+                        return pr >= bMin && pr <= bMax;
+                    }).length;
+                    if (cnt <= 0) continue;
+                    var lbl =
+                        ei === 0
+                            ? 'Under ' + dtFormatShortPrice(bMax)
+                            : ei === edges.length - 2
+                              ? dtFormatShortPrice(bMin) + '+'
+                              : dtFormatShortPrice(bMin) + ' – ' + dtFormatShortPrice(bMax);
+                    presets.push({ min: bMin, max: bMax, label: lbl, count: cnt });
+                }
+            }
+            if (presets.length > 0) {
+                mfPricePresets.innerHTML = presets
+                    .map(function (b) {
+                        var isAct =
+                            Number(st.minPrice) === b.min &&
+                            Number(st.maxPrice) === b.max &&
+                            (st.minPrice > lo || st.maxPrice < hi);
+                        return (
+                            '<button type="button" class="price-preset-chip' +
+                            (isAct ? ' active' : '') +
+                            '" data-min="' +
+                            b.min +
+                            '" data-max="' +
+                            b.max +
+                            '"><span>' +
+                            dtEsc(b.label) +
+                            '</span><span class="mf-chip-cnt">' +
+                            b.count +
+                            '</span></button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                mfPricePresets.innerHTML =
+                    '<p class="mf-empty-hint">Live catalog prices update automatically as products are added.</p>';
+            }
+        }
+
+        // 2. Category Panel (with live item counts)
+        var catPanel = document.querySelector('#mf-panel-category .mf-options');
+        if (catPanel) {
+            var catCounts = {};
+            var catLabels = {};
+            liveList.forEach(function (p) {
+                if (!p) return;
+                var cn = String(p.category_name || p.category || '').trim();
+                if (!cn) return;
+                var ck = cn.toLowerCase();
+                catCounts[ck] = (catCounts[ck] || 0) + 1;
+                if (!catLabels[ck]) catLabels[ck] = cn;
+            });
+            var catKeys = Object.keys(catCounts).sort(function (a, b) {
+                return catCounts[b] - catCounts[a] || catLabels[a].localeCompare(catLabels[b]);
+            });
+            var catHtml =
+                '<button type="button" class="mf-chip' +
+                (curCatLower === 'all' ? ' active' : '') +
+                '" data-mf-type="category" data-mf-val="All" aria-pressed="' +
+                (curCatLower === 'all' ? 'true' : 'false') +
+                '"><span>All Collections</span><span class="mf-chip-cnt">' +
+                totalLive +
+                '</span></button>';
+            catKeys.forEach(function (ck) {
+                var name = catLabels[ck];
+                var isAct = curCatLower === ck;
+                catHtml +=
+                    '<button type="button" class="mf-chip' +
+                    (isAct ? ' active' : '') +
+                    '" data-mf-type="category" data-mf-val="' +
+                    dtEsc(name) +
+                    '" aria-pressed="' +
+                    (isAct ? 'true' : 'false') +
+                    '"><span>' +
+                    dtEsc(name) +
+                    '</span><span class="mf-chip-cnt">' +
+                    catCounts[ck] +
+                    '</span></button>';
+            });
+            catPanel.innerHTML = catHtml;
+        }
+
+        // 3. Colours Panel (live variants + colors + DB hex codes)
+        var colorCounts = {};
+        var colorLabels = {};
+        var colorHexMap = {};
+        var sizeCounts = {};
+        var sizeLabels = {};
+        var fabricCounts = {};
+        var fabricLabels = {};
+        var inStockCount = 0;
+        var preOrderCount = 0;
+        var newArrivalCount = 0;
+        var hasVideoCount = 0;
+        var discValues = [];
+
+        liveList.forEach(function (p) {
+            if (!p) return;
+            var pHexMap = p.color_hex_map && typeof p.color_hex_map === 'object' ? p.color_hex_map : {};
+            Object.keys(pHexMap).forEach(function (hk) {
+                if (pHexMap[hk]) {
+                    colorHexMap[hk] = pHexMap[hk];
+                    colorHexMap[hk.toLowerCase()] = pHexMap[hk];
+                }
+            });
+
+            var pColorsSeen = {};
+            var pSizesSeen = {};
+            var vars = Array.isArray(p.variants) ? p.variants : [];
+            vars.forEach(function (v) {
+                if (!v) return;
+                var vst = String(v.status || 'active').toLowerCase().trim();
+                if (['inactive', 'disabled', 'draft', 'archived', 'deleted'].indexOf(vst) !== -1) return;
+                if (v.stock_qty !== undefined && v.stock_qty !== null && Number(v.stock_qty) <= 0) return;
+                var vc = String(v.color || v.color_name || '').trim();
+                if (vc) {
+                    var vck = vc.toLowerCase();
+                    if (!colorLabels[vck]) colorLabels[vck] = vc;
+                    if (v.color_hex) {
+                        colorHexMap[vc] = v.color_hex;
+                        colorHexMap[vck] = v.color_hex;
+                    }
+                    pColorsSeen[vck] = true;
+                }
+                var vs = String(v.size || v.size_name || '').trim();
+                if (vs) {
+                    var vsk = vs.toLowerCase();
+                    if (!sizeLabels[vsk]) sizeLabels[vsk] = vs;
+                    pSizesSeen[vsk] = true;
+                }
+            });
+
+            (Array.isArray(p.colors) ? p.colors : []).forEach(function (c) {
+                var cn = String(c || '').trim();
+                if (!cn) return;
+                var ck = cn.toLowerCase();
+                if (!colorLabels[ck]) colorLabels[ck] = cn;
+                pColorsSeen[ck] = true;
+            });
+            if (!Object.keys(pColorsSeen).length && p.color) {
+                String(p.color)
+                    .split(',')
+                    .forEach(function (c) {
+                        var cn = c.trim();
+                        if (!cn) return;
+                        var ck = cn.toLowerCase();
+                        if (!colorLabels[ck]) colorLabels[ck] = cn;
+                        pColorsSeen[ck] = true;
+                    });
+            }
+            Object.keys(pColorsSeen).forEach(function (ck) {
+                colorCounts[ck] = (colorCounts[ck] || 0) + 1;
+            });
+
+            var rawSizes = Array.isArray(p.sizes || p.size) ? p.sizes || p.size : [];
+            rawSizes.forEach(function (s) {
+                var sn = String(s || '').trim();
+                if (!sn) return;
+                var sk = sn.toLowerCase();
+                if (!sizeLabels[sk]) sizeLabels[sk] = sn;
+                pSizesSeen[sk] = true;
+            });
+            if (!Object.keys(pSizesSeen).length && p.size && typeof p.size === 'string') {
+                p.size.split(',').forEach(function (s) {
+                    var sn = s.trim();
+                    if (!sn) return;
+                    var sk = sn.toLowerCase();
+                    if (!sizeLabels[sk]) sizeLabels[sk] = sn;
+                    pSizesSeen[sk] = true;
+                });
+            }
+            Object.keys(pSizesSeen).forEach(function (sk) {
+                sizeCounts[sk] = (sizeCounts[sk] || 0) + 1;
+            });
+
+            var fab = String(p.fabric || '').trim();
+            if (fab) {
+                var fk = fab.toLowerCase();
+                if (!fabricLabels[fk]) fabricLabels[fk] = fab;
+                fabricCounts[fk] = (fabricCounts[fk] || 0) + 1;
+            }
+
+            var isInStock = p.in_stock !== false && Number(p.stock_qty ?? 1) > 0 && p.status !== 'out_of_stock';
+            if (isInStock) inStockCount++;
+            else preOrderCount++;
+            if (dtIsProductNew(p)) newArrivalCount++;
+            if (dtHasProductVideo(p)) hasVideoCount++;
+
+            var pr = Number(p.effective_price || p.price || 0);
+            var op = Number(p.old_price || p.mrp || 0);
+            var dc = op > pr && pr > 0 ? Math.round(((op - pr) / op) * 100) : Number(p.discount || 0);
+            discValues.push(dc);
+        });
+
+        var colWrap = document.getElementById('mfColourSwatches');
+        if (colWrap) {
+            var colKeys = Object.keys(colorCounts).sort(function (a, b) {
+                return colorCounts[b] - colorCounts[a] || colorLabels[a].localeCompare(colorLabels[b]);
+            });
+            if (colKeys.length > 0) {
+                colWrap.innerHTML = colKeys
+                    .map(function (ck) {
+                        var name = colorLabels[ck];
+                        var hex = dtResolveColorHex(name, colorHexMap);
+                        var isLight = /^#(fff|fef|faf|f5e|f8f|fdf)/i.test(hex);
+                        var isAct = (st.colors || []).indexOf(name) !== -1;
+                        return (
+                            '<button type="button" class="mf-swatch-item' +
+                            (isAct ? ' active' : '') +
+                            '" data-mf-type="color" data-mf-val="' +
+                            dtEsc(name) +
+                            '" aria-pressed="' +
+                            (isAct ? 'true' : 'false') +
+                            '">' +
+                            '<span class="mf-swatch-circle' +
+                            (isLight ? ' is-light' : '') +
+                            '" style="background:' +
+                            dtEsc(hex) +
+                            ';"></span>' +
+                            '<span class="mf-swatch-label">' +
+                            dtEsc(name) +
+                            '</span>' +
+                            '<span class="mf-chip-cnt">' +
+                            colorCounts[ck] +
+                            '</span>' +
+                            '</button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                colWrap.innerHTML = '<p class="mf-empty-hint">No live colour swatches found in active catalog.</p>';
+            }
+        }
+
+        // 4. Size Panel
+        var sizeWrap = document.getElementById('mfSizeOptions');
+        if (sizeWrap) {
+            var sizeKeys = Object.keys(sizeCounts).sort(function (a, b) {
+                return dtOrderSize(sizeLabels[a]) - dtOrderSize(sizeLabels[b]) || sizeLabels[a].localeCompare(sizeLabels[b]);
+            });
+            if (sizeKeys.length > 0) {
+                sizeWrap.innerHTML = sizeKeys
+                    .map(function (sk) {
+                        var name = sizeLabels[sk];
+                        var isAct = (st.sizes || []).indexOf(name) !== -1;
+                        return (
+                            '<button type="button" class="mf-chip' +
+                            (isAct ? ' active' : '') +
+                            '" data-mf-type="size" data-mf-val="' +
+                            dtEsc(name) +
+                            '" aria-pressed="' +
+                            (isAct ? 'true' : 'false') +
+                            '"><span>' +
+                            dtEsc(name) +
+                            '</span><span class="mf-chip-cnt">' +
+                            sizeCounts[sk] +
+                            '</span></button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                sizeWrap.innerHTML = '<p class="mf-empty-hint">No size options available in live catalog.</p>';
+            }
+        }
+
+        // 5. Fabric Panel
+        var fabWrap = document.getElementById('mfFabricOptions');
+        if (fabWrap) {
+            var fabKeys = Object.keys(fabricCounts).sort(function (a, b) {
+                return fabricCounts[b] - fabricCounts[a] || fabricLabels[a].localeCompare(fabricLabels[b]);
+            });
+            if (fabKeys.length > 0) {
+                fabWrap.innerHTML = fabKeys
+                    .map(function (fk) {
+                        var name = fabricLabels[fk];
+                        var isAct = (st.fabrics || []).indexOf(name) !== -1;
+                        return (
+                            '<button type="button" class="mf-chip' +
+                            (isAct ? ' active' : '') +
+                            '" data-mf-type="fabric" data-mf-val="' +
+                            dtEsc(name) +
+                            '" aria-pressed="' +
+                            (isAct ? 'true' : 'false') +
+                            '"><span>' +
+                            dtEsc(name) +
+                            '</span><span class="mf-chip-cnt">' +
+                            fabricCounts[fk] +
+                            '</span></button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                fabWrap.innerHTML = '<p class="mf-empty-hint">No fabric details configured on live products yet.</p>';
+            }
+        }
+
+        // 6. Discount Panel (only real matching tiers)
+        var discWrap = document.getElementById('mfDiscountOptions');
+        if (discWrap) {
+            var tiers = [5, 10, 15, 20, 25, 30, 40, 50];
+            var matchedTiers = [];
+            tiers.forEach(function (t) {
+                var cnt = discValues.filter(function (d) {
+                    return d >= t;
+                }).length;
+                if (cnt > 0) matchedTiers.push({ tier: t, count: cnt });
+            });
+            if (matchedTiers.length > 0) {
+                discWrap.innerHTML = matchedTiers
+                    .map(function (mt) {
+                        var isAct = Number(st.minDiscount || 0) === mt.tier;
+                        return (
+                            '<button type="button" class="mf-chip' +
+                            (isAct ? ' active' : '') +
+                            '" data-mf-type="discount" data-mf-val="' +
+                            mt.tier +
+                            '" aria-pressed="' +
+                            (isAct ? 'true' : 'false') +
+                            '"><span>' +
+                            mt.tier +
+                            '% &amp; above</span><span class="mf-chip-cnt">' +
+                            mt.count +
+                            '</span></button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                discWrap.innerHTML = '<p class="mf-empty-hint">No discounted offers are active right now.</p>';
+            }
+        }
+
+        // 7. Availability & Highlights Panel
+        var avWrap = document.getElementById('mfAvailabilityOptions');
+        if (avWrap) {
+            var avItems = [];
+            if (inStockCount > 0) avItems.push({ val: 'In Stock', label: 'In Stock', count: inStockCount });
+            if (preOrderCount > 0) avItems.push({ val: 'Pre-Order', label: 'Pre-Order', count: preOrderCount });
+            if (newArrivalCount > 0) avItems.push({ val: 'New Arrival', label: 'New Arrival', count: newArrivalCount });
+            if (hasVideoCount > 0) avItems.push({ val: 'Has Video', label: 'Has Reel / Video', count: hasVideoCount });
+            if (avItems.length > 0) {
+                avWrap.innerHTML = avItems
+                    .map(function (it) {
+                        var isAct = (st.availability || []).indexOf(it.val) !== -1;
+                        return (
+                            '<button type="button" class="mf-chip' +
+                            (isAct ? ' active' : '') +
+                            '" data-mf-type="availability" data-mf-val="' +
+                            dtEsc(it.val) +
+                            '" aria-pressed="' +
+                            (isAct ? 'true' : 'false') +
+                            '"><span>' +
+                            dtEsc(it.label) +
+                            '</span><span class="mf-chip-cnt">' +
+                            it.count +
+                            '</span></button>'
+                        );
+                    })
+                    .join('');
+            } else {
+                avWrap.innerHTML = '<p class="mf-empty-hint">Availability syncs directly from live inventory.</p>';
+            }
+        }
+    };
+
     window.masterFilterState = {
         category: window.initialCategory || 'All',
         searchQuery: window.initialSearchQuery || '',
@@ -168,7 +727,7 @@
         fabrics: [],
         subcategories:
             window.initialSubCategory && window.initialSubCategory !== 'All' ? [window.initialSubCategory] : [],
-        minPrice: 500,
+        minPrice: 0,
         maxPrice: 30000,
         minDiscount: 0,
         availability: [],
@@ -324,41 +883,9 @@
             }
         }
 
-        // 3. Mobile Filter Modal Category Chips (#mf-panel-category .mf-options / .mf-chips)
-        var mfContainer =
-            document.querySelector('#mf-panel-category .mf-options') ||
-            document.querySelector('#mf-panel-category .mf-chips');
-        if (mfContainer) {
-            var mfHtml =
-                '<button type="button" class="mf-chip' +
-                (curCatLower === 'all' ? ' active' : '') +
-                '" data-mf-type="category" data-mf-val="All" aria-pressed="' +
-                (curCatLower === 'all' ? 'true' : 'false') +
-                '">All Collections</button>';
-            availCats.forEach(function (c) {
-                var isAct = curCatLower === c.name.toLowerCase();
-                var safeName = dtEsc(c.name);
-                mfHtml +=
-                    '<button type="button" class="mf-chip' +
-                    (isAct ? ' active' : '') +
-                    '" data-mf-type="category" data-mf-val="' +
-                    safeName +
-                    '" aria-pressed="' +
-                    (isAct ? 'true' : 'false') +
-                    '">' +
-                    safeName +
-                    '</button>';
-            });
-            mfContainer.innerHTML = mfHtml;
-            if (!mfContainer.dataset.liveMfBound) {
-                mfContainer.dataset.liveMfBound = '1';
-                mfContainer.addEventListener('click', function (ev) {
-                    var chip = ev.target.closest('.mf-chip[data-mf-type="category"]');
-                    if (!chip) return;
-                    var val = chip.dataset.mfVal || 'All';
-                    window.filterByBanner(val);
-                });
-            }
+        // 3. Mobile Filter Modal Category Chips synced with live counts via populateLiveMobileFilters()
+        if (typeof window.populateLiveMobileFilters === 'function') {
+            window.populateLiveMobileFilters();
         }
     }
 
@@ -794,10 +1321,12 @@
             card.dataset.category = prod.category_name || prod.category || '';
             card.dataset.subcategory = prod.subcategory || '';
             card.dataset.price = String(price);
-            card.dataset.color = prod.color || '';
+            card.dataset.color = prod.color || cols.join(', ');
             card.dataset.size = szs.join(',');
             card.dataset.fabric = prod.fabric || '';
             card.dataset.discount = String(disc);
+            card.dataset.hasVideo = dtHasProductVideo(prod) ? '1' : '0';
+            card.dataset.isNew = dtIsProductNew(prod) ? '1' : '0';
             card.dataset.stock =
                 prod.in_stock !== false && Number(prod.stock_qty ?? 1) > 0 && prod.status !== 'out_of_stock'
                     ? 'In Stock'
@@ -892,11 +1421,12 @@
             art.dataset.category = cat;
             art.dataset.subcategory = prod.subcategory || '';
             art.dataset.price = String(price);
-            art.dataset.color = prod.color || '';
+            art.dataset.color = prod.color || cols.join(', ');
             art.dataset.size = szs.join(',');
             art.dataset.fabric = prod.fabric || '';
             art.dataset.discount = String(disc);
-            art.dataset.hasVideo = prod.has_video || (Array.isArray(prod.videos) && prod.videos.length > 0) ? '1' : '0';
+            art.dataset.hasVideo = dtHasProductVideo(prod) ? '1' : '0';
+            art.dataset.isNew = dtIsProductNew(prod) ? '1' : '0';
             art.dataset.stock =
                 prod.in_stock !== false && Number(prod.stock_qty ?? 1) > 0 && prod.status !== 'out_of_stock'
                     ? 'In Stock'
@@ -976,6 +1506,9 @@
                 '</div></div>';
             pGrid.appendChild(art);
         });
+        if (typeof window.populateLiveMobileFilters === 'function') {
+            window.populateLiveMobileFilters();
+        }
     }
 
     window.addEventListener('dt:order-completed', function () {
@@ -1101,7 +1634,13 @@
 
             var stockMatch = true;
             if (st.availability && st.availability.length > 0) {
-                stockMatch = st.availability.indexOf(card.dataset.stock) !== -1;
+                stockMatch = st.availability.every(function (av) {
+                    if (av === 'In Stock') return card.dataset.stock === 'In Stock';
+                    if (av === 'Pre-Order') return card.dataset.stock === 'Pre-Order';
+                    if (av === 'New Arrival') return card.dataset.isNew === '1';
+                    if (av === 'Has Video') return card.dataset.hasVideo === '1';
+                    return card.dataset.stock === av;
+                });
             }
 
             var searchMatch = true;
@@ -1232,7 +1771,9 @@
     };
 
     syncShopCatalogDom(window.shopProductsData || products);
+    if (typeof window.populateLiveMobileFilters === 'function') window.populateLiveMobileFilters();
     window.applyMasterFilters();
+    if (typeof window.syncMobileFilterUI === 'function') window.syncMobileFilterUI();
 
     function renderActiveTags() {
         var bar = document.getElementById('activeFilterBar');
@@ -1248,9 +1789,10 @@
         if (st.category && st.category !== 'All') {
             tags.push({ label: st.category, type: 'category', val: st.category });
         }
-        if (st.minPrice > 500 || st.maxPrice < 30000) {
+        var b = window.dtGetPriceBounds();
+        if (st.minPrice > b.min || st.maxPrice < b.max) {
             tags.push({
-                label: '₹' + st.minPrice.toLocaleString('en-IN') + ' - ₹' + st.maxPrice.toLocaleString('en-IN'),
+                label: '₹' + Math.round(st.minPrice).toLocaleString('en-IN') + ' - ₹' + Math.round(st.maxPrice).toLocaleString('en-IN'),
                 type: 'price',
             });
         }
@@ -1345,13 +1887,15 @@
                 }
             }
         } else if (type === 'price') {
-            st.minPrice = 500;
-            st.maxPrice = 30000;
+            var pb = window.dtGetPriceBounds();
+            _dtUserChangedPrice = false;
+            st.minPrice = pb.min;
+            st.maxPrice = pb.max;
             var sfMin = document.getElementById('sfPriceMin'),
                 sfMax = document.getElementById('sfPriceMax');
-            if (sfMin) {
-                sfMin.value = 500;
-                sfMax.value = 30000;
+            if (sfMin && sfMax) {
+                sfMin.value = pb.min;
+                sfMax.value = pb.max;
             }
         } else if (type === 'color') {
             st.colors = st.colors.filter(function (x) {
@@ -1388,6 +1932,8 @@
         var st = window.masterFilterState;
 
         // Active total count badge
+        var sb = window.dtGetPriceBounds();
+        var priceAct = st.minPrice > sb.min || st.maxPrice < sb.max;
         var totalActive =
             (st.category !== 'All' ? 1 : 0) +
             st.colors.length +
@@ -1395,7 +1941,7 @@
             st.fabrics.length +
             (st.minDiscount > 0 ? 1 : 0) +
             st.availability.length +
-            (st.minPrice > 500 || st.maxPrice < 30000 ? 1 : 0);
+            (priceAct ? 1 : 0);
         var mainBadge = document.getElementById('sfActiveBadge');
         if (mainBadge) {
             mainBadge.style.display = totalActive > 0 ? 'inline-flex' : 'none';
@@ -1404,7 +1950,7 @@
 
         // Section Badges
         updateSecBadge('sec-category', 'badge-category', st.category !== 'All', st.category);
-        updateSecBadge('sec-price', 'badge-price', st.minPrice > 500 || st.maxPrice < 30000, 'Custom');
+        updateSecBadge('sec-price', 'badge-price', priceAct, 'Custom');
         updateSecBadge('sec-color', 'badge-color', st.colors.length > 0, st.colors.length);
         updateSecBadge('sec-size', 'badge-size', st.sizes.length > 0, st.sizes.length);
         updateSecBadge('sec-fabric', 'badge-fabric', st.fabrics.length > 0, st.fabrics.length);
@@ -1537,6 +2083,16 @@
     var sfMaxL = document.getElementById('sfPriceMaxLabel');
     var sfFill = document.getElementById('sfRangeFill');
 
+    /* Track manual slider drag cleanly */
+    if (mfRangeMin && mfRangeMax) {
+        mfRangeMin.addEventListener('input', function () {
+            _dtUserChangedPrice = true;
+        });
+        mfRangeMax.addEventListener('input', function () {
+            _dtUserChangedPrice = true;
+        });
+    }
+
     function updateSfRange() {
         if (!sfMin || !sfMax) return;
         var mn = parseInt(sfMin.value),
@@ -1556,6 +2112,7 @@
         sfMinL.textContent = '₹' + mn.toLocaleString('en-IN');
         sfMaxL.textContent = '₹' + mx.toLocaleString('en-IN');
 
+        _dtUserChangedPrice = true;
         window.masterFilterState.minPrice = mn;
         window.masterFilterState.maxPrice = mx;
 
@@ -1576,8 +2133,9 @@
         sfMax.addEventListener('input', updateSfRange);
     }
 
-    /* Price Preset Chips click */
+    /* Desktop Price Preset Chips click (skip #mfOverlay — delegated there) */
     document.querySelectorAll('.price-preset-chip').forEach(function (chip) {
+        if (chip.closest('#mfOverlay')) return;
         chip.addEventListener('click', function () {
             var cMin = parseInt(chip.dataset.min),
                 cMax = parseInt(chip.dataset.max);
@@ -1606,22 +2164,26 @@
     }
 
     function resetMasterFilters() {
+        var rb = window.dtGetPriceBounds();
+        _dtUserChangedPrice = false;
         window.masterFilterState = {
             category: 'All',
+            searchQuery: (window.masterFilterState && window.masterFilterState.searchQuery) || '',
             colors: [],
             sizes: [],
             subcategories: [],
             fabrics: [],
-            minPrice: 500,
-            maxPrice: 30000,
+            minPrice: rb.min,
+            maxPrice: rb.max,
             minDiscount: 0,
             availability: [],
             sortBy: 'recommended',
         };
-        if (sfMin) {
-            sfMin.value = 500;
-            sfMax.value = 30000;
+        if (sfMin && sfMax) {
+            sfMin.value = rb.min;
+            sfMax.value = rb.max;
             updateSfRange.call(sfMin);
+            _dtUserChangedPrice = false;
         }
         document.querySelectorAll('.main-cat-tab').forEach(function (t) {
             t.classList.toggle('active', t.dataset.cat === 'All');

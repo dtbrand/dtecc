@@ -6928,52 +6928,54 @@ input[type=range].mf-range::-moz-range-thumb {
     </div>
 </nav>
 
-<!-- ════ MYNTRA MOBILE FILTER OVERLAY ════ -->
+<!-- ════ ROYAL HALF-PAGE MOBILE FILTER SHEET ════ -->
+<div class="mf-backdrop" id="mfBackdrop" aria-hidden="true"></div>
 <div class="mf-overlay" id="mfOverlay" role="dialog" aria-modal="true" aria-label="Filter products" aria-hidden="true">
+
+    <div class="mf-sheet-handle" id="mfSheetHandle" aria-hidden="true"><span></span></div>
 
     <div class="mf-topbar">
         <div class="mf-title-wrap">
             <span class="mf-title">Filters</span>
             <span class="mf-title-badge" id="mfActiveBadge" style="display:none;">0</span>
+            <span class="mf-live-pill" id="mfLiveCatalogPill">Live</span>
         </div>
-        <button class="mf-close-btn" id="mfCloseBtn" aria-label="Close filters">
+        <button type="button" class="mf-close-btn" id="mfCloseBtn" aria-label="Close filters">
             <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
     </div>
 
+    <div class="mf-active-strip" id="mfActiveStrip" aria-label="Active filters" style="display:none;"></div>
+
     <div class="mf-body">
 
         <nav class="mf-tabs" aria-label="Filter categories">
-            <button class="mf-tab active" data-tab="category">Category <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="price">Price <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="colour">Colour <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="size">Size <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="fabric">Fabric <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="discount">Discount <span class="mf-tab-dot"></span></button>
-            <button class="mf-tab" data-tab="availability">Availability <span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab active" data-tab="category"><span>Category</span><span class="mf-tab-count" data-tab-count="category"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="price"><span>Price</span><span class="mf-tab-count" data-tab-count="price"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="colour"><span>Colour</span><span class="mf-tab-count" data-tab-count="colour"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="size"><span>Size</span><span class="mf-tab-count" data-tab-count="size"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="fabric"><span>Fabric</span><span class="mf-tab-count" data-tab-count="fabric"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="discount"><span>Discount</span><span class="mf-tab-count" data-tab-count="discount"></span><span class="mf-tab-dot"></span></button>
+            <button type="button" class="mf-tab" data-tab="availability"><span>Availability</span><span class="mf-tab-count" data-tab-count="availability"></span><span class="mf-tab-dot"></span></button>
         </nav>
 
         <div class="mf-content">
 
-            <!-- Category Panel -->
+            <!-- Category Panel (Live D1 Synced) -->
             <div class="mf-panel active" id="mf-panel-category">
                 <p class="mf-panel-title">Select Category</p>
                 <div class="mf-options">
-                    <button class="mf-chip active" data-mf-type="category" data-mf-val="All" aria-pressed="true">All</button>
-                    <button class="mf-chip" data-mf-type="category" data-mf-val="Sarees" aria-pressed="false">Sarees</button>
-                    <button class="mf-chip" data-mf-type="category" data-mf-val="Kurtis" aria-pressed="false">Kurtis</button>
-                    <button class="mf-chip" data-mf-type="category" data-mf-val="Gowns" aria-pressed="false">Gowns</button>
-                    <button class="mf-chip" data-mf-type="category" data-mf-val="Lehengas" aria-pressed="false">Lehengas</button>
+                    <button type="button" class="mf-chip active" data-mf-type="category" data-mf-val="All" aria-pressed="true">All Collections</button>
                 </div>
             </div>
 
-            <!-- Price Panel -->
+            <!-- Price Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-price">
                 <p class="mf-panel-title">Price Range</p>
                 <div class="price-display-card">
                     <div class="price-pill">
                         <span class="price-pill-lbl">MIN</span>
-                        <span class="price-pill-val" id="mfPriceMinLbl">₹500</span>
+                        <span class="price-pill-val" id="mfPriceMinLbl">₹0</span>
                     </div>
                     <div class="price-pill-sep">—</div>
                     <div class="price-pill">
@@ -6983,107 +6985,48 @@ input[type=range].mf-range::-moz-range-thumb {
                 </div>
                 <div class="mf-range-track">
                     <div class="mf-range-fill" id="mfRangeFill"></div>
-                    <input type="range" class="mf-range" id="mfPriceMin" min="500" max="30000" step="100" value="500" aria-label="Min price" />
-                    <input type="range" class="mf-range" id="mfPriceMax" min="500" max="30000" step="100" value="30000" aria-label="Max price" />
+                    <input type="range" class="mf-range" id="mfPriceMin" min="0" max="30000" step="100" value="0" aria-label="Min price" />
+                    <input type="range" class="mf-range" id="mfPriceMax" min="0" max="30000" step="100" value="30000" aria-label="Max price" />
                 </div>
-                <div class="price-presets" role="group" aria-label="Price range presets">
-                    <button class="price-preset-chip" data-min="500" data-max="3000">Under ₹3k</button>
-                    <button class="price-preset-chip" data-min="3000" data-max="8000">₹3k – ₹8k</button>
-                    <button class="price-preset-chip" data-min="8000" data-max="15000">₹8k – ₹15k</button>
-                    <button class="price-preset-chip" data-min="15000" data-max="30000">₹15k+</button>
-                </div>
+                <div class="price-presets" id="mfPricePresets" role="group" aria-label="Price range presets"></div>
             </div>
 
-            <!-- Colour Panel -->
+            <!-- Colour Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-colour">
                 <p class="mf-panel-title">Select Colour</p>
-                <div class="mf-swatches">
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Navy">
-                        <div class="mf-swatch-circle" style="background:#1a237e;"></div>
-                        <span class="mf-swatch-label">Navy</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Maroon">
-                        <div class="mf-swatch-circle" style="background:#880e4f;"></div>
-                        <span class="mf-swatch-label">Maroon</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Green">
-                        <div class="mf-swatch-circle" style="background:#1b5e20;"></div>
-                        <span class="mf-swatch-label">Green</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Pink">
-                        <div class="mf-swatch-circle" style="background:#e91e63;"></div>
-                        <span class="mf-swatch-label">Pink</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Yellow">
-                        <div class="mf-swatch-circle" style="background:#f9a825;"></div>
-                        <span class="mf-swatch-label">Yellow</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Red">
-                        <div class="mf-swatch-circle" style="background:#b71c1c;"></div>
-                        <span class="mf-swatch-label">Red</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="Orange">
-                        <div class="mf-swatch-circle" style="background:#f57c00;"></div>
-                        <span class="mf-swatch-label">Orange</span>
-                    </div>
-                    <div class="mf-swatch-item" data-mf-type="color" data-mf-val="White">
-                        <div class="mf-swatch-circle" style="background:#ffffff;border:1px solid #ccc;"></div>
-                        <span class="mf-swatch-label">White</span>
-                    </div>
-                </div>
+                <div class="mf-swatches" id="mfColourSwatches"></div>
             </div>
 
-            <!-- Size Panel -->
+            <!-- Size Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-size">
                 <p class="mf-panel-title">Select Size</p>
-                <div class="mf-options">
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="XS" aria-pressed="false">XS</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="S" aria-pressed="false">S</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="M" aria-pressed="false">M</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="L" aria-pressed="false">L</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="XL" aria-pressed="false">XL</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="XXL" aria-pressed="false">XXL</button>
-                    <button class="mf-chip" data-mf-type="size" data-mf-val="Free Size" aria-pressed="false">Free Size</button>
-                </div>
+                <div class="mf-options" id="mfSizeOptions"></div>
             </div>
 
-            <!-- Fabric Panel -->
+            <!-- Fabric Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-fabric">
                 <p class="mf-panel-title">Select Fabric</p>
-                <div class="mf-options">
-                    <button class="mf-chip" data-mf-type="fabric" data-mf-val="Pure Silk" aria-pressed="false">Pure Silk</button>
-                    <button class="mf-chip" data-mf-type="fabric" data-mf-val="Georgette" aria-pressed="false">Georgette</button>
-                    <button class="mf-chip" data-mf-type="fabric" data-mf-val="Cotton" aria-pressed="false">Cotton</button>
-                    <button class="mf-chip" data-mf-type="fabric" data-mf-val="Chiffon" aria-pressed="false">Chiffon</button>
-                    <button class="mf-chip" data-mf-type="fabric" data-mf-val="Organza" aria-pressed="false">Organza</button>
-                </div>
+                <div class="mf-options" id="mfFabricOptions"></div>
             </div>
 
-            <!-- Discount Panel -->
+            <!-- Discount Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-discount">
                 <p class="mf-panel-title">Select Discount</p>
-                <div class="mf-options">
-                    <button class="mf-chip" data-mf-type="discount" data-mf-val="10" aria-pressed="false">10% &amp; above</button>
-                    <button class="mf-chip" data-mf-type="discount" data-mf-val="20" aria-pressed="false">20% &amp; above</button>
-                    <button class="mf-chip" data-mf-type="discount" data-mf-val="25" aria-pressed="false">25% &amp; above</button>
-                </div>
+                <div class="mf-options" id="mfDiscountOptions"></div>
             </div>
 
-            <!-- Availability Panel -->
+            <!-- Availability Panel (Live D1 Synced) -->
             <div class="mf-panel" id="mf-panel-availability">
-                <p class="mf-panel-title">Select Availability</p>
-                <div class="mf-options">
-                    <button class="mf-chip active" data-mf-type="availability" data-mf-val="In Stock" aria-pressed="true">In Stock</button>
-                    <button class="mf-chip" data-mf-type="availability" data-mf-val="Pre-Order" aria-pressed="false">Pre-Order</button>
-                </div>
+                <p class="mf-panel-title">Availability &amp; Highlights</p>
+                <div class="mf-options" id="mfAvailabilityOptions"></div>
             </div>
 
         </div><!-- /.mf-content -->
     </div><!-- /.mf-body -->
 
     <div class="mf-footer">
-        <button class="mf-clear-btn" id="mfClearBtn">Clear All</button>
-        <button class="mf-apply-btn" id="mfApplyBtn">Apply Filters</button>
+        <button type="button" class="mf-clear-btn" id="mfClearBtn">Clear All</button>
+        <button type="button" class="mf-apply-btn" id="mfApplyBtn">Apply Filters</button>
     </div>
 
 </div><!-- /.mf-overlay -->
@@ -7207,13 +7150,36 @@ input[type=range].mf-range::-moz-range-thumb {
     'use strict';
 
     var mfOverlay  = document.getElementById('mfOverlay');
+    var mfBackdrop = document.getElementById('mfBackdrop');
+    var mfHandle   = document.getElementById('mfSheetHandle');
     var filterBtn  = document.getElementById('filterBtn');
     var mfCloseBtn = document.getElementById('mfCloseBtn');
     var mfApplyBtn = document.getElementById('mfApplyBtn');
     var mfClearBtn = document.getElementById('mfClearBtn');
 
+    function getMfBounds() {
+        if (typeof window.dtGetPriceBounds === 'function') return window.dtGetPriceBounds();
+        return { min: 0, max: 30000 };
+    }
+
+    function escapeMfHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     window.openMobileFilter = function() {
+        if (!mfOverlay) return;
+        if (typeof window.populateLiveMobileFilters === 'function') window.populateLiveMobileFilters();
         if (typeof window.syncMobileFilterUI === 'function') window.syncMobileFilterUI();
+        if (mfBackdrop) {
+            mfBackdrop.classList.add('open');
+            mfBackdrop.setAttribute('aria-hidden', 'false');
+        }
+        mfOverlay.style.transform = '';
         mfOverlay.classList.add('open');
         mfOverlay.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
@@ -7223,8 +7189,14 @@ input[type=range].mf-range::-moz-range-thumb {
         if (bFoot) bFoot.classList.add('is-hidden');
     };
     window.closeMobileFilter = function() {
+        if (!mfOverlay) return;
+        mfOverlay.style.transform = '';
         mfOverlay.classList.remove('open');
         mfOverlay.setAttribute('aria-hidden', 'true');
+        if (mfBackdrop) {
+            mfBackdrop.classList.remove('open');
+            mfBackdrop.setAttribute('aria-hidden', 'true');
+        }
         document.body.classList.remove('mf-open');
         if (typeof window.dtSyncBodyScrollLock === 'function') window.dtSyncBodyScrollLock();
         else document.body.style.overflow = '';
@@ -7235,100 +7207,179 @@ input[type=range].mf-range::-moz-range-thumb {
 
     if (filterBtn) filterBtn.addEventListener('click', window.openMobileFilter);
     if (mfCloseBtn) mfCloseBtn.addEventListener('click', window.closeMobileFilter);
+    if (mfBackdrop) mfBackdrop.addEventListener('click', window.closeMobileFilter);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && mfOverlay && mfOverlay.classList.contains('open')) window.closeMobileFilter();
+    });
+
+    /* Touch drag-down on handle/topbar to dismiss half-page sheet */
+    if (mfOverlay) {
+        var dragStartY = 0;
+        var draggingSheet = false;
+        var dragZone = function(ev) {
+            return ev.target && (ev.target.closest('#mfSheetHandle') || ev.target.closest('.mf-topbar'));
+        };
+        mfOverlay.addEventListener('touchstart', function(ev) {
+            if (!mfOverlay.classList.contains('open') || !dragZone(ev)) return;
+            dragStartY = ev.touches[0].clientY;
+            draggingSheet = true;
+            mfOverlay.style.transition = 'none';
+        }, { passive: true });
+        mfOverlay.addEventListener('touchmove', function(ev) {
+            if (!draggingSheet) return;
+            var delta = ev.touches[0].clientY - dragStartY;
+            if (delta > 0) mfOverlay.style.transform = 'translateY(' + Math.min(delta, 420) + 'px)';
+        }, { passive: true });
+        mfOverlay.addEventListener('touchend', function(ev) {
+            if (!draggingSheet) return;
+            draggingSheet = false;
+            mfOverlay.style.transition = '';
+            var endY = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientY : dragStartY;
+            if (endY - dragStartY > 75) {
+                window.closeMobileFilter();
+            } else {
+                mfOverlay.style.transform = '';
+            }
+        });
+    }
 
     if (mfApplyBtn) {
         mfApplyBtn.addEventListener('click', function () {
-            closeMobileFilter();
-            if (typeof showToast === 'function') showToast('Filters applied');
+            window.closeMobileFilter();
+            if (typeof showToast === 'function') showToast('Filters applied', 'filter');
         });
     }
 
     if (mfClearBtn) {
         mfClearBtn.addEventListener('click', function () {
+            var b = getMfBounds();
             window.masterFilterState = {
                 category: 'All',
+                searchQuery: (window.masterFilterState && window.masterFilterState.searchQuery) || '',
                 colors: [],
                 sizes: [],
                 subcategories: [],
                 fabrics: [],
-                minPrice: 500,
-                maxPrice: 30000,
+                minPrice: b.min,
+                maxPrice: b.max,
                 minDiscount: 0,
                 availability: [],
-                sortBy: 'recommended'
+                sortBy: (window.masterFilterState && window.masterFilterState.sortBy) || 'recommended'
             };
             if (typeof window.renderSubCategories === 'function') window.renderSubCategories('All');
+            document.querySelectorAll('.main-cat-tab').forEach(function(t){
+                var tCat = (t.dataset.cat || '').toLowerCase();
+                var isMatch = (tCat === 'all' || tCat === '');
+                t.classList.toggle('active', isMatch);
+                if (isMatch) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+            });
             if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
             window.syncMobileFilterUI();
         });
     }
 
-    /* Tab switching */
-    var mfTabs = document.querySelectorAll('.mf-tab');
-    var mfPanels = document.querySelectorAll('.mf-panel');
-    mfTabs.forEach(function(tab) {
-        tab.addEventListener('click', function() {
-            mfTabs.forEach(function(t){ t.classList.remove('active'); });
-            mfPanels.forEach(function(p){ p.classList.remove('active'); });
-            tab.classList.add('active');
-            var panel = document.getElementById('mf-panel-' + tab.dataset.tab);
-            if (panel) panel.classList.add('active');
-        });
-    });
-
-    /* Chip Selection */
-    document.querySelectorAll('.mf-chip').forEach(function(chip) {
-        chip.addEventListener('click', function() {
-            var type = chip.dataset.mfType;
-            var val  = chip.dataset.mfVal;
-            var st   = window.masterFilterState;
-
-            if (!st) return;
-
-            if (type === 'category') {
-                st.category = val;
-                st.subcategories = [];
-                st.fabrics = [];
-                if (typeof window.renderSubCategories === 'function') window.renderSubCategories(val);
-                document.querySelectorAll('.main-cat-tab').forEach(function(t){
-                    var tCat = (t.dataset.cat || '').toLowerCase();
-                    var isMatch = (val.toLowerCase() === 'all' && (tCat === 'all' || tCat === '')) || (tCat === val.toLowerCase());
-                    t.classList.toggle('active', isMatch);
-                    if (isMatch) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
-                });
-            } else if (type === 'size') {
-                var idx = st.sizes.indexOf(val);
-                if (idx === -1) st.sizes.push(val); else st.sizes.splice(idx, 1);
-            } else if (type === 'fabric') {
-                var idx = st.fabrics.indexOf(val);
-                if (idx === -1) st.fabrics.push(val); else st.fabrics.splice(idx, 1);
-            } else if (type === 'discount') {
-                var dVal = parseInt(val);
-                st.minDiscount = (st.minDiscount === dVal) ? 0 : dVal;
-            } else if (type === 'availability') {
-                var idx = st.availability.indexOf(val);
-                if (idx === -1) st.availability.push(val); else st.availability.splice(idx, 1);
+    /* Tab switching (delegated) */
+    if (mfOverlay) {
+        mfOverlay.addEventListener('click', function(ev) {
+            var tab = ev.target.closest('.mf-tab');
+            if (tab) {
+                mfOverlay.querySelectorAll('.mf-tab').forEach(function(t){ t.classList.remove('active'); });
+                mfOverlay.querySelectorAll('.mf-panel').forEach(function(p){ p.classList.remove('active'); });
+                tab.classList.add('active');
+                var panel = document.getElementById('mf-panel-' + tab.dataset.tab);
+                if (panel) panel.classList.add('active');
+                return;
             }
 
-            if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
-            window.syncMobileFilterUI();
+            /* Removable active chip inside sheet */
+            var rmBtn = ev.target.closest('.mf-active-chip-rm');
+            if (rmBtn) {
+                var rType = rmBtn.dataset.rmType || '';
+                var rVal  = rmBtn.dataset.rmVal || '';
+                if (typeof window.removeFilterTag === 'function') {
+                    window.removeFilterTag(rType, rVal);
+                }
+                return;
+            }
+
+            /* Dynamic Chip Selection (delegated for live DB rebuilds) */
+            var chip = ev.target.closest('.mf-chip');
+            if (chip) {
+                var type = chip.dataset.mfType;
+                var val  = chip.dataset.mfVal;
+                var st   = window.masterFilterState;
+                if (!st) return;
+
+                if (type === 'category') {
+                    if (typeof window.filterByBanner === 'function') {
+                        window.filterByBanner(val || 'All');
+                    } else {
+                        st.category = val;
+                        st.subcategories = [];
+                        st.fabrics = [];
+                        if (typeof window.renderSubCategories === 'function') window.renderSubCategories(val);
+                        if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
+                    }
+                    window.syncMobileFilterUI();
+                    return;
+                } else if (type === 'size') {
+                    var sIdx = st.sizes.indexOf(val);
+                    if (sIdx === -1) st.sizes.push(val); else st.sizes.splice(sIdx, 1);
+                } else if (type === 'fabric') {
+                    var fIdx = st.fabrics.indexOf(val);
+                    if (fIdx === -1) st.fabrics.push(val); else st.fabrics.splice(fIdx, 1);
+                } else if (type === 'discount') {
+                    var dVal = parseInt(val, 10) || 0;
+                    st.minDiscount = (st.minDiscount === dVal) ? 0 : dVal;
+                } else if (type === 'availability') {
+                    var aIdx = st.availability.indexOf(val);
+                    if (aIdx === -1) st.availability.push(val); else st.availability.splice(aIdx, 1);
+                }
+
+                if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
+                window.syncMobileFilterUI();
+                return;
+            }
+
+            /* Dynamic Swatch Selection (delegated) */
+            var swItem = ev.target.closest('.mf-swatch-item');
+            if (swItem) {
+                var cVal = swItem.dataset.mfVal;
+                var cst  = window.masterFilterState;
+                if (!cst || !cVal) return;
+                var cIdx = cst.colors.indexOf(cVal);
+                if (cIdx === -1) cst.colors.push(cVal); else cst.colors.splice(cIdx, 1);
+                if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
+                window.syncMobileFilterUI();
+                return;
+            }
+
+            /* Dynamic Price Preset Selection (delegated) */
+            var preset = ev.target.closest('.price-preset-chip');
+            if (preset && window.masterFilterState) {
+                var pMin = parseInt(preset.dataset.min, 10);
+                var pMax = parseInt(preset.dataset.max, 10);
+                var bounds = getMfBounds();
+                if (!isNaN(pMin) && !isNaN(pMax)) {
+                    if (window.masterFilterState.minPrice === pMin && window.masterFilterState.maxPrice === pMax) {
+                        window.masterFilterState.minPrice = bounds.min;
+                        window.masterFilterState.maxPrice = bounds.max;
+                    } else {
+                        window.masterFilterState.minPrice = pMin;
+                        window.masterFilterState.maxPrice = pMax;
+                    }
+                    var dMin = document.getElementById('sfPriceMin');
+                    var dMax = document.getElementById('sfPriceMax');
+                    if (dMin && dMax) {
+                        dMin.value = window.masterFilterState.minPrice;
+                        dMax.value = window.masterFilterState.maxPrice;
+                    }
+                    if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
+                    window.syncMobileFilterUI();
+                }
+            }
         });
-    });
-
-    /* Swatch Selection */
-    document.querySelectorAll('.mf-swatch-item').forEach(function(item) {
-        item.addEventListener('click', function() {
-            var val = item.dataset.mfVal;
-            var st  = window.masterFilterState;
-            if (!st) return;
-
-            var idx = st.colors.indexOf(val);
-            if (idx === -1) st.colors.push(val); else st.colors.splice(idx, 1);
-
-            if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
-            window.syncMobileFilterUI();
-        });
-    });
+    }
 
     /* Price Sliders */
     var mfRangeMin = document.getElementById('mfPriceMin');
@@ -7339,27 +7390,36 @@ input[type=range].mf-range::-moz-range-thumb {
 
     function updateMfRange() {
         if (!mfRangeMin || !mfRangeMax) return;
-        var mn = parseInt(mfRangeMin.value), mx = parseInt(mfRangeMax.value);
-        var lo = parseInt(mfRangeMin.min),   hi = parseInt(mfRangeMin.max);
+        var mn = parseInt(mfRangeMin.value, 10);
+        var mx = parseInt(mfRangeMax.value, 10);
+        var lo = parseInt(mfRangeMin.min, 10);
+        var hi = parseInt(mfRangeMin.max, 10);
+        var span = Math.max(1, hi - lo);
+        var minGap = span >= 1000 ? Math.min(500, Math.round(span / 10 / 100) * 100 || 100) : Math.max(50, Math.round(span / 5));
 
-        if (mn > mx - 500) {
-            if (this === mfRangeMin) mn = mx - 500; else mx = mn + 500;
-            mfRangeMin.value = mn; mfRangeMax.value = mx;
+        if (mn > mx - minGap) {
+            if (this === mfRangeMin) mn = Math.max(lo, mx - minGap);
+            else mx = Math.min(hi, mn + minGap);
+            mfRangeMin.value = mn;
+            mfRangeMax.value = mx;
         }
 
-        mfFill.style.left  = ((mn - lo) / (hi - lo) * 100) + '%';
-        mfFill.style.right = (100 - (mx - lo) / (hi - lo) * 100) + '%';
-        mfMinLbl.textContent = '₹' + mn.toLocaleString('en-IN');
-        mfMaxLbl.textContent = '₹' + mx.toLocaleString('en-IN');
+        if (mfFill) {
+            mfFill.style.left  = (((mn - lo) / span) * 100) + '%';
+            mfFill.style.right = (100 - ((mx - lo) / span) * 100) + '%';
+        }
+        if (mfMinLbl) mfMinLbl.textContent = '₹' + mn.toLocaleString('en-IN');
+        if (mfMaxLbl) mfMaxLbl.textContent = '₹' + mx.toLocaleString('en-IN');
 
         if (window.masterFilterState) {
             window.masterFilterState.minPrice = mn;
             window.masterFilterState.maxPrice = mx;
             if (typeof window.applyMasterFilters === 'function') window.applyMasterFilters();
+            window.syncMobileFilterUI();
         }
     }
 
-    if (mfRangeMin) {
+    if (mfRangeMin && mfRangeMax) {
         mfRangeMin.addEventListener('input', updateMfRange);
         mfRangeMax.addEventListener('input', updateMfRange);
     }
@@ -7368,10 +7428,18 @@ input[type=range].mf-range::-moz-range-thumb {
     window.syncMobileFilterUI = function() {
         var st = window.masterFilterState;
         if (!st) return;
+        var bounds = getMfBounds();
+        var priceActive = (st.minPrice > bounds.min || st.maxPrice < bounds.max);
 
-        // Total active count badge
-        var totalActive = (st.category !== 'All' ? 1 : 0) + st.colors.length + st.sizes.length + st.fabrics.length + (st.minDiscount > 0 ? 1 : 0) + st.availability.length + ((st.minPrice > 500 || st.maxPrice < 30000) ? 1 : 0);
-        
+        var catCount   = (st.category && st.category !== 'All') ? 1 : 0;
+        var priceCount = priceActive ? 1 : 0;
+        var colCount   = (st.colors || []).length;
+        var sizeCount  = (st.sizes || []).length;
+        var fabCount   = (st.fabrics || []).length;
+        var discCount  = st.minDiscount > 0 ? 1 : 0;
+        var avCount    = (st.availability || []).length;
+        var totalActive = catCount + priceCount + colCount + sizeCount + fabCount + discCount + avCount;
+
         var mfBadge = document.getElementById('mfActiveBadge');
         if (mfBadge) {
             mfBadge.style.display = totalActive > 0 ? 'inline-flex' : 'none';
@@ -7382,50 +7450,97 @@ input[type=range].mf-range::-moz-range-thumb {
         if (filterBtn) filterBtn.classList.toggle('has-active', totalActive > 0);
 
         // Mobile Chips state
-        document.querySelectorAll('.mf-chip').forEach(function(chip) {
+        document.querySelectorAll('#mfOverlay .mf-chip').forEach(function(chip) {
             var type = chip.dataset.mfType;
             var val  = chip.dataset.mfVal;
             var isActive = false;
-            if (type === 'category') isActive = (st.category === val);
-            if (type === 'size') isActive = st.sizes.indexOf(val) !== -1;
-            if (type === 'fabric') isActive = st.fabrics.indexOf(val) !== -1;
-            if (type === 'discount') isActive = (st.minDiscount === parseInt(val));
-            if (type === 'availability') isActive = st.availability.indexOf(val) !== -1;
+            if (type === 'category') isActive = (String(st.category || 'All').toLowerCase() === String(val || '').toLowerCase());
+            if (type === 'size') isActive = (st.sizes || []).indexOf(val) !== -1;
+            if (type === 'fabric') isActive = (st.fabrics || []).indexOf(val) !== -1;
+            if (type === 'discount') isActive = (st.minDiscount === parseInt(val, 10));
+            if (type === 'availability') isActive = (st.availability || []).indexOf(val) !== -1;
             chip.classList.toggle('active', isActive);
             chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
 
         // Mobile Swatches state
-        document.querySelectorAll('.mf-swatch-item').forEach(function(sw) {
+        document.querySelectorAll('#mfOverlay .mf-swatch-item').forEach(function(sw) {
             var val = sw.dataset.mfVal;
-            var isActive = st.colors.indexOf(val) !== -1;
+            var isActive = (st.colors || []).indexOf(val) !== -1;
             sw.classList.toggle('active', isActive);
+            sw.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+
+        // Price preset chips state
+        document.querySelectorAll('#mfOverlay .price-preset-chip').forEach(function(pChip) {
+            var cMin = parseInt(pChip.dataset.min, 10);
+            var cMax = parseInt(pChip.dataset.max, 10);
+            pChip.classList.toggle('active', st.minPrice === cMin && st.maxPrice === cMax && priceActive);
         });
 
         // Sync Sliders
         if (mfRangeMin && mfRangeMax) {
-            mfRangeMin.value = st.minPrice;
-            mfRangeMax.value = st.maxPrice;
-            var lo = parseInt(mfRangeMin.min), hi = parseInt(mfRangeMin.max);
-            mfFill.style.left  = ((st.minPrice - lo) / (hi - lo) * 100) + '%';
-            mfFill.style.right = (100 - (st.maxPrice - lo) / (hi - lo) * 100) + '%';
-            mfMinLbl.textContent = '₹' + st.minPrice.toLocaleString('en-IN');
-            mfMaxLbl.textContent = '₹' + st.maxPrice.toLocaleString('en-IN');
+            var lo = parseInt(mfRangeMin.min, 10);
+            var hi = parseInt(mfRangeMin.max, 10);
+            var span = Math.max(1, hi - lo);
+            var curMin = Math.max(lo, Math.min(hi, Number(st.minPrice)));
+            var curMax = Math.max(lo, Math.min(hi, Number(st.maxPrice)));
+            mfRangeMin.value = curMin;
+            mfRangeMax.value = curMax;
+            if (mfFill) {
+                mfFill.style.left  = (((curMin - lo) / span) * 100) + '%';
+                mfFill.style.right = (100 - ((curMax - lo) / span) * 100) + '%';
+            }
+            if (mfMinLbl) mfMinLbl.textContent = '₹' + Math.round(curMin).toLocaleString('en-IN');
+            if (mfMaxLbl) mfMaxLbl.textContent = '₹' + Math.round(curMax).toLocaleString('en-IN');
         }
 
-        // Tab selection dots
-        updateTabDot('category', st.category !== 'All');
-        updateTabDot('price', st.minPrice > 500 || st.maxPrice < 30000);
-        updateTabDot('colour', st.colors.length > 0);
-        updateTabDot('size', st.sizes.length > 0);
-        updateTabDot('fabric', st.fabrics.length > 0);
-        updateTabDot('discount', st.minDiscount > 0);
-        updateTabDot('availability', st.availability.length > 0);
+        // Per-tab active count pills & dots
+        updateTabDot('category', catCount);
+        updateTabDot('price', priceCount);
+        updateTabDot('colour', colCount);
+        updateTabDot('size', sizeCount);
+        updateTabDot('fabric', fabCount);
+        updateTabDot('discount', discCount);
+        updateTabDot('availability', avCount);
+
+        // Active removable chips strip inside the sheet
+        var strip = document.getElementById('mfActiveStrip');
+        if (strip) {
+            var pills = [];
+            if (catCount) pills.push({ label: st.category, type: 'category', val: st.category });
+            if (priceActive) pills.push({ label: '₹' + Math.round(st.minPrice).toLocaleString('en-IN') + '–₹' + Math.round(st.maxPrice).toLocaleString('en-IN'), type: 'price', val: '' });
+            (st.colors || []).forEach(function(c) { pills.push({ label: c, type: 'color', val: c }); });
+            (st.sizes || []).forEach(function(s) { pills.push({ label: s, type: 'size', val: s }); });
+            (st.fabrics || []).forEach(function(f) { pills.push({ label: f, type: 'fabric', val: f }); });
+            if (discCount) pills.push({ label: st.minDiscount + '%+ Off', type: 'discount', val: '' });
+            (st.availability || []).forEach(function(a) { pills.push({ label: a === 'Has Video' ? 'Has Reel' : a, type: 'availability', val: a }); });
+
+            if (pills.length > 0) {
+                strip.style.display = 'flex';
+                strip.innerHTML = pills.map(function(p) {
+                    return '<span class="mf-active-chip">' + escapeMfHtml(p.label) +
+                        '<button type="button" class="mf-active-chip-rm" data-rm-type="' + escapeMfHtml(p.type) +
+                        '" data-rm-val="' + escapeMfHtml(p.val) + '" aria-label="Remove ' + escapeMfHtml(p.label) + '">×</button></span>';
+                }).join('');
+            } else {
+                strip.style.display = 'none';
+                strip.innerHTML = '';
+            }
+        }
     };
 
-    function updateTabDot(tabName, hasSel) {
+    function updateTabDot(tabName, count) {
+        var n = typeof count === 'number' ? count : (count ? 1 : 0);
         var tab = document.querySelector('.mf-tab[data-tab="'+tabName+'"]');
-        if (tab) tab.classList.toggle('has-selection', hasSel);
+        if (tab) {
+            tab.classList.toggle('has-selection', n > 0);
+            var cnt = tab.querySelector('.mf-tab-count');
+            if (cnt) {
+                cnt.textContent = n > 0 ? String(n) : '';
+                cnt.style.display = n > 0 ? 'inline-flex' : 'none';
+            }
+        }
     }
 
     /* ─── Sort Sheet ─────────────────────── */
@@ -7662,7 +7777,7 @@ input[type=range].mf-range::-moz-range-thumb {
 <script>
         window.shopProductsData = [{"id":1,"sku":"KLN-SR-111","title":"Nilambari Silk Saree with Rich Zari Pallu","name":"Nilambari Silk Saree with Rich Zari Pallu","slug":"nilambari-silk-saree-rich-zari-pallu","brand":"DT Brand's","category":"Kanjivaram Silk","category_id":1,"subcategory":"Bridal Korvai","subcategory_id":0,"fabric":"Pure Mulberry Silk","weave":"Handloom Korvai Weave","zari_type":"Tested Gold Zari","pallu_style":"Rich Temple Brocade Pallu","blouse_piece":"Running Blouse with Zari Border","occasion":"Bridal & Festive","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":4899,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":4899,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":6500,"old_price":6500,"price":4899,"trade_price":null,"discount":25,"moq":8,"stock_qty":95,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Bestseller","image":"\/assets\/images\/product1.png","has_photo":true,"gallery":["\/assets\/images\/product1.png"],"images":["\/assets\/images\/product1.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Authentic handwoven Kanjivaram pure silk saree featuring pure tested gold zari pallu and contrast korvai border.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":4899,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":2,"sku":"BNR-SR-204","title":"Royal Banarasi Meenakari Silk Saree","name":"Royal Banarasi Meenakari Silk Saree","slug":"royal-banarasi-meenakari-silk-saree","brand":"DT Brand's","category":"Banarasi Silk","category_id":2,"subcategory":"Katan Brocade","subcategory_id":0,"fabric":"Katan Brocade Silk","weave":"Varanasi Kadwa Weave","zari_type":"Antique Gold & Silver Zari","pallu_style":"Intricate Floral Meenakari Pallu","blouse_piece":"Contrast Embroidered Blouse (0.8m)","occasion":"Royal Wedding & Reception","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":8499,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":8499,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":11000,"old_price":11000,"price":8499,"trade_price":null,"discount":23,"moq":8,"stock_qty":60,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Exclusive","image":"\/assets\/images\/product2.png","has_photo":true,"gallery":["\/assets\/images\/product2.png"],"images":["\/assets\/images\/product2.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Royal Banarasi pure silk saree with handcrafted kadwa meenakari motifs and rich gold zari weave.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":8499,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":3,"sku":"PTH-SR-308","title":"Maharani Paithani Pure Silk Saree","name":"Maharani Paithani Pure Silk Saree","slug":"maharani-paithani-pure-silk-saree","brand":"DT Brand's","category":"Paithani","category_id":3,"subcategory":"Yeola Handloom","subcategory_id":0,"fabric":"Fine Mulberry Silk","weave":"Yeola Handloom Weave","zari_type":"Pure Muga Gold Zari","pallu_style":"Signature Mor & Asawali Peacock Pallu","blouse_piece":"Matching Silk Blouse Piece","occasion":"Traditional Festive & Wedding","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":12999,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":12999,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":16500,"old_price":16500,"price":12999,"trade_price":null,"discount":21,"moq":8,"stock_qty":40,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Heritage","image":"\/assets\/images\/product3.png","has_photo":true,"gallery":["\/assets\/images\/product3.png"],"images":["\/assets\/images\/product3.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Authentic Yeola Paithani pure silk saree with traditional peacock motif pallu and rich zari border.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":12999,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":4,"sku":"ORG-SR-515","title":"Pastel Organza Scallop Embroidered Saree","name":"Pastel Organza Scallop Embroidered Saree","slug":"pastel-organza-scallop-embroidered-saree","brand":"DT Brand's","category":"Organza Sarees","category_id":5,"subcategory":"Floral Organza","subcategory_id":0,"fabric":"Pure Glass Organza Silk","weave":"Computerised & Hand Scalloped Embroidery","zari_type":"Micro Sequin & Cut-Dana Zari","pallu_style":"Scalloped Cutwork Fancy Pallu","blouse_piece":"Heavy Designer Net\/Silk Blouse (0.8m)","occasion":"Cocktail, Farewell & Reception","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":3999,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":3999,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":5500,"old_price":5500,"price":3999,"trade_price":null,"discount":27,"moq":8,"stock_qty":75,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"New Arrival","image":"\/assets\/images\/product4.png","has_photo":true,"gallery":["\/assets\/images\/product4.png"],"images":["\/assets\/images\/product4.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Lightweight pure glass organza saree featuring delicate floral cutwork and scalloped gold borders.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":3999,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":5,"sku":"DKR-KT-412","title":"Surat Designer Embroidered Anarkali Kurti","name":"Surat Designer Embroidered Anarkali Kurti","slug":"surat-designer-embroidered-anarkali-kurti","brand":"DT Brand's","category":"Designer Kurtis","category_id":4,"subcategory":"Festive Kurti Sets","subcategory_id":0,"fabric":"Pure Chanderi Silk & Mulmul Lining","weave":"Machine & Hand Zardozi Embroidery","zari_type":"Gota Patti & Sequin Work","pallu_style":"Heavy Flared Hemline with Organza Dupatta","blouse_piece":"Stitched Kurti with Pant & Dupatta Set","occasion":"Partywear & Festive","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":2899,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":2899,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":3999,"old_price":3999,"price":2899,"trade_price":null,"discount":28,"moq":8,"stock_qty":110,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Trending","image":"\/assets\/images\/product5.png","has_photo":true,"gallery":["\/assets\/images\/product5.png"],"images":["\/assets\/images\/product5.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Designer 3-piece Chanderi silk Anarkali Kurti set with intricate gota patti and sequin work.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":2899,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":6,"sku":"KN-LEH-006","title":"Velvet Zardozi Bridal Couture Lehenga","name":"Velvet Zardozi Bridal Couture Lehenga","slug":"velvet-zardozi-bridal-couture-lehenga","brand":"DT Brand's","category":"Saree","category_id":8,"subcategory":"Bridal Couture","subcategory_id":0,"fabric":"Micro Velvet & Net Flared Base","weave":"Dabka, Nakshi & Zardozi Hand Embroidery","zari_type":"Pure Gold Bullion Zari & French Knots","pallu_style":"Double Dupatta Styling Set (Velvet + Net)","blouse_piece":"Fully Hand-Embroidered Velvet Blouse (Unstitched)","occasion":"Bridal Wedding Ceremony","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":24999,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":24999,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":32000,"old_price":32000,"price":24999,"trade_price":null,"discount":22,"moq":8,"stock_qty":25,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Bridal Couture","image":"\/assets\/images\/product6.png","has_photo":true,"gallery":["\/assets\/images\/product6.png"],"images":["\/assets\/images\/product6.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Royal bridal velvet lehenga with over 180 hours of hand-embroidered dabka, nakshi, and zardozi detailing.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":24999,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":7,"sku":"KN-SAR-007","title":"Mustard Hand Block Print Mulmul Saree","name":"Mustard Hand Block Print Mulmul Saree","slug":"mustard-hand-block-print-mulmul-saree","brand":"DT Brand's","category":"Cotton","category_id":7,"subcategory":"Mulmul Cotton","subcategory_id":0,"fabric":"100% Breathable Mulmul Cotton","weave":"Bagru Dabu Hand Block Printed","zari_type":"Zari Weft Temple Border","pallu_style":"Geometric Artisanal Block Print Pallu with Tassels","blouse_piece":"Printed Mulmul Cotton Blouse Piece","occasion":"Daily Wear, Office & Summer Festive","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":1899,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":1899,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":2600,"old_price":2600,"price":1899,"trade_price":null,"discount":27,"moq":8,"stock_qty":130,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Summer Edit","image":"\/assets\/images\/product7.png","has_photo":true,"gallery":["\/assets\/images\/product7.png"],"images":["\/assets\/images\/product7.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Airy hand block printed pure mulmul cotton saree using natural vegetable dyes for all-day comfort.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":1899,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null},{"id":8,"sku":"GGT-SR-620","title":"Surat Viscose Georgette Bandhani Saree","name":"Surat Viscose Georgette Bandhani Saree","slug":"surat-viscose-georgette-bandhani-saree","brand":"DT Brand's","category":"Georgette & Chiffon","category_id":6,"subcategory":"Bandhani Georgette","subcategory_id":0,"fabric":"Pure 60-Gram Viscose Georgette","weave":"Kutch Traditional Hand Bandhej & Gota Patti","zari_type":"Fine Real Zari Gota Border","pallu_style":"Rich Heavy Gota Jaal Pallu with Latkan","blouse_piece":"Raw Silk Blouse with Gota Sleeve Work","occasion":"Haldi, Mehendi & Family Functions","color":"","colors":[],"size":[],"sizes":[],"variants":[],"selling_type":"single_piece","is_full_set":false,"is_single_piece":true,"customer_price":null,"customer_sale_price":null,"retail_price":null,"retailer_sale_price":null,"wholesale_price":null,"wholesale_sale_price":null,"reseller_price":null,"reseller_sale_price":null,"sale_price":0,"sale_discount":0,"effective_customer_price":3499,"effective_retail_price":null,"effective_wholesale_price":null,"effective_reseller_price":null,"effective_price":3499,"boutique_margin":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"effective_full_set_retailer_price":null,"effective_full_set_wholesale_price":null,"full_set_pieces":1,"full_set_variants":[],"wholesaler_mcq":1,"wholesaler_mcq_colors":[],"wholesaler_mcq_sizes":[],"wholesaler_mcq_variants":[],"mrp":4800,"old_price":4800,"price":3499,"trade_price":null,"discount":27,"moq":8,"stock_qty":85,"in_stock":true,"status":"in_stock","is_featured":false,"is_bestseller":false,"rating":0,"reviews_count":0,"badge":"Hot Seller","image":"\/assets\/images\/product8.png","has_photo":true,"gallery":["\/assets\/images\/product8.png"],"images":["\/assets\/images\/product8.png"],"video":"","videos":[],"embed":"","embeds":[],"embed_links":[],"has_video":false,"description":"Pure 60-gram georgette saree crafted with authentic Bandhej dots and shimmering hand-stitched gota patti.","moq_lots":{"single":1,"half_set":4,"full_set":8,"master_bale":24},"base_price":3499,"show_sale":false,"price_label":"Customer Price","is_purchasable":true,"cost_price":null,"cost":null,"margin_amount":null,"purchase_cost":null,"reseller_margin":null}];
     </script>
-    <script src="/assets/js/shop.js?v=shop2"></script>
+    <script src="/assets/js/shop.js?v=shop3"></script>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <style>
@@ -13259,7 +13374,7 @@ window.DT_SAVED_ADDRESSES = [];
 <!-- ════ GLOBAL REAL-TIME CART & WISHLIST SYNC ENGINE ════ -->
 <script src="/assets/js/dt-cart-sync.js?v=1798241800"></script>
 
-<link rel="stylesheet" href="/assets/css/footer.css?v=crm22">
+<link rel="stylesheet" href="/assets/css/footer.css?v=crm23">
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">

@@ -2485,106 +2485,503 @@ body:has(#mfOverlay.active) .dt-ai-launcher {
     color: #f8dc84 !important;
 }
 
-/* Royal Gold & Silver Mobile Filter Drawer */
+/* ══════════════════════════════════════════════════════════════════
+   ROYAL HALF-PAGE FILTER SHEET — Cream Silk, Gold & Silver Brocade
+══════════════════════════════════════════════════════════════════ */
+.mf-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10045;
+    background: rgba(14, 10, 6, 0.54);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mf-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+}
 #mfOverlay {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: min(64dvh, 560px) !important;
+    max-height: 70dvh !important;
     z-index: 10050 !important;
-    background: linear-gradient(170deg, #fffdf9 0%, #f6f3ee 100%) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 26px 26px 0 0 !important;
+    border-top: 2px solid #d4af37 !important;
+    overflow: hidden !important;
+    background: linear-gradient(175deg, #fffdf9 0%, #f5efe2 100%) !important;
+    box-shadow:
+        0 -20px 56px rgba(14, 10, 6, 0.38),
+        0 -2px 0 rgba(246, 220, 132, 0.38),
+        inset 0 1px 0 rgba(255, 248, 220, 0.65) !important;
+    transform: translateY(106%) !important;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+#mfOverlay.open {
+    transform: translateY(0) !important;
+}
+@media (min-width: 1024px) {
+    .mf-backdrop,
+    #mfOverlay {
+        display: none !important;
+    }
+}
+/* Drag handle bar inside obsidian-gold header cap */
+#mfOverlay .mf-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 0 4px;
+    background: linear-gradient(135deg, #16120d 0%, #2b2116 100%);
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+}
+#mfOverlay .mf-sheet-handle span {
+    width: 44px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.45), #f6dc84, rgba(196, 204, 216, 0.72), rgba(212, 175, 55, 0.45));
+    box-shadow: 0 1px 6px rgba(246, 220, 132, 0.35);
 }
 #mfOverlay .mf-topbar {
-    background: linear-gradient(135deg, #181410 0%, #2d2419 100%) !important;
-    border-bottom: 1.5px solid #c5a859 !important;
+    background:
+        radial-gradient(ellipse 65% 120% at 92% 0%, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0) 68%),
+        linear-gradient(135deg, #16120d 0%, #2b2116 58%, #3c2d17 100%) !important;
+    border-bottom: 1.5px solid rgba(212, 175, 55, 0.6) !important;
     color: #faf5e8 !important;
-    padding: 13px 16px !important;
+    padding: 6px 16px 12px !important;
+    height: auto !important;
+    min-height: 44px !important;
+    flex-shrink: 0 !important;
+}
+#mfOverlay .mf-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 #mfOverlay .mf-title {
     font-family: 'Cinzel', Georgia, serif !important;
     color: #f6dc84 !important;
+    font-size: 0.96rem !important;
     font-weight: 800 !important;
-    letter-spacing: 0.07em !important;
+    letter-spacing: 0.09em !important;
+    text-shadow: 0 1px 8px rgba(212, 175, 55, 0.24);
 }
 #mfOverlay .mf-title-badge {
-    background: linear-gradient(135deg, #f5d87d, #c5a028) !important;
+    background: linear-gradient(135deg, #f8e08e, #c5a028) !important;
     color: #181512 !important;
     font-weight: 900 !important;
+    min-width: 20px !important;
+    height: 20px !important;
+    border-radius: 999px !important;
+    box-shadow: 0 2px 8px rgba(212, 175, 55, 0.4);
+}
+#mfOverlay .mf-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #e7dfd0;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(212, 175, 55, 0.34);
+    border-radius: 999px;
+    padding: 3px 9px;
+}
+#mfOverlay .mf-live-pill::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
 }
 #mfOverlay .mf-close-btn {
-    background: rgba(255, 255, 255, 0.12) !important;
-    border: 1px solid rgba(212, 175, 55, 0.45) !important;
+    width: 32px !important;
+    height: 32px !important;
+    background: rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid rgba(212, 175, 55, 0.48) !important;
     color: #faf5e8 !important;
     border-radius: 999px !important;
+    flex-shrink: 0 !important;
 }
 #mfOverlay .mf-close-btn svg {
     stroke: #faf5e8 !important;
 }
+/* Removable active filter chips strip inside sheet */
+#mfOverlay .mf-active-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+    background: linear-gradient(90deg, #faf3e2 0%, #f1f2f5 50%, #faf3e2 100%);
+    border-bottom: 1px solid rgba(197, 168, 89, 0.28);
+}
+#mfOverlay .mf-active-strip::-webkit-scrollbar {
+    display: none;
+}
+#mfOverlay .mf-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    padding: 4px 7px 4px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #1f1912;
+    background: #ffffff;
+    border: 1px solid rgba(197, 168, 89, 0.55);
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.06);
+}
+#mfOverlay .mf-active-chip-rm {
+    border: none;
+    background: rgba(212, 175, 55, 0.2);
+    color: #6b4e16;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+#mfOverlay .mf-body {
+    display: flex !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+/* Left champagne-silver brocade rail */
 #mfOverlay .mf-tabs {
-    background: linear-gradient(180deg, #f4eee0 0%, #eef0f3 100%) !important;
-    border-right: 1px solid rgba(197, 168, 89, 0.28) !important;
+    width: 118px !important;
+    flex-shrink: 0 !important;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(212, 175, 55, 0.045) 0px,
+            rgba(212, 175, 55, 0.045) 2px,
+            transparent 2px,
+            transparent 12px
+        ),
+        linear-gradient(180deg, #f3ecdc 0%, #eceff3 55%, #f2ebd9 100%) !important;
+    border-right: 1px solid rgba(197, 168, 89, 0.34) !important;
+    overflow-y: auto !important;
+    padding: 6px 0 !important;
 }
 #mfOverlay .mf-tab {
-    font-size: 0.78rem !important;
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    font-size: 0.75rem !important;
     font-weight: 700 !important;
-    color: #5b5346 !important;
-    padding: 14px 12px !important;
-    border-bottom: 1px solid rgba(197, 168, 89, 0.14) !important;
+    color: #554c3f !important;
+    padding: 13px 10px 13px 12px !important;
+    border: none !important;
+    border-left: 3px solid transparent !important;
+    border-bottom: 1px solid rgba(197, 168, 89, 0.16) !important;
+    background: transparent !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    gap: 4px !important;
+    transition: background 0.18s ease, color 0.18s ease !important;
 }
 #mfOverlay .mf-tab.active {
-    background: #fffdf8 !important;
-    color: #8a681f !important;
+    background: linear-gradient(90deg, #fffdf8 0%, rgba(255, 253, 248, 0.92) 100%) !important;
+    color: #7c5c16 !important;
     font-weight: 800 !important;
-    border-left: 3px solid #c5a859 !important;
+    border-left: 3px solid #c9a227 !important;
+    box-shadow: inset 0 1px 0 rgba(212, 175, 55, 0.18), inset 0 -1px 0 rgba(212, 175, 55, 0.18) !important;
 }
+#mfOverlay .mf-tab-count {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #f5d87d, #c5a028);
+    color: #181512;
+    flex-shrink: 0;
+}
+#mfOverlay .mf-tab-dot {
+    display: none !important;
+}
+/* Right content panel — Royal Cream Silk, Gold & Silver Brocade motif */
 #mfOverlay .mf-content {
-    background:
-        radial-gradient(circle at 90% 10%, rgba(212, 175, 55, 0.09) 0%, rgba(212, 175, 55, 0) 60%),
-        radial-gradient(circle at 10% 90%, rgba(186, 194, 206, 0.14) 0%, rgba(186, 194, 206, 0) 60%),
-        #fffdf9 !important;
-    padding: 16px 14px !important;
+    flex: 1 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 15px 13px 20px !important;
+    background-color: #fffdf8 !important;
+    background-image:
+        radial-gradient(circle at 92% 8%, rgba(212, 175, 55, 0.15) 0%, rgba(212, 175, 55, 0) 52%),
+        radial-gradient(circle at 8% 92%, rgba(176, 187, 204, 0.22) 0%, rgba(176, 187, 204, 0) 56%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='68' viewBox='0 0 68 68'%3E%3Cg fill='none' stroke-width='0.85'%3E%3Cpath d='M34 6 L40 20 L54 26 L40 32 L34 46 L28 32 L14 26 L28 20 Z' stroke='%23c5a028' stroke-opacity='0.14'/%3E%3Ccircle cx='34' cy='26' r='3' fill='%23c5a028' fill-opacity='0.10'/%3E%3Cpath d='M0 68 L6 58 L12 68 M56 68 L62 58 L68 68 M0 0 L6 10 L12 0 M56 0 L62 10 L68 0' stroke='%2394a3b8' stroke-opacity='0.14'/%3E%3Cpath d='M34 52 L38 60 L34 68 L30 60 Z' stroke='%2394a3b8' stroke-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E") !important;
+    background-size: auto, auto, 68px 68px !important;
 }
 #mfOverlay .mf-panel-title {
-    font-size: 0.68rem !important;
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-size: 0.67rem !important;
     font-weight: 800 !important;
-    letter-spacing: 0.09em !important;
+    letter-spacing: 0.1em !important;
     text-transform: uppercase !important;
-    color: #8a681f !important;
-    margin-bottom: 12px !important;
+    color: #7c5c16 !important;
+    margin: 0 0 11px !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px dashed rgba(197, 168, 89, 0.36) !important;
+}
+#mfOverlay .mf-options {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
 }
 #mfOverlay .mf-chip {
-    background: #ffffff !important;
-    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(197, 168, 89, 0.42) !important;
     border-radius: 999px !important;
-    padding: 8px 14px !important;
-    font-size: 0.76rem !important;
+    padding: 8px 10px 8px 13px !important;
+    font-size: 0.75rem !important;
     font-weight: 700 !important;
-    color: #373026 !important;
-    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.04) !important;
+    color: #2e271e !important;
+    box-shadow: 0 2px 7px rgba(24, 21, 18, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    cursor: pointer !important;
+    transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+}
+#mfOverlay .mf-chip:active {
+    transform: scale(0.96);
+}
+#mfOverlay .mf-chip-cnt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #7c5c16;
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.16), rgba(186, 194, 206, 0.24));
 }
 #mfOverlay .mf-chip.active,
 #mfOverlay .mf-chip[aria-pressed='true'] {
-    background: linear-gradient(135deg, #1b1610 0%, #3a2d1b 100%) !important;
+    background: linear-gradient(135deg, #17130e 0%, #3a2b16 100%) !important;
     border-color: #d4af37 !important;
-    color: #f6dc84 !important;
-    box-shadow: 0 5px 14px rgba(27, 22, 16, 0.22) !important;
+    color: #f8de88 !important;
+    box-shadow: 0 6px 16px rgba(27, 22, 16, 0.24), inset 0 1px 0 rgba(248, 222, 136, 0.35) !important;
 }
+#mfOverlay .mf-chip.active .mf-chip-cnt,
+#mfOverlay .mf-chip[aria-pressed='true'] .mf-chip-cnt {
+    background: rgba(246, 220, 132, 0.22);
+    color: #fce79c;
+}
+/* Live Colour Swatches */
+#mfOverlay .mf-swatches {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding-top: 2px !important;
+}
+#mfOverlay .mf-swatch-item {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    padding: 6px 9px 6px 7px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(197, 168, 89, 0.38) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    cursor: pointer !important;
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.05) !important;
+    transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease !important;
+}
+#mfOverlay .mf-swatch-item:active {
+    transform: scale(0.96);
+}
+#mfOverlay .mf-swatch-circle {
+    width: 18px !important;
+    height: 18px !important;
+    border-radius: 50% !important;
+    flex-shrink: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+}
+#mfOverlay .mf-swatch-circle.is-light {
+    box-shadow: inset 0 0 0 1px rgba(138, 104, 31, 0.45) !important;
+}
+#mfOverlay .mf-swatch-label {
+    font-size: 0.73rem !important;
+    font-weight: 700 !important;
+    color: #2e271e !important;
+}
+#mfOverlay .mf-swatch-item.active {
+    background: linear-gradient(135deg, #17130e 0%, #3a2b16 100%) !important;
+    border-color: #d4af37 !important;
+    box-shadow: 0 5px 14px rgba(24, 21, 18, 0.24) !important;
+}
+#mfOverlay .mf-swatch-item.active .mf-swatch-label {
+    color: #f8de88 !important;
+}
+#mfOverlay .mf-swatch-item.active .mf-swatch-circle {
+    box-shadow: 0 0 0 2px #f6dc84, inset 0 0 0 1px rgba(0, 0, 0, 0.18) !important;
+}
+#mfOverlay .mf-swatch-item.active .mf-chip-cnt {
+    background: rgba(246, 220, 132, 0.22);
+    color: #fce79c;
+}
+/* Live Price Card, Dual Slider & Smart Presets */
+#mfOverlay .price-display-card {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    border-radius: 16px !important;
+    background: linear-gradient(135deg, #fffdf8 0%, #f5edda 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.45) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 10px rgba(24, 21, 18, 0.05) !important;
+    margin-bottom: 14px !important;
+}
+#mfOverlay .price-pill {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 6px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(197, 168, 89, 0.25);
+}
+#mfOverlay .price-pill-lbl {
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #8a681f;
+}
+#mfOverlay .price-pill-val {
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #1c1711;
+}
+#mfOverlay .price-pill-sep {
+    color: #c5a028;
+    font-weight: 800;
+}
+#mfOverlay .mf-range-track {
+    position: relative !important;
+    height: 6px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #e5dfd2, #d8dde4) !important;
+    margin: 18px 4px 18px !important;
+}
+#mfOverlay .mf-range-fill {
+    background: linear-gradient(90deg, #8a681f 0%, #d4af37 50%, #f0cf6e 100%) !important;
+    height: 100% !important;
+    border-radius: 999px !important;
+}
+#mfOverlay input[type='range'].mf-range::-webkit-slider-thumb {
+    background: linear-gradient(135deg, #1b1610, #46351a) !important;
+    border: 2.5px solid #f0cf6e !important;
+    box-shadow: 0 3px 10px rgba(24, 21, 18, 0.35) !important;
+    width: 22px !important;
+    height: 22px !important;
+}
+#mfOverlay .price-presets {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+}
+#mfOverlay .price-preset-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    border-radius: 999px !important;
+    padding: 7px 10px 7px 12px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(197, 168, 89, 0.42) !important;
+    color: #2e271e !important;
+}
+#mfOverlay .price-preset-chip.active {
+    background: linear-gradient(135deg, #17130e 0%, #3a2b16 100%) !important;
+    border-color: #d4af37 !important;
+    color: #f8de88 !important;
+}
+#mfOverlay .price-preset-chip.active .mf-chip-cnt {
+    background: rgba(246, 220, 132, 0.22);
+    color: #fce79c;
+}
+#mfOverlay .mf-empty-hint {
+    font-size: 0.73rem;
+    line-height: 1.5;
+    color: #6b5e4c;
+    background: rgba(255, 252, 244, 0.92);
+    border: 1px dashed rgba(197, 168, 89, 0.45);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin: 0;
+    width: 100%;
+}
+/* Sticky footer pill buttons */
 #mfOverlay .mf-footer {
-    background: linear-gradient(180deg, #fffdf8 0%, #f5ecda 100%) !important;
-    border-top: 1px solid rgba(197, 168, 89, 0.4) !important;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    background: linear-gradient(180deg, rgba(255, 253, 248, 0.98) 0%, #f3e9d2 100%) !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.46) !important;
+    padding: 11px 14px calc(11px + env(safe-area-inset-bottom, 0px)) !important;
     gap: 10px !important;
+    flex-shrink: 0 !important;
+    display: flex !important;
 }
 #mfOverlay .mf-clear-btn {
+    flex: 0.85 !important;
     border-radius: 999px !important;
-    border: 1px solid rgba(197, 168, 89, 0.45) !important;
+    border: 1.5px solid rgba(197, 168, 89, 0.55) !important;
     background: #ffffff !important;
-    color: #6f5218 !important;
+    color: #6b4e16 !important;
+    font-size: 0.75rem !important;
     font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    padding: 12px 14px !important;
+    box-shadow: 0 2px 6px rgba(24, 21, 18, 0.06) !important;
 }
 #mfOverlay .mf-apply-btn {
+    flex: 1.35 !important;
     border-radius: 999px !important;
-    background: linear-gradient(135deg, #181410 0%, #3d2e14 60%, #8a681f 100%) !important;
+    background: linear-gradient(135deg, #16120d 0%, #3d2e14 58%, #8a681f 100%) !important;
     color: #fef3c7 !important;
     border: 1px solid #d4af37 !important;
+    font-size: 0.75rem !important;
     font-weight: 800 !important;
-    box-shadow: 0 6px 16px rgba(24, 21, 18, 0.24) !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    padding: 12px 16px !important;
+    box-shadow: 0 8px 20px rgba(24, 21, 18, 0.28), inset 0 1px 0 rgba(254, 243, 199, 0.35) !important;
 }
 
 /* ── Royal Gold & Silver Silk Search Overlay & Predictive Dropdown ── */
