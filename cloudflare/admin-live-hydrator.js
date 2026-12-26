@@ -944,7 +944,17 @@
 
         apiJson('/api/orders.php?action=details&id=' + encodeURIComponent(idKey))
             .then(function (data) {
-                if (!data || !data.success || !data.order) return;
+                if (!data || !data.success || !data.order) {
+                    if (isView) {
+                        var nf = document.getElementById('dtOrderViewNotFound');
+                        var sh = document.getElementById('dtOrderViewShell');
+                        var em = document.getElementById('dtOrderViewErrMsg');
+                        if (sh) sh.style.display = 'none';
+                        if (nf) nf.style.display = 'block';
+                        if (em) em.textContent = (data && data.message) || 'Order "' + idKey + '" was not found or was cancelled/removed.';
+                    }
+                    return;
+                }
                 var o = data.order;
                 var ordNum = o.order_number || 'DT-ORD-' + o.id;
                 var st = String(o.fulfillment_status || 'processing').toLowerCase();
@@ -965,13 +975,25 @@
                 if (isView) {
                     var h1 = document.querySelector('.dt-orders-title span');
                     if (h1) h1.textContent = 'Order #' + ordNum;
-                    var badge = document.querySelector('.dt-orders-title .dt-status-badge');
+                    var badge = document.querySelector('.dt-orders-title .dt-status-badge') || document.getElementById('viewPageStatusBadge');
                     if (badge) {
                         badge.className = 'dt-status-badge ' + esc(st);
+                        badge.setAttribute('data-order-id', ordNum);
                         badge.innerHTML =
                             '<span class="dt-status-dot"></span><span>' +
-                            esc(st.replace(/_/g, ' ').toUpperCase()) +
+                            esc(st.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); })) +
                             '</span>';
+                    }
+                    var stepper = document.getElementById('dtOrderViewStepper');
+                    if (stepper) {
+                        var orderSteps = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered'];
+                        var curStep = st === 'unfulfilled' ? 'pending' : st === 'dispatched' || st === 'out_for_delivery' ? 'shipped' : st;
+                        var curIdx = orderSteps.indexOf(curStep);
+                        stepper.querySelectorAll('.dt-ov-step').forEach(function (stepEl, idx) {
+                            stepEl.classList.remove('is-done', 'is-active');
+                            if (curIdx >= 0 && idx < curIdx) stepEl.classList.add('is-done');
+                            else if (idx === curIdx) stepEl.classList.add('is-active');
+                        });
                     }
                     var sub = document.querySelector('.dt-orders-subtitle');
                     if (sub)
@@ -1027,7 +1049,9 @@
                                     esc(it.sku || 'DT-SR') +
                                     '</span>' +
                                     '</div></div></td>' +
-                                    '<td><span class="dt-item-variant-pill">Handloom Saree</span></td>' +
+                                    '<td><span class="dt-item-variant-pill">' +
+                                    esc([it.variant_color, it.variant_size].filter(Boolean).join(' / ') || 'Standard') +
+                                    '</span></td>' +
                                     '<td>' +
                                     RUPEE_SVG +
                                     inr(it.unit_price) +
@@ -1562,7 +1586,16 @@
                     }
                 }
             })
-            .catch(function () {});
+            .catch(function (err) {
+                if (isView) {
+                    var nf = document.getElementById('dtOrderViewNotFound');
+                    var sh = document.getElementById('dtOrderViewShell');
+                    var em = document.getElementById('dtOrderViewErrMsg');
+                    if (sh) sh.style.display = 'none';
+                    if (nf) nf.style.display = 'block';
+                    if (em) em.textContent = 'Order "' + idKey + '" could not be loaded (' + ((err && err.message) || 'not found') + ').';
+                }
+            });
     }
 
     /* ── 5. Customers Pending, View 360 & Edit ── */
