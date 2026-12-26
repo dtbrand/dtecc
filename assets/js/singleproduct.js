@@ -3503,6 +3503,7 @@
         var sel = pdpSelection();
         var isWholesale = !!window.isWholesaleUser;
         var isFullSet = (prod.selling_type || '') === 'full_set';
+        var wMcq = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
         var hasVariants = Array.isArray(prod.variants) && prod.variants.length > 0 && !isFullSet && !isWholesale;
         var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
         var stk = Number(sel.stock !== undefined ? sel.stock : prod.stock_qty || 0);
@@ -3582,9 +3583,8 @@
             if (isFullSet) {
                 totalLabelEl.textContent = 'Total (' + currentQty + (currentQty === 1 ? ' Set' : ' Sets') + ' • ' + totalUnits + ' pcs)';
             } else if (isWholesale) {
-                var wStep = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
-                var lots = Math.max(1, Math.floor(currentQty / wStep));
-                totalLabelEl.textContent = 'Total (' + currentQty + ' pcs • ' + lots + (lots === 1 ? ' Lot' : ' Lots') + ')';
+                var lots = Math.max(1, Math.floor(currentQty / wMcq));
+                totalLabelEl.textContent = 'Total (' + currentQty + ' pcs • ' + lots + ' MCQ)';
             } else {
                 totalLabelEl.textContent = 'Total (' + currentQty + (currentQty === 1 ? ' pc' : ' pcs') + ')';
             }
@@ -3680,6 +3680,7 @@
         var sel = pdpSelection();
         var isWholesale = !!window.isWholesaleUser;
         var isFullSet = (prod.selling_type || '') === 'full_set';
+        var wMcq = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
         var hasVariants = Array.isArray(prod.variants) && prod.variants.length > 0 && !isFullSet && !isWholesale;
         var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
         var stk = Number(sel.stock !== undefined ? sel.stock : prod.stock_qty || 0);
