@@ -1968,10 +1968,14 @@
     var b2bExpandedTickets = {};
 
     function getSupportContactInfo() {
-        var pub = window.DT_PUBLIC_SETTINGS || window.DT_PUBLIC_CONTACT || {};
-        var phoneRaw = String(pub.whatsapp || pub.support_whatsapp || pub.phone || '917046363528').replace(/\D+/g, '');
+        var pub = window.DT_PUBLIC_CONTACT || window.DT_PUBLIC_SETTINGS || {};
+        var phoneRaw = String(
+            pub.whatsapp_number || pub.support_phone || pub.whatsapp || pub.support_whatsapp || pub.phone || '917046363528'
+        ).replace(/\D+/g, '');
         var waPhone = phoneRaw.length === 10 ? '91' + phoneRaw : phoneRaw || '917046363528';
-        var brand = String(pub.store_title || pub.brand_name || "DT Brand's").trim() || "DT Brand's";
+        var brand =
+            String(pub.store_title || pub.store_name || window.DT_STORE_TITLE || pub.brand_name || "DT Brand's").trim() ||
+            "DT Brand's";
         return { waPhone: waPhone, brand: brand };
     }
 
