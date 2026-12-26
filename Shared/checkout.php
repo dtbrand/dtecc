@@ -1376,16 +1376,28 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
                         <span id="coSubtotalVal">₹0</span>
                     </div>
                     <div class="co-price-row discount" id="coDiscountRow" style="display: none; color: #15803D;">
-                        <span>Luxury Discount</span>
+                        <span>Coupon Discount</span>
                         <span id="coDiscountVal">-₹0</span>
+                    </div>
+                    <div class="co-price-row" id="coWalletRow" style="display: none; color: #15803D;">
+                        <span>Wallet / Silk Coins</span>
+                        <span id="coWalletVal">-₹0</span>
                     </div>
                     <div class="co-price-row">
                         <span style="display:inline-flex; align-items:center; gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>Express Priority Delivery</span>
                         <span id="coShippingVal" style="color: var(--co-green); font-weight: 800;">FREE DISPATCH</span>
                     </div>
-                    <div class="co-price-row">
-                        <span>GST &amp; Taxes</span>
-                        <span style="color: #15803D; font-weight: 800;">Included (100% Tax Paid)</span>
+                    <div class="co-price-row" id="coCodFeeRow" style="display: none;">
+                        <span>COD Handling Fee</span>
+                        <span id="coCodFeeVal">₹0</span>
+                    </div>
+                    <div class="co-price-row" id="coOtherChargesRow" style="display: none;">
+                        <span>Other Charges</span>
+                        <span id="coOtherChargesVal">₹0</span>
+                    </div>
+                    <div class="co-price-row" id="coGstRow">
+                        <span id="coGstLabel">GST &amp; Taxes</span>
+                        <span id="coGstVal" style="color: #15803D; font-weight: 800;">Included</span>
                     </div>
                     <div class="co-price-row total">
                         <span>Grand Total</span>
@@ -2038,11 +2050,26 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
 
         var afterDisc = Math.max(0, subtotal - appliedDiscountAmount);
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
-        var grandTotal = afterDisc + shippingFee;
+        var codFee = (subtotal > 0 && typeof activePaymentMethod !== 'undefined' && activePaymentMethod === 'cod') ? Number(window._coLiveCodFee || 0) : 0;
+        var otherFee = subtotal > 0 ? Number(window._coLiveOtherCharges || 0) : 0;
+        var gstMode = String(window._coLiveGstMode || 'inclusive').toLowerCase();
+        var gstRate = Number(window._coLiveGstRate != null ? window._coLiveGstRate : 5);
+        var gstAmt = gstRate > 0 && afterDisc > 0
+            ? (gstMode === 'exclusive'
+                ? Math.round(afterDisc * (gstRate / 100) * 100) / 100
+                : Math.round((afterDisc - (afterDisc / (1 + gstRate / 100))) * 100) / 100)
+            : 0;
+        var grandTotal = Math.round((afterDisc + (gstMode === 'exclusive' ? gstAmt : 0) + shippingFee + codFee + otherFee) * 100) / 100;
         var subtotalEl = document.getElementById('coSubtotalVal');
         var discountRow = document.getElementById('coDiscountRow');
         var discountEl = document.getElementById('coDiscountVal');
         var shippingEl = document.getElementById('coShippingVal');
+        var codRow = document.getElementById('coCodFeeRow');
+        var codEl = document.getElementById('coCodFeeVal');
+        var otherRow = document.getElementById('coOtherChargesRow');
+        var otherEl = document.getElementById('coOtherChargesVal');
+        var gstLbl = document.getElementById('coGstLabel');
+        var gstValEl = document.getElementById('coGstVal');
         var grandTotalEl = document.getElementById('coGrandTotalVal');
 
         if (subtotalEl) subtotalEl.textContent = '₹' + subtotal.toLocaleString('en-IN');
@@ -2063,7 +2090,80 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
                 shippingEl.style.color = '#15803D';
             }
         }
+        if (codRow && codEl) {
+            codRow.style.display = codFee > 0 ? 'flex' : 'none';
+            codEl.textContent = '₹' + codFee.toLocaleString('en-IN');
+        }
+        if (otherRow && otherEl) {
+            otherRow.style.display = otherFee > 0 ? 'flex' : 'none';
+            otherEl.textContent = '₹' + otherFee.toLocaleString('en-IN');
+        }
+        if (gstLbl && gstValEl) {
+            gstLbl.textContent = gstRate > 0 ? ('GST (' + gstRate + '%)') : 'GST & Taxes';
+            gstValEl.textContent = gstAmt > 0
+                ? (gstMode === 'exclusive' ? ('+₹' + gstAmt.toLocaleString('en-IN')) : ('₹' + gstAmt.toLocaleString('en-IN') + ' (Incl.)'))
+                : 'Included';
+        }
         if (grandTotalEl) grandTotalEl.textContent = '₹' + grandTotal.toLocaleString('en-IN');
+
+        // Hydrate authoritative live pricing from D1 (/api/cart.php) when available
+        if (subtotal > 0 && !window._coQuoteInFlight) {
+            var qStateEl = document.getElementById('coState');
+            var qState = qStateEl ? qStateEl.value.trim() : '';
+            var qSig = [subtotal, appliedDiscountAmount, activePaymentMethod || '', qState, appliedCouponCode || ''].join('|');
+            if (window._coLastQuoteSig !== qSig) {
+                window._coLastQuoteSig = qSig;
+                window._coQuoteInFlight = true;
+                fetch('/api/cart.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'summary',
+                        items: cart,
+                        coupon_code: appliedCouponCode || '',
+                        payment_method: activePaymentMethod || '',
+                        state: qState
+                    })
+                }).then(function(r) { return r.json().catch(function() { return null; }); }).then(function(q) {
+                    if (!q || !q.success || !q.pricing) return;
+                    var pr = q.pricing;
+                    if (pr.free_shipping_threshold != null) FREE_SHIPPING_THRESHOLD = Number(pr.free_shipping_threshold);
+                    if (pr.shipping_rate != null) STANDARD_SHIPPING_RATE = Number(pr.shipping_rate);
+                    window._coLiveCodFee = Number(pr.cod_fee || 0);
+                    window._coLiveOtherCharges = Number(pr.other_charges || 0);
+                    window._coLiveGstMode = pr.gst_mode || 'inclusive';
+                    window._coLiveGstRate = pr.gst_rate != null ? Number(pr.gst_rate) : 5;
+                    if (shippingEl) {
+                        if (Number(pr.shipping_fee || 0) > 0) {
+                            shippingEl.textContent = '₹' + Number(pr.shipping_fee).toLocaleString('en-IN');
+                            shippingEl.style.color = '#111827';
+                        } else {
+                            shippingEl.textContent = 'FREE DISPATCH';
+                            shippingEl.style.color = '#15803D';
+                        }
+                    }
+                    if (codRow && codEl) {
+                        codRow.style.display = Number(pr.cod_fee || 0) > 0 ? 'flex' : 'none';
+                        codEl.textContent = '₹' + Number(pr.cod_fee || 0).toLocaleString('en-IN');
+                    }
+                    if (otherRow && otherEl) {
+                        otherRow.style.display = Number(pr.other_charges || 0) > 0 ? 'flex' : 'none';
+                        otherEl.textContent = '₹' + Number(pr.other_charges || 0).toLocaleString('en-IN');
+                    }
+                    if (gstLbl && gstValEl) {
+                        var gR = Number(pr.gst_rate || 0);
+                        var gA = Number(pr.gst_amount || 0);
+                        var gType = pr.is_intra_state === false ? 'IGST' : 'CGST+SGST';
+                        gstLbl.textContent = gR > 0 ? ('GST ' + gR + '% (' + gType + ')') : 'GST & Taxes';
+                        gstValEl.textContent = gA > 0
+                            ? (pr.gst_mode === 'exclusive' ? ('+₹' + gA.toLocaleString('en-IN')) : ('₹' + gA.toLocaleString('en-IN') + ' (Incl.)'))
+                            : 'Nil';
+                    }
+                    if (grandTotalEl) grandTotalEl.textContent = '₹' + Number(pr.total_amount || 0).toLocaleString('en-IN');
+                }).catch(function() {}).finally(function() { window._coQuoteInFlight = false; });
+            }
+        }
     };
 
     /* Coupon Logic — Server-Verified via DiscountEngine (/api/coupons.php) */

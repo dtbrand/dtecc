@@ -3864,8 +3864,9 @@ function pdfEscapeText(str) {
         .trim();
 }
 
-export function buildInvoicePdfBytes(order, items = []) {
+export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     const o = order || {};
+    const brandName = String(opts.brandName || "DT Brand's").trim() || "DT Brand's";
     const cmds = [];
     const text = (x, y, size, font, str) => {
         cmds.push(`BT /${font} ${size} Tf ${x} ${y} Td (${pdfEscapeText(str)}) Tj ET`);
@@ -3880,7 +3881,7 @@ export function buildInvoicePdfBytes(order, items = []) {
     // Header band (deep emerald)
     rect(0, 742, 595, 100, '0.03 0.37 0.33');
     cmds.push('1 1 1 rg');
-    text(40, 800, 18, 'F2', "DT Brand's");
+    text(40, 800, 18, 'F2', brandName);
     text(40, 782, 9.5, 'F1', 'Surat, Gujarat (India Textile Hub) | Official WhatsApp: +91 70463 63528');
     text(40, 767, 9, 'F1', 'https://dt.dt-brands.workers.dev');
     text(440, 800, 15, 'F2', 'TAX INVOICE');
@@ -3934,25 +3935,59 @@ export function buildInvoicePdfBytes(order, items = []) {
         if (y < 170) break;
     }
 
-    // Totals block
-    y -= 12;
+    // Totals block (reconciled Subtotal, Discounts, Taxable, CGST/SGST or IGST, Shipping, COD, Other Charges, Grand Total)
+    y -= 10;
     const totRow = (label, val, bold = false) => {
-        text(370, y, bold ? 10.5 : 9.2, bold ? 'F2' : 'F1', label);
-        text(485, y, bold ? 10.5 : 9.2, bold ? 'F2' : 'F1', `Rs. ${Number(val || 0).toFixed(2)}`);
-        y -= bold ? 18 : 14;
+        text(355, y, bold ? 10.5 : 8.8, bold ? 'F2' : 'F1', label);
+        text(485, y, bold ? 10.5 : 8.8, bold ? 'F2' : 'F1', `Rs. ${Number(val || 0).toFixed(2)}`);
+        y -= bold ? 18 : 13;
     };
-    totRow('Subtotal:', o.subtotal || o.total_amount || 0);
-    if (Number(o.discount || 0) > 0) totRow('Discount:', -Number(o.discount || 0));
-    totRow(`GST (${Number(o.gst_rate || 5)}%):`, o.gst_amount || 0);
-    totRow('Shipping:', o.shipping_fee || 0);
-    line(365, y + 8, 555, y + 8, 0.9);
+    const pSub = Number(o.subtotal || o.total_amount || 0);
+    const pDisc = Number(o.discount_amount ?? o.discount ?? 0);
+    const pWallet = Number(o.wallet_discount || 0);
+    const pShip = Number(o.shipping_fee || 0);
+    const pCod = Number(o.cod_fee || 0);
+    const pOther = Number(o.other_charges || 0);
+    const pGstRate = Number(o.gst_rate ?? 5);
+    const pGstMode = String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+    const netGoods = Math.max(0, pSub - pDisc - pWallet);
+    let pTax = Number(o.gst_amount || 0);
+    let pTaxable = Number(o.taxable_amount || 0);
+    if (pTax <= 0 && pGstRate > 0 && netGoods > 0) {
+        pTaxable = pGstMode === 'inclusive' ? Math.round((netGoods / (1 + pGstRate / 100)) * 100) / 100 : netGoods;
+        pTax = pGstMode === 'inclusive' ? Math.round((netGoods - pTaxable) * 100) / 100 : Math.round(netGoods * (pGstRate / 100) * 100) / 100;
+    } else if (pTaxable <= 0 && netGoods > 0) {
+        pTaxable = pGstMode === 'inclusive' ? Math.round((netGoods - pTax) * 100) / 100 : netGoods;
+    }
+    const stLower = String(o.state || o.shipping_state || '').toLowerCase();
+    const isIntra = !stLower || stLower.includes('gujarat') || stLower.includes('24');
+    const pCgst = Number(o.cgst_amount || (isIntra ? Math.round((pTax / 2) * 100) / 100 : 0));
+    const pSgst = Number(o.sgst_amount || (isIntra ? Math.round((pTax - pCgst) * 100) / 100 : 0));
+    const pIgst = Number(o.igst_amount || (isIntra ? 0 : pTax));
+
+    totRow('Sub Total:', pSub);
+    if (pDisc > 0) totRow('Discount:', -pDisc);
+    if (pWallet > 0) totRow('Wallet / Coins:', -pWallet);
+    if (pTax > 0) {
+        totRow('Taxable Value:', pTaxable);
+        if (isIntra) {
+            totRow(`CGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''}):`, pCgst);
+            totRow(`SGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''}):`, pSgst);
+        } else {
+            totRow(`IGST (${pGstRate}%${pGstMode === 'inclusive' ? ' incl.' : ''}):`, pIgst);
+        }
+    }
+    totRow('Shipping:', pShip);
+    if (pCod > 0) totRow('COD Fee:', pCod);
+    if (pOther > 0) totRow('Other Charges:', pOther);
+    line(350, y + 7, 555, y + 7, 0.9);
     y -= 4;
-    rect(365, y - 6, 190, 22, '0.92 0.98 0.95');
+    rect(350, y - 6, 205, 22, '0.92 0.98 0.95');
     totRow('GRAND TOTAL:', o.total_amount || 0, true);
 
     // Footer
     line(40, 92, 555, 92, 0.7);
-    text(40, 74, 8.2, 'F1', "This is a computer-generated invoice from DT Brand's, Surat.");
+    text(40, 74, 8.2, 'F1', `This is a computer-generated invoice from ${brandName}, Surat.`);
     text(40, 60, 8.2, 'F1', 'For returns, exchange or dispatch help, reply on WhatsApp: +91 70463 63528');
 
     const streamStr = cmds.join('\n');

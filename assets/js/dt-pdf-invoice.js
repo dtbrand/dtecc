@@ -246,19 +246,36 @@
         }
 
         var total = Number(o.total_amount != null ? o.total_amount : o.total || 0);
-        var tax = Number(o.gst_amount != null ? o.gst_amount : o.tax != null ? o.tax : o.tax_amount || 0);
         var discount = Number(o.discount_amount != null ? o.discount_amount : o.discount || 0);
+        var walletDiscount = Number(o.wallet_discount || 0);
         var shipping = Number(o.shipping_fee != null ? o.shipping_fee : 0);
+        var codFee = Number(o.cod_fee || 0);
+        var otherCharges = Number(o.other_charges || 0);
         var subtotal = Number(o.subtotal || o.sub_total || 0);
         var itemsSum = items.reduce(function (s, x) {
             return s + x.totalPrice;
         }, 0);
         if (subtotal <= 0 && itemsSum > 0) subtotal = itemsSum;
+        var netGoods = Math.max(0, Math.round((subtotal - discount - walletDiscount) * 100) / 100);
+        var gstMode = String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+        var gstRate = Number(o.gst_rate != null ? o.gst_rate : 5);
+        var tax = Number(o.gst_amount != null ? o.gst_amount : o.tax != null ? o.tax : o.tax_amount || 0);
+        var taxableAmount = Number(o.taxable_amount || 0);
+        if (tax <= 0 && gstRate > 0 && netGoods > 0) {
+            taxableAmount = gstMode === 'inclusive'
+                ? Math.round((netGoods / (1 + gstRate / 100)) * 100) / 100
+                : netGoods;
+            tax = gstMode === 'inclusive'
+                ? Math.round((netGoods - taxableAmount) * 100) / 100
+                : Math.round(netGoods * (gstRate / 100) * 100) / 100;
+        } else if (taxableAmount <= 0 && netGoods > 0) {
+            taxableAmount = gstMode === 'inclusive' ? Math.round((netGoods - tax) * 100) / 100 : netGoods;
+        }
         if (subtotal <= 0 && total > 0) {
-            subtotal = Math.max(0, Math.round((total - tax - shipping + discount) * 100) / 100);
+            subtotal = Math.max(0, Math.round((total - (gstMode === 'exclusive' ? tax : 0) - shipping - codFee - otherCharges + discount + walletDiscount) * 100) / 100);
         }
         if (total <= 0 && subtotal > 0) {
-            total = Math.max(0, Math.round((subtotal + tax + shipping - discount) * 100) / 100);
+            total = Math.max(0, Math.round((netGoods + (gstMode === 'exclusive' ? tax : 0) + shipping + codFee + otherCharges) * 100) / 100);
         }
         if (items.length === 0) {
             var qFallback = Math.max(1, Number(o.qty || o.items_count || 1));
@@ -306,6 +323,17 @@
         var isSameState =
             (sellerStateLower.indexOf('gujarat') !== -1 || sellerStateLower.indexOf('24') !== -1) &&
             (buyerStateLower.indexOf('gujarat') !== -1 || buyerStateLower.indexOf('24') !== -1 || !buyerStateLower);
+        var cgst = Number(o.cgst_amount || 0);
+        var sgst = Number(o.sgst_amount || 0);
+        var igst = Number(o.igst_amount || 0);
+        if (tax > 0 && cgst <= 0 && sgst <= 0 && igst <= 0) {
+            if (isSameState) {
+                cgst = Math.round((tax / 2) * 100) / 100;
+                sgst = Math.round((tax - cgst) * 100) / 100;
+            } else {
+                igst = tax;
+            }
+        }
 
         return {
             orderNum: orderNum,
@@ -331,9 +359,18 @@
             items: items,
             itemsSum: itemsSum,
             subtotal: subtotal,
+            taxableAmount: taxableAmount,
+            gstRate: gstRate,
+            gstMode: gstMode,
             tax: tax,
+            cgst: cgst,
+            sgst: sgst,
+            igst: igst,
             discount: discount,
+            walletDiscount: walletDiscount,
             shipping: shipping,
+            codFee: codFee,
+            otherCharges: otherCharges,
             total: total,
         };
     }
@@ -544,8 +581,18 @@
             '</tbody></table></div>' +
             '<div class="dti-sum-r">' +
             '<div class="dti-sum-row"><span>Sub Total</span><strong>' + fmtInrHtml(norm.subtotal) + '</strong></div>' +
-            (norm.shipping > 0 ? '<div class="dti-sum-row"><span>Shipping</span><strong>' + fmtInrHtml(norm.shipping) + '</strong></div>' : '') +
             (norm.discount > 0 ? '<div class="dti-sum-row"><span>Discount</span><strong style="color:#15803D;">-' + fmtInrHtml(norm.discount) + '</strong></div>' : '') +
+            (norm.walletDiscount > 0 ? '<div class="dti-sum-row"><span>Wallet / Coins</span><strong style="color:#15803D;">-' + fmtInrHtml(norm.walletDiscount) + '</strong></div>' : '') +
+            (norm.tax > 0 ? '<div class="dti-sum-row"><span>Taxable Value</span><strong>' + fmtInrHtml(norm.taxableAmount) + '</strong></div>' : '') +
+            (norm.tax > 0
+                ? (norm.isSameState
+                    ? '<div class="dti-sum-row"><span>CGST (' + (norm.gstRate / 2) + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')</span><strong>' + fmtInrHtml(norm.cgst) + '</strong></div>' +
+                      '<div class="dti-sum-row"><span>SGST (' + (norm.gstRate / 2) + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')</span><strong>' + fmtInrHtml(norm.sgst) + '</strong></div>'
+                    : '<div class="dti-sum-row"><span>IGST (' + norm.gstRate + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')</span><strong>' + fmtInrHtml(norm.igst) + '</strong></div>')
+                : '') +
+            '<div class="dti-sum-row"><span>Shipping</span><strong>' + (norm.shipping > 0 ? fmtInrHtml(norm.shipping) : '<span style="color:#15803D;">FREE</span>') + '</strong></div>' +
+            (norm.codFee > 0 ? '<div class="dti-sum-row"><span>COD Fee</span><strong>' + fmtInrHtml(norm.codFee) + '</strong></div>' : '') +
+            (norm.otherCharges > 0 ? '<div class="dti-sum-row"><span>Other Charges</span><strong>' + fmtInrHtml(norm.otherCharges) + '</strong></div>' : '') +
             '<div class="dti-sum-row grand"><span>Total</span><strong>' + fmtInrHtml(norm.total) + '</strong></div>' +
             '<div class="dti-words"><span>Invoice Amount In Words</span><strong>' + escHtml(numberToIndianWords(norm.total)) + '</strong></div>' +
             '<div class="dti-sum-row"><span>Received (' + escHtml(norm.paymentStatus) + ')</span><strong style="color:' + (norm.isPaid ? '#15803D' : '#8A681F') + ';">' + fmtInrHtml(norm.paidAmount) + '</strong></div>' +
@@ -593,9 +640,17 @@
             '*ITEMS:*\n' + itemLines + '\n' +
             '━━━━━━━━━━━━━━━━\n' +
             'Sub Total: ₹' + fmtNum(norm.subtotal) + '\n' +
-            (norm.tax > 0 ? 'GST: ₹' + fmtNum(norm.tax) + '\n' : 'GST: Inclusive\n') +
-            (norm.shipping > 0 ? 'Shipping: ₹' + fmtNum(norm.shipping) + '\n' : '') +
             (norm.discount > 0 ? 'Discount: -₹' + fmtNum(norm.discount) + '\n' : '') +
+            (norm.walletDiscount > 0 ? 'Wallet / Coins: -₹' + fmtNum(norm.walletDiscount) + '\n' : '') +
+            (norm.tax > 0
+                ? 'Taxable Value: ₹' + fmtNum(norm.taxableAmount) + '\n' +
+                  (norm.isSameState
+                      ? 'CGST (' + (norm.gstRate / 2) + '%): ₹' + fmtNum(norm.cgst) + ' | SGST (' + (norm.gstRate / 2) + '%): ₹' + fmtNum(norm.sgst) + (norm.gstMode === 'inclusive' ? ' (Incl.)' : '') + '\n'
+                      : 'IGST (' + norm.gstRate + '%): ₹' + fmtNum(norm.igst) + (norm.gstMode === 'inclusive' ? ' (Incl.)' : '') + '\n')
+                : 'GST: Inclusive\n') +
+            'Shipping: ' + (norm.shipping > 0 ? '₹' + fmtNum(norm.shipping) : 'FREE') + '\n' +
+            (norm.codFee > 0 ? 'COD Fee: ₹' + fmtNum(norm.codFee) + '\n' : '') +
+            (norm.otherCharges > 0 ? 'Other Charges: ₹' + fmtNum(norm.otherCharges) + '\n' : '') +
             '*GRAND TOTAL: ₹' + fmtNum(norm.total) + '*\n' +
             'Amount in Words: ' + numberToIndianWords(norm.total) + '\n' +
             'Payment: ' + norm.paymentMethod + ' (' + norm.paymentStatus + ')\n' +
@@ -830,8 +885,23 @@
         y -= 20;
         c.line(X, y, X + W, y, 0.09, 0.08, 0.07, 0.9);
 
-        // Summary Split: Left Tax Summary | Right Totals
-        var sumH = 122;
+        // Summary Split: Left Tax Summary | Right Totals (dynamic height so all lines render without overlap)
+        var extraLines = [];
+        if (norm.discount > 0) extraLines.push(['Discount', '-' + fmtRs(norm.discount)]);
+        if (norm.walletDiscount > 0) extraLines.push(['Wallet / Coins', '-' + fmtRs(norm.walletDiscount)]);
+        if (norm.tax > 0) {
+            extraLines.push(['Taxable Value', fmtRs(norm.taxableAmount)]);
+            if (norm.isSameState) {
+                extraLines.push(['CGST (' + (norm.gstRate / 2) + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')', fmtRs(norm.cgst)]);
+                extraLines.push(['SGST (' + (norm.gstRate / 2) + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')', fmtRs(norm.sgst)]);
+            } else {
+                extraLines.push(['IGST (' + norm.gstRate + '%' + (norm.gstMode === 'inclusive' ? ' incl.' : '') + ')', fmtRs(norm.igst)]);
+            }
+        }
+        extraLines.push(['Shipping', norm.shipping > 0 ? fmtRs(norm.shipping) : 'FREE']);
+        if (norm.codFee > 0) extraLines.push(['COD Fee', fmtRs(norm.codFee)]);
+        if (norm.otherCharges > 0) extraLines.push(['Other Charges', fmtRs(norm.otherCharges)]);
+        var sumH = Math.max(132, 98 + extraLines.length * 11);
         if (y - sumH < 95) {
             pageStreams.push(c.build());
             c = createCanvasOps();
@@ -871,27 +941,30 @@
         c.textRight(X + 228, ty - 10, fmtNum(norm.tax), 7.4, true);
         c.textRight(X + 286, ty - 10, fmtNum(norm.tax), 7.4, true);
 
-        // Right: Totals & Words
-        c.text(X + 310, y - 16, 'Sub Total', 8.2, false);
-        c.textRight(X + W - 10, y - 16, fmtRs(norm.subtotal), 8.2, true);
-        if (norm.shipping > 0) {
-            c.text(X + 310, y - 28, 'Shipping', 8, false);
-            c.textRight(X + W - 10, y - 28, fmtRs(norm.shipping), 8, false);
-        } else if (norm.discount > 0) {
-            c.text(X + 310, y - 28, 'Discount', 8, false);
-            c.textRight(X + W - 10, y - 28, '-' + fmtRs(norm.discount), 8, false);
+        // Right: Totals & Words (all non-zero lines, never dropping Discount when Shipping > 0)
+        var ry = y - 14;
+        c.text(X + 310, ry, 'Sub Total', 8.0, false);
+        c.textRight(X + W - 10, ry, fmtRs(norm.subtotal), 8.0, true);
+        ry -= 11;
+        for (var ei = 0; ei < extraLines.length; ei++) {
+            c.text(X + 310, ry, extraLines[ei][0], 7.4, false);
+            c.textRight(X + W - 10, ry, extraLines[ei][1], 7.4, false);
+            ry -= 11;
         }
-        c.rectFill(X + 301, y - 52, W - 302, 19, 0.98, 0.96, 0.91);
-        c.text(X + 310, y - 45, 'Total', 9.5, true, 0.09, 0.08, 0.07);
-        c.textRight(X + W - 10, y - 45, fmtRs(norm.total), 9.8, true, 0.54, 0.41, 0.12);
-        c.text(X + 310, y - 64, 'INVOICE AMOUNT IN WORDS', 6.8, true, 0.54, 0.41, 0.12);
+        ry -= 3;
+        c.rectFill(X + 301, ry - 6, W - 302, 18, 0.98, 0.96, 0.91);
+        c.text(X + 310, ry, 'Total', 9.2, true, 0.09, 0.08, 0.07);
+        c.textRight(X + W - 10, ry, fmtRs(norm.total), 9.5, true, 0.54, 0.41, 0.12);
+        ry -= 18;
+        c.text(X + 310, ry, 'INVOICE AMOUNT IN WORDS', 6.6, true, 0.54, 0.41, 0.12);
         var wLines = wrapLines(numberToIndianWords(norm.total), 42);
-        c.text(X + 310, y - 75, wLines[0] || '', 7.6, true);
-        if (wLines[1]) c.text(X + 310, y - 84, wLines[1], 7.6, true);
-        c.text(X + 310, y - 98, 'Received (' + norm.paymentStatus + ')', 7.8, false);
-        c.textRight(X + W - 10, y - 98, fmtRs(norm.paidAmount), 8, true, norm.isPaid ? 0.08 : 0.54, norm.isPaid ? 0.5 : 0.41, 0.15);
-        c.text(X + 310, y - 112, 'Balance Due', 8.2, true);
-        c.textRight(X + W - 10, y - 112, fmtRs(norm.balanceAmount), 8.2, true, norm.balanceAmount > 0 ? 0.72 : 0.08, norm.balanceAmount > 0 ? 0.11 : 0.5, 0.12);
+        c.text(X + 310, ry - 10, wLines[0] || '', 7.2, true);
+        if (wLines[1]) c.text(X + 310, ry - 19, wLines[1], 7.2, true);
+        var payY = ry - (wLines[1] ? 31 : 22);
+        c.text(X + 310, payY, 'Received (' + norm.paymentStatus + ')', 7.6, false);
+        c.textRight(X + W - 10, payY, fmtRs(norm.paidAmount), 7.8, true, norm.isPaid ? 0.08 : 0.54, norm.isPaid ? 0.5 : 0.41, 0.15);
+        c.text(X + 310, payY - 12, 'Balance Due', 7.9, true);
+        c.textRight(X + W - 10, payY - 12, fmtRs(norm.balanceAmount), 7.9, true, norm.balanceAmount > 0 ? 0.72 : 0.08, norm.balanceAmount > 0 ? 0.11 : 0.5, 0.12);
 
         // Footer: Terms & Signatory
         c.text(X + 12, sumBot - 18, 'TERMS AND CONDITIONS', 7.8, true, 0.54, 0.41, 0.12);

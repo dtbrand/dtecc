@@ -13,6 +13,7 @@ import {
     checkRateLimit,
     clearRateLimit,
     computeB2bDashboardSummary,
+    computeOrderPricing,
     csvCell,
     enrichB2bOrders,
     ensureB2bAndLinkSchema,
@@ -22,10 +23,12 @@ import {
     generatePrivateLinkCode,
     getBrandIdentity,
     getSigningSecret,
+    getStorePricingSettings,
     getTicketsForCustomer,
     getWalletForCustomer,
     hashPassword,
     invalidateBrandIdentityCache,
+    invalidatePricingSettingsCache,
     jsonResponse,
     logAudit,
     normalizePhone10,
@@ -4720,9 +4723,23 @@ async function handleOrders(request, url, env, session) {
             }
             discount = cRes.discount;
         }
-        const afterDisc = Math.max(0, subtotal - discount);
-        const shippingFee = afterDisc >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_RATE;
-        const totalAmount = Math.round((afterDisc + shippingFee) * 100) / 100;
+        const channel =
+            session.userRole === 'wholesale' || session.userRole === 'reseller'
+                ? session.userRole
+                : session.userRole === 'retailer'
+                  ? 'retailer'
+                  : 'retail';
+        const pricing = await computeOrderPricing(env, {
+            items: orderItems,
+            subtotal,
+            couponDiscount: discount,
+            walletDiscount: 0,
+            channel,
+            state: shipState,
+            paymentMethod,
+        });
+        const shippingFee = pricing.shipping_fee;
+        const totalAmount = pricing.total_amount;
         const randNum = 100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
         const canUseRequestedOrderNum =
             /^DT-ORD-[A-Z0-9]{4,12}$/.test(requestedOrderNum) &&
@@ -4730,12 +4747,10 @@ async function handleOrders(request, url, env, session) {
                 .bind(requestedOrderNum)
                 .first());
         const orderNumber = canUseRequestedOrderNum ? requestedOrderNum : `DT-ORD-${randNum}`;
-        const channel =
-            session.userRole === 'wholesale' || session.userRole === 'reseller' ? session.userRole : 'retail';
 
         const ins = await env.DB.prepare(
-            `INSERT INTO orders (order_number, session_id, customer_id, customer_name, customer_phone, customer_email, shipping_address, city, state, pincode, channel, subtotal, discount, gst_amount, shipping_fee, total_amount, coupon_code, payment_method, payment_status, fulfillment_status, utr_reference, notes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'pending', 'processing', ?, ?)`
+            `INSERT INTO orders (order_number, session_id, customer_id, customer_name, customer_phone, customer_email, shipping_address, city, state, pincode, channel, subtotal, discount, wallet_discount, taxable_amount, gst_rate, gst_mode, gst_amount, cgst_amount, sgst_amount, igst_amount, shipping_fee, cod_fee, other_charges, total_amount, coupon_code, payment_method, payment_status, fulfillment_status, utr_reference, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'processing', ?, ?)`
         )
             .bind(
                 orderNumber,
@@ -4749,10 +4764,20 @@ async function handleOrders(request, url, env, session) {
                 shipState,
                 shipPincode,
                 channel,
-                subtotal,
-                discount,
-                shippingFee,
-                totalAmount,
+                pricing.subtotal,
+                pricing.coupon_discount,
+                pricing.wallet_discount,
+                pricing.taxable_amount,
+                pricing.gst_rate,
+                pricing.gst_mode,
+                pricing.gst_amount,
+                pricing.cgst_amount,
+                pricing.sgst_amount,
+                pricing.igst_amount,
+                pricing.shipping_fee,
+                pricing.cod_fee,
+                pricing.other_charges,
+                pricing.total_amount,
                 couponCode,
                 paymentMethod,
                 String(body.utr_reference || ''),
@@ -4986,11 +5011,45 @@ async function handleOrders(request, url, env, session) {
                 .catch(() => {});
         }
 
+        const ordBrand = await getBrandIdentity(env);
+        const fmtInr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+        const itemLinesText = orderItems
+            .slice(0, 8)
+            .map((it) => `• ${it.quantity}× ${it.product_title}${it.sku ? ` (${it.sku})` : ''} — ${fmtInr(it.total_price)}`)
+            .join('\n');
+        const gstLineText = pricing.is_intra_state
+            ? `CGST (${pricing.gst_rate / 2}%): ${fmtInr(pricing.cgst_amount)} | SGST (${pricing.gst_rate / 2}%): ${fmtInr(pricing.sgst_amount)}`
+            : `IGST (${pricing.gst_rate}%): ${fmtInr(pricing.igst_amount)}`;
+        const waBreakdown = [
+            `Namaste ${customerName}! Your *${ordBrand.name}* order *#${orderNumber}* is confirmed.`,
+            '',
+            itemLinesText,
+            '',
+            `Items Subtotal: ${fmtInr(pricing.subtotal)}`,
+            pricing.coupon_discount > 0 ? `Discount${couponCode ? ` (${couponCode})` : ''}: -${fmtInr(pricing.coupon_discount)}` : '',
+            pricing.shipping_fee > 0 ? `Shipping: ${fmtInr(pricing.shipping_fee)}` : 'Shipping: FREE',
+            pricing.cod_fee > 0 ? `COD Fee: ${fmtInr(pricing.cod_fee)}` : '',
+            pricing.other_charges > 0 ? `Other Charges: ${fmtInr(pricing.other_charges)}` : '',
+            pricing.gst_amount > 0 ? `${gstLineText} (${pricing.gst_mode === 'inclusive' ? 'Incl.' : 'Added'})` : '',
+            `*Grand Total: ${fmtInr(pricing.total_amount)}* (${String(paymentMethod || 'COD').toUpperCase()})`,
+            '',
+            `Track order: ${url.origin}/track.php?order=${encodeURIComponent(orderNumber)}`,
+        ]
+            .filter((x) => x !== '')
+            .join('\n');
+
         if (customerEmail) {
+            const emailRows = orderItems
+                .slice(0, 20)
+                .map(
+                    (it) =>
+                        `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;">${escapeHtml(it.product_title)}${it.sku ? ` <small style="color:#64748b;">(${escapeHtml(it.sku)})</small>` : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:center;">${Number(it.quantity || 1)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right;">${fmtInr(it.total_price)}</td></tr>`
+                )
+                .join('');
             await sendTransactionalEmail(env, {
                 to: customerEmail,
-                subject: `Order Confirmed: ${orderNumber} — DT Brand's`,
-                html: `<p>Namaste ${escapeHtml(customerName)},</p><p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> totaling <strong>₹${totalAmount.toLocaleString('en-IN')}</strong>.</p>`,
+                subject: `Order Confirmed: ${orderNumber} — ${ordBrand.name}`,
+                html: `<div style="font-family:Inter,sans-serif;max-width:580px;margin:0 auto;border:1px solid #e5dec9;border-radius:12px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:16px 20px;font-weight:800;font-size:17px;">${escapeHtml(ordBrand.name)}</div><div style="padding:20px;color:#181512;"><p>Namaste <strong>${escapeHtml(customerName)}</strong>,</p><p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> (${escapeHtml(String(paymentMethod || 'COD').toUpperCase())}).</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;"><thead><tr style="background:#faf5e8;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Amount</th></tr></thead><tbody>${emailRows}</tbody></table><div style="font-size:13px;line-height:1.7;border-top:1px solid #e5dec9;padding-top:10px;"><div>Items Subtotal: <strong>${fmtInr(pricing.subtotal)}</strong></div>${pricing.coupon_discount > 0 ? `<div style="color:#15803d;">Discount: <strong>-${fmtInr(pricing.coupon_discount)}</strong></div>` : ''}<div>Shipping: <strong>${pricing.shipping_fee > 0 ? fmtInr(pricing.shipping_fee) : 'FREE'}</strong></div>${pricing.cod_fee > 0 ? `<div>COD Fee: <strong>${fmtInr(pricing.cod_fee)}</strong></div>` : ''}${pricing.other_charges > 0 ? `<div>Other Charges: <strong>${fmtInr(pricing.other_charges)}</strong></div>` : ''}${pricing.gst_amount > 0 ? `<div style="color:#475569;">${escapeHtml(gstLineText)} (${pricing.gst_mode === 'inclusive' ? 'Included' : 'Added'})</div>` : ''}<div style="font-size:16px;margin-top:6px;">Grand Total: <strong>${fmtInr(pricing.total_amount)}</strong></div></div><p style="margin:16px 0 0;"><a href="${escapeHtml(url.origin)}/track.php?order=${encodeURIComponent(orderNumber)}" style="display:inline-block;background:#181512;color:#f8d67a;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Track Order</a></p></div></div>`,
                 eventType: 'order_confirmation',
                 orderNumber,
             });
@@ -5000,7 +5059,7 @@ async function handleOrders(request, url, env, session) {
                 to: customerPhone,
                 subject: `Order Confirmed — ${orderNumber}`,
                 templateKey: 'order_confirmation',
-                text: `Namaste ${customerName}! Thank you for your DT Brand's order #${orderNumber} totaling ₹${totalAmount.toLocaleString('en-IN')} (${String(paymentMethod || 'COD').toUpperCase()}). Track your order: ${url.origin}/track.php`,
+                text: waBreakdown,
             });
         }
 
@@ -5008,15 +5067,27 @@ async function handleOrders(request, url, env, session) {
             {
                 success: true,
                 order_number: orderNumber,
+                pricing,
                 order: {
                     id: orderId,
                     order_number: orderNumber,
                     customer_name: customerName,
                     customer_phone: customerPhone,
-                    subtotal,
-                    discount,
-                    shipping_fee: shippingFee,
-                    total_amount: totalAmount,
+                    subtotal: pricing.subtotal,
+                    discount: pricing.coupon_discount,
+                    wallet_discount: pricing.wallet_discount,
+                    taxable_amount: pricing.taxable_amount,
+                    gst_rate: pricing.gst_rate,
+                    gst_mode: pricing.gst_mode,
+                    gst_amount: pricing.gst_amount,
+                    cgst_amount: pricing.cgst_amount,
+                    sgst_amount: pricing.sgst_amount,
+                    igst_amount: pricing.igst_amount,
+                    is_intra_state: pricing.is_intra_state,
+                    shipping_fee: pricing.shipping_fee,
+                    cod_fee: pricing.cod_fee,
+                    other_charges: pricing.other_charges,
+                    total_amount: pricing.total_amount,
                     payment_method: paymentMethod,
                     payment_status: 'pending',
                     items: orderItems,
@@ -8450,7 +8521,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             }
             // sales, orders, revenue, pnl
             const r = await env.DB.prepare(
-                'SELECT order_number, customer_name, customer_phone, city, state, channel, subtotal, discount, gst_amount, shipping_fee, total_amount, payment_method, payment_status, fulfillment_status, created_at FROM orders ORDER BY id DESC'
+                'SELECT order_number, customer_name, customer_phone, city, state, channel, subtotal, discount, wallet_discount, taxable_amount, gst_rate, gst_amount, cgst_amount, sgst_amount, igst_amount, shipping_fee, cod_fee, other_charges, total_amount, payment_method, payment_status, fulfillment_status, created_at FROM orders ORDER BY id DESC'
             ).all();
             const list = (r.results || []).filter(
                 (o) => channel === 'all' || !channel || String(o.channel || '').toLowerCase() === channel
@@ -8465,8 +8536,16 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     'channel',
                     'subtotal',
                     'discount',
+                    'wallet_discount',
+                    'taxable_amount',
+                    'gst_rate',
                     'gst_amount',
+                    'cgst_amount',
+                    'sgst_amount',
+                    'igst_amount',
                     'shipping_fee',
+                    'cod_fee',
+                    'other_charges',
                     'total_amount',
                     'payment_method',
                     'payment_status',
@@ -8482,8 +8561,16 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     o.channel,
                     o.subtotal,
                     o.discount,
+                    o.wallet_discount || 0,
+                    o.taxable_amount || 0,
+                    o.gst_rate || 5,
                     o.gst_amount,
+                    o.cgst_amount || 0,
+                    o.sgst_amount || 0,
+                    o.igst_amount || 0,
                     o.shipping_fee,
+                    o.cod_fee || 0,
+                    o.other_charges || 0,
                     o.total_amount,
                     o.payment_method,
                     o.payment_status,
@@ -8856,9 +8943,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             'default_courier',
             'tax_rate',
             'gst_enabled',
+            'gst_mode',
             'gst_rate_apparel',
             'gst_threshold_amount',
             'gst_rate_above_threshold',
+            'cod_fee',
+            'other_charges',
             'maintenance_mode',
             'upi_vpa',
             'ai_provider',
@@ -8952,6 +9042,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 savedCount++;
             }
             invalidateBrandIdentityCache();
+            invalidatePricingSettingsCache();
             await logAudit(
                 env,
                 session.admin.email,
@@ -13653,10 +13744,20 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             if (couponInfo.valid) discount = couponInfo.discount;
             else warnings.push(couponInfo.message);
         }
-        const afterDisc = Math.max(0, subtotal - discount);
-        const freeShip = afterDisc >= FREE_SHIPPING_THRESHOLD || afterDisc === 0;
-        const shipping = freeShip ? 0 : STANDARD_SHIPPING_RATE;
-        const grandTotal = Math.round((afterDisc + shipping) * 100) / 100;
+        const cartState = String(body.state || url.searchParams.get('state') || '').trim();
+        const cartPayMethod = String(body.payment_method || url.searchParams.get('payment_method') || '').trim();
+        const pricing = await computeOrderPricing(env, {
+            items: validated,
+            subtotal,
+            couponDiscount: discount,
+            walletDiscount: 0,
+            channel: session.userRole,
+            state: cartState,
+            paymentMethod: cartPayMethod,
+        });
+        const freeShip = pricing.free_shipping;
+        const shipping = pricing.shipping_fee;
+        const grandTotal = pricing.total_amount;
         if (auditRes.errors.length > 0) {
             return jsonResponse(
                 {
@@ -13669,14 +13770,26 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     total_qty: totalQty,
                     items: validated,
                     cart: validated,
-                    pricing: { subtotal, discount, shipping, grand_total: grandTotal },
-                    subtotal,
-                    discount,
+                    pricing,
+                    subtotal: pricing.subtotal,
+                    discount: pricing.coupon_discount,
+                    wallet_discount: pricing.wallet_discount,
+                    taxable_amount: pricing.taxable_amount,
+                    gst_rate: pricing.gst_rate,
+                    gst_mode: pricing.gst_mode,
+                    gst_amount: pricing.gst_amount,
+                    cgst_amount: pricing.cgst_amount,
+                    sgst_amount: pricing.sgst_amount,
+                    igst_amount: pricing.igst_amount,
                     shipping,
+                    shipping_fee: pricing.shipping_fee,
+                    cod_fee: pricing.cod_fee,
+                    other_charges: pricing.other_charges,
                     grand_total: grandTotal,
+                    total_amount: grandTotal,
                     free_shipping: freeShip,
-                    free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
-                    shipping_rate: STANDARD_SHIPPING_RATE,
+                    free_shipping_threshold: pricing.free_shipping_threshold,
+                    shipping_rate: pricing.shipping_rate,
                 },
                 400
             );
@@ -13688,15 +13801,27 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             total_qty: totalQty,
             items: validated,
             cart: validated,
-            pricing: { subtotal, discount, shipping, grand_total: grandTotal },
-            subtotal,
-            discount,
+            pricing,
+            subtotal: pricing.subtotal,
+            discount: pricing.coupon_discount,
+            wallet_discount: pricing.wallet_discount,
+            taxable_amount: pricing.taxable_amount,
+            gst_rate: pricing.gst_rate,
+            gst_mode: pricing.gst_mode,
+            gst_amount: pricing.gst_amount,
+            cgst_amount: pricing.cgst_amount,
+            sgst_amount: pricing.sgst_amount,
+            igst_amount: pricing.igst_amount,
             shipping,
+            shipping_fee: pricing.shipping_fee,
+            cod_fee: pricing.cod_fee,
+            other_charges: pricing.other_charges,
             grand_total: grandTotal,
+            total_amount: grandTotal,
             coupon_info: couponInfo,
             free_shipping: freeShip,
-            free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
-            shipping_rate: STANDARD_SHIPPING_RATE,
+            free_shipping_threshold: pricing.free_shipping_threshold,
+            shipping_rate: pricing.shipping_rate,
             warnings,
         });
     }

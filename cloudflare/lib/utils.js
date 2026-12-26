@@ -356,6 +356,14 @@ export async function ensureRuntimeSchema(env) {
         "ALTER TABLE orders ADD COLUMN billing_address TEXT DEFAULT ''",
         "ALTER TABLE orders ADD COLUMN billing_firm TEXT DEFAULT ''",
         "ALTER TABLE orders ADD COLUMN billing_gstin TEXT DEFAULT ''",
+        'ALTER TABLE orders ADD COLUMN wallet_discount REAL DEFAULT 0',
+        'ALTER TABLE orders ADD COLUMN taxable_amount REAL DEFAULT 0',
+        "ALTER TABLE orders ADD COLUMN gst_mode TEXT DEFAULT 'inclusive'",
+        'ALTER TABLE orders ADD COLUMN cgst_amount REAL DEFAULT 0',
+        'ALTER TABLE orders ADD COLUMN sgst_amount REAL DEFAULT 0',
+        'ALTER TABLE orders ADD COLUMN igst_amount REAL DEFAULT 0',
+        'ALTER TABLE orders ADD COLUMN cod_fee REAL DEFAULT 0',
+        'ALTER TABLE orders ADD COLUMN other_charges REAL DEFAULT 0',
         "ALTER TABLE orders ADD COLUMN payment_gateway TEXT DEFAULT ''",
         "ALTER TABLE orders ADD COLUMN gateway_payment_id TEXT DEFAULT ''",
         "ALTER TABLE orders ADD COLUMN updated_at TEXT DEFAULT NULL",
@@ -2205,15 +2213,50 @@ export async function enrichB2bOrders(env, rawOrders) {
         const itemQtySum = items.reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0);
         const qty = items.length > 0 ? itemQtySum : Math.max(1, Number(ord.items_count || ord.qty || 1));
         const total = Number(ord.total_amount ?? ord.total ?? 0);
-        const tax = Number(ord.gst_amount ?? ord.tax_amount ?? ord.tax ?? 0);
-        const discount = Number(ord.discount_amount ?? ord.discount ?? 0);
+        const couponDisc = Number(ord.discount_amount ?? ord.discount ?? 0);
+        const walletDisc = Number(ord.wallet_discount ?? 0);
         const shippingFee = Number(ord.shipping_fee ?? 0);
+        const codFee = Number(ord.cod_fee ?? 0);
+        const otherCharges = Number(ord.other_charges ?? 0);
         let subtotal = Number(ord.subtotal ?? ord.sub_total ?? 0);
         if (subtotal <= 0 && items.length > 0) {
             subtotal = Math.round(items.reduce((s, it) => s + Number(it.total_price || 0), 0) * 100) / 100;
         }
+        const netGoods = Math.max(0, Math.round((subtotal - couponDisc - walletDisc) * 100) / 100);
+        const gstMode = String(ord.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+        const gstRate = Number(ord.gst_rate ?? 5) >= 0 ? Number(ord.gst_rate ?? 5) : 5;
+        let tax = Number(ord.gst_amount ?? ord.tax_amount ?? ord.tax ?? 0);
+        let taxableAmount = Number(ord.taxable_amount ?? 0);
+        if (tax <= 0 && gstRate > 0 && netGoods > 0) {
+            if (gstMode === 'inclusive') {
+                taxableAmount = Math.round((netGoods / (1 + gstRate / 100)) * 100) / 100;
+                tax = Math.round((netGoods - taxableAmount) * 100) / 100;
+            } else {
+                taxableAmount = netGoods;
+                tax = Math.round(netGoods * (gstRate / 100) * 100) / 100;
+            }
+        } else if (taxableAmount <= 0 && netGoods > 0) {
+            taxableAmount =
+                gstMode === 'inclusive'
+                    ? Math.round((netGoods - tax) * 100) / 100
+                    : netGoods;
+        }
+        const shipStateLower = String(ord.state || ord.shipping_state || '').toLowerCase();
+        const isIntraState = !shipStateLower || shipStateLower.includes('gujarat') || shipStateLower.includes('24');
+        let cgstAmount = Number(ord.cgst_amount ?? 0);
+        let sgstAmount = Number(ord.sgst_amount ?? 0);
+        let igstAmount = Number(ord.igst_amount ?? 0);
+        if (tax > 0 && cgstAmount <= 0 && sgstAmount <= 0 && igstAmount <= 0) {
+            if (isIntraState) {
+                cgstAmount = Math.round((tax / 2) * 100) / 100;
+                sgstAmount = Math.round((tax - cgstAmount) * 100) / 100;
+            } else {
+                igstAmount = tax;
+            }
+        }
+        const discount = couponDisc;
         if (subtotal <= 0 && total > 0) {
-            subtotal = Math.max(0, Math.round((total - tax - shippingFee + discount) * 100) / 100);
+            subtotal = Math.max(0, Math.round((total - (gstMode === 'exclusive' ? tax : 0) - shippingFee - codFee - otherCharges + couponDisc + walletDisc) * 100) / 100);
         }
         const unitPrice =
             first && Number(first.unit_price) > 0
@@ -2255,11 +2298,21 @@ export async function enrichB2bOrders(env, rawOrders) {
             unitPrice,
             unit_price: unitPrice,
             subtotal,
+            taxable_amount: taxableAmount,
+            gst_rate: gstRate,
+            gst_mode: gstMode,
             tax,
             gst_amount: tax,
+            cgst_amount: cgstAmount,
+            sgst_amount: sgstAmount,
+            igst_amount: igstAmount,
+            is_intra_state: isIntraState,
             discount,
             discount_amount: discount,
+            wallet_discount: walletDisc,
             shipping_fee: shippingFee,
+            cod_fee: codFee,
+            other_charges: otherCharges,
             total,
             total_amount: total,
             payment: ord.payment_method || ord.payment || 'Online Payment',
@@ -2681,4 +2734,176 @@ export function applyBrandHtml(html, brand) {
         if (!/jai\s+hanuman/i.test(chunk)) return full;
         return prefix + replaceInText(chunk, htmlSafe);
     });
+}
+
+// ── Authoritative Order Pricing Engine (Single Source of Truth from D1 `settings`) ──
+let _pricingSettingsCache = null;
+let _pricingSettingsCacheTs = 0;
+
+export function invalidatePricingSettingsCache() {
+    _pricingSettingsCache = null;
+    _pricingSettingsCacheTs = 0;
+}
+
+export async function getStorePricingSettings(env, opts = {}) {
+    const now = Date.now();
+    if (!opts.force && _pricingSettingsCache && now - _pricingSettingsCacheTs < 10000) {
+        return _pricingSettingsCache;
+    }
+    const defaults = {
+        free_shipping_threshold: 1999,
+        flat_shipping_retail: 99,
+        flat_shipping_trade: 99,
+        gst_enabled: true,
+        gst_mode: 'inclusive', // 'inclusive' keeps checkout prices tax-paid while splitting exact CGST/SGST or IGST
+        gst_rate_apparel: 5,
+        gst_threshold_amount: 1000,
+        gst_rate_above_threshold: 12,
+        cod_fee: 0,
+        other_charges: 0,
+        seller_state: '24-Gujarat',
+    };
+    if (!env || !env.DB) return defaults;
+    try {
+        const res = await env.DB.prepare(
+            "SELECT key_name, value FROM settings WHERE key_name IN ('free_shipping_threshold','flat_shipping_retail','flat_shipping_trade','gst_enabled','gst_mode','gst_rate_apparel','gst_threshold_amount','gst_rate_above_threshold','tax_rate','cod_fee','other_charges','company_state')"
+        ).all();
+        const m = {};
+        for (const r of res?.results || []) {
+            const v = String(r.value ?? '').trim();
+            if (v !== '') m[String(r.key_name || '')] = v;
+        }
+        const parseNonNeg = (raw, fb) => {
+            if (raw === undefined || raw === '') return fb;
+            const n = Number(raw);
+            return Number.isFinite(n) && n >= 0 ? n : fb;
+        };
+        const rawGstEn = String(m.gst_enabled ?? '').toLowerCase();
+        const gstEnabled = rawGstEn === '' ? true : !['0', 'false', 'no', 'off'].includes(rawGstEn);
+        const gstMode = String(m.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+        const cfg = {
+            free_shipping_threshold: parseNonNeg(m.free_shipping_threshold, defaults.free_shipping_threshold),
+            flat_shipping_retail: parseNonNeg(m.flat_shipping_retail, defaults.flat_shipping_retail),
+            flat_shipping_trade: parseNonNeg(m.flat_shipping_trade, parseNonNeg(m.flat_shipping_retail, defaults.flat_shipping_trade)),
+            gst_enabled: gstEnabled,
+            gst_mode: gstMode,
+            gst_rate_apparel: parseNonNeg(m.gst_rate_apparel ?? m.tax_rate, defaults.gst_rate_apparel),
+            gst_threshold_amount: parseNonNeg(m.gst_threshold_amount, defaults.gst_threshold_amount),
+            gst_rate_above_threshold: parseNonNeg(m.gst_rate_above_threshold, defaults.gst_rate_above_threshold),
+            cod_fee: parseNonNeg(m.cod_fee, defaults.cod_fee),
+            other_charges: parseNonNeg(m.other_charges, defaults.other_charges),
+            seller_state: m.company_state || defaults.seller_state,
+        };
+        _pricingSettingsCache = cfg;
+        _pricingSettingsCacheTs = now;
+        return cfg;
+    } catch {
+        return defaults;
+    }
+}
+
+export async function computeOrderPricing(env, opts = {}) {
+    const cfg = await getStorePricingSettings(env);
+    const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const items = Array.isArray(opts.items) ? opts.items : [];
+    const rawSubtotal =
+        opts.subtotal !== undefined && Number(opts.subtotal) >= 0
+            ? Number(opts.subtotal)
+            : items.reduce((s, it) => s + Number(it.total_price ?? Number(it.unit_price || 0) * Number(it.quantity || 1)), 0);
+    const subtotal = round2(Math.max(0, rawSubtotal));
+    const couponDiscount = round2(Math.max(0, Math.min(subtotal, Number(opts.couponDiscount ?? opts.discount ?? 0))));
+    const afterCoupon = round2(Math.max(0, subtotal - couponDiscount));
+    const walletDiscount = round2(Math.max(0, Math.min(afterCoupon, Number(opts.walletDiscount || 0))));
+    const netGoods = round2(Math.max(0, afterCoupon - walletDiscount));
+
+    const ch = String(opts.channel || 'retail').toLowerCase();
+    const isTrade = ch === 'wholesale' || ch === 'wholesaler' || ch === 'retailer';
+    const shippingRate = isTrade ? cfg.flat_shipping_trade : cfg.flat_shipping_retail;
+    const freeShipping = netGoods === 0 || netGoods >= cfg.free_shipping_threshold;
+    const shippingFee = freeShipping ? 0 : round2(shippingRate);
+
+    const payMethod = String(opts.paymentMethod || '').toLowerCase();
+    const codFee = netGoods > 0 && (payMethod === 'cod' || payMethod === 'cash_on_delivery') ? round2(cfg.cod_fee) : 0;
+    const otherCharges = netGoods > 0 ? round2(cfg.other_charges) : 0;
+
+    // Determine effective Indian apparel GST rate from line items vs threshold slab
+    let gstRate = cfg.gst_enabled ? cfg.gst_rate_apparel : 0;
+    if (cfg.gst_enabled && items.length > 0 && netGoods > 0) {
+        let weightedRateSum = 0;
+        let lineSum = 0;
+        for (const it of items) {
+            const unit = Number(it.unit_price ?? it.price ?? 0);
+            const qty = Math.max(1, Number(it.quantity ?? it.qty ?? 1));
+            const lineVal = Number(it.total_price ?? unit * qty);
+            if (lineVal <= 0) continue;
+            const itemRate = unit > cfg.gst_threshold_amount ? cfg.gst_rate_above_threshold : cfg.gst_rate_apparel;
+            weightedRateSum += lineVal * itemRate;
+            lineSum += lineVal;
+        }
+        if (lineSum > 0) {
+            gstRate = round2(weightedRateSum / lineSum);
+        }
+    }
+
+    let taxableAmount = netGoods;
+    let gstAmount = 0;
+    if (cfg.gst_enabled && gstRate > 0 && netGoods > 0) {
+        if (cfg.gst_mode === 'inclusive') {
+            taxableAmount = round2(netGoods / (1 + gstRate / 100));
+            gstAmount = round2(netGoods - taxableAmount);
+        } else {
+            taxableAmount = netGoods;
+            gstAmount = round2(netGoods * (gstRate / 100));
+        }
+    }
+
+    const sellerLower = String(cfg.seller_state || '24-Gujarat').toLowerCase();
+    const buyerLower = String(opts.state || '').toLowerCase().trim();
+    const isIntraState =
+        !buyerLower ||
+        ((sellerLower.includes('gujarat') || sellerLower.includes('24')) &&
+            (buyerLower.includes('gujarat') || buyerLower.includes('24')));
+    let cgstAmount = 0;
+    let sgstAmount = 0;
+    let igstAmount = 0;
+    if (gstAmount > 0) {
+        if (isIntraState) {
+            cgstAmount = round2(gstAmount / 2);
+            sgstAmount = round2(gstAmount - cgstAmount);
+        } else {
+            igstAmount = gstAmount;
+        }
+    }
+
+    const totalAmount =
+        cfg.gst_mode === 'exclusive'
+            ? round2(netGoods + gstAmount + shippingFee + codFee + otherCharges)
+            : round2(netGoods + shippingFee + codFee + otherCharges);
+
+    return {
+        subtotal,
+        discount: couponDiscount,
+        coupon_discount: couponDiscount,
+        wallet_discount: walletDiscount,
+        net_goods: netGoods,
+        taxable_amount: taxableAmount,
+        gst_enabled: cfg.gst_enabled,
+        gst_mode: cfg.gst_mode,
+        gst_rate: gstRate,
+        gst_amount: gstAmount,
+        cgst_amount: cgstAmount,
+        sgst_amount: sgstAmount,
+        igst_amount: igstAmount,
+        is_intra_state: isIntraState,
+        shipping_fee: shippingFee,
+        shipping: shippingFee,
+        free_shipping: freeShipping,
+        free_shipping_threshold: cfg.free_shipping_threshold,
+        shipping_rate: shippingRate,
+        cod_fee: codFee,
+        other_charges: otherCharges,
+        total_amount: totalAmount,
+        grand_total: totalAmount,
+        currency: 'INR',
+    };
 }
