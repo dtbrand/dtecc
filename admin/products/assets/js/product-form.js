@@ -738,6 +738,10 @@
             })
             .then(function (res) {
                 if (!res || res.success !== true) {
+                    if (res && res.current_version) {
+                        var verField = document.getElementById('pFormVersion');
+                        if (verField) verField.value = String(res.current_version);
+                    }
                     throw new Error(res && res.message ? res.message : 'The server rejected the request.');
                 }
                 return res;

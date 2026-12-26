@@ -925,6 +925,7 @@ export function normalizeProduct(row, userRole = 'guest') {
 
     const out = {
         id: Number(row.id),
+        version: Number(row.version || 1),
         sku: row.sku,
         hsn: row.hsn || '',
         title: row.title,

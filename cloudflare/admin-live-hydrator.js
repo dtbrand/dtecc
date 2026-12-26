@@ -4346,6 +4346,7 @@
                             window.dtOnSellingTypeChange(prod.selling_type || 'single_piece');
                         }
 
+                        setValById('pFormVersion', String(Number(prod.version || 1)));
                         setValById('pFormName', isClone ? (prod.title || '') + ' (Copy)' : prod.title || '');
                         setValById('pFormSku', isClone ? (prod.sku || '') + '-COPY' : prod.sku || '');
                         setValById('pFormOccasion', prod.occasion || '');
