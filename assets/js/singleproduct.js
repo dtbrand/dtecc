@@ -2757,12 +2757,25 @@
                 var mcqUnit = wMcq === 1 ? 'Piece' : 'Pieces';
                 var mcqLotTotal = Math.round(pPrice * wMcq);
                 var wsHasMultiSize = pSizes.length > 1;
+                var mcqDotsHtml = wsVars
+                    .slice(0, 10)
+                    .map(function (wsv) {
+                        var cNm = wsv.color || wsv.color_name || 'Standard';
+                        return (
+                            '<span title="' +
+                            escPdpHtml(cNm) +
+                            '" style="width:14px;height:14px;border-radius:50%;background:' +
+                            escPdpHtml(resolvePdpColorHex(cNm, prod)) +
+                            ';display:inline-block;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(138,104,31,0.45);margin-left:-4px;"></span>'
+                        );
+                    })
+                    .join('');
                 var wsDiv = document.createElement('div');
                 wsDiv.className = 'pdp-mcq-wholesale-section';
                 wsDiv.style.cssText =
-                    'background:linear-gradient(135deg,#FFFDF8 0%,#FAF5E8 100%);border:1.5px solid #D4AF37;border-radius:12px;padding:12px 14px;color:#181512;margin:12px 0;box-shadow:0 2px 12px rgba(138,104,31,0.10);';
+                    'background:linear-gradient(135deg,#FFFDF8 0%,#FAF5E8 100%);border:1.5px solid #D4AF37;border-radius:12px;padding:10px 14px;color:#181512;margin:12px 0;box-shadow:0 2px 10px rgba(138,104,31,0.09);';
                 wsDiv.innerHTML =
-                    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                     '<div style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#181512 0%,#2A241E 100%);color:#FFE57F;border:1px solid #D4AF37;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:800;letter-spacing:0.4px;">' +
                     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#D4AF37" stroke-width="2.3"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>' +
                     '<span>MCQ ' +
@@ -2775,12 +2788,18 @@
                     ' / pc &bull; <strong style="color:#181512;">₹' +
                     mcqLotTotal.toLocaleString('en-IN') +
                     '</strong> set</div></div>' +
-                    '<div style="font-size:11px;color:#64748B;margin-bottom:8px;line-height:1.4;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(212,175,55,0.45);">' +
+                    '<div style="display:inline-flex;align-items:center;gap:8px;min-width:0;">' +
+                    '<span style="display:inline-flex;align-items:center;padding-left:4px;">' +
+                    mcqDotsHtml +
+                    '</span>' +
+                    '<span style="font-size:11px;color:#5A4210;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                     (wsHasMultiSize
-                        ? 'All ' + wMcq + ' pieces (' + Math.max(1, pColors.length) + ' colours) included in 1 MCQ set'
-                        : 'All ' + wMcq + ' shades included in 1 MCQ set — tap any shade to preview') +
-                    '</div>' +
-                    '<div class="pdp-mcq-shades-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px;">' +
+                        ? wMcq + ' pcs (' + Math.max(1, pColors.length) + ' shades)'
+                        : wMcq + ' assorted shades') +
+                    '</span></div>' +
+                    '<button type="button" id="pdpMcqToggleBtn" onclick="window.togglePdpMcqShades && window.togglePdpMcqShades()" style="border:1px solid #D4AF37;background:#fff;color:#5A4210;border-radius:999px;padding:3px 10px;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">View Shades &#9662;</button></div>' +
+                    '<div id="pdpMcqShadesWrap" class="pdp-mcq-shades-grid" style="display:none;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:9px;">' +
                     wsVars
                         .map(function (wsv, wIdx) {
                             var cNm = wsv.color || wsv.color_name || 'Standard';
@@ -2796,8 +2815,8 @@
                                   escPdpHtml(cImg) +
                                   '" alt="' +
                                   escPdpHtml(cNm) +
-                                  '" style="width:26px;height:26px;border-radius:6px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
-                                : '<span style="width:22px;height:22px;border-radius:50%;background:' +
+                                  '" style="width:24px;height:24px;border-radius:5px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
+                                : '<span style="width:20px;height:20px;border-radius:50%;background:' +
                                   escPdpHtml(cHex) +
                                   ';display:inline-block;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(138,104,31,0.45);flex-shrink:0;"></span>';
                             return (
@@ -2807,14 +2826,14 @@
                                 escPdpHtml(cNm) +
                                 '" data-mcq-idx="' +
                                 wIdx +
-                                '" onclick="window.previewPdpMcqShade && window.previewPdpMcqShade(this)" style="display:flex;align-items:center;gap:7px;background:#FFFFFF;border:1px solid rgba(212,175,55,0.5);border-radius:8px;padding:6px 8px;font-size:11px;color:#181512;text-align:left;cursor:pointer;transition:all 0.16s ease;width:100%;">' +
+                                '" onclick="window.previewPdpMcqShade && window.previewPdpMcqShade(this)" style="display:flex;align-items:center;gap:6px;background:#FFFFFF;border:1px solid rgba(212,175,55,0.45);border-radius:8px;padding:5px 7px;font-size:10.5px;color:#181512;text-align:left;cursor:pointer;width:100%;">' +
                                 swatchHtml +
-                                '<span style="min-width:0;flex:1;line-height:1.25;">' +
-                                '<strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:#181512;">' +
+                                '<span style="min-width:0;flex:1;line-height:1.2;">' +
+                                '<strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.8px;color:#181512;">' +
                                 escPdpHtml(cNm) +
                                 '</strong>' +
-                                '<span style="display:inline-flex;align-items:center;gap:4px;font-size:9.8px;color:#64748B;font-weight:600;">' +
-                                '<span style="width:6px;height:6px;border-radius:50%;background:' +
+                                '<span style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:#64748B;font-weight:600;">' +
+                                '<span style="width:5.5px;height:5.5px;border-radius:50%;background:' +
                                 (isIn ? '#16A34A' : '#DC2626') +
                                 ';display:inline-block;"></span>' +
                                 (showSize ? escPdpHtml(sNm) : isIn ? 'In Set' : 'Out') +
@@ -2825,6 +2844,14 @@
                         .join('') +
                     '</div><input type="hidden" name="pdp_selected_type" id="pdpSelectedType" value="single_piece_mcq" />';
                 frag.appendChild(wsDiv);
+                window.togglePdpMcqShades = function () {
+                    var wrap = document.getElementById('pdpMcqShadesWrap');
+                    var tBtn = document.getElementById('pdpMcqToggleBtn');
+                    if (!wrap) return;
+                    var open = wrap.style.display !== 'grid';
+                    wrap.style.display = open ? 'grid' : 'none';
+                    if (tBtn) tBtn.innerHTML = open ? 'Hide Shades &#9652;' : 'View Shades &#9662;';
+                };
                 window.previewPdpMcqShade = function (btnEl) {
                     if (!btnEl) return;
                     document.querySelectorAll('.pdp-mcq-shade-chip').forEach(function (b) {

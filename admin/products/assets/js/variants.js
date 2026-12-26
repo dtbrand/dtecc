@@ -179,11 +179,200 @@
     }
 
     /**
-     * AI Center-Weighted Dominant Garment Colour Detector.
-     * Samples the uploaded photo on a tiny offscreen canvas, ignores pure white/grey
-     * studio backgrounds and extreme shadow borders, clusters vibrant fabric hues,
-     * and returns up to 3 real Indian trade colour candidates.
+     * AI Studio-Model-Aware Saree Fabric Colour Detector.
+     * 1) Samples the outer border strips (top / left / right) to learn the studio wall / backdrop RGBs.
+     * 2) Crops focus to the saree/garment body zone (y: 28%-94%, x: 16%-84%) to avoid faces, hair & wall frames.
+     * 3) Subtracts pixels close to the learned background wall colours.
+     * 4) Filters low-saturation neutrals & typical skin tones when vibrant fabric pixels exist.
+     * 5) Clusters vibrant hues tightly (radius 34) with saturation weighting so the real saree body colour wins.
      */
+    function analyzeImagePixelsForColours(data, cw, ch) {
+        // Step 1: Learn background wall colours from outer border strips (top 12%, left 12%, right 12%)
+        var bgBuckets = {};
+        var totalBorderN = 0;
+        for (var by = 0; by < ch; by++) {
+            for (var bx = 0; bx < cw; bx++) {
+                var isBorder = by < ch * 0.12 || bx < cw * 0.12 || bx > cw * 0.88;
+                if (!isBorder) continue;
+                var bi = (by * cw + bx) * 4;
+                if (data[bi + 3] < 180) continue;
+                totalBorderN++;
+                var br = data[bi];
+                var bg = data[bi + 1];
+                var bb = data[bi + 2];
+                var bKey =
+                    Math.min(240, Math.round(br / 20) * 20) +
+                    ',' +
+                    Math.min(240, Math.round(bg / 20) * 20) +
+                    ',' +
+                    Math.min(240, Math.round(bb / 20) * 20);
+                var bk = bgBuckets[bKey];
+                if (!bk) {
+                    bgBuckets[bKey] = { rSum: br, gSum: bg, bSum: bb, n: 1 };
+                } else {
+                    bk.rSum += br;
+                    bk.gSum += bg;
+                    bk.bSum += bb;
+                    bk.n += 1;
+                }
+            }
+        }
+        var bgCols = Object.keys(bgBuckets)
+            .map(function (k) {
+                var bk = bgBuckets[k];
+                return { r: bk.rSum / bk.n, g: bk.gSum / bk.n, b: bk.bSum / bk.n, n: bk.n };
+            })
+            .filter(function (c) {
+                return c.n >= Math.max(10, totalBorderN * 0.15);
+            })
+            .sort(function (a, b) {
+                return b.n - a.n;
+            })
+            .slice(0, 2);
+
+        function isNearBg(r, g, b) {
+            var p = { r: r, g: g, b: b };
+            for (var i = 0; i < bgCols.length; i++) {
+                if (colorDist(p, bgCols[i]) < 52) return true;
+            }
+            return false;
+        }
+
+        function isLikelySkin(r, g, b) {
+            // Warm beige/tan skin band (only skipped when vibrant garment pixels exist)
+            var mx = Math.max(r, g, b);
+            var mn = Math.min(r, g, b);
+            var sat = mx === 0 ? 0 : (mx - mn) / mx;
+            return r > 120 && g > 75 && b > 50 && r > g && g > b && r - b > 25 && r - b < 110 && sat >= 0.16 && sat <= 0.56 && (r - g) < 58;
+        }
+
+        // Step 2: Sample garment/saree body zone (skipping head/wall top & outer edges)
+        function sampleZone(mode) {
+            var buckets = {};
+            var xMin = mode === 'fallback' ? 0 : Math.floor(cw * 0.16);
+            var xMax = mode === 'fallback' ? cw : Math.ceil(cw * 0.84);
+            var yMin = mode === 'fallback' ? 0 : Math.floor(ch * 0.28);
+            var yMax = mode === 'fallback' ? ch : Math.ceil(ch * 0.94);
+
+            for (var y = yMin; y < yMax; y++) {
+                var ny = (y / ch - 0.62) * 2;
+                for (var x = xMin; x < xMax; x++) {
+                    var nx = (x / cw - 0.5) * 2;
+                    var idx = (y * cw + x) * 4;
+                    if (data[idx + 3] < 180) continue;
+                    var r = data[idx];
+                    var g = data[idx + 1];
+                    var b = data[idx + 2];
+                    var mx = Math.max(r, g, b);
+                    var mn = Math.min(r, g, b);
+                    var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    var sat = mx === 0 ? 0 : (mx - mn) / mx;
+
+                    if (mode !== 'fallback') {
+                        // Skip learned studio wall/backdrop colour!
+                        if (isNearBg(r, g, b)) continue;
+                        // Skip pure white / pale grey studio backdrop
+                        if (luma > 232 && sat < 0.18) continue;
+                        if (luma > 188 && sat < 0.12) continue;
+                        // Only skip dark shadows/frames in vibrant mode so real Jet Black sarees still win in foreground mode!
+                        if (mode === 'vibrant' && luma < 24 && sat < 0.25) continue;
+                        // Skip likely upper skin/face/neck region
+                        if (y < ch * 0.45 && isLikelySkin(r, g, b)) continue;
+                    }
+                    if (mode === 'vibrant') {
+                        // Require clearly chromatic fabric hue (keeps green, pink, red, blue, purple, yellow, orange, teal, maroon)
+                        if (sat < 0.24) continue;
+                    }
+
+                    var distCenter = Math.sqrt(nx * nx + ny * ny);
+                    var centerW = Math.max(0.3, 1.4 - distCenter * 0.7);
+                    var satBoost = mode === 'vibrant' ? Math.pow(sat, 1.6) * 3.0 + 0.5 : 1 + sat * 1.4;
+                    var score = centerW * satBoost;
+                    var kr = Math.min(240, Math.round(r / 16) * 16);
+                    var kg = Math.min(240, Math.round(g / 16) * 16);
+                    var kb = Math.min(240, Math.round(b / 16) * 16);
+                    var key = kr + ',' + kg + ',' + kb;
+                    var bk = buckets[key];
+                    if (!bk) {
+                        buckets[key] = { rSum: r * score, gSum: g * score, bSum: b * score, w: score };
+                    } else {
+                        bk.rSum += r * score;
+                        bk.gSum += g * score;
+                        bk.bSum += b * score;
+                        bk.w += score;
+                    }
+                }
+            }
+            return Object.keys(buckets)
+                .map(function (k) {
+                    var bk = buckets[k];
+                    return {
+                        r: bk.rSum / bk.w,
+                        g: bk.gSum / bk.w,
+                        b: bk.bSum / bk.w,
+                        w: bk.w,
+                    };
+                })
+                .sort(function (x, y) {
+                    return y.w - x.w;
+                });
+        }
+
+        // Prefer vibrant foreground fabric; fall back to fg-no-bg (e.g. Black/White/Grey saree), then full frame
+        var rawList = sampleZone('vibrant');
+        var totalVibW = rawList.reduce(function (s, p) {
+            return s + p.w;
+        }, 0);
+        if (rawList.length === 0 || totalVibW < 12) {
+            rawList = sampleZone('foreground');
+        }
+        if (rawList.length === 0) {
+            rawList = sampleZone('fallback');
+        }
+
+        // Tighter perceptual cluster merge (radius 36) so Green & Maroon or Pink & Gold don't blur into mud/taupe!
+        var clusters = [];
+        var totalW = 0;
+        for (var i = 0; i < rawList.length; i++) {
+            var p = rawList[i];
+            totalW += p.w;
+            var merged = false;
+            for (var j = 0; j < clusters.length; j++) {
+                var cl = clusters[j];
+                if (colorDist(p, cl) < 36) {
+                    var nw = cl.w + p.w;
+                    cl.r = (cl.r * cl.w + p.r * p.w) / nw;
+                    cl.g = (cl.g * cl.w + p.g * p.w) / nw;
+                    cl.b = (cl.b * cl.w + p.b * p.w) / nw;
+                    cl.w = nw;
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) {
+                clusters.push({ r: p.r, g: p.g, b: p.b, w: p.w });
+            }
+        }
+        clusters.sort(function (x, y) {
+            return y.w - x.w;
+        });
+        var out = [];
+        var usedNames = {};
+        for (var k = 0; k < clusters.length && out.length < 3; k++) {
+            var cl2 = clusters[k];
+            var hex = rgbToHex(cl2.r, cl2.g, cl2.b);
+            var name = closestColourName(hex);
+            if (!name || usedNames[name]) continue;
+            usedNames[name] = true;
+            out.push({
+                name: name,
+                hex: hex,
+                pct: totalW > 0 ? Math.max(1, Math.round((cl2.w / totalW) * 100)) : 0,
+            });
+        }
+        return out;
+    }
+
     function detectImageDominantColours(file) {
         return new Promise(function (resolve) {
             var objUrl = '';
@@ -209,107 +398,7 @@
                     var ctx = canvas.getContext('2d', { willReadFrequently: true });
                     ctx.drawImage(img, 0, 0, cw, ch);
                     var data = ctx.getImageData(0, 0, cw, ch).data;
-
-                    function bucketPixels(strictFilter) {
-                        var buckets = {};
-                        for (var y = 0; y < ch; y++) {
-                            var ny = (y / ch) * 2 - 1;
-                            for (var x = 0; x < cw; x++) {
-                                var nx = (x / cw) * 2 - 1;
-                                var idx = (y * cw + x) * 4;
-                                var a = data[idx + 3];
-                                if (a < 180) continue;
-                                var r = data[idx];
-                                var g = data[idx + 1];
-                                var b = data[idx + 2];
-                                var mx = Math.max(r, g, b);
-                                var mn = Math.min(r, g, b);
-                                var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                                var sat = mx === 0 ? 0 : (mx - mn) / mx;
-                                if (strictFilter) {
-                                    // Skip studio white/off-white backdrop, pale grey wall & crushed black shadow noise
-                                    if (luma > 236 && sat < 0.16) continue;
-                                    if (luma > 196 && sat < 0.08) continue;
-                                    if (luma < 18 && sat < 0.22) continue;
-                                }
-                                var distCenter = Math.sqrt(nx * nx + ny * ny);
-                                var centerW = Math.max(0.25, 1.35 - distCenter * 0.78);
-                                var outerPenalty = Math.abs(nx) > 0.82 || Math.abs(ny) > 0.82 ? 0.35 : 1;
-                                var score = centerW * outerPenalty * (strictFilter ? 1 + sat * 1.45 : 1);
-                                var kr = Math.min(240, Math.round(r / 24) * 24);
-                                var kg = Math.min(240, Math.round(g / 24) * 24);
-                                var kb = Math.min(240, Math.round(b / 24) * 24);
-                                var key = kr + ',' + kg + ',' + kb;
-                                var bk = buckets[key];
-                                if (!bk) {
-                                    buckets[key] = { rSum: r * score, gSum: g * score, bSum: b * score, w: score };
-                                } else {
-                                    bk.rSum += r * score;
-                                    bk.gSum += g * score;
-                                    bk.bSum += b * score;
-                                    bk.w += score;
-                                }
-                            }
-                        }
-                        return Object.keys(buckets)
-                            .map(function (k) {
-                                var bk = buckets[k];
-                                return {
-                                    r: bk.rSum / bk.w,
-                                    g: bk.gSum / bk.w,
-                                    b: bk.bSum / bk.w,
-                                    w: bk.w,
-                                };
-                            })
-                            .sort(function (x, y) {
-                                return y.w - x.w;
-                            });
-                    }
-
-                    var rawList = bucketPixels(true);
-                    if (!rawList.length) {
-                        rawList = bucketPixels(false);
-                    }
-                    // Merge visually close buckets into clean colour clusters
-                    var clusters = [];
-                    var totalW = 0;
-                    for (var i = 0; i < rawList.length; i++) {
-                        var p = rawList[i];
-                        totalW += p.w;
-                        var merged = false;
-                        for (var j = 0; j < clusters.length; j++) {
-                            var cl = clusters[j];
-                            if (colorDist(p, cl) < 52) {
-                                var nw = cl.w + p.w;
-                                cl.r = (cl.r * cl.w + p.r * p.w) / nw;
-                                cl.g = (cl.g * cl.w + p.g * p.w) / nw;
-                                cl.b = (cl.b * cl.w + p.b * p.w) / nw;
-                                cl.w = nw;
-                                merged = true;
-                                break;
-                            }
-                        }
-                        if (!merged) {
-                            clusters.push({ r: p.r, g: p.g, b: p.b, w: p.w });
-                        }
-                    }
-                    clusters.sort(function (x, y) {
-                        return y.w - x.w;
-                    });
-                    var out = [];
-                    var usedNames = {};
-                    for (var k = 0; k < clusters.length && out.length < 3; k++) {
-                        var cl2 = clusters[k];
-                        var hex = rgbToHex(cl2.r, cl2.g, cl2.b);
-                        var name = closestColourName(hex);
-                        if (!name || usedNames[name]) continue;
-                        usedNames[name] = true;
-                        out.push({
-                            name: name,
-                            hex: hex,
-                            pct: totalW > 0 ? Math.max(1, Math.round((cl2.w / totalW) * 100)) : 0,
-                        });
-                    }
+                    var out = analyzeImagePixelsForColours(data, cw, ch);
                     URL.revokeObjectURL(objUrl);
                     resolve(out);
                 } catch (_err) {

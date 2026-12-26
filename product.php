@@ -592,10 +592,28 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                 $wholesalerMcq = max(1, (int)($product['wholesaler_mcq'] ?? 1));
                 $mcqTotalLotRate = round($pPrice * $wholesalerMcq, 2);
                 ?>
-                <!-- Sleek MCQ Piece Style Card for Wholesaler -->
-                <?php $mcqWord = ($wholesalerMcq === 1) ? 'Piece' : 'Pieces'; $pHasMultiSz = count($pSizes) > 1; ?>
-                <div class="pdp-mcq-wholesale-section" style="background:linear-gradient(135deg, #FFFDF8 0%, #FAF5E8 100%); border:1.5px solid #D4AF37; border-radius:12px; padding:12px 14px; color:#181512; margin:12px 0; box-shadow:0 2px 12px rgba(138,104,31,0.10);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <!-- Sleek Compact MCQ Piece Style Card for Wholesaler -->
+                <?php
+                $mcqWord = ($wholesalerMcq === 1) ? 'Piece' : 'Pieces';
+                $pHasMultiSz = count($pSizes) > 1;
+                $pVariants = $product['variants'] ?? [];
+                if (empty($pVariants) && (!empty($pColors) || !empty($pSizes))) {
+                    $colArr = !empty($pColors) ? $pColors : ['Standard'];
+                    $szArr  = !empty($pSizes) ? $pSizes : ['Free Size'];
+                    foreach ($colArr as $col) {
+                        foreach ($szArr as $sz) {
+                            $pVariants[] = [
+                                'color' => $col,
+                                'size' => $sz,
+                                'sku' => $pSku,
+                                'stock_qty' => $pStockQty
+                            ];
+                        }
+                    }
+                }
+                ?>
+                <div class="pdp-mcq-wholesale-section" style="background:linear-gradient(135deg, #FFFDF8 0%, #FAF5E8 100%); border:1.5px solid #D4AF37; border-radius:12px; padding:10px 14px; color:#181512; margin:12px 0; box-shadow:0 2px 10px rgba(138,104,31,0.09);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                         <div style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg,#181512 0%,#2A241E 100%); color:#FFE57F; border:1px solid #D4AF37; border-radius:999px; padding:4px 12px; font-size:11.5px; font-weight:800; letter-spacing:0.4px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#D4AF37" stroke-width="2.3"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
                             <span>MCQ <?= $wholesalerMcq ?> <?= $mcqWord ?></span>
@@ -604,27 +622,19 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                             ₹<?= number_format($pPrice) ?> / pc &bull; <strong style="color:#181512;">₹<?= number_format($mcqTotalLotRate) ?></strong> set
                         </div>
                     </div>
-                    <div style="font-size:11px; color:#64748B; margin-bottom:8px; line-height:1.4;">
-                        <?= $pHasMultiSz ? 'All ' . $wholesalerMcq . ' pieces (' . max(1, count($pColors)) . ' colours) included in 1 MCQ set' : 'All ' . $wholesalerMcq . ' shades included in 1 MCQ set — tap any shade to preview' ?>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; padding-top:7px; border-top:1px dashed rgba(212,175,55,0.45);">
+                        <div style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
+                            <span style="display:inline-flex; align-items:center; padding-left:4px;">
+                                <?php foreach (array_slice($pVariants, 0, 10) as $dw): $dwCol = (string)($dw['color'] ?? 'Standard'); $dwHex = trim((string)($dw['color_hex'] ?? '')) ?: $pdpSwatch($dwCol); ?>
+                                    <span title="<?= htmlspecialchars($dwCol) ?>" style="width:14px; height:14px; border-radius:50%; background:<?= htmlspecialchars($dwHex) ?>; display:inline-block; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(138,104,31,0.45); margin-left:-4px;"></span>
+                                <?php endforeach; ?>
+                            </span>
+                            <span style="font-size:11px; color:#5A4210; font-weight:600;"><?= $pHasMultiSz ? $wholesalerMcq . ' pcs (' . max(1, count($pColors)) . ' shades)' : $wholesalerMcq . ' assorted shades' ?></span>
+                        </div>
+                        <button type="button" id="pdpMcqToggleBtn" onclick="var w=document.getElementById('pdpMcqShadesWrap');if(w){var o=w.style.display!=='grid';w.style.display=o?'grid':'none';this.innerHTML=o?'Hide Shades &#9652;':'View Shades &#9662;';}" style="border:1px solid #D4AF37; background:#fff; color:#5A4210; border-radius:999px; padding:3px 10px; font-size:10.5px; font-weight:700; cursor:pointer;">View Shades &#9662;</button>
                     </div>
-                    <div class="pdp-mcq-shades-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(138px, 1fr)); gap:7px;">
-                        <?php
-                        $pVariants = $product['variants'] ?? [];
-                        if (empty($pVariants) && (!empty($pColors) || !empty($pSizes))) {
-                            $colArr = !empty($pColors) ? $pColors : ['Standard'];
-                            $szArr  = !empty($pSizes) ? $pSizes : ['Free Size'];
-                            foreach ($colArr as $col) {
-                                foreach ($szArr as $sz) {
-                                    $pVariants[] = [
-                                        'color' => $col,
-                                        'size' => $sz,
-                                        'sku' => $pSku,
-                                        'stock_qty' => $pStockQty
-                                    ];
-                                }
-                            }
-                        }
-                        foreach ($pVariants as $wsv):
+                    <div id="pdpMcqShadesWrap" class="pdp-mcq-shades-grid" style="display:none; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:6px; margin-top:9px;">
+                        <?php foreach ($pVariants as $wsv):
                             $wRatio = max(1, (int)($wsv['mcq_ratio'] ?? 1));
                             $wImg = trim((string)($wsv['image'] ?? ''));
                             $wCol = (string)($wsv['color'] ?? 'Standard');
@@ -633,16 +643,16 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
                             $wIn  = ((int)($wsv['stock_qty'] ?? $pStockQty)) > 0;
                             $showSz = $pHasMultiSz || ($wSz && !preg_match('/^(standard|free\s*size)$/i', $wSz));
                         ?>
-                        <div class="pdp-mcq-shade-chip" style="display:flex; align-items:center; gap:7px; background:#FFFFFF; border:1px solid rgba(212,175,55,0.5); border-radius:8px; padding:6px 8px; font-size:11px; color:#181512;">
+                        <div class="pdp-mcq-shade-chip" style="display:flex; align-items:center; gap:6px; background:#FFFFFF; border:1px solid rgba(212,175,55,0.45); border-radius:8px; padding:5px 7px; font-size:10.5px; color:#181512;">
                             <?php if ($wImg !== ''): ?>
-                                <img src="<?= htmlspecialchars($wImg) ?>" alt="<?= htmlspecialchars($wCol) ?>" style="width:26px; height:26px; border-radius:6px; object-fit:cover; border:1px solid #D4AF37; flex-shrink:0;" />
+                                <img src="<?= htmlspecialchars($wImg) ?>" alt="<?= htmlspecialchars($wCol) ?>" style="width:24px; height:24px; border-radius:5px; object-fit:cover; border:1px solid #D4AF37; flex-shrink:0;" />
                             <?php else: ?>
-                                <span style="width:22px; height:22px; border-radius:50%; background:<?= htmlspecialchars($wHex) ?>; display:inline-block; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(138,104,31,0.45); flex-shrink:0;"></span>
+                                <span style="width:20px; height:20px; border-radius:50%; background:<?= htmlspecialchars($wHex) ?>; display:inline-block; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(138,104,31,0.45); flex-shrink:0;"></span>
                             <?php endif; ?>
-                            <span style="min-width:0; flex:1; line-height:1.25;">
-                                <strong style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:#181512;"><?= htmlspecialchars($wCol) ?></strong>
-                                <span style="display:inline-flex; align-items:center; gap:4px; font-size:9.8px; color:#64748B; font-weight:600;">
-                                    <span style="width:6px; height:6px; border-radius:50%; background:<?= $wIn ? '#16A34A' : '#DC2626' ?>; display:inline-block;"></span>
+                            <span style="min-width:0; flex:1; line-height:1.2;">
+                                <strong style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10.8px; color:#181512;"><?= htmlspecialchars($wCol) ?></strong>
+                                <span style="display:inline-flex; align-items:center; gap:3px; font-size:9.5px; color:#64748B; font-weight:600;">
+                                    <span style="width:5.5px; height:5.5px; border-radius:50%; background:<?= $wIn ? '#16A34A' : '#DC2626' ?>; display:inline-block;"></span>
                                     <?= $showSz ? htmlspecialchars($wSz) : ($wIn ? 'In Set' : 'Out') ?><?= $wRatio > 1 ? ' &bull; ' . $wRatio . 'x' : '' ?>
                                 </span>
                             </span>
