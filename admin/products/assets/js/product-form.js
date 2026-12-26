@@ -679,6 +679,7 @@
         // rather than left looking saved. The slug above is real and is stored.
         checkedIf(payload, 'is_featured', 'pFormFeatured');
         checkedIf(payload, 'is_bestseller', 'pFormBestseller');
+        checkedIf(payload, 'is_new_arrival', 'pFormNewArrival');
         var btns = document.querySelectorAll('[data-dt-save]');
         for (var i = 0; i < btns.length; i++) {
             btns[i].disabled = true;

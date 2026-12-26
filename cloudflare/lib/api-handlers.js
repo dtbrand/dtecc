@@ -735,7 +735,7 @@ async function handleProducts(request, url, env, session, path) {
         const scope = String(url.searchParams.get('scope') || 'all')
             .trim()
             .toLowerCase();
-        const rowsRes = await env.DB.prepare('SELECT * FROM products ORDER BY id ASC').all();
+        const rowsRes = await env.DB.prepare('SELECT * FROM products ORDER BY id DESC').all();
         let rows = rowsRes.results || [];
         if (scope === 'inventory') {
             rows = rows.filter((r) => Number(r.stock_qty || 0) <= 25 || String(r.status || '') === 'out_of_stock');
@@ -1029,6 +1029,15 @@ async function handleProducts(request, url, env, session, path) {
                   ? [primaryImage]
                   : [];
 
+            const isNewArrivalCreate =
+                body.is_new_arrival === undefined || body.is_new_arrival === null || body.is_new_arrival === ''
+                    ? 1
+                    : Number(body.is_new_arrival) === 1 || String(body.is_new_arrival).toLowerCase() === 'true'
+                      ? 1
+                      : 0;
+            const rawCreateBadge = String(body.badge ?? '').trim();
+            const finalCreateBadge = rawCreateBadge || (isNewArrivalCreate === 1 ? 'New Arrival' : '');
+
             const res = await env.DB.prepare(
                 `INSERT INTO products (sku, title, slug, category_id, category_name, subcategory_id, subcategory, fabric, weave, zari_type, pallu_style, blouse_piece, occasion, brand, mrp, retail_price, retailer_sale_price, wholesale_price, reseller_price, customer_price, customer_sale_price, sale_price, reseller_sale_price, wholesale_sale_price, full_set_retailer_price, full_set_retailer_sale_price, full_set_wholesale_price, full_set_wholesale_sale_price, moq_single, moq_half_set, moq_full_set, moq_master_bale, stock_qty, rating, reviews_count, primary_image, gallery_json, badge, selling_type, status, description, is_featured, is_bestseller, is_new_arrival, meta_title, meta_description)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1069,13 +1078,13 @@ async function handleProducts(request, url, env, session, path) {
                     Math.max(0, Number(body.stock_qty ?? 0)),
                     primaryImage,
                     JSON.stringify(galleryArr),
-                    String(body.badge ?? ''),
+                    finalCreateBadge,
                     sellingType,
                     String(body.status || 'in_stock'),
                     String(body.description ?? ''),
                     Number(body.is_featured || 0) === 1 || String(body.is_featured) === 'true' ? 1 : 0,
                     Number(body.is_bestseller || 0) === 1 || String(body.is_bestseller) === 'true' ? 1 : 0,
-                    Number(body.is_new_arrival || 0) === 1 || String(body.is_new_arrival) === 'true' ? 1 : 0,
+                    isNewArrivalCreate,
                     String(body.meta_title ?? ''),
                     String(body.meta_description ?? '')
                 )
@@ -2075,8 +2084,8 @@ async function handleProducts(request, url, env, session, path) {
             url.searchParams.get('include_drafts') === 'true' ||
             url.searchParams.get('all') === '1');
     const prodSql = includeDrafts
-        ? 'SELECT * FROM products ORDER BY id ASC'
-        : "SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC";
+        ? 'SELECT * FROM products ORDER BY id DESC'
+        : "SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC";
     const rows = await env.DB.prepare(prodSql).all();
     let list = (rows.results || []).map((r) => normalizeProduct(r, effectiveRole));
     if (!isTradeRole) {
@@ -2100,9 +2109,19 @@ async function handleProducts(request, url, env, session, path) {
         );
     if (minPrice > 0) list = list.filter((p) => p.effective_price >= minPrice);
     if (maxPrice > 0) list = list.filter((p) => p.effective_price <= maxPrice);
-    if (sort === 'price_asc' || sort === 'low_high') list.sort((a, b) => a.effective_price - b.effective_price);
-    else if (sort === 'price_desc' || sort === 'high_low') list.sort((a, b) => b.effective_price - a.effective_price);
-    else if (sort === 'rating') list.sort((a, b) => b.rating - a.rating);
+    if (sort === 'price_asc' || sort === 'low_high')
+        list.sort((a, b) => a.effective_price - b.effective_price || Number(b.id) - Number(a.id));
+    else if (sort === 'price_desc' || sort === 'high_low')
+        list.sort((a, b) => b.effective_price - a.effective_price || Number(b.id) - Number(a.id));
+    else if (sort === 'discount')
+        list.sort((a, b) => Number(b.discount || 0) - Number(a.discount || 0) || Number(b.id) - Number(a.id));
+    else if (sort === 'rating') list.sort((a, b) => b.rating - a.rating || Number(b.id) - Number(a.id));
+    else if (sort === 'newest' || sort === 'recommended' || !sort)
+        list.sort((a, b) => {
+            const tA = Date.parse(String(a.created_at || '').replace(' ', 'T')) || 0;
+            const tB = Date.parse(String(b.created_at || '').replace(' ', 'T')) || 0;
+            return tB - tA || Number(b.id) - Number(a.id);
+        });
     list = list.slice(0, limit);
     await enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin');
     return jsonResponse({ success: true, count: list.length, products: list });
@@ -12685,7 +12704,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
         if (action === 'matrix' || action === 'tiers') {
             const [catRes, prodRes, coupRes] = await Promise.all([
                 env.DB.prepare("SELECT * FROM categories WHERE status = 'active' ORDER BY display_order ASC").all(),
-                env.DB.prepare('SELECT * FROM products ORDER BY id ASC').all(),
+                env.DB.prepare('SELECT * FROM products ORDER BY id DESC').all(),
                 env.DB.prepare("SELECT * FROM coupons WHERE status = 'active' ORDER BY id DESC").all(),
             ]);
             const cats = catRes.results || [];
@@ -14489,7 +14508,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             getTicketsForCustomer(env, userId, channel),
             cust ? ensurePersonalLinkForUser(env, cust, url.origin) : Promise.resolve(null),
             buildLiveCatalogTaxonomy(env, { channel }),
-            env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC")
+            env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC")
                 .all()
                 .catch(() => ({ results: [] })),
         ]);
@@ -15190,7 +15209,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     if (action === 'export_catalog') {
         const format = String(body.format || url.searchParams.get('format') || 'json').toLowerCase();
         const prods =
-            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC").all()).results ||
+            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all()).results ||
             [];
         const catalog = prods.map((r) => {
             const p = normalizeProduct(r, channel);
@@ -15226,7 +15245,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
 
     if (request.method === 'GET') {
         const prods =
-            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC").all()).results ||
+            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all()).results ||
             [];
         return jsonResponse({
             success: true,

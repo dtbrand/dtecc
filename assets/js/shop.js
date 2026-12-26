@@ -236,7 +236,15 @@
 
     function dtIsProductNew(p) {
         if (!p) return false;
-        if (p.is_new === true || p.is_new === 1 || p.is_new === '1') return true;
+        if (
+            p.is_new_arrival === true ||
+            p.is_new_arrival === 1 ||
+            p.is_new_arrival === '1' ||
+            p.is_new === true ||
+            p.is_new === 1 ||
+            p.is_new === '1'
+        )
+            return true;
         if (/new/i.test(String(p.badge || ''))) return true;
         if (p.created_at) {
             var ts = Date.parse(String(p.created_at).replace(' ', 'T'));
@@ -1327,6 +1335,9 @@
             card.dataset.discount = String(disc);
             card.dataset.hasVideo = dtHasProductVideo(prod) ? '1' : '0';
             card.dataset.isNew = dtIsProductNew(prod) ? '1' : '0';
+            card.dataset.isNewArrival =
+                Number(prod.is_new_arrival || 0) === 1 || prod.is_new_arrival === true ? '1' : '0';
+            card.dataset.createdAt = prod.created_at || '';
             card.dataset.stock =
                 prod.in_stock !== false && Number(prod.stock_qty ?? 1) > 0 && prod.status !== 'out_of_stock'
                     ? 'In Stock'
@@ -1427,6 +1438,9 @@
             art.dataset.discount = String(disc);
             art.dataset.hasVideo = dtHasProductVideo(prod) ? '1' : '0';
             art.dataset.isNew = dtIsProductNew(prod) ? '1' : '0';
+            art.dataset.isNewArrival =
+                Number(prod.is_new_arrival || 0) === 1 || prod.is_new_arrival === true ? '1' : '0';
+            art.dataset.createdAt = prod.created_at || '';
             art.dataset.stock =
                 prod.in_stock !== false && Number(prod.stock_qty ?? 1) > 0 && prod.status !== 'out_of_stock'
                     ? 'In Stock'
@@ -1504,7 +1518,8 @@
                     : '') +
                 (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
                 '</div></div>';
-            pGrid.appendChild(art);
+            if (pGrid.firstChild) pGrid.insertBefore(art, pGrid.firstChild);
+            else pGrid.appendChild(art);
         });
         if (typeof window.populateLiveMobileFilters === 'function') {
             window.populateLiveMobileFilters();
@@ -1539,7 +1554,7 @@
             var normTargetCat = targetCat.replace(/s$/i, '');
             var catMatch =
                 targetCat === 'all' ||
-                targetCat === 'new arrivals' ||
+                (targetCat === 'new arrivals' && card.dataset.isNew === '1') ||
                 cardCat === targetCat ||
                 (normCardCat && normCardCat === normTargetCat);
 
@@ -1722,25 +1737,29 @@
             }
         });
 
-        // Handle sorting if cards are visible
-        if (st.sortBy) {
-            var grid = document.getElementById('productsGrid');
-            if (grid) {
-                var sortedCards = Array.from(cardElems);
-                sortedCards.sort(function (a, b) {
-                    var pA = parseInt(a.dataset.price) || 0,
-                        pB = parseInt(b.dataset.price) || 0;
-                    var dA = parseInt(a.dataset.discount || '0'),
-                        dB = parseInt(b.dataset.discount || '0');
-                    if (st.sortBy === 'price_asc') return pA - pB;
-                    if (st.sortBy === 'price_desc') return pB - pA;
-                    if (st.sortBy === 'discount') return dB - dA;
-                    return parseInt(a.dataset.productId || '0') - parseInt(b.dataset.productId || '0');
-                });
-                sortedCards.forEach(function (c) {
-                    grid.appendChild(c);
-                });
-            }
+        // Handle sorting — newest added products appear FIRST by default ('recommended' & 'newest')
+        var sortMode = st.sortBy || 'recommended';
+        var grid = document.getElementById('productsGrid');
+        if (grid) {
+            var sortedCards = Array.from(cardElems);
+            sortedCards.sort(function (a, b) {
+                var pA = parseInt(a.dataset.price, 10) || 0,
+                    pB = parseInt(b.dataset.price, 10) || 0;
+                var dA = parseInt(a.dataset.discount || '0', 10),
+                    dB = parseInt(b.dataset.discount || '0', 10);
+                var idA = parseInt(a.dataset.productId || '0', 10),
+                    idB = parseInt(b.dataset.productId || '0', 10);
+                var tA = Date.parse(String(a.dataset.createdAt || '').replace(' ', 'T')) || 0,
+                    tB = Date.parse(String(b.dataset.createdAt || '').replace(' ', 'T')) || 0;
+                if (sortMode === 'price_asc') return pA - pB || idB - idA;
+                if (sortMode === 'price_desc') return pB - pA || idB - idA;
+                if (sortMode === 'discount') return dB - dA || idB - idA;
+                if (sortMode === 'newest') return tB - tA || idB - idA;
+                return tB - tA || idB - idA;
+            });
+            sortedCards.forEach(function (c) {
+                grid.appendChild(c);
+            });
         }
 
         // Show/Hide Empty State
@@ -1769,6 +1788,27 @@
         // Sync Desktop Sidebar badges
         syncSidebarUI();
     };
+
+    /* Apply URL query presets (?sort=newest, ?new_arrival=1, ?filter=new) */
+    try {
+        var qs = new URLSearchParams(window.location.search || '');
+        var qSort = String(qs.get('sort') || '').toLowerCase();
+        if (['recommended', 'newest', 'price_asc', 'price_desc', 'discount'].indexOf(qSort) !== -1) {
+            window.masterFilterState.sortBy = qSort;
+            var initSortEl = document.getElementById('ptbSortSelect');
+            if (initSortEl) initSortEl.value = qSort;
+            document.querySelectorAll('.sort-option').forEach(function (o) {
+                var act = o.dataset.sort === qSort;
+                o.classList.toggle('active', act);
+                o.setAttribute('aria-checked', act ? 'true' : 'false');
+            });
+        }
+        if (qs.get('new_arrival') === '1' || String(qs.get('filter') || '').toLowerCase() === 'new') {
+            if (window.masterFilterState.availability.indexOf('New Arrival') === -1) {
+                window.masterFilterState.availability.push('New Arrival');
+            }
+        }
+    } catch (_e) {}
 
     syncShopCatalogDom(window.shopProductsData || products);
     if (typeof window.populateLiveMobileFilters === 'function') window.populateLiveMobileFilters();

@@ -720,10 +720,10 @@
                         pB = parseInt(b.dataset.price) || 0;
                     var dA = parseInt(a.dataset.discount || '0'),
                         dB = parseInt(b.dataset.discount || '0');
-                    if (st.sortBy === 'price_asc') return pA - pB;
-                    if (st.sortBy === 'price_desc') return pB - pA;
-                    if (st.sortBy === 'discount') return dB - dA;
-                    return parseInt(a.dataset.productId) - parseInt(b.dataset.productId);
+                    if (st.sortBy === 'price_asc') return pA - pB || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
+                    if (st.sortBy === 'price_desc') return pB - pA || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
+                    if (st.sortBy === 'discount') return dB - dA || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
+                    return (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
                 });
                 sortedCards.forEach(function (c) {
                     grid.appendChild(c);

@@ -3819,7 +3819,12 @@
                 }),
             ])
                 .then(function (res) {
-                    var prods = res[0] && Array.isArray(res[0].products) ? res[0].products : [];
+                    var prods = res[0] && Array.isArray(res[0].products) ? res[0].products.slice() : [];
+                    prods.sort(function (a, b) {
+                        var tA = Date.parse(String((a && a.created_at) || '').replace(' ', 'T')) || 0;
+                        var tB = Date.parse(String((b && b.created_at) || '').replace(' ', 'T')) || 0;
+                        return tB - tA || Number((b && b.id) || 0) - Number((a && a.id) || 0);
+                    });
                     var cats = res[1] && Array.isArray(res[1].categories) ? res[1].categories : [];
                     var brands = res[2] && Array.isArray(res[2].brands) ? res[2].brands : [];
 
@@ -4438,6 +4443,10 @@
                         var bestEl = document.getElementById('pFormBestseller');
                         if (bestEl)
                             bestEl.checked = Number(prod.is_bestseller || 0) === 1 || prod.is_bestseller === true;
+                        var newArrEl = document.getElementById('pFormNewArrival');
+                        if (newArrEl)
+                            newArrEl.checked =
+                                Number(prod.is_new_arrival || 0) === 1 || prod.is_new_arrival === true;
 
                         setValById('pFormRetail', nzPrice(prod.retail_price));
                         setValById(
@@ -4623,7 +4632,12 @@
                 }),
             ])
                 .then(function (pair) {
-                    var all = pair[0] && Array.isArray(pair[0].products) ? pair[0].products : [];
+                    var all = pair[0] && Array.isArray(pair[0].products) ? pair[0].products.slice() : [];
+                    all.sort(function (a, b) {
+                        var tA = Date.parse(String((a && a.created_at) || '').replace(' ', 'T')) || 0;
+                        var tB = Date.parse(String((b && b.created_at) || '').replace(' ', 'T')) || 0;
+                        return tB - tA || Number((b && b.id) || 0) - Number((a && a.id) || 0);
+                    });
                     var cats = pair[1] && Array.isArray(pair[1].categories) ? pair[1].categories : [];
                     syncAllProductsBadges(all.length);
 
@@ -4635,11 +4649,11 @@
                                 p.is_bestseller === true ||
                                 Number(p.rating || 0) >= 4.9
                             );
-                        return (
-                            Number(p.is_new_arrival || 0) === 1 ||
-                            p.is_new_arrival === true ||
-                            String(p.status || '') !== 'draft'
-                        );
+                        var isFlagNew = Number(p.is_new_arrival || 0) === 1 || p.is_new_arrival === true;
+                        var isBadgeNew = /new/i.test(String(p.badge || ''));
+                        var cTs = Date.parse(String(p.created_at || '').replace(' ', 'T')) || 0;
+                        var isRecent = cTs > 0 && Date.now() - cTs <= 30 * 86400000;
+                        return isFlagNew || isBadgeNew || isRecent;
                     });
 
                     var catSel = document.getElementById('categoryFilter');

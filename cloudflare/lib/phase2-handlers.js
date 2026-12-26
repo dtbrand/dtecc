@@ -1507,7 +1507,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
 
         const prodRows =
             (
-                await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC LIMIT 200")
+                await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC LIMIT 200")
                     .all()
                     .catch(() => ({ results: [] }))
             ).results || [];

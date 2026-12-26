@@ -7,6 +7,7 @@
  */
 $stFeatured = !empty($prod['is_featured']);
 $stBest = !empty($prod['is_bestseller']);
+$stNewArrival = isset($prod['id']) && (int)$prod['id'] > 0 ? !empty($prod['is_new_arrival']) : true;
 $stBadge = trim((string)($prod['badge'] ?? ''));
 ?>
 <div class="dt-form-section">
@@ -70,6 +71,10 @@ $stBadge = trim((string)($prod['badge'] ?? ''));
                     <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; cursor:pointer; color:#181512;">
                         <input type="checkbox" id="pFormBestseller" <?php echo $stBest ? 'checked' : ''; ?> style="accent-color:#8A681F; width:15px; height:15px;">
                         <span style="color:#EA580C; display:inline-flex; align-items:center; gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg><span>Best Seller Collection</span></span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; cursor:pointer; color:#181512;">
+                        <input type="checkbox" id="pFormNewArrival" <?php echo $stNewArrival ? 'checked' : ''; ?> style="accent-color:#8A681F; width:15px; height:15px;">
+                        <span style="color:#047857; display:inline-flex; align-items:center; gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"></path></svg><span>New Arrival Collection</span></span>
                     </label>
                 </div>
             </div>
