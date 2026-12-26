@@ -3378,7 +3378,7 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="adm-page-title-group">
                     <h1 class="adm-page-title" style="display:flex; align-items:center; gap:8px; margin:0; font-size:1.45rem; font-weight:800; color:#111827;">
                         <span>Promotional Banners &amp; Sliders</span>
-                        <span class="adm-badge gold" id="bannerActiveBadge" style="font-size:0.68rem;">2 Active</span>
+                        <span class="adm-badge gold" id="bannerActiveBadge" style="font-size:0.68rem;">Syncing…</span>
                     </h1>
                     <p class="adm-page-subtitle" style="margin:4px 0 0 0; color:#64748B; font-size:0.82rem;">Configure homepage hero slides, festive promo strips, responsive banners, and deep-link click targets.</p>
                 </div>
@@ -3402,7 +3402,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="dt-kpi-grid">
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val" id="kpiTotalBanners">2</div>
+                        <div class="dt-kpi-val" id="kpiTotalBanners">—</div>
                         <div class="dt-kpi-lbl">Total Banners</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -3411,7 +3411,7 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val" id="kpiActiveBanners" style="color:#15803D;">2</div>
+                        <div class="dt-kpi-val" id="kpiActiveBanners" style="color:#15803D;">—</div>
                         <div class="dt-kpi-lbl">Active Live</div>
                     </div>
                     <div class="dt-kpi-icon" style="background:#DCFCE7; color:#15803D;">
@@ -3420,7 +3420,7 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val" id="kpiHeroBanners">2</div>
+                        <div class="dt-kpi-val" id="kpiHeroBanners">—</div>
                         <div class="dt-kpi-lbl">Hero Slides</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -3429,7 +3429,7 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
                 <div class="dt-kpi-card">
                     <div>
-                        <div class="dt-kpi-val" id="kpiPromoBanners">0</div>
+                        <div class="dt-kpi-val" id="kpiPromoBanners">—</div>
                         <div class="dt-kpi-lbl">Promo Strips</div>
                     </div>
                     <div class="dt-kpi-icon">
@@ -3440,128 +3440,17 @@ window.showToast = window.showToast || function(msg, type) {
 
             <!-- Placement Filter Pills -->
             <div class="dt-pill-nav" id="dtBannerPillNav">
-                <a href="/admin/marketing/banners.php" class="dt-pill active" data-placement="" id="pillAllCount">All Placements (0)</a>
-                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill" data-placement="hero" id="pillHeroCount">Hero Sliders (0)</a>
-                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill" data-placement="promo_strip" id="pillPromoCount">Promo Strips (0)</a>
-                <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill" data-placement="sidebar" id="pillSidebarCount">Sidebar (0)</a>
-                <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill" data-placement="popup" id="pillPopupCount">Promotional Popup (0)</a>
+                <a href="/admin/marketing/banners.php" class="dt-pill" data-placement="" id="pillAllCount">All Placements</a>
+                <a href="/admin/marketing/banners.php?placement=hero" class="dt-pill" data-placement="hero" id="pillHeroCount">Hero Sliders</a>
+                <a href="/admin/marketing/banners.php?placement=promo_strip" class="dt-pill" data-placement="promo_strip" id="pillPromoCount">Promo Strips</a>
+                <a href="/admin/marketing/banners.php?placement=sidebar" class="dt-pill" data-placement="sidebar" id="pillSidebarCount">Sidebar</a>
+                <a href="/admin/marketing/banners.php?placement=popup" class="dt-pill" data-placement="popup" id="pillPopupCount">Promotional Popup</a>
             </div>
 
             <!-- Active Banners Grid -->
             <div class="dt-banner-grid" id="dtBannerGrid">
-                                                                                    <div class="dt-banner-card">
-                            <div class="dt-banner-preview" style="background-image: url('/assets/images/product1.png'); background-color: #181512;">
-                                <div class="dt-banner-preview-content">
-                                                                            <span class="dt-banner-badge">Up to 55% Off</span>
-                                                                        <h3 class="dt-banner-title">Festive Pure Silk Collection</h3>
-                                                                            <p class="dt-banner-sub">Direct Surat Manufacturer Wholesale Rates — Pure Silk Sarees from ₹1,399/pc</p>
-                                                                    </div>
-                            </div>
-                            <div class="dt-banner-meta">
-                                <div class="dt-banner-props">
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Placement:</span>
-                                        <span class="adm-badge gold" style="font-size:10.5px; text-transform:uppercase;">hero</span>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Display Order:</span>
-                                        <span style="font-weight:800; color:#8A681F;">#1</span>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Target URL:</span>
-                                        <code style="font-size:11px; background:#F8FAFC; padding:2px 6px; border-radius:4px;">/wholesale</code>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Status:</span>
-                                                                                    <span style="display:inline-flex; align-items:center; gap:4px; font-weight:700; color:#15803D; font-size:11.5px;">
-                                                <span style="width:7px; height:7px; border-radius:50%; background:#15803D;"></span> Active
-                                            </span>
-                                                                            </div>
-                                </div>
-                                <div class="dt-banner-actions">
-                                    <!-- Toggle Status -->
-                                    <form method="POST" style="margin:0;">
-                                        <input type="hidden" name="action" value="toggle_status">
-                                        <input type="hidden" name="id" value="1">
-                                        <input type="hidden" name="current_status" value="active">
-                                        <button type="submit" class="dt-btn-pale" style="font-size:11.5px;" title="Toggle active status">
-                                            Deactivate                                        </button>
-                                    </form>
-
-                                    <!-- Edit Button -->
-                                    <button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick='openEditBannerModal({"id":1,"title":"Festive Pure Silk Collection","subtitle":"Direct Surat Manufacturer Wholesale Rates \u2014 Pure Silk Sarees from \u20b91,399\/pc","tagline":"Surat Wholesale Hub","badge":"Up to 55% Off","cta_text":"Explore Wholesale Lots","cta_link":"\/wholesale","image_url":"\/assets\/images\/product1.png","image_mobile_url":"","placement":"hero","status":"active","display_order":1,"image":"\/assets\/images\/product1.png","cta_url":"\/wholesale","link_url":"\/wholesale","badge_text":"Up to 55% Off","button_text":"Explore Wholesale Lots"})'>
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                        <span>Edit</span>
-                                    </button>
-
-                                    <!-- Delete Button -->
-                                    <form method="POST" style="margin:0;" onsubmit="return confirm('Are you sure you want to delete this banner?');">
-                                        <input type="hidden" name="action" value="delete_banner">
-                                        <input type="hidden" name="id" value="1">
-                                        <button type="submit" class="dt-btn-danger" style="font-size:11.5px;" title="Delete banner">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                                                                    <div class="dt-banner-card">
-                            <div class="dt-banner-preview" style="background-image: url('/assets/images/product2.png'); background-color: #181512;">
-                                <div class="dt-banner-preview-content">
-                                                                            <span class="dt-banner-badge">Exclusive</span>
-                                                                        <h3 class="dt-banner-title">Royal Bridal &amp; Wedding Trousseau</h3>
-                                                                            <p class="dt-banner-sub">Handcrafted Kanjivaram &amp; Banarasi Silk Masterpieces with Pure Zari</p>
-                                                                    </div>
-                            </div>
-                            <div class="dt-banner-meta">
-                                <div class="dt-banner-props">
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Placement:</span>
-                                        <span class="adm-badge gold" style="font-size:10.5px; text-transform:uppercase;">hero</span>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Display Order:</span>
-                                        <span style="font-weight:800; color:#8A681F;">#2</span>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Target URL:</span>
-                                        <code style="font-size:11px; background:#F8FAFC; padding:2px 6px; border-radius:4px;">/shop</code>
-                                    </div>
-                                    <div class="dt-prop-row">
-                                        <span style="font-weight:700; color:#1E293B;">Status:</span>
-                                                                                    <span style="display:inline-flex; align-items:center; gap:4px; font-weight:700; color:#15803D; font-size:11.5px;">
-                                                <span style="width:7px; height:7px; border-radius:50%; background:#15803D;"></span> Active
-                                            </span>
-                                                                            </div>
-                                </div>
-                                <div class="dt-banner-actions">
-                                    <!-- Toggle Status -->
-                                    <form method="POST" style="margin:0;">
-                                        <input type="hidden" name="action" value="toggle_status">
-                                        <input type="hidden" name="id" value="2">
-                                        <input type="hidden" name="current_status" value="active">
-                                        <button type="submit" class="dt-btn-pale" style="font-size:11.5px;" title="Toggle active status">
-                                            Deactivate                                        </button>
-                                    </form>
-
-                                    <!-- Edit Button -->
-                                    <button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick='openEditBannerModal({"id":2,"title":"Royal Bridal & Wedding Trousseau","subtitle":"Handcrafted Kanjivaram & Banarasi Silk Masterpieces with Pure Zari","tagline":"Heritage Silk","badge":"Exclusive","cta_text":"View Wedding Sarees","cta_link":"\/shop","image_url":"\/assets\/images\/product2.png","image_mobile_url":"","placement":"hero","status":"active","display_order":2,"image":"\/assets\/images\/product2.png","cta_url":"\/shop","link_url":"\/shop","badge_text":"Exclusive","button_text":"View Wedding Sarees"})'>
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                        <span>Edit</span>
-                                    </button>
-
-                                    <!-- Delete Button -->
-                                    <form method="POST" style="margin:0;" onsubmit="return confirm('Are you sure you want to delete this banner?');">
-                                        <input type="hidden" name="action" value="delete_banner">
-                                        <input type="hidden" name="id" value="2">
-                                        <button type="submit" class="dt-btn-danger" style="font-size:11.5px;" title="Delete banner">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                                                </div>
+                <div style="grid-column:1/-1;background:#FFFFFF;border:1px solid #E2DFD7;border-radius:12px;padding:36px;text-align:center;color:#64748B;font-size:13px;">Loading live banners from D1…</div>
+            </div>
         </main>
         <!-- ══ Desktop Wholesaler-Style Status Bar ══ -->
 <footer class="adm-desktop-footer">

@@ -376,7 +376,7 @@ async function handleAdminRoutes(request, url, env, session) {
 ${specRules}
 <style id="dtAntiFlickerStyle">
 @view-transition { navigation: auto; }
-html.dt-live-loading #dtBannersGrid,
+html.dt-live-loading #dtBannerGrid,
 html.dt-live-loading #dtSlidersTbody,
 html.dt-live-loading .dt-sim-viewport,
 html.dt-live-loading #dtMediaGrid,
