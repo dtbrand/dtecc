@@ -1511,7 +1511,8 @@
                         : 'You have not placed any orders yet. Place your first order to start target tracking!',
                 target: '₹2.50L',
                 rev: '₹' + totalSpend.toLocaleString('en-IN'),
-                today: '₹' + (real ? real.todaySpend.toLocaleString('en-IN') : '0'),
+                today: '₹' + (real ? (real.dailyVelocity || real.todaySpend || 0).toLocaleString('en-IN') : '0') + '/d',
+                todayTitle: 'Today (IST): ₹' + (real ? (real.todaySpend || 0).toLocaleString('en-IN') : '0'),
             },
             catTitle: WS_ICONS.dress + ' Category Retail Breakdown',
             cats: cats,
@@ -1524,7 +1525,7 @@
                 {
                     label: 'Orders Dispatched',
                     num: real ? real.dispatchText : '0 Dispatched',
-                    sub: WS_ICONS.lightning + ' Priority Express',
+                    sub: WS_ICONS.lightning + ' ' + (real && real.topCourier ? real.topCourier : 'Awaiting Orders'),
                 },
                 {
                     label: 'GST Input Tax Credit',
@@ -1539,6 +1540,8 @@
             ],
             milestoneBadge: tierName + ' (Active)',
             milestoneVal: tierName + ' Member',
+            milestoneOrders: (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
+            milestonePct: real ? real.tierPct : Math.min(100, Math.round((totalOrders / 50) * 100)),
             milestoneDesc:
                 'Complete <strong>' +
                 tierRem +
@@ -1621,7 +1624,23 @@
         if (gDesc) gDesc.innerHTML = data.gauge.desc;
         if (gTarget) gTarget.textContent = data.gauge.target;
         if (gRev) gRev.textContent = data.gauge.rev;
-        if (gToday) gToday.textContent = data.gauge.today;
+        if (gToday) {
+            gToday.textContent = data.gauge.today;
+            if (data.gauge.todayTitle) gToday.title = data.gauge.todayTitle;
+        }
+        var gQuotaPill = document.getElementById('targetQuotaPill');
+        if (gQuotaPill) gQuotaPill.textContent = data.gauge.pct + ' Quota';
+        var pctNum = Math.max(0, Math.min(100, parseFloat(String(data.gauge.pct || '0')) || 0));
+        var angRad = Math.PI - (pctNum / 100) * Math.PI;
+        var tipCx = (100 + 80 * Math.cos(angRad)).toFixed(2);
+        var tipCy = (100 - 80 * Math.sin(angRad)).toFixed(2);
+        ['targetGaugeIndicatorGlow', 'targetGaugeIndicatorDot'].forEach(function (gid) {
+            var cEl = document.getElementById(gid);
+            if (!cEl) return;
+            cEl.setAttribute('cx', tipCx);
+            cEl.setAttribute('cy', tipCy);
+            cEl.style.opacity = pctNum > 0 ? '1' : '0';
+        });
 
         // 5. Update Category Breakdown List
         var catTitleEl = document.getElementById('catBreakdownTitle');
@@ -1639,7 +1658,7 @@
                             <span class="ws-cat-prog-val">${item.val}</span>
                         </div>
                         <div class="ws-cat-prog-track">
-                            <div class="ws-cat-prog-fill" style="width: ${item.fill}%;"></div>
+                            <div class="ws-cat-prog-fill" style="width: ${Math.max(item.fill > 0 ? 3 : 0, item.fill)}%; --prog-w: ${item.fill}%;"></div>
                         </div>
                     `;
                 catList.appendChild(row);
@@ -1669,6 +1688,12 @@
         if (mBadge) mBadge.innerHTML = data.milestoneBadge;
         if (mVal) mVal.innerHTML = data.milestoneVal;
         if (mDesc) mDesc.innerHTML = data.milestoneDesc;
+        var mOrders = document.getElementById('statsMilestoneOrders');
+        var mBar = document.getElementById('statsMilestoneBar');
+        var mVipBadge = document.getElementById('vipTierOrdersBadge');
+        if (mOrders && data.milestoneOrders) mOrders.textContent = data.milestoneOrders;
+        if (mBar && typeof data.milestonePct === 'number') mBar.style.width = data.milestonePct + '%';
+        if (mVipBadge && data.milestoneOrders) mVipBadge.textContent = data.milestoneOrders + ' Completed';
     };
 
     window.setOverviewFilter = function (mode, btn) {

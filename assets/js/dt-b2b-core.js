@@ -2519,14 +2519,28 @@
         var spendLast30 = 0;
         var spendPrev30 = 0;
         var todaySpend = 0;
-        var todayStr = new Date().toISOString().slice(0, 10);
+        var istNow;
+        try {
+            istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        } catch (_e) {
+            istNow = new Date();
+        }
+        var todayStr =
+            istNow.getFullYear() +
+            '-' +
+            String(istNow.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(istNow.getDate()).padStart(2, '0');
+        var istDayOfMonth = Math.max(1, istNow.getDate());
 
         var monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         var monthTotals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         var monthUnits = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-        var curYear = new Date().getFullYear();
+        var curYear = istNow.getFullYear();
 
         var catTotals = {};
+        var catUnits = {};
+        var courierCounts = {};
 
         for (var i = 0; i < orders.length; i++) {
             var o = orders[i] || {};
@@ -2544,13 +2558,34 @@
             else if (st === 'cancelled' || st === 'canceled' || st === 'refunded') cancelledCount++;
             else processingCount++;
 
+            var cPartner = String(o.courier_name || o.courier || '').trim();
+            if (cPartner && !/^awaiting|^dt dispatch/i.test(cPartner)) {
+                courierCounts[cPartner] = (courierCounts[cPartner] || 0) + 1;
+            }
+
             var rawDt = String(o.created_at || o.date || '');
-            var dt = new Date(rawDt.replace(' ', 'T'));
+            var dtIso = rawDt.indexOf('T') !== -1 ? rawDt : rawDt.replace(' ', 'T');
+            if (rawDt && !rawDt.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(rawDt) && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:/.test(rawDt)) {
+                dtIso += 'Z';
+            }
+            var dt = new Date(dtIso);
             if (!isNaN(dt.getTime())) {
                 var age = nowMs - dt.getTime();
                 if (age >= 0 && age <= d30) spendLast30 += amt;
                 else if (age > d30 && age <= d30 * 2) spendPrev30 += amt;
-                if (dt.toISOString().slice(0, 10) === todayStr) todaySpend += amt;
+                var ordIstStr = '';
+                try {
+                    var ordIst = new Date(dt.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+                    ordIstStr =
+                        ordIst.getFullYear() +
+                        '-' +
+                        String(ordIst.getMonth() + 1).padStart(2, '0') +
+                        '-' +
+                        String(ordIst.getDate()).padStart(2, '0');
+                } catch (_e) {
+                    ordIstStr = dt.toISOString().slice(0, 10);
+                }
+                if (ordIstStr === todayStr) todaySpend += amt;
                 if (dt.getFullYear() === curYear) {
                     monthTotals[dt.getMonth()] += amt;
                     monthUnits[dt.getMonth()] += qty;
@@ -2580,10 +2615,12 @@
                     );
                     var share = itemSum > 0 ? amt * (lineRaw / itemSum) : amt / items.length;
                     catTotals[cName] = (catTotals[cName] || 0) + share;
+                    catUnits[cName] = (catUnits[cName] || 0) + Math.max(1, Number(it.quantity || it.qty || 1));
                 }
             } else {
                 var fallbackCat = String(o.category || 'Ethnic Wear').trim() || 'Ethnic Wear';
                 catTotals[fallbackCat] = (catTotals[fallbackCat] || 0) + amt;
+                catUnits[fallbackCat] = (catUnits[fallbackCat] || 0) + qty;
             }
         }
 
@@ -2624,6 +2661,7 @@
                 categories.push({
                     name: key,
                     val: v,
+                    units: Math.round(catUnits[key] || 0),
                     pct: pct,
                     color: palette[cIdx % palette.length],
                 });
@@ -2644,6 +2682,26 @@
 
         var commRate = Number(user.commission_rate || kpis.commission_rate || 15) || 15;
         var estimatedEarnings = Math.round(totalSpend * (commRate / 100));
+        var dailyVelocity = orders.length > 0 ? Math.round(totalSpend / Math.max(1, istDayOfMonth)) : 0;
+        var topCourierKey = Object.keys(courierCounts).sort(function (a, b) {
+            return courierCounts[b] - courierCounts[a];
+        })[0];
+        var topCourier = topCourierKey || (orders.length > 0 ? 'Surat Dispatch Queue' : 'Awaiting Orders');
+
+        var tierSteps = [
+            { min: 0, next: 50, name: 'Tier 1: Non-VIP', nextName: 'Tier 2: Silver' },
+            { min: 50, next: 250, name: 'Tier 2: Silver', nextName: 'Tier 3: Gold' },
+            { min: 250, next: 450, name: 'Tier 3: Gold', nextName: 'Tier 4: Diamond' },
+            { min: 450, next: 800, name: 'Tier 4: Diamond', nextName: 'Tier 5: Platinum' },
+            { min: 800, next: 800, name: 'Tier 5: Platinum', nextName: 'Max Tier Reached' },
+        ];
+        var tObj = tierSteps[0];
+        for (var ti = 0; ti < tierSteps.length; ti++) {
+            if (orders.length >= tierSteps[ti].min) tObj = tierSteps[ti];
+        }
+        var nextTierTarget = tObj.next;
+        var tierPct = nextTierTarget > 0 ? Math.min(100, Math.round((orders.length / nextTierTarget) * 100)) : 100;
+        var tierRemaining = Math.max(0, nextTierTarget - orders.length);
 
         return {
             totalOrders: orders.length,
@@ -2658,7 +2716,14 @@
             fulfillmentRateText: orders.length > 0 ? fulfillmentPct.toFixed(1) + '%' : '0.0%',
             growthText: growthText,
             dispatchText: dispatchText,
+            topCourier: topCourier,
             todaySpend: Math.round(todaySpend),
+            dailyVelocity: dailyVelocity,
+            nextTierTarget: nextTierTarget,
+            nextTierName: tObj.nextName,
+            tierNameFull: tObj.name,
+            tierPct: tierPct,
+            tierRemaining: tierRemaining,
             estimatedEarnings: estimatedEarnings,
             commissionRate: commRate,
             categories: categories,

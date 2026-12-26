@@ -746,7 +746,7 @@ if (is_file(__DIR__ . '/src/ThemeCustomizer.php')) {
                                 <h3 style="margin:0; font-family:var(--ws-font-serif); font-size:1.02rem; color:var(--ws-gold-primary); font-weight:800;">Procurement Target</h3>
                                 <p style="font-size:0.72rem; color:var(--ws-text-muted); margin-top:2px;">Monthly quota & milestone velocity</p>
                             </div>
-                            <span class="ws-trend-pill up"><?= $gaugePercent ?>% Quota</span>
+                            <span class="ws-trend-pill up" id="targetQuotaPill"><?= $gaugePercent ?>% Quota</span>
                         </div>
 
                         <div class="ws-gauge-wrap">
