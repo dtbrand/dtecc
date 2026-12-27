@@ -12,6 +12,26 @@
     var path = window.location.pathname || '';
     if (!path.startsWith('/admin') || path.indexOf('/admin/login') === 0) return;
 
+    // Ensure DTProducts.confirmModal renders as a centered fixed luxury popup on EVERY admin page
+    // (even pages that don't load products.css or have a cached admin.css).
+    if (!document.getElementById('dtGlobalConfirmModalCss')) {
+        var modalCss = document.createElement('style');
+        modalCss.id = 'dtGlobalConfirmModalCss';
+        modalCss.textContent =
+            '#dtDynamicConfirmModal.dt-modal-backdrop{position:fixed!important;inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;background:rgba(24,21,18,0.68)!important;backdrop-filter:blur(4px);align-items:center!important;justify-content:center!important;z-index:2147483000!important;padding:16px!important;box-sizing:border-box!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-dialog{background:#fff!important;border-radius:12px!important;width:94vw!important;max-width:480px!important;max-height:90vh!important;overflow:hidden!important;box-shadow:0 24px 48px rgba(0,0,0,0.35)!important;border:1.5px solid #d4af37!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-header{background:radial-gradient(ellipse at 20% 50%,rgba(212,175,55,0.35) 0%,transparent 60%),linear-gradient(135deg,#261c0e 0%,#3a2c12 40%,#2a2010 75%,#18120a 100%)!important;color:#fff!important;padding:14px 18px!important;display:flex!important;justify-content:space-between!important;align-items:center!important;border-bottom:2px solid #d4af37!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-title{font-size:14.5px!important;font-weight:800!important;display:flex!important;align-items:center!important;gap:8px!important;color:#fff!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-close{background:none!important;border:none!important;color:#fff!important;font-size:22px!important;cursor:pointer!important;padding:0 4px!important;line-height:1!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-body{padding:18px!important;font-size:13.5px!important;color:#1f2937!important;line-height:1.55!important;background:#fff!important;}' +
+            '#dtDynamicConfirmModal .dt-modal-footer{background:#f8fafc!important;padding:12px 18px!important;display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:8px!important;border-top:1px solid #e2e8f0!important;}' +
+            '#dtDynamicConfirmModal .dt-btn-crimson{background:#fef2f2!important;color:#dc2626!important;border:1.5px solid #fca5a5!important;border-radius:7px!important;font-weight:800!important;cursor:pointer!important;padding:0 16px!important;height:34px!important;}' +
+            '#dtDynamicConfirmModal .dt-btn-crimson:hover{background:#dc2626!important;color:#fff!important;border-color:#b91c1c!important;}' +
+            '#dtDynamicConfirmModal .dt-btn-pale{background:#faf5e8!important;color:#5b491f!important;border:1px solid #d4af37!important;border-radius:7px!important;font-weight:700!important;cursor:pointer!important;padding:0 14px!important;height:34px!important;}' +
+            '#dtDynamicConfirmModal .dt-btn-gold{background:linear-gradient(135deg,#b8860b 0%,#d4af37 50%,#e6ca65 100%)!important;color:#111827!important;border:1px solid #8a681f!important;border-radius:7px!important;font-weight:800!important;cursor:pointer!important;padding:0 16px!important;height:34px!important;}';
+        (document.head || document.documentElement).appendChild(modalCss);
+    }
+
     function esc(v) {
         return String(v == null ? '' : v)
             .replace(/&/g, '&amp;')

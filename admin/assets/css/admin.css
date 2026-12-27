@@ -5618,3 +5618,107 @@ svg.adm-search-icon {
         0 2px 10px rgba(255, 255, 255, 0.5),
         0 1px 3px rgba(0, 0, 0, 0.9) !important;
 }
+
+/* ── Global Luxury Confirmation Modal (ensures confirmModal works on every admin page) ── */
+.dt-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(24, 21, 18, 0.68);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2147483000;
+    padding: 16px;
+    box-sizing: border-box;
+}
+.dt-modal-backdrop .dt-modal-dialog {
+    background: #ffffff;
+    border-radius: 12px;
+    width: 94vw;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+    border: 1.5px solid #d4af37;
+    animation: dtGlobalModalIn 0.2s ease-out;
+}
+@keyframes dtGlobalModalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(-8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.dt-modal-backdrop .dt-modal-header {
+    background:
+        radial-gradient(ellipse at 20% 50%, rgba(212, 175, 55, 0.35) 0%, transparent 60%),
+        linear-gradient(135deg, #261c0e 0%, #3a2c12 40%, #2a2010 75%, #18120a 100%);
+    color: #ffffff;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #d4af37;
+}
+.dt-modal-backdrop .dt-modal-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #ffffff;
+}
+.dt-modal-backdrop .dt-modal-close {
+    background: none;
+    border: none;
+    color: #ffffff;
+    font-size: 22px;
+    cursor: pointer;
+    opacity: 0.85;
+    padding: 0 4px;
+    line-height: 1;
+}
+.dt-modal-backdrop .dt-modal-close:hover { opacity: 1; }
+.dt-modal-backdrop .dt-modal-body {
+    padding: 18px;
+    font-size: 13.5px;
+    color: #1f2937;
+    line-height: 1.55;
+    background: #ffffff;
+}
+.dt-modal-backdrop .dt-modal-footer {
+    background: #f8fafc;
+    padding: 12px 18px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+.dt-modal-backdrop .dt-btn-crimson {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1.5px solid #fca5a5;
+    border-radius: 7px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.dt-modal-backdrop .dt-btn-crimson:hover {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #b91c1c;
+}
+.dt-modal-backdrop .dt-btn-pale {
+    background: #faf5e8;
+    color: #5b491f;
+    border: 1px solid #d4af37;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.dt-modal-backdrop .dt-btn-gold {
+    background: linear-gradient(135deg, #b8860b 0%, #d4af37 50%, #e6ca65 100%);
+    color: #111827;
+    border: 1px solid #8a681f;
+    border-radius: 7px;
+    font-weight: 800;
+    cursor: pointer;
+}

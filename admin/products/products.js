@@ -46,10 +46,12 @@
                 modal = document.createElement('div');
                 modal.id = 'dtDynamicConfirmModal';
                 modal.className = 'dt-modal-backdrop';
+                modal.style.cssText =
+                    'position:fixed;inset:0;background:rgba(24,21,18,0.68);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:2147483000;padding:16px;box-sizing:border-box;';
                 modal.innerHTML = `
-                    <div class="dt-modal-dialog">
-                        <div class="dt-modal-header">
-                            <div class="dt-modal-title" id="dtConfirmModalTitle">
+                    <div class="dt-modal-dialog" style="background:#fff;border-radius:12px;width:94vw;max-width:480px;max-height:90vh;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:1.5px solid #D4AF37;">
+                        <div class="dt-modal-header" style="background:linear-gradient(135deg,#261C0E 0%,#3A2C12 45%,#18120A 100%);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #D4AF37;">
+                            <div class="dt-modal-title" id="dtConfirmModalTitle" style="font-size:14.5px;font-weight:800;display:flex;align-items:center;gap:8px;color:#fff;">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                                     <line x1="12" y1="9" x2="12" y2="13"></line>
@@ -57,19 +59,22 @@
                                 </svg>
                                 <span id="dtConfirmTitleText">Confirm Action</span>
                             </div>
-                            <button type="button" class="dt-modal-close" onclick="DTProducts.closeConfirmModal()">&times;</button>
+                            <button type="button" class="dt-modal-close" onclick="DTProducts.closeConfirmModal()" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1;padding:0 4px;">&times;</button>
                         </div>
-                        <div class="dt-modal-body" id="dtConfirmModalBody">
+                        <div class="dt-modal-body" id="dtConfirmModalBody" style="padding:18px;font-size:13.5px;color:#1F2937;line-height:1.55;background:#fff;">
                             Are you sure you want to proceed with this operation?
                         </div>
-                        <div class="dt-modal-footer">
-                            <button type="button" class="dt-btn-pale" onclick="DTProducts.closeConfirmModal()" style="height:32px; padding:0 14px; font-size:12px;">Cancel</button>
-                            <button type="button" id="dtConfirmModalBtn" class="dt-btn-gold" style="height:32px; padding:0 16px; font-size:12px;">
+                        <div class="dt-modal-footer" style="background:#F8FAFC;padding:12px 18px;display:flex;justify-content:flex-end;align-items:center;gap:8px;border-top:1px solid #E2E8F0;">
+                            <button type="button" class="dt-btn-pale" onclick="DTProducts.closeConfirmModal()" style="height:34px;padding:0 14px;font-size:12px;background:#FAF5E8;color:#5B491F;border:1px solid #D4AF37;border-radius:7px;font-weight:700;cursor:pointer;">Cancel</button>
+                            <button type="button" id="dtConfirmModalBtn" class="dt-btn-gold" style="height:34px;padding:0 16px;font-size:12px;border-radius:7px;font-weight:800;cursor:pointer;">
                                 Confirm
                             </button>
                         </div>
                     </div>
                 `;
+                modal.addEventListener('click', function (ev) {
+                    if (ev.target === modal) DTProducts.closeConfirmModal();
+                });
                 document.body.appendChild(modal);
             }
 
