@@ -1363,9 +1363,9 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Reuse already-fetched activeProductIds (zero duplicate D1 query!)
+    // Reuse already-fetched activeProductIds (zero duplicate D1 query!) — also hide stale demo cards when catalog is empty!
     let ssrProdGuard = '';
-    if (activeProductIds.length > 0) {
+    {
         const activeSet = new Set(activeProductIds);
         const staleIds = new Set();
         const pidRx = /data-product-id=["'](\d+)["']/gi;
@@ -1374,11 +1374,13 @@ ${pdpBootstrapLines}
             const sid = Number(pm[1]);
             if (sid > 0 && !activeSet.has(sid)) staleIds.add(sid);
         }
+        const staleSelectors = [...staleIds].map((id) => `[data-product-id="${id}"]`);
+        if (activeProductIds.length === 0) {
+            staleSelectors.push('#productsGrid .product-card', '#homeDealsGrid .home-deal-card');
+        }
         const staleCss =
-            staleIds.size > 0
-                ? `<style id="dtStaleProdGuard">${[...staleIds]
-                      .map((id) => `[data-product-id="${id}"]`)
-                      .join(',')}{display:none!important;}</style>`
+            staleSelectors.length > 0
+                ? `<style id="dtStaleProdGuard">${staleSelectors.join(',')}{display:none!important;}</style>`
                 : '';
         ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};</script>${staleCss}`;
     }
@@ -1437,9 +1439,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd7" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd8" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd7');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd8');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load

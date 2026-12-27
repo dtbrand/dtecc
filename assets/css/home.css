@@ -13146,6 +13146,13 @@ input[type='range'].sf-range::-moz-range-thumb {
     .home-trending-section .card-share-btn {
         width: 26px !important;
         height: 26px !important;
+        min-width: 26px !important;
+        min-height: 26px !important;
+        max-width: 26px !important;
+        max-height: 26px !important;
+    }
+    .home-trending-section .card-mobile-qv-btn {
+        top: 38px !important;
     }
     .home-trending-section .card-wishlist-btn svg,
     .home-trending-section .card-mobile-qv-btn svg,
@@ -13154,7 +13161,7 @@ input[type='range'].sf-range::-moz-range-thumb {
         height: 13px !important;
     }
 
-    /* Compact Deal of the Day rail & timer */
+    /* Compact Deal of the Day rail & timer (phones only, keep 768px tablet 4-col!) */
     .deal-countdown-box {
         padding: 4px 8px !important;
         border-radius: 9px !important;
@@ -13163,6 +13170,9 @@ input[type='range'].sf-range::-moz-range-thumb {
     .home-deals-grid {
         gap: 8px !important;
     }
+}
+
+@media (max-width: 767px) {
     .home-deal-card {
         flex: 0 0 156px !important;
         min-width: 156px !important;

@@ -226,7 +226,7 @@
                     ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
                     : '';
                 return (
-                    '<div class="col-banner-card ' + cls + '" style="cursor:pointer;' + bgStyle + '" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
+                    '<div class="col-banner-card ' + cls + '" style="cursor:pointer;' + bgStyle + '" onclick="window.location.href=this.dataset.href;" data-href="' + esc(href) + '">' +
                     vidEl +
                     '<div class="col-banner-content" style="position:relative;z-index:2;">' +
                     '<span class="col-tag">' + esc(badge) + '</span>' +
@@ -266,7 +266,7 @@
                     ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
                     : '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" />';
                 return (
-                    '<div class="hero-banner-slide ' + cls + '" style="cursor:pointer;" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
+                    '<div class="hero-banner-slide ' + cls + '" style="cursor:pointer;" onclick="window.location.href=this.dataset.href;" data-href="' + esc(href) + '">' +
                     '<div class="hero-slide-content">' +
                     '<span class="hero-slide-tag">' + esc(badge) + '</span>' +
                     '<h2 class="hero-slide-title">' + esc(title) + '</h2>' +
@@ -468,10 +468,13 @@
             trending: '#section-trending',
             deals: '#section-deals',
         };
+        var safeCssAttr = function (v) {
+            return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&');
+        };
         sections.forEach(function (sec) {
             var key = String(sec.section_key || '').toLowerCase();
             var target =
-                document.querySelector('[data-section-key="' + key + '"]') ||
+                document.querySelector('[data-section-key="' + safeCssAttr(key) + '"]') ||
                 (selectorMap[key] ? document.querySelector(selectorMap[key]) : null);
             if (target && Number(sec.is_active) === 0) {
                 target.style.display = 'none';
@@ -504,7 +507,8 @@
             if (!c || !c.url || String(c.status || 'active') !== 'active') return;
             var key = String(c.platform || c.channel_key || '').toLowerCase();
             if (!key) return;
-            document.querySelectorAll('a[data-social="' + key + '"]').forEach(function (el) {
+            var safeKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(key) : key.replace(/["\\]/g, '\\$&');
+            document.querySelectorAll('a[data-social="' + safeKey + '"]').forEach(function (el) {
                 el.href = safeHref(c.url, el.href);
             });
         });
@@ -531,9 +535,9 @@
             } catch { /* ignore storage parse issues */ }
         });
 
-        // 2. Remove stale/deleted DOM product cards across Home, Shop, PDP (Similar/Related/Recent), Popups
+        // 2. Remove stale/deleted DOM product cards across Home, Shop, PDP (skip .reel-slide video slides)
         var cardSel =
-            '.product-card, .recently-viewed-card, .rec-card, .related-card, .similar-card, .pdp-rel-card, .home-reseller-card, .home-ws-card, [data-product-id]';
+            '.product-card, .recently-viewed-card, .rec-card, .related-card, .similar-card, .pdp-rel-card, .home-reseller-card, .home-ws-card, [data-product-id]:not(.reel-slide)';
         document.querySelectorAll(cardSel).forEach(function (el) {
             var pid = Number(el.getAttribute('data-product-id') || 0);
             if (!pid) {
@@ -630,7 +634,7 @@
                     'a,button,input,select,[role="button"]{touch-action:manipulation;}' +
                     '.product-card,.pdp-rel-card,.cat-pill,.shop-cat-circle,.home-deal-card,.rec-card,.home-reel-card{transition:transform .14s cubic-bezier(.22,1,.36,1);}' +
                     '.product-card:active,.pdp-rel-card:active,.cat-pill:active,.shop-cat-circle:active,.home-deal-card:active,.rec-card:active,.home-reel-card:active{transform:scale(0.965);}' +
-                    'button:active:not(:disabled){transform:scale(0.965);}' +
+                    'button:active:not(:disabled):not(.hero-banner-arrow):not(.coyu-slider-arrow):not(.pdp-slider-arrow):not(.pdp-rev-arrow):not(.pdp-rel-arrow){transform:scale(0.965);}' +
                     '@keyframes dtImgShim{0%{background-position:100% 0;}100%{background-position:-100% 0;}}' +
                     '.dt-img-lazy{background:linear-gradient(90deg,#f5f0e6 25%,#fcf9f2 50%,#f5f0e6 75%);background-size:220% 100%;animation:dtImgShim 1.25s ease-in-out infinite;opacity:.88;transition:opacity .26s ease;}' +
                     '.dt-img-ready{opacity:1;animation:none;background:none;transition:opacity .24s ease;}' +
@@ -901,7 +905,10 @@
                     }
                 });
                 window.DT_LIVE_ACTIVE_PRODUCT_IDS = ids;
-                pruneStaleProductsAndStorage(ids, map);
+                // Only prune localStorage/DOM as exhaustive when under the 200-item fetch cap
+                if (list.length < 200) {
+                    pruneStaleProductsAndStorage(ids, map);
+                }
                 try {
                     sessionStorage.setItem('dt_fast_catalog_v1', JSON.stringify({ ts: Date.now(), ids: ids }));
                 } catch (_e) {}
@@ -951,7 +958,7 @@
 
     function registerPwaServiceWorker() {
         try {
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
                 navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* ignore */ });
             }
         } catch { /* ignore */ }

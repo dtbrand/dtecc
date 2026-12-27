@@ -2851,8 +2851,15 @@ input[type='range'].sf-range::-moz-range-thumb {
     .card-wishlist-btn,
     .card-mobile-qv-btn,
     .card-share-btn {
-        width: 27px !important;
-        height: 27px !important;
+        width: 26px !important;
+        height: 26px !important;
+        min-width: 26px !important;
+        min-height: 26px !important;
+        max-width: 26px !important;
+        max-height: 26px !important;
+    }
+    .card-mobile-qv-btn {
+        top: 38px !important;
     }
     .card-wishlist-btn svg,
     .card-mobile-qv-btn svg,

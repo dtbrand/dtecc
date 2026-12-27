@@ -640,13 +640,13 @@
             if (!opts.color) opts.color = prodColorsArr[0] || '';
         }
 
+        var cartRole = String(window.currentUserRole || 'guest').toLowerCase();
+        var isTradeRole = cartRole === 'wholesaler' || cartRole === 'retailer' || cartRole === 'reseller' || cartRole === 'admin';
         var perPiecePrice = parsePriceNum(
             p.effective_price ??
                 p.price ??
                 p.effective_customer_price ??
-                p.effective_retail_price ??
-                p.effective_wholesale_price ??
-                p.effective_reseller_price ??
+                (isTradeRole ? p.effective_retail_price ?? p.effective_wholesale_price ?? p.effective_reseller_price : null) ??
                 p.selling_price ??
                 0
         );

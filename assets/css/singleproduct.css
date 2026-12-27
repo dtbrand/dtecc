@@ -264,11 +264,11 @@ button {
     cursor: default;
 }
 
-/* Myntra-style Video Floating Pill on Main Slide */
+/* Myntra-style Video Floating Pill on Main Slide (clear of top-left .pdp-badge-tag) */
 .pdp-video-tag-pill {
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 46px;
+    left: 12px;
     background: rgba(17, 24, 39, 0.88);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
@@ -1023,10 +1023,10 @@ button {
     }
 }
 
-/* Thumbnails Strip */
+/* Thumbnails Strip (safe-start scroll prevents clipping leftmost items on mobile) */
 .pdp-thumbnails-strip {
     display: flex;
-    justify-content: center;
+    justify-content: safe center;
     gap: 6px;
     overflow-x: auto;
     padding: 3px 2px;
