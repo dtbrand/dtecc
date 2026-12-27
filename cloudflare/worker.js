@@ -1439,9 +1439,9 @@ ${pdpBootstrapLines}
         html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd8');
     }
     if (!html.includes('dt-adaptive-video.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av3" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av4" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av3');
+        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av4');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1684,12 +1684,8 @@ export default {
                 const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
                 const qualityParam = String(url.searchParams.get('q') || 'hd').toLowerCase();
                 const isLiteQuality = isVideoExt && (qualityParam === 'lite' || qualityParam === 'saver');
-                const maxSliceBytes =
-                    qualityParam === 'lite'
-                        ? 512 * 1024
-                        : qualityParam === 'saver'
-                          ? 1024 * 1024
-                          : 2 * 1024 * 1024;
+                // Full 6 MiB KV chunk alignment eliminates 3x-12x redundant KV reads per chunk
+                const maxSliceBytes = 6 * 1024 * 1024;
                 const edgeCache =
                     !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
                         ? caches.default

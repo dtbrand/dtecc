@@ -405,11 +405,33 @@ function buildChunkOffsets(manifest) {
 }
 
 const _kvManifestCache = new Map();
+const _hotChunkCache = new Map(); // Bounded RAM cache (max 2 x 6 MiB chunks) to eliminate duplicate KV chunk reads during sequential Range seeks
 const _liteVariantCache = new Map();
 const KV_MANIFEST_TTL_MS = 600000; // 10 min in-isolate manifest cache for instant Range seeks
+const HOT_CHUNK_TTL_MS = 120000; // 2 min hot chunk TTL inside Worker isolate
+const HOT_CHUNK_MAX_ENTRIES = 2;
 const LITE_CACHE_TTL_MS = 300000; // 5 min in-isolate cache for __lite sibling lookup (0 extra KV calls on miss)
-const KV_VIDEO_MAX_CHUNK_SLICE = 2 * 1024 * 1024; // 2 MiB progressive cap on open-ended Range reads
+const KV_VIDEO_MAX_CHUNK_SLICE = KV_CHUNK_BYTES; // Align open-ended video Range reads to full 6 MiB KV chunk (eliminates 3x-12x redundant KV reads!)
 const KV_MEDIA_CACHE_TTL_SEC = 86400; // Edge KV cache TTL for immutable media blobs
+
+function getHotChunk(cacheId) {
+    const hit = _hotChunkCache.get(cacheId);
+    if (!hit) return null;
+    if (Date.now() - hit.ts >= HOT_CHUNK_TTL_MS) {
+        _hotChunkCache.delete(cacheId);
+        return null;
+    }
+    return hit.bytes;
+}
+
+function setHotChunk(cacheId, u8) {
+    if (!u8 || u8.byteLength > KV_CHUNK_BYTES + 1024) return;
+    if (_hotChunkCache.size >= HOT_CHUNK_MAX_ENTRIES) {
+        const oldestKey = _hotChunkCache.keys().next().value;
+        if (oldestKey !== undefined) _hotChunkCache.delete(oldestKey);
+    }
+    _hotChunkCache.set(cacheId, { ts: Date.now(), bytes: u8 });
+}
 
 export function liteBaseKeyFor(fileKey) {
     const raw = String(fileKey || '').trim();
@@ -443,7 +465,13 @@ export function clearLiteVariantCache(fileKey) {
 }
 
 export function invalidateKvManifestCache(fileKey) {
-    if (fileKey) _kvManifestCache.delete(String(fileKey));
+    if (fileKey) {
+        const k = String(fileKey);
+        _kvManifestCache.delete(k);
+        for (const ck of [..._hotChunkCache.keys()]) {
+            if (ck.startsWith(`${k}:`)) _hotChunkCache.delete(ck);
+        }
+    }
     clearLiteVariantCache(fileKey);
 }
 
@@ -541,32 +569,47 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             }
 
             const isVideoMime = String(contentType).toLowerCase().startsWith('video/');
-            const maxVideoSlice = Math.max(
-                256 * 1024,
-                Math.min(KV_VIDEO_MAX_CHUNK_SLICE, Number(options?.maxSliceBytes || KV_VIDEO_MAX_CHUNK_SLICE))
-            );
             const reqStart = parsed ? parsed.start : 0;
+            const hasExplicitEnd = Boolean(rangeHeader && /^bytes=\d+-\d+/i.test(String(rangeHeader).trim()));
             let reqEnd = parsed ? parsed.end : totalSize - 1;
-            const isPartialResp = Boolean(parsed || (isVideoMime && totalSize > maxVideoSlice));
-            if (isVideoMime && reqEnd - reqStart + 1 > maxVideoSlice) {
-                reqEnd = Math.min(totalSize - 1, reqStart + maxVideoSlice - 1);
+            // Align open-ended video Range reads (`bytes=X-`) to the END of the current 6 MiB KV chunk
+            // so the Worker reads each KV chunk ONCE instead of 3x-12x redundantly!
+            const startChunk = offsets.find((c) => c.start <= reqStart && c.end >= reqStart) || offsets[0];
+            const chunkAlignedMaxEnd =
+                startChunk && reqEnd - reqStart + 1 > KV_VIDEO_MAX_CHUNK_SLICE
+                    ? startChunk.end
+                    : Math.min(totalSize - 1, reqStart + KV_VIDEO_MAX_CHUNK_SLICE - 1);
+            const shouldClampOpenEnd = isVideoMime && !hasExplicitEnd && reqEnd > chunkAlignedMaxEnd;
+            if (shouldClampOpenEnd) {
+                reqEnd = chunkAlignedMaxEnd;
             }
+            const isPartialResp = Boolean(parsed || shouldClampOpenEnd);
             const reqLen = reqEnd - reqStart + 1;
             const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
 
             const kv = env.KV;
+            const readChunkCached = async (chunkIndex) => {
+                const cacheId = `${fileKey}:${chunkIndex}`;
+                const hot = getHotChunk(cacheId);
+                if (hot) return hot;
+                const buf = await kv.get(chunkKeyFor(fileKey, chunkIndex), {
+                    type: 'arrayBuffer',
+                    cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
+                });
+                if (!buf) return null;
+                const u8 = new Uint8Array(buf);
+                setHotChunk(cacheId, u8);
+                return u8;
+            };
+
             const pumpInto = async (writeChunk, finish, fail) => {
                 try {
                     for (const c of needed) {
-                        const buf = await kv.get(chunkKeyFor(fileKey, c.index), {
-                            type: 'arrayBuffer',
-                            cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
-                        });
-                        if (!buf) {
+                        const u8 = await readChunkCached(c.index);
+                        if (!u8) {
                             fail(new Error(`Missing media chunk ${c.index}`));
                             return;
                         }
-                        const u8 = new Uint8Array(buf);
                         const sliceStart = Math.max(0, reqStart - c.start);
                         const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
                         await writeChunk(

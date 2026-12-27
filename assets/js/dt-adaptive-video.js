@@ -1,14 +1,17 @@
 /**
- * dt-adaptive-video.js — Instagram-Style Adaptive Video Quality, Reels UX & Slow-Internet Recovery Engine
+ * dt-adaptive-video.js — Zero-Buffering Instagram-Style Video Engine (v4)
  * DT Brand's & Jai Hanuman Tex
  *
- * v2 Upgrades:
- * - Frosted Instagram-style Quality Selector Popover (Auto / HD / Saver / Data Saver) with live Mbps readout.
- * - Far off-screen Reels buffer release (> 2 slides away) to free mobile RAM & prevent wasted 2G/3G/4G data.
- * - Hold-to-Pause on Reels (>= 180ms pointer hold pauses cleanly, release resumes, no accidental click toggle).
- * - Seekable ultra-thin bottom gold progress scrubber bar synced with active Reel playback.
- * - Animated shimmer buffering state + Stall auto-downgrade (>1.9s) + Tap to Retry recovery (>12s / error).
- * - Poster-first Hero video on Ultra Data Saver with "Play Video (Data Saver)" pill.
+ * Root-cause fixes in v4:
+ * - NEVER appends `?q=saver` / `?q=lite` unless a real `__lite` variant actually exists on the server
+ *   (`x-dt-video-lite-available: 1` verified via cached check). Eliminates cache-busting & redundant downloads!
+ * - NEVER kills/restarts an in-flight download (`video.load()`) when no real lower-bitrate stream exists.
+ *   Single-quality videos stream continuously at full native browser speed (6 MiB aligned KV chunks).
+ * - True dual-quality switching when a real 480p `__lite.webm` sibling exists (at most ONCE on >5s stall).
+ * - Silent operation: zero floating toast/notification text popups.
+ * - Poster-first Hero pause ONLY when a real `poster` image exists (never shows a black box!).
+ * - Keeps Instagram Reels v2 UX: quality popover, hold-to-pause, seekable progress bar, shimmer loader,
+ *   and far off-screen buffer release (>2 slides away).
  */
 (function () {
     'use strict';
@@ -16,20 +19,20 @@
     window.__dtAdaptiveVideoLoaded = true;
 
     var PREF_KEY = 'dtbrands_video_quality'; // 'auto' | 'hd' | 'saver' | 'ultra'
-    var STALL_DOWNGRADE_MS = 1900;
-    var STALL_RETRY_MS = 12000;
+    var STALL_DOWNGRADE_MS = 5000;
+    var STALL_RETRY_MS = 25000;
     var HOLD_PAUSE_MS = 180;
-    var BUFFER_KEEP_DISTANCE = 2; // Keep src loaded only within +/- 2 slides of active Reel
+    var BUFFER_KEEP_DISTANCE = 2;
     var TIER_LABELS = {
         hd: 'HD',
         saver: 'Saver',
         ultra: 'Data Saver',
     };
     var MENU_OPTIONS = [
-        { mode: 'auto', title: 'Auto (Recommended)', sub: 'Adapts smoothly to your internet speed' },
-        { mode: 'hd', title: 'HD (High Quality)', sub: 'Sharpest clarity for Wi-Fi & 5G' },
-        { mode: 'saver', title: 'Saver (Balanced)', sub: 'Faster loading on 3G & 4G networks' },
-        { mode: 'ultra', title: 'Data Saver', sub: 'Lowest data & instant start on slow internet' },
+        { mode: 'auto', title: 'Auto (Recommended)', sub: 'Adapts when a Lite stream is available' },
+        { mode: 'hd', title: 'HD (Original Quality)', sub: 'Best clarity for Wi-Fi & 5G' },
+        { mode: 'saver', title: 'Saver (Balanced)', sub: 'Uses 480p Lite stream when available' },
+        { mode: 'ultra', title: 'Data Saver', sub: 'Lowest data & fastest start on slow net' },
     ];
 
     var userPref = 'auto';
@@ -43,6 +46,8 @@
     var autoTier = detectInitialTier();
     var measuredMbps = null;
     var boundVideos = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+    var liteAvailCache = new Map(); // basePath -> true | false
+    var liteProbeInflight = new Map();
     var openPopoverEl = null;
     var activeReelIndex = 0;
 
@@ -55,6 +60,51 @@
         if (eff === 'slow-2g' || eff === '2g' || (dl > 0 && dl < 0.8)) return 'ultra';
         if (eff === '3g' || (dl > 0 && dl < 3.0)) return 'saver';
         return 'hd';
+    }
+
+    function normalizeBaseMediaUrl(rawSrc) {
+        var s = String(rawSrc || '').trim();
+        if (!s || /^data:|^blob:/i.test(s)) return '';
+        try {
+            var u = new URL(s, window.location.origin);
+            if (u.origin !== window.location.origin) return s;
+            u.searchParams.delete('q');
+            return u.pathname + u.search + u.hash;
+        } catch (_e) {
+            return s;
+        }
+    }
+
+    function probeLiteAvailable(rawSrc) {
+        var base = normalizeBaseMediaUrl(rawSrc);
+        if (!base || !/\/media\//i.test(base) || /__lite\.(webm|mp4)/i.test(base)) {
+            return Promise.resolve(false);
+        }
+        if (liteAvailCache.has(base)) return Promise.resolve(liteAvailCache.get(base));
+        if (liteProbeInflight.has(base)) return liteProbeInflight.get(base);
+
+        var p = Promise.resolve().then(function () {
+            if (typeof fetch !== 'function') return false;
+            var probeUrl = base + (base.indexOf('?') === -1 ? '?' : '&') + 'q=lite';
+            return fetch(probeUrl, { method: 'HEAD', credentials: 'same-origin' })
+                .then(function (res) {
+                    var flag = res && res.headers && res.headers.get('x-dt-video-lite-available');
+                    var tierHdr = res && res.headers && res.headers.get('x-dt-video-tier');
+                    var avail = flag === '1' || tierHdr === 'lite';
+                    liteAvailCache.set(base, avail);
+                    return avail;
+                })
+                .catch(function () {
+                    liteAvailCache.set(base, false);
+                    return false;
+                })
+                .then(function (avail) {
+                    liteProbeInflight.delete(base);
+                    return avail;
+                });
+        });
+        liteProbeInflight.set(base, p);
+        return p;
     }
 
     function sampleResourceThroughput() {
@@ -89,21 +139,14 @@
         return userPref === 'auto' ? autoTier : userPref;
     }
 
-    function getTierQuery(tier) {
-        return tier === 'hd' ? 'hd' : tier === 'ultra' ? 'lite' : 'saver';
-    }
-
     function buildQualityUrl(rawSrc, tier) {
-        var s = String(rawSrc || '').trim();
-        if (!s || /^data:|^blob:/i.test(s) || !/\/media\//i.test(s)) return s;
-        try {
-            var u = new URL(s, window.location.origin);
-            if (u.origin !== window.location.origin) return s;
-            u.searchParams.set('q', getTierQuery(tier));
-            return u.pathname + u.search + u.hash;
-        } catch (_e) {
-            return s;
+        var base = normalizeBaseMediaUrl(rawSrc);
+        if (!base || !/\/media\//i.test(base)) return base || String(rawSrc || '');
+        // Only append ?q=lite if a real __lite sibling exists! Single-quality videos stay on their clean cached URL.
+        if ((tier === 'ultra' || tier === 'saver') && liteAvailCache.get(base) === true) {
+            return base + (base.indexOf('?') === -1 ? '?' : '&') + 'q=lite';
         }
+        return base;
     }
 
     function formatSpeedReadout() {
@@ -115,7 +158,7 @@
             var dl = Number(conn.downlink);
             return dl >= 1 ? dl.toFixed(1) + ' Mbps' : Math.round(dl * 1000) + ' kbps';
         }
-        return 'Adaptive';
+        return 'Streaming';
     }
 
     function ensureStyles() {
@@ -158,9 +201,6 @@
             '.dt-vq-seek-fill{height:100%;width:0%;background:linear-gradient(90deg,#B8860B,#F5D061);border-radius:0 999px 999px 0;}';
         document.head.appendChild(st);
     }
-
-    // Silent adaptive switching — never show floating notification text banners to shoppers
-    function showNotice() {}
 
     function syncPopoverMeta() {
         var spd = formatSpeedReadout();
@@ -225,7 +265,7 @@
         pop.setAttribute('role', 'menu');
         var head = document.createElement('div');
         head.className = 'dt-vq-pop-head';
-        head.innerHTML = '<span>Video Quality</span><span class="dt-vq-pop-spd">Adaptive</span>';
+        head.innerHTML = '<span>Video Quality</span><span class="dt-vq-pop-spd">Streaming</span>';
         pop.appendChild(head);
 
         MENU_OPTIONS.forEach(function (o) {
@@ -273,7 +313,7 @@
         var ov = document.createElement('div');
         ov.className = 'dt-vq-retry';
         var small = document.createElement('small');
-        small.textContent = message || 'Slow internet detected';
+        small.textContent = message || 'Connection interrupted';
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = 'Tap to Retry Video';
@@ -281,51 +321,53 @@
             e.preventDefault();
             e.stopPropagation();
             removeRetryOverlay(video);
-            if (userPref === 'auto') autoTier = 'ultra';
-            swapVideoQuality(video, getActiveTier(), true);
-            syncQualityPills();
+            try {
+                video.load();
+                video.play().catch(function () {});
+            } catch (_e) {}
         });
         ov.appendChild(small);
         ov.appendChild(btn);
         parent.appendChild(ov);
     }
 
-    function swapVideoQuality(video, tier, forcePlay) {
-        if (!video) return;
-        var baseSrc = video.dataset.dtBaseSrc || video.getAttribute('src') || '';
-        if (!baseSrc) return;
+    function swapVideoQualityIfDifferent(video, tier, forcePlay) {
+        if (!video) return false;
+        var baseSrc = normalizeBaseMediaUrl(video.dataset.dtBaseSrc || video.getAttribute('src') || '');
+        if (!baseSrc) return false;
         video.dataset.dtBaseSrc = baseSrc;
         var nextSrc = buildQualityUrl(baseSrc, tier);
         var curSrc = video.getAttribute('src') || '';
-        if (curSrc === nextSrc && !forcePlay) return;
+        // CRITICAL: Never abort or call video.load() if the URL did not actually change!
+        if (curSrc === nextSrc) {
+            if (forcePlay && video.paused) video.play().catch(function () {});
+            return false;
+        }
         var wasPlaying = forcePlay || (!video.paused && !video.ended);
         var resumeAt = Number(video.currentTime || 0);
-        if (curSrc !== nextSrc) {
-            video.setAttribute('src', nextSrc);
-            video.dataset.dtTier = tier;
-            video.setAttribute('preload', tier === 'ultra' ? 'metadata' : 'auto');
-            var onReady = function () {
-                video.removeEventListener('loadedmetadata', onReady);
-                if (resumeAt > 0.25 && Number.isFinite(resumeAt)) {
-                    try {
-                        video.currentTime = resumeAt;
-                    } catch (_e) {}
-                }
-                if (wasPlaying) video.play().catch(function () {});
-            };
-            video.addEventListener('loadedmetadata', onReady, { once: true });
-            try {
-                video.load();
-            } catch (_e) {}
-        } else if (wasPlaying) {
-            video.play().catch(function () {});
-        }
+        video.setAttribute('src', nextSrc);
+        video.dataset.dtTier = tier;
+        video.setAttribute('preload', 'auto');
+        var onReady = function () {
+            video.removeEventListener('loadedmetadata', onReady);
+            if (resumeAt > 0.25 && Number.isFinite(resumeAt)) {
+                try {
+                    video.currentTime = resumeAt;
+                } catch (_e) {}
+            }
+            if (wasPlaying) video.play().catch(function () {});
+        };
+        video.addEventListener('loadedmetadata', onReady, { once: true });
+        try {
+            video.load();
+        } catch (_e) {}
+        return true;
     }
 
     function releaseVideoBuffer(video) {
         if (!video || video.dataset.dtReleased === '1') return;
         var curSrc = video.getAttribute('src') || '';
-        if (curSrc && !video.dataset.dtBaseSrc) video.dataset.dtBaseSrc = curSrc;
+        if (curSrc && !video.dataset.dtBaseSrc) video.dataset.dtBaseSrc = normalizeBaseMediaUrl(curSrc);
         try {
             video.pause();
         } catch (_e) {}
@@ -339,11 +381,11 @@
 
     function restoreVideoBuffer(video, preloadMode) {
         if (!video || video.dataset.dtReleased !== '1') return;
-        var base = video.dataset.dtBaseSrc || '';
+        var base = normalizeBaseMediaUrl(video.dataset.dtBaseSrc || '');
         if (!base) return;
         var tier = getActiveTier();
         video.dataset.dtReleased = '0';
-        video.setAttribute('preload', preloadMode || (tier === 'ultra' ? 'metadata' : 'auto'));
+        video.setAttribute('preload', preloadMode || 'metadata');
         video.setAttribute('src', buildQualityUrl(base, tier));
         video.dataset.dtTier = tier;
     }
@@ -412,7 +454,7 @@
             var rect = seek.getBoundingClientRect();
             if (!rect.width) return;
             var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-            fill.style.width = (ratio * 100) + '%';
+            fill.style.width = ratio * 100 + '%';
             try {
                 video.currentTime = ratio * video.duration;
             } catch (_e) {}
@@ -506,15 +548,21 @@
         if (boundVideos) boundVideos.add(video);
 
         var rawSrc = video.getAttribute('src') || '';
-        if (rawSrc && !video.dataset.dtBaseSrc) {
-            video.dataset.dtBaseSrc = rawSrc;
+        var baseSrc = normalizeBaseMediaUrl(rawSrc);
+        if (baseSrc && !video.dataset.dtBaseSrc) {
+            video.dataset.dtBaseSrc = baseSrc;
         }
+        // Clean any stale ?q= parameter if we don't know a real __lite sibling exists
+        if (rawSrc && baseSrc && rawSrc !== baseSrc && liteAvailCache.get(baseSrc) !== true) {
+            video.setAttribute('src', baseSrc);
+        }
+
         var tier = getActiveTier();
         var isHeroBg = video.classList.contains('coyu-video-bg');
         var isReel = video.classList.contains('reel-video');
         var isLb = Boolean(video.closest('#pdpLightboxOverlay'));
-
         var hasPoster = Boolean(video.getAttribute('poster') && String(video.getAttribute('poster')).trim() !== '');
+
         if (isHeroBg && tier === 'ultra' && hasPoster) {
             video.removeAttribute('autoplay');
             video.setAttribute('preload', 'none');
@@ -532,17 +580,23 @@
                     e.preventDefault();
                     e.stopPropagation();
                     pBtn.remove();
-                    swapVideoQuality(video, 'ultra', true);
+                    probeLiteAvailable(baseSrc).then(function () {
+                        swapVideoQualityIfDifferent(video, 'ultra', true);
+                    });
                 });
                 slide.appendChild(pBtn);
             }
-        } else if (rawSrc && /\/media\//i.test(rawSrc) && video.getAttribute('preload') !== 'none') {
-            var qUrl = buildQualityUrl(video.dataset.dtBaseSrc, tier);
-            if (qUrl && qUrl !== rawSrc) {
-                video.setAttribute('src', qUrl);
-                video.dataset.dtTier = tier;
+        } else if (baseSrc && /\/media\//i.test(baseSrc)) {
+            // Silently probe once in background if a real __lite sibling exists
+            if (tier === 'ultra' || tier === 'saver') {
+                probeLiteAvailable(baseSrc).then(function (hasLite) {
+                    if (hasLite && video.dataset.dtReleased !== '1' && video.dataset.dtDowngraded !== '1') {
+                        video.dataset.dtDowngraded = '1';
+                        swapVideoQualityIfDifferent(video, tier, !video.paused);
+                    }
+                });
             }
-            if (isHeroBg && video.paused) {
+            if (isHeroBg && video.paused && video.getAttribute('preload') !== 'none') {
                 video.muted = true;
                 video.play().catch(function () {});
             }
@@ -603,19 +657,23 @@
         video.addEventListener('waiting', function () {
             if (video.paused || video.ended) return;
             if (video.parentElement) video.parentElement.classList.add('dt-vq-is-buffering');
-            clearTimeout(stallTimer);
-            stallTimer = setTimeout(function () {
-                if (video.paused || video.readyState >= 3) return;
-                if (userPref === 'auto' && autoTier !== 'ultra') {
-                    autoTier = autoTier === 'hd' ? 'saver' : 'ultra';
-                    syncQualityPills();
-                    showNotice('Slow network • Switched to ' + TIER_LABELS[autoTier]);
-                    swapVideoQuality(video, autoTier, true);
-                }
-            }, STALL_DOWNGRADE_MS);
+            // ONLY downgrade ONCE if a real __lite sibling actually exists — never abort & restart identical files!
+            if (userPref === 'auto' && video.dataset.dtDowngraded !== '1' && baseSrc) {
+                clearTimeout(stallTimer);
+                stallTimer = setTimeout(function () {
+                    if (video.paused || video.readyState >= 3 || video.dataset.dtDowngraded === '1') return;
+                    probeLiteAvailable(baseSrc).then(function (hasLite) {
+                        if (!hasLite || video.paused || video.readyState >= 3 || video.dataset.dtDowngraded === '1') return;
+                        video.dataset.dtDowngraded = '1';
+                        autoTier = 'ultra';
+                        syncQualityPills();
+                        swapVideoQualityIfDifferent(video, 'ultra', true);
+                    });
+                }, STALL_DOWNGRADE_MS);
+            }
             clearTimeout(retryTimer);
             retryTimer = setTimeout(function () {
-                if (!video.paused && video.readyState < 3) {
+                if (!video.paused && video.readyState < 2) {
                     showRetryOverlay(video, 'Slow connection • Buffering paused');
                 }
             }, STALL_RETRY_MS);
@@ -623,13 +681,7 @@
         video.addEventListener('error', function () {
             if (!video.dataset.dtBaseSrc || !video.getAttribute('src')) return;
             if (video.parentElement) video.parentElement.classList.remove('dt-vq-is-buffering');
-            if (userPref === 'auto' && autoTier !== 'ultra') {
-                autoTier = 'ultra';
-                syncQualityPills();
-                swapVideoQuality(video, 'ultra', false);
-            } else {
-                showRetryOverlay(video, 'Could not load video on this network');
-            }
+            showRetryOverlay(video, 'Could not load video');
         });
     }
 
@@ -657,11 +709,16 @@
         if (mode === 'auto') autoTier = detectInitialTier();
         var nextTier = getActiveTier();
         syncQualityPills();
-        showNotice(mode === 'auto' ? 'Video Quality: Auto (' + TIER_LABELS[nextTier] + ')' : 'Video Quality: ' + TIER_LABELS[nextTier]);
         document.querySelectorAll('video').forEach(function (v) {
             if (v.dataset.dtReleased === '1') return;
-            if (!v.paused || v.getAttribute('preload') === 'auto') {
-                swapVideoQuality(v, nextTier, !v.paused);
+            var base = normalizeBaseMediaUrl(v.dataset.dtBaseSrc || v.getAttribute('src') || '');
+            if (!base) return;
+            if (nextTier === 'ultra' || nextTier === 'saver') {
+                probeLiteAvailable(base).then(function (hasLite) {
+                    if (hasLite) swapVideoQualityIfDifferent(v, nextTier, !v.paused);
+                });
+            } else {
+                swapVideoQualityIfDifferent(v, 'hd', !v.paused);
             }
         });
         return window.dtVideoQualityState();
@@ -684,12 +741,8 @@
         if (conn && typeof conn.addEventListener === 'function') {
             conn.addEventListener('change', function () {
                 if (userPref !== 'auto') return;
-                var prev = autoTier;
                 autoTier = detectInitialTier();
-                if (prev !== autoTier) {
-                    syncQualityPills();
-                    showNotice('Network changed • Auto ' + TIER_LABELS[autoTier]);
-                }
+                syncQualityPills();
             });
         }
         if (typeof MutationObserver !== 'undefined' && document.body) {
