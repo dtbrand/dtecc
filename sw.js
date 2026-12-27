@@ -9,9 +9,9 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v6';
-const MEDIA_CACHE = 'dt-brands-media-v6';
-const HTML_CACHE = 'dt-brands-html-v6';
+const SHELL_CACHE = 'dt-brands-shell-v7';
+const MEDIA_CACHE = 'dt-brands-media-v7';
+const HTML_CACHE = 'dt-brands-html-v7';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 const MAX_MEDIA_ENTRIES = 320;
 const MAX_HTML_ENTRIES = 50;
@@ -22,7 +22,7 @@ const CORE_PRECACHE = [
     '/assets/images/icon-192.png?v=3',
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
-    '/assets/images/logo.png',
+    '/assets/images/logo.webp',
     '/assets/images/no-image.svg',
     '/manifest.json',
 ];

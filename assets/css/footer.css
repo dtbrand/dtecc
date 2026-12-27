@@ -10,6 +10,8 @@
     font-family: var(--font-sans, Inter, sans-serif);
     margin-top: 36px;
     z-index: 10;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
 }
 
 /* Top Perks Trust Ribbon (Seamless Hardware-Accelerated 60fps Marquee) */

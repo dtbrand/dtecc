@@ -1452,7 +1452,7 @@ body.mobile-search-open #mobileBottomBar {
             </button>
             
             <a href="/" class="header-brand-link" style="display:inline-flex; align-items:center; text-decoration:none;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;" decoding="async">
             </a>
         </div>
 
@@ -2034,7 +2034,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     var pCatSafe = escHeaderHtml(p.category || '');
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="mobile-sugg-details">' +
                             '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
                             '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
@@ -2055,7 +2055,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="dt-sugg-info">' +
                             '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
@@ -2327,7 +2327,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <!-- Slide 1: Primary Brand Showcase -->
                     <div class="coyu-video-slide active" data-slide-index="0">
                         <div class="coyu-video-slide-media">
-                            <img src="/assets/images/product1.png" alt="Curated Fresh Always on Trend" class="coyu-video-poster" decoding="async" />
+                            <img src="/assets/images/product1.webp" alt="Curated Fresh Always on Trend" class="coyu-video-poster" decoding="async" fetchpriority="high" />
                         </div>
                         <div class="coyu-video-overlay"></div>
                         <div class="coyu-slide-content">
@@ -2350,7 +2350,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <!-- Slide 2: Surat Wholesale & Reseller Advantage -->
                     <div class="coyu-video-slide" data-slide-index="1">
                         <div class="coyu-video-slide-media">
-                            <img src="/assets/images/product2.png" alt="Surat Mill Factory Rates" class="coyu-video-poster" loading="lazy" decoding="async" />
+                            <img src="/assets/images/product2.webp" alt="Surat Mill Factory Rates" class="coyu-video-poster" loading="lazy" decoding="async" />
                         </div>
                         <div class="coyu-video-overlay"></div>
                         <div class="coyu-slide-content">
@@ -2483,7 +2483,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                 <div class="home-cat-scroll-track" id="homeCatScrollTrack">
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Kanjivaram+Silk';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product1.png" alt="Kanjivaram Silk" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product1.webp" alt="Kanjivaram Silk" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Kanjivaram Silk</h3>
@@ -2496,7 +2496,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Banarasi+Silk';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product2.png" alt="Banarasi Silk" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product2.webp" alt="Banarasi Silk" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Banarasi Silk</h3>
@@ -2509,7 +2509,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Paithani';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product3.png" alt="Paithani" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product3.webp" alt="Paithani" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Paithani</h3>
@@ -2522,7 +2522,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Designer+Kurtis';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product5.png" alt="Designer Kurtis" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product5.webp" alt="Designer Kurtis" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Designer Kurtis</h3>
@@ -2535,7 +2535,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Organza+Sarees';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product4.png" alt="Organza Sarees" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product4.webp" alt="Organza Sarees" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Organza Sarees</h3>
@@ -2548,7 +2548,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Georgette+%26+Chiffon';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product8.png" alt="Georgette & Chiffon" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product8.webp" alt="Georgette & Chiffon" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Georgette & Chiffon</h3>
@@ -2561,7 +2561,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Cotton';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product7.png" alt="Cotton" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product7.webp" alt="Cotton" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Cotton</h3>
@@ -2574,7 +2574,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     </article>
                                         <article class="home-cat-card" onclick="window.location.href='/shop.php?category=Saree';" role="button" tabindex="0">
                         <div class="home-cat-card-img-wrap">
-                            <img src="/assets/images/product6.png" alt="Saree" loading="lazy" class="home-cat-card-img" />
+                            <img src="/assets/images/product6.webp" alt="Saree" loading="lazy" class="home-cat-card-img" decoding="async" />
                         </div>
                         <div class="home-cat-card-body">
                             <h3 class="home-cat-card-name">Saree</h3>
@@ -2626,7 +2626,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="1" data-sku="KLN-SR-111" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Kanjivaram Silk" data-subcategory="Bridal Korvai" data-price="4899" data-color="" data-size="Free Size" data-fabric="Pure Mulberry Silk" data-stock="In Stock" data-discount="25">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=1" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product1.png" alt="Nilambari Silk Saree with Rich Zari Pallu" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product1.webp" alt="Nilambari Silk Saree with Rich Zari Pallu" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-estseller">Bestseller</span>
@@ -2682,7 +2682,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="2" data-sku="BNR-SR-204" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Banarasi Silk" data-subcategory="Katan Brocade" data-price="8499" data-color="" data-size="Free Size" data-fabric="Katan Brocade Silk" data-stock="In Stock" data-discount="23">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=2" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product2.png" alt="Royal Banarasi Meenakari Silk Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product2.webp" alt="Royal Banarasi Meenakari Silk Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-xclusive">Exclusive</span>
@@ -2738,7 +2738,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="3" data-sku="PTH-SR-308" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Paithani" data-subcategory="Yeola Handloom" data-price="12999" data-color="" data-size="Free Size" data-fabric="Fine Mulberry Silk" data-stock="In Stock" data-discount="21">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=3" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product3.png" alt="Maharani Paithani Pure Silk Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product3.webp" alt="Maharani Paithani Pure Silk Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-eritage">Heritage</span>
@@ -2794,7 +2794,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="4" data-sku="ORG-SR-515" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Organza Sarees" data-subcategory="Floral Organza" data-price="3999" data-color="" data-size="Free Size" data-fabric="Pure Glass Organza Silk" data-stock="In Stock" data-discount="27">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=4" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product4.png" alt="Pastel Organza Scallop Embroidered Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product4.webp" alt="Pastel Organza Scallop Embroidered Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-ewrrival">New Arrival</span>
@@ -2850,7 +2850,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="5" data-sku="DKR-KT-412" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Designer Kurtis" data-subcategory="Festive Kurti Sets" data-price="2899" data-color="" data-size="Free Size" data-fabric="Pure Chanderi Silk &amp; Mulmul Lining" data-stock="In Stock" data-discount="28">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=5" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product5.png" alt="Surat Designer Embroidered Anarkali Kurti" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product5.webp" alt="Surat Designer Embroidered Anarkali Kurti" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-rending">Trending</span>
@@ -2906,7 +2906,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="6" data-sku="KN-LEH-006" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Saree" data-subcategory="Bridal Couture" data-price="24999" data-color="" data-size="Free Size" data-fabric="Micro Velvet &amp; Net Flared Base" data-stock="In Stock" data-discount="22">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=6" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product6.png" alt="Velvet Zardozi Bridal Couture Lehenga" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product6.webp" alt="Velvet Zardozi Bridal Couture Lehenga" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-ridalouture">Bridal Couture</span>
@@ -2962,7 +2962,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="7" data-sku="KN-SAR-007" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Cotton" data-subcategory="Mulmul Cotton" data-price="1899" data-color="" data-size="Free Size" data-fabric="100% Breathable Mulmul Cotton" data-stock="In Stock" data-discount="27">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=7" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product7.png" alt="Mustard Hand Block Print Mulmul Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product7.webp" alt="Mustard Hand Block Print Mulmul Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-ummerdit">Summer Edit</span>
@@ -3018,7 +3018,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                                     <article class="product-card" role="listitem" data-product-id="8" data-sku="GGT-SR-620" data-selling-type="single_piece" data-is-featured="0" data-is-bestseller="0" data-is-new-arrival="0" data-category="Georgette &amp; Chiffon" data-subcategory="Bandhani Georgette" data-price="3499" data-color="" data-size="Free Size" data-fabric="Pure 60-Gram Viscose Georgette" data-stock="In Stock" data-discount="27">
                 <div class="card-image-wrap">
                     <a href="/product.php?id=8" style="display:block;width:100%;height:100%;">
-                        <img src="/assets/images/product8.png" alt="Surat Viscose Georgette Bandhani Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" />
+                        <img src="/assets/images/product8.webp" alt="Surat Viscose Georgette Bandhani Saree" class="card-img" loading="lazy" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" decoding="async" />
                     </a>
 
                                         <span class="card-badge badge-oteller">Hot Seller</span>
@@ -3108,7 +3108,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 25%</span>
                         <a href="/product.php?id=1" class="deal-card-img-link">
-                            <img src="/assets/images/product1.png" alt="Nilambari Silk Saree with Rich Zari Pallu" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product1.webp" alt="Nilambari Silk Saree with Rich Zari Pallu" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(1);}" aria-label="Quick view Nilambari Silk Saree with Rich Zari Pallu" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3146,7 +3146,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 23%</span>
                         <a href="/product.php?id=2" class="deal-card-img-link">
-                            <img src="/assets/images/product2.png" alt="Royal Banarasi Meenakari Silk Saree" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product2.webp" alt="Royal Banarasi Meenakari Silk Saree" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(2);}" aria-label="Quick view Royal Banarasi Meenakari Silk Saree" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3184,7 +3184,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 21%</span>
                         <a href="/product.php?id=3" class="deal-card-img-link">
-                            <img src="/assets/images/product3.png" alt="Maharani Paithani Pure Silk Saree" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product3.webp" alt="Maharani Paithani Pure Silk Saree" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(3);}" aria-label="Quick view Maharani Paithani Pure Silk Saree" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3222,7 +3222,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 27%</span>
                         <a href="/product.php?id=4" class="deal-card-img-link">
-                            <img src="/assets/images/product4.png" alt="Pastel Organza Scallop Embroidered Saree" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product4.webp" alt="Pastel Organza Scallop Embroidered Saree" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(4);}" aria-label="Quick view Pastel Organza Scallop Embroidered Saree" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3260,7 +3260,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 28%</span>
                         <a href="/product.php?id=5" class="deal-card-img-link">
-                            <img src="/assets/images/product5.png" alt="Surat Designer Embroidered Anarkali Kurti" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product5.webp" alt="Surat Designer Embroidered Anarkali Kurti" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(5);}" aria-label="Quick view Surat Designer Embroidered Anarkali Kurti" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3298,7 +3298,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 22%</span>
                         <a href="/product.php?id=6" class="deal-card-img-link">
-                            <img src="/assets/images/product6.png" alt="Velvet Zardozi Bridal Couture Lehenga" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product6.webp" alt="Velvet Zardozi Bridal Couture Lehenga" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(6);}" aria-label="Quick view Velvet Zardozi Bridal Couture Lehenga" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3336,7 +3336,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 27%</span>
                         <a href="/product.php?id=7" class="deal-card-img-link">
-                            <img src="/assets/images/product7.png" alt="Mustard Hand Block Print Mulmul Saree" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product7.webp" alt="Mustard Hand Block Print Mulmul Saree" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(7);}" aria-label="Quick view Mustard Hand Block Print Mulmul Saree" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3374,7 +3374,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     <div class="deal-card-img-wrap">
                         <span class="deal-card-badge-top">SAVE 27%</span>
                         <a href="/product.php?id=8" class="deal-card-img-link">
-                            <img src="/assets/images/product8.png" alt="Surat Viscose Georgette Bandhani Saree" class="deal-card-img" loading="lazy" />
+                            <img src="/assets/images/product8.webp" alt="Surat Viscose Georgette Bandhani Saree" class="deal-card-img" loading="lazy" decoding="async" />
                         </a>
                                                 <button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(8);}" aria-label="Quick view Surat Viscose Georgette Bandhani Saree" title="Quick View">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -3506,7 +3506,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=1" class="rec-img-link" title="Nilambari Silk Saree with Rich Zari Pallu">
-                                <img src="/assets/images/product1.png" alt="Nilambari Silk Saree with Rich Zari Pallu" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product1.webp" alt="Nilambari Silk Saree with Rich Zari Pallu" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3551,7 +3551,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=2" class="rec-img-link" title="Royal Banarasi Meenakari Silk Saree">
-                                <img src="/assets/images/product2.png" alt="Royal Banarasi Meenakari Silk Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product2.webp" alt="Royal Banarasi Meenakari Silk Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3596,7 +3596,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=3" class="rec-img-link" title="Maharani Paithani Pure Silk Saree">
-                                <img src="/assets/images/product3.png" alt="Maharani Paithani Pure Silk Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product3.webp" alt="Maharani Paithani Pure Silk Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3641,7 +3641,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=4" class="rec-img-link" title="Pastel Organza Scallop Embroidered Saree">
-                                <img src="/assets/images/product4.png" alt="Pastel Organza Scallop Embroidered Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product4.webp" alt="Pastel Organza Scallop Embroidered Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3686,7 +3686,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=5" class="rec-img-link" title="Surat Designer Embroidered Anarkali Kurti">
-                                <img src="/assets/images/product5.png" alt="Surat Designer Embroidered Anarkali Kurti" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product5.webp" alt="Surat Designer Embroidered Anarkali Kurti" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3731,7 +3731,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=6" class="rec-img-link" title="Velvet Zardozi Bridal Couture Lehenga">
-                                <img src="/assets/images/product6.png" alt="Velvet Zardozi Bridal Couture Lehenga" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product6.webp" alt="Velvet Zardozi Bridal Couture Lehenga" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3776,7 +3776,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=7" class="rec-img-link" title="Mustard Hand Block Print Mulmul Saree">
-                                <img src="/assets/images/product7.png" alt="Mustard Hand Block Print Mulmul Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product7.webp" alt="Mustard Hand Block Print Mulmul Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3821,7 +3821,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=8" class="rec-img-link" title="Surat Viscose Georgette Bandhani Saree">
-                                <img src="/assets/images/product8.png" alt="Surat Viscose Georgette Bandhani Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product8.webp" alt="Surat Viscose Georgette Bandhani Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3866,7 +3866,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=1" class="rec-img-link" title="Nilambari Silk Saree with Rich Zari Pallu">
-                                <img src="/assets/images/product1.png" alt="Nilambari Silk Saree with Rich Zari Pallu" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product1.webp" alt="Nilambari Silk Saree with Rich Zari Pallu" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3911,7 +3911,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=2" class="rec-img-link" title="Royal Banarasi Meenakari Silk Saree">
-                                <img src="/assets/images/product2.png" alt="Royal Banarasi Meenakari Silk Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product2.webp" alt="Royal Banarasi Meenakari Silk Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -3956,7 +3956,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=3" class="rec-img-link" title="Maharani Paithani Pure Silk Saree">
-                                <img src="/assets/images/product3.png" alt="Maharani Paithani Pure Silk Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product3.webp" alt="Maharani Paithani Pure Silk Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4001,7 +4001,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=4" class="rec-img-link" title="Pastel Organza Scallop Embroidered Saree">
-                                <img src="/assets/images/product4.png" alt="Pastel Organza Scallop Embroidered Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product4.webp" alt="Pastel Organza Scallop Embroidered Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4046,7 +4046,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=5" class="rec-img-link" title="Surat Designer Embroidered Anarkali Kurti">
-                                <img src="/assets/images/product5.png" alt="Surat Designer Embroidered Anarkali Kurti" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product5.webp" alt="Surat Designer Embroidered Anarkali Kurti" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4091,7 +4091,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=6" class="rec-img-link" title="Velvet Zardozi Bridal Couture Lehenga">
-                                <img src="/assets/images/product6.png" alt="Velvet Zardozi Bridal Couture Lehenga" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product6.webp" alt="Velvet Zardozi Bridal Couture Lehenga" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4136,7 +4136,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=7" class="rec-img-link" title="Mustard Hand Block Print Mulmul Saree">
-                                <img src="/assets/images/product7.png" alt="Mustard Hand Block Print Mulmul Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product7.webp" alt="Mustard Hand Block Print Mulmul Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4181,7 +4181,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                         <!-- Pure Luxury Image Showcase with Badges & Action Overlays -->
                         <div class="rec-img-wrap">
                             <a href="/product.php?id=8" class="rec-img-link" title="Surat Viscose Georgette Bandhani Saree">
-                                <img src="/assets/images/product8.png" alt="Surat Viscose Georgette Bandhani Saree" class="rec-card-img" loading="lazy" />
+                                <img src="/assets/images/product8.webp" alt="Surat Viscose Georgette Bandhani Saree" class="rec-card-img" loading="lazy" decoding="async" />
                             </a>
 
                             <!-- AI Match & Discount Badges -->
@@ -4777,7 +4777,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     </section>
 
     <!-- ════════════ SECTION 30.5: MASTER LUXURY DESIGNER FOOTER ════════════ -->
-    <link rel="stylesheet" href="/assets/css/footer.css?v=crm27">
+    <link rel="stylesheet" href="/assets/css/footer.css?v=crm28" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/footer.css?v=crm28"></noscript>
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -6080,7 +6080,7 @@ body.sort-open .home-smart-bottom-footer {
         <!-- Header with Brand Logo & Close Button -->
         <div class="home-menu-header">
             <a href="/" style="display:flex; align-items:center;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/logo.png';" alt="DT Brand's" class="home-menu-logo">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/logo.png';" alt="DT Brand's" class="home-menu-logo" decoding="async">
             </a>
             <button class="dt-btn dt-btn-pale home-menu-close-btn" onclick="toggleHomeMobileMenu(false)" aria-label="Close Menu">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -6781,7 +6781,7 @@ body.sort-open .home-smart-bottom-footer {
             if (tierEl) tierEl.innerHTML = '<span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>Verified ' + (role.charAt(0).toUpperCase() + role.slice(1)) + '</span></span>';
             if (badgeEl) badgeEl.textContent = role.toUpperCase();
             if (avatarWrap && userObj.avatar) {
-                avatarWrap.innerHTML = '<img src="' + userObj.avatar + '" alt="' + uName + '" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';">';
+                avatarWrap.innerHTML = '<img src="' + userObj.avatar + '" alt="' + uName + '" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy">';
             }
         } else if (nameEl) {
             nameEl.textContent = 'Welcome Guest Shopper';
@@ -6825,7 +6825,7 @@ body.sort-open .home-smart-bottom-footer {
 
 <!-- ════════════ MASTER MODAL SYSTEM INTEGRATIONS ════════════ -->
 <!-- ════ GLOBAL REAL-TIME CART & WISHLIST SYNC ENGINE ════ -->
-<script src="/assets/js/dt-cart-sync.js?v=role3"></script>
+<script src="/assets/js/dt-cart-sync.js?v=role3" defer></script>
 
 <style>
 /* ── Quick View & Product Details Styles ── */
@@ -7678,7 +7678,7 @@ body.qv-modal-open #dtMobileBottomNav {
         <div class="pd-body">
             <!-- Hero Box -->
             <div class="pd-hero-box">
-                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" />
+                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" decoding="async" loading="lazy" />
                 <div class="pd-hero-info">
                     <div class="pd-price-row">
                         <span class="pd-price" id="pdPrice">₹0</span>
@@ -7988,12 +7988,12 @@ body.qv-modal-open #dtMobileBottomNav {
         imagesList.forEach(function(imgUrl, idx) {
             slidesHtml +=
                 '<div class="qv-slide-img-wrap">' +
-                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
             dotsHtml += '<div class="qv-dot ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '"></div>';
             thumbsHtml +=
                 '<div class="qv-thumb ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '">' +
-                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
         });
 
@@ -9323,7 +9323,7 @@ body.qv-modal-open #dtMobileBottomNav {
             </button>
         </div>
         <div class="smart-share-product-card">
-            <img src="/assets/images/no-image.svg" alt="" class="smart-share-thumb" id="smartShareThumb" />
+            <img src="/assets/images/no-image.svg" alt="" class="smart-share-thumb" id="smartShareThumb" decoding="async" loading="lazy" />
             <div class="smart-share-product-info">
                 <div class="smart-share-prod-name" id="smartShareName"></div>
                 <div class="smart-share-prod-meta" id="smartShareMeta"></div>
@@ -11583,7 +11583,7 @@ body.reels-open .dt-ai-launcher {
     <div class="cart-drawer-content">
         <div class="cd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="cd-title" style="margin:0; font-size:0.95rem;">Shopping Bag</h3>
                     <span class="cd-subtitle" id="cartBadgeSub" style="font-size:0.56rem;">0 Luxury Items</span>
@@ -11882,7 +11882,7 @@ body.reels-open .dt-ai-launcher {
                 var qtyLabel = isFullSet ? (qty + (qty === 1 ? ' Set' : ' Sets')) : (itemMcq > 1 ? (qty + ' pcs') : String(qty));
 
                 html += '<div class="cd-item" data-index="' + idx + '">' +
-                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                     '<div class="cd-item-info">' +
                         badgeHtml +
                         '<h4 class="cd-item-title">' + escCd(item.name || 'Ethnic Wear') + '</h4>' +
@@ -12566,7 +12566,7 @@ body.reels-open .dt-ai-launcher {
     <div class="wishlist-drawer-content">
         <div class="wd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="wd-title" style="margin:0; font-size:0.95rem;">Saved Wishlist</h3>
                     <span class="wd-subtitle" id="wishlistBadgeSub" style="font-size:0.56rem;">0 Saved Items</span>
@@ -12770,7 +12770,7 @@ body.reels-open .dt-ai-launcher {
                 var imgUrl = item.image || '/assets/images/no-image.svg';
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" /></a>' +
+                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
                         '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
                         '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
@@ -14033,7 +14033,7 @@ window.DT_SAVED_ADDRESSES = [];
         <!-- Header -->
         <div class="co-header">
             <div class="co-header-brand">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;" decoding="async">
                 <div class="co-title-group">
                     <h2>Secure Luxury Checkout</h2>
                     <span>DT Brand's &amp; Jai Hanuman Tex</span>
@@ -14370,7 +14370,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div id="coUpiQrSection">
                     <div class="co-upi-qr-wrapper">
                         <div class="co-upi-qr-laser"></div>
-                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;">
+                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;" decoding="async" loading="lazy">
                     </div>
                     <div style="font-size:0.75rem; color:#475569; font-weight:600; margin-bottom:10px;">
                         Scan with <strong>Google Pay, PhonePe, Paytm, BHIM, CRED</strong>
@@ -14954,7 +14954,7 @@ window.DT_SAVED_ADDRESSES = [];
 
             html += `
                 <div class="co-item-row">
-                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';">
+                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';" decoding="async" loading="lazy">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
                         <div class="co-item-meta">${coMeta}</div>

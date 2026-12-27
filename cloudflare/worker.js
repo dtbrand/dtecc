@@ -1240,7 +1240,7 @@ ${pdpBootstrapLines}
             } else {
                 const trackHtml = heroSlides
                     .map((b, idx) => {
-                        const deskImg = b.image_url || b.image || '/assets/images/product1.png';
+                        const deskImg = b.image_url || b.image || '/assets/images/product1.webp';
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
@@ -1323,7 +1323,7 @@ ${pdpBootstrapLines}
     const lcpPreloadTag =
         lcpPreloadUrl && /^(\/|https?:\/\/)/i.test(String(lcpPreloadUrl))
             ? `<link rel="preload" as="image" href="${escapeHtml(String(lcpPreloadUrl))}" fetchpriority="high">`
-            : '<link rel="preload" as="image" href="/assets/images/logo.png">';
+            : '<link rel="preload" as="image" href="/assets/images/logo.webp">';
 
     const pwaHeadTags = [
         !html.includes('rel="preconnect" href="https://fonts.googleapis.com"')
@@ -1367,7 +1367,7 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6"></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6" defer></script>');
     } else {
         html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd6');
     }
@@ -1545,14 +1545,40 @@ export default {
                 return new Response(mRes.body, { status: mRes.status, headers: mHeaders });
             }
             if (path.startsWith('/assets/')) {
-                const aRes = await env.ASSETS.fetch(request);
+                const acceptHeader = String(request.headers.get('accept') || '');
+                const webpCandidate = path.match(/^\/assets\/images\/(logo|brand-logo|product[1-8]|hero-banner|hero-banner-mobile|banner-wholesale)\.png$/i);
+                let assetReq = request;
+                let servedWebp = false;
+                if (webpCandidate && acceptHeader.includes('image/webp')) {
+                    const webpUrl = new URL(`/assets/images/${webpCandidate[1]}.webp`, url.origin);
+                    webpUrl.search = url.search;
+                    const wRes = await env.ASSETS.fetch(new Request(webpUrl.toString(), { method: request.method }));
+                    if (wRes.ok) {
+                        const wHeaders = new Headers(wRes.headers);
+                        wHeaders.set('content-type', 'image/webp');
+                        wHeaders.set('vary', 'Accept');
+                        wHeaders.set(
+                            'cache-control',
+                            url.searchParams.has('v')
+                                ? 'public, max-age=31536000, immutable'
+                                : 'public, max-age=604800, stale-while-revalidate=2592000'
+                        );
+                        return new Response(wRes.body, { status: wRes.status, headers: wHeaders });
+                    }
+                    servedWebp = false;
+                }
+                const aRes = await env.ASSETS.fetch(assetReq);
                 const aHeaders = new Headers(aRes.headers);
                 const hasVer = url.searchParams.has('v');
+                const isStaticImg = /\.(?:webp|png|jpg|jpeg|svg|gif|ico|woff2?)$/i.test(path);
+                if (webpCandidate && !servedWebp) aHeaders.set('vary', 'Accept');
                 aHeaders.set(
                     'cache-control',
                     hasVer
                         ? 'public, max-age=31536000, immutable'
-                        : 'public, max-age=3600, stale-while-revalidate=86400'
+                        : isStaticImg
+                          ? 'public, max-age=604800, stale-while-revalidate=2592000'
+                          : 'public, max-age=3600, stale-while-revalidate=86400'
                 );
                 return new Response(aRes.body, { status: aRes.status, headers: aHeaders });
             }

@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
-    <link rel="stylesheet" href="/assets/css/home.css?v=1797510361">
+    <link rel="stylesheet" href="/assets/css/home.css?v=rbac4">
     <link rel="stylesheet" href="/assets/css/policies.css?v=1797510361">
 </head>
 <body>
@@ -1395,7 +1395,7 @@ body.mobile-search-open #mobileBottomBar {
             </a>
             
             <a href="/" class="header-brand-link" style="display:inline-flex; align-items:center; text-decoration:none;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;" decoding="async">
             </a>
         </div>
 
@@ -1973,7 +1973,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     var pCatSafe = escHeaderHtml(p.category || '');
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="mobile-sugg-details">' +
                             '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
                             '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
@@ -1994,7 +1994,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="dt-sugg-info">' +
                             '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
@@ -2431,7 +2431,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
     </div>
 </main>
 
-<link rel="stylesheet" href="/assets/css/footer.css?v=crm27">
+<link rel="stylesheet" href="/assets/css/footer.css?v=crm28" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/footer.css?v=crm28"></noscript>
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -3237,7 +3237,7 @@ if (!window.allProducts || !window.allProducts.length) {
     <div class="cart-drawer-content">
         <div class="cd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="cd-title" style="margin:0; font-size:0.95rem;">Shopping Bag</h3>
                     <span class="cd-subtitle" id="cartBadgeSub" style="font-size:0.56rem;">0 Luxury Items</span>
@@ -3536,7 +3536,7 @@ if (!window.allProducts || !window.allProducts.length) {
                 var qtyLabel = isFullSet ? (qty + (qty === 1 ? ' Set' : ' Sets')) : (itemMcq > 1 ? (qty + ' pcs') : String(qty));
 
                 html += '<div class="cd-item" data-index="' + idx + '">' +
-                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                     '<div class="cd-item-info">' +
                         badgeHtml +
                         '<h4 class="cd-item-title">' + escCd(item.name || 'Ethnic Wear') + '</h4>' +
@@ -4220,7 +4220,7 @@ if (!window.allProducts || !window.allProducts.length) {
     <div class="wishlist-drawer-content">
         <div class="wd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="wd-title" style="margin:0; font-size:0.95rem;">Saved Wishlist</h3>
                     <span class="wd-subtitle" id="wishlistBadgeSub" style="font-size:0.56rem;">0 Saved Items</span>
@@ -4424,7 +4424,7 @@ if (!window.allProducts || !window.allProducts.length) {
                 var imgUrl = item.image || '/assets/images/no-image.svg';
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" /></a>' +
+                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
                         '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
                         '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
@@ -5465,7 +5465,7 @@ body.qv-modal-open #dtMobileBottomNav {
         <div class="pd-body">
             <!-- Hero Box -->
             <div class="pd-hero-box">
-                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" />
+                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" decoding="async" loading="lazy" />
                 <div class="pd-hero-info">
                     <div class="pd-price-row">
                         <span class="pd-price" id="pdPrice">₹0</span>
@@ -5775,12 +5775,12 @@ body.qv-modal-open #dtMobileBottomNav {
         imagesList.forEach(function(imgUrl, idx) {
             slidesHtml +=
                 '<div class="qv-slide-img-wrap">' +
-                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
             dotsHtml += '<div class="qv-dot ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '"></div>';
             thumbsHtml +=
                 '<div class="qv-thumb ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '">' +
-                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
         });
 

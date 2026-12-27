@@ -4,7 +4,8 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Retailer B2B Dashboard — DT Brand's Couture</title>
+    <meta name="description" content="DT Brand's Retailer Portal — browse wholesale-ready sarees, kurtis, and full set catalogues.">
+<title>Retailer B2B Dashboard — DT Brand's Couture</title>
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#8A681F">
@@ -31,7 +32,7 @@
         window.openQuickView = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
         window.openQuickViewModal = function(id) { if(typeof window.openQV === 'function') window.openQV(id); };
     </script>
-<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm27">
+<style id="dtCustomizerThemeTokens">:root { --dt-primary: #8A681F; --dt-accent: #D4AF37; --dt-obsidian: #181512; --dt-cream: #FAF5E8; --dt-ink: #111827; --dt-muted: #64748B; --dt-radius: 10px; --dt-font-body: 'Inter', sans-serif; --dt-font-heading: 'Cinzel', serif; }</style>    <link rel="stylesheet" href="/assets/css/footer.css?v=crm28" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/footer.css?v=crm28"></noscript>
 </head>
 <body>
 
@@ -129,7 +130,7 @@
         <aside class="ws-sidebar" id="wsSidebar">
             <div class="ws-sidebar-brand-box">
                 <a href="/retailer.php" style="display:flex; align-items:center; text-decoration:none;">
-                    <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" class="ws-brand-img-logo" style="height:36px; width:auto; max-width:150px; object-fit:contain;">
+                    <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" class="ws-brand-img-logo" style="height:36px; width:auto; max-width:150px; object-fit:contain;" decoding="async">
                 </a>
                 <button class="ws-sidebar-close-btn" onclick="toggleSidebar(false)" aria-label="Close Menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
@@ -727,7 +728,7 @@
                             <div class="ws-form-group">
                                 <label class="ws-label" for="wsProfPhone">WhatsApp Mobile Number <span class="req">*</span></label>
                                 <div class="ws-phone-wrap">
-                                    <div class="ws-phone-prefix"><img src="https://flagcdn.com/w40/in.png" alt="India" style="width:16px; height:11px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:4px;">+91</div>
+                                    <div class="ws-phone-prefix"><img src="https://flagcdn.com/w40/in.png" alt="India" style="width:16px; height:11px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:4px;" decoding="async" loading="lazy">+91</div>
                                     <input type="tel" id="wsProfPhone" class="ws-input ws-phone-input" placeholder="10-digit mobile number" maxlength="10" value="" required>
                                 </div>
                             </div>
@@ -2798,7 +2799,7 @@ if (!window.allProducts || !window.allProducts.length) {
     <div class="cart-drawer-content">
         <div class="cd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="cd-title" style="margin:0; font-size:0.95rem;">Shopping Bag</h3>
                     <span class="cd-subtitle" id="cartBadgeSub" style="font-size:0.56rem;">0 Luxury Items</span>
@@ -3097,7 +3098,7 @@ if (!window.allProducts || !window.allProducts.length) {
                 var qtyLabel = isFullSet ? (qty + (qty === 1 ? ' Set' : ' Sets')) : (itemMcq > 1 ? (qty + ' pcs') : String(qty));
 
                 html += '<div class="cd-item" data-index="' + idx + '">' +
-                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                     '<div class="cd-item-info">' +
                         badgeHtml +
                         '<h4 class="cd-item-title">' + escCd(item.name || 'Ethnic Wear') + '</h4>' +
@@ -4552,7 +4553,7 @@ window.DT_SAVED_ADDRESSES = [];
         <!-- Header -->
         <div class="co-header">
             <div class="co-header-brand">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;" decoding="async">
                 <div class="co-title-group">
                     <h2>Secure Luxury Checkout</h2>
                     <span>DT Brand's &amp; Jai Hanuman Tex</span>
@@ -4889,7 +4890,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div id="coUpiQrSection">
                     <div class="co-upi-qr-wrapper">
                         <div class="co-upi-qr-laser"></div>
-                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;">
+                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;" decoding="async" loading="lazy">
                     </div>
                     <div style="font-size:0.75rem; color:#475569; font-weight:600; margin-bottom:10px;">
                         Scan with <strong>Google Pay, PhonePe, Paytm, BHIM, CRED</strong>
@@ -5473,7 +5474,7 @@ window.DT_SAVED_ADDRESSES = [];
 
             html += `
                 <div class="co-item-row">
-                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';">
+                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';" decoding="async" loading="lazy">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
                         <div class="co-item-meta">${coMeta}</div>
@@ -7144,7 +7145,7 @@ body.qv-modal-open #dtMobileBottomNav {
         <div class="pd-body">
             <!-- Hero Box -->
             <div class="pd-hero-box">
-                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" />
+                <img id="pdImg" src="/assets/images/no-image.svg" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="Product Image" class="pd-hero-img" decoding="async" loading="lazy" />
                 <div class="pd-hero-info">
                     <div class="pd-price-row">
                         <span class="pd-price" id="pdPrice">₹0</span>
@@ -7454,12 +7455,12 @@ body.qv-modal-open #dtMobileBottomNav {
         imagesList.forEach(function(imgUrl, idx) {
             slidesHtml +=
                 '<div class="qv-slide-img-wrap">' +
-                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
             dotsHtml += '<div class="qv-dot ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '"></div>';
             thumbsHtml +=
                 '<div class="qv-thumb ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '">' +
-                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                 '</div>';
         });
 
@@ -8791,7 +8792,7 @@ body.qv-modal-open #dtMobileBottomNav {
             </button>
         </div>
         <div class="smart-share-product-card">
-            <img src="/assets/images/no-image.svg" alt="" class="smart-share-thumb" id="smartShareThumb" />
+            <img src="/assets/images/no-image.svg" alt="" class="smart-share-thumb" id="smartShareThumb" decoding="async" loading="lazy" />
             <div class="smart-share-product-info">
                 <div class="smart-share-prod-name" id="smartShareName"></div>
                 <div class="smart-share-prod-meta" id="smartShareMeta"></div>
@@ -9679,7 +9680,7 @@ body.qv-modal-open #dtMobileBottomNav {
     <div class="wishlist-drawer-content">
         <div class="wd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="wd-title" style="margin:0; font-size:0.95rem;">Saved Wishlist</h3>
                     <span class="wd-subtitle" id="wishlistBadgeSub" style="font-size:0.56rem;">0 Saved Items</span>
@@ -9883,7 +9884,7 @@ body.qv-modal-open #dtMobileBottomNav {
                 var imgUrl = item.image || '/assets/images/no-image.svg';
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" /></a>' +
+                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
                         '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
                         '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
@@ -11475,7 +11476,7 @@ body.reels-open .dt-ai-launcher {
     else initReelsControls();
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=role3"></script>
+<script src="/assets/js/dt-cart-sync.js?v=role3" defer></script>
     <script src="/assets/js/dt-footer-live.js?v=suc12" defer></script>
 </body>
 </html>

@@ -8,13 +8,14 @@
         window.DT_CSRF_TOKEN = "e5ca5c7af7bb13d141ddb4490b1ebd7fa6202493269e87ea78e258554c197a84";
         window.DT_CURRENT_USER = null;
     </script>
-    <title>My Wishlist & Saved Weaves — DT Brand's Pure Silk</title>
+    <meta name="description" content="View your saved DT Brand's ethnic wear favourites and move them straight to your bag.">
+<title>My Wishlist & Saved Weaves — DT Brand's Pure Silk</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#8A681F">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/assets/css/shop.css?v=1797510361">
+    <link rel="stylesheet" href="/assets/css/shop.css?v=wish2">
     <style>
         .dt-wsh-container { max-width: 1200px; margin: 30px auto; padding: 0 20px; font-family: 'Plus Jakarta Sans', sans-serif; }
         .dt-wsh-hero { background: linear-gradient(135deg, #181512 0%, #2A241E 100%); border: 2px solid #D4AF37; border-radius: 12px; padding: 24px; color: #FAF5E8; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
@@ -675,7 +676,7 @@ body.dt-ai-open .pdp-mobile-bottom-bar,
     <div class="pdp-sheet-card" role="document">
         <div class="pdp-sheet-handle" aria-hidden="true"></div>
         <div class="pdp-sheet-head">
-            <img id="pdpSheetThumb" class="pdp-sheet-thumb" src="" alt="" />
+            <img id="pdpSheetThumb" class="pdp-sheet-thumb" src="" alt="" decoding="async" loading="lazy" />
             <div class="pdp-sheet-head-info">
                 <h3 class="pdp-sheet-title" id="pdpSheetTitle">Select Options</h3>
                 <div class="pdp-sheet-price-row">
@@ -1134,7 +1135,7 @@ if (!window.allProducts || !window.allProducts.length) {
     <div class="cart-drawer-content">
         <div class="cd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="cd-title" style="margin:0; font-size:0.95rem;">Shopping Bag</h3>
                     <span class="cd-subtitle" id="cartBadgeSub" style="font-size:0.56rem;">0 Luxury Items</span>
@@ -1433,7 +1434,7 @@ if (!window.allProducts || !window.allProducts.length) {
                 var qtyLabel = isFullSet ? (qty + (qty === 1 ? ' Set' : ' Sets')) : (itemMcq > 1 ? (qty + ' pcs') : String(qty));
 
                 html += '<div class="cd-item" data-index="' + idx + '">' +
-                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<img src="' + escCd(imgUrl) + '" alt="' + escCd(item.name || 'Product') + '" class="cd-item-img" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
                     '<div class="cd-item-info">' +
                         badgeHtml +
                         '<h4 class="cd-item-title">' + escCd(item.name || 'Ethnic Wear') + '</h4>' +
@@ -2117,7 +2118,7 @@ if (!window.allProducts || !window.allProducts.length) {
     <div class="wishlist-drawer-content">
         <div class="wd-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:28px; width:auto; max-width:120px; object-fit:contain;" decoding="async">
                 <div>
                     <h3 class="wd-title" style="margin:0; font-size:0.95rem;">Saved Wishlist</h3>
                     <span class="wd-subtitle" id="wishlistBadgeSub" style="font-size:0.56rem;">0 Saved Items</span>
@@ -2321,7 +2322,7 @@ if (!window.allProducts || !window.allProducts.length) {
                 var imgUrl = item.image || '/assets/images/no-image.svg';
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" /></a>' +
+                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
                         '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
                         '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
@@ -3584,7 +3585,7 @@ window.DT_SAVED_ADDRESSES = [];
         <!-- Header -->
         <div class="co-header">
             <div class="co-header-brand">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's" style="height:34px; width:auto; max-width:130px; object-fit:contain;" decoding="async">
                 <div class="co-title-group">
                     <h2>Secure Luxury Checkout</h2>
                     <span>DT Brand's &amp; Jai Hanuman Tex</span>
@@ -3921,7 +3922,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div id="coUpiQrSection">
                     <div class="co-upi-qr-wrapper">
                         <div class="co-upi-qr-laser"></div>
-                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;">
+                        <img id="coUpiDynamicQrImg" src="" alt="Scan & Pay QR" style="width:100%; height:100%; object-fit:contain;" decoding="async" loading="lazy">
                     </div>
                     <div style="font-size:0.75rem; color:#475569; font-weight:600; margin-bottom:10px;">
                         Scan with <strong>Google Pay, PhonePe, Paytm, BHIM, CRED</strong>
@@ -4505,7 +4506,7 @@ window.DT_SAVED_ADDRESSES = [];
 
             html += `
                 <div class="co-item-row">
-                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';">
+                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';" decoding="async" loading="lazy">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
                         <div class="co-item-meta">${coMeta}</div>
@@ -5373,7 +5374,7 @@ window.DT_SAVED_ADDRESSES = [];
             return '' +
               '<div class="dt-wsh-card" data-wid="' + pidNum + '">' +
                 '<div style="position:relative;">' +
-                  '<img src="' + escHtml(img) + '" alt="' + escHtml(name) + '" style="width:100%; height:280px; object-fit:cover;">' +
+                  '<img src="' + escHtml(img) + '" alt="' + escHtml(name) + '" style="width:100%; height:280px; object-fit:cover;" decoding="async" loading="lazy">' +
                   '<button data-remove-wish="' + pidNum + '" title="Remove from wishlist" aria-label="Remove from wishlist" class="dt-btn dt-btn-pale dt-wsh-remove-btn" style="position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; border:1px solid #E2E8F0; background:rgba(255,255,255,0.95); color:#DC2626; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.12);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
                 '</div>' +
                 '<div style="padding:14px;">' +
@@ -5427,7 +5428,7 @@ window.DT_SAVED_ADDRESSES = [];
     if (document.readyState !== 'loading') window.renderWishlistPage();
 })();
 </script>
-<script src="/assets/js/dt-cart-sync.js?v=role3"></script>
+<script src="/assets/js/dt-cart-sync.js?v=role3" defer></script>
 
 </body>
 </html>

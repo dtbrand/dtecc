@@ -1761,7 +1761,7 @@ body.mobile-search-open #mobileBottomBar {
             </a>
             
             <a href="/" class="header-brand-link" style="display:inline-flex; align-items:center; text-decoration:none;">
-                <img src="/assets/images/logo.png" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;">
+                <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/no-image.svg';" alt="DT Brand's Ethnic Luxury" class="header-brand-real-logo" style="height:34px; width:auto; max-width:160px; object-fit:contain;" decoding="async">
             </a>
         </div>
 
@@ -2339,7 +2339,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     var pCatSafe = escHeaderHtml(p.category || '');
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="mobile-sugg-details">' +
                             '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
                             '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
@@ -2360,7 +2360,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="dt-sugg-info">' +
                             '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
@@ -2721,7 +2721,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             var price = Number(it.unit_price || it.price || 0);
             var lineTotal = Number(it.total_price || (price * qty));
             return '<tr>' +
-                '<td><img src="' + esc(img) + '" alt="' + esc(title) + '" class="track-item-img" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"></td>' +
+                '<td><img src="' + esc(img) + '" alt="' + esc(title) + '" class="track-item-img" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy"></td>' +
                 '<td><div style="font-weight:700;color:#181512;">' + esc(title) + '</div>' + (it.sku ? '<div style="font-size:0.75rem;color:#6B7280;">SKU: ' + esc(it.sku) + '</div>' : '') + '</td>' +
                 '<td><div style="font-size:0.82rem;color:#374151;font-weight:600;">' + esc(it.variant_color || it.color || 'Standard') + '</div><div style="font-size:0.75rem;color:#6B7280;">' + esc(it.variant_size || it.size || 'Free Size') + '</div></td>' +
                 '<td style="text-align:center;font-weight:700;">' + qty + '</td>' +
