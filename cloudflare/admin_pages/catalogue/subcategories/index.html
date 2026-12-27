@@ -3106,22 +3106,8 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                         <tbody>
-                                                                                    <tr id="subcat-1">
-                                    <td style="text-align:center;"><input type="checkbox" class="subcat-chk" value="1"></td>
-                                    <td><img src="/assets/images/no-image.svg" onerror="this.onerror=null;" style="width:32px; height:32px; border-radius:4px; object-fit:cover;"></td>
-                                    <td><strong>Bridal Korvai</strong></td>
-                                    <td><a href="/admin/catalogue/categories/view.php?id=1" style="color:#8A681F; font-weight:700; text-decoration:none;">Kanjivaram Silk</a></td>
-                                    <td><strong>1 SKUs</strong></td>
-                                    <td><span class="dt-badge green">active</span></td>
-                                    <td style="text-align:right;">
-                                        <div style="display:inline-flex; gap:4px;">
-                                            <a href="/admin/catalogue/subcategories/view.php?id=1" class="dt-btn-action-sm pale-gold" style="height:24px; padding:0 8px; font-size:11px;">View</a>
-                                            <a href="/admin/catalogue/subcategories/edit.php?id=1" class="dt-btn-action-sm pale-gold" style="height:24px; padding:0 8px; font-size:11px;">Edit</a>
-                                            <button type="button" class="dt-btn-action-sm danger" onclick="window.DT_CATALOGUE._confirm('Delete subcategory &quot;Bridal Korvai&quot;?', function() { fetch('/api/categories.php', { method: 'DELETE', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete_subcategory', id: 1}) }).then(() => window.location.reload()); })" style="height:24px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center;" title="Delete Subcategory"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                                                            </tbody>
+<tr><td colspan="7" style="padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live subcategories from database…</td></tr>
+</tbody>
                     </table>
                 </div>
             </div>

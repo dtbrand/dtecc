@@ -13128,6 +13128,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         subStatus
                     )
                     .run();
+                bumpCatalogCacheVersion();
                 return jsonResponse(
                     {
                         success: true,
@@ -13188,6 +13189,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         targetId
                     )
                     .run();
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, id: targetId, message: 'Subcategory updated in D1.' });
             }
 
@@ -13205,11 +13207,13 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                             .run();
                     }
                 }
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, message: 'Subcategories reordered in D1.' });
             }
 
             if (action === 'delete_subcategory' && targetId > 0) {
                 await env.DB.prepare('DELETE FROM subcategories WHERE id = ?').bind(targetId).run();
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, id: targetId, message: 'Subcategory deleted.' });
             }
 
@@ -13227,6 +13231,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                             .run();
                     }
                 }
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, message: 'Categories reordered in D1.' });
             }
 
@@ -13255,6 +13260,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     'Deleted category',
                     request
                 );
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, id: targetId, message: 'Category deleted.' });
             }
 
@@ -13276,6 +13282,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(cid).run();
                     deleted += 1;
                 }
+                if (deleted > 0) bumpCatalogCacheVersion();
                 return jsonResponse({
                     success: true,
                     affected_count: deleted,
@@ -13300,6 +13307,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         await env.DB.prepare('UPDATE categories SET is_featured = 1 WHERE id = ?').bind(cid).run();
                     }
                 }
+                if (ids.length > 0) bumpCatalogCacheVersion();
                 return jsonResponse({
                     success: true,
                     affected_count: ids.length,
@@ -13373,6 +13381,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                         .bind(nextName, targetId)
                         .run();
                 }
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, id: targetId, message: 'Category updated.' });
             }
 
@@ -13431,6 +13440,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     body.show_filters === false || body.show_filters === 0 ? 0 : 1
                 )
                 .run();
+            bumpCatalogCacheVersion();
             return jsonResponse(
                 {
                     success: true,
