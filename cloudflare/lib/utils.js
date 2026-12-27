@@ -823,26 +823,37 @@ export function normalizeProduct(row, userRole = 'guest') {
     const effCustomer =
         sellingType === 'full_set'
             ? 0
-            : customerSalePrice > 0
+            : customerSalePrice > 0 && (customerPrice <= 0 || customerSalePrice < customerPrice)
               ? customerSalePrice
               : Math.max(0, customerPrice - saleDiscount);
-    const effRetailer = retailerSalePrice > 0 ? retailerSalePrice : Math.max(0, retail - saleDiscount);
+    const effRetailer =
+        retailerSalePrice > 0 && (retail <= 0 || retailerSalePrice < retail)
+            ? retailerSalePrice
+            : Math.max(0, retail - saleDiscount);
+    const resellerBase = reseller > 0 ? reseller : retail;
     const effReseller =
         sellingType === 'full_set'
             ? 0
-            : resellerSalePrice > 0
+            : resellerSalePrice > 0 && (resellerBase <= 0 || resellerSalePrice < resellerBase)
               ? resellerSalePrice
-              : Math.max(0, (reseller > 0 ? reseller : retail) - saleDiscount);
+              : Math.max(0, resellerBase - saleDiscount);
+    const wholesaleBase = wholesale > 0 ? wholesale : retail;
     const effWholesale =
-        wholesaleSalePrice > 0 ? wholesaleSalePrice : Math.max(0, (wholesale > 0 ? wholesale : retail) - saleDiscount);
+        wholesaleSalePrice > 0 && (wholesaleBase <= 0 || wholesaleSalePrice < wholesaleBase)
+            ? wholesaleSalePrice
+            : Math.max(0, wholesaleBase - saleDiscount);
 
     const fsRetailerBase = fullSetRetailerPrice > 0 ? fullSetRetailerPrice : retail;
     const fsWholesaleBase =
         fullSetWholesalePrice > 0 ? fullSetWholesalePrice : wholesale > 0 ? wholesale : fsRetailerBase;
     const effFullSetRetailer =
-        fullSetRetailerSalePrice > 0 ? fullSetRetailerSalePrice : Math.max(0, fsRetailerBase - saleDiscount);
+        fullSetRetailerSalePrice > 0 && (fsRetailerBase <= 0 || fullSetRetailerSalePrice < fsRetailerBase)
+            ? fullSetRetailerSalePrice
+            : Math.max(0, fsRetailerBase - saleDiscount);
     const effFullSetWholesale =
-        fullSetWholesaleSalePrice > 0 ? fullSetWholesaleSalePrice : Math.max(0, fsWholesaleBase - saleDiscount);
+        fullSetWholesaleSalePrice > 0 && (fsWholesaleBase <= 0 || fullSetWholesaleSalePrice < fsWholesaleBase)
+            ? fullSetWholesaleSalePrice
+            : Math.max(0, fsWholesaleBase - saleDiscount);
 
     let effectivePrice = effCustomer;
     let basePrice = customerPrice;
@@ -1557,17 +1568,17 @@ export async function getSessionContext(request, env) {
         }
     }
 
-    const userRole = admin
-        ? 'admin'
-        : user
-          ? user.type === 'wholesaler'
-              ? 'wholesale'
-              : user.type === 'retail'
-                ? 'customer'
-                : user.type
-          : 'guest';
+    const storefrontRole = user
+        ? user.type === 'wholesaler'
+            ? 'wholesale'
+            : user.type === 'retail'
+              ? 'customer'
+              : user.type
+        : 'guest';
 
-    return { sid, sidNew, user, admin, isAdmin: admin !== null, userRole };
+    const userRole = admin ? 'admin' : storefrontRole;
+
+    return { sid, sidNew, user, admin, isAdmin: admin !== null, userRole, storefrontRole };
 }
 
 export const ADMIN_STAFF_ROLES = new Set(['super_admin', 'admin', 'manager', 'catalog_staff', 'support_staff']);

@@ -1260,7 +1260,11 @@ async function handleProducts(request, url, env, session, path) {
                 ? 0
                 : body.customer_sale_price !== undefined
                   ? Math.max(0, Number(body.customer_sale_price || 0))
-                  : Math.max(0, Number(cur.customer_sale_price || 0));
+                  : body.customer_price !== undefined &&
+                      nextCustomerPrice > 0 &&
+                      Number(cur.customer_sale_price || 0) >= nextCustomerPrice
+                    ? 0
+                    : Math.max(0, Number(cur.customer_sale_price || 0));
             const nextSaleDiscount =
                 body.sale_price !== undefined
                     ? Math.max(0, Number(body.sale_price || 0))
@@ -2016,13 +2020,28 @@ async function handleProducts(request, url, env, session, path) {
         .trim()
         .toLowerCase();
     const reqRole = reqRoleRaw === 'wholesaler' ? 'wholesale' : reqRoleRaw === 'retail' ? 'customer' : reqRoleRaw;
+    let isAdminReferer = false;
+    try {
+        const refHeader = request.headers.get('referer') || '';
+        if (refHeader) isAdminReferer = /^\/admin(\/|$)/i.test(new URL(refHeader).pathname);
+    } catch {}
+    const isAdminListRequest = url.searchParams.get('all') === '1' || isAdminReferer;
+    const storefrontRole =
+        session.storefrontRole ||
+        (session.user
+            ? session.user.type === 'wholesaler'
+                ? 'wholesale'
+                : session.user.type === 'retail'
+                  ? 'customer'
+                  : session.user.type
+            : 'guest');
     const effectiveRole =
-        session.isAdmin && ['wholesale', 'retailer', 'reseller', 'customer', 'guest'].includes(reqRole)
+        session.isAdmin && ['wholesale', 'retailer', 'reseller', 'customer', 'guest', 'admin'].includes(reqRole)
             ? reqRole
-            : session.isAdmin
+            : session.isAdmin && isAdminListRequest
               ? 'admin'
-              : session.userRole;
-    const isTradeRole = ['admin', 'retailer', 'wholesale'].includes(effectiveRole);
+              : storefrontRole;
+    const isTradeRole = (session.isAdmin && isAdminListRequest) || ['admin', 'retailer', 'wholesale'].includes(effectiveRole);
 
     const id = Number(url.searchParams.get('id') || 0);
     const sku = (url.searchParams.get('sku') || '').trim();

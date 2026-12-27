@@ -994,7 +994,24 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
               : templateName === 'reseller.html'
                 ? session.isAdmin || session.userRole === 'reseller'
                 : true;
-    const isTradeRole = ['admin', 'retailer', 'wholesale'].includes(session.userRole);
+    const storefrontRole =
+        session.storefrontRole ||
+        (session.user
+            ? session.user.type === 'wholesaler'
+                ? 'wholesale'
+                : session.user.type === 'retail'
+                  ? 'customer'
+                  : session.user.type
+            : 'guest');
+    const catalogRole =
+        templateName === 'wholesale.html' && isPortalAuthorized
+            ? 'wholesale'
+            : templateName === 'retailer.html' && isPortalAuthorized
+              ? 'retailer'
+              : templateName === 'reseller.html' && isPortalAuthorized
+                ? 'reseller'
+                : storefrontRole;
+    const isTradeRole = ['admin', 'retailer', 'wholesale'].includes(catalogRole);
     const excludeFullSet = !isTradeRole || templateName === 'reseller.html';
     const activeCatChannel = excludeFullSet ? 'reseller' : 'all';
     const isLightInfoPage =
@@ -1011,8 +1028,8 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
             getEdgeTemplateText(env, url, templateName),
             needsCatalog
                 ? getEdgePublicCatalog(env, {
-                      userRole: session.userRole,
-                      isAdmin: session.isAdmin,
+                      userRole: catalogRole,
+                      isAdmin: catalogRole === 'admin',
                       excludeFullSet,
                       activeCatChannel,
                   })
@@ -1050,11 +1067,11 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const availableSubCategories = taxonomy.available_subcategories;
 
     const csrfToken = await signToken({ sid: session.sid, exp: Date.now() + 86400000 }, secret);
-    const userPayload = session.user ? { ...session.user, role: session.userRole } : null;
+    const userPayload = session.user ? { ...session.user, role: storefrontRole } : null;
 
     const pdpProduct = extraOptions.pdpProduct || null;
     const pdpVideos = Array.isArray(extraOptions.pdpVideos) ? extraOptions.pdpVideos : [];
-    const isWholesaleUser = session.userRole === 'wholesale';
+    const isWholesaleUser = catalogRole === 'wholesale';
     const pdpMcq = pdpProduct ? Math.max(1, Number(pdpProduct.wholesaler_mcq || 1)) : 1;
 
     if (pdpProduct) {
@@ -1132,7 +1149,7 @@ window.DT_CUSTOMER_PROFILE = ${safeJsonInline(userPayload)};
 window.DT_SAVED_ADDRESSES = ${safeJsonInline(savedAddresses)};
 window.DT_PERSONAL_LINK = ${safeJsonInline(personalLink)};
 window.b2bAccessRequired = ${!isPortalAuthorized ? 'true' : 'false'};
-window.currentUserRole = ${safeJsonInline(session.userRole)};
+window.currentUserRole = ${safeJsonInline(catalogRole)};
 window.isWholesaleUser = ${isWholesaleUser ? 'true' : 'false'};
 window.wholesalerMcq = ${pdpMcq};
 (function(){var f=window.fetch;if(!f||f.__dtStoreCsrfPatched)return;var w=function(u,o){var isReq=typeof Request!=="undefined"&&u instanceof Request;var s=typeof u==="string"?u:(u&&u.url)||"";var m=String((o&&o.method)||(isReq&&u.method)||"GET").toUpperCase();if(s.indexOf("/api/")!==-1&&m!=="GET"&&m!=="HEAD"){o=Object.assign({},o||{});var h=new Headers(o.headers||(isReq?u.headers:{}));var tk=window.DT_CSRF_TOKEN||(document.querySelector('meta[name="csrf-token"]')||{}).content||window.DT_ADMIN_CSRF_TOKEN||"";if(!h.has("X-CSRF-Token")&&tk)h.set("X-CSRF-Token",tk);o.headers=h;if(!o.credentials)o.credentials="same-origin";}return f.call(this,u,o);};w.__dtStoreCsrfPatched=true;window.fetch=w;})();
@@ -1173,7 +1190,7 @@ ${pdpBootstrapLines}
         )
         .replace(
             /window\.currentUserRole\s*=\s*[^\r\n;]+;/g,
-            () => `window.currentUserRole = ${safeJsonInline(session.userRole)};`
+            () => `window.currentUserRole = ${safeJsonInline(catalogRole)};`
         )
         .replace(
             /window\.isWholesaleUser\s*=\s*[^\r\n;]+;/g,
@@ -1531,8 +1548,9 @@ async function handleProductPage(url, env, session) {
         );
     }
 
-    const isTradeRole = ['admin', 'retailer', 'wholesale'].includes(session.userRole);
-    const pdpProduct = normalizeProduct(prodRow, session.userRole);
+    const pdpRole = session.storefrontRole || (session.user ? session.user.type : 'guest');
+    const isTradeRole = session.isAdmin || ['retailer', 'wholesale'].includes(pdpRole);
+    const pdpProduct = normalizeProduct(prodRow, pdpRole);
     const recSql = isTradeRole
         ? "SELECT * FROM products WHERE id != ? AND status != 'draft' ORDER BY id DESC LIMIT 12"
         : "SELECT * FROM products WHERE id != ? AND status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' ORDER BY id DESC LIMIT 12";
@@ -1541,9 +1559,9 @@ async function handleProductPage(url, env, session) {
             .bind(pdpProduct.id)
             .all()
             .catch(() => ({ results: [] })),
-        enrichEdgeProducts(env, [pdpProduct], session.userRole, session.isAdmin, new Map([[Number(prodRow.id), prodRow]])),
+        enrichEdgeProducts(env, [pdpProduct], pdpRole, false, new Map([[Number(prodRow.id), prodRow]])),
     ]);
-    const recList = (recRes.results || []).map((r) => normalizeProduct(r, session.userRole));
+    const recList = (recRes.results || []).map((r) => normalizeProduct(r, pdpRole));
     pdpProduct.recommendations = recList;
 
     const isFullSetGate = pdpProduct.selling_type === 'full_set' && !isTradeRole;
