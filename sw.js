@@ -9,9 +9,9 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v12';
-const MEDIA_CACHE = 'dt-brands-media-v12';
-const HTML_CACHE = 'dt-brands-html-v12';
+const SHELL_CACHE = 'dt-brands-shell-v13';
+const MEDIA_CACHE = 'dt-brands-media-v13';
+const HTML_CACHE = 'dt-brands-html-v13';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 const MAX_MEDIA_ENTRIES = 320;
 const MAX_HTML_ENTRIES = 50;
@@ -108,17 +108,16 @@ self.addEventListener('fetch', (event) => {
     }
 
     // 2. Storefront HTML navigations:
-    //    - Public storefront pages: True 1-click Stale-While-Revalidate (~5ms instant load + silent background refresh!)
-    //    - Private/transactional pages (account, checkout, cart, wishlist, B2B): strictly live network-first
+    //    - ONLY role-independent static info pages use Stale-While-Revalidate (~5ms instant load).
+    //    - /, /shop, /product.php, cart, checkout, account, B2B portals embed live role-specific prices & sessions
+    //      so they MUST be strictly network-first (prevents stale Wholesale/Guest/Reseller price bleed on login/logout!).
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-        const isPrivateHtml = /^\/(account|checkout|cart|wishlist|orders|wholesale|retailer|reseller|login|logout)/i.test(
-            url.pathname
-        );
+        const isStaticPublicInfo = /^\/(about-us|contact|privacy|shipping|terms)(\.php|\.html|\/)?$/i.test(url.pathname);
         const saveData = req.headers.get('save-data') === 'on';
         const timeoutMs = saveData ? NAV_TIMEOUT_SAVE_DATA_MS : NAV_TIMEOUT_MS;
         event.respondWith(
             (async () => {
-                if (!isPrivateHtml) {
+                if (isStaticPublicInfo) {
                     const cache = await caches.open(HTML_CACHE);
                     const cachedHtml = await cache.match(req);
                     const bgFetch = fetch(req)

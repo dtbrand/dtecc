@@ -25,6 +25,7 @@ import {
     ensureRuntimeSchema,
     escapeHtml,
     getBrandIdentity,
+    getCatalogCacheVersion,
     getSessionContext,
     getSigningSecret,
     getTicketsForCustomer,
@@ -34,6 +35,7 @@ import {
     normalizeProduct,
     parseCookies,
     readRequestBody,
+    resolveVariantPrice,
     signToken,
     verifyPassword,
     verifyToken,
@@ -776,7 +778,7 @@ window.b2bRoleMismatch = ${safeJsonInline(roleMismatch)};
 </script>`;
 }
 
-async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = false) {
+async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = false, rawByPid = null) {
     if (!env?.DB || !Array.isArray(products) || products.length === 0) return products;
     const ids = Array.from(new Set(products.map((p) => Number(p.id)).filter((n) => n > 0)));
     if (ids.length === 0) return products;
@@ -841,16 +843,8 @@ async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = fa
             if (cName && !variantColors.includes(cName)) variantColors.push(cName);
             if (sName && !variantSizes.includes(sName)) variantSizes.push(sName);
             if (v.image) pushImg(v.image);
-            let vPrice = Number(v.retail_price || v.price || product.effective_price || 0);
-            if (product.selling_type === 'full_set') {
-                vPrice = product.effective_price;
-            } else if (effectiveRole === 'wholesale' && Number(v.wholesale_price) > 0) {
-                vPrice = Number(v.wholesale_price);
-            } else if (effectiveRole === 'reseller' && Number(v.reseller_price) > 0) {
-                vPrice = Number(v.reseller_price);
-            } else if (effectiveRole === 'guest' || effectiveRole === 'customer') {
-                vPrice = product.effective_price;
-            }
+            const priceSourceProd = (rawByPid && rawByPid.get(pid)) || product;
+            const vPrice = resolveVariantPrice(v, priceSourceProd, effectiveRole);
             const varObj = {
                 id: Number(v.id),
                 variant_id: Number(v.id),
@@ -950,7 +944,7 @@ async function getEdgeTemplateText(env, url, templateName) {
 }
 
 async function getEdgePublicCatalog(env, { userRole, isAdmin, excludeFullSet, activeCatChannel }) {
-    const cacheKey = `${userRole}|${isAdmin ? 1 : 0}|${excludeFullSet ? 1 : 0}|${activeCatChannel}`;
+    const cacheKey = `v${getCatalogCacheVersion()}|${userRole}|${isAdmin ? 1 : 0}|${excludeFullSet ? 1 : 0}|${activeCatChannel}`;
     const now = Date.now();
     const hit = _edgeCatalogCache.get(cacheKey);
     if (hit && now - hit.ts < EDGE_PUBLIC_TTL_MS) return hit.data;
@@ -959,11 +953,13 @@ async function getEdgePublicCatalog(env, { userRole, isAdmin, excludeFullSet, ac
         buildLiveCatalogTaxonomy(env, { channel: activeCatChannel }),
     ]);
     const rawRows = prodRes.results || [];
+    const rawByPid = new Map();
+    for (const r of rawRows) rawByPid.set(Number(r.id), r);
     const activeIds = rawRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
     const products = rawRows
         .filter((r) => !(excludeFullSet && String(r.selling_type || '').toLowerCase() === 'full_set'))
         .map((r) => normalizeProduct(r, userRole));
-    await enrichEdgeProducts(env, products, userRole, isAdmin);
+    await enrichEdgeProducts(env, products, userRole, isAdmin, rawByPid);
     const data = { products, taxonomy, activeIds };
     if (_edgeCatalogCache.size > 16) _edgeCatalogCache.clear();
     _edgeCatalogCache.set(cacheKey, { ts: now, data });
@@ -1424,9 +1420,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd7" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd6');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd7');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1545,7 +1541,7 @@ async function handleProductPage(url, env, session) {
             .bind(pdpProduct.id)
             .all()
             .catch(() => ({ results: [] })),
-        enrichEdgeProducts(env, [pdpProduct], session.userRole, session.isAdmin),
+        enrichEdgeProducts(env, [pdpProduct], session.userRole, session.isAdmin, new Map([[Number(prodRow.id), prodRow]])),
     ]);
     const recList = (recRes.results || []).map((r) => normalizeProduct(r, session.userRole));
     pdpProduct.recommendations = recList;

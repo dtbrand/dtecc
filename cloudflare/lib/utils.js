@@ -1016,7 +1016,7 @@ export function normalizeProduct(row, userRole = 'guest') {
         blouse_piece: row.blouse_piece || '',
         occasion: row.occasion || '',
         mrp,
-        old_price: isPurchasable ? (mrp > 0 ? mrp : basePrice > 0 ? basePrice : retail) : 0,
+        old_price: isPurchasable && strikePrice > effectivePrice ? strikePrice : 0,
         retail_price: retail,
         trade_price: tradePrice,
         customer_price: customerPrice,
@@ -1187,6 +1187,15 @@ export function normalizeProduct(row, userRole = 'guest') {
     }
 
     return out;
+}
+
+let _catalogCacheVersion = 1;
+export function getCatalogCacheVersion() {
+    return _catalogCacheVersion;
+}
+export function bumpCatalogCacheVersion() {
+    _catalogCacheVersion++;
+    return _catalogCacheVersion;
 }
 
 export function resolveVariantPrice(variant, product, userRole = 'guest') {

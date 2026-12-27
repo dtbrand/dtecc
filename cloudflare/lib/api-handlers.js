@@ -10,6 +10,7 @@ import {
     SESSION_COOKIE,
     buildCookieHeader,
     buildLiveCatalogTaxonomy,
+    bumpCatalogCacheVersion,
     checkRateLimit,
     clearRateLimit,
     computeB2bDashboardSummary,
@@ -480,7 +481,7 @@ async function generateUniqueAutoSku(env) {
     return `DT-${Date.now().toString(36).toUpperCase()}`;
 }
 
-async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, isAdminView = false) {
+async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, isAdminView = false, rawByPid = null) {
     if (!env?.DB || !Array.isArray(products) || products.length === 0) return products;
     const ids = products.map((p) => Number(p.id)).filter((n) => n > 0);
     if (ids.length === 0) return products;
@@ -552,16 +553,8 @@ async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, 
                 if (sName && !variantSizes.includes(sName)) variantSizes.push(sName);
             }
             if (v.image) pushImg(v.image);
-            let vPrice = Number(v.retail_price || v.price || product.effective_price || 0);
-            if (product.selling_type === 'full_set') {
-                vPrice = product.effective_price;
-            } else if (effectiveRole === 'wholesale' && Number(v.wholesale_price) > 0) {
-                vPrice = Number(v.wholesale_price);
-            } else if (effectiveRole === 'reseller' && Number(v.reseller_price) > 0) {
-                vPrice = Number(v.reseller_price);
-            } else if (effectiveRole === 'guest' || effectiveRole === 'customer') {
-                vPrice = product.effective_price;
-            }
+            const priceSourceProd = (rawByPid && rawByPid.get(pid)) || product;
+            const vPrice = resolveVariantPrice(v, priceSourceProd, effectiveRole);
             const varObj = {
                 id: Number(v.id),
                 product_id: pid,
@@ -1365,6 +1358,7 @@ async function handleProducts(request, url, env, session, path) {
                 { mrp: nextMrp, retail: nextRetail, wholesale: nextWhl, reseller: nextRes },
                 body
             );
+            bumpCatalogCacheVersion();
             await logAudit(
                 env,
                 session.admin.email,
@@ -2067,7 +2061,8 @@ async function handleProducts(request, url, env, session, path) {
                 env,
                 [product],
                 effectiveRole,
-                session.isAdmin && effectiveRole === 'admin'
+                session.isAdmin && effectiveRole === 'admin',
+                new Map([[Number(row.id), row]])
             ),
         ]);
 
@@ -2160,6 +2155,8 @@ async function handleProducts(request, url, env, session, path) {
         ? 'SELECT * FROM products ORDER BY id DESC'
         : "SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC";
     const rows = await env.DB.prepare(prodSql).all();
+    const rawByPid = new Map();
+    for (const r of rows.results || []) rawByPid.set(Number(r.id), r);
     let list = (rows.results || []).map((r) => normalizeProduct(r, effectiveRole));
     if (!isTradeRole) {
         list = list.filter((p) => p.selling_type !== 'full_set');
@@ -2197,7 +2194,7 @@ async function handleProducts(request, url, env, session, path) {
         });
     list = list.slice(0, limit);
     const [_, soldRes] = await Promise.all([
-        enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin'),
+        enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin', rawByPid),
         env.DB.prepare('SELECT product_id, COALESCE(SUM(quantity), 0) AS sold_qty FROM order_items GROUP BY product_id')
             .all()
             .catch(() => ({ results: [] })),
@@ -13636,6 +13633,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 `${fieldName}: ₹${oldPrice ?? '?'} -> ₹${newPrice} (${reason})`,
                 request
             );
+            bumpCatalogCacheVersion();
             return jsonResponse({
                 success: true,
                 changed: true,

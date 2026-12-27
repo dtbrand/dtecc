@@ -553,8 +553,18 @@
                 var titleEl = el.querySelector('.product-title, .pc-title, .rv-title, .rec-title, .related-title, h3, h4');
                 if (titleEl && live.title) titleEl.textContent = live.title;
                 var priceEl = el.querySelector('.price-current, .pc-price, .rv-price, .current-price');
-                var effPrice = Number(live.effective_price || live.retail_price || 0);
-                if (priceEl && effPrice > 0) priceEl.textContent = '₹' + effPrice.toLocaleString('en-IN');
+                var effPrice = live.is_purchasable === false ? 0 : Number(live.effective_price ?? live.price ?? 0);
+                if (priceEl && effPrice > 0) priceEl.textContent = '₹' + Math.round(effPrice).toLocaleString('en-IN');
+                var oldPriceEl = el.querySelector('.price-old, .pc-old-price, .card-old-price, .rv-old-price');
+                var oldPrice = Number(live.old_price || 0);
+                if (oldPriceEl) {
+                    if (oldPrice > effPrice && effPrice > 0) {
+                        oldPriceEl.textContent = '₹' + Math.round(oldPrice).toLocaleString('en-IN');
+                        oldPriceEl.style.display = '';
+                    } else {
+                        oldPriceEl.style.display = 'none';
+                    }
+                }
                 var imgEl = el.querySelector('img');
                 var imgUrl = live.primary_image || live.image || '';
                 if (imgEl && imgUrl && imgEl.getAttribute('src') !== imgUrl) {
