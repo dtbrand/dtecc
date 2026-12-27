@@ -112,7 +112,7 @@
 
         <!-- ── 2. PRODUCTS & CATALOGUE ── -->
         <div class="adm-nav-group">
-            <div class="adm-nav-heading">PRODUCTS &amp; CATALOGUE</div>
+            <div class="adm-nav-heading">PRODUCTS</div>
             <ul class="adm-nav-list">
                 <li class="adm-nav-has-sub open">
                     <a href="/admin/products/" class="adm-nav-item active" id="navItem-products" data-title="Products (8 SKUs)">
@@ -171,6 +171,18 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                                <span>Reorder Categories</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/subcategories/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
+                                <span>Reorder Subcategories</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/products/featured/" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                                 <span>Featured</span>
@@ -217,102 +229,6 @@
                             <a href="/admin/products/exports/history.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
                                 <span>Export History</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-                <li class="adm-nav-has-sub ">
-                    <a href="/admin/catalogue/" class="adm-nav-item " id="navItem-catalogue" data-title="Catalogue (8 Categories)">
-                        <svg class="adm-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                        <span class="adm-nav-label">Catalogue</span>
-                        <span class="adm-nav-badge gold">8 Cats</span>
-                        <span class="adm-nav-arrow-wrap" onclick="event.preventDefault(); event.stopPropagation(); toggleSidebarSubmenu(this);" title="Toggle submenu">
-                            <svg class="adm-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                        </span>
-                    </a>
-                    <ul class="adm-nav-submenu " id="admSubmenu-catalogue">
-                        <li>
-                            <a href="/admin/catalogue/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                                <span>Overview Hub</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/hierarchy.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
-                                <span>Hierarchy Tree</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/categories/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-                                <span>Categories</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/subcategories/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                                <span>Subcategories</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/collections/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                                <span>Collections</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/featured.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15 8 21 9 17 14 18 20 12 17 6 20 7 14 3 9 9 8 12 2"></polygon></svg>
-                                <span>Featured Sections</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/banners/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                                <span>Banners</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/navigation.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                                <span>Navigation Builder</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/merchandising.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-                                <span>Merchandising</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/seo/" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                <span>SEO Suite</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/categories/bulk-actions.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                                <span>Category Bulk Actions</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/categories/reorder.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                                <span>Reorder Categories</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/subcategories/reorder.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>
-                                <span>Reorder Subcategories</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/catalogue/banners/reorder.php" class="adm-nav-subitem ">
-                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line></svg>
-                                <span>Reorder Banners</span>
                             </a>
                         </li>
                     </ul>
@@ -937,9 +853,21 @@
                             </a>
                         </li>
                         <li>
+                            <a href="/admin/catalogue/banners/reorder.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line></svg>
+                                <span>Reorder Banners</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="/admin/marketing/homepage.php" class="adm-nav-subitem ">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                                 <span>Homepage Layout</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/admin/catalogue/navigation.php" class="adm-nav-subitem ">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                <span>Navigation Builder</span>
                             </a>
                         </li>
                         <li>

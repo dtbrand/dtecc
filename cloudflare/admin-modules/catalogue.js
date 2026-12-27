@@ -436,7 +436,7 @@
                                                     snId +
                                                     '\')" title="Move Up" style="height:22px;padding:0 5px;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg></button><button type="button" class="dt-btn-action-sm pale-gold" onclick="window.DT_HIERARCHY.moveDown(\'' +
                                                     snId +
-                                                    '\')" title="Move Down" style="height:22px;padding:0 5px;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg></button><a href="/admin/catalogue/subcategories/edit.php?id=' +
+                                                    '\')" title="Move Down" style="height:22px;padding:0 5px;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg></button><a href="/admin/products/subcategories/edit.php?id=' +
                                                     sid +
                                                     '" class="dt-btn-action-sm pale-gold" style="height:22px;padding:0 6px;font-size:10.5px;">Edit</a></div></div></li>'
                                                 );
@@ -459,7 +459,7 @@
                                       (cSubs.length ? '\u2212' : '+') +
                                       '</button><img src="' +
                                       esc(cImg(c.image)) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:26px;height:26px;border-radius:4px;object-fit:cover;"><div><a href="/admin/catalogue/categories/view.php?id=' +
+                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:26px;height:26px;border-radius:4px;object-fit:cover;"><div><a href="/admin/products/categories/view.php?id=' +
                                       cid +
                                       '" style="color:#181512;text-decoration:none;font-size:12.5px;font-weight:700;">' +
                                       esc(c.name) +
@@ -477,7 +477,7 @@
                                       nodeDom +
                                       '\')" title="Move Up" style="height:24px;padding:0 6px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg></button><button type="button" class="dt-btn-action-sm pale-gold" onclick="window.DT_HIERARCHY.moveDown(\'' +
                                       nodeDom +
-                                      '\')" title="Move Down" style="height:24px;padding:0 6px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg></button><a href="/admin/catalogue/categories/edit.php?id=' +
+                                      '\')" title="Move Down" style="height:24px;padding:0 6px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg></button><a href="/admin/products/categories/edit.php?id=' +
                                       cid +
                                       '" class="dt-btn-action-sm pale-gold" style="height:24px;padding:0 8px;font-size:11px;">Edit</a></div></div>' +
                                       childrenHtml +

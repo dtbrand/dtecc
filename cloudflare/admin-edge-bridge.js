@@ -439,9 +439,7 @@
                         notify((res && res.message) || 'Banner saved in D1!', res && res.success ? 'success' : 'error');
                         if (res && res.success && !isEdit) {
                             setTimeout(() => {
-                                window.location.href = path.includes('/admin/catalogue/banners')
-                                    ? '/admin/catalogue/banners/'
-                                    : '/admin/marketing/banners.php';
+                                window.location.href = '/admin/marketing/banners.php';
                             }, 550);
                         }
                     });
@@ -701,7 +699,6 @@
 
         const badgeMap = [
             ['/admin/products/', sc.products],
-            ['/admin/catalogue/', sc.categories],
             ['/admin/orders/', sc.orders],
             ['/admin/orders/index.php', sc.orders],
             ['/admin/customers/wholesalers.php', sc.wholesale],
