@@ -922,7 +922,13 @@ async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = fa
     return products;
 }
 
-async function servePageTemplate(url, env, session, templateName, extraOptions = {}) {
+const _tplCache = new Map();
+const _edgeCatalogCache = new Map();
+const _edgeBannerCache = { ts: 0, banners: null, announcements: null };
+const EDGE_PUBLIC_TTL_MS = 30000;
+
+async function getEdgeTemplateText(env, url, templateName) {
+    if (_tplCache.has(templateName)) return _tplCache.get(templateName);
     let assetRes = await env.ASSETS.fetch(
         new Request(new URL(`/_pages/${templateName}`, url.origin), {
             method: 'GET',
@@ -937,23 +943,53 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
             })
         );
     }
-    if (!assetRes.ok) {
-        return new Response('Storefront template not found.', { status: 404 });
+    if (!assetRes.ok) return null;
+    const text = await assetRes.text();
+    if (_tplCache.size < 32) _tplCache.set(templateName, text);
+    return text;
+}
+
+async function getEdgePublicCatalog(env, { userRole, isAdmin, excludeFullSet, activeCatChannel }) {
+    const cacheKey = `${userRole}|${isAdmin ? 1 : 0}|${excludeFullSet ? 1 : 0}|${activeCatChannel}`;
+    const now = Date.now();
+    const hit = _edgeCatalogCache.get(cacheKey);
+    if (hit && now - hit.ts < EDGE_PUBLIC_TTL_MS) return hit.data;
+    const [prodRes, taxonomy] = await Promise.all([
+        env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC").all(),
+        buildLiveCatalogTaxonomy(env, { channel: activeCatChannel }),
+    ]);
+    const rawRows = prodRes.results || [];
+    const activeIds = rawRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
+    const products = rawRows
+        .filter((r) => !(excludeFullSet && String(r.selling_type || '').toLowerCase() === 'full_set'))
+        .map((r) => normalizeProduct(r, userRole));
+    await enrichEdgeProducts(env, products, userRole, isAdmin);
+    const data = { products, taxonomy, activeIds };
+    if (_edgeCatalogCache.size > 16) _edgeCatalogCache.clear();
+    _edgeCatalogCache.set(cacheKey, { ts: now, data });
+    return data;
+}
+
+async function getEdgeLiveBanners(env) {
+    const now = Date.now();
+    if (_edgeBannerCache.banners && now - _edgeBannerCache.ts < EDGE_PUBLIC_TTL_MS) {
+        return _edgeBannerCache;
     }
+    const [bRes, aRes] = await Promise.all([
+        env.DB.prepare(
+            "SELECT * FROM banners WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
+        ).all(),
+        env.DB.prepare(
+            "SELECT * FROM announcements WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
+        ).all(),
+    ]);
+    _edgeBannerCache.ts = now;
+    _edgeBannerCache.banners = bRes?.results || [];
+    _edgeBannerCache.announcements = aRes?.results || [];
+    return _edgeBannerCache;
+}
 
-    let html = rewriteOriginUrls(await assetRes.text(), url);
-
-    const addrPromise = session.user
-        ? env.DB.prepare('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC')
-              .bind(session.user.id)
-              .all()
-              .catch(() => ({ results: [] }))
-        : Promise.resolve({ results: [] });
-
-    const pLinkPromise = session.user
-        ? ensurePersonalLinkForUser(env, session.user, url.origin).catch(() => null)
-        : Promise.resolve(null);
-
+async function servePageTemplate(url, env, session, templateName, extraOptions = {}) {
     const isPortalAuthorized =
         templateName === 'wholesale.html'
             ? session.isAdmin || session.userRole === 'wholesale'
@@ -965,24 +1001,58 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const isTradeRole = ['admin', 'retailer', 'wholesale'].includes(session.userRole);
     const excludeFullSet = !isTradeRole || templateName === 'reseller.html';
     const activeCatChannel = excludeFullSet ? 'reseller' : 'all';
-    const [prodRes, taxonomy, addrRes, personalLink] = await Promise.all([
-        isPortalAuthorized
-            ? env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id ASC").all()
-            : Promise.resolve({ results: [] }),
-        buildLiveCatalogTaxonomy(env, { channel: activeCatChannel }),
-        addrPromise,
-        pLinkPromise,
-    ]);
+    const isLightInfoPage =
+        templateName === 'contact.html' ||
+        templateName === 'privacy.html' ||
+        templateName === 'shipping.html' ||
+        templateName === 'terms.html';
+    const needsCatalog = isPortalAuthorized && !isLightInfoPage;
+    const needsBanners = templateName === 'index.html';
+
+    // Single parallel batch: template + public catalog (cached 30s) + banners + user data + brand + theme + signing secret
+    const [rawTemplate, catalogData, bannerData, addrRes, personalLink, secret, storeBrand, themeStyleTag] =
+        await Promise.all([
+            getEdgeTemplateText(env, url, templateName),
+            needsCatalog
+                ? getEdgePublicCatalog(env, {
+                      userRole: session.userRole,
+                      isAdmin: session.isAdmin,
+                      excludeFullSet,
+                      activeCatChannel,
+                  })
+                : Promise.resolve({
+                      products: [],
+                      taxonomy: { categories: [], available_categories: [], available_subcategories: [] },
+                      activeIds: [],
+                  }),
+            needsBanners && env?.DB ? getEdgeLiveBanners(env).catch(() => null) : Promise.resolve(null),
+            session.user
+                ? env.DB.prepare('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC')
+                      .bind(session.user.id)
+                      .all()
+                      .catch(() => ({ results: [] }))
+                : Promise.resolve({ results: [] }),
+            session.user
+                ? ensurePersonalLinkForUser(env, session.user, url.origin).catch(() => null)
+                : Promise.resolve(null),
+            getSigningSecret(env),
+            getBrandIdentity(env),
+            renderThemeHeadInjection(env, url, session).catch(() => ''),
+        ]);
+
+    if (rawTemplate === null) {
+        return new Response('Storefront template not found.', { status: 404 });
+    }
+
+    let html = rewriteOriginUrls(rawTemplate, url);
     const savedAddresses = addrRes.results || [];
-    const products = (prodRes.results || [])
-        .filter((r) => !(excludeFullSet && String(r.selling_type || '').toLowerCase() === 'full_set'))
-        .map((r) => normalizeProduct(r, session.userRole));
-    await enrichEdgeProducts(env, products, session.userRole, session.isAdmin);
+    const products = catalogData.products;
+    const taxonomy = catalogData.taxonomy;
+    const activeProductIds = catalogData.activeIds;
     const categories = taxonomy.categories;
     const availableCategories = taxonomy.available_categories;
     const availableSubCategories = taxonomy.available_subcategories;
 
-    const secret = await getSigningSecret(env);
     const csrfToken = await signToken({ sid: session.sid, exp: Date.now() + 86400000 }, secret);
     const userPayload = session.user ? { ...session.user, role: session.userRole } : null;
 
@@ -1122,10 +1192,16 @@ ${pdpBootstrapLines}
         )
         .replace(
             /<script>\s*window\.shopProductsData\s*=\s*\[[\s\S]*?<\/script>/gi,
-            () => `<script>window.shopProductsData = ${liveCatalogJson};</script>`
+            () => '<script>window.shopProductsData = window.shopProductsData || [];</script>'
         )
-        .replace(/window\.shopProductsData\s*=\s*\[[^\r\n]*\];/g, () => `window.shopProductsData = ${liveCatalogJson};`)
-        .replace(/window\.allProducts\s*=\s*\[[^\r\n]*\];/g, () => `window.allProducts = ${liveCatalogJson};`);
+        .replace(
+            /window\.shopProductsData\s*=\s*\[[^\r\n]*\];/g,
+            () => 'window.shopProductsData = window.shopProductsData || [];'
+        )
+        .replace(
+            /window\.allProducts\s*=\s*\[[^\r\n]*\];/g,
+            () => 'window.allProducts = window.shopProductsData || [];'
+        );
 
     if (pdpProduct) {
         const pdpJson = safeJsonInline(pdpProduct);
@@ -1163,7 +1239,10 @@ ${pdpBootstrapLines}
                 /window\.currentProductData\s*=\s*[\s\S]*?window\.currentPdpProduct\s*=\s*window\.currentProductData\s*;/,
                 () => `window.currentProductData = ${pdpJson};\nwindow.currentPdpProduct = window.currentProductData;`
             )
-            .replace(/window\.allProducts\s*=\s*\[[^\r\n]*\];/, () => `window.allProducts = ${liveCatalogJson};`)
+            .replace(
+                /window\.allProducts\s*=\s*\[[^\r\n]*\];/,
+                () => 'window.allProducts = window.shopProductsData || [];'
+            )
             .replace(/window\.pdpVideosData\s*=\s*\[[^\r\n]*\];/, () => `window.pdpVideosData = ${pdpVidsJson};`)
             .replace(
                 /window\.totalSlidesCount\s*=\s*\d+\s*;/,
@@ -1207,29 +1286,13 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Edge SSR live D1 banners, announcements & active product guard in ONE parallel batch to cut TTFB
+    // Edge SSR live D1 banners & announcements (already fetched in parallel above!)
     let ssrLiveScript = '';
     let ssrHeroPreloadUrl = '';
-    let ssrProdRowsPromise = null;
-    if (env?.DB) {
-        ssrProdRowsPromise = env.DB.prepare(
-            "SELECT id FROM products WHERE status != 'draft' ORDER BY id ASC LIMIT 500"
-        )
-            .all()
-            .catch(() => null);
-    }
-    if (templateName === 'index.html' && html.includes('id="coyuHeroVideoSlider"')) {
+    if (templateName === 'index.html' && bannerData && html.includes('id="coyuHeroVideoSlider"')) {
         try {
-            const [bRes, aRes] = await Promise.all([
-                env.DB.prepare(
-                    "SELECT * FROM banners WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
-                ).all(),
-                env.DB.prepare(
-                    "SELECT * FROM announcements WHERE LOWER(COALESCE(status, 'active')) = 'active' ORDER BY display_order ASC, id ASC"
-                ).all(),
-            ]);
-            const liveBanners = bRes?.results || [];
-            const liveAnnouncements = aRes?.results || [];
+            const liveBanners = bannerData.banners || [];
+            const liveAnnouncements = bannerData.announcements || [];
             const isVidUrl = (u) => /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(u || ''));
             const safeUrl = (u, fb = '/shop') => {
                 const s = String(u || '').trim();
@@ -1287,31 +1350,24 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Inject live D1 active product IDs into EVERY storefront page BEFORE paint so deleted products never flash
+    // Reuse already-fetched activeProductIds (zero duplicate D1 query!)
     let ssrProdGuard = '';
-    if (ssrProdRowsPromise) {
-        try {
-            const pRows = (await ssrProdRowsPromise)?.results || [];
-            const activeIds = pRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
-            const activeSet = new Set(activeIds);
-            // Collect any static [data-product-id="N"] embedded in the HTML template that is NOT live in D1
-            const staleIds = new Set();
-            const pidRx = /data-product-id=["'](\d+)["']/gi;
-            let pm;
-            while ((pm = pidRx.exec(html)) !== null) {
-                const sid = Number(pm[1]);
-                if (sid > 0 && !activeSet.has(sid)) staleIds.add(sid);
-            }
-            const staleCss =
-                staleIds.size > 0
-                    ? `<style id="dtStaleProdGuard">${[...staleIds]
-                          .map((id) => `[data-product-id="${id}"]`)
-                          .join(',')}{display:none!important;}</style>`
-                    : '';
-            ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeIds)};</script>${staleCss}`;
-        } catch {
-            ssrProdGuard = '';
+    if (activeProductIds.length > 0) {
+        const activeSet = new Set(activeProductIds);
+        const staleIds = new Set();
+        const pidRx = /data-product-id=["'](\d+)["']/gi;
+        let pm;
+        while ((pm = pidRx.exec(html)) !== null) {
+            const sid = Number(pm[1]);
+            if (sid > 0 && !activeSet.has(sid)) staleIds.add(sid);
         }
+        const staleCss =
+            staleIds.size > 0
+                ? `<style id="dtStaleProdGuard">${[...staleIds]
+                      .map((id) => `[data-product-id="${id}"]`)
+                      .join(',')}{display:none!important;}</style>`
+                : '';
+        ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};</script>${staleCss}`;
     }
 
     // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v4 manifest (icons + shortcuts)
@@ -1351,14 +1407,12 @@ ${pdpBootstrapLines}
         .filter(Boolean)
         .join('\n');
 
-    const storeBrand = await getBrandIdentity(env);
     const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
     const storeBrandUpper = escapeHtml(storeBrand.name.toUpperCase());
     const storeBrandJsAttr = storeBrand.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const instantSplashBody =
         `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
-    const themeStyleTag = await renderThemeHeadInjection(env, url, session).catch(() => '');
     html = applyBrandHtml(html, storeBrand);
     html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     if (html.toLowerCase().includes('</head>')) {
@@ -1391,10 +1445,14 @@ ${pdpBootstrapLines}
         }
     }
 
-    const headers = new Headers(assetRes.headers);
+    const headers = new Headers();
     headers.set('content-type', 'text/html; charset=utf-8');
-    headers.set('cache-control', 'no-store, no-cache, must-revalidate');
-    headers.set('pragma', 'no-cache');
+    headers.set(
+        'cache-control',
+        isLightInfoPage && !session.user && !session.sidNew
+            ? 'public, max-age=60, stale-while-revalidate=600'
+            : 'private, no-cache, must-revalidate'
+    );
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-frame-options', 'SAMEORIGIN');
     headers.set('referrer-policy', 'strict-origin-when-cross-origin');

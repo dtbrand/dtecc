@@ -9,9 +9,9 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v7';
-const MEDIA_CACHE = 'dt-brands-media-v7';
-const HTML_CACHE = 'dt-brands-html-v7';
+const SHELL_CACHE = 'dt-brands-shell-v8';
+const MEDIA_CACHE = 'dt-brands-media-v8';
+const HTML_CACHE = 'dt-brands-html-v8';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 const MAX_MEDIA_ENTRIES = 320;
 const MAX_HTML_ENTRIES = 50;
@@ -107,16 +107,45 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2. Storefront HTML navigations: Fast network-first (2.0s / 0.95s on Save-Data) with cached-shell fallback for 2G/3G
-    //    (Never cache private/account/checkout/cart pages so auth & orders stay strictly live.)
+    // 2. Storefront HTML navigations:
+    //    - Public storefront pages: True 1-click Stale-While-Revalidate (~5ms instant load + silent background refresh!)
+    //    - Private/transactional pages (account, checkout, cart, wishlist, B2B): strictly live network-first
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-        const isPrivateHtml = /^\/(account|checkout|cart|orders|wholesale|retailer|reseller|login|logout)/i.test(
+        const isPrivateHtml = /^\/(account|checkout|cart|wishlist|orders|wholesale|retailer|reseller|login|logout)/i.test(
             url.pathname
         );
         const saveData = req.headers.get('save-data') === 'on';
         const timeoutMs = saveData ? NAV_TIMEOUT_SAVE_DATA_MS : NAV_TIMEOUT_MS;
         event.respondWith(
             (async () => {
+                if (!isPrivateHtml) {
+                    const cache = await caches.open(HTML_CACHE);
+                    const cachedHtml = await cache.match(req);
+                    const bgFetch = fetch(req)
+                        .then((fresh) => {
+                            if (fresh && fresh.ok && fresh.status === 200) {
+                                cache
+                                    .put(req, fresh.clone())
+                                    .then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES))
+                                    .catch(() => null);
+                            }
+                            return fresh;
+                        })
+                        .catch(() => cachedHtml || offlineResponse());
+                    if (cachedHtml) {
+                        event.waitUntil(bgFetch);
+                        return cachedHtml;
+                    }
+                    const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
+                    if (preloaded && preloaded.ok && preloaded.status === 200) {
+                        cache
+                            .put(req, preloaded.clone())
+                            .then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES))
+                            .catch(() => null);
+                        return preloaded;
+                    }
+                    return bgFetch;
+                }
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
                 try {
@@ -124,34 +153,9 @@ self.addEventListener('fetch', (event) => {
                     const res =
                         preloaded || (await fetch(req, controller ? { signal: controller.signal } : undefined));
                     if (timer) clearTimeout(timer);
-                    if (!isPrivateHtml && res && res.ok && res.status === 200) {
-                        caches
-                            .open(HTML_CACHE)
-                            .then((c) => c.put(req, res.clone()).then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES)))
-                            .catch(() => null);
-                    }
                     return res;
                 } catch {
                     if (timer) clearTimeout(timer);
-                    if (!isPrivateHtml) {
-                        const cachedHtml = await caches.match(req);
-                        if (cachedHtml) {
-                            // Quietly refresh cache in background once connection responds
-                            fetch(req)
-                                .then((fresh) => {
-                                    if (fresh && fresh.ok && fresh.status === 200) {
-                                        caches
-                                            .open(HTML_CACHE)
-                                            .then((c) =>
-                                                c.put(req, fresh.clone()).then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES))
-                                            )
-                                            .catch(() => null);
-                                    }
-                                })
-                                .catch(() => null);
-                            return cachedHtml;
-                        }
-                    }
                     return offlineResponse();
                 }
             })()
