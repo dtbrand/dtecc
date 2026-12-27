@@ -5817,78 +5817,108 @@
 
         // 9. Variants Matrix (/admin/products/variants/)
         if (cleanPath === '/admin/products/variants' || cleanPath === '/admin/products/variants/index.php') {
-            apiJson('/api/variants.php')
-                .then(function (data) {
-                    var vars = data && Array.isArray(data.variants) ? data.variants : [];
-                    var prods = data && Array.isArray(data.products) ? data.products : [];
-                    var stockSum = prods.reduce(function (s, p) {
-                        return s + Number(p.stock_qty || 0);
-                    }, 0);
-                    var valSum = prods.reduce(function (s, p) {
-                        return s + Number(p.stock_qty || 0) * Number(p.wholesale_price || 0);
-                    }, 0);
-                    var lowLots = vars.filter(function (v) {
-                        return Number(v.stock_qty || 0) <= 5;
-                    }).length;
+            var renderVariantsMatrix = function (data) {
+                var vars = data && Array.isArray(data.variants) ? data.variants : [];
+                var prods = data && Array.isArray(data.products) ? data.products : [];
+                window.__dtVariantsState = { variants: vars, products: prods };
+                var prodMap = {};
+                prods.forEach(function (p) {
+                    prodMap[Number(p.id)] = p;
+                });
+                // Guard client-side too: only show variants whose parent product still exists
+                vars = vars.filter(function (v) {
+                    return !!prodMap[Number(v.product_id || 0)];
+                });
+                window.__dtVariantsState.variants = vars;
 
-                    setById('varAllProdsCount', 'All Products (' + prods.length + ')');
-                    setById('varKpiCombos', vars.length + ' Combinations');
-                    setById('varKpiStock', stockSum.toLocaleString('en-IN') + ' Units in Depot');
-                    setById('varKpiVal', valShort(valSum));
-                    setById('varKpiLow', lowLots + ' Variant Lots');
+                var stockSum = prods.reduce(function (s, p) {
+                    return s + Number(p.stock_qty || 0);
+                }, 0);
+                var valSum = prods.reduce(function (s, p) {
+                    return s + Number(p.stock_qty || 0) * Number(p.wholesale_price || 0);
+                }, 0);
+                var lowLots = vars.filter(function (v) {
+                    return Number(v.stock_qty || 0) <= 5;
+                }).length;
 
-                    var tbody = document.getElementById('variantsTableBody');
-                    if (tbody) {
-                        tbody.innerHTML = vars.length
-                            ? vars
-                                  .map(function (v) {
-                                      var vid = Number(v.id);
-                                      var pid = Number(v.product_id || 0);
-                                      var q = Number(v.stock_qty || 0);
-                                      var stHtml =
-                                          q <= 0
-                                              ? '<span class="adm-badge" style="background:#FEF2F2;color:#DC2626;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">Out of Stock</span>'
-                                              : q <= 5
-                                                ? '<span class="adm-badge" style="background:#FEF3C7;color:#B45309;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">Low Stock</span>'
-                                                : '<span class="adm-badge" style="background:#DCFCE7;color:#15803D;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">In Stock</span>';
-                                      var img = pImg(v.primary_image) || '/assets/images/no-image.svg';
-                                      return (
-                                          '<tr id="variant-row-' +
-                                          vid +
-                                          '" style="border-bottom:1px solid #f0f0f1;"><td style="text-align:center;padding:10px 8px;"><input type="checkbox" class="variant-row-check" value="' +
-                                          vid +
-                                          '"></td><td style="padding:8px;"><img src="' +
-                                          esc(img) +
-                                          '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid #D4AF37;" onerror="this.src=\'/assets/images/no-image.svg\';"></td><td style="padding:10px 12px;"><a href="/admin/products/edit.php?id=' +
-                                          pid +
-                                          '" style="font-size:13px;font-weight:700;color:#181512;text-decoration:none;">' +
-                                          esc(v.product_title || 'Product') +
-                                          '</a></td><td style="padding:10px;"><code style="font-size:11.5px;background:#f0f0f1;padding:2px 6px;border-radius:3px;font-weight:700;color:#8A681F;">' +
-                                          esc(v.sku || '\u2014') +
-                                          '</code></td><td style="padding:10px;"><div style="display:flex;align-items:center;gap:6px;"><span class="dt-color-dot" style="background:' +
-                                          esc(v.color_hex || '#D4AF37') +
-                                          ';"></span><strong style="font-size:12px;color:#181512;">' +
-                                          esc(v.color_name || 'Standard') +
-                                          '</strong></div><span style="font-size:11px;color:#646970;">' +
-                                          esc(v.size_name || 'Free Size') +
-                                          '</span></td><td style="padding:10px;"><strong>' +
-                                          moneyInr(v.retail_price || 0) +
-                                          '</strong></td><td style="padding:10px;"><strong style="color:#8A681F;">' +
-                                          moneyInr(v.wholesale_price || 0) +
-                                          '/pc</strong></td><td style="padding:10px;"><strong style="color:#15803D;">' +
-                                          q +
-                                          ' units</strong></td><td style="padding:10px;">' +
-                                          stHtml +
-                                          '</td><td style="padding:10px 12px;text-align:right;"><a href="/admin/products/edit.php?id=' +
-                                          pid +
-                                          '#variations" class="wp-button" style="height:26px;font-size:11px;padding:0 8px;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;font-weight:700;text-decoration:none;">Edit Variant</a></td></tr>'
-                                      );
-                                  })
-                                  .join('')
-                            : '<tr><td colspan="10" style="padding:24px;text-align:center;color:#64748B;">No variant matrix entries saved yet.</td></tr>';
+                syncAllProductsBadges(prods.length);
+                setById('varAllProdsCount', 'All Products (' + prods.length + ')');
+                setById('varKpiCombos', vars.length + ' Combinations');
+                setById('varKpiStock', stockSum.toLocaleString('en-IN') + ' Units in Depot');
+                setById('varKpiVal', valShort(valSum));
+                setById('varKpiLow', lowLots + ' Variant Lots');
+
+                var masterCheck = document.querySelector('#variantsTable thead input[type="checkbox"]');
+                if (masterCheck) masterCheck.checked = false;
+
+                var tbody = document.getElementById('variantsTableBody');
+                if (tbody) {
+                    tbody.innerHTML = vars.length
+                        ? vars
+                              .map(function (v) {
+                                  var vid = Number(v.id);
+                                  var pid = Number(v.product_id || 0);
+                                  var q = Number(v.stock_qty || 0);
+                                  var stHtml =
+                                      q <= 0
+                                          ? '<span class="adm-badge" style="background:#FEF2F2;color:#DC2626;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">Out of Stock</span>'
+                                          : q <= 5
+                                            ? '<span class="adm-badge" style="background:#FEF3C7;color:#B45309;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">Low Stock</span>'
+                                            : '<span class="adm-badge" style="background:#DCFCE7;color:#15803D;font-weight:700;font-size:11px;padding:3px 8px;border-radius:12px;">In Stock</span>';
+                                  var img = pImg(v.image || v.product_image) || '/assets/images/no-image.svg';
+                                  var pTitle = v.product_title || (prodMap[pid] && prodMap[pid].title) || 'Product';
+                                  return (
+                                      '<tr id="variant-row-' +
+                                      vid +
+                                      '" data-product-id="' +
+                                      pid +
+                                      '" style="border-bottom:1px solid #f0f0f1;"><td style="text-align:center;padding:10px 8px;"><input type="checkbox" class="variant-row-check" value="' +
+                                      vid +
+                                      '"></td><td style="padding:8px;"><img src="' +
+                                      esc(img) +
+                                      '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid #D4AF37;" onerror="this.src=\'/assets/images/no-image.svg\';"></td><td style="padding:10px 12px;"><a href="/admin/products/edit.php?id=' +
+                                      pid +
+                                      '" style="font-size:13px;font-weight:700;color:#181512;text-decoration:none;">' +
+                                      esc(pTitle) +
+                                      '</a></td><td style="padding:10px;"><code style="font-size:11.5px;background:#f0f0f1;padding:2px 6px;border-radius:3px;font-weight:700;color:#8A681F;">' +
+                                      esc(v.sku || '\u2014') +
+                                      '</code></td><td style="padding:10px;"><div style="display:flex;align-items:center;gap:6px;"><span class="dt-color-dot" style="background:' +
+                                      esc(v.color_hex || '#D4AF37') +
+                                      ';"></span><strong style="font-size:12px;color:#181512;">' +
+                                      esc(v.color_name || 'Standard') +
+                                      '</strong></div><span style="font-size:11px;color:#646970;">' +
+                                      esc(v.size_name || 'Free Size') +
+                                      '</span></td><td style="padding:10px;"><strong>' +
+                                      moneyInr(v.retail_price || 0) +
+                                      '</strong></td><td style="padding:10px;"><strong style="color:#8A681F;">' +
+                                      moneyInr(v.wholesale_price || 0) +
+                                      '/pc</strong></td><td style="padding:10px;"><strong style="color:#15803D;">' +
+                                      q +
+                                      ' units</strong></td><td style="padding:10px;">' +
+                                      stHtml +
+                                      '</td><td style="padding:10px 12px;text-align:right;white-space:nowrap;"><a href="/admin/products/edit.php?id=' +
+                                      pid +
+                                      '#variations" class="wp-button" style="height:26px;font-size:11px;padding:0 8px;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;font-weight:700;text-decoration:none;margin-right:4px;">Edit</a><button type="button" onclick="window.dtDeleteSingleVariant(' +
+                                      vid +
+                                      ')" class="wp-button" style="height:26px;font-size:11px;padding:0 8px;background:#FEF2F2;border:1px solid #FCA5A5;color:#DC2626;font-weight:700;cursor:pointer;">Delete</button></td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748B;">No active variants found in D1. Add a product with color/size variants to populate this matrix.</td></tr>';
+                }
+            };
+
+            window.dtReloadVariantsMatrix = function () {
+                return apiJson('/api/variants.php').then(function (data) {
+                    renderVariantsMatrix(data);
+                    if (data && Number(data.pruned_orphans || 0) > 0 && typeof window.showToast === 'function') {
+                        window.showToast('Auto-cleaned ' + data.pruned_orphans + ' orphan variant(s) from deleted products.', 'success');
                     }
-                })
-                .catch(function () {});
+                    return data;
+                });
+            };
+
+            window.dtReloadVariantsMatrix().catch(function () {});
             return;
         }
 

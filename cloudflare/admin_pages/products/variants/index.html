@@ -3136,7 +3136,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">ACTIVE VARIANT COMBOS</div>
-                        <div id="varKpiCombos" style="font-size:17px; font-weight:800; color:#181512;">1 Combinations</div>
+                        <div id="varKpiCombos" style="font-size:17px; font-weight:800; color:#181512;">—</div>
                     </div>
                 </div>
 
@@ -3146,7 +3146,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">SURAT READY STOCK</div>
-                                                <div id="varKpiStock" style="font-size:17px; font-weight:800; color:#15803D;">620 Units in Depot</div>
+                                                <div id="varKpiStock" style="font-size:17px; font-weight:800; color:#15803D;">—</div>
                     </div>
                 </div>
 
@@ -3156,7 +3156,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">B2B CATALOG VALUATION</div>
-                        <div id="varKpiVal" style="font-size:17px; font-weight:800; color:#1D4ED8;">₹9.93 Lakhs</div>
+                        <div id="varKpiVal" style="font-size:17px; font-weight:800; color:#1D4ED8;">—</div>
                     </div>
                 </div>
 
@@ -3166,7 +3166,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">LOW STOCK REORDERS</div>
-                        <div id="varKpiLow" style="font-size:17px; font-weight:800; color:#B45309;">0 Variant Lots</div>
+                        <div id="varKpiLow" style="font-size:17px; font-weight:800; color:#B45309;">—</div>
                     </div>
                 </div>
             </div>
@@ -3174,9 +3174,11 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- 3. Top Toolbar: Bulk Actions & Rule-Compliant Search Input -->
             <div class="wp-tablenav" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                 <div class="wp-tablenav-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <select class="wp-select" id="variantBulkActionSelect" style="height:34px; font-size:12px; min-width:140px;">
+                    <select class="wp-select" id="variantBulkActionSelect" style="height:34px; font-size:12px; min-width:155px;">
                         <option value="">Bulk actions</option>
+                        <option value="delete">Delete Selected</option>
                         <option value="sync">Sync Surat Mill Stock</option>
+                        <option value="prune">Clean Orphan Variants</option>
                         <option value="export">Export Variant Barcodes</option>
                     </select>
                     <button type="button" class="wp-button" onclick="handleVariantBulkAction()" style="height:34px; font-size:12px; font-weight:700; padding:0 12px; background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F;">Apply</button>
@@ -3213,7 +3215,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                     </thead>
                     <tbody id="variantsTableBody">
-<tr><td colspan="8" style="padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live data from database…</td></tr>
+<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live data from database…</td></tr>
 </tbody>
                 </table>
                 </div>
@@ -3307,12 +3309,91 @@ function toggleSelectAllVariants(master) {
     checks.forEach(c => c.checked = master.checked);
 }
 
+function getVariantCsrfHeaders() {
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    return headers;
+}
+
+window.dtDeleteSingleVariant = function(vid) {
+    const id = Number(vid || 0);
+    if (!id) return;
+    fetch('/api/variants.php', {
+        method: 'POST',
+        headers: getVariantCsrfHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'delete', id: id })
+    })
+    .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+    .then(({ ok, res }) => {
+        const succeeded = ok && res && res.success;
+        if (typeof window.showToast === 'function') {
+            window.showToast((res && res.message) || (succeeded ? 'Variant deleted.' : 'Delete failed.'), succeeded ? 'success' : 'error');
+        }
+        if (succeeded) {
+            const tr = document.getElementById('variant-row-' + id);
+            if (tr) tr.remove();
+            if (typeof window.dtReloadVariantsMatrix === 'function') window.dtReloadVariantsMatrix();
+        }
+    })
+    .catch(() => {
+        if (typeof window.showToast === 'function') window.showToast('Delete request failed', 'error');
+    });
+};
+
 function handleVariantBulkAction() {
     const action = document.getElementById('variantBulkActionSelect')?.value;
     if (!action) return;
+    if (action === 'prune') {
+        fetch('/api/variants.php', {
+            method: 'POST',
+            headers: getVariantCsrfHeaders(),
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'prune_orphans' })
+        })
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            const succeeded = ok && res && res.success;
+            if (typeof window.showToast === 'function') {
+                window.showToast((res && res.message) || (succeeded ? 'Orphan cleanup finished.' : 'Cleanup failed.'), succeeded ? 'success' : 'error');
+            }
+            if (succeeded && typeof window.dtReloadVariantsMatrix === 'function') window.dtReloadVariantsMatrix();
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Cleanup request failed', 'error');
+        });
+        return;
+    }
     const selected = Array.from(document.querySelectorAll('.variant-row-check:checked')).map(c => c.value);
     if (selected.length === 0) {
         if (typeof window.showToast === 'function') window.showToast('Select at least one variant');
+        return;
+    }
+    if (action === 'delete') {
+        fetch('/api/variants.php', {
+            method: 'POST',
+            headers: getVariantCsrfHeaders(),
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'bulk_delete', ids: selected.map(Number) })
+        })
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            const succeeded = ok && res && res.success;
+            if (typeof window.showToast === 'function') {
+                window.showToast((res && res.message) || (succeeded ? 'Selected variants deleted.' : 'Bulk delete failed.'), succeeded ? 'success' : 'error');
+            }
+            if (succeeded) {
+                selected.forEach(id => {
+                    const tr = document.getElementById('variant-row-' + id);
+                    if (tr) tr.remove();
+                });
+                if (typeof window.dtReloadVariantsMatrix === 'function') window.dtReloadVariantsMatrix();
+            }
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Bulk delete request failed', 'error');
+        });
         return;
     }
     if (action === 'export') {
@@ -3330,12 +3411,9 @@ function handleVariantBulkAction() {
         return;
     }
     if (action === 'sync') {
-        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrf) headers['X-CSRF-Token'] = csrf;
         fetch('/api/variants.php', {
             method: 'POST',
-            headers: headers,
+            headers: getVariantCsrfHeaders(),
             credentials: 'same-origin',
             body: JSON.stringify({ action: 'bulk_sync', ids: selected.map(Number) })
         })
@@ -3345,7 +3423,9 @@ function handleVariantBulkAction() {
             if (typeof window.showToast === 'function') {
                 window.showToast((res && res.message) || (succeeded ? 'Variant stock synced.' : 'Variant stock sync failed.'), succeeded ? 'success' : 'error');
             }
-            if (succeeded && window.DTAdminLiveHydrator && typeof window.DTAdminLiveHydrator.refreshCurrent === 'function') {
+            if (succeeded && typeof window.dtReloadVariantsMatrix === 'function') {
+                window.dtReloadVariantsMatrix();
+            } else if (succeeded && window.DTAdminLiveHydrator && typeof window.DTAdminLiveHydrator.refreshCurrent === 'function') {
                 window.DTAdminLiveHydrator.refreshCurrent();
             }
         })

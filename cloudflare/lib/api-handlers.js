@@ -1730,8 +1730,15 @@ async function handleProducts(request, url, env, session, path) {
                     await Promise.all([
                         env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM product_colors WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM product_sizes WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM product_attributes WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM product_brands WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM stock_alerts WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM reviews WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM cart_items WHERE product_id = ?').bind(pid).run().catch(() => null),
-                        env.DB.prepare('DELETE FROM wishlist WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM wishlist_items WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM stock_reservations WHERE product_id = ?').bind(pid).run().catch(() => null),
                     ]);
                 }
@@ -2148,8 +2155,15 @@ async function handleProducts(request, url, env, session, path) {
                 await Promise.all([
                     env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_colors WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_brands WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_alerts WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM reviews WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM cart_items WHERE product_id = ?').bind(targetId).run().catch(() => null),
-                    env.DB.prepare('DELETE FROM wishlist WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM wishlist_items WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM stock_reservations WHERE product_id = ?').bind(targetId).run().catch(() => null),
                 ]);
             }
@@ -13841,9 +13855,86 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             const body = await readRequestBody(request);
             const action = String(body.action || 'create').trim();
             const vid = Number(body.id || 0);
+            if (action === 'prune_orphans') {
+                const prunedRes = await env.DB.prepare(
+                    'DELETE FROM product_variants WHERE product_id NOT IN (SELECT id FROM products)'
+                )
+                    .run()
+                    .catch(() => ({ meta: { changes: 0 } }));
+                await Promise.all([
+                    env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_brands WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                ]);
+                const prunedCount = Number(prunedRes.meta?.changes || 0);
+                if (prunedCount > 0) bumpCatalogCacheVersion();
+                return jsonResponse({
+                    success: true,
+                    pruned_orphans: prunedCount,
+                    message:
+                        prunedCount > 0
+                            ? `Removed ${prunedCount} orphan variant(s) from deleted products.`
+                            : 'No orphan variants found. Database is clean.',
+                });
+            }
+            if (action === 'bulk_delete') {
+                const rawIds = Array.isArray(body.ids) ? body.ids : [];
+                const ids = [...new Set(rawIds.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0))];
+                if (!ids.length) {
+                    return jsonResponse({ success: false, message: 'No valid variant IDs provided.' }, 400);
+                }
+                const ph = ids.map(() => '?').join(',');
+                const affectedRes = await env.DB.prepare(`SELECT DISTINCT product_id FROM product_variants WHERE id IN (${ph})`)
+                    .bind(...ids)
+                    .all()
+                    .catch(() => ({ results: [] }));
+                const delRes = await env.DB.prepare(`DELETE FROM product_variants WHERE id IN (${ph})`)
+                    .bind(...ids)
+                    .run();
+                for (const ar of affectedRes.results || []) {
+                    const apid = Number(ar.product_id || 0);
+                    if (apid > 0) {
+                        await env.DB.prepare(
+                            "UPDATE products SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0), status = CASE WHEN LOWER(COALESCE(status,''))='draft' THEN status WHEN COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0) > 0 THEN 'in_stock' ELSE 'out_of_stock' END, version = COALESCE(version, 1) + 1 WHERE id = ?"
+                        )
+                            .bind(apid, apid, apid)
+                            .run()
+                            .catch(() => null);
+                    }
+                }
+                const deletedCount = Number(delRes.meta?.changes || 0);
+                if (deletedCount > 0) bumpCatalogCacheVersion();
+                return jsonResponse({
+                    success: true,
+                    deleted_count: deletedCount,
+                    deleted_ids: ids,
+                    message: `Deleted ${deletedCount} variant(s) from D1.`,
+                });
+            }
             if (action === 'delete' && vid > 0) {
-                await env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(vid).run();
-                return jsonResponse({ success: true, id: vid, message: 'Variant deleted.' });
+                const curV = await env.DB.prepare('SELECT id, product_id FROM product_variants WHERE id = ? LIMIT 1')
+                    .bind(vid)
+                    .first()
+                    .catch(() => null);
+                const delRes = await env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(vid).run();
+                if (curV && Number(curV.product_id || 0) > 0) {
+                    const apid = Number(curV.product_id);
+                    await env.DB.prepare(
+                        "UPDATE products SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0), status = CASE WHEN LOWER(COALESCE(status,''))='draft' THEN status WHEN COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?), 0) > 0 THEN 'in_stock' ELSE 'out_of_stock' END, version = COALESCE(version, 1) + 1 WHERE id = ?"
+                    )
+                        .bind(apid, apid, apid)
+                        .run()
+                        .catch(() => null);
+                }
+                if (Number(delRes.meta?.changes || 0) > 0) bumpCatalogCacheVersion();
+                return jsonResponse({ success: true, id: vid, deleted_count: Number(delRes.meta?.changes || 0), message: 'Variant deleted.' });
             }
             if ((action === 'update' || action === 'adjust_stock') && vid > 0) {
                 const cur = await env.DB.prepare('SELECT * FROM product_variants WHERE id = ? LIMIT 1')
@@ -13922,7 +14013,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             }
             if (action === 'bulk_sync') {
                 const sumRes = await env.DB.prepare(
-                    'SELECT product_id, COALESCE(SUM(stock_qty), 0) AS total_stock FROM product_variants GROUP BY product_id'
+                    'SELECT pv.product_id, COALESCE(SUM(pv.stock_qty), 0) AS total_stock FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id GROUP BY pv.product_id'
                 ).all();
                 let synced = 0;
                 for (const r of sumRes.results || []) {
@@ -13958,10 +14049,29 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             );
         }
         const pid = Number(url.searchParams.get('product_id') || 0);
+        // Auto-prune orphan variants from deleted products so stale ghost SKUs never appear in Matrix or KPIs
+        const orphanPrune = await env.DB.prepare(
+            'DELETE FROM product_variants WHERE product_id NOT IN (SELECT id FROM products)'
+        )
+            .run()
+            .catch(() => ({ meta: { changes: 0 } }));
+        const prunedOrphans = Number(orphanPrune.meta?.changes || 0);
+        if (prunedOrphans > 0) {
+            await Promise.all([
+                env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+            ]);
+            bumpCatalogCacheVersion();
+        }
         const sql =
             pid > 0
-                ? 'SELECT pv.*, p.title AS product_title, p.sku AS parent_sku, p.primary_image AS product_image, p.category_name, p.status AS product_status, p.retail_price AS parent_retail_price, p.wholesale_price AS parent_wholesale_price FROM product_variants pv LEFT JOIN products p ON p.id = pv.product_id WHERE pv.product_id = ? ORDER BY pv.id DESC'
-                : 'SELECT pv.*, p.title AS product_title, p.sku AS parent_sku, p.primary_image AS product_image, p.category_name, p.status AS product_status, p.retail_price AS parent_retail_price, p.wholesale_price AS parent_wholesale_price FROM product_variants pv LEFT JOIN products p ON p.id = pv.product_id ORDER BY pv.id DESC LIMIT 200';
+                ? 'SELECT pv.*, p.title AS product_title, p.sku AS parent_sku, p.primary_image AS product_image, p.category_name, p.status AS product_status, p.retail_price AS parent_retail_price, p.wholesale_price AS parent_wholesale_price FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id WHERE pv.product_id = ? ORDER BY pv.id DESC'
+                : 'SELECT pv.*, p.title AS product_title, p.sku AS parent_sku, p.primary_image AS product_image, p.category_name, p.status AS product_status, p.retail_price AS parent_retail_price, p.wholesale_price AS parent_wholesale_price FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id ORDER BY pv.id DESC LIMIT 500';
         const [rows, prodsRes] = await Promise.all([
             pid > 0 ? env.DB.prepare(sql).bind(pid).all() : env.DB.prepare(sql).all(),
             env.DB.prepare(
@@ -13970,6 +14080,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
         ]);
         return jsonResponse({
             success: true,
+            pruned_orphans: prunedOrphans,
             variants: rows.results || [],
             products: prodsRes.results || [],
         });
