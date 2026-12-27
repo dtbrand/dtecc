@@ -3955,14 +3955,15 @@ html.dt-slow-net .dt-scroll-sec {
         display: none !important;
     }
 }
-/* Subtle bottom-left Obsidian-Gold Back-to-Top pill (never overlaps right-side Help pill) */
+/* Back-to-Top pill: stacked neatly above Help on mobile so left-aligned headings are never covered */
 #dtBackToTopBtn {
     position: fixed;
-    left: 14px;
-    bottom: 88px;
+    left: auto;
+    right: 14px;
+    bottom: 138px;
     z-index: 9990;
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
     border: 1.5px solid rgba(212, 175, 55, 0.72);
     background: linear-gradient(135deg, #181410 0%, #332716 100%);
@@ -3978,7 +3979,7 @@ html.dt-slow-net .dt-scroll-sec {
     transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #dtBackToTopBtn.is-visible {
-    opacity: 1;
+    opacity: 0.94;
     pointer-events: auto;
     transform: translateY(0) scale(1);
 }
@@ -3986,16 +3987,21 @@ html.dt-slow-net .dt-scroll-sec {
     transform: scale(0.92);
 }
 #dtBackToTopBtn svg {
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
     stroke: currentColor;
 }
 @media (min-width: 1024px) {
     #dtBackToTopBtn {
         left: 22px;
+        right: auto;
         bottom: 24px;
         width: 42px;
         height: 42px;
+    }
+    #dtBackToTopBtn svg {
+        width: 17px;
+        height: 17px;
     }
 }
 body:has(#mfOverlay.open) #dtBackToTopBtn,

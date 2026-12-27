@@ -2381,16 +2381,22 @@
                 ? Math.round(((dealMrp - dealPrice) / dealMrp) * 100)
                 : Number(prod.discount || 0);
         var dealSavings = Math.max(0, dealMrp - dealPrice);
+        var dealDiscRounded = Math.max(0, Math.round(dealDisc));
         var img = prod.primary_image || prod.image || '/assets/images/product1.png';
         var stkQty = Number(prod.stock_qty ?? 12);
         if (stkQty <= 0 && prod.in_stock !== false) stkQty = 8;
-        var fillPct = stkQty <= 5 ? 86 : stkQty <= 15 ? 68 : stkQty <= 40 ? 48 : 34;
+        var stkTier = stkQty <= 10 ? 'is-low' : stkQty <= 30 ? 'is-mid' : 'is-high';
+        var fillPct = stkQty <= 5 ? 86 : stkQty <= 15 ? 68 : stkQty <= 40 ? 48 : 80;
         var leftLabel =
             stkQty <= 10
                 ? 'Only ' + stkQty + ' left'
                 : stkQty <= 30
                   ? 'Fast moving · ' + stkQty + ' left'
                   : stkQty + ' in stock';
+        var badgeTopHtml =
+            dealDiscRounded > 0
+                ? '<span class="deal-card-badge-top">SAVE ' + dealDiscRounded + '%</span>'
+                : '';
         var ratingHtml =
             Number(prod.rating || 0) > 0
                 ? '<span class="deal-img-rating-pill" aria-label="Rating ' +
@@ -2401,9 +2407,7 @@
                 : '';
         return (
             '<div class="deal-card-img-wrap">' +
-            '<span class="deal-card-badge-top">SAVE ' +
-            Math.max(0, Math.round(dealDisc)) +
-            '%</span>' +
+            badgeTopHtml +
             '<a href="/product.php?id=' +
             pid +
             '" class="deal-card-img-link"><img src="' +
@@ -2445,7 +2449,9 @@
                 ? '<span class="deal-mrp">₹' + Math.round(dealMrp).toLocaleString('en-IN') + '</span>'
                 : '') +
             '</div>' +
-            '<div class="deal-stock-bar-wrap"><div class="deal-stock-track"><div class="deal-stock-bar" style="width:' +
+            '<div class="deal-stock-bar-wrap ' +
+            stkTier +
+            '"><div class="deal-stock-track"><div class="deal-stock-bar" style="width:' +
             fillPct +
             '%;"></div></div><span class="deal-stock-text"><span class="deal-stock-dot"></span>' +
             escHomeAttr(leftLabel) +
