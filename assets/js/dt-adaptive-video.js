@@ -144,7 +144,6 @@
             '.dt-vq-opt-s{display:block;font-size:10px;color:#D6D3D1;opacity:0.82;margin-top:2px;line-height:1.25;}' +
             '.dt-vq-opt-chk{color:#F5D061;font-size:13px;font-weight:900;opacity:0;flex-shrink:0;}' +
             '.dt-vq-opt[aria-checked="true"] .dt-vq-opt-chk{opacity:1;}' +
-            '.dt-vq-notice{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:1000030;background:rgba(16,13,10,0.9);border:1px solid rgba(212,175,55,0.62);color:#FAF5E8;padding:6px 14px;border-radius:999px;font-family:Inter,system-ui,sans-serif;font-size:11.5px;font-weight:700;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,0.38);transition:opacity .25s ease;}' +
             '.dt-vq-retry{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(15,12,9,0.58);backdrop-filter:blur(4px);z-index:38;color:#FAF5E8;font-family:Inter,system-ui,sans-serif;text-align:center;padding:18px;}' +
             '.dt-vq-retry button{padding:9px 20px;border-radius:999px;border:1px solid #8A681F;background:linear-gradient(135deg,#B8860B,#D4AF37,#E6CA65);color:#181512;font-weight:800;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.35);}' +
             '.dt-vq-retry small{font-size:11px;color:#E5DEC9;opacity:0.9;}' +
@@ -160,23 +159,8 @@
         document.head.appendChild(st);
     }
 
-    var _noticeTimer = null;
-    function showNotice(text) {
-        ensureStyles();
-        var el = document.getElementById('dtVqNotice');
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'dtVqNotice';
-            el.className = 'dt-vq-notice';
-            document.body.appendChild(el);
-        }
-        el.textContent = text;
-        el.style.opacity = '1';
-        clearTimeout(_noticeTimer);
-        _noticeTimer = setTimeout(function () {
-            if (el) el.style.opacity = '0';
-        }, 2300);
-    }
+    // Silent adaptive switching — never show floating notification text banners to shoppers
+    function showNotice() {}
 
     function syncPopoverMeta() {
         var spd = formatSpeedReadout();
@@ -530,7 +514,8 @@
         var isReel = video.classList.contains('reel-video');
         var isLb = Boolean(video.closest('#pdpLightboxOverlay'));
 
-        if (isHeroBg && tier === 'ultra') {
+        var hasPoster = Boolean(video.getAttribute('poster') && String(video.getAttribute('poster')).trim() !== '');
+        if (isHeroBg && tier === 'ultra' && hasPoster) {
             video.removeAttribute('autoplay');
             video.setAttribute('preload', 'none');
             try {
@@ -542,7 +527,7 @@
                 var pBtn = document.createElement('button');
                 pBtn.type = 'button';
                 pBtn.className = 'dt-vq-hero-play';
-                pBtn.innerHTML = '<span>&#9654; Play Video (Data Saver)</span>';
+                pBtn.innerHTML = '<span>&#9654; Play Video</span>';
                 pBtn.addEventListener('click', function (e) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -556,6 +541,10 @@
             if (qUrl && qUrl !== rawSrc) {
                 video.setAttribute('src', qUrl);
                 video.dataset.dtTier = tier;
+            }
+            if (isHeroBg && video.paused) {
+                video.muted = true;
+                video.play().catch(function () {});
             }
         }
 

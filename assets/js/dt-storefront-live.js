@@ -131,7 +131,7 @@
                       '"' +
                       posterAttr +
                       ' class="coyu-video-bg"' +
-                      (isFirstSlide && !heroSlow ? ' autoplay preload="auto"' : ' preload="metadata"') +
+                      (isFirstSlide && (!heroSlow || !posterUrl) ? ' autoplay preload="auto"' : ' preload="metadata"') +
                       ' muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +

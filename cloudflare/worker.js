@@ -1323,7 +1323,9 @@ ${pdpBootstrapLines}
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                        const posterAttr = '';
+                        const posterUrl =
+                            b.poster_url || b.thumbnail_url || (deskImg && !isVidUrl(deskImg) ? deskImg : '');
+                        const posterAttr = isVid && posterUrl ? ` poster="${escapeHtml(posterUrl)}"` : '';
                         const badge = b.badge_text || b.badge || '';
                         const title = b.title || "DT Brand's";
                         const sub = b.subtitle || '';
@@ -1432,14 +1434,14 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd7" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd8" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd7');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd8');
     }
     if (!html.includes('dt-adaptive-video.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av2" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av3" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av2');
+        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av3');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
