@@ -623,7 +623,7 @@ body.reels-open .dt-ai-launcher {
     </div>
 </div>
 
-<script src="/assets/js/dt-adaptive-video.js?v=2"></script>
+<script src="/assets/js/dt-adaptive-video.js?v=3"></script>
 <script>
 /* ── Instagram-Style Role-Aware Shoppable Reels Engine ── */
 (function() {

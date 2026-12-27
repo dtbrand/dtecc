@@ -115,7 +115,9 @@
                 var mediaUrl = explicitVid && isVideoUrl(explicitVid) ? explicitVid : chosenImg;
                 var isVid =
                     isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                var posterAttr = '';
+                var posterUrl =
+                    b.poster_url || b.thumbnail_url || (b.image_url && !isVideoUrl(b.image_url) ? b.image_url : '');
+                var posterAttr = isVid && posterUrl ? ' poster="' + esc(posterUrl) + '"' : '';
                 var badge = b.badge_text || b.badge || '';
                 var title = b.title || "DT Brand's";
                 var sub = b.subtitle || '';
@@ -221,7 +223,7 @@
                     ? 'position:relative;overflow:hidden;background:#181512;'
                     : 'background-image:linear-gradient(180deg,rgba(15,12,8,0.12) 0%,rgba(15,12,8,0.78) 100%),url(\'' + esc(img) + '\');background-size:cover;background-position:center;';
                 var vidEl = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
+                    ? '<video data-src="' + esc(img) + '" class="dt-auto-preview" muted loop playsinline preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
                     : '';
                 return (
                     '<div class="col-banner-card ' + cls + '" style="cursor:pointer;' + bgStyle + '" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
@@ -234,6 +236,7 @@
                 );
             })
             .join('');
+        if (window.DTVideo && typeof window.DTVideo.scan === 'function') window.DTVideo.scan();
     }
 
     function applyShopHeroBanners(banners) {
@@ -261,7 +264,7 @@
                 var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var cls = 'hero-slide-' + ((idx % 3) + 1);
                 var media = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
+                    ? '<video data-src="' + esc(img) + '" class="dt-auto-preview" muted loop playsinline preload="none" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
                     : '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" />';
                 return (
                     '<div class="hero-banner-slide ' + cls + '" style="cursor:pointer;" onclick="window.location.href=\'' + esc(href).replace(/'/g, "\\'") + '\';">' +
@@ -288,6 +291,7 @@
         if (typeof window.dtReinitShopBannerSlider === 'function') {
             window.dtReinitShopBannerSlider();
         }
+        if (window.DTVideo && typeof window.DTVideo.scan === 'function') window.DTVideo.scan();
     }
 
     function applyPromoStrips(banners) {
@@ -325,7 +329,7 @@
                 var ctaText = b.button_text || b.cta_text || 'Shop Now';
                 var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var bgMedia = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;pointer-events:none;"></video>'
+                    ? '<video data-src="' + esc(img) + '" class="dt-auto-preview" muted loop playsinline preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;pointer-events:none;"></video>'
                     : img
                       ? '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.36;pointer-events:none;">'
                       : '';
@@ -342,6 +346,7 @@
                 );
             })
             .join('');
+        if (window.DTVideo && typeof window.DTVideo.scan === 'function') window.DTVideo.scan();
     }
 
     function applyPromotionalPopup(banners) {
@@ -380,7 +385,7 @@
             '<button type="button" id="dtLivePromoPopupClose" aria-label="Close" style="position:absolute;top:10px;right:10px;z-index:5;width:32px;height:32px;border-radius:999px;border:1px solid rgba(197,168,89,0.6);background:rgba(24,21,18,0.78);color:#fff;font-size:19px;font-weight:700;cursor:pointer;line-height:1;">&times;</button>' +
             (img
                 ? isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
+                    ? '<video data-src="' + esc(img) + '" class="dt-auto-preview" muted loop playsinline preload="none" style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
                     : '<img src="' + esc(img) + '" alt="' + esc(title) + '" style="width:100%;max-height:240px;object-fit:cover;display:block;">'
                 : '') +
             '<div style="padding:18px 20px 20px;">' +
@@ -392,6 +397,10 @@
 
         var closePopup = function () {
             try { sessionStorage.setItem(dismissKey, '1'); } catch (_e) {}
+            wrap.querySelectorAll('video').forEach(function (v) {
+                if (window.DTVideo && typeof window.DTVideo.release === 'function') window.DTVideo.release(v);
+                else { v.pause(); v.removeAttribute('src'); v.load(); }
+            });
             wrap.remove();
         };
         wrap.addEventListener('click', function (ev) { if (ev.target === wrap) closePopup(); });

@@ -2216,7 +2216,9 @@
                     curVid.setAttribute('webkit-playsinline', '');
                     curVid.style.opacity = '1';
                     curVid.muted = isMuted;
-                    curVid.currentTime = 0;
+                    if (curVid.readyState > 0) {
+                        try { curVid.currentTime = 0; } catch (_e) {}
+                    }
                     if (!window.DTVideo && !curVid.getAttribute('src')) curVid.src = curVid.dataset.src;
                     var playPromise = window.DTVideo ? window.DTVideo.play(curVid) : curVid.play();
                     if (playPromise !== undefined) {

@@ -1426,13 +1426,13 @@ ${pdpBootstrapLines}
         );
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
-    html = html.replace(/\/assets\/js\/(home|singleproduct)\.js(?:\?[^"'\s]*)?/g, '/assets/js/$1.js?v=adaptive1');
-    if (!html.includes('/assets/js/dt-adaptive-video.js')) html = injectBeforeFirstTag(html, '</head>', '<script src="/assets/js/dt-adaptive-video.js?v=2"></script>');
-    else html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"'\s]*)?/g, '/assets/js/dt-adaptive-video.js?v=2');
+    html = html.replace(/\/assets\/js\/(home|singleproduct)\.js(?:\?[^"'\s]*)?/g, '/assets/js/$1.js?v=adaptive2');
+    if (!html.includes('/assets/js/dt-adaptive-video.js')) html = injectBeforeFirstTag(html, '</head>', '<script src="/assets/js/dt-adaptive-video.js?v=3"></script>');
+    else html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"'\s]*)?/g, '/assets/js/dt-adaptive-video.js?v=3');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd10" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd11" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd10');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd11');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load

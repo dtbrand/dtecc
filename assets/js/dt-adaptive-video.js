@@ -243,7 +243,7 @@
         watched.forEach(function (v) {
             if (!v.isConnected) { if (observer) observer.unobserve(v); visible.delete(v); watched.delete(v); release(v); }
         });
-        if (observer) document.querySelectorAll('video.reel-cover-video, video[autoplay]:not(.reel-video):not(.coyu-video-bg)').forEach(function (v) {
+        if (observer) document.querySelectorAll('video.reel-cover-video, video.dt-auto-preview, video[autoplay]:not(.reel-video):not(.coyu-video-bg)').forEach(function (v) {
             if (watched.has(v) || v.closest('#pdpLightboxOverlay') || v.controls || /^(blob:|data:)/i.test(original(v))) return;
             watched.add(v); v.removeAttribute('autoplay'); release(v); observer.observe(v);
         });
