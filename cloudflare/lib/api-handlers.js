@@ -623,20 +623,36 @@ async function enrichProductsWithMediaAndVariants(env, products, effectiveRole, 
 
 async function syncProductMediaAndVariants(env, productId, parentSku, basePrices, body) {
     if (!env?.DB || !productId) return;
+    const normSaveMediaKey = (rawUrl) => {
+        const s = String(rawUrl || '').trim();
+        if (!s) return '';
+        try {
+            const p = /^https?:\/\//i.test(s) ? new URL(s).pathname : s;
+            return decodeURIComponent(p).split('?')[0].split('#')[0].toLowerCase();
+        } catch {
+            return s.split('?')[0].split('#')[0].toLowerCase();
+        }
+    };
     const hasGalleryUpdate =
         Array.isArray(body.gallery) || body.primary_image !== undefined || body.image !== undefined;
     if (hasGalleryUpdate) {
         const rawPrimary = String(body.primary_image ?? body.image ?? '').trim();
         const list = [];
+        const seenKeys = new Set();
         const pushUrl = (u) => {
             const clean = String(u || '').trim();
-            if (clean && !list.includes(clean)) list.push(clean);
+            if (!clean) return;
+            const k = normSaveMediaKey(clean);
+            if (!k || seenKeys.has(k)) return;
+            seenKeys.add(k);
+            list.push(clean);
         };
         if (rawPrimary) pushUrl(rawPrimary);
         if (Array.isArray(body.gallery)) {
             for (const g of body.gallery) pushUrl(g);
         }
         const primaryUrl = rawPrimary || list[0] || '';
+        const primaryKey = normSaveMediaKey(primaryUrl);
         await env.DB.prepare('UPDATE products SET primary_image = ?, gallery_json = ? WHERE id = ?')
             .bind(primaryUrl, JSON.stringify(list), productId)
             .run();
@@ -648,20 +664,38 @@ async function syncProductMediaAndVariants(env, productId, parentSku, basePrices
             await env.DB.prepare(
                 'INSERT INTO product_media (product_id, image_url, is_primary, sort_order) VALUES (?, ?, ?, ?)'
             )
-                .bind(productId, list[i], list[i] === primaryUrl ? 1 : 0, i + 1)
+                .bind(productId, list[i], normSaveMediaKey(list[i]) === primaryKey ? 1 : 0, i + 1)
                 .run()
                 .catch(() => null);
         }
     }
     if (Array.isArray(body.videos)) {
-        const vids = body.videos.map((v) => String(v || '').trim()).filter(Boolean);
+        const seenVids = new Set();
+        const vids = [];
+        for (const v of body.videos) {
+            const clean = String(v || '').trim();
+            const k = normSaveMediaKey(clean);
+            if (clean && k && !seenVids.has(k)) {
+                seenVids.add(k);
+                vids.push(clean);
+            }
+        }
         await env.DB.prepare('UPDATE products SET videos_json = ? WHERE id = ?')
             .bind(JSON.stringify(vids), productId)
             .run()
             .catch(() => null);
     }
     if (Array.isArray(body.embeds)) {
-        const embs = body.embeds.map((v) => String(v || '').trim()).filter(Boolean);
+        const seenEmb = new Set();
+        const embs = [];
+        for (const v of body.embeds) {
+            const clean = String(v || '').trim();
+            const k = normSaveMediaKey(clean);
+            if (clean && k && !seenEmb.has(k)) {
+                seenEmb.add(k);
+                embs.push(clean);
+            }
+        }
         await env.DB.prepare('UPDATE products SET embeds_json = ? WHERE id = ?')
             .bind(JSON.stringify(embs), productId)
             .run()

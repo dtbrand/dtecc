@@ -609,32 +609,54 @@
      * confirmed are returned — a base64 preview or a blob: URL is not a stored
      * file, and posting one wrote a truncated, permanently broken image path.
      */
+    function normGalleryUrlKey(rawUrl) {
+        var s = String(rawUrl || '').trim();
+        if (!s) return '';
+        try {
+            var p = /^https?:\/\//i.test(s) ? new URL(s).pathname : s;
+            return decodeURIComponent(p).split('?')[0].split('#')[0].toLowerCase();
+        } catch (_e) {
+            return s.split('?')[0].split('#')[0].toLowerCase();
+        }
+    }
+
     window.dtCollectMedia = function () {
         var mainImg = document.getElementById('mainPhotoImg');
         var primary = mainImg ? mainImg.getAttribute('data-server-url') || '' : '';
         var gallery = [];
         var videos = [];
         var embeds = [];
+        var seenGal = {};
+        var seenVid = {};
+        var seenEmb = {};
 
+        var primaryKey = normGalleryUrlKey(primary);
+        if (primary && primaryKey) {
+            seenGal[primaryKey] = true;
+            gallery.push(primary);
+        }
         document.querySelectorAll('.dt-gallery-card').forEach(function (c) {
             var u = c.getAttribute('data-server-url');
-            if (u && gallery.indexOf(u) === -1) {
+            var k = normGalleryUrlKey(u);
+            if (u && k && !seenGal[k]) {
+                seenGal[k] = true;
                 gallery.push(u);
             }
         });
         document.querySelectorAll('.dt-video-item-card').forEach(function (c) {
             var v = c.getAttribute('data-video-url');
+            var vk = normGalleryUrlKey(v);
             var e = c.getAttribute('data-embed-url');
-            if (v && videos.indexOf(v) === -1) {
+            var ek = normGalleryUrlKey(e);
+            if (v && vk && !seenVid[vk]) {
+                seenVid[vk] = true;
                 videos.push(v);
             }
-            if (e && embeds.indexOf(e) === -1) {
+            if (e && ek && !seenEmb[ek]) {
+                seenEmb[ek] = true;
                 embeds.push(e);
             }
         });
-        if (primary && gallery.indexOf(primary) === -1) {
-            gallery.unshift(primary);
-        }
 
         return {
             primary_image: primary,

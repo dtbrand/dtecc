@@ -908,7 +908,24 @@ export function normalizeProduct(row, userRole = 'guest') {
         if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return false;
         return true;
     };
-    const videos = safeParseJsonArray(row.videos_json, []).filter(isRealVideoEntry);
+    const normMediaKey = (rawUrl) => {
+        const s = String(rawUrl || '').trim();
+        if (!s) return '';
+        try {
+            const p = /^https?:\/\//i.test(s) ? new URL(s).pathname : s;
+            return decodeURIComponent(p).split('?')[0].split('#')[0].toLowerCase();
+        } catch {
+            return s.split('?')[0].split('#')[0].toLowerCase();
+        }
+    };
+    const seenVideoKeys = new Set();
+    const videos = safeParseJsonArray(row.videos_json, []).filter((v) => {
+        if (!isRealVideoEntry(v)) return false;
+        const k = normMediaKey(typeof v === 'object' && v !== null ? v.src || v.url : v);
+        if (!k || seenVideoKeys.has(k)) return false;
+        seenVideoKeys.add(k);
+        return true;
+    });
     const embeds = safeParseJsonArray(row.embeds_json, []).filter(isRealEmbedEntry);
 
     const strikePrice = mrp > effectivePrice ? mrp : basePrice > effectivePrice ? basePrice : 0;
@@ -920,11 +937,17 @@ export function normalizeProduct(row, userRole = 'guest') {
     const cleanPrimary = String(row.primary_image || '').trim();
     const rawGallery = safeParseJsonArray(row.gallery_json, cleanPrimary ? [cleanPrimary] : []);
     const gallery = [];
-    if (cleanPrimary) gallery.push(cleanPrimary);
-    for (const g of rawGallery) {
-        const u = String(g || '').trim();
-        if (u && !gallery.includes(u)) gallery.push(u);
-    }
+    const seenGalleryKeys = new Set();
+    const pushUniqueImg = (raw) => {
+        const u = String(raw || '').trim();
+        if (!u) return;
+        const k = normMediaKey(u);
+        if (!k || seenGalleryKeys.has(k)) return;
+        seenGalleryKeys.add(k);
+        gallery.push(u);
+    };
+    if (cleanPrimary) pushUniqueImg(cleanPrimary);
+    for (const g of rawGallery) pushUniqueImg(g);
 
     const colors = safeParseJsonArray(row.colors_json, [])
         .map((c) => String(c || '').trim())
