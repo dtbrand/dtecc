@@ -154,7 +154,6 @@ export async function storeCloudObject(env, { fileKey, filename, bytes, contentT
         backend,
         uploadedBy,
     });
-    invalidateKvManifestCache(fileKey);
 
     return {
         file_key: fileKey,
@@ -348,7 +347,6 @@ export async function completeChunkedUpload(env, session) {
         backend: session.backend,
         uploadedBy: session.uploadedBy,
     });
-    invalidateKvManifestCache(session.fileKey);
 
     return {
         file_key: session.fileKey,
@@ -404,117 +402,17 @@ function buildChunkOffsets(manifest) {
     return { offsets, totalSize: cursor || Number(manifest.totalSize || 0) };
 }
 
-const _kvManifestCache = new Map();
-const _hotChunkCache = new Map(); // Bounded RAM cache (max 2 x 6 MiB chunks) to eliminate duplicate KV chunk reads during sequential Range seeks
-const _liteVariantCache = new Map();
-const KV_MANIFEST_TTL_MS = 600000; // 10 min in-isolate manifest cache for instant Range seeks
-const HOT_CHUNK_TTL_MS = 120000; // 2 min hot chunk TTL inside Worker isolate
-const HOT_CHUNK_MAX_ENTRIES = 2;
-const LITE_CACHE_TTL_MS = 300000; // 5 min in-isolate cache for __lite sibling lookup (0 extra KV calls on miss)
-const KV_VIDEO_MAX_CHUNK_SLICE = KV_CHUNK_BYTES; // Align open-ended video Range reads to full 6 MiB KV chunk (eliminates 3x-12x redundant KV reads!)
-const KV_MEDIA_CACHE_TTL_SEC = 86400; // Edge KV cache TTL for immutable media blobs
-
-function getHotChunk(cacheId) {
-    const hit = _hotChunkCache.get(cacheId);
-    if (!hit) return null;
-    if (Date.now() - hit.ts >= HOT_CHUNK_TTL_MS) {
-        _hotChunkCache.delete(cacheId);
-        return null;
-    }
-    return hit.bytes;
-}
-
-function setHotChunk(cacheId, u8) {
-    if (!u8 || u8.byteLength > KV_CHUNK_BYTES + 1024) return;
-    if (_hotChunkCache.size >= HOT_CHUNK_MAX_ENTRIES) {
-        const oldestKey = _hotChunkCache.keys().next().value;
-        if (oldestKey !== undefined) _hotChunkCache.delete(oldestKey);
-    }
-    _hotChunkCache.set(cacheId, { ts: Date.now(), bytes: u8 });
-}
-
-export function liteBaseKeyFor(fileKey) {
-    const raw = String(fileKey || '').trim();
-    const dotIdx = raw.lastIndexOf('.');
-    const noExt = dotIdx > 0 ? raw.slice(0, dotIdx) : raw;
-    return noExt.replace(/__lite$/i, '');
-}
-
-export function getLiteVariantCache(fileKey) {
-    const base = liteBaseKeyFor(fileKey);
-    if (!base) return undefined;
-    const hit = _liteVariantCache.get(base);
-    if (!hit) return undefined;
-    if (Date.now() - hit.ts >= LITE_CACHE_TTL_MS) {
-        _liteVariantCache.delete(base);
-        return undefined;
-    }
-    return hit.liteKey;
-}
-
-export function setLiteVariantCache(fileKey, liteKeyOrNull) {
-    const base = liteBaseKeyFor(fileKey);
-    if (!base) return;
-    if (_liteVariantCache.size > 256) _liteVariantCache.clear();
-    _liteVariantCache.set(base, { ts: Date.now(), liteKey: liteKeyOrNull || null });
-}
-
-export function clearLiteVariantCache(fileKey) {
-    const base = liteBaseKeyFor(fileKey);
-    if (base) _liteVariantCache.delete(base);
-}
-
-export function invalidateKvManifestCache(fileKey) {
-    if (fileKey) {
-        const k = String(fileKey);
-        _kvManifestCache.delete(k);
-        for (const ck of [..._hotChunkCache.keys()]) {
-            if (ck.startsWith(`${k}:`)) _hotChunkCache.delete(ck);
-        }
-    }
-    clearLiteVariantCache(fileKey);
-}
-
-async function getCachedKvManifest(kv, fileKey) {
-    const now = Date.now();
-    const hit = _kvManifestCache.get(fileKey);
-    if (hit && now - hit.ts < KV_MANIFEST_TTL_MS) return hit.manifest;
-    const raw = await kv.get(manifestKeyFor(fileKey), { cacheTtl: KV_MEDIA_CACHE_TTL_SEC });
-    if (!raw) return null;
-    try {
-        const parsed = JSON.parse(raw);
-        if (_kvManifestCache.size > 128) _kvManifestCache.clear();
-        _kvManifestCache.set(fileKey, { ts: now, manifest: parsed });
-        return parsed;
-    } catch {
-        return null;
-    }
-}
-
 /**
  * Read a cloud media object with full HTTP Range (`206 Partial Content`) support.
- * For chunked KV videos, ONLY fetches the overlapping chunk(s) with long edge cacheTtl
- * and caps open-ended Range reads at 2 MiB for instant start on slow 2G/3G/4G connections.
+ * For chunked KV videos, ONLY fetches the overlapping chunk(s) for ultra-fast Reels first-frame playback!
  */
-export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false, options = {}) {
-    let _metaPromise = null;
-    const getMeta = () => {
-        if (!_metaPromise) {
-            _metaPromise = env.DB
-                ? env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
-                      .bind(fileKey)
-                      .first()
-                      .catch(() => null)
-                : Promise.resolve(null);
-        }
-        return _metaPromise;
-    };
+export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
+    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null);
 
     // 1. Cloudflare R2 native range streaming
     if (env.MEDIA_BUCKET) {
         const headObj = await env.MEDIA_BUCKET.head(fileKey).catch(() => null);
         if (headObj) {
-            const meta = headObj.httpMetadata?.contentType ? null : await getMeta();
             const totalSize = Number(headObj.size || meta?.size_bytes || 0);
             const contentType = headObj.httpMetadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
@@ -552,118 +450,75 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
         }
     }
 
-    // 2. Chunked Cloudflare KV (fast partial chunk reads with 2 MiB progressive cap for instant video start)
+    // 2. Chunked Cloudflare KV (fast partial chunk reads for large videos)
     if (env.KV) {
-        const manifest = await getCachedKvManifest(env.KV, fileKey);
-        if (manifest && manifest.chunked && Number(manifest.totalChunks) > 0) {
-            const meta = manifest.contentType ? null : await getMeta();
-            const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
-            const { offsets, totalSize } = buildChunkOffsets(manifest);
-            if (headOnly) {
-                return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+        const manifestRaw = await env.KV.get(manifestKeyFor(fileKey));
+        if (manifestRaw) {
+            let manifest = null;
+            try {
+                manifest = JSON.parse(manifestRaw);
+            } catch {
+                manifest = null;
             }
-
-            const parsed = parseByteRange(rangeHeader, totalSize);
-            if (parsed && parsed.invalid) {
-                return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
-            }
-
-            const isVideoMime = String(contentType).toLowerCase().startsWith('video/');
-            const reqStart = parsed ? parsed.start : 0;
-            const hasExplicitEnd = Boolean(rangeHeader && /^bytes=\d+-\d+/i.test(String(rangeHeader).trim()));
-            let reqEnd = parsed ? parsed.end : totalSize - 1;
-            // Align open-ended video Range reads (`bytes=X-`) to the END of the current 6 MiB KV chunk
-            // so the Worker reads each KV chunk ONCE instead of 3x-12x redundantly!
-            const startChunk = offsets.find((c) => c.start <= reqStart && c.end >= reqStart) || offsets[0];
-            const chunkAlignedMaxEnd =
-                startChunk && reqEnd - reqStart + 1 > KV_VIDEO_MAX_CHUNK_SLICE
-                    ? startChunk.end
-                    : Math.min(totalSize - 1, reqStart + KV_VIDEO_MAX_CHUNK_SLICE - 1);
-            const shouldClampOpenEnd = isVideoMime && !hasExplicitEnd && reqEnd > chunkAlignedMaxEnd;
-            if (shouldClampOpenEnd) {
-                reqEnd = chunkAlignedMaxEnd;
-            }
-            const isPartialResp = Boolean(parsed || shouldClampOpenEnd);
-            const reqLen = reqEnd - reqStart + 1;
-            const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
-
-            const kv = env.KV;
-            const readChunkCached = async (chunkIndex) => {
-                const cacheId = `${fileKey}:${chunkIndex}`;
-                const hot = getHotChunk(cacheId);
-                if (hot) return hot;
-                const buf = await kv.get(chunkKeyFor(fileKey, chunkIndex), {
-                    type: 'arrayBuffer',
-                    cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
-                });
-                if (!buf) return null;
-                const u8 = new Uint8Array(buf);
-                setHotChunk(cacheId, u8);
-                return u8;
-            };
-
-            const pumpInto = async (writeChunk, finish, fail) => {
-                try {
-                    for (const c of needed) {
-                        const u8 = await readChunkCached(c.index);
-                        if (!u8) {
-                            fail(new Error(`Missing media chunk ${c.index}`));
-                            return;
-                        }
-                        const sliceStart = Math.max(0, reqStart - c.start);
-                        const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
-                        await writeChunk(
-                            sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
-                        );
-                    }
-                    await finish();
-                } catch (err) {
-                    fail(err);
+            if (manifest && manifest.chunked && Number(manifest.totalChunks) > 0) {
+                const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
+                const { offsets, totalSize } = buildChunkOffsets(manifest);
+                if (headOnly) {
+                    return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
                 }
-            };
 
-            let body;
-            if (typeof FixedLengthStream !== 'undefined') {
-                const fls = new FixedLengthStream(reqLen);
-                const writer = fls.writable.getWriter();
-                pumpInto(
-                    (chunk) => writer.write(chunk),
-                    () => writer.close(),
-                    (err) => writer.abort(err).catch(() => null)
-                );
-                body = fls.readable;
-            } else {
-                body = new ReadableStream({
-                    start(controller) {
-                        pumpInto(
-                            (chunk) => controller.enqueue(chunk),
-                            () => controller.close(),
-                            (err) => controller.error(err)
-                        );
+                const parsed = parseByteRange(rangeHeader, totalSize);
+                if (parsed && parsed.invalid) {
+                    return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                }
+
+                const reqStart = parsed ? parsed.start : 0;
+                const reqEnd = parsed ? parsed.end : totalSize - 1;
+                const reqLen = reqEnd - reqStart + 1;
+                const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
+
+                // Stream chunks sequentially to stay ultra-lightweight on Worker RAM
+                const kv = env.KV;
+                const stream = new ReadableStream({
+                    async start(controller) {
+                        try {
+                            for (const c of needed) {
+                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
+                                if (!buf) {
+                                    controller.error(new Error(`Missing media chunk ${c.index}`));
+                                    return;
+                                }
+                                const u8 = new Uint8Array(buf);
+                                const sliceStart = Math.max(0, reqStart - c.start);
+                                const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
+                                controller.enqueue(
+                                    sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
+                                );
+                            }
+                            controller.close();
+                        } catch (err) {
+                            controller.error(err);
+                        }
                     },
                 });
-            }
 
-            return {
-                body,
-                status: isPartialResp ? 206 : 200,
-                contentType,
-                totalSize,
-                contentLength: reqLen,
-                contentRange: isPartialResp ? `bytes ${reqStart}-${reqEnd}/${totalSize}` : undefined,
-                acceptRanges: 'bytes',
-            };
+                return {
+                    body: stream,
+                    status: parsed ? 206 : 200,
+                    contentType,
+                    totalSize,
+                    contentLength: reqLen,
+                    contentRange: parsed ? `bytes ${reqStart}-${reqEnd}/${totalSize}` : undefined,
+                    acceptRanges: 'bytes',
+                };
+            }
         }
 
-        // 3. Single Cloudflare KV blob (edge-cached for 24h)
-        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, {
-            type: 'arrayBuffer',
-            cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
-        });
+        // 3. Single Cloudflare KV blob
+        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, { type: 'arrayBuffer' });
         if (res && res.value) {
             const u8 = new Uint8Array(res.value);
             const totalSize = u8.byteLength;
-            const meta = res.metadata?.contentType ? null : await getMeta();
             const contentType = res.metadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
                 return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
@@ -734,34 +589,6 @@ export async function deleteCloudObject(env, fileKey) {
         await env.KV.delete(`blob:${fileKey}`).catch(() => null);
     }
     await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(fileKey).run();
-    invalidateKvManifestCache(fileKey);
-    // Clean up orphaned __lite sibling streams when the original HD video is deleted
-    if (!/__lite\.(webm|mp4)$/i.test(String(fileKey)) && /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(String(fileKey))) {
-        const baseNoExt = liteBaseKeyFor(fileKey);
-        for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
-            if (env.MEDIA_BUCKET) await env.MEDIA_BUCKET.delete(liteKey).catch(() => null);
-            if (env.KV) {
-                const lManRaw = await env.KV.get(manifestKeyFor(liteKey)).catch(() => null);
-                if (lManRaw) {
-                    try {
-                        const lMan = JSON.parse(lManRaw);
-                        const lc = Number(lMan?.totalChunks || 0);
-                        if (lc > 0) {
-                            await Promise.all(
-                                Array.from({ length: lc }, (_, i) => env.KV.delete(chunkKeyFor(liteKey, i)).catch(() => null))
-                            );
-                        }
-                    } catch {
-                        /* ignore */
-                    }
-                    await env.KV.delete(manifestKeyFor(liteKey)).catch(() => null);
-                }
-                await env.KV.delete(`blob:${liteKey}`).catch(() => null);
-            }
-            await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(liteKey).run().catch(() => null);
-            _kvManifestCache.delete(liteKey);
-        }
-    }
     return true;
 }
 

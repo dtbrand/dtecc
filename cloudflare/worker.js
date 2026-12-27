@@ -6,15 +6,7 @@
 import { buildAdminDashboardPayload, invalidateAdminDashboardCache } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
-import {
-    getLiteVariantCache,
-    getStorageStatus,
-    liteBaseKeyFor,
-    readCloudObject,
-    readCloudObjectRange,
-    sendTransactionalEmail,
-    setLiteVariantCache,
-} from './lib/storage.js';
+import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
 import {
     ADMIN_COOKIE,
     LINK_UNLOCK_COOKIE,
@@ -1323,9 +1315,7 @@ ${pdpBootstrapLines}
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                        const posterUrl =
-                            b.poster_url || b.thumbnail_url || (deskImg && !isVidUrl(deskImg) ? deskImg : '');
-                        const posterAttr = isVid && posterUrl ? ` poster="${escapeHtml(posterUrl)}"` : '';
+                        const posterAttr = '';
                         const badge = b.badge_text || b.badge || '';
                         const title = b.title || "DT Brand's";
                         const sub = b.subtitle || '';
@@ -1434,14 +1424,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd8" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd8');
-    }
-    if (!html.includes('dt-adaptive-video.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av4" defer></script>');
-    } else {
-        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av4');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd6');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1682,10 +1667,6 @@ export default {
                 const rangeHeader = request.headers.get('range');
                 // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
                 const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
-                const qualityParam = String(url.searchParams.get('q') || 'hd').toLowerCase();
-                const isLiteQuality = isVideoExt && (qualityParam === 'lite' || qualityParam === 'saver');
-                // Full 6 MiB KV chunk alignment eliminates 3x-12x redundant KV reads per chunk
-                const maxSliceBytes = 6 * 1024 * 1024;
                 const edgeCache =
                     !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
                         ? caches.default
@@ -1694,41 +1675,7 @@ export default {
                     const cachedEdge = await edgeCache.match(request).catch(() => null);
                     if (cachedEdge) return cachedEdge;
                 }
-                let servedTier = 'hd';
-                let liteAvailable = undefined;
-                let obj = null;
-                if (isLiteQuality && !/__lite\.(webm|mp4)$/i.test(fileKey)) {
-                    const cachedLite = getLiteVariantCache(fileKey);
-                    if (cachedLite === null) {
-                        liteAvailable = false;
-                    } else if (typeof cachedLite === 'string') {
-                        obj = await readCloudObjectRange(env, cachedLite, rangeHeader, isHead, { maxSliceBytes });
-                        if (obj) {
-                            servedTier = 'lite';
-                            liteAvailable = true;
-                        } else {
-                            setLiteVariantCache(fileKey, null);
-                            liteAvailable = false;
-                        }
-                    } else {
-                        const baseNoExt = liteBaseKeyFor(fileKey);
-                        let matchedLite = null;
-                        for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
-                            obj = await readCloudObjectRange(env, liteKey, rangeHeader, isHead, { maxSliceBytes });
-                            if (obj) {
-                                servedTier = 'lite';
-                                matchedLite = liteKey;
-                                liteAvailable = true;
-                                break;
-                            }
-                        }
-                        if (!matchedLite) liteAvailable = false;
-                        setLiteVariantCache(fileKey, matchedLite);
-                    }
-                }
-                if (!obj) {
-                    obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead, { maxSliceBytes });
-                }
+                const obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead);
                 if (!obj) {
                     return new Response('Media object not found.', { status: 404 });
                 }
@@ -1769,12 +1716,6 @@ export default {
                     'accept-ranges': 'bytes',
                     'x-content-type-options': 'nosniff',
                 };
-                if (isVideoExt) {
-                    headers['x-dt-video-tier'] = servedTier;
-                    if (liteAvailable !== undefined) {
-                        headers['x-dt-video-lite-available'] = liteAvailable ? '1' : '0';
-                    }
-                }
                 if (Number(obj.contentLength) >= 0) {
                     headers['content-length'] = String(obj.contentLength);
                 }

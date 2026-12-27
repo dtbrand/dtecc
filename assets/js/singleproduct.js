@@ -1089,13 +1089,7 @@
                         '<div class="pdp-lb-video-wrap">' +
                         '<video src="' +
                         item.src +
-                        '"' +
-                        (currentProduct && (currentProduct.primary_image || currentProduct.image)
-                            ? ' poster="' + String(currentProduct.primary_image || currentProduct.image).replace(/"/g, '&quot;') + '"'
-                            : '') +
-                        ' controls autoplay playsinline webkit-playsinline preload="' +
-                        (document.documentElement && (document.documentElement.classList.contains('dt-ultra-saver') || document.documentElement.classList.contains('dt-slow-net')) ? 'metadata' : 'auto') +
-                        '" style="background:#0f0d0a;"></video>' +
+                        '" controls autoplay playsinline webkit-playsinline preload="auto" style="background:#0f0d0a;"></video>' +
                         '</div>' +
                         '</div>'
                     );

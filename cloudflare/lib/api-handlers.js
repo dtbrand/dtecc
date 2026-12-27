@@ -57,14 +57,12 @@ import {
     MAX_CHUNKED_KV_BYTES,
     MAX_R2_UPLOAD_BYTES,
     abortChunkedUpload,
-    clearLiteVariantCache,
     completeChunkedUpload,
     createCloudBackup,
     deleteCloudObject,
     getChunkedUploadSession,
     getStorageStatus,
     initChunkedUpload,
-    liteBaseKeyFor,
     putChunkedUploadPart,
     resolveIntegrationConfig,
     sendTransactionalEmail,
@@ -8197,74 +8195,6 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         if (newSize <= 0) {
             return jsonResponse({ success: false, message: 'Empty optimized file rejected.' }, 400);
         }
-        const saveAsLite =
-            String(fd.get('save_as_lite') || '').trim() === '1' ||
-            String(fd.get('save_as_lite') || '').trim().toLowerCase() === 'true' ||
-            String(fd.get('variant') || '').trim().toLowerCase() === 'lite';
-
-        // Dual-Quality mode: preserve original HD untouched and store __lite.webm/.mp4 sibling for slow internet
-        if (saveAsLite) {
-            if (!cleanMime.startsWith('video/')) {
-                return jsonResponse({ success: false, message: 'Lite sibling copies are supported for videos only.' }, 400);
-            }
-            if (oldSize > 0 && newSize >= oldSize) {
-                return jsonResponse({
-                    success: true,
-                    skipped: true,
-                    variant: 'lite',
-                    reason: 'lite_not_smaller',
-                    file_key: fileKey,
-                    public_url: existing.public_url,
-                    old_size: oldSize,
-                    new_size: oldSize,
-                    saved_bytes: 0,
-                    saved_pct: 0,
-                    message: 'Lite copy was not smaller than the original HD video.',
-                });
-            }
-            const liteExt = cleanMime === 'video/mp4' ? 'mp4' : 'webm';
-            const baseNoExt = liteBaseKeyFor(fileKey);
-            const liteKey = `${baseNoExt}__lite.${liteExt}`;
-            const origNameNoExt = String(existing.filename || fileKey).replace(/\.[^.]+$/, '');
-            const liteFilename = `${origNameNoExt}__lite.${liteExt}`;
-            const storedLite = await storeCloudObject(env, {
-                fileKey: liteKey,
-                filename: liteFilename,
-                bytes,
-                contentType: cleanMime,
-                uploadedBy: session.admin?.email || existing.uploaded_by || 'admin',
-            });
-            clearLiteVariantCache(fileKey);
-            const liteSavedBytes = oldSize > 0 ? Math.max(0, oldSize - newSize) : 0;
-            const liteSavedPct = oldSize > 0 ? Math.max(1, Math.round((liteSavedBytes / oldSize) * 100)) : 0;
-            await logAudit(
-                env,
-                session.admin?.email || 'admin',
-                'media_create_lite_variant',
-                'media',
-                liteKey,
-                `Created 480p Lite sibling for ${existing.filename}: ${oldSize} -> ${newSize} bytes (-${liteSavedPct}%)`,
-                request
-            );
-            return jsonResponse({
-                success: true,
-                skipped: false,
-                variant: 'lite',
-                original_file_key: fileKey,
-                file_key: liteKey,
-                lite_file_key: liteKey,
-                public_url: storedLite.url,
-                lite_url: storedLite.url,
-                old_size: oldSize,
-                new_size: newSize,
-                saved_bytes: liteSavedBytes,
-                saved_pct: liteSavedPct,
-                content_type: cleanMime,
-                storage_backend: storedLite.storage_backend,
-                message: `Lite 480p copy saved (-${liteSavedPct}%, HD preserved)`,
-            });
-        }
-
         // Strict non-destructive guard: never replace if not strictly smaller
         if (oldSize > 0 && newSize >= oldSize) {
             return jsonResponse({
@@ -8304,7 +8234,6 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         }
         const savedBytes = oldSize > 0 ? Math.max(0, oldSize - newSize) : 0;
         const savedPct = oldSize > 0 ? Math.max(1, Math.round((savedBytes / oldSize) * 100)) : 0;
-        clearLiteVariantCache(fileKey);
         await ensureMediaDedupeColumns();
         const optHash = await computeSha256Hex(bytes).catch(() => '');
         if (optHash) {

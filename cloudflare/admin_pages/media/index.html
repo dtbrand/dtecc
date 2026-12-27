@@ -3386,17 +3386,15 @@ window.showToast = window.showToast || function(msg, type) {
                                 <input type="checkbox" id="mlDeepAutoToggle" checked style="accent-color:#8A681F;"> Auto after save
                             </label>
                             <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700;">
-                                <input type="checkbox" id="mlDeepVideoToggle" style="accent-color:#8A681F;"> Include videos (&le;60 MB)
+                                <input type="checkbox" id="mlDeepVideoToggle" style="accent-color:#8A681F;"> Include videos (&le;25 MB)
                             </label>
                             <select id="mlDeepPresetSelect" aria-label="Optimization preset" style="height:28px; border:1px solid #D4AF37; border-radius:6px; background:#fff; color:#181512; font-size:0.72rem; font-weight:700; padding:0 8px;">
                                 <option value="balanced">Balanced (1440px • q0.72)</option>
-                                <option value="instagram_saver">Instagram Saver (480p • 520 kbps)</option>
                                 <option value="ultra_light">Ultra Light (1200px • q0.62)</option>
                                 <option value="studio_crisp">Studio Crisp (1600px • q0.80)</option>
                             </select>
                         </div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <button type="button" id="mlCreateLiteAllBtn" class="ml-btn copy" style="height:26px; padding:0 10px; flex:0 0 auto; border-color:#D4AF37; background:#fff; color:#705114; font-weight:800;" title="Generate 480p Lite sibling copies for all heavy videos (>4 MB) while keeping HD intact">&#128246; Lite 480p All</button>
                             <span id="mlDeepStatsText" style="font-weight:700; color:#15803D;">Saved this session: 0 KB</span>
                             <button type="button" id="mlDeepCancelBtn" class="ml-btn del" style="display:none; height:26px; padding:0 10px;">Stop</button>
                         </div>
@@ -3510,9 +3508,8 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
                 <button type="button" class="dt-btn dt-btn-gold" id="mlModalCopyFull" style="width:100%; justify-content:center;">Copy Full URL</button>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <div style="display:flex; gap:8px;">
                     <button type="button" id="mlModalOptimize" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; height:36px; font-weight:700;">&#9889; Re-Optimize</button>
-                    <button type="button" id="mlModalLiteCopy" class="dt-btn dt-btn-pale" style="display:none; flex:1; justify-content:center; height:36px; font-weight:700; border-color:#D4AF37; color:#705114;" title="Keep HD video intact and create a 480p Lite copy for slow 2G/3G/4G networks">&#128246; Lite 480p</button>
                     <a id="mlModalOpen" target="_blank" rel="noopener" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; text-decoration:none;">Open</a>
                     <button type="button" id="mlModalDelete" class="ml-btn del" style="flex:1; height:36px;">Delete</button>
                 </div>
@@ -3522,7 +3519,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt4"></script>
-<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt5"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt2"></script>
 <script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
 <script>
 (function () {
@@ -3657,22 +3654,12 @@ window.showToast = window.showToast || function(msg, type) {
             grid.innerHTML = '<div class="ml-empty"><strong>No matching media files found.</strong><br><span style="font-size:0.8rem;">Try another filter or drop a photo/video above to upload instantly.</span></div>';
             return;
         }
-        const liteBases = {};
-        ALL_ITEMS.forEach(x => {
-            const m = String(x.file_key || x.name || '').match(/^(.*)__lite\.(webm|mp4)$/i);
-            if (m && m[1]) liteBases[m[1].toLowerCase()] = true;
-        });
         grid.innerHTML = rows.map((item, idx) => {
             const abs = fullUrl(item.url);
             const isFresh = FRESH_URLS.has(item.url);
             const dateLabel = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
-            const fk = String(item.file_key || item.name || '');
-            const isLiteFile = /__lite\.(webm|mp4)$/i.test(fk);
-            const fkBase = (fk.lastIndexOf('.') > 0 ? fk.slice(0, fk.lastIndexOf('.')) : fk).toLowerCase();
-            const hasLiteSibling = item.kind === 'video' && !isLiteFile && Boolean(liteBases[fkBase]);
-            const needsLite = item.kind === 'video' && !isLiteFile && !hasLiteSibling && Number(item.size || 0) > 8 * 1024 * 1024;
             const thumb = item.kind === 'video'
-                ? '<video src="' + esc(item.url) + '" muted playsinline preload="' + (Number(item.size || 0) > 10 * 1024 * 1024 ? 'none' : 'metadata') + '"></video>'
+                ? '<video src="' + esc(item.url) + '" muted playsinline preload="metadata"></video>'
                 : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.src=\'/assets/images/product1.png\';">';
             return (
                 '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + '" data-idx="' + idx + '">' +
@@ -3680,11 +3667,6 @@ window.showToast = window.showToast || function(msg, type) {
                         thumb +
                         '<div class="ml-badges-top">' +
                             '<span class="ml-tag ext">' + esc((item.ext || 'FILE').toUpperCase()) + '</span>' +
-                            (isLiteFile
-                                ? '<span class="ml-tag" style="background:#0F766E;color:#fff;">480P LITE</span>'
-                                : (hasLiteSibling
-                                    ? '<span class="ml-tag" style="background:#15803D;color:#fff;">LITE READY</span>'
-                                    : (needsLite ? '<span class="ml-tag" style="background:#B45309;color:#fff;">NEEDS LITE</span>' : ''))) +
                             (LAST_DEDUPE_SCAN.dupKeys[item.file_key]
                                 ? '<span class="ml-tag" style="background:#E11D48;color:#fff;">' + (LAST_DEDUPE_SCAN.dupKeys[item.file_key].reason === 'exact' ? 'EXACT DUP' : 'DUP') + '</span>'
                                 : (LAST_DEDUPE_SCAN.keepKeys[item.file_key]
@@ -3761,50 +3743,6 @@ window.showToast = window.showToast || function(msg, type) {
                 }
                 optBtn.disabled = false;
                 optBtn.innerHTML = '&#9889; Re-Optimize';
-            };
-        }
-        const liteBtn = document.getElementById('mlModalLiteCopy');
-        if (liteBtn) {
-            const isMainVideo = item.deletable && item.kind === 'video' && !/__lite\.(webm|mp4)$/i.test(item.file_key || item.name || '');
-            liteBtn.style.display = isMainVideo ? 'inline-flex' : 'none';
-            liteBtn.disabled = false;
-            liteBtn.innerHTML = '&#128246; Lite 480p';
-            liteBtn.onclick = async function () {
-                if (typeof window.dtGenerateLiteVideoCopy !== 'function') return;
-                liteBtn.disabled = true;
-                liteBtn.textContent = 'Creating Lite…';
-                const r = await window.dtGenerateLiteVideoCopy(item, {
-                    onProgress: function (p) {
-                        if (p && p.pct) liteBtn.textContent = 'Lite ' + p.pct + '%…';
-                    }
-                });
-                if (r.status === 'created') {
-                    notify(r.message, 'success');
-                    if (r.liteFileKey && r.liteUrl) {
-                        const already = ALL_ITEMS.some(x => x.file_key === r.liteFileKey);
-                        if (!already) {
-                            ALL_ITEMS.unshift({
-                                file_key: r.liteFileKey,
-                                name: r.liteFileKey,
-                                url: r.liteUrl,
-                                size: r.newSize,
-                                ext: 'webm',
-                                kind: 'video',
-                                source: 'upload',
-                                mtime: Math.floor(Date.now() / 1000),
-                                updated_at: new Date().toISOString(),
-                                deletable: true
-                            });
-                            render();
-                        }
-                    }
-                } else if (r.status === 'error') {
-                    notify(r.message || 'Lite copy failed.', 'error');
-                } else {
-                    notify(r.message || 'Already lightweight.', 'info');
-                }
-                liteBtn.disabled = false;
-                liteBtn.innerHTML = '&#128246; Lite 480p';
             };
         }
         const delBtn = document.getElementById('mlModalDelete');
@@ -4252,55 +4190,6 @@ window.showToast = window.showToast || function(msg, type) {
                 await runDedupeFlow({ autoDelete: true, silentIfClean: false });
             }
         });
-        const liteAllBtn = document.getElementById('mlCreateLiteAllBtn');
-        if (liteAllBtn) {
-            liteAllBtn.addEventListener('click', async () => {
-                if (typeof window.dtCreateLiteBatch !== 'function') return;
-                liteAllBtn.disabled = true;
-                if (deepCancelBtn) { deepCancelBtn.style.display = 'inline-flex'; deepCancelBtn.textContent = 'Stop'; }
-                if (deepProgWrap) deepProgWrap.style.display = 'block';
-                if (deepProgFill) deepProgFill.style.width = '4%';
-                const origTxt = liteAllBtn.innerHTML;
-                const summary = await window.dtCreateLiteBatch(ALL_ITEMS, {
-                    onStep: (st) => {
-                        if (st.phase === 'progress' && st.progress && st.progress.pct) {
-                            liteAllBtn.textContent = 'Lite ' + st.index + '/' + st.total + ' (' + st.progress.pct + '%)';
-                        } else {
-                            liteAllBtn.textContent = 'Lite ' + st.index + '/' + st.total + '…';
-                        }
-                        if (deepProgFill) deepProgFill.style.width = Math.max(4, Math.round((st.index / Math.max(1, st.total)) * 100)) + '%';
-                        if (st.result && st.result.status === 'created' && st.result.liteFileKey && st.result.liteUrl) {
-                            if (!ALL_ITEMS.some(x => x.file_key === st.result.liteFileKey)) {
-                                ALL_ITEMS.unshift({
-                                    file_key: st.result.liteFileKey,
-                                    name: st.result.liteFileKey,
-                                    url: st.result.liteUrl,
-                                    size: st.result.newSize,
-                                    ext: 'webm',
-                                    kind: 'video',
-                                    source: 'upload',
-                                    mtime: Math.floor(Date.now() / 1000),
-                                    updated_at: new Date().toISOString(),
-                                    deletable: true
-                                });
-                                render();
-                            }
-                        }
-                    }
-                });
-                liteAllBtn.disabled = false;
-                liteAllBtn.innerHTML = origTxt;
-                if (deepCancelBtn) deepCancelBtn.style.display = 'none';
-                setTimeout(() => { if (deepProgWrap) deepProgWrap.style.display = 'none'; }, 1200);
-                if (summary.total === 0) {
-                    notify('All heavy videos already have 480p Lite streams!', 'info');
-                } else if (summary.cancelled) {
-                    notify('Lite batch stopped — created ' + summary.createdCount + ' copy(ies).', 'info');
-                } else {
-                    notify('Created ' + summary.createdCount + ' Lite 480p video(s), saved ' + fmtBytes(summary.totalSavedBytes) + ' bandwidth (HD kept)!', summary.createdCount > 0 ? 'success' : 'info');
-                }
-            });
-        }
         if (deepAllBtn) {
             deepAllBtn.addEventListener('click', async () => {
                 if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
