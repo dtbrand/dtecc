@@ -488,7 +488,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
     }
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf25"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf26"></script>`;
     html = html.toLowerCase().includes('</body>')
         ? injectBeforeLastTag(html, '</body>', bridgeTag)
         : `${bridgeHeadScript}\n${html}\n${bridgeTag}`;

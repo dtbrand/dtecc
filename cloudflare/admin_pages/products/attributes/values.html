@@ -3261,23 +3261,32 @@ function closeAddTermModal() {
 }
 
 function postTermAction(action, termName, hex) {
+    const attrId = new URLSearchParams(window.location.search).get('id') || '1';
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const params = new URLSearchParams();
     params.append('action', action);
-    params.append('id', 1);
+    params.append('id', attrId);
+    params.append('attribute_id', attrId);
     params.append('term_name', termName);
-    params.append('hex', hex);
-    return fetch('/api/attributes.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(data => {
-            if (data && data.success === false) {
-                if (typeof window.showToast === 'function') window.showToast(data.message || 'Action failed');
+    params.append('hex', hex || '');
+    return fetch('/api/attributes.php', {
+        method: 'POST',
+        headers: csrf ? { 'X-CSRF-Token': csrf } : undefined,
+        body: params,
+        credentials: 'same-origin'
+    })
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Action failed', 'error');
                 return false;
             }
+            if (typeof window.showToast === 'function') window.showToast(data.message || 'Attribute terms updated.', 'success');
             window.location.reload();
             return true;
         })
         .catch(() => {
-            if (typeof window.showToast === 'function') window.showToast('Could not reach the server');
+            if (typeof window.showToast === 'function') window.showToast('Could not reach the server', 'error');
             return false;
         });
 }

@@ -5677,6 +5677,22 @@
             apiJson('/api/attributes.php')
                 .then(function (data) {
                     var attrs = data && Array.isArray(data.attributes) ? data.attributes : [];
+                    var totalTerms = attrs.reduce(function (sum, a) {
+                        var v = Array.isArray(a.values) ? a.values : [];
+                        return sum + v.length;
+                    }, 0);
+                    var prodCnt =
+                        window.DT_DASH &&
+                        window.DT_DASH.sidebar_counts &&
+                        window.DT_DASH.sidebar_counts.products != null
+                            ? Number(window.DT_DASH.sidebar_counts.products)
+                            : 0;
+                    setById('kpiBadgeTotal', attrs.length + ' Live Taxonomies');
+                    setById('kpiActiveAttrs', attrs.length + ' Global Sets');
+                    setById('kpiTotalTerms', totalTerms + ' Saved');
+                    setById('kpiCatalogProducts', String(prodCnt));
+                    syncAllProductsBadges(prodCnt);
+
                     var tbody = document.getElementById('attributesTableBody');
                     if (!tbody) return;
                     tbody.innerHTML = attrs.length
