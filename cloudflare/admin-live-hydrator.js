@@ -4089,6 +4089,18 @@
                     var cats = res[1] && Array.isArray(res[1].categories) ? res[1].categories : [];
                     var brands = res[2] && Array.isArray(res[2].brands) ? res[2].brands : [];
 
+                    window.DT_GLOBAL_PRODS = prods.slice(0, 50).map(function (p) {
+                        return {
+                            id: Number(p.id),
+                            sku: String(p.sku || ''),
+                            name: String(p.title || ''),
+                            category: String(p.category_name || ''),
+                            wholesale_price: Number(p.wholesale_price || 0),
+                            retail_price: Number(p.retail_price || 0),
+                            stock: Number(p.stock_qty || 0),
+                            image: firstPhoto(p) || '/assets/images/no-image.svg',
+                        };
+                    });
                     syncAllProductsBadges(prods.length);
                     setById('prodTotalBadge', prods.length + ' Total');
                     setById('prodCatBtnCount', 'Categories (' + cats.length + ')');
@@ -4325,9 +4337,9 @@
                                         '" data-new-arrival="' +
                                         (isNew ? '1' : '0') +
                                         '" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;">' +
-                                        '<th class="check-column" style="text-align:center;"><input type="checkbox" class="wp-row-checkbox" value="' +
+                                        '<th class="check-column" style="text-align:center;"><input type="checkbox" class="wp-row-check" value="' +
                                         pid +
-                                        '"></th>' +
+                                        '" style="cursor:pointer;width:14px;height:14px;"></th>' +
                                         '<td class="column-thumb">' +
                                         thumbHtml +
                                         '</td>' +
@@ -4512,7 +4524,7 @@
                         if (bf) bf.value = uBrand;
                     }
                     if (uSearch) {
-                        var si = document.getElementById('wpProductSearchInput');
+                        var si = document.getElementById('wpSearchInput') || document.getElementById('wpProductSearchInput');
                         if (si) si.value = uSearch;
                     }
                     if ((uCat || uBrand) && typeof window.applyWpFilters === 'function') window.applyWpFilters();
@@ -5090,6 +5102,18 @@
                 .then(function (pair) {
                     var cats = pair[0] && Array.isArray(pair[0].categories) ? pair[0].categories : [];
                     var prods = pair[1] && Array.isArray(pair[1].products) ? pair[1].products : [];
+                    window.DT_GLOBAL_PRODS = prods.slice(0, 50).map(function (p) {
+                        return {
+                            id: Number(p.id),
+                            sku: String(p.sku || ''),
+                            name: String(p.title || ''),
+                            category: String(p.category_name || ''),
+                            wholesale_price: Number(p.wholesale_price || 0),
+                            retail_price: Number(p.retail_price || 0),
+                            stock: Number(p.stock_qty || 0),
+                            image: firstPhoto(p) || '/assets/images/no-image.svg',
+                        };
+                    });
                     syncAllProductsBadges(prods.length);
                     var countForCat = function (c) {
                         var cid = Number(c.id || 0);

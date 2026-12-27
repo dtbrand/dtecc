@@ -104,7 +104,12 @@
 
         // ── Admin Fetch Wrapper ──
         adminFetch: async function (url, options = {}) {
-            const csrf = DTProducts.csrfToken || window.DT_ADMIN_CSRF_TOKEN || '';
+            const csrf =
+                DTProducts.csrfToken ||
+                window.DT_ADMIN_CSRF_TOKEN ||
+                window.DT_CSRF_TOKEN ||
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                '';
             const headers = new Headers(options.headers || {});
             if (csrf) {
                 headers.set('X-CSRF-Token', csrf);
@@ -112,7 +117,7 @@
             if (!headers.has('Content-Type')) {
                 headers.set('Content-Type', 'application/x-www-form-urlencoded');
             }
-            return fetch(url, { ...options, headers });
+            return fetch(url, { credentials: 'same-origin', ...options, headers });
         },
 
         // ── Helper: Describe historical dependencies clearly ──
@@ -208,6 +213,7 @@
                                     setTimeout(() => card.remove(), 300);
                                 }
                                 DTProducts.showToast(`"${productName}" permanently deleted from catalog.`, 'success');
+                                setTimeout(() => window.location.reload(), 450);
                             } else if (status === 409 || (data && data.error === 'dependency_conflict')) {
                                 const detail = DTProducts.formatDependencyNote(data);
                                 DTProducts.confirmModal(
@@ -354,7 +360,7 @@
                                     );
                                 } else {
                                     DTProducts.showToast(data.message || `Deleted ${delCount} products.`, 'success');
-                                    if (!onDone) setTimeout(() => window.location.reload(), 450);
+                                    setTimeout(() => window.location.reload(), 450);
                                 }
                             } else {
                                 DTProducts.showToast((data && data.message) || 'Bulk delete failed.', 'error');

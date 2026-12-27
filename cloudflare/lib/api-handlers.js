@@ -1386,7 +1386,7 @@ async function handleProducts(request, url, env, session, path) {
 
         if (action === 'bulk_update') {
             const rawIds = Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(',');
-            const ids = rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0);
+            const ids = Array.from(new Set(rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0)));
             if (ids.length === 0) return jsonResponse({ success: false, message: 'No product IDs selected.' }, 400);
             const ph = ids.map(() => '?').join(',');
             const sets = [];
@@ -1404,8 +1404,17 @@ async function handleProducts(request, url, env, session, path) {
                 binds.push(Number(body.is_new_arrival) === 1 || String(body.is_new_arrival) === 'true' ? 1 : 0);
             }
             if (body.category || body.category_name) {
+                const catVal = String(body.category_name || body.category).trim();
                 sets.push('category_name = ?');
-                binds.push(String(body.category_name || body.category).trim());
+                binds.push(catVal);
+                const catRow = await env.DB.prepare('SELECT id FROM categories WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1')
+                    .bind(catVal)
+                    .first()
+                    .catch(() => null);
+                if (catRow && Number(catRow.id || 0) > 0) {
+                    sets.push('category_id = ?');
+                    binds.push(Number(catRow.id));
+                }
             }
             if (body.brand) {
                 sets.push('brand = ?');
@@ -1414,17 +1423,21 @@ async function handleProducts(request, url, env, session, path) {
             const statusInput = body.status || body.stock_status;
             if (statusInput) {
                 const st = String(statusInput).trim().toLowerCase();
-                const mappedSt = st.includes('out')
-                    ? 'out_of_stock'
-                    : st.includes('low')
-                      ? 'low_stock'
-                      : st.includes('draft')
-                        ? 'draft'
-                        : 'in_stock';
-                sets.push('status = ?');
-                binds.push(mappedSt);
-                if (mappedSt === 'out_of_stock') {
-                    sets.push('stock_qty = 0');
+                if (st === 'publish' || st === 'published' || st === 'active' || st === 'live') {
+                    sets.push("status = CASE WHEN COALESCE(stock_qty, 0) > 0 THEN 'in_stock' ELSE 'out_of_stock' END");
+                } else {
+                    const mappedSt = st.includes('out')
+                        ? 'out_of_stock'
+                        : st.includes('low')
+                          ? 'low_stock'
+                          : st.includes('draft') || st.includes('archive')
+                            ? 'draft'
+                            : 'in_stock';
+                    sets.push('status = ?');
+                    binds.push(mappedSt);
+                    if (mappedSt === 'out_of_stock') {
+                        sets.push('stock_qty = 0');
+                    }
                 }
             }
             if (body.wholesale_price !== undefined && String(body.wholesale_price).trim() !== '') {
@@ -1437,9 +1450,10 @@ async function handleProducts(request, url, env, session, path) {
             if (sets.length === 0) {
                 return jsonResponse({ success: false, message: 'No bulk changes specified.' }, 400);
             }
-            await env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id IN (${ph})`)
+            const upd = await env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id IN (${ph})`)
                 .bind(...binds, ...ids)
                 .run();
+            const updatedCount = upd?.meta?.changes !== undefined ? Number(upd.meta.changes) : ids.length;
             bumpCatalogCacheVersion();
             await logAudit(
                 env,
@@ -1447,13 +1461,13 @@ async function handleProducts(request, url, env, session, path) {
                 'product_bulk_update',
                 'product',
                 ids.join(','),
-                `Bulk updated ${ids.length} products`,
+                `Bulk updated ${updatedCount} product(s)`,
                 request
             );
             return jsonResponse({
                 success: true,
-                updated_count: ids.length,
-                message: `Bulk updated ${ids.length} products in D1.`,
+                updated_count: updatedCount,
+                message: `Bulk updated ${updatedCount} product(s) in D1.`,
             });
         }
 

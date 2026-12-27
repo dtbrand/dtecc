@@ -2775,7 +2775,7 @@ window.showToast = window.showToast || function(msg, type) {
     'use strict';
 
     // Universal Global Search across all Admin pages — Live Database Datasets
-    window.DT_GLOBAL_PRODS = [{"id":8,"sku":"GGT-SR-620","name":"Surat Viscose Georgette Bandhani Saree","category":"Georgette & Chiffon","wholesale_price":1050,"retail_price":3499,"stock":85,"image":"/assets/images/product8.png"},{"id":7,"sku":"KN-SAR-007","name":"Mustard Hand Block Print Mulmul Saree","category":"Cotton","wholesale_price":599,"retail_price":1899,"stock":130,"image":"/assets/images/product7.png"},{"id":6,"sku":"KN-LEH-006","name":"Velvet Zardozi Bridal Couture Lehenga","category":"Saree","wholesale_price":7999,"retail_price":24999,"stock":25,"image":"/assets/images/product6.png"},{"id":5,"sku":"DKR-KT-412","name":"Surat Designer Embroidered Anarkali Kurti","category":"Designer Kurtis","wholesale_price":850,"retail_price":2899,"stock":110,"image":"/assets/images/product5.png"},{"id":4,"sku":"ORG-SR-515","name":"Pastel Organza Scallop Embroidered Saree","category":"Organza Sarees","wholesale_price":1199,"retail_price":3999,"stock":75,"image":"/assets/images/product4.png"},{"id":3,"sku":"PTH-SR-308","name":"Maharani Paithani Pure Silk Saree","category":"Paithani","wholesale_price":3999,"retail_price":12999,"stock":40,"image":"/assets/images/product3.png"},{"id":2,"sku":"BNR-SR-204","name":"Royal Banarasi Meenakari Silk Saree","category":"Banarasi Silk","wholesale_price":2499,"retail_price":8499,"stock":60,"image":"/assets/images/product2.png"},{"id":1,"sku":"KLN-SR-111","name":"Nilambari Silk Saree with Rich Zari Pallu","category":"Kanjivaram Silk","wholesale_price":1399,"retail_price":4899,"stock":95,"image":"/assets/images/product1.png"}];
+    window.DT_GLOBAL_PRODS = [];
     window.DT_GLOBAL_ORDERS = [];
     window.DT_GLOBAL_PARTNERS = [{"name":"Radhika Sarees Emporium","city":"Surat","phone":"9876543210","tier":"Standard"}];
 
@@ -3267,7 +3267,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="wp-heading-wrap" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <h1 class="wp-heading-inline" style="font-size:18px; font-weight:800; color:#181512; margin:0;">Products &amp; Wholesale Hub</h1>
-                    <span class="adm-badge gold" id="prodTotalBadge" style="font-weight:700; font-size:10.5px; padding:2px 7px;">8 Total</span>
+                    <span class="adm-badge gold" id="prodTotalBadge" style="font-weight:700; font-size:10.5px; padding:2px 7px;">—</span>
 
                     <!-- Add Product Primary Gold Button -->
                     <a href="/admin/products/add.php" class="dt-btn-action-sm gold" style="height:28px; padding:0 12px; font-size:11px;">
@@ -3278,11 +3278,11 @@ window.showToast = window.showToast || function(msg, type) {
                     <!-- Secondary Action Buttons with Real SVG Icons -->
                     <a href="/admin/products/categories/" class="dt-btn-action-sm pale-gold" style="height:28px; padding:0 10px; font-size:11px;">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                        <span id="prodCatBtnCount">Categories (8)</span>
+                        <span id="prodCatBtnCount">Categories (—)</span>
                     </a>
                     <a href="/admin/products/brands/" class="dt-btn-action-sm pale-gold" style="height:28px; padding:0 10px; font-size:11px;">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        <span id="prodBrandBtnCount">Brands (1)</span>
+                        <span id="prodBrandBtnCount">Brands (—)</span>
                     </a>
                     <a href="/admin/products/attributes/" class="dt-btn-action-sm pale-gold" style="height:28px; padding:0 10px; font-size:11px;">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
@@ -3315,7 +3315,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:9.5px; color:#646970; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ACTIVE B2B DESIGNS</div>
-                        <div id="prodKpiSkus" style="font-size:14px; font-weight:800; color:#181512; line-height:1.2;">8 SKUs</div>
+                        <div id="prodKpiSkus" style="font-size:14px; font-weight:800; color:#181512; line-height:1.2;">—</div>
                     </div>
                 </div>
 
@@ -3325,7 +3325,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:9.5px; color:#646970; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">B2B CATALOG VALUATION</div>
-                        <div id="prodKpiValuation" style="font-size:14px; font-weight:800; color:#15803D; line-height:1.2;">₹993,325</div>
+                        <div id="prodKpiValuation" style="font-size:14px; font-weight:800; color:#15803D; line-height:1.2;">—</div>
                     </div>
                 </div>
 
@@ -3335,7 +3335,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:9.5px; color:#646970; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">SURAT CENTRAL DEPOT</div>
-                        <div id="prodKpiUnits" style="font-size:14px; font-weight:800; color:#1D4ED8; line-height:1.2;">620 Units</div>
+                        <div id="prodKpiUnits" style="font-size:14px; font-weight:800; color:#1D4ED8; line-height:1.2;">—</div>
                     </div>
                 </div>
 
@@ -3345,21 +3345,21 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:9.5px; color:#646970; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">LOW STOCK REORDERS</div>
-                        <div id="prodKpiLowStock" style="font-size:14px; font-weight:800; color:#B45309; line-height:1.2;">0 Lots</div>
+                        <div id="prodKpiLowStock" style="font-size:14px; font-weight:800; color:#B45309; line-height:1.2;">—</div>
                     </div>
                 </div>
             </div>
 
             <!-- 3. Status Filter Links (.subsubsub) -->
             <ul class="wp-subsubsub" style="margin-bottom:10px; padding:0; display:flex; flex-wrap:wrap; gap:4px; font-size:11.5px;">
-                <li><a href="javascript:void(0)" class="current" onclick="filterWpProducts('', this)">All <span class="count" id="countAll">(8)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Published', this)">Published <span class="count">(8)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Draft', this)">Draft <span class="count">(0)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Low Stock', this)">Low stock <span class="count">(0)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Out of Stock', this)">Out of stock <span class="count">(0)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Featured', this)">Featured <span class="count">(0)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('Best Seller', this)">Best Sellers <span class="count">(0)</span></a> <span class="sep">|</span></li>
-                <li><a href="javascript:void(0)" onclick="filterWpProducts('New Arrival', this)">New Arrivals <span class="count">(8)</span></a></li>
+                <li><a href="javascript:void(0)" class="current" onclick="filterWpProducts('', this)">All <span class="count" id="countAll">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Published', this)">Published <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Draft', this)">Draft <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Low Stock', this)">Low stock <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Out of Stock', this)">Out of stock <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Featured', this)">Featured <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('Best Seller', this)">Best Sellers <span class="count">(—)</span></a> <span class="sep">|</span></li>
+                <li><a href="javascript:void(0)" onclick="filterWpProducts('New Arrival', this)">New Arrivals <span class="count">(—)</span></a></li>
             </ul>
 
             <!-- 4. Top Toolbar: Bulk Actions, Filter Dropdowns & Rule-Compliant Search Input -->
@@ -3379,16 +3379,8 @@ window.showToast = window.showToast || function(msg, type) {
                     </button>
 
                     <select class="wp-select" id="wpCategoryFilter" onchange="applyWpFilters()" style="height:28px; font-size:11.5px; padding:0 6px; border-radius:4px; border:1px solid #c3c4c7; min-width:130px;">
-                        <option value="">Filter by category</option>
-                                                    <option value="Kanjivaram Silk">Kanjivaram Silk</option>
-                                                    <option value="Banarasi Silk">Banarasi Silk</option>
-                                                    <option value="Paithani">Paithani</option>
-                                                    <option value="Designer Kurtis">Designer Kurtis</option>
-                                                    <option value="Organza Sarees">Organza Sarees</option>
-                                                    <option value="Georgette &amp; Chiffon">Georgette &amp; Chiffon</option>
-                                                    <option value="Cotton">Cotton</option>
-                                                    <option value="Saree">Saree</option>
-                                            </select>
+                        <option value="">All Categories</option>
+                    </select>
 
                     <select class="wp-select" id="wpStockFilter" onchange="applyWpFilters()" style="height:28px; font-size:11.5px; padding:0 6px; border-radius:4px; border:1px solid #c3c4c7; min-width:115px;">
                         <option value="">Filter by stock status</option>
@@ -3398,9 +3390,8 @@ window.showToast = window.showToast || function(msg, type) {
                     </select>
 
                     <select class="wp-select" id="wpBrandFilter" onchange="applyWpFilters()" style="height:28px; font-size:11.5px; padding:0 6px; border-radius:4px; border:1px solid #c3c4c7; min-width:110px;">
-                        <option value="">Filter by brand</option>
-                                                    <option value="DT Brand&#039;s">DT Brand&#039;s</option>
-                                            </select>
+                        <option value="">All Brands</option>
+                    </select>
 
                     <button type="button" class="dt-btn-action-sm pale-gold" onclick="applyWpFilters()" style="height:28px; font-size:11px; padding:0 10px;">
                         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
@@ -3445,391 +3436,8 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                                                 <tbody id="wpProductsTableBody">
-                                                                                            <tr id="row-prod-1" data-cat="Kanjivaram Silk" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="1" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product1.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Nilambari Silk Saree with Rich Zari Pallu" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=1" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Nilambari Silk Saree with Rich Zari Pallu</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=1" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(1, 'Nilambari Silk Saree with Rich Zari Pallu', 'KLN-SR-111', 4899, 0, 0, 1399, 95, 'Kanjivaram Silk', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-1')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=1" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Nilambari Silk Saree with Rich Zari Pallu', 'KLN-SR-111', '₹1,399')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-1', 'Nilambari Silk Saree with Rich Zari Pallu')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">KLN-SR-111</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (95)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹4,899</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Kanjivaram Silk</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-1', 'Nilambari Silk Saree with Rich Zari Pallu')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-2" data-cat="Banarasi Silk" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="2" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product2.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Royal Banarasi Meenakari Silk Saree" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=2" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Royal Banarasi Meenakari Silk Saree</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=2" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(2, 'Royal Banarasi Meenakari Silk Saree', 'BNR-SR-204', 8499, 0, 0, 2499, 60, 'Banarasi Silk', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-2')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=2" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Royal Banarasi Meenakari Silk Saree', 'BNR-SR-204', '₹2,499')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-2', 'Royal Banarasi Meenakari Silk Saree')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">BNR-SR-204</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (60)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹8,499</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Banarasi Silk</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-2', 'Royal Banarasi Meenakari Silk Saree')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-3" data-cat="Paithani" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="3" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product3.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Maharani Paithani Pure Silk Saree" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=3" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Maharani Paithani Pure Silk Saree</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=3" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(3, 'Maharani Paithani Pure Silk Saree', 'PTH-SR-308', 12999, 0, 0, 3999, 40, 'Paithani', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-3')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=3" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Maharani Paithani Pure Silk Saree', 'PTH-SR-308', '₹3,999')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-3', 'Maharani Paithani Pure Silk Saree')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">PTH-SR-308</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (40)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹12,999</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Paithani</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-3', 'Maharani Paithani Pure Silk Saree')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-4" data-cat="Organza Sarees" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="4" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product4.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Pastel Organza Scallop Embroidered Saree" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=4" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Pastel Organza Scallop Embroidered Saree</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=4" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(4, 'Pastel Organza Scallop Embroidered Saree', 'ORG-SR-515', 3999, 0, 0, 1199, 75, 'Organza Sarees', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-4')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=4" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Pastel Organza Scallop Embroidered Saree', 'ORG-SR-515', '₹1,199')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-4', 'Pastel Organza Scallop Embroidered Saree')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">ORG-SR-515</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (75)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹3,999</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Organza Sarees</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-4', 'Pastel Organza Scallop Embroidered Saree')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-5" data-cat="Designer Kurtis" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="5" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product5.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Surat Designer Embroidered Anarkali Kurti" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=5" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Surat Designer Embroidered Anarkali Kurti</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=5" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(5, 'Surat Designer Embroidered Anarkali Kurti', 'DKR-KT-412', 2899, 0, 0, 850, 110, 'Designer Kurtis', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-5')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=5" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Surat Designer Embroidered Anarkali Kurti', 'DKR-KT-412', '₹850')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-5', 'Surat Designer Embroidered Anarkali Kurti')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">DKR-KT-412</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (110)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹2,899</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Designer Kurtis</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-5', 'Surat Designer Embroidered Anarkali Kurti')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-6" data-cat="Saree" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="6" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product6.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Velvet Zardozi Bridal Couture Lehenga" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=6" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Velvet Zardozi Bridal Couture Lehenga</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=6" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(6, 'Velvet Zardozi Bridal Couture Lehenga', 'KN-LEH-006', 24999, 0, 0, 7999, 25, 'Saree', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-6')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=6" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Velvet Zardozi Bridal Couture Lehenga', 'KN-LEH-006', '₹7,999')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-6', 'Velvet Zardozi Bridal Couture Lehenga')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">KN-LEH-006</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (25)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹24,999</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Saree</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-6', 'Velvet Zardozi Bridal Couture Lehenga')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-7" data-cat="Cotton" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="7" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product7.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Mustard Hand Block Print Mulmul Saree" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=7" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Mustard Hand Block Print Mulmul Saree</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=7" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(7, 'Mustard Hand Block Print Mulmul Saree', 'KN-SAR-007', 1899, 0, 0, 599, 130, 'Cotton', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-7')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=7" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Mustard Hand Block Print Mulmul Saree', 'KN-SAR-007', '₹599')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-7', 'Mustard Hand Block Print Mulmul Saree')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">KN-SAR-007</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (130)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹1,899</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Cotton</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-7', 'Mustard Hand Block Print Mulmul Saree')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                                                            <tr id="row-prod-8" data-cat="Georgette &amp; Chiffon" data-brand="DT Brand&#039;s" data-stock="In stock" data-status="Published" data-featured="0" data-bestseller="0" data-new-arrival="0" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;" onmouseover="this.style.background='#FDFBF7'" onmouseout="this.style.background='transparent'">
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <input type="checkbox" class="wp-row-check" value="8" style="cursor:pointer; width:14px; height:14px;">
-                                    </td>
-                                    <td style="padding:8px 6px;">
-                                        <img src="/assets/images/product8.png" onerror="this.src='/assets/images/product1.png';" class="wp-thumb-img" alt="Surat Viscose Georgette Bandhani Saree" style="width:36px; height:36px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; display:block;">
-                                    </td>
-                                    <td style="padding:8px 10px;">
-                                        <a href="/admin/products/edit.php?id=8" class="wp-row-title" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;">Surat Viscose Georgette Bandhani Saree</a>
-                                        <div class="wp-row-actions" style="margin-top:3px; font-size:11px; display:flex; gap:5px; align-items:center;">
-                                            <a href="/admin/products/edit.php?id=8" style="color:#8A681F; font-weight:700;">Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                                                                        <a href="javascript:void(0)" onclick="openProductQuickEdit(8, 'Surat Viscose Georgette Bandhani Saree', 'GGT-SR-620', 3499, 0, 0, 1050, 85, 'Georgette & Chiffon', 'in_stock')" style="color:#8A681F; font-weight:700;">Quick Edit</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="duplicateProductRow('row-prod-8')" style="color:#1D4ED8; font-weight:600;">Duplicate</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="/product.php?id=8" target="_blank" style="color:#1D4ED8; font-weight:600;">View</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="shareProductWhatsApp('Surat Viscose Georgette Bandhani Saree', 'GGT-SR-620', '₹1,050')" style="color:#15803D; font-weight:700;">WhatsApp</a>
-                                            <span style="color:#c3c4c7;">|</span>
-                                            <a href="javascript:void(0)" onclick="trashProductRow('row-prod-8', 'Surat Viscose Georgette Bandhani Saree')" style="color:#DC2626; font-weight:600;">Trash</a>
-                                        </div>
-                                    </td>
-                                    <td style="padding:8px 8px;"><code class="prod-sku-val" style="background:#f0f0f1; padding:2px 5px; border-radius:3px; font-size:11px;">GGT-SR-620</code></td>
-                                    <td style="padding:8px 8px;">
-                                        <span class="adm-badge prod-stock-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:10.5px; padding:2px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:4px;">
-                                            <span style="width:5px; height:5px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
-                                            <span class="stock-text">In stock (85)</span>
-                                        </span>
-                                    </td>
-                                    <td style="padding:8px 8px;">
-                                                                                                                            <span class="adm-badge" style="background:#F1F5F9; color:#475569; font-size:9.5px; padding:1px 5px; font-weight:700; display:inline-block; margin-bottom:2px;">SINGLE PIECE</span>
-                                            <div style="line-height:1.25; margin-top:2px;">
-                                                <span style="font-size:11.5px; font-weight:800; color:#181512;">Trade: ₹3,499</span>
-                                                <br>
-                                                                                                                                            </div>
-                                                                            </td>
-                                    <td style="padding:8px 8px;"><a href="/admin/products/categories/" class="prod-cat-link" style="color:#8A681F; font-weight:600; text-decoration:none; font-size:11.5px;">Georgette &amp; Chiffon</a></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><strong class="prod-brand-val">DT Brand&#039;s</strong></td>
-                                    <td style="padding:8px 8px; font-size:11.5px;"><span style="color:#D4AF37; font-weight:700; display:inline-flex; align-items:center; gap:2px;"><span>0.0</span><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span style="color:#646970; font-size:10.5px;">(0)</span></td>
-                                    <td style="text-align: center; padding:8px 6px;">
-                                        <button type="button" class="wp-star-btn " title="Toggle Featured" onclick="toggleFeaturedProduct(this, 'row-prod-8', 'Surat Viscose Georgette Bandhani Saree')" style="display:inline-flex; align-items:center; justify-content:center; padding:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="#8A681F" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>
-                                    </td>
-                                    <td style="padding:8px 10px; font-size:11px;">
-                                        <span class="prod-status-text" style="color:#15803D; font-weight:700;">Published</span><br>
-                                        <small style="color:#646970;">2026/12/23</small>
-                                    </td>
-                                </tr>
-                                                    </tbody>
+                            <tr><td colspan="11" style="padding:36px 16px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live catalog from database…</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -3838,319 +3446,8 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- 5B. VIEW MODE: WHOLESALE DESKTOP GRID CARDS              -->
             <!-- ======================================================== -->
                         <div id="productGridView" class="dt-ws-grid" style="display:none;">
-                                                        <div class="dt-ws-card" id="card-prod-1">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product1.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Nilambari Silk Saree with Rich Zari Pallu">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Kanjivaram Silk</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">KLN-SR-111</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Nilambari Silk Saree with Rich Zari Pallu</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹1,399 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹4,899</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">71% Resale Margin (+₹3,500/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=1" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Nilambari Silk Saree with Rich Zari Pallu', 'KLN-SR-111', '₹1,399')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-2">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product2.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Royal Banarasi Meenakari Silk Saree">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Banarasi Silk</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">BNR-SR-204</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Royal Banarasi Meenakari Silk Saree</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹2,499 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹8,499</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">71% Resale Margin (+₹6,000/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=2" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Royal Banarasi Meenakari Silk Saree', 'BNR-SR-204', '₹2,499')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-3">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product3.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Maharani Paithani Pure Silk Saree">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Paithani</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">PTH-SR-308</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Maharani Paithani Pure Silk Saree</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹3,999 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹12,999</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">69% Resale Margin (+₹9,000/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=3" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Maharani Paithani Pure Silk Saree', 'PTH-SR-308', '₹3,999')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-4">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product4.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Pastel Organza Scallop Embroidered Saree">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Organza Sarees</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">ORG-SR-515</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Pastel Organza Scallop Embroidered Saree</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹1,199 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹3,999</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">70% Resale Margin (+₹2,800/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=4" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Pastel Organza Scallop Embroidered Saree', 'ORG-SR-515', '₹1,199')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-5">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product5.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Surat Designer Embroidered Anarkali Kurti">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Designer Kurtis</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">DKR-KT-412</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Surat Designer Embroidered Anarkali Kurti</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹850 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹2,899</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">71% Resale Margin (+₹2,049/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=5" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Surat Designer Embroidered Anarkali Kurti', 'DKR-KT-412', '₹850')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-6">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product6.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Velvet Zardozi Bridal Couture Lehenga">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Saree</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">KN-LEH-006</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Velvet Zardozi Bridal Couture Lehenga</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹7,999 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹24,999</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">68% Resale Margin (+₹17,000/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=6" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Velvet Zardozi Bridal Couture Lehenga', 'KN-LEH-006', '₹7,999')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-7">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product7.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Mustard Hand Block Print Mulmul Saree">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Cotton</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">KN-SAR-007</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Mustard Hand Block Print Mulmul Saree</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹599 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹1,899</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">68% Resale Margin (+₹1,300/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=7" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Mustard Hand Block Print Mulmul Saree', 'KN-SAR-007', '₹599')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                                                        <div class="dt-ws-card" id="card-prod-8">
-                        <div style="position:relative;">
-                            <img src="/assets/images/product8.png" onerror="this.src='/assets/images/product1.png';" class="dt-ws-card-img" alt="Surat Viscose Georgette Bandhani Saree">
-                            <span class="adm-badge" style="position:absolute; top:8px; left:8px; background:#8A681F; color:#fff; font-weight:700; font-size:10px;">Best Seller</span>
-                            <span class="adm-badge" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.9); color:#15803D; font-weight:800; font-size:10.5px;">MOQ: 8 Pcs</span>
-                        </div>
-                        <div style="padding:10px 12px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#8A681F; text-transform:uppercase;">Georgette &amp; Chiffon</span>
-                                <code style="font-size:10.5px; background:#f1f5f9; padding:2px 5px; border-radius:3px;">GGT-SR-620</code>
-                            </div>
-                            <h4 style="margin:4px 0 8px 0; font-size:13px; font-weight:700; color:#181512; line-height:1.3;">Surat Viscose Georgette Bandhani Saree</h4>
-
-                            <div style="background:#FAF5E8; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                                    <div>
-                                        <small style="color:#5A4210; font-size:9.5px; font-weight:700;">WHOLESALE RATE</small>
-                                        <div style="font-size:14.5px; font-weight:800; color:#181512;">₹1,050 <small style="font-size:10.5px; font-weight:600; color:#646970;">/ pc</small></div>
-                                    </div>
-                                    <div style="text-align:right;">
-                                        <small style="color:#646970; font-size:9.5px;">Retail MRP</small>
-                                        <div style="font-size:12px; font-weight:600; color:#8c8f94; text-decoration:line-through;">₹3,499</div>
-                                    </div>
-                                </div>
-                                <div style="margin-top:3px; font-size:10px; color:#15803D; font-weight:700;">70% Resale Margin (+₹2,449/pc)</div>
-                            </div>
-
-                            <div style="margin-top:auto; display:flex; gap:6px;">
-                                <a href="/admin/products/edit.php?id=8" class="dt-btn-action-sm pale-gold" style="flex:1; height:26px; font-size:11px; justify-content:center; text-decoration:none;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    <span>Edit</span>
-                                </a>
-                                <button type="button" class="dt-btn-action-sm emerald" onclick="shareProductWhatsApp('Surat Viscose Georgette Bandhani Saree', 'GGT-SR-620', '₹1,050')" style="flex:1; height:26px; font-size:11px; justify-content:center;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-                                    <span>WhatsApp</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                            </div>
+                <div style="grid-column:1/-1;padding:36px 16px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live catalog from database…</div>
+            </div>
 
             <!-- ======================================================== -->
 <!-- BULK QUICK EDIT MODAL                                    -->
@@ -4172,32 +3469,23 @@ window.showToast = window.showToast || function(msg, type) {
             <div>
                 <label style="font-size:11.5px; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Product Category</label>
                 <select id="bulkEditCategory" class="wp-select" style="width:100%; height:32px; font-size:12px; padding:0 8px; border:1px solid #c3c4c7; border-radius:4px;">
-                    <option value="">— Keep Current Category —</option>
-                                            <option value="Kanjivaram Silk">Kanjivaram Silk</option>
-                                            <option value="Banarasi Silk">Banarasi Silk</option>
-                                            <option value="Paithani">Paithani</option>
-                                            <option value="Designer Kurtis">Designer Kurtis</option>
-                                            <option value="Organza Sarees">Organza Sarees</option>
-                                            <option value="Georgette &amp; Chiffon">Georgette &amp; Chiffon</option>
-                                            <option value="Cotton">Cotton</option>
-                                            <option value="Saree">Saree</option>
-                                    </select>
+                    <option value="">— No Change —</option>
+                </select>
             </div>
 
             <div>
                 <label style="font-size:11.5px; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Brand</label>
                 <select id="bulkEditBrand" class="wp-select" style="width:100%; height:32px; font-size:12px; padding:0 8px; border:1px solid #c3c4c7; border-radius:4px;">
-                    <option value="">— Keep Current Brand —</option>
-                    <option value="DT Signature">DT Signature</option>
-                    <option value="Arniya Heritage">Arniya Heritage</option>
-                    <option value="DT Couture">DT Couture</option>
+                    <option value="">— No Change —</option>
                 </select>
             </div>
 
             <div>
-                <label style="font-size:11.5px; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Stock Status</label>
+                <label style="font-size:11.5px; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Stock / Visibility Status</label>
                 <select id="bulkEditStock" class="wp-select" style="width:100%; height:32px; font-size:12px; padding:0 8px; border:1px solid #c3c4c7; border-radius:4px;">
-                    <option value="">— Keep Current Stock —</option>
+                    <option value="">— Keep Current Status —</option>
+                    <option value="publish">Published (Live)</option>
+                    <option value="draft">Draft (Archive / Hidden)</option>
                     <option value="In stock">In stock</option>
                     <option value="Low stock">Low stock</option>
                     <option value="Out of stock">Out of stock</option>
@@ -4220,11 +3508,11 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script>
-window.DT_AVAILABLE_CATEGORIES = ["Kanjivaram Silk","Banarasi Silk","Paithani","Designer Kurtis","Organza Sarees","Georgette & Chiffon","Cotton","Saree"];
+window.DT_AVAILABLE_CATEGORIES = [];
 
 // Global fetch wrapper with CSRF token for admin actions
 window.dtAdminFetch = async function(url, options = {}) {
-    const csrfToken = window.DT_ADMIN_CSRF_TOKEN || '';
+    const csrfToken = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const headers = new Headers(options.headers || {});
     if (csrfToken) {
         headers.set('X-CSRF-Token', csrfToken);
@@ -4232,7 +3520,7 @@ window.dtAdminFetch = async function(url, options = {}) {
     if (!headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/x-www-form-urlencoded');
     }
-    return fetch(url, { ...options, headers });
+    return fetch(url, { credentials: 'same-origin', ...options, headers });
 };
 
 function switchProductView(mode) {
@@ -4272,7 +3560,7 @@ function clearWpSearch() {
 }
 
 function toggleWpSelectAll(master) {
-    const checks = document.querySelectorAll('.wp-row-check');
+    const checks = document.querySelectorAll('.wp-row-check, .wp-row-checkbox');
     checks.forEach(c => c.checked = master.checked);
 }
 
@@ -4502,45 +3790,66 @@ function saveProductQuickEdit(id) {
 /* ── INDIVIDUAL STAR TOGGLE FOR FEATURED (WITH DATABASE PERSISTENCE) ── */
 function toggleFeaturedProduct(btn, rowId, productName) {
     const row = document.getElementById(rowId);
-    const prodId = rowId.replace('row-prod-', '');
+    const prodId = String(rowId || '').replace('row-prod-', '');
     const isCurrentlyActive = btn.classList.contains('active');
     const isFeatured = isCurrentlyActive ? 0 : 1;
+    const prevStatus = row ? (row.getAttribute('data-status') || 'Published') : 'Published';
 
-    if (isCurrentlyActive) {
-        btn.classList.remove('active');
-        btn.style.color = '#c3c4c7';
-        if (row) {
-            row.setAttribute('data-featured', '0');
-            row.setAttribute('data-status', 'Published');
+    const applyStarUi = function(active) {
+        const poly = btn.querySelector('polygon');
+        if (active) {
+            btn.classList.add('active');
+            btn.style.color = '#D4AF37';
+            if (poly) { poly.setAttribute('fill', '#D4AF37'); poly.setAttribute('stroke', '#B8860B'); }
+            if (row) {
+                row.setAttribute('data-featured', '1');
+                if (prevStatus !== 'Draft') row.setAttribute('data-status', 'Featured');
+            }
+        } else {
+            btn.classList.remove('active');
+            btn.style.color = '#c3c4c7';
+            if (poly) { poly.setAttribute('fill', 'none'); poly.setAttribute('stroke', '#9ca3af'); }
+            if (row) {
+                row.setAttribute('data-featured', '0');
+                if (prevStatus !== 'Draft') row.setAttribute('data-status', 'Published');
+            }
         }
-    } else {
-        btn.classList.add('active');
-        btn.style.color = '#D4AF37';
-        if (row) {
-            row.setAttribute('data-featured', '1');
-            row.setAttribute('data-status', 'Featured');
-        }
-    }
+    };
+    applyStarUi(!!isFeatured);
 
     const params = new URLSearchParams();
     params.append('action', 'quick_edit');
     params.append('id', prodId);
     params.append('is_featured', isFeatured);
 
-    fetch('/api/products.php', {
+    window.dtAdminFetch('/api/products.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: params.toString()
     })
-    .then(res => res.json())
-    .then(data => {
+    .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+    .then(({ ok, data }) => {
+        if (!ok || !data || data.success === false) {
+            applyStarUi(isCurrentlyActive);
+            if (typeof window.showToast === 'function') {
+                window.showToast((data && data.message) || 'Could not update featured status.', 'error');
+            }
+            return;
+        }
+        const featCount = document.querySelectorAll('#wpProductsTableBody tr[data-featured="1"]').length;
+        document.querySelectorAll('.wp-subsubsub a').forEach(a => {
+            if ((a.textContent || '').toLowerCase().includes('featured')) {
+                const sp = a.querySelector('.count');
+                if (sp) sp.textContent = '(' + featCount + ')';
+            }
+        });
         if (typeof window.showToast === 'function') {
-            window.showToast(isFeatured ? `"${productName}" marked as Featured in database!` : `"${productName}" removed from Featured`);
+            window.showToast(isFeatured ? `"${productName}" marked as Featured in database!` : `"${productName}" removed from Featured.`, 'success');
         }
     })
-    .catch(err => {
+    .catch(() => {
+        applyStarUi(isCurrentlyActive);
         if (typeof window.showToast === 'function') {
-            window.showToast(isFeatured ? `"${productName}" marked as Featured!` : `"${productName}" removed from Featured`);
+            window.showToast('Network error updating featured status. Changes were NOT saved.', 'error');
         }
     });
 }
@@ -4558,12 +3867,12 @@ function handleWpBulkActionBottom() {
 
 function processBulkAction(action) {
     if (!action) {
-        if (typeof window.showToast === 'function') window.showToast('Please select a bulk action');
+        if (typeof window.showToast === 'function') window.showToast('Please select a bulk action', 'warning');
         return;
     }
-    const selected = document.querySelectorAll('.wp-row-check:checked');
+    const selected = document.querySelectorAll('.wp-row-check:checked, .wp-row-checkbox:checked');
     if (selected.length === 0) {
-        if (typeof window.showToast === 'function') window.showToast('Select at least one product row');
+        if (typeof window.showToast === 'function') window.showToast('Select at least one product row', 'warning');
         return;
     }
 
@@ -4571,50 +3880,36 @@ function processBulkAction(action) {
         const makeFeatured = (action === 'featured');
         const ids = Array.from(selected).map(chk => chk.value);
 
-        selected.forEach(chk => {
-            const row = chk.closest('tr');
-            if (row) {
-                row.setAttribute('data-featured', makeFeatured ? '1' : '0');
-                row.setAttribute('data-status', makeFeatured ? 'Featured' : 'Published');
-                const starBtn = row.querySelector('.wp-star-btn');
-                if (starBtn) {
-                    if (makeFeatured) {
-                        starBtn.classList.add('active');
-                        starBtn.style.color = '#D4AF37';
-                    } else {
-                        starBtn.classList.remove('active');
-                        starBtn.style.color = '#c3c4c7';
-                    }
-                }
-            }
-        });
-
-        /* Persist to the live database — not just the row styling. */
         const params = new URLSearchParams();
         params.append('action', 'bulk_update');
         params.append('ids', ids.join(','));
         params.append('is_featured', makeFeatured ? 1 : 0);
 
-        fetch('/api/products.php', {
+        window.dtAdminFetch('/api/products.php', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: params.toString()
         })
-        .then(res => res.json())
-        .then(data => {
-            if (typeof window.showToast === 'function') {
-                if (data && data.success) {
-                    window.showToast(makeFeatured
-                        ? `Marked ${ids.length} product(s) as Featured in database!`
-                        : `Removed ${ids.length} product(s) from Featured in database.`);
-                } else {
-                    window.showToast('Could not save featured status. Please retry.');
+        .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast((data && data.message) || 'Could not save featured status. Please retry.', 'error');
                 }
+                return;
             }
+            if (typeof window.showToast === 'function') {
+                window.showToast(
+                    makeFeatured
+                        ? `Marked ${data.updated_count || ids.length} product(s) as Featured in database!`
+                        : `Removed ${data.updated_count || ids.length} product(s) from Featured in database.`,
+                    'success'
+                );
+            }
+            setTimeout(() => window.location.reload(), 400);
         })
         .catch(() => {
             if (typeof window.showToast === 'function') {
-                window.showToast('Could not save featured status. Please retry.');
+                window.showToast('Network error saving featured status. Please retry.', 'error');
             }
         });
     }
@@ -4643,7 +3938,7 @@ function processBulkAction(action) {
         const params = new URLSearchParams();
         params.append('action', 'bulk_update');
         params.append('ids', ids.join(','));
-        params.append('status', 'in_stock');
+        params.append('status', 'publish');
         window.dtAdminFetch('/api/products.php', { method: 'POST', body: params.toString() })
             .then(r => r.json())
             .then(d => {
@@ -4715,8 +4010,11 @@ function closeBulkEditModal() {
 }
 
 function saveBulkEdit() {
-    const selected = document.querySelectorAll('.wp-row-check:checked');
-    if (selected.length === 0) return;
+    const selected = document.querySelectorAll('.wp-row-check:checked, .wp-row-checkbox:checked');
+    if (selected.length === 0) {
+        if (typeof window.showToast === 'function') window.showToast('Select at least one product row.', 'warning');
+        return;
+    }
 
     const ids = Array.from(selected).map(chk => chk.value);
     const newCat = document.getElementById('bulkEditCategory')?.value || '';
@@ -4729,31 +4027,46 @@ function saveBulkEdit() {
     params.append('ids', ids.join(','));
     if (newCat) params.append('category', newCat);
     if (newBrand) params.append('brand', newBrand);
-    if (newStock) params.append('stock_status', newStock);
+    if (newStock) params.append('status', newStock);
+    let hasChange = !!(newCat || newBrand || newStock);
     if (newPrice) {
         const numericPrice = parseFloat(newPrice.replace(/[^0-9.]/g, '')) || 0;
-        if (numericPrice > 0) params.append('wholesale_price', numericPrice);
+        if (numericPrice > 0) {
+            params.append('wholesale_price', numericPrice);
+            hasChange = true;
+        }
+    }
+    if (!hasChange) {
+        if (typeof window.showToast === 'function') window.showToast('Choose at least one field to update.', 'warning');
+        return;
     }
 
-if (typeof window.showToast === 'function') {
-            window.showToast('Saving changes to live database...');
-        }
+    if (typeof window.showToast === 'function') {
+        window.showToast('Saving changes to live database...', 'info');
+    }
 
-        window.dtAdminFetch('/api/products.php', {
-            method: 'POST',
-            body: params.toString()
-        })
-    .then(res => res.json())
-    .then(data => {
+    window.dtAdminFetch('/api/products.php', {
+        method: 'POST',
+        body: params.toString()
+    })
+    .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+    .then(({ ok, data }) => {
+        if (!ok || !data || data.success === false) {
+            if (typeof window.showToast === 'function') {
+                window.showToast((data && data.message) || 'Bulk update failed. Changes were NOT saved.', 'error');
+            }
+            return;
+        }
         closeBulkEditModal();
         if (typeof window.showToast === 'function') {
-            window.showToast(`Bulk updated ${ids.length} products in live database!`);
+            window.showToast(data.message || `Bulk updated ${data.updated_count || ids.length} product(s) in live database!`, 'success');
         }
         setTimeout(() => window.location.reload(), 400);
     })
-    .catch(err => {
-        closeBulkEditModal();
-        setTimeout(() => window.location.reload(), 400);
+    .catch(() => {
+        if (typeof window.showToast === 'function') {
+            window.showToast('Network error during bulk update. Changes were NOT saved.', 'error');
+        }
     });
 }
 
@@ -4854,6 +4167,6 @@ function shareProductWhatsApp(productName, sku, wholesaleRate) {
 }
 </script>
 <script src="/admin/assets/js/admin.js?v=adm2"></script>
-<script src="/admin/products/products.js?v=prod2"></script>
+<script src="/admin/products/products.js?v=prod3"></script>
 </body>
 </html>

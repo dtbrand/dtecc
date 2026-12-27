@@ -2666,7 +2666,7 @@ window.showToast = window.showToast || function(msg, type) {
     'use strict';
 
     // Universal Global Search across all Admin pages — Live Database Datasets
-    window.DT_GLOBAL_PRODS = [{"id":8,"sku":"GGT-SR-620","name":"Surat Viscose Georgette Bandhani Saree","category":"Georgette & Chiffon","wholesale_price":1050,"retail_price":3499,"stock":85,"image":"/assets/images/product8.png"},{"id":7,"sku":"KN-SAR-007","name":"Mustard Hand Block Print Mulmul Saree","category":"Cotton","wholesale_price":599,"retail_price":1899,"stock":130,"image":"/assets/images/product7.png"},{"id":6,"sku":"KN-LEH-006","name":"Velvet Zardozi Bridal Couture Lehenga","category":"Saree","wholesale_price":7999,"retail_price":24999,"stock":25,"image":"/assets/images/product6.png"},{"id":5,"sku":"DKR-KT-412","name":"Surat Designer Embroidered Anarkali Kurti","category":"Designer Kurtis","wholesale_price":850,"retail_price":2899,"stock":110,"image":"/assets/images/product5.png"},{"id":4,"sku":"ORG-SR-515","name":"Pastel Organza Scallop Embroidered Saree","category":"Organza Sarees","wholesale_price":1199,"retail_price":3999,"stock":75,"image":"/assets/images/product4.png"},{"id":3,"sku":"PTH-SR-308","name":"Maharani Paithani Pure Silk Saree","category":"Paithani","wholesale_price":3999,"retail_price":12999,"stock":40,"image":"/assets/images/product3.png"},{"id":2,"sku":"BNR-SR-204","name":"Royal Banarasi Meenakari Silk Saree","category":"Banarasi Silk","wholesale_price":2499,"retail_price":8499,"stock":60,"image":"/assets/images/product2.png"},{"id":1,"sku":"KLN-SR-111","name":"Nilambari Silk Saree with Rich Zari Pallu","category":"Kanjivaram Silk","wholesale_price":1399,"retail_price":4899,"stock":95,"image":"/assets/images/product1.png"}];
+    window.DT_GLOBAL_PRODS = [];
     window.DT_GLOBAL_ORDERS = [];
     window.DT_GLOBAL_PARTNERS = [{"name":"Radhika Sarees Emporium","city":"Surat","phone":"9876543210","tier":"Standard"}];
 
@@ -3189,7 +3189,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">ACTIVE HOUSE LABELS</div>
-                        <div id="brandKpiActive" style="font-size:17px; font-weight:800; color:#181512;">1 Live Brands</div>
+                        <div id="brandKpiActive" style="font-size:17px; font-weight:800; color:#181512;">—</div>
                     </div>
                 </div>
 
@@ -3199,7 +3199,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">CATALOG ASSIGNED SKUS</div>
-                                                <div id="brandKpiSkus" style="font-size:17px; font-weight:800; color:#15803D;">8 Products</div>
+                                                <div id="brandKpiSkus" style="font-size:17px; font-weight:800; color:#15803D;">—</div>
                     </div>
                 </div>
 
@@ -3209,7 +3209,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">B2B CATALOG VALUATION</div>
-                                                <div id="brandKpiVal" style="font-size:17px; font-weight:800; color:#1D4ED8;">₹9.93 Lakhs</div>
+                                                <div id="brandKpiVal" style="font-size:17px; font-weight:800; color:#1D4ED8;">—</div>
                     </div>
                 </div>
 
@@ -3219,7 +3219,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div>
                         <div style="font-size:11px; color:#646970; font-weight:600;">SURAT CENTRAL READY STOCK</div>
-                                                <div id="brandKpiStock" style="font-size:17px; font-weight:800; color:#B45309;">620 Units</div>
+                                                <div id="brandKpiStock" style="font-size:17px; font-weight:800; color:#B45309;">—</div>
                     </div>
                 </div>
             </div>
@@ -3254,39 +3254,8 @@ window.showToast = window.showToast || function(msg, type) {
                         </tr>
                     </thead>
                     <tbody id="brandsTableBody">
-                                                                        <tr id="brand-row-1" style="border-bottom:1px solid #f0f0f1;">
-                                <td style="text-align:center; padding:12px 8px;">
-                                    <input type="checkbox" class="brand-row-check" value="1" style="cursor:pointer; width:15px; height:15px;">
-                                </td>
-                                <td style="padding:12px 10px;">
-                                    <div class="dt-brand-avatar" id="brand-avatar-1">
-                                                                                    DT                                                                            </div>
-                                </td>
-                                <td style="padding:12px 12px;">
-                                    <strong style="font-size:14px; color:#181512; display:block;" id="brand-title-1">DT Brand&#039;s</strong>
-                                    <span style="font-size:12px; color:#646970;" id="brand-tagline-1">Direct Surat Handloom</span>
-                                </td>
-                                <td style="padding:12px 10px;">
-                                    <span class="adm-badge gold" id="brand-tier-1">Primary</span>
-                                </td>
-                                <td style="padding:12px 10px;">
-                                    <span class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:11px; padding:3px 8px; border-radius:12px;">
-                                        Active & Live                                    </span>
-                                </td>
-                                <td style="padding:12px 12px; text-align:right;">
-                                    <div style="display:flex; gap:5px; justify-content:flex-end;">
-                                        <button type="button" class="dt-btn-action-pill" onclick="openEditBrandModal(1, 'DT Brand\&#039;s', 'Primary', 'Direct Surat Handloom', 'DT', '')" style="background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F;">
-                                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                            <span>Edit</span>
-                                        </button>
-                                        <button type="button" class="dt-btn-action-pill" onclick="deleteBrandRow(1)" style="background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C;">
-                                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#B91C1C" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
-                                            <span>Delete</span>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                                                                </tbody>
+                        <tr><td colspan="6" style="padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live brands from database…</td></tr>
+                    </tbody>
                 </table>
                 </div>
             </div>
