@@ -2197,7 +2197,7 @@
             if (prevSlide) {
                 var prevVid = prevSlide.querySelector('video');
                 if (prevVid) {
-                    prevVid.pause();
+                    if (window.DTVideo) window.DTVideo.release(prevVid); else prevVid.pause();
                     prevVid.onended = null;
                     prevSlide.classList.remove('playing');
                 }
@@ -2217,10 +2217,12 @@
                     curVid.style.opacity = '1';
                     curVid.muted = isMuted;
                     curVid.currentTime = 0;
-                    var playPromise = curVid.play();
+                    if (!window.DTVideo && !curVid.getAttribute('src')) curVid.src = curVid.dataset.src;
+                    var playPromise = window.DTVideo ? window.DTVideo.play(curVid) : curVid.play();
                     if (playPromise !== undefined) {
                         playPromise
                             .then(function () {
+                                if (slides[currentIndex] !== curSlide) return;
                                 curSlide.classList.add('playing');
                                 if (curVid.duration && !isNaN(curVid.duration) && curVid.duration > 3) {
                                     currentDuration = Math.max(Math.round(curVid.duration * 1000), 10000);
@@ -2229,11 +2231,12 @@
                                 startAutoSlideTimer(currentDuration);
                             })
                             .catch(function () {
+                                if (slides[currentIndex] !== curSlide) return;
                                 // Browser autoplay blocked (e.g. unmuted); fall back cleanly to muted playback
                                 if (!curVid.muted) {
                                     curVid.muted = true;
                                     isMuted = true;
-                                    curVid.play()
+                                    (window.DTVideo ? window.DTVideo.play(curVid) : curVid.play())
                                         .then(function () {
                                             curSlide.classList.add('playing');
                                         })
@@ -3057,7 +3060,7 @@
                 return '';
             };
             var isDirectVideoFile = function (url) {
-                return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)|^data:video\//i.test(String(url || ''));
+                return /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8)(\?|#|$)|^data:video\//i.test(String(url || ''));
             };
             var reelPool = visibleList
                 .filter(function (p) {
@@ -3109,7 +3112,9 @@
                 }).join('');
 
                 // Adaptive Lazy-Stream + Auto-play: ONLY attach video src & play when actually visible (massive low-internet boost!)
-                if (typeof IntersectionObserver !== 'undefined') {
+                if (window.DTVideo) {
+                    window.DTVideo.scan();
+                } else if (typeof IntersectionObserver !== 'undefined') {
                     if (window._dtReelCoverObserver) {
                         try { window._dtReelCoverObserver.disconnect(); } catch {}
                     }

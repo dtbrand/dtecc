@@ -23,3 +23,15 @@ Options -ExecCGI -Indexes
 <IfModule mod_php8.c>
     php_flag engine off
 </IfModule>
+
+# Generated HLS assets are public catalog data; match manifests and TS segments only.
+<IfModule mod_mime.c>
+    AddType application/vnd.apple.mpegurl .m3u8
+    AddType video/mp2t .ts
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\\.(m3u8|ts)$">
+        Header set X-Content-Type-Options "nosniff"
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+</IfModule>

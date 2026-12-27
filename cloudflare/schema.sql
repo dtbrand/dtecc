@@ -1685,3 +1685,13 @@ CREATE INDEX IF NOT EXISTS idx_returns_order_number ON returns(order_number);
 CREATE INDEX IF NOT EXISTS idx_shipments_order_number ON shipments(order_number);
 CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number);
 CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number);
+
+
+-- Public catalog video rendition registry. Original media remains authoritative.
+CREATE TABLE IF NOT EXISTS video_transcodes (
+    file_key TEXT PRIMARY KEY,
+    uid TEXT,
+    status TEXT NOT NULL,
+    hls TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

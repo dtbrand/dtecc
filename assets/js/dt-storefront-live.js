@@ -21,7 +21,7 @@
     }
 
     function isVideoUrl(url) {
-        return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(url || ''));
+        return /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8)(\?|#|$)/i.test(String(url || ''));
     }
 
     function safeHref(raw, fallback) {
@@ -122,15 +122,13 @@
                 var ctaText = b.button_text || b.cta_text || 'Explore Collection';
                 var ctaLink = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var isFirstSlide = idx === 0;
-                var heroConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                var heroSlow = Boolean(heroConn && (heroConn.saveData || /^(slow-2g|2g)$/i.test(String(heroConn.effectiveType || ''))));
                 var mediaHtml = isVid
-                    ? '<video src="' +
+                    ? '<video data-src="' +
                       esc(mediaUrl) +
                       '"' +
                       posterAttr +
                       ' class="coyu-video-bg"' +
-                      (isFirstSlide && !heroSlow ? ' autoplay preload="auto"' : ' preload="none"') +
+                      ' preload="none"' +
                       ' muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +
@@ -640,7 +638,7 @@
                     }
                 });
             }
-            if (typeof IntersectionObserver === 'function') {
+            if (!window.DTVideo && typeof IntersectionObserver === 'function') {
                 var vidObs = new IntersectionObserver(
                     function (entries) {
                         entries.forEach(function (en) {

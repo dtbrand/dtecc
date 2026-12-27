@@ -122,7 +122,7 @@ class ProductCatalog
     {
         $clean = (string)(parse_url($path, PHP_URL_PATH) ?: $path);
         $ext = strtolower((string)pathinfo($clean, PATHINFO_EXTENSION));
-        return in_array($ext, ['mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v'], true);
+        return in_array($ext, ['mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v', 'm3u8'], true);
     }
 
     /**

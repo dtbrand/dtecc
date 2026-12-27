@@ -623,6 +623,7 @@ body.reels-open .dt-ai-launcher {
     </div>
 </div>
 
+<script src="/assets/js/dt-adaptive-video.js?v=1"></script>
 <script>
 /* ── Instagram-Style Role-Aware Shoppable Reels Engine ── */
 (function() {
@@ -927,10 +928,10 @@ body.reels-open .dt-ai-launcher {
             var videoCounterBadge = entry.totalProductVideos > 1
                 ? '<span class="reel-tag-pill">Part ' + (entry.videoIndex + 1) + '/' + entry.totalProductVideos + '</span>'
                 : '';
-            var isStartSlide = idx === safeStart;
+            var poster = p.image || p.thumbnail || (Array.isArray(p.images) && p.images[0]) || '';
 
             var mediaHtml = vidSrc !== ''
-                ? '<video class="reel-video" src="' + reEsc(vidSrc) + '" loop playsinline webkit-playsinline preload="' + (isStartSlide ? 'auto' : 'metadata') + '"' + (isStartSlide ? ' autoplay' : '') + (isMuted ? ' muted' : '') + ' disablepictureinpicture style="background:#0f0d0a;"></video>' +
+                ? '<video class="reel-video" data-src="' + reEsc(vidSrc) + '"' + (poster ? ' poster="' + reEsc(poster) + '"' : '') + ' loop playsinline webkit-playsinline preload="none"' + (isMuted ? ' muted' : '') + ' disablepictureinpicture style="background:#0f0d0a;"></video>' +
                   '<div class="reel-buffer-ring" aria-hidden="true"></div>'
                 : '<iframe class="reel-video reel-embed" src="' + reEsc(embedSrc) + '" title="' + pName + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>';
 
@@ -1009,10 +1010,7 @@ body.reels-open .dt-ai-launcher {
             slides[safeStart].scrollIntoView({ behavior: 'auto' });
             playSlide(slides[safeStart]);
             recordWatchedProduct(allReelEntries[safeStart].product);
-            if (slides[safeStart + 1]) {
-                var nextVid = slides[safeStart + 1].querySelector('video');
-                if (nextVid && nextVid.preload !== 'auto') nextVid.preload = 'metadata';
-            }
+
         }
         return true;
     }
@@ -1070,7 +1068,7 @@ body.reels-open .dt-ai-launcher {
 
         var track = document.getElementById('reelsTrack');
         if (track) {
-            track.querySelectorAll('video').forEach(function(v) { v.pause(); });
+            track.querySelectorAll('video').forEach(function(v) { if (window.DTVideo) window.DTVideo.release(v); else v.pause(); });
             track.querySelectorAll('iframe').forEach(function(f) {
                 var s = f.getAttribute('src');
                 if (s) f.setAttribute('src', s);
@@ -1095,14 +1093,15 @@ body.reels-open .dt-ai-launcher {
             }
             setBuf(video.readyState < 2);
             video.muted = isMuted;
-            var playPromise = video.play();
+            if (!window.DTVideo && !video.getAttribute('src')) video.src = video.dataset.src;
+            var playPromise = window.DTVideo ? window.DTVideo.play(video) : video.play();
             if (playPromise && typeof playPromise.catch === 'function') {
                 playPromise.catch(function() {
                     if (!video.muted) {
                         video.muted = true;
                         isMuted = true;
                         updateMuteIcon();
-                        video.play().catch(function() {});
+                        (window.DTVideo ? window.DTVideo.play(video) : video.play()).catch(function() {});
                     }
                 });
             }
@@ -1121,7 +1120,7 @@ body.reels-open .dt-ai-launcher {
         track.querySelectorAll('.reel-slide').forEach(function(slide) {
             if (slide !== activeSlide) {
                 var v = slide.querySelector('video');
-                if (v) v.pause();
+                if (v) { if (window.DTVideo) window.DTVideo.release(v); else v.pause(); }
             }
         });
     }
@@ -1189,6 +1188,7 @@ body.reels-open .dt-ai-launcher {
 
         var role = getReelRole();
 
+        if (typeof IntersectionObserver !== 'function') return;
         activeObs = new IntersectionObserver(function(entries) {
             entries.forEach(function(entry) {
                 if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
@@ -1231,7 +1231,7 @@ body.reels-open .dt-ai-launcher {
                         if (wishLbl) wishLbl.textContent = 'Saved';
                     } else {
                         if (video.paused) {
-                            video.play().catch(function() {});
+                            (window.DTVideo ? window.DTVideo.play(video) : video.play()).catch(function() {});
                             if (playIcon) {
                                 playIcon.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
                                 playIcon.classList.add('show');
