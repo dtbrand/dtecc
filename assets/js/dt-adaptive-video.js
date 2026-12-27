@@ -3,9 +3,24 @@
     'use strict';
     if (window.DTVideo) return;
     var states = new WeakMap(), active = new Set(), cache = new Map(), library;
+    var streamDisabledUntil = 0;
+    try {
+        var sd = Number(sessionStorage.getItem('dt_stream_disabled_until') || 0);
+        if (sd > Date.now()) streamDisabledUntil = sd;
+    } catch (_) {}
     var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     function slow() { return !!(connection && (connection.saveData || /^(slow-2g|2g|3g)$/.test(connection.effectiveType || ''))); }
     function original(v) { return v.dataset.dtOriginal || v.dataset.src || v.getAttribute('src') || ''; }
+    function ensurePreconnect(href) {
+        try {
+            var u = new URL(href);
+            var id = 'dt-preconnect-' + u.hostname.replace(/[^a-z0-9]/gi, '-');
+            if (document.getElementById(id) || !document.head) return;
+            var l = document.createElement('link');
+            l.id = id; l.rel = 'preconnect'; l.href = u.origin; l.crossOrigin = 'anonymous';
+            document.head.appendChild(l);
+        } catch (_) {}
+    }
     function loadLibrary() {
         if (window.Hls) return Promise.resolve(window.Hls);
         if (!library) library = new Promise(function (resolve, reject) {
@@ -29,11 +44,22 @@
             var timer = setTimeout(function () { controller.abort(); }, 1600);
             try {
                 if (url.pathname.startsWith('/media/')) {
+                    if (streamDisabledUntil > Date.now()) return '';
                     var r = await fetch('/api/video-playback.php?key=' + encodeURIComponent(decodeURIComponent(url.pathname.slice(7))), { signal: controller.signal, credentials: 'same-origin' });
                     if (!r.ok) return '';
+                    if (r.headers && r.headers.get('x-dt-stream-enabled') === '0') {
+                        streamDisabledUntil = Date.now() + 600000;
+                        try { sessionStorage.setItem('dt_stream_disabled_until', String(streamDisabledUntil)); } catch (_) {}
+                        return '';
+                    }
                     var data = await r.json();
-                    var h = new URL(data.hls || '', location.href);
-                    return data.hls && h.protocol === 'https:' && (h.hostname.endsWith('.cloudflarestream.com') || h.hostname === 'videodelivery.net') ? h.href : '';
+                    if (!data || !data.hls) return '';
+                    var h = new URL(data.hls, location.href);
+                    if (h.protocol === 'https:' && (h.hostname.endsWith('.cloudflarestream.com') || h.hostname === 'videodelivery.net')) {
+                        ensurePreconnect(h.href);
+                        return h.href;
+                    }
+                    return '';
                 }
                 var candidate = url.pathname + '.hls/master.m3u8';
                 var res = await fetch(candidate, { method: 'HEAD', signal: controller.signal, credentials: 'same-origin' });
@@ -41,7 +67,13 @@
             } catch (_) { return ''; } finally { clearTimeout(timer); }
         })();
         if (cache.size >= 200) cache.delete(cache.keys().next().value);
-        cache.set(url.href, { promise: promise, until: Date.now() + 30000 });
+        cache.set(url.href, { promise: promise, until: Date.now() + 300000 });
+        promise.then(function (hlsUrl) {
+            if (hlsUrl) {
+                var entry = cache.get(url.href);
+                if (entry) entry.until = Date.now() + 900000;
+            }
+        });
         return promise;
     }
     function state(v) {
@@ -54,10 +86,13 @@
         });
         v.addEventListener('play', function () { if (s.source && !s.changing && !s.suspended) { s.wanted = true; if (s.hls) s.hls.startLoad(); } });
         v.addEventListener('timeupdate', function () { if (!s.changing && Number.isFinite(v.currentTime)) s.time = v.currentTime; });
-        v.addEventListener('playing', function () { s.changing = false; });
+        v.addEventListener('playing', function () { s.changing = false; s.retries = 0; });
         v.addEventListener('waiting', function () { recover(v, s, false); });
         v.addEventListener('stalled', function () { recover(v, s, false); });
-        v.addEventListener('error', function () { recover(v, s, true); });
+        v.addEventListener('error', function () {
+            if (!v.getAttribute('src') && !s.hls) return;
+            recover(v, s, true);
+        });
         return s;
     }
     function cap(s) {
@@ -108,7 +143,7 @@
             }
             s.changing = false;
             v.play().catch(function () {});
-        }, fatal ? 500 : 6000);
+        }, fatal ? [500, 1500, 4000][s.retries] || 4000 : 6000);
     }
     function release(v) {
         var s = states.get(v);
@@ -229,7 +264,24 @@
         var s = state(v); s.time = v.currentTime || 0;
         play(v).catch(function () {});
     }, true);
-    window.DTVideo = { play: play, pause: pause, release: release, scan: scan };
+    function diagnostics() {
+        var modes = { hls: 0, 'native-hls': 0, direct: 0 };
+        active.forEach(function (v) {
+            var s = states.get(v);
+            var m = (s && s.mode) || 'direct';
+            modes[m] = (modes[m] || 0) + 1;
+        });
+        return {
+            activeCount: active.size,
+            watchedCount: watched.size,
+            cacheSize: cache.size,
+            streamDisabled: streamDisabledUntil > Date.now(),
+            slowConnection: slow(),
+            online: navigator.onLine !== false,
+            modes: modes,
+        };
+    }
+    window.DTVideo = { play: play, pause: pause, release: release, scan: scan, diagnostics: diagnostics };
     function boot() {
         scan();
         var queued = false;

@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--uploads", type=Path, default=Path(__file__).resolve().parent.parent / "assets/images/uploads")
     parser.add_argument("--limit", type=int, default=3)
     parser.add_argument("--min-age", type=int, default=60)
+    parser.add_argument("--dry-run", action="store_true", help="List eligible videos without encoding")
     args = parser.parse_args()
     root = args.uploads.resolve(strict=True)
     # flock prevents overlapping cron runs on Linux/PHP hosts.
@@ -118,6 +119,9 @@ def main():
             if marker.exists() and time.time() - marker.stat().st_mtime < 3600:
                 continue
             attempted += 1
+            if args.dry_run:
+                print("Would encode:", source.name)
+                continue
             try:
                 if encode(source):
                     print("Ready:", source.name)

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { isCatalogVideoKey, isStreamManifest, lookupVideoPlayback, processVideoTranscodes } from '../cloudflare/lib/adaptive-video.js';
+import { isCatalogVideoKey, isStreamEnabled, isStreamManifest, lookupVideoPlayback, processVideoTranscodes } from '../cloudflare/lib/adaptive-video.js';
 
 const script = fs.readFileSync(new URL('../assets/js/dt-adaptive-video.js', import.meta.url), 'utf8');
 const manifest = 'https://customer-example.cloudflarestream.com/abc/manifest/video.m3u8';
@@ -97,4 +97,29 @@ test('cloud public lookup rejects traversal/foreign hosts and disabled job never
     assert.equal(isStreamManifest('https://cloudflarestream.com.attacker.test/video.m3u8'), false);
     assert.equal(await lookupVideoPlayback({}, '../secret.mp4'), null);
     assert.deepEqual(await processVideoTranscodes({}), { enabled: false });
+});
+test('x-dt-stream-enabled: 0 short-circuits subsequent lookup calls and updates diagnostics', async () => {
+    let fetchCalls = 0;
+    const engine = player(async () => {
+        fetchCalls++;
+        return { ok: true, headers: { get: (k) => (k === 'x-dt-stream-enabled' ? '0' : null) }, json: async () => ({ hls: null }) };
+    });
+    const v1 = video('/media/uploads%2Fdt_one.mp4');
+    const v2 = video('/media/uploads%2Fdt_two.mp4');
+    await engine.play(v1);
+    await engine.play(v2);
+    assert.equal(fetchCalls, 1, 'Second video must skip lookup once server reports Stream disabled');
+    assert.equal(v1.src, '/media/uploads%2Fdt_one.mp4');
+    assert.equal(v2.src, '/media/uploads%2Fdt_two.mp4');
+    const diag = engine.diagnostics();
+    assert.equal(diag.streamDisabled, true);
+    assert.equal(diag.activeCount, 2);
+    assert.equal(diag.modes.direct, 2);
+});
+test('lookupVideoPlayback skips D1 query completely when Stream is disabled', async () => {
+    let dbCalls = 0;
+    const env = { DB: { prepare() { dbCalls++; return { bind() { return { async first() { return null; } }; } }; } } };
+    assert.equal(isStreamEnabled(env), false);
+    assert.equal(await lookupVideoPlayback(env, 'uploads/dt_demo.mp4'), null);
+    assert.equal(dbCalls, 0);
 });

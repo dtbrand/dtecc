@@ -10,15 +10,15 @@ export function isStreamManifest(value) {
             url.pathname.endsWith('.m3u8');
     } catch { return false; }
 }
-function enabled(env) {
-    return env.DT_STREAM_ENABLED === 'true' && /^[a-f0-9]{32}$/i.test(env.DT_STREAM_ACCOUNT_ID || '') &&
-        Boolean(env.DT_STREAM_API_TOKEN && env.DT_STREAM_SOURCE_ORIGIN);
+export function isStreamEnabled(env) {
+    return env?.DT_STREAM_ENABLED === 'true' && /^[a-f0-9]{32}$/i.test(env?.DT_STREAM_ACCOUNT_ID || '') &&
+        Boolean(env?.DT_STREAM_API_TOKEN && env?.DT_STREAM_SOURCE_ORIGIN);
 }
 async function schema(db) {
     await db.prepare("CREATE TABLE IF NOT EXISTS video_transcodes (file_key TEXT PRIMARY KEY, uid TEXT, status TEXT NOT NULL, hls TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 }
 export async function lookupVideoPlayback(env, key) {
-    if (!isCatalogVideoKey(key)) return null;
+    if (!isStreamEnabled(env) || !isCatalogVideoKey(key)) return null;
     try {
         const row = await env.DB.prepare("SELECT v.hls FROM video_transcodes v JOIN media_files m ON m.file_key = v.file_key WHERE v.file_key = ? AND v.status = 'ready'").bind(key).first();
         return row && isStreamManifest(row.hls) ? row.hls : null;
@@ -47,7 +47,7 @@ async function recordResult(db, key, data) {
     await update(db, key, uid, status, ready ? hls : null);
 }
 export async function processVideoTranscodes(env) {
-    if (!enabled(env)) return { enabled: false };
+    if (!isStreamEnabled(env)) return { enabled: false };
     const origin = new URL(env.DT_STREAM_SOURCE_ORIGIN);
     if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
         throw new Error('DT_STREAM_SOURCE_ORIGIN must be the HTTPS public storefront origin');

@@ -1,4 +1,4 @@
-import { lookupVideoPlayback, processVideoTranscodes } from './lib/adaptive-video.js';
+import { isStreamEnabled, lookupVideoPlayback, processVideoTranscodes } from './lib/adaptive-video.js';
 /**
  * DT Brand's & Jai Hanuman Tex — Cloudflare Workers Edge Storefront,
  * Real Enterprise Admin Panel (230+ pages), D1 SQL API Gateway, KV/R2 Cloud Storage & Email Service.
@@ -1427,7 +1427,8 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     html = html.replace(/\/assets\/js\/(home|singleproduct)\.js(?:\?[^"'\s]*)?/g, '/assets/js/$1.js?v=adaptive1');
-    if (!html.includes('/assets/js/dt-adaptive-video.js')) html = injectBeforeFirstTag(html, '</head>', '<script src="/assets/js/dt-adaptive-video.js?v=1"></script>');
+    if (!html.includes('/assets/js/dt-adaptive-video.js')) html = injectBeforeFirstTag(html, '</head>', '<script src="/assets/js/dt-adaptive-video.js?v=2"></script>');
+    else html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"'\s]*)?/g, '/assets/js/dt-adaptive-video.js?v=2');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd10" defer></script>');
     } else {
@@ -1658,9 +1659,15 @@ export default {
             }
 
             if (path === '/api/video-playback.php' && request.method === 'GET') {
-                const hls = await lookupVideoPlayback(env, url.searchParams.get('key'));
+                const streamOn = isStreamEnabled(env);
+                const hls = streamOn ? await lookupVideoPlayback(env, url.searchParams.get('key')) : null;
                 return new Response(JSON.stringify({ hls }), {
-                    headers: { 'content-type': 'application/json', 'cache-control': hls ? 'public, max-age=60' : 'no-store', 'x-content-type-options': 'nosniff' }
+                    headers: {
+                        'content-type': 'application/json',
+                        'cache-control': hls || !streamOn ? 'public, max-age=60' : 'no-store',
+                        'x-dt-stream-enabled': streamOn ? '1' : '0',
+                        'x-content-type-options': 'nosniff',
+                    },
                 });
             }
 
