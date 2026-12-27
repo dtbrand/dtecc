@@ -548,7 +548,7 @@
         var wishQty = wishList.length;
 
         /* 1. Header Cart Badges */
-        ['cartBadge', 'pdpCartCount', 'headerCartBadge', 'mobileCartBadge', 'wsCartBadge'].forEach(function(id) {
+        ['cartBadge', 'pdpCartCount', 'headerCartBadge', 'mobileCartBadge', 'wsCartBadge', 'wsDockCartBadge'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) {
                 el.textContent = cartQty;
