@@ -373,7 +373,28 @@ async function handleAdminRoutes(request, url, env, session) {
         html = html.replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
     }
     if (html.includes('window.dtSegmentRows') || html.includes('const exportRows =')) {
-        const customersRowsJson = safeJsonInline(dash.customers_raw || []);
+        const mappedRows = (dash.customers_raw || []).map((c) => {
+            const orders = Number(c.total_orders ?? c.orders_count ?? 0);
+            const spend = Number(c.lifetime_spend ?? 0);
+            return {
+                id: Number(c.id),
+                name: String(c.name || ''),
+                phone: String(c.phone || ''),
+                email: String(c.email || ''),
+                city: String(c.city || ''),
+                state: String(c.state || ''),
+                type: String(c.type || 'retail'),
+                tier: String(c.tier || 'Standard'),
+                gstin: String(c.gstin || ''),
+                status: String(c.status || 'active'),
+                spend,
+                orders,
+                aov: orders > 0 ? Math.round(spend / orders) : '',
+                last_order: c.last_order_date || '',
+                joined: String(c.created_at || '').slice(0, 10),
+            };
+        });
+        const customersRowsJson = safeJsonInline(mappedRows);
         html = html.replace(/window\.dtSegmentRows\s*=\s*\[[^\r\n]*\];/g, () => `window.dtSegmentRows = ${customersRowsJson};`);
         html = html.replace(/const exportRows\s*=\s*\[[^\r\n]*\];/g, () => `const exportRows = ${customersRowsJson};`);
     }

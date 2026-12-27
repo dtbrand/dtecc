@@ -3159,23 +3159,8 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                         <tbody>
-                                                        <tr>
-                                <td>
-                                    <div style="font-weight:700; color:#111827;">Radhika Sarees Emporium</div>
-                                    <div style="font-size:0.75rem; color:#64748B;">Direct Buyer</div>
-                                </td>
-                                <td>
-                                    <span class="dt-badge blue">Wholesale</span>
-                                </td>
-                                <td>
-                                    <div style="font-weight:600; color:#334155;">Surat, Gujarat</div>
-                                    <div style="font-size:0.75rem; color:#64748B;">9876543210</div>
-                                </td>
-                                <td style="text-align:center; font-weight:800;">0</td>
-                                <td style="text-align:right; font-weight:800; color:#15803D;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; display:inline-block;"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg> 0</td>
-                                <td style="text-align:right; color:#64748B; font-size:0.78rem;">—</td>
-                            </tr>
-                                                    </tbody>
+                            <tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">Loading live customer report...</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -3239,5 +3224,30 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 <script src="/admin/reports/reports.js?v=cf"></script>
+<script>
+window.dbCustomersData = [];
+(function(){
+  var tb = document.querySelector('.dt-report-table tbody');
+  if (!tb) return;
+  var rows = Array.isArray(window.dbCustomersData) ? window.dbCustomersData : [];
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">No customers found in D1 yet.</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(function(c){
+    var role = String(c.type || 'retail');
+    var roleLbl = role.charAt(0).toUpperCase() + role.slice(1);
+    var loc = [c.city, c.state].filter(Boolean).join(', ') || '—';
+    var spend = Math.round(Number(c.lifetime_spend || 0)).toLocaleString('en-IN');
+    return '<tr><td><div style="font-weight:700;color:#111827;">'+esc(c.name || 'Customer')+'</div><div style="font-size:0.75rem;color:#64748B;">'+esc(c.business_name || 'Direct Buyer')+'</div></td>'
+      + '<td><span class="dt-badge blue">'+esc(roleLbl)+'</span></td>'
+      + '<td><div style="font-weight:600;color:#334155;">'+esc(loc)+'</div><div style="font-size:0.75rem;color:#64748B;">'+esc(c.phone || '—')+'</div></td>'
+      + '<td style="text-align:center;font-weight:800;">'+Number(c.total_orders || 0)+'</td>'
+      + '<td style="text-align:right;font-weight:800;color:#15803D;">&#8377; '+spend+'</td>'
+      + '<td style="text-align:right;color:#64748B;font-size:0.78rem;">'+esc(c.last_order_date || '—')+'</td></tr>';
+  }).join('');
+})();
+</script>
 </body>
 </html>

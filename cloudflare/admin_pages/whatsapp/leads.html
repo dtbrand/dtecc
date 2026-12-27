@@ -3164,41 +3164,8 @@ window.showToast = window.showToast || function(msg, type) {
                             </tr>
                         </thead>
                         <tbody>
-                                                        <tr class="lead-row" data-name="radhika sarees emporium" data-phone="919876543210" data-type="wholesale" data-pending="0">
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="width:30px; height:30px; border-radius:50%; background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px;">
-                                            R                                        </div>
-                                        <div>
-                                            <strong style="color:#111827; font-size:13px;">Radhika Sarees Emporium</strong>
-                                            <div style="font-size:11.5px; color:#64748B; font-weight:600;">+919876543210</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="adm-badge gold">
-                                        Wholesale VIP Partner                                    </span>
-                                </td>
-                                <td>
-                                                                            <span class="adm-badge success" style="font-weight:700;">Verified Active</span>
-                                                                    </td>
-                                <td>
-                                    <span style="font-weight:700; color:#111827; display:inline-flex; align-items:center; gap:2px;">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
-                                        0                                    </span>
-                                </td>
-                                <td style="font-size:12px; color:#64748B;">
-                                    23 Dec 2026                                </td>
-                                <td style="text-align:right;">
-                                    <div style="display:inline-flex; align-items:center; gap:6px;">
-                                                                                <a href="https://wa.me/919876543210?text=Namaste%20Radhika%20Sarees%20Emporium%20ji%21%20DT%20Brand%27s%20%26%20Jai%20Hanuman%20Tex%20Surat%20depot%20is%20here%20with%20our%20latest%20wholesale%20pure%20silk%20catalog.%20How%20may%20we%20assist%20your%20bulk%20purchase%20today%3F" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px; font-size:11px;" title="1-Click WhatsApp Direct Chat">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                            <span>Chat</span>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                                                    </tbody>
+                            <tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">Loading live leads...</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -3283,6 +3250,36 @@ function filterLeads() {
         r.style.display = (matchText && matchType) ? '' : 'none';
     });
 }
+</script>
+<script>
+window.dbCustomersData = [];
+(function(){
+  var tb = document.querySelector('#leadsTable tbody');
+  if (!tb) return;
+  var rows = Array.isArray(window.dbCustomersData) ? window.dbCustomersData : [];
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">No WhatsApp leads in D1 yet.</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(function(c){
+    var name = String(c.name || 'Customer');
+    var phone = String(c.phone || '').replace(/\D+/g, '');
+    var waPhone = phone.length === 10 ? '91' + phone : phone;
+    var type = String(c.type || 'retail');
+    var spend = Math.round(Number(c.lifetime_spend || 0)).toLocaleString('en-IN');
+    var dt = String(c.created_at || '').slice(0, 10) || '—';
+    var msg = encodeURIComponent("Namaste " + name + " ji! DT Brand's Surat depot is here with our latest silk catalog. How may we assist you today?");
+    var chat = waPhone ? '<a href="https://wa.me/' + waPhone + '?text=' + msg + '" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px;font-size:11px;">Chat</a>' : '—';
+    return '<tr class="lead-row" data-name="'+esc(name.toLowerCase())+'" data-phone="'+esc(waPhone)+'" data-type="'+esc(type)+'" data-pending="'+(c.status==='pending'?'1':'0')+'">'
+      + '<td><div style="display:flex;align-items:center;gap:8px;"><div style="width:30px;height:30px;border-radius:50%;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;">'+esc(name.charAt(0).toUpperCase())+'</div><div><strong style="color:#111827;font-size:13px;">'+esc(name)+'</strong><div style="font-size:11.5px;color:#64748B;font-weight:600;">'+esc(waPhone ? '+'+waPhone : '—')+'</div></div></div></td>'
+      + '<td><span class="adm-badge gold">'+esc(type.charAt(0).toUpperCase()+type.slice(1))+'</span></td>'
+      + '<td><span class="adm-badge '+(c.status==='active'?'success':'warning')+'">'+esc(c.status==='active'?'Verified Active':c.status)+'</span></td>'
+      + '<td><strong>&#8377; '+spend+'</strong></td>'
+      + '<td style="font-size:12px;color:#64748B;">'+esc(dt)+'</td>'
+      + '<td style="text-align:right;">'+chat+'</td></tr>';
+  }).join('');
+})();
 </script>
 </body>
 </html>

@@ -3213,23 +3213,8 @@ window.showToast = window.showToast || function(msg, type) {
                         <input type="text" id="waConciergeSearch" class="wa-input" placeholder="Filter live contacts by name, phone, city, tier..." style="width:100%; height:36px; border:1px solid #CBD5E1; border-radius:7px; padding:0 12px; font-size:12.5px; box-sizing:border-box;">
                     </div>
                     <div class="adm-wa-lead-list" id="waConciergeContactsList" style="display:flex; flex-direction:column; gap:8px; max-height:460px; overflow-y:auto; padding-right:4px;">
-                                                <div class="adm-wa-lead-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; transition:all 0.15s ease;">
-                            <div class="adm-wa-lead-left" style="display:flex; align-items:center; gap:10px;">
-                                <div class="adm-wa-avatar" style="width:34px; height:34px; border-radius:50%; background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px;">R</div>
-                                <div class="adm-wa-lead-meta">
-                                    <span class="adm-wa-lead-name" style="font-weight:700; font-size:13px; color:#111827; display:block;">Radhika Sarees Emporium <small style="color:#8A681F; font-weight:600;">+919876543210</small></span>
-                                    <span class="adm-wa-lead-inquiry" style="font-size:11.5px; color:#64748B;">Ready for 1-Click WhatsApp Lot Enquiry</span>
-                                </div>
-                            </div>
-                            <div style="display:flex; align-items:center; gap:6px;">
-                                <span class="adm-badge gold" style="background:#FAF5E8; color:#8A681F; border:1px solid #D4AF37; padding:2px 6px; border-radius:4px; font-size:10.5px; font-weight:700;">Wholesale</span>
-                                <a href="https://wa.me/919876543210?text=Namaste+Radhika+Sarees+Emporium+ji%21+DT+Brand%27s+%26+Jai+Hanuman+Tex+Surat+depot+is+here+with+our+latest+wholesale+pure+silk+catalog.+How+may+we+assist+your+bulk+purchase+today%3F" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px; font-size:11px;" title="1-Click WhatsApp Direct Connect">
-                                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                    <span>Chat</span>
-                                </a>
-                            </div>
-                        </div>
-                                            </div>
+                        <div style="padding:18px; text-align:center; color:#64748B; font-size:12.5px;">Loading live contacts...</div>
+                    </div>
                 </div>
 
                 <!-- Right: Fast Broadcaster & Live Phone Preview -->
@@ -3366,5 +3351,31 @@ window.showToast = window.showToast || function(msg, type) {
 
 <script src="/admin/assets/js/admin.js?v=cf"></script>
 <script src="/admin/whatsapp/whatsapp.js?v=wa4"></script>
+<script>
+window.dbCustomersData = [];
+(function(){
+  var box = document.getElementById('waConciergeContactsList');
+  if (!box) return;
+  var rows = Array.isArray(window.dbCustomersData) ? window.dbCustomersData : [];
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  if (!rows.length) {
+    box.innerHTML = '<div style="padding:18px;text-align:center;color:#64748B;font-size:12.5px;">No live contacts in D1 yet.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(function(c){
+    var name = String(c.name || 'Customer');
+    var phone = String(c.phone || '').replace(/\D+/g, '');
+    var waPhone = phone.length === 10 ? '91' + phone : phone;
+    var type = String(c.type || 'retail');
+    var msg = encodeURIComponent("Namaste " + name + " ji! DT Brand's Surat depot is here with our latest silk catalog. How may we assist you today?");
+    var chat = waPhone ? '<a href="https://wa.me/' + waPhone + '?text=' + msg + '" target="_blank" rel="noopener" class="wa-btn-emerald" style="padding:4px 9px;font-size:11px;">Chat</a>' : '';
+    return '<div class="adm-wa-lead-item" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">'
+      + '<div class="adm-wa-lead-left" style="display:flex;align-items:center;gap:10px;"><div class="adm-wa-avatar" style="width:34px;height:34px;border-radius:50%;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;">'+esc(name.charAt(0).toUpperCase())+'</div>'
+      + '<div class="adm-wa-lead-meta"><span class="adm-wa-lead-name" style="font-weight:700;font-size:13px;color:#111827;display:block;">'+esc(name)+' <small style="color:#8A681F;font-weight:600;">'+esc(waPhone?'+'+waPhone:'')+'</small></span>'
+      + '<span class="adm-wa-lead-inquiry" style="font-size:11.5px;color:#64748B;">'+esc(c.city || 'Ready for 1-Click WhatsApp')+'</span></div></div>'
+      + '<div style="display:flex;align-items:center;gap:6px;"><span class="adm-badge gold" style="background:#FAF5E8;color:#8A681F;border:1px solid #D4AF37;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">'+esc(type.charAt(0).toUpperCase()+type.slice(1))+'</span>'+chat+'</div></div>';
+  }).join('');
+})();
+</script>
 </body>
 </html>
