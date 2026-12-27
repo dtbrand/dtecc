@@ -3,7 +3,7 @@
  * Real Enterprise Admin Panel (230+ pages), D1 SQL API Gateway, KV/R2 Cloud Storage & Email Service.
  */
 
-import { buildAdminDashboardPayload, invalidateAdminDashboardCache } from './lib/admin-data.js';
+import { buildAdminDashboardPayload, buildAdminSidebarCounts, invalidateAdminDashboardCache } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
@@ -149,31 +149,101 @@ function safeJsonInline(data) {
 }
 
 function injectBeforeFirstTag(html, tag, snippet) {
-    const idx = html.toLowerCase().indexOf(tag.toLowerCase());
+    // Fast zero-allocation exact-case match first (templates use lowercase </head> / </body>)
+    let idx = html.indexOf(tag);
+    if (idx === -1) {
+        const upperIdx = html.indexOf(tag.toUpperCase());
+        if (upperIdx !== -1) {
+            idx = upperIdx;
+        } else {
+            const re = new RegExp(tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            const m = re.exec(html);
+            idx = m ? m.index : -1;
+        }
+    }
     if (idx === -1) return `${snippet}\n${html}`;
     return html.slice(0, idx) + snippet + '\n' + html.slice(idx);
 }
 
 function injectBeforeLastTag(html, tag, snippet) {
-    const idx = html.toLowerCase().lastIndexOf(tag.toLowerCase());
+    let idx = html.lastIndexOf(tag);
+    if (idx === -1) {
+        const upperIdx = html.lastIndexOf(tag.toUpperCase());
+        if (upperIdx !== -1) {
+            idx = upperIdx;
+        } else {
+            idx = html.toLowerCase().lastIndexOf(tag.toLowerCase());
+        }
+    }
     if (idx === -1) return `${html}\n${snippet}`;
     return html.slice(0, idx) + snippet + '\n' + html.slice(idx);
 }
 
 function rewriteOriginUrls(text, url) {
-    return String(text || '')
+    const s = String(text || '');
+    if (!s || (s.indexOf('yourdomain.com') === -1 && s.indexOf('YOURDOMAIN.COM') === -1 && !/yourdomain\.com/i.test(s))) {
+        return s;
+    }
+    return s
         .replace(/https?:\/\/yourdomain\.com/gi, () => url.origin)
         .replace(/yourdomain\.com/gi, () => url.host);
 }
 
+function replaceSingleLineAssignment(html, marker, replacement) {
+    let pos = html.indexOf(marker);
+    if (pos === -1) return html;
+    let out = '';
+    let last = 0;
+    while (pos !== -1) {
+        const semi = html.indexOf(';', pos + marker.length);
+        const nl = html.indexOf('\n', pos + marker.length);
+        if (semi === -1 || (nl !== -1 && nl < semi)) {
+            pos = html.indexOf(marker, pos + marker.length);
+            continue;
+        }
+        out += html.slice(last, pos) + replacement;
+        last = semi + 1;
+        pos = html.indexOf(marker, last);
+    }
+    return last === 0 ? html : out + html.slice(last);
+}
+
+const _adminTplCache = new Map();
+const ADMIN_TPL_CACHE_MAX = 12;
+
+function getPreparedAdminHtml(cacheKey, rawHtml, url, brand) {
+    if (_adminTplCache.has(cacheKey)) {
+        return _adminTplCache.get(cacheKey);
+    }
+    const prepared = applyBrandHtml(rewriteOriginUrls(rawHtml, url), brand);
+    if (_adminTplCache.size >= ADMIN_TPL_CACHE_MAX) {
+        const oldestKey = _adminTplCache.keys().next().value;
+        _adminTplCache.delete(oldestKey);
+    }
+    _adminTplCache.set(cacheKey, prepared);
+    return prepared;
+}
+
 async function fetchAdminAssetHtml(url, env, candidates) {
     for (const rel of candidates) {
+        const rawKey = `raw|${rel}`;
+        if (_adminTplCache.has(rawKey)) {
+            return { rel, raw: _adminTplCache.get(rawKey) };
+        }
         const assetReq = new Request(new URL(`/_admin_pages/${rel}`, url.origin), {
             method: 'GET',
             headers: { accept: 'text/html' },
         });
         const res = await env.ASSETS.fetch(assetReq);
-        if (res.ok) return res;
+        if (res.ok) {
+            const text = await res.text();
+            if (_adminTplCache.size >= ADMIN_TPL_CACHE_MAX) {
+                const oldestKey = _adminTplCache.keys().next().value;
+                _adminTplCache.delete(oldestKey);
+            }
+            _adminTplCache.set(rawKey, text);
+            return { rel, raw: text };
+        }
     }
     return null;
 }
@@ -305,13 +375,12 @@ async function handleAdminRoutes(request, url, env, session) {
             return Response.redirect(new URL('/admin/', url.origin).toString(), 302);
         }
 
-        const assetRes = await fetchAdminAssetHtml(url, env, ['login.html', 'login/index.html']);
-        if (!assetRes) {
+        const loginTpl = await fetchAdminAssetHtml(url, env, ['login.html', 'login/index.html']);
+        if (!loginTpl) {
             return new Response('Admin login template not found.', { status: 404 });
         }
-        let html = rewriteOriginUrls(await assetRes.text(), url);
         const loginBrand = await getBrandIdentity(env);
-        html = applyBrandHtml(html, loginBrand);
+        let html = getPreparedAdminHtml(`prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`, loginTpl.raw, url, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
         const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>`;
@@ -332,16 +401,15 @@ async function handleAdminRoutes(request, url, env, session) {
         return Response.redirect(new URL('/admin/login/', url.origin).toString(), 302);
     }
 
+    const reqT0 = Date.now();
     const candidates = resolveAdminTemplateCandidates(path);
-    let assetRes = await fetchAdminAssetHtml(url, env, candidates);
-    if (!assetRes) {
+    const tplEntry = await fetchAdminAssetHtml(url, env, candidates);
+    if (!tplEntry) {
         return new Response(
             `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Admin Page Not Found — DT Brand's</title></head><body style="font-family:Inter,sans-serif;text-align:center;padding:60px 20px;background:#FAF5E8;color:#111827;"><h1>Admin Route Not Found</h1><p>${escapeHtml(path)}</p><p><a href="/admin/" style="color:#8A681F;font-weight:700;">Return to Admin Dashboard</a></p></body></html>`,
             { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }
         );
     }
-
-    let html = rewriteOriginUrls(await assetRes.text(), url);
 
     const isDashOverview =
         path === '/admin/' ||
@@ -350,20 +418,36 @@ async function handleAdminRoutes(request, url, env, session) {
         path === '/admin/dashboard' ||
         path === '/admin/dashboard/' ||
         path === '/admin/dashboard/index.php';
-    const [secret, dash] = await Promise.all([
+    const rawCheck = tplEntry.raw;
+    const needsFullDash =
+        isDashOverview ||
+        path.indexOf('/admin/orders/') === 0 ||
+        path.indexOf('/admin/customers/segments') === 0 ||
+        path.indexOf('/admin/customers/export') === 0 ||
+        rawCheck.indexOf('window.DT_DASH =') !== -1 ||
+        rawCheck.indexOf('window.SERVER_ORDERS') !== -1 ||
+        rawCheck.indexOf('window.DT_SHIPPING_ORDERS') !== -1 ||
+        rawCheck.indexOf('window.dbCustomersData') !== -1 ||
+        rawCheck.indexOf('window.dtSegmentRows') !== -1 ||
+        rawCheck.indexOf('const exportRows =') !== -1;
+
+    const dataT0 = Date.now();
+    const [secret, dash, adminBrand] = await Promise.all([
         getSigningSecret(env),
-        buildAdminDashboardPayload(env, { fresh: url.searchParams.has('fresh') }),
+        needsFullDash
+            ? buildAdminDashboardPayload(env, { fresh: url.searchParams.has('fresh') })
+            : buildAdminSidebarCounts(env, { fresh: url.searchParams.has('fresh') }),
+        getBrandIdentity(env),
     ]);
+    const dataMs = Date.now() - dataT0;
+    const htmlT0 = Date.now();
+    // Cached per (template, host, brand) — avoids re-running rewriteOriginUrls & applyBrandHtml per request (0.00ms warm!)
+    let html = getPreparedAdminHtml(`prep|${tplEntry.rel}|${url.host}|${adminBrand.name}`, rawCheck, url, adminBrand);
     const adminCsrf = await signToken(
         { sid: session.sid, aid: session.admin?.id || 0, exp: Date.now() + 86400000 },
         secret
     );
 
-    const needsFullDash =
-        isDashOverview ||
-        path.indexOf('/admin/orders/view') === 0 ||
-        path.indexOf('/admin/orders/invoice') === 0 ||
-        html.includes('window.DT_DASH');
     const slimDash = {
         hasOrders: dash.hasOrders,
         sidebar_counts: dash.sidebar_counts,
@@ -373,74 +457,69 @@ async function handleAdminRoutes(request, url, env, session) {
     const dashJson = safeJsonInline(needsFullDash ? dash : slimDash);
     const csrfJson = safeJsonInline(adminCsrf);
 
-    html = html.replace(/window\.DT_ADMIN_CSRF_TOKEN\s*=\s*'[^']*';/g, () => `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`);
-    if (html.includes('window.DT_DASH')) {
-        html = html.replace(/window\.DT_DASH\s*=\s*\{[^\r\n]*\};/g, () => `window.DT_DASH = ${dashJson};`);
-    }
-    if (html.includes('window.DT_GLOBAL_PRODS')) {
-        const prodsJson = safeJsonInline(dash.products);
-        html = html.replace(/window\.DT_GLOBAL_PRODS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_PRODS = ${prodsJson};`);
-    }
-    if (html.includes('window.DT_GLOBAL_ORDERS')) {
-        const ordersJson = safeJsonInline(dash.orders);
-        html = html.replace(/window\.DT_GLOBAL_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_ORDERS = ${ordersJson};`);
-        if (html.includes('window.SERVER_ORDERS')) {
-            html = html.replace(/window\.SERVER_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.SERVER_ORDERS = ${ordersJson};`);
+    html = replaceSingleLineAssignment(html, 'window.DT_ADMIN_CSRF_TOKEN =', `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`);
+    if (needsFullDash) {
+        if (html.indexOf('window.DT_DASH') !== -1) {
+            html = replaceSingleLineAssignment(html, 'window.DT_DASH =', `window.DT_DASH = ${dashJson};`);
         }
-        if (html.includes('window.DT_SHIPPING_ORDERS')) {
-            html = html.replace(/window\.DT_SHIPPING_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+        if (html.indexOf('window.DT_GLOBAL_PRODS') !== -1) {
+            const prodsJson = safeJsonInline(dash.products || []);
+            html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_PRODS =', `window.DT_GLOBAL_PRODS = ${prodsJson};`);
         }
-    } else {
-        if (html.includes('window.SERVER_ORDERS')) {
-            const ordersJson = safeJsonInline(dash.orders);
-            html = html.replace(/window\.SERVER_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.SERVER_ORDERS = ${ordersJson};`);
+        if (html.indexOf('window.DT_GLOBAL_ORDERS') !== -1 || html.indexOf('window.SERVER_ORDERS') !== -1 || html.indexOf('window.DT_SHIPPING_ORDERS') !== -1) {
+            const ordersJson = safeJsonInline(dash.orders || []);
+            if (html.indexOf('window.DT_GLOBAL_ORDERS') !== -1) {
+                html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_ORDERS =', `window.DT_GLOBAL_ORDERS = ${ordersJson};`);
+            }
+            if (html.indexOf('window.SERVER_ORDERS') !== -1) {
+                html = replaceSingleLineAssignment(html, 'window.SERVER_ORDERS =', `window.SERVER_ORDERS = ${ordersJson};`);
+            }
+            if (html.indexOf('window.DT_SHIPPING_ORDERS') !== -1) {
+                html = replaceSingleLineAssignment(html, 'window.DT_SHIPPING_ORDERS =', `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+            }
         }
-        if (html.includes('window.DT_SHIPPING_ORDERS')) {
-            const ordersJson = safeJsonInline(dash.orders);
-            html = html.replace(/window\.DT_SHIPPING_ORDERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+        if (html.indexOf('window.DT_ORDER_PRODUCTS') !== -1) {
+            const prodsJson = safeJsonInline(dash.products || []);
+            html = replaceSingleLineAssignment(html, 'window.DT_ORDER_PRODUCTS =', `window.DT_ORDER_PRODUCTS = ${prodsJson};`);
         }
-    }
-    if (html.includes('window.DT_ORDER_PRODUCTS')) {
-        const prodsJson = safeJsonInline(dash.products);
-        html = html.replace(/window\.DT_ORDER_PRODUCTS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_ORDER_PRODUCTS = ${prodsJson};`);
-    }
-    if (html.includes('window.DT_GLOBAL_PARTNERS')) {
-        const partnersJson = safeJsonInline(dash.partners);
-        html = html.replace(/window\.DT_GLOBAL_PARTNERS\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_GLOBAL_PARTNERS = ${partnersJson};`);
-    }
-    if (html.includes('window.DT_AVAILABLE_CATEGORIES')) {
-        const catsJson = safeJsonInline(dash.categories_list);
-        html = html.replace(/window\.DT_AVAILABLE_CATEGORIES\s*=\s*\[[^\r\n]*\];/g, () => `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`);
-    }
-    if (html.includes('window.dbCustomersData')) {
-        const customersRawJson = safeJsonInline(dash.customers_raw || []);
-        html = html.replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
-    }
-    if (html.includes('window.dtSegmentRows') || html.includes('const exportRows =')) {
-        const mappedRows = (dash.customers_raw || []).map((c) => {
-            const orders = Number(c.total_orders ?? c.orders_count ?? 0);
-            const spend = Number(c.lifetime_spend ?? 0);
-            return {
-                id: Number(c.id),
-                name: String(c.name || ''),
-                phone: String(c.phone || ''),
-                email: String(c.email || ''),
-                city: String(c.city || ''),
-                state: String(c.state || ''),
-                type: String(c.type || 'retail'),
-                tier: String(c.tier || 'Standard'),
-                gstin: String(c.gstin || ''),
-                status: String(c.status || 'active'),
-                spend,
-                orders,
-                aov: orders > 0 ? Math.round(spend / orders) : '',
-                last_order: c.last_order_date || '',
-                joined: String(c.created_at || '').slice(0, 10),
-            };
-        });
-        const customersRowsJson = safeJsonInline(mappedRows);
-        html = html.replace(/window\.dtSegmentRows\s*=\s*\[[^\r\n]*\];/g, () => `window.dtSegmentRows = ${customersRowsJson};`);
-        html = html.replace(/const exportRows\s*=\s*\[[^\r\n]*\];/g, () => `const exportRows = ${customersRowsJson};`);
+        if (html.indexOf('window.DT_GLOBAL_PARTNERS') !== -1) {
+            const partnersJson = safeJsonInline(dash.partners || []);
+            html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_PARTNERS =', `window.DT_GLOBAL_PARTNERS = ${partnersJson};`);
+        }
+        if (html.indexOf('window.DT_AVAILABLE_CATEGORIES') !== -1) {
+            const catsJson = safeJsonInline(dash.categories_list || []);
+            html = replaceSingleLineAssignment(html, 'window.DT_AVAILABLE_CATEGORIES =', `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`);
+        }
+        if (html.indexOf('window.dbCustomersData') !== -1) {
+            const customersRawJson = safeJsonInline(dash.customers_raw || []);
+            html = replaceSingleLineAssignment(html, 'window.dbCustomersData =', `window.dbCustomersData = ${customersRawJson};`);
+        }
+        if (html.indexOf('window.dtSegmentRows') !== -1 || html.indexOf('const exportRows =') !== -1) {
+            const mappedRows = (dash.customers_raw || []).map((c) => {
+                const orders = Number(c.total_orders ?? c.orders_count ?? 0);
+                const spend = Number(c.lifetime_spend ?? 0);
+                return {
+                    id: Number(c.id),
+                    name: String(c.name || ''),
+                    phone: String(c.phone || ''),
+                    email: String(c.email || ''),
+                    city: String(c.city || ''),
+                    state: String(c.state || ''),
+                    type: String(c.type || 'retail'),
+                    tier: String(c.tier || 'Standard'),
+                    gstin: String(c.gstin || ''),
+                    status: String(c.status || 'active'),
+                    spend,
+                    orders,
+                    aov: orders > 0 ? Math.round(spend / orders) : '',
+                    last_order: c.last_order_date || '',
+                    joined: String(c.created_at || '').slice(0, 10),
+                };
+            });
+            const customersRowsJson = safeJsonInline(mappedRows);
+            html = replaceSingleLineAssignment(html, 'window.dtSegmentRows =', `window.dtSegmentRows = ${customersRowsJson};`);
+            html = replaceSingleLineAssignment(html, 'const exportRows =', `const exportRows = ${customersRowsJson};`);
+        }
     }
 
     const specRules = `<script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/admin/*"},{"not":{"href_matches":"/admin/logout*"}},{"not":{"href_matches":"/admin/login*"}},{"not":{"href_matches":"*delete*"}},{"not":{"href_matches":"*remove*"}},{"not":{"href_matches":"*download*"}}]},"eagerness":"moderate"}]}</script>`;
@@ -522,21 +601,31 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
   w.__dtCsrfPatched=true;window.fetch=w;
 })();
 </script>`;
-    html = html.replace(
-        /<meta\s+name=["']csrf-token["'][^>]*>/gi,
-        () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
-    );
-    const adminBrand = await getBrandIdentity(env);
-    html = applyBrandHtml(html, adminBrand);
-    const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
-    if (html.toLowerCase().includes('</head>')) {
-        html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
+    if (html.indexOf('name="csrf-token"') !== -1 || html.indexOf("name='csrf-token'") !== -1) {
+        html = html.replace(
+            /<meta\s+name=["']csrf-token["'][^>]*>/i,
+            () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
+        );
     }
+    const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
+    html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
     const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf28"></script>`;
-    html = html.toLowerCase().includes('</body>')
-        ? injectBeforeLastTag(html, '</body>', bridgeTag)
-        : `${bridgeHeadScript}\n${html}\n${bridgeTag}`;
+    html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
+    const htmlMs = Date.now() - htmlT0;
+    const totalMs = Date.now() - reqT0;
+    if (totalMs > 250) {
+        console.warn(
+            JSON.stringify({
+                event: 'slow_admin_render',
+                path,
+                mode: needsFullDash ? 'full' : 'slim',
+                data_ms: dataMs,
+                html_ms: htmlMs,
+                total_ms: totalMs,
+            })
+        );
+    }
     const adminHeaders = new Headers({
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store, no-cache, must-revalidate, private',
@@ -545,6 +634,8 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         'x-frame-options': 'SAMEORIGIN',
         'referrer-policy': 'strict-origin-when-cross-origin',
         'x-dt-edge': 'cloudflare-workers-admin-d1',
+        'x-dt-dash-mode': needsFullDash ? 'full' : 'slim',
+        'server-timing': `data;dur=${dataMs}, html;dur=${htmlMs}, total;dur=${totalMs}`,
     });
     if (session.sidNew) {
         adminHeaders.append('set-cookie', buildCookieHeader(SID_COOKIE, session.sid, 86400 * 30, true));
@@ -1499,14 +1590,14 @@ ${pdpBootstrapLines}
         `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
     html = applyBrandHtml(html, storeBrand);
-    html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
-    if (html.toLowerCase().includes('</head>')) {
-        html = injectBeforeFirstTag(
-            html,
-            '</head>',
-            `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
-        );
+    if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
+        html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     }
+    html = injectBeforeFirstTag(
+        html,
+        '</head>',
+        `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
+    );
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');

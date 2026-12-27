@@ -273,11 +273,25 @@ export async function clearRateLimit(env, key) {
 }
 
 let runtimeSchemaSynced = false;
+let runtimeSchemaPromise = null;
+const RUNTIME_SCHEMA_VERSION = '2026-12-28-v36';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
-    runtimeSchemaSynced = true;
-    const alterStmts = [
+    if (runtimeSchemaPromise) return runtimeSchemaPromise;
+    runtimeSchemaPromise = (async () => {
+        try {
+            const verRow = await env.DB.prepare(
+                "SELECT value FROM settings WHERE key_name = 'runtime_schema_version' LIMIT 1"
+            ).first();
+            if (verRow && String(verRow.value || '') === RUNTIME_SCHEMA_VERSION) {
+                runtimeSchemaSynced = true;
+                return;
+            }
+        } catch {
+            // settings table may not exist yet on a brand-new database; fall through to apply DDL once.
+        }
+        const alterStmts = [
         "CREATE TABLE IF NOT EXISTS homepage_sections (id INTEGER PRIMARY KEY AUTOINCREMENT, section_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, subtitle TEXT DEFAULT '', display_order INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1)",
         "CREATE TABLE IF NOT EXISTS social_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT DEFAULT 'whatsapp', title TEXT NOT NULL, handle TEXT DEFAULT '', url TEXT NOT NULL, display_order INTEGER DEFAULT 1, status TEXT DEFAULT 'active')",
         "CREATE TABLE IF NOT EXISTS cms_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, content TEXT DEFAULT '', status TEXT DEFAULT 'published', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -699,13 +713,34 @@ export async function ensureRuntimeSchema(env) {
         `CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number)`,
         `CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number)`,
     ];
-    for (const sql of alterStmts) {
-        try {
-            await env.DB.prepare(sql).run();
-        } catch {
-            // Column/table already exists
+        // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
+        const chunkSize = 15;
+        for (let i = 0; i < alterStmts.length; i += chunkSize) {
+            const chunk = alterStmts.slice(i, i + chunkSize);
+            await Promise.all(
+                chunk.map(async (sql) => {
+                    try {
+                        await env.DB.prepare(sql).run();
+                    } catch {
+                        // Column/table already exists (handles both sync prepare and async run errors)
+                    }
+                })
+            );
         }
-    }
+        try {
+            await env.DB.prepare(
+                "INSERT INTO settings (key_name, value, value_text) VALUES ('runtime_schema_version', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+            )
+                .bind(RUNTIME_SCHEMA_VERSION, RUNTIME_SCHEMA_VERSION)
+                .run();
+        } catch {
+            // Non-fatal if settings table lacks value_text on legacy mock DBs
+        }
+        runtimeSchemaSynced = true;
+    })().finally(() => {
+        runtimeSchemaPromise = null;
+    });
+    return runtimeSchemaPromise;
 }
 
 export async function pushNotification(env, { user_id = null, customer_id = null, type = 'info', title = '', message = '', link = '' } = {}) {
@@ -2916,7 +2951,11 @@ export function applyBrandText(input, brandName) {
 export function applyBrandHtml(html, brand) {
     const rawName = String((brand && brand.name) || brand || "DT Brand's").trim() || "DT Brand's";
     const src = String(html ?? '');
-    if (!src || !/jai\s+hanuman/i.test(src)) return src;
+    if (!src) return src;
+    // Ultra-fast case-insensitive check before allocating or scanning
+    if (src.indexOf('Hanuman') === -1 && src.indexOf('hanuman') === -1 && !/jai\s+hanuman/i.test(src)) {
+        return src;
+    }
 
     const htmlSafe = rawName
         .replace(/&/g, '&amp;')
@@ -2947,14 +2986,16 @@ export function applyBrandHtml(html, brand) {
             .replace(/AI\s+Concierge\s*(?:•|&bull;)\s*Jai\s+Hanuman\s+Tex/gi, `AI Concierge • ${rep}`)
             .replace(/Jai\s+Hanuman\s+Tex/gi, rep);
 
-    // Replace ONLY inside JS string literals per-line (handles regex literals like /'/ safely)
     const replaceInsideJsStrings = (code) => {
-        if (!/jai\s+hanuman/i.test(code)) return code;
+        if (code.indexOf('Hanuman') === -1 && code.indexOf('hanuman') === -1 && !/jai\s+hanuman/i.test(code)) {
+            return code;
+        }
         return code
             .split('\n')
             .map((line) => {
-                if (!/jai\s+hanuman/i.test(line)) return line;
-                // Single left-to-right pass handles both "..." and '...' (and HTML quotes nested inside) cleanly
+                if (line.indexOf('Hanuman') === -1 && line.indexOf('hanuman') === -1 && !/jai\s+hanuman/i.test(line)) {
+                    return line;
+                }
                 return line.replace(/"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g, (full, dInner, sInner) => {
                     if (dInner !== undefined) {
                         return /jai\s+hanuman/i.test(dInner) ? '"' + replaceInText(dInner, jsDoubleSafe) + '"' : full;
@@ -2965,17 +3006,41 @@ export function applyBrandHtml(html, brand) {
             .join('\n');
     };
 
-    // Process <script> blocks separately from HTML markup
-    return src.replace(/(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi, (full, openTag, attrs, body, closeTag) => {
-        if (!/jai\s+hanuman/i.test(body)) return full;
-        if (/application\/ld\+json/i.test(attrs || '')) {
-            return openTag + replaceInText(body, jsDoubleSafe) + closeTag;
+    // O(n) indexOf scanner avoids backtracking lookahead regexes across 400 KB HTML pages.
+    let out = '';
+    let pos = 0;
+    const len = src.length;
+    while (pos < len) {
+        const sStart = src.indexOf('<script', pos);
+        if (sStart === -1) {
+            const tail = src.slice(pos);
+            out += tail.indexOf('Hanuman') !== -1 || tail.indexOf('hanuman') !== -1 ? replaceInText(tail, htmlSafe) : tail;
+            break;
         }
-        return openTag + replaceInsideJsStrings(body) + closeTag;
-    }).replace(/(^|<\/script>)([\s\S]*?)(?=<script\b|$)/gi, (full, prefix, chunk) => {
-        if (!/jai\s+hanuman/i.test(chunk)) return full;
-        return prefix + replaceInText(chunk, htmlSafe);
-    });
+        const chunk = src.slice(pos, sStart);
+        out += chunk.indexOf('Hanuman') !== -1 || chunk.indexOf('hanuman') !== -1 ? replaceInText(chunk, htmlSafe) : chunk;
+        const openEnd = src.indexOf('>', sStart + 7);
+        if (openEnd === -1) {
+            out += src.slice(sStart);
+            break;
+        }
+        const openTag = src.slice(sStart, openEnd + 1);
+        const sClose = src.indexOf('</script>', openEnd + 1);
+        if (sClose === -1) {
+            out += src.slice(sStart);
+            break;
+        }
+        const body = src.slice(openEnd + 1, sClose);
+        if (body.indexOf('Hanuman') === -1 && body.indexOf('hanuman') === -1) {
+            out += openTag + body + '</script>';
+        } else if (openTag.indexOf('ld+json') !== -1) {
+            out += openTag + replaceInText(body, jsDoubleSafe) + '</script>';
+        } else {
+            out += openTag + replaceInsideJsStrings(body) + '</script>';
+        }
+        pos = sClose + 9;
+    }
+    return out;
 }
 
 // ── Authoritative Order Pricing Engine (Single Source of Truth from D1 `settings`) ──

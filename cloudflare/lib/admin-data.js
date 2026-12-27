@@ -106,11 +106,85 @@ function buildSalesSeries(orders, range) {
 
 let _adminDashCache = null;
 let _adminDashCacheTs = 0;
-const ADMIN_DASH_CACHE_TTL_MS = 8000;
+let _adminSidebarCache = null;
+let _adminSidebarCacheTs = 0;
+const ADMIN_DASH_CACHE_TTL_MS = 12000;
 
 export function invalidateAdminDashboardCache() {
     _adminDashCache = null;
     _adminDashCacheTs = 0;
+    _adminSidebarCache = null;
+    _adminSidebarCacheTs = 0;
+}
+
+/**
+ * Lightweight 1-query sidebar context for non-dashboard admin pages (e.g. /admin/products/add.php,
+ * /admin/products/edit.php, /admin/system/*) so they never trigger the 17-query dashboard builder.
+ */
+export async function buildAdminSidebarCounts(env, opts = {}) {
+    const nowMs = Date.now();
+    if (!opts?.fresh && _adminSidebarCache && nowMs - _adminSidebarCacheTs < ADMIN_DASH_CACHE_TTL_MS) {
+        return { ..._adminSidebarCache, services: getStorageStatus(env) };
+    }
+    if (!opts?.fresh && _adminDashCache && nowMs - _adminDashCacheTs < ADMIN_DASH_CACHE_TTL_MS) {
+        return {
+            hasOrders: _adminDashCache.hasOrders,
+            sidebar_counts: _adminDashCache.sidebar_counts,
+            kpis: {
+                total_orders: _adminDashCache.kpis.total_orders,
+                total_products: _adminDashCache.kpis.total_products,
+                total_categories: _adminDashCache.kpis.total_categories,
+                total_customers: _adminDashCache.kpis.total_customers,
+            },
+            services: getStorageStatus(env),
+        };
+    }
+    let row = {};
+    try {
+        row =
+            (await env.DB.prepare(
+                `SELECT
+                    (SELECT COUNT(*) FROM products) AS products,
+                    (SELECT COUNT(*) FROM categories WHERE status = 'active') AS categories,
+                    (SELECT COUNT(*) FROM orders WHERE LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled')) AS orders,
+                    (SELECT COUNT(*) FROM customers WHERE type IN ('wholesale','wholesaler')) AS wholesale,
+                    (SELECT COUNT(*) FROM customers WHERE type = 'reseller') AS resellers,
+                    (SELECT COUNT(*) FROM customers) AS customers,
+                    (SELECT COUNT(*) FROM customers WHERE status = 'pending') AS pending_trade,
+                    (SELECT COUNT(*) FROM reviews WHERE status = 'pending') AS reviews_pending,
+                    (SELECT COUNT(*) FROM notifications_log WHERE status = 'failed') AS notifications_failed,
+                    (SELECT COUNT(*) FROM media_files) AS media_files,
+                    (SELECT COUNT(*) FROM email_outbox) AS email_outbox`
+            ).first()) || {};
+    } catch {
+        row = {};
+    }
+    const slim = {
+        hasOrders: Number(row.orders || 0) > 0,
+        sidebar_counts: {
+            products: Number(row.products || 0),
+            categories: Number(row.categories || 0),
+            orders: Number(row.orders || 0),
+            wholesale: Number(row.wholesale || 0),
+            resellers: Number(row.resellers || 0),
+            customers: Number(row.customers || 0),
+            pending_trade: Number(row.pending_trade || 0),
+            reviews_pending: Number(row.reviews_pending || 0),
+            notifications_failed: Number(row.notifications_failed || 0),
+            media_files: Number(row.media_files || 0),
+            email_outbox: Number(row.email_outbox || 0),
+        },
+        kpis: {
+            total_orders: Number(row.orders || 0),
+            total_products: Number(row.products || 0),
+            total_categories: Number(row.categories || 0),
+            total_customers: Number(row.customers || 0),
+        },
+        services: getStorageStatus(env),
+    };
+    _adminSidebarCache = slim;
+    _adminSidebarCacheTs = nowMs;
+    return slim;
 }
 
 export async function buildAdminDashboardPayload(env, opts = {}) {
