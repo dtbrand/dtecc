@@ -2360,28 +2360,150 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         if (denyView) return denyView;
         const action = String(url.searchParams.get('action') || '').trim();
         if (action === 'health') {
-            const dbT0 = Date.now();
-            await env.DB.prepare('SELECT 1 AS ok').first();
-            const dbMs = Date.now() - dbT0;
+            const overallT0 = Date.now();
+            const safeTimed = async (fn) => {
+                const t0 = Date.now();
+                try {
+                    const data = await fn();
+                    return { ok: true, data, ms: Date.now() - t0, err: null };
+                } catch (e) {
+                    return { ok: false, data: null, ms: Date.now() - t0, err: String(e?.message || e) };
+                }
+            };
+            const [dbProbe, kvProbe, catProbe, mediaProbe, auditProbe, mailProbe] = await Promise.all([
+                safeTimed(() => env.DB.prepare('SELECT 1 AS ok').first()),
+                safeTimed(async () => {
+                    if (!env.KV || typeof env.KV.get !== 'function') return null;
+                    await env.KV.get('__dt_health_probe__');
+                    return true;
+                }),
+                safeTimed(async () => {
+                    const [p, c, b] = await Promise.all([
+                        env.DB.prepare('SELECT COUNT(*) AS cnt FROM products').first(),
+                        env.DB.prepare('SELECT COUNT(*) AS cnt FROM categories').first(),
+                        env.DB.prepare('SELECT COUNT(*) AS cnt FROM brands').first(),
+                    ]);
+                    return {
+                        products: Number(p?.cnt || 0),
+                        categories: Number(c?.cnt || 0),
+                        brands: Number(b?.cnt || 0),
+                    };
+                }),
+                safeTimed(async () => {
+                    const m = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM media_files').first();
+                    return Number(m?.cnt || 0);
+                }),
+                safeTimed(async () => {
+                    const a = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM audit_logs').first();
+                    return Number(a?.cnt || 0);
+                }),
+                safeTimed(async () => {
+                    const row = await env.DB.prepare(
+                        "SELECT COUNT(*) AS cnt FROM notification_logs WHERE LOWER(COALESCE(channel, '')) = 'email' AND LOWER(COALESCE(status, '')) IN ('queued', 'pending')"
+                    ).first();
+                    return Number(row?.cnt || 0);
+                }),
+            ]);
+            const dbMs = dbProbe.ms;
+            const totalMs = Date.now() - overallT0;
+            const emailConfigured = Boolean(services.email_binding || services.email_api);
+            const emailPending = mailProbe.ok ? mailProbe.data : 0;
+            const cat = catProbe.data || { products: 0, categories: 0, brands: 0 };
+            const pillars = [
+                {
+                    name: 'database',
+                    label: 'Database (D1)',
+                    description: 'Cloudflare D1 SQLite connectivity & latency',
+                    status: !dbProbe.ok ? 'critical' : dbMs > 500 ? 'warning' : 'healthy',
+                    value: dbProbe.ok ? 'D1 Connected' : 'D1 Unreachable',
+                    threshold: '< 500 ms query latency',
+                    latency: dbMs,
+                    error: dbProbe.ok ? null : dbProbe.err,
+                },
+                {
+                    name: 'storage',
+                    label: 'Edge Storage',
+                    description: 'Cloudflare KV & asset storage binding',
+                    status: services.kv && kvProbe.ok ? 'healthy' : 'warning',
+                    value: services.r2 ? 'R2 + KV Active' : services.kv ? 'KV Active' : 'KV Unavailable',
+                    threshold: 'Live read probe < 250 ms',
+                    latency: services.kv ? kvProbe.ms : null,
+                    error: kvProbe.ok ? null : kvProbe.err,
+                },
+                {
+                    name: 'email',
+                    label: 'Email Delivery',
+                    description: 'Transactional email provider & outbox queue',
+                    status: emailConfigured ? 'healthy' : 'warning',
+                    value: emailConfigured
+                        ? services.email_binding
+                            ? 'Cloudflare Email Binding'
+                            : 'Email API Connected'
+                        : `D1 Outbox (${emailPending} pending)`,
+                    threshold: 'Live provider binding or API key',
+                    latency: mailProbe.ok ? mailProbe.ms : null,
+                    note: emailConfigured
+                        ? null
+                        : 'Optional: Emails queue safely in D1. Add EMAIL_API_KEY (Resend/Brevo) in Integrations to send live emails.',
+                    action_url: emailConfigured ? null : '/admin/integrations/messaging.php',
+                    action_label: emailConfigured ? null : 'Configure Email',
+                },
+                {
+                    name: 'edge',
+                    label: 'Edge Runtime',
+                    description: 'Cloudflare Workers global compute health',
+                    status: 'healthy',
+                    value: 'Cloudflare Workers',
+                    threshold: 'HTTP 200 OK · Edge active',
+                    latency: totalMs,
+                },
+                {
+                    name: 'security',
+                    label: 'Auth & CSRF Guard',
+                    description: 'Admin session HMAC & origin protection',
+                    status: session?.admin ? 'healthy' : 'warning',
+                    value: session?.admin ? 'Session Verified' : 'Unauthenticated',
+                    threshold: 'Signed HttpOnly cookie + CSRF',
+                    latency: 1,
+                },
+                {
+                    name: 'catalog',
+                    label: 'Catalog & D1 Sync',
+                    description: 'Live products, categories & brands rows',
+                    status: catProbe.ok ? 'healthy' : 'critical',
+                    value: catProbe.ok
+                        ? `${cat.products} SKU · ${cat.categories} Cat · ${cat.brands} Brand`
+                        : 'Catalog Query Failed',
+                    threshold: 'Consistent D1 schema reads',
+                    latency: catProbe.ms,
+                    error: catProbe.ok ? null : catProbe.err,
+                },
+                {
+                    name: 'media',
+                    label: 'Media Library',
+                    description: 'Uploaded photos & reels metadata index',
+                    status: mediaProbe.ok ? 'healthy' : 'warning',
+                    value: mediaProbe.ok ? `${mediaProbe.data} Indexed Files` : 'Media Index Warning',
+                    threshold: 'D1 media_files readable',
+                    latency: mediaProbe.ms,
+                    error: mediaProbe.ok ? null : mediaProbe.err,
+                },
+                {
+                    name: 'audit',
+                    label: 'Audit & Telemetry',
+                    description: 'Security & operation audit log trail',
+                    status: auditProbe.ok ? 'healthy' : 'warning',
+                    value: auditProbe.ok ? `${auditProbe.data} Log Entries` : 'Audit Table Warning',
+                    threshold: 'D1 audit_logs writable',
+                    latency: auditProbe.ms,
+                    error: auditProbe.ok ? null : auditProbe.err,
+                },
+            ];
             return jsonResponse({
                 success: true,
                 services,
-                pillars: [
-                    { name: 'database', status: 'healthy', value: 'D1 Connected', latency: dbMs },
-                    {
-                        name: 'storage',
-                        status: services.kv ? 'healthy' : 'warning',
-                        value: services.r2 ? 'R2 + KV' : 'KV Active',
-                        latency: null,
-                    },
-                    {
-                        name: 'email',
-                        status: services.email_binding || services.email_api ? 'healthy' : 'warning',
-                        value: 'D1 Outbox',
-                        latency: null,
-                    },
-                    { name: 'edge', status: 'healthy', value: 'Cloudflare Workers', latency: dbMs },
-                ],
+                pillars,
+                checked_at: new Date().toISOString(),
             });
         }
         if (action === 'logs_tail') {

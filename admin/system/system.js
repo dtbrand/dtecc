@@ -297,26 +297,59 @@ function sysNormalizeHealthStatus(status) {
     return 'unknown';
 }
 
+function sysPillarIconSvg(name, cls) {
+    const stroke = cls === 'pass' ? '#15803D' : cls === 'warn' ? '#B45309' : cls === 'fail' ? '#DC2626' : '#64748B';
+    const attrs = `width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`;
+    const map = {
+        database: `<svg ${attrs}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`,
+        storage: `<svg ${attrs}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+        email: `<svg ${attrs}><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`,
+        edge: `<svg ${attrs}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+        security: `<svg ${attrs}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+        catalog: `<svg ${attrs}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+        media: `<svg ${attrs}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+        audit: `<svg ${attrs}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+    };
+    return map[String(name || '').toLowerCase()] || `<svg ${attrs}><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>`;
+}
+
+function sysBannerIconSvg(overall) {
+    if (overall === 'pass') {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>';
+    }
+    if (overall === 'warn') {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    }
+    return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+}
+
 function sysRenderHealthPillarCard(p) {
     const cls = sysNormalizeHealthStatus(p.status);
     const hasLat = typeof p.latency === 'number' && Number.isFinite(p.latency);
     const latency = hasLat ? Math.round(p.latency) : null;
-    const latPct = latency === null ? 0 : Math.min(100, Math.round((latency / 500) * 100));
+    const latPct = latency === null ? 0 : Math.min(100, Math.max(4, Math.round((latency / 500) * 100)));
     const latColor =
-        latency === null ? '#64748B' : latency < 50 ? '#15803D' : latency < 200 ? '#D4AF37' : '#DC2626';
+        latency === null ? '#64748B' : latency < 100 ? '#15803D' : latency < 300 ? '#B45309' : '#DC2626';
     const bdColor =
         cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
     const bgColor =
         cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
     const rawName = String(p.name || 'service');
-    const title = rawName.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const title = p.label ? String(p.label) : rawName.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const desc = p.description ? String(p.description) : 'Live runtime health check';
+    const noteHtml = p.note
+        ? `<div style="margin-top:10px;padding:8px 10px;background:#FEF3C7;border:1px solid #FDE68A;border-radius:7px;font-size:11px;color:#92400E;font-weight:600;line-height:1.4;">${sysEscapeHtml(p.note)}${
+              p.action_url
+                  ? ` <a href="${sysEscapeHtml(p.action_url)}" style="color:#78350F;font-weight:800;text-decoration:underline;white-space:nowrap;">${sysEscapeHtml(p.action_label || 'Configure')} →</a>`
+                  : ''
+          }</div>`
+        : '';
     return `
-        <div class="sys-health-card sys-health-card-detail ${cls}" data-pillar="${sysEscapeHtml(rawName)}" style="background:${bgColor};border:1.5px solid ${bdColor};">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div class="sys-health-card sys-health-card-detail ${cls}" data-pillar="${sysEscapeHtml(rawName)}" style="background:${bgColor};border:1.5px solid ${bdColor};display:flex;flex-direction:column;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px;">
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <div class="sys-health-icon ${cls}" style="width:36px;height:36px;border-radius:10px;">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+                    <div class="sys-health-icon ${cls}" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;">
+                        ${sysPillarIconSvg(rawName, cls)}
                     </div>
                     <div style="min-width:0;">
                         <div style="font-size:13.5px;font-weight:800;color:#111827;letter-spacing:-.01em;">${sysEscapeHtml(title)}</div>
@@ -325,15 +358,18 @@ function sysRenderHealthPillarCard(p) {
                 </div>
                 <span class="sys-health-badge ${cls}" style="flex-shrink:0;">${cls.toUpperCase()}</span>
             </div>
-            <div class="sys-health-value sys-health-value-text">${sysEscapeHtml(p.value ?? '—')}</div>
-            ${p.threshold ? `<div style="font-size:11px;color:#64748B;margin-bottom:4px;">Threshold: ${sysEscapeHtml(p.threshold)}</div>` : ''}
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-                <div style="font-size:10.5px;color:#94A3B8;font-weight:600;">Response time</div>
-                <div class="sys-health-meta" style="font-size:11px;font-weight:800;color:${latColor};margin-top:0;">${latency === null ? '—' : `${latency} ms`}</div>
+            <div class="sys-health-value sys-health-value-text" style="font-size:15px;">${sysEscapeHtml(p.value ?? '—')}</div>
+            ${p.threshold ? `<div style="font-size:10.5px;color:#64748B;margin-bottom:4px;">Threshold: ${sysEscapeHtml(p.threshold)}</div>` : ''}
+            <div style="margin-top:auto;padding-top:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div style="font-size:10.5px;color:#94A3B8;font-weight:600;">Response time</div>
+                    <div class="sys-health-meta" style="font-size:11px;font-weight:800;color:${latColor};margin-top:0;">${latency === null ? '—' : `${latency} ms`}</div>
+                </div>
+                <div class="sys-latency-bar-outer">
+                    <div class="sys-latency-bar-inner" style="width:${latPct}%;background:${latColor};"></div>
+                </div>
             </div>
-            <div class="sys-latency-bar-outer">
-                <div class="sys-latency-bar-inner" style="width:${latPct}%;background:${latColor};"></div>
-            </div>
+            ${noteHtml}
             ${p.error ? `<div style="margin-top:10px;padding:8px 10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:7px;font-size:11px;color:#DC2626;font-weight:600;">${sysEscapeHtml(p.error)}</div>` : ''}
         </div>
     `;
@@ -348,52 +384,33 @@ async function sysRefreshHealth() {
         const data = await res.json();
         if (!data || !Array.isArray(data.pillars) || data.pillars.length === 0) return;
 
-        const existingNames = Array.from(grid.querySelectorAll('[data-pillar]')).map((el) =>
-            el.getAttribute('data-pillar')
-        );
-        const liveNames = data.pillars.map((p) => String(p.name || ''));
-        const sameSet =
-            existingNames.length === liveNames.length &&
-            liveNames.every((n) => existingNames.includes(n));
-
-        if (!sameSet) {
-            grid.innerHTML = data.pillars.map(sysRenderHealthPillarCard).join('');
-        } else {
-            data.pillars.forEach((p) => {
-                const cls = sysNormalizeHealthStatus(p.status);
-                const card = grid.querySelector(`.sys-health-card[data-pillar="${p.name}"]`);
-                if (!card) return;
-                card.className = `sys-health-card sys-health-card-detail ${cls}`;
-                card.style.borderColor =
-                    cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
-                card.style.background =
-                    cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
-                const badge = card.querySelector('.sys-health-badge');
-                if (badge) {
-                    badge.className = `sys-health-badge ${cls}`;
-                    badge.textContent = cls.toUpperCase();
-                }
-                const val = card.querySelector('.sys-health-value');
-                if (val && p.value != null) val.textContent = p.value;
-                const meta = card.querySelector('.sys-health-meta');
-                if (meta && typeof p.latency === 'number') meta.textContent = `${Math.round(p.latency)} ms`;
-            });
-        }
+        grid.innerHTML = data.pillars.map(sysRenderHealthPillarCard).join('');
 
         const passCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'pass').length;
-        const warnCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'warn').length;
+        const warnPillars = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'warn');
+        const warnCount = warnPillars.length;
         const failCount = data.pillars.filter((p) => sysNormalizeHealthStatus(p.status) === 'fail').length;
+        const onlyEmailWarn = warnCount === 1 && String(warnPillars[0].name || '') === 'email';
         const overall = failCount > 0 ? 'fail' : warnCount > 0 ? 'warn' : 'pass';
         const banner = document.getElementById('sysOverallBanner');
+        const iconWrap = document.getElementById('sysOverallIcon');
         const titleEl = document.getElementById('sysOverallTitle');
         const metaEl = document.getElementById('sysOverallMeta');
         if (banner) banner.className = `sys-overall-banner ${overall}`;
+        if (iconWrap) {
+            iconWrap.innerHTML = sysBannerIconSvg(overall);
+        } else if (banner) {
+            const firstIcon = banner.querySelector('svg');
+            if (firstIcon && firstIcon.parentElement) firstIcon.parentElement.innerHTML = sysBannerIconSvg(overall);
+        }
         if (titleEl) {
             titleEl.textContent =
                 overall === 'pass'
-                    ? '100% Operational — All Systems Go'
+                    ? `100% Operational — All ${data.pillars.length} Pillars Healthy`
                     : overall === 'warn'
-                      ? 'Degraded Performance — Attention Required'
+                      ? onlyEmailWarn
+                          ? 'Core Systems Healthy — Email Provider Optional'
+                          : 'Attention Recommended — Review Warnings'
                       : 'CRITICAL FAILURE — Immediate Action Required';
         }
         if (metaEl) {
