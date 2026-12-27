@@ -471,12 +471,12 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
                         <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                     </button>
 
-                    <button class="card-mobile-qv-btn quick-view-btn" data-id="<?= (int)$p['id'] ?>" aria-label="Quick View <?= htmlspecialchars($pName) ?>">
+                    <button type="button" class="card-mobile-qv-btn quick-view-btn" data-id="<?= (int)$p['id'] ?>" aria-label="Quick View <?= htmlspecialchars($pName) ?>" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(<?= (int)$p['id'] ?>);}else if(typeof window.openQuickViewModal==='function'){window.openQuickViewModal(<?= (int)$p['id'] ?>);}">
                         <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </button>
 
                     <div class="card-quick-view" aria-hidden="true">
-                        <button class="quick-view-btn" data-id="<?= (int)$p['id'] ?>">Quick View</button>
+                        <button type="button" class="quick-view-btn" data-id="<?= (int)$p['id'] ?>" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV==='function'){window.openQV(<?= (int)$p['id'] ?>);}else if(typeof window.openQuickViewModal==='function'){window.openQuickViewModal(<?= (int)$p['id'] ?>);}">Quick View</button>
                     </div>
 
                     <!-- Share Button on Photo (Directly Above Category Tag) -->
@@ -565,7 +565,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
 <script>
         window.shopProductsData = <?= json_encode(array_values($products)) ?>;
     </script>
-    <script src="/assets/js/shop.js?v=shop10"></script>
+    <script src="/assets/js/shop.js?v=shop11"></script>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <?php include_once __DIR__ . '/Shared/reels.php'; ?>

@@ -1217,12 +1217,14 @@ input[type='range'].sf-range::-moz-range-thumb {
     border-radius: 50% !important;
     padding: 0 !important;
     margin: 0 !important;
-    background: rgba(248, 246, 240, 0.88);
+    background: rgba(248, 246, 240, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 3;
+    z-index: 4;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
     transition: all var(--transition);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
@@ -1242,6 +1244,7 @@ input[type='range'].sf-range::-moz-range-thumb {
     stroke-width: 2;
     fill: none;
     flex-shrink: 0;
+    pointer-events: none;
 }
 
 @media (min-width: 1024px) {
@@ -1280,11 +1283,14 @@ input[type='range'].sf-range::-moz-range-thumb {
     opacity: 0;
     transform: translateY(6px);
     transition: all var(--transition);
+    pointer-events: none;
     z-index: 2;
 }
-.product-card:hover .card-quick-view {
+.product-card:hover .card-quick-view,
+.product-card:focus-within .card-quick-view {
     opacity: 1;
     transform: translateY(0);
+    pointer-events: auto;
 }
 .quick-view-btn {
     font-family: var(--font-sans);
@@ -1389,7 +1395,8 @@ input[type='range'].sf-range::-moz-range-thumb {
     justify-content: center;
     color: var(--dark-gold);
     cursor: pointer;
-    z-index: 3;
+    z-index: 4;
+    pointer-events: auto;
     transition: all var(--transition);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
@@ -1408,6 +1415,7 @@ input[type='range'].sf-range::-moz-range-thumb {
     stroke: currentColor;
     stroke-width: 2.2;
     fill: none;
+    pointer-events: none;
 }
 
 .card-info-text-row {
