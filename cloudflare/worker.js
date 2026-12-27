@@ -372,6 +372,11 @@ async function handleAdminRoutes(request, url, env, session) {
         const customersRawJson = safeJsonInline(dash.customers_raw || []);
         html = html.replace(/window\.dbCustomersData\s*=\s*\[[^\r\n]*\];/g, () => `window.dbCustomersData = ${customersRawJson};`);
     }
+    if (html.includes('window.dtSegmentRows') || html.includes('const exportRows =')) {
+        const customersRowsJson = safeJsonInline(dash.customers_raw || []);
+        html = html.replace(/window\.dtSegmentRows\s*=\s*\[[^\r\n]*\];/g, () => `window.dtSegmentRows = ${customersRowsJson};`);
+        html = html.replace(/const exportRows\s*=\s*\[[^\r\n]*\];/g, () => `const exportRows = ${customersRowsJson};`);
+    }
 
     const specRules = `<script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/admin/*"},{"not":{"href_matches":"/admin/logout*"}},{"not":{"href_matches":"/admin/login*"}},{"not":{"href_matches":"*delete*"}},{"not":{"href_matches":"*remove*"}},{"not":{"href_matches":"*download*"}}]},"eagerness":"moderate"}]}</script>`;
     const bridgeHeadScript = `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />

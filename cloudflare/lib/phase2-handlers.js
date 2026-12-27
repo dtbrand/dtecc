@@ -5584,7 +5584,7 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                 const errMsg = String(stObj.errors?.[0]?.title || stObj.errors?.[0]?.message || '');
                 const errCode = stObj.errors?.[0]?.code ? `[#${stObj.errors[0].code}] ` : '';
                 const fullErr = `${errCode}${errMsg}`.trim().slice(0, 300);
-                await env.DB.prepare('UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != "" THEN ? ELSE error_message END WHERE template_key = ?')
+                await env.DB.prepare("UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END WHERE template_key = ?")
                     .bind(next, fullErr, fullErr, pid)
                     .run()
                     .catch(() => null);
