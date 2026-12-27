@@ -1,0 +1,1702 @@
+/**
+ * DT Brand's Admin Lazy Module: extended
+ * Loaded on-demand ONLY for matching /admin/* routes.
+ */
+(function () {
+    'use strict';
+    var C = window.__dtHydratorCore;
+    if (!C) return;
+    var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+
+    // 12. EXTENDED MODULES HYDRATOR (Payments, Returns/Refunds, Reports,
+    //     Pricing, Shipping, Customers Analytics/Segments, Marketing,
+    //     Notifications/WhatsApp, Reviews, Catalogue, Users Audit/Sessions)
+    // =========================================================================
+    function hydrateExtendedModules() {
+        var fmtNum = function (v) {
+            return Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        };
+        var dtBadge = function (txt, tone) {
+            var cls = tone || 'gray';
+            return '<span class="adm-badge ' + cls + '">' + esc(txt) + '</span>';
+        };
+        var triggerCsvDownload = function (filename, headers, rows) {
+            var escapeCsv = function (c) {
+                var s = String(c == null ? '' : c);
+                return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            };
+            var lines = [headers.map(escapeCsv).join(',')];
+            rows.forEach(function (r) {
+                lines.push(r.map(escapeCsv).join(','));
+            });
+            var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        };
+
+        // --- A. PAYMENTS MODULE ---
+        if (path.indexOf('/admin/payments') === 0) {
+            apiJson('/api/payments.php?action=transactions').then(function (data) {
+                if (!data || !data.success) return;
+                var txs = Array.isArray(data.transactions) ? data.transactions : [];
+                var orders = Array.isArray(data.orders) ? data.orders : [];
+
+                if (path === '/admin/payments/' || path === '/admin/payments/index.php' || path === '/admin/payments') {
+                    var kpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                    var captured = 0,
+                        pendingAmt = 0,
+                        refundedAmt = 0,
+                        failedCnt = 0;
+                    txs.forEach(function (t) {
+                        var st = String(t.status || '').toLowerCase();
+                        var amt = Number(t.amount || 0);
+                        if (st === 'captured' || st === 'paid') captured += amt;
+                        else if (st === 'pending' || st === 'awaiting_verification') pendingAmt += amt;
+                        else if (st === 'refunded') refundedAmt += amt;
+                        else if (st === 'failed') failedCnt++;
+                    });
+                    if (!txs.length && orders.length) {
+                        orders.forEach(function (o) {
+                            var ps = String(o.payment_status || '').toLowerCase();
+                            var amt = Number(o.total_amount || 0);
+                            if (ps === 'paid') captured += amt;
+                            else if (ps === 'refunded') refundedAmt += amt;
+                            else pendingAmt += amt;
+                        });
+                    }
+                    if (kpis[0]) kpis[0].innerHTML = inr(captured);
+                    if (kpis[1]) kpis[1].innerHTML = inr(pendingAmt);
+                    if (kpis[2]) kpis[2].innerHTML = inr(refundedAmt);
+                    if (kpis[3]) kpis[3].textContent = String(failedCnt);
+
+                    var tbody = document.querySelector('#paymentsLedgerTable tbody, .adm-table tbody');
+                    if (tbody) {
+                        tbody.innerHTML = txs.length
+                            ? txs
+                                  .map(function (t) {
+                                      var st = String(t.status || 'pending').toLowerCase();
+                                      var tone =
+                                          st === 'captured' || st === 'paid'
+                                              ? 'success'
+                                              : st === 'refunded'
+                                                ? 'gold'
+                                                : st === 'failed'
+                                                  ? 'danger'
+                                                  : 'amber';
+                                      return (
+                                          '<tr>' +
+                                          '<td>#' +
+                                          esc(t.id) +
+                                          '</td>' +
+                                          '<td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td>' +
+                                          '<td>' +
+                                          esc(t.customer_name || 'Customer') +
+                                          (t.customer_phone
+                                              ? '<div style="font-size:11px;color:#64748B;">' +
+                                                esc(t.customer_phone) +
+                                                '</div>'
+                                              : '') +
+                                          '</td>' +
+                                          '<td>' +
+                                          dtBadge(String(t.gateway || 'upi').toUpperCase(), 'gray') +
+                                          '</td>' +
+                                          '<td><strong>' +
+                                          inr(t.amount || 0) +
+                                          '</strong></td>' +
+                                          '<td><code style="font-size:11px;">' +
+                                          esc(t.utr_number || t.gateway_payment_id || t.gateway_order_id || '—') +
+                                          '</code></td>' +
+                                          '<td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td>' +
+                                          '<td>' +
+                                          dtBadge(st.toUpperCase(), tone) +
+                                          '</td>' +
+                                          '</tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748B;">No payment transactions recorded yet in D1.</td></tr>';
+                    }
+                } else if (path.indexOf('/admin/payments/pending') === 0) {
+                    var pendTxs = txs.filter(function (t) {
+                        var st = String(t.status || '').toLowerCase();
+                        return st === 'pending' || st === 'awaiting_verification';
+                    });
+                    var pBadge = document.querySelector('.adm-page-title .adm-badge');
+                    if (pBadge) pBadge.textContent = pendTxs.length + ' Pending';
+                    var pBody = document.querySelector('.adm-table tbody');
+                    if (pBody) {
+                        pBody.innerHTML = pendTxs.length
+                            ? pendTxs
+                                  .map(function (t) {
+                                      return (
+                                          '<tr>' +
+                                          '<td>#' +
+                                          esc(t.id) +
+                                          '</td>' +
+                                          '<td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td>' +
+                                          '<td>' +
+                                          esc(t.customer_name || 'Buyer') +
+                                          '</td>' +
+                                          '<td>' +
+                                          dtBadge(String(t.gateway || 'direct_upi').toUpperCase(), 'amber') +
+                                          '</td>' +
+                                          '<td><strong>' +
+                                          inr(t.amount || 0) +
+                                          '</strong></td>' +
+                                          '<td><code>' +
+                                          esc(t.utr_number || t.gateway_payment_id || 'Awaiting UTR') +
+                                          '</code></td>' +
+                                          '<td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td>' +
+                                          '<td style="text-align:right;white-space:nowrap;">' +
+                                          '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-approve-utr="' +
+                                          esc(t.id) +
+                                          '" data-order-num="' +
+                                          esc(t.order_number || '') +
+                                          '">Approve UTR</button> ' +
+                                          '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-reject-utr="' +
+                                          esc(t.id) +
+                                          '" data-order-num="' +
+                                          esc(t.order_number || '') +
+                                          '">Reject</button>' +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#15803D;font-weight:700;">Zero pending UPI / UTR verifications! All settlements clear.</td></tr>';
+                        pBody.querySelectorAll('[data-approve-utr]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                fetch('/api/payments.php', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'approve_utr',
+                                        transaction_id: Number(btn.getAttribute('data-approve-utr')),
+                                        order_number: btn.getAttribute('data-order-num'),
+                                    }),
+                                }).then(function () {
+                                    window.location.reload();
+                                });
+                            });
+                        });
+                        pBody.querySelectorAll('[data-reject-utr]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                fetch('/api/payments.php', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'reject_utr',
+                                        transaction_id: Number(btn.getAttribute('data-reject-utr')),
+                                        order_number: btn.getAttribute('data-order-num'),
+                                        reason: 'UTR mismatch rejected by admin',
+                                    }),
+                                }).then(function () {
+                                    window.location.reload();
+                                });
+                            });
+                        });
+                    }
+                } else if (path.indexOf('/admin/payments/successful') === 0) {
+                    var cap = txs.filter(function (t) {
+                        return ['captured', 'paid', 'success'].indexOf(String(t.status || '').toLowerCase()) !== -1;
+                    });
+                    var totCap = cap.reduce(function (s, t) {
+                        return s + Number(t.amount || 0);
+                    }, 0);
+                    var sBadge = document.querySelector('.adm-page-title .adm-badge');
+                    if (sBadge) sBadge.innerHTML = inr(totCap) + ' Verified';
+                    var sBody = document.querySelector('.adm-table tbody');
+                    if (sBody) {
+                        sBody.innerHTML = cap.length
+                            ? cap
+                                  .map(function (t) {
+                                      return (
+                                          '<tr><td>#' +
+                                          esc(t.id) +
+                                          '</td><td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td><td>' +
+                                          esc(t.customer_name || 'Buyer') +
+                                          '</td><td>' +
+                                          esc(t.gateway || 'upi') +
+                                          '</td><td><strong>' +
+                                          inr(t.amount || 0) +
+                                          '</strong></td><td><code>' +
+                                          esc(t.utr_number || t.gateway_payment_id || '—') +
+                                          '</code></td><td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td><td>' +
+                                          dtBadge('CAPTURED', 'success') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748B;">No settled payment transactions found yet.</td></tr>';
+                    }
+                } else if (path.indexOf('/admin/payments/refunds') === 0) {
+                    var refs = txs.filter(function (t) {
+                        return String(t.status || '').toLowerCase() === 'refunded';
+                    });
+                    var rBadge = document.querySelector('.adm-page-title .adm-badge');
+                    if (rBadge) rBadge.textContent = refs.length + ' Refunds';
+                    var rBody = document.querySelector('.adm-table tbody');
+                    if (rBody) {
+                        rBody.innerHTML = refs.length
+                            ? refs
+                                  .map(function (t) {
+                                      return (
+                                          '<tr><td>#' +
+                                          esc(t.id) +
+                                          '</td><td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td><td>' +
+                                          esc(t.customer_name || 'Customer') +
+                                          '</td><td><strong>' +
+                                          inr(t.amount || 0) +
+                                          '</strong></td><td><code>' +
+                                          esc(t.gateway_payment_id || t.utr_number || '—') +
+                                          '</code></td><td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td><td>' +
+                                          dtBadge('REFUNDED', 'gold') +
+                                          '</td><td><a href="/admin/orders/" class="dt-btn dt-btn-pale dt-btn-sm" style="text-decoration:none;">View Order</a></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748B;">Zero processed refunds or chargebacks recorded.</td></tr>';
+                    }
+                } else if (path.indexOf('/admin/payments/failed') === 0) {
+                    var failed = txs.filter(function (t) {
+                        return String(t.status || '').toLowerCase() === 'failed';
+                    });
+                    var risk = failed.reduce(function (s, t) {
+                        return s + Number(t.amount || 0);
+                    }, 0);
+                    var fkpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                    if (fkpis[0]) fkpis[0].innerHTML = inr(risk);
+                    if (fkpis[1]) fkpis[1].textContent = String(failed.length);
+                    if (fkpis[2])
+                        fkpis[2].textContent = String(
+                            failed.filter(function (t) {
+                                return !!t.recovered_at;
+                            }).length
+                        );
+                    var fBadge = document.querySelector('.adm-page-title .adm-badge');
+                    if (fBadge) fBadge.textContent = failed.length + ' Incidents';
+                    var fBody = document.querySelector('.adm-table tbody');
+                    if (fBody) {
+                        fBody.innerHTML = failed.length
+                            ? failed
+                                  .map(function (t) {
+                                      return (
+                                          '<tr><td>#' +
+                                          esc(t.id) +
+                                          '</td><td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td><td>' +
+                                          esc(t.customer_name || 'Customer') +
+                                          '</td><td>' +
+                                          esc(t.gateway || '—') +
+                                          '</td><td><strong>' +
+                                          inr(t.amount || 0) +
+                                          '</strong></td><td>' +
+                                          esc(t.failure_reason || 'Bank / Gateway Declined') +
+                                          '</td><td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td><td>' +
+                                          dtBadge('FAILED', 'danger') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#15803D;font-weight:700;">No failed payments recorded!</td></tr>';
+                    }
+                } else if (path.indexOf('/admin/payments/razorpay') === 0) {
+                    var rzp = txs.filter(function (t) {
+                        return String(t.gateway || '').toLowerCase() === 'razorpay';
+                    });
+                    var rzpBody = document.querySelector('.adm-table tbody');
+                    if (rzpBody) {
+                        rzpBody.innerHTML = rzp.length
+                            ? rzp
+                                  .map(function (t) {
+                                      return (
+                                          '<tr><td>#' +
+                                          esc(t.id) +
+                                          '</td><td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td><td>' +
+                                          esc(t.customer_name || 'Buyer') +
+                                          '</td><td>' +
+                                          inr(t.amount || 0) +
+                                          '</td><td>' +
+                                          dtBadge(String(t.status || '').toUpperCase(), 'success') +
+                                          '</td><td><code>' +
+                                          esc(t.gateway_payment_id || '—') +
+                                          '</code></td><td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td><td><a href="/admin/orders/" class="dt-btn dt-btn-pale dt-btn-sm">Order</a></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748B;">No Razorpay transactions yet.</td></tr>';
+                    }
+                } else if (path.indexOf('/admin/payments/reconciliation') === 0) {
+                    var txByOrder = {};
+                    txs.forEach(function (t) {
+                        if (t.order_number) txByOrder[t.order_number] = t;
+                    });
+                    var matchedAmt = 0,
+                        discAmt = 0,
+                        unpaidCap = 0;
+                    var reconRows = orders.map(function (o) {
+                        var tx = txByOrder[o.order_number] || null;
+                        var ordAmt = Number(o.total_amount || 0);
+                        var gwAmt = tx ? Number(tx.amount || 0) : 0;
+                        var ps = String(o.payment_status || 'pending').toLowerCase();
+                        var diff = Math.abs(ordAmt - gwAmt);
+                        var st = 'matched';
+                        var notes = 'Balanced across Storefront D1 & Gateway';
+                        if (!tx && ps === 'pending') {
+                            st = 'unpaid_order';
+                            notes = 'Pending payment capture';
+                            discAmt += ordAmt;
+                        } else if (tx && String(tx.status || '') === 'captured' && ps !== 'paid') {
+                            st = 'discrepancy';
+                            unpaidCap++;
+                            discAmt += diff;
+                            notes = 'Gateway captured but order unmarked';
+                        } else if (tx && diff > 0.5) {
+                            st = 'discrepancy';
+                            discAmt += diff;
+                            notes = 'Amount variance detected';
+                        } else {
+                            matchedAmt += ordAmt;
+                        }
+                        return (
+                            '<tr><td><strong>' +
+                            esc(o.order_number) +
+                            '</strong></td><td><strong>' +
+                            inr(ordAmt) +
+                            '</strong></td><td>' +
+                            dtBadge(ps.toUpperCase(), ps === 'paid' ? 'success' : 'amber') +
+                            '</td><td>' +
+                            dtBadge(
+                                tx
+                                    ? String(tx.gateway || 'upi').toUpperCase()
+                                    : String(o.payment_method || 'COD').toUpperCase(),
+                                'gray'
+                            ) +
+                            '</td><td>' +
+                            inr(gwAmt) +
+                            '</td><td><strong style="color:' +
+                            (diff > 0.5 ? '#DC2626' : '#15803D') +
+                            ';">' +
+                            inr(diff) +
+                            '</strong></td><td><code>' +
+                            esc(tx ? tx.utr_number || tx.gateway_payment_id || '—' : '—') +
+                            '</code></td><td>' +
+                            dtBadge(
+                                st.replace('_', ' ').toUpperCase(),
+                                st === 'matched' ? 'success' : st === 'unpaid_order' ? 'danger' : 'amber'
+                            ) +
+                            '</td><td style="font-size:0.75rem;color:#64748B;">' +
+                            esc(notes) +
+                            '</td></tr>'
+                        );
+                    });
+                    var rkpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                    if (rkpis[0]) rkpis[0].textContent = String(orders.length);
+                    if (rkpis[1]) rkpis[1].innerHTML = inr(matchedAmt);
+                    if (rkpis[2]) rkpis[2].innerHTML = inr(discAmt);
+                    if (rkpis[3]) rkpis[3].textContent = String(unpaidCap);
+                    var rBodyEl = document.querySelector('#reconTable tbody');
+                    if (rBodyEl)
+                        rBodyEl.innerHTML = reconRows.length
+                            ? reconRows.join('')
+                            : '<tr><td colspan="9" style="text-align:center;padding:24px;color:#64748B;">No orders to reconcile.</td></tr>';
+                } else if (
+                    path.indexOf('/admin/payments/audit') === 0 ||
+                    path.indexOf('/admin/payments/webhooks') === 0
+                ) {
+                    var aBody = document.querySelector('.adm-table tbody');
+                    if (aBody) {
+                        aBody.innerHTML = txs.length
+                            ? txs
+                                  .map(function (t) {
+                                      return (
+                                          '<tr><td>#' +
+                                          esc(t.id) +
+                                          '</td><td><strong>' +
+                                          esc(t.order_number || '—') +
+                                          '</strong></td><td>' +
+                                          esc(t.gateway || 'upi') +
+                                          '</td><td>' +
+                                          inr(t.amount || 0) +
+                                          '</td><td>' +
+                                          dtBadge(String(t.status || '').toUpperCase(), 'gold') +
+                                          '</td><td><code>' +
+                                          esc(t.gateway_payment_id || t.utr_number || '—') +
+                                          '</code></td><td>' +
+                                          esc((t.created_at || '').slice(0, 16)) +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No webhook or payment events logged in D1 yet.</td></tr>';
+                    }
+                }
+            });
+        }
+
+        // --- B. ORDERS: RETURNS & REFUNDS ---
+        if (path.indexOf('/admin/orders/returns') === 0) {
+            apiJson('/api/orders.php?action=returns_list').then(function (data) {
+                if (!data || !data.success) return;
+                var list = Array.isArray(data.returns) ? data.returns : [];
+                var s = data.stats || {};
+                var setText = function (id, txt) {
+                    var el = document.getElementById(id);
+                    if (el) el.textContent = txt;
+                };
+                setText('rmaTotalActiveBadge', String(s.total || list.length) + ' Records');
+                setText('rmaTabAllCnt', String(s.total || list.length));
+                setText('rmaTabReqCnt', String(s.requested || 0));
+                setText('rmaTabAppCnt', String(s.approved || 0));
+                setText('rmaTabRecCnt', String(s.received || 0));
+                setText('rmaTabCompCnt', String(s.completed || 0));
+                var amtEl = document.getElementById('rmaKpiTotalAmt');
+                if (amtEl) amtEl.innerHTML = inr(s.total_amount || 0);
+                setText('rmaKpiPendingCnt', String(s.requested || 0));
+                setText('rmaKpiApprovedCnt', String(s.approved || 0));
+                setText('rmaKpiCompletedCnt', String(s.completed || 0));
+                var tbody = document.getElementById('rmaTableBody');
+                if (tbody) {
+                    tbody.innerHTML = list.length
+                        ? list
+                              .map(function (r) {
+                                  var rmaCode = 'RMA-' + r.id;
+                                  var st = String(r.status || 'requested').toLowerCase();
+                                  return (
+                                      '<tr id="row-' +
+                                      esc(rmaCode) +
+                                      '" data-rma="' +
+                                      esc(rmaCode) +
+                                      '" data-id="' +
+                                      esc(r.id) +
+                                      '" data-order="' +
+                                      esc(r.order_number || '') +
+                                      '" data-customer="' +
+                                      esc(r.customer_name || 'Buyer') +
+                                      '" data-phone="' +
+                                      esc(r.customer_phone || '') +
+                                      '" data-item="' +
+                                      esc(r.reason || 'Return Request') +
+                                      '" data-amount="' +
+                                      esc(r.refund_amount || 0) +
+                                      '" data-status="' +
+                                      esc(st) +
+                                      '">' +
+                                      '<td><strong>' +
+                                      esc(rmaCode) +
+                                      '</strong></td>' +
+                                      '<td>' +
+                                      esc(r.order_number || '—') +
+                                      '</td>' +
+                                      '<td>' +
+                                      esc(r.customer_name || 'Buyer') +
+                                      '</td>' +
+                                      '<td>' +
+                                      esc(r.reason || 'Quality / Size Exchange') +
+                                      '</td>' +
+                                      '<td><strong>' +
+                                      inr(r.refund_amount || 0) +
+                                      '</strong></td>' +
+                                      '<td>' +
+                                      dtBadge(
+                                          st.toUpperCase(),
+                                          st === 'completed' || st === 'approved'
+                                              ? 'success'
+                                              : st === 'rejected'
+                                                ? 'danger'
+                                                : 'amber'
+                                      ) +
+                                      '</td>' +
+                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.dtInspectRma && window.dtInspectRma(\'' +
+                                      escJs(rmaCode) +
+                                      '\')">Inspect</button></td>' +
+                                      '</tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748B;">No customer return / RMA requests recorded yet. Live returns submitted from orders or storefront will appear here.</td></tr>';
+                }
+            });
+        }
+
+        if (path.indexOf('/admin/orders/refunds') === 0) {
+            apiJson('/api/payments.php?action=transactions').then(function (data) {
+                if (!data || !data.success) return;
+                var txs = Array.isArray(data.transactions) ? data.transactions : [];
+                var orders = Array.isArray(data.orders) ? data.orders : [];
+                var rows = [];
+                txs.forEach(function (t) {
+                    if (String(t.status || '').toLowerCase() === 'refunded') {
+                        rows.push({
+                            id: 'REF-' + t.id,
+                            tx_id: t.id,
+                            order_number: t.order_number || '—',
+                            customer: t.customer_name || 'Buyer',
+                            phone: t.customer_phone || '',
+                            amount: Number(t.amount || 0),
+                            gateway: t.gateway || 'upi',
+                            status: 'settled',
+                            created_at: t.created_at || '',
+                        });
+                    }
+                });
+                orders.forEach(function (o) {
+                    var ps = String(o.payment_status || '').toLowerCase();
+                    var fs = String(o.fulfillment_status || '').toLowerCase();
+                    if (
+                        (ps === 'refunded' || fs === 'cancelled') &&
+                        !rows.some(function (r) {
+                            return r.order_number === o.order_number;
+                        })
+                    ) {
+                        rows.push({
+                            id: 'ORD-' + o.id,
+                            tx_id: 0,
+                            order_number: o.order_number || '—',
+                            customer: o.customer_name || 'Buyer',
+                            phone: o.customer_phone || '',
+                            amount: Number(o.total_amount || 0),
+                            gateway: o.payment_method || 'upi',
+                            status: ps === 'refunded' ? 'settled' : 'pending',
+                            created_at: o.created_at || '',
+                        });
+                    }
+                });
+                var kpis = document.querySelectorAll('.dt-master-kpi-card .dt-kpi-main-number');
+                var pend = rows.filter(function (r) {
+                    return r.status === 'pending';
+                });
+                var sett = rows.filter(function (r) {
+                    return r.status === 'settled';
+                });
+                var totAmt = rows.reduce(function (s, r) {
+                    return s + r.amount;
+                }, 0);
+                if (kpis[0]) kpis[0].innerHTML = inr(totAmt);
+                if (kpis[1]) kpis[1].textContent = String(pend.length);
+                if (kpis[2]) kpis[2].textContent = String(sett.length);
+                if (kpis[3]) kpis[3].textContent = String(rows.length);
+                var subSmalls = document.querySelectorAll('.dt-refund-subnav-pill small');
+                if (subSmalls[0]) subSmalls[0].textContent = String(rows.length);
+                if (subSmalls[1]) subSmalls[1].textContent = String(pend.length);
+                if (subSmalls[2]) subSmalls[2].textContent = String(sett.length);
+
+                var tbody = document.getElementById('refundTableBody');
+                if (tbody) {
+                    tbody.innerHTML = rows.length
+                        ? rows
+                              .map(function (r) {
+                                  return (
+                                      '<tr id="row-' +
+                                      esc(r.id) +
+                                      '" data-ref="' +
+                                      esc(r.id) +
+                                      '" data-order="' +
+                                      esc(r.order_number) +
+                                      '" data-customer="' +
+                                      esc(r.customer) +
+                                      '" data-phone="' +
+                                      esc(r.phone) +
+                                      '" data-amount="' +
+                                      esc(r.amount) +
+                                      '" data-gateway="' +
+                                      esc(r.gateway) +
+                                      '" data-status="' +
+                                      esc(r.status) +
+                                      '">' +
+                                      '<td><strong>' +
+                                      esc(r.id) +
+                                      '</strong></td>' +
+                                      '<td>' +
+                                      esc(r.order_number) +
+                                      '</td>' +
+                                      '<td>' +
+                                      esc(r.customer) +
+                                      '</td>' +
+                                      '<td><strong>' +
+                                      inr(r.amount) +
+                                      '</strong></td>' +
+                                      '<td>' +
+                                      esc(String(r.gateway).toUpperCase()) +
+                                      '</td>' +
+                                      '<td>' +
+                                      dtBadge(r.status.toUpperCase(), r.status === 'settled' ? 'success' : 'amber') +
+                                      '</td>' +
+                                      '<td>' +
+                                      esc(r.created_at.slice(0, 10)) +
+                                      '</td>' +
+                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.openRefundModal && window.openRefundModal(\'' +
+                                      escJs(r.id) +
+                                      '\')">Process</button></td>' +
+                                      '</tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="8" style="text-align:center;padding:32px;color:#64748B;">No refund requests or cancelled prepaid orders in D1.</td></tr>';
+                }
+            });
+        }
+
+        // --- C. REPORTS SUITE ---
+        if (path.indexOf('/admin/reports') === 0) {
+            var seg = path.replace(/\/$/, '').split('/').pop().replace('.php', '').replace('.html', '');
+            var rType = seg === 'reports' || seg === 'index' || seg === '' ? 'sales' : seg;
+            apiJson('/api/reports.php?action=data&type=' + encodeURIComponent(rType)).then(function (data) {
+                if (!data || !data.success) return;
+                var sum = data.summary || data.data || {};
+                var setKpis = function (vals) {
+                    var els = document.querySelectorAll(
+                        '.dt-report-kpi-card .dt-report-kpi-val, .dt-gst-kpi-card .dt-gst-kpi-val'
+                    );
+                    vals.forEach(function (v, idx) {
+                        if (els[idx] && v !== undefined) els[idx].innerHTML = v;
+                    });
+                };
+                if (rType === 'gst') {
+                    var hsn = Array.isArray(data.hsn_breakdown) ? data.hsn_breakdown : [];
+                    var totTaxable = hsn.reduce(function (s, r) {
+                        return s + Number(r.taxable_value || 0);
+                    }, 0);
+                    var totTax = hsn.reduce(function (s, r) {
+                        return s + Number(r.gst_amount || 0);
+                    }, 0);
+                    var totGross = hsn.reduce(function (s, r) {
+                        return s + Number(r.gross_value || Number(r.taxable_value || 0) + Number(r.gst_amount || 0));
+                    }, 0);
+                    setKpis([inr(totGross), inr(totTaxable), inr(totTax), String(hsn.length) + ' HSN Codes']);
+                    var gBody = document.querySelector('table.adm-table tbody, table.dt-report-table tbody');
+                    if (gBody) {
+                        gBody.innerHTML = hsn.length
+                            ? hsn
+                                  .map(function (r) {
+                                      var halfTax = Number(r.gst_amount || 0) / 2;
+                                      var gross = Number(
+                                          r.gross_value || Number(r.taxable_value || 0) + Number(r.gst_amount || 0)
+                                      );
+                                      return (
+                                          '<tr><td><code>' +
+                                          esc(r.hsn || r.hsn_code || '5007') +
+                                          '</code></td><td>' +
+                                          esc(r.category || r.category_name || 'Silk Sarees') +
+                                          '</td><td>' +
+                                          esc(r.items || r.line_count || 0) +
+                                          '</td><td>' +
+                                          inr(r.taxable_value || 0) +
+                                          '</td><td>' +
+                                          esc(r.gst_rate || '5%') +
+                                          '</td><td>' +
+                                          inr(halfTax) +
+                                          '</td><td>' +
+                                          inr(halfTax) +
+                                          '</td><td><strong>' +
+                                          inr(gross) +
+                                          '</strong></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748B;">No GST invoices generated yet.</td></tr>';
+                    }
+                } else {
+                    var rows = Array.isArray(data.items || data.rows || (data.data && data.data.items))
+                        ? data.items || data.rows || data.data.items
+                        : [];
+                    setKpis([
+                        inr(sum.gross_sales || sum.revenue || 0),
+                        String(sum.total_orders || 0),
+                        inr(sum.avg_order_value || 0),
+                        inr(sum.total_tax || 0),
+                    ]);
+                    var rBody = document.querySelector('table.dt-report-table tbody, table.adm-table tbody');
+                    if (rBody && rows.length) {
+                        var thCount =
+                            (rBody.closest('table') && rBody.closest('table').querySelectorAll('thead th').length) || 5;
+                        rBody.innerHTML = rows
+                            .slice(0, 50)
+                            .map(function (r) {
+                                var cols = Object.keys(r);
+                                var cells = cols.slice(0, thCount).map(function (k) {
+                                    var val = r[k];
+                                    if (
+                                        /amount|total|price|sales|value|revenue|discount|tax/i.test(k) &&
+                                        typeof val === 'number'
+                                    )
+                                        return '<td><strong>' + inr(val) + '</strong></td>';
+                                    return '<td>' + esc(val == null ? '—' : val) + '</td>';
+                                });
+                                while (cells.length < thCount) cells.push('<td>—</td>');
+                                return '<tr>' + cells.join('') + '</tr>';
+                            })
+                            .join('');
+                    } else if (rBody && !rows.length && rType !== 'export') {
+                        var colsCnt =
+                            (rBody.closest('table') && rBody.closest('table').querySelectorAll('thead th').length) || 5;
+                        rBody.innerHTML =
+                            '<tr><td colspan="' +
+                            colsCnt +
+                            '" style="text-align:center;padding:24px;color:#64748B;">No live ' +
+                            esc(rType) +
+                            ' report records yet.</td></tr>';
+                    }
+                }
+            });
+            document.querySelectorAll('[data-export-type]').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var t = btn.getAttribute('data-export-type') || 'sales';
+                    window.location.href =
+                        '/api/reports.php?action=export&type=' + encodeURIComponent(t) + '&format=csv';
+                });
+            });
+        }
+
+        // --- D. PRICING MATRIX & HISTORY ---
+        if (path.indexOf('/admin/pricing') === 0) {
+            var isHistory = path.indexOf('/history') !== -1;
+            apiJson('/api/pricing.php?action=' + (isHistory ? 'history' : 'matrix')).then(function (data) {
+                if (!data || !data.success) return;
+                if (isHistory) {
+                    var hItems = Array.isArray(data.items || data.history) ? data.items || data.history : [];
+                    var statsEl = document.querySelectorAll('.ph-stat-num');
+                    if (statsEl[0]) statsEl[0].textContent = String(hItems.length);
+                    if (statsEl[2])
+                        statsEl[2].textContent = String(
+                            new Set(
+                                hItems.map(function (x) {
+                                    return x.product_id;
+                                })
+                            ).size
+                        );
+                    var hBody = document.querySelector('.dt-component-table tbody, .adm-table tbody');
+                    if (hBody) {
+                        hBody.innerHTML = hItems.length
+                            ? hItems
+                                  .map(function (r) {
+                                      var diff = Number(r.new_price || 0) - Number(r.old_price || 0);
+                                      return (
+                                          '<tr><td>' +
+                                          esc((r.created_at || '').slice(0, 16)) +
+                                          '</td><td><strong>' +
+                                          esc(r.product_title || 'Product #' + r.product_id) +
+                                          '</strong></td><td>' +
+                                          esc(r.product_type || 'full_set') +
+                                          '</td><td>' +
+                                          esc(r.role_tier || 'wholesale') +
+                                          '</td><td>' +
+                                          esc(r.field_name || 'price') +
+                                          '</td><td>' +
+                                          inr(r.old_price || 0) +
+                                          '</td><td><strong>' +
+                                          inr(r.new_price || 0) +
+                                          '</strong></td><td>' +
+                                          dtBadge(
+                                              (diff >= 0 ? '+' : '') + fmtNum(diff),
+                                              diff >= 0 ? 'amber' : 'success'
+                                          ) +
+                                          '</td><td>' +
+                                          esc(r.admin_name || 'Admin') +
+                                          '</td><td>' +
+                                          esc(r.reason || 'Rate update') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="10" style="text-align:center;padding:36px;color:#64748B;">No price modification history recorded in D1 yet.</td></tr>';
+                    }
+                    return;
+                }
+                if (path.indexOf('/discounts') !== -1) {
+                    var cps = Array.isArray(data.coupons) ? data.coupons : [];
+                    var dBody = document.querySelector('.adm-table tbody');
+                    if (dBody) {
+                        dBody.innerHTML = cps.length
+                            ? cps
+                                  .map(function (c) {
+                                      var discTxt =
+                                          String(c.discount_type || '').toLowerCase() === 'flat'
+                                              ? inr(c.discount_value || 0) + ' off'
+                                              : Number(c.discount_value || 0) + '% off';
+                                      return (
+                                          '<tr><td><code style="background:#FAF5E8;padding:3px 8px;border-radius:6px;color:#8A681F;font-weight:800;">' +
+                                          esc(c.code) +
+                                          '</code></td><td>' +
+                                          discTxt +
+                                          '</td><td>' +
+                                          inr(c.min_order_value || 0) +
+                                          '</td><td>' +
+                                          (Number(c.max_discount || 0) > 0 ? inr(c.max_discount) : '—') +
+                                          '</td><td>' +
+                                          dtBadge(
+                                              String(c.status || 'active').toUpperCase(),
+                                              c.status === 'active' ? 'success' : 'gray'
+                                          ) +
+                                          '</td><td style="text-align:right;"><a href="/admin/marketing/coupons.php" class="dt-btn dt-btn-pale dt-btn-sm" style="text-decoration:none;">Manage</a></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748B;">No coupons configured.</td></tr>';
+                    }
+                    return;
+                }
+                var bands = Array.isArray(data.bands) ? data.bands : [];
+                var pKpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                var totSkus = bands.reduce(function (s, b) {
+                    return s + Number(b.sku_count || 0);
+                }, 0);
+                var avgRet = bands.length
+                    ? bands.reduce(function (s, b) {
+                          return s + Number(b.avg_retail || 0);
+                      }, 0) / bands.length
+                    : 0;
+                var avgWs = bands.length
+                    ? bands.reduce(function (s, b) {
+                          return s + Number(b.avg_wholesale || 0);
+                      }, 0) / bands.length
+                    : 0;
+                var avgRes = bands.length
+                    ? bands.reduce(function (s, b) {
+                          return s + Number(b.avg_reseller || 0);
+                      }, 0) / bands.length
+                    : 0;
+                if (pKpis[0]) pKpis[0].textContent = String(totSkus);
+                if (pKpis[1]) pKpis[1].innerHTML = inr(avgRet);
+                if (pKpis[2]) pKpis[2].innerHTML = inr(avgWs);
+                if (pKpis[3]) pKpis[3].innerHTML = inr(avgRes);
+
+                var mBody = document.querySelector('.adm-table tbody');
+                if (mBody && bands.length) {
+                    if (path.indexOf('/retail') !== -1) {
+                        mBody.innerHTML = bands
+                            .map(function (b) {
+                                var disc =
+                                    b.avg_mrp > 0
+                                        ? Math.max(0, Math.round(((b.avg_mrp - b.avg_retail) / b.avg_mrp) * 100))
+                                        : 0;
+                                return (
+                                    '<tr><td><strong>' +
+                                    esc(b.category) +
+                                    '</strong></td><td>' +
+                                    esc(b.sku_count) +
+                                    '</td><td>' +
+                                    inr(b.avg_mrp || b.avg_retail) +
+                                    '</td><td>' +
+                                    inr(b.avg_retail) +
+                                    '</td><td>' +
+                                    dtBadge(disc + '% off', 'success') +
+                                    '</td><td style="text-align:right;"><a href="/admin/products/" class="dt-btn dt-btn-pale dt-btn-sm">Open Products</a></td></tr>'
+                                );
+                            })
+                            .join('');
+                    } else if (path.indexOf('/wholesale') !== -1) {
+                        mBody.innerHTML = bands
+                            .map(function (b) {
+                                return (
+                                    '<tr><td><strong>' +
+                                    esc(b.category) +
+                                    '</strong></td><td>' +
+                                    esc(b.sku_count) +
+                                    '</td><td><strong style="color:#8A681F;">' +
+                                    inr(b.avg_wholesale) +
+                                    ' / pc</strong></td><td><strong style="color:#15803D;">' +
+                                    inr(b.avg_full_set || b.avg_wholesale) +
+                                    ' / pc</strong></td><td style="text-align:right;"><a href="/admin/products/" class="dt-btn dt-btn-pale dt-btn-sm">Open Products</a></td></tr>'
+                                );
+                            })
+                            .join('');
+                    } else if (path.indexOf('/reseller') !== -1) {
+                        mBody.innerHTML = bands
+                            .map(function (b) {
+                                var marg =
+                                    b.avg_retail > 0
+                                        ? Math.round(((b.avg_retail - b.avg_reseller) / b.avg_retail) * 100)
+                                        : 0;
+                                return (
+                                    '<tr><td><strong>' +
+                                    esc(b.category) +
+                                    '</strong></td><td>' +
+                                    esc(b.sku_count) +
+                                    '</td><td>' +
+                                    inr(b.avg_retail) +
+                                    '</td><td>' +
+                                    inr(b.avg_reseller) +
+                                    '</td><td>' +
+                                    dtBadge(marg + '%', 'success') +
+                                    '</td><td style="text-align:right;"><a href="/admin/products/" class="dt-btn dt-btn-pale dt-btn-sm">Open Products</a></td></tr>'
+                                );
+                            })
+                            .join('');
+                    } else {
+                        mBody.innerHTML = bands
+                            .map(function (b) {
+                                return (
+                                    '<tr><td><strong>' +
+                                    esc(b.category) +
+                                    '</strong></td><td>' +
+                                    esc(b.sku_count) +
+                                    '</td><td>' +
+                                    inr(b.avg_retail) +
+                                    '</td><td>' +
+                                    inr(b.avg_reseller) +
+                                    '</td><td><strong style="color:#8A681F;">' +
+                                    inr(b.avg_wholesale) +
+                                    '</strong></td><td style="text-align:right;"><a href="/admin/products/" class="dt-btn dt-btn-pale dt-btn-sm">Edit</a></td></tr>'
+                                );
+                            })
+                            .join('');
+                    }
+                }
+            });
+        }
+
+        // --- E. SHIPPING LOGISTICS ---
+        if (path.indexOf('/admin/shipping') === 0) {
+            if (path.indexOf('/zones') !== -1) {
+                apiJson('/api/shipping.php?action=zones').then(function (data) {
+                    if (!data || !data.success || !Array.isArray(data.zones)) return;
+                    var zKpi = document.querySelector('.adm-kpi-card .adm-kpi-val');
+                    if (zKpi) zKpi.textContent = data.zones.length + ' Active Zones';
+                    var zBody = document.querySelector('.adm-table tbody');
+                    if (zBody) {
+                        zBody.innerHTML = data.zones
+                            .map(function (z) {
+                                return (
+                                    '<tr><td><strong>' +
+                                    esc(z.zone_name) +
+                                    '</strong><div style="font-size:11px;color:#64748B;"><code>' +
+                                    esc(z.zone_code) +
+                                    '</code></div></td><td>' +
+                                    esc(z.state_names || 'All India') +
+                                    '</td><td>' +
+                                    esc(z.city_names || '—') +
+                                    '</td><td><code>' +
+                                    esc(z.pincode_prefixes || 'ALL') +
+                                    '</code></td><td>' +
+                                    inr(z.base_rate || 0) +
+                                    '</td><td>' +
+                                    inr(z.free_threshold || 0) +
+                                    '</td><td>' +
+                                    dtBadge(z.sla || '2–4 Days', 'gold') +
+                                    '</td><td style="text-align:right;"><a href="/admin/shipping/rates.php" class="dt-btn dt-btn-pale dt-btn-sm">Edit Rates</a></td></tr>'
+                                );
+                            })
+                            .join('');
+                    }
+                });
+            } else if (path.indexOf('/rates') !== -1) {
+                apiJson('/api/shipping.php?action=rates').then(function (data) {
+                    if (!data || !data.success || !Array.isArray(data.rates)) return;
+                    data.rates.forEach(function (r) {
+                        var tr = document.querySelector('tr[data-zone="' + r.zone_code + '"]');
+                        if (!tr) return;
+                        var b = tr.querySelector('.rate-base'),
+                            u = tr.querySelector('.rate-per-unit'),
+                            f = tr.querySelector('.rate-free-threshold'),
+                            s = tr.querySelector('.rate-sla');
+                        if (b) b.value = r.base_rate;
+                        if (u) u.value = r.per_unit_rate;
+                        if (f) f.value = r.free_threshold;
+                        if (s) s.value = r.sla || '2–4 Days';
+                    });
+                });
+            } else if (path.indexOf('/exceptions') !== -1) {
+                apiJson('/api/shipping.php?action=exceptions').then(function (data) {
+                    if (!data || !data.success) return;
+                    var ex = Array.isArray(data.exceptions) ? data.exceptions : [];
+                    var eBody = document.querySelector('.adm-table tbody');
+                    if (eBody) {
+                        eBody.innerHTML = ex.length
+                            ? ex
+                                  .map(function (x) {
+                                      return (
+                                          '<tr><td><strong>' +
+                                          esc(x.order_number || '—') +
+                                          '</strong></td><td><code>' +
+                                          esc(x.awb_number || x.tracking_number || '—') +
+                                          '</code></td><td>' +
+                                          esc(x.carrier || 'Delhivery') +
+                                          '</td><td>' +
+                                          esc(x.customer_name || 'Buyer') +
+                                          '</td><td>' +
+                                          dtBadge(String(x.status || 'exception').toUpperCase(), 'danger') +
+                                          '</td><td style="text-align:right;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-resolve-ex="' +
+                                          esc(x.order_number || '') +
+                                          '">Resolve</button></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="6" style="text-align:center;padding:32px;color:#15803D;font-weight:700;">Zero delivery exceptions or NDR holdbacks! All consignments moving smoothly.</td></tr>';
+                        eBody.querySelectorAll('[data-resolve-ex]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                fetch('/api/shipping.php', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'resolve_exception',
+                                        order_number: btn.getAttribute('data-resolve-ex'),
+                                    }),
+                                }).then(function () {
+                                    window.location.reload();
+                                });
+                            });
+                        });
+                    }
+                });
+            } else if (path.indexOf('/audit') !== -1) {
+                apiJson('/api/shipping.php?action=audit_logs').then(function (data) {
+                    if (!data || !data.success) return;
+                    var logs = Array.isArray(data.audit_logs) ? data.audit_logs : [];
+                    var bEl = document.querySelector('.adm-card-head .adm-badge');
+                    if (bEl) bEl.textContent = logs.length + ' Events Logged';
+                    var aBody = document.querySelector('.adm-table tbody');
+                    if (aBody) {
+                        aBody.innerHTML = logs.length
+                            ? logs
+                                  .map(function (l) {
+                                      return (
+                                          '<tr><td style="font-size:11.5px;color:#64748B;">' +
+                                          esc(l.created_at || '') +
+                                          '</td><td>' +
+                                          dtBadge(l.event_type || 'GENERAL', 'gold') +
+                                          '</td><td>' +
+                                          esc(l.carrier || '—') +
+                                          (l.awb_number ? '<br><code>' + esc(l.awb_number) + '</code>' : '') +
+                                          '</td><td><strong>' +
+                                          esc(l.admin_user || 'Admin') +
+                                          '</strong><div style="font-size:10.5px;color:#64748B;">' +
+                                          esc(l.ip_address || '') +
+                                          '</div></td><td>' +
+                                          esc(l.details || '') +
+                                          '</td><td style="text-align:right;">' +
+                                          dtBadge('HTTP ' + (l.status_code || 200), 'success') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748B;">No shipping audit logs recorded in D1 yet.</td></tr>';
+                    }
+                });
+            } else {
+                apiJson('/api/shipping.php').then(function (data) {
+                    if (!data || !data.success) return;
+                    var orders = Array.isArray(data.orders) ? data.orders : [];
+                    var kpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                    var inTrans = orders.filter(function (o) {
+                        return (
+                            ['shipped', 'dispatched', 'in_transit'].indexOf(
+                                String(o.fulfillment_status || '').toLowerCase()
+                            ) !== -1
+                        );
+                    }).length;
+                    var deliv = orders.filter(function (o) {
+                        return String(o.fulfillment_status || '').toLowerCase() === 'delivered';
+                    }).length;
+                    var pendDisp = orders.filter(function (o) {
+                        return (
+                            ['new', 'pending', 'processing', 'packed'].indexOf(
+                                String(o.fulfillment_status || '').toLowerCase()
+                            ) !== -1
+                        );
+                    }).length;
+                    if (kpis[0]) kpis[0].textContent = String(orders.length);
+                    if (kpis[1]) kpis[1].textContent = String(inTrans);
+                    if (kpis[2]) kpis[2].textContent = String(deliv);
+                    if (kpis[3]) kpis[3].textContent = String(pendDisp);
+
+                    if (path.indexOf('/tracking') !== -1) {
+                        var tBody = document.querySelector('#dispatchesTable tbody');
+                        if (tBody) {
+                            tBody.innerHTML = orders.length
+                                ? orders
+                                      .map(function (o) {
+                                          var awb = o.tracking_number || o.order_number;
+                                          var st = String(o.fulfillment_status || 'processing').toLowerCase();
+                                          return (
+                                              '<tr id="row-order-' +
+                                              esc(o.id) +
+                                              '" data-awb="' +
+                                              esc(awb) +
+                                              '" data-order-id="' +
+                                              esc(o.id) +
+                                              '"><td><a href="/admin/orders/view.php?id=' +
+                                              esc(o.id) +
+                                              '" style="color:#8A681F;font-weight:800;text-decoration:none;">#' +
+                                              esc(o.order_number) +
+                                              '</a></td><td><strong>' +
+                                              esc(o.customer_name || 'Buyer') +
+                                              '</strong></td><td><code>' +
+                                              esc(awb) +
+                                              '</code><div style="font-size:11px;color:#64748B;">' +
+                                              esc(o.courier_name || 'Delhivery Express') +
+                                              '</div></td><td>' +
+                                              esc(
+                                                  o.shipping_address
+                                                      ? o.shipping_address.split(',').slice(-2).join(', ')
+                                                      : 'India'
+                                              ) +
+                                              '</td><td><strong>' +
+                                              inr(o.total_amount || 0) +
+                                              '</strong></td><td>' +
+                                              dtBadge(
+                                                  st.replace('_', ' ').toUpperCase(),
+                                                  st === 'delivered' ? 'success' : 'amber'
+                                              ) +
+                                              '</td><td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.quickTrack && window.quickTrack(\'' +
+                                              escJs(awb) +
+                                              "'," +
+                                              Number(o.id) +
+                                              ')">Track</button></td></tr>'
+                                          );
+                                      })
+                                      .join('')
+                                : '<tr><td colspan="7" style="text-align:center;padding:28px;color:#64748B;">No active consignments found in D1.</td></tr>';
+                        }
+                    } else {
+                        var sBody = document.querySelector('#shipmentsTable tbody, .adm-table tbody');
+                        if (sBody) {
+                            sBody.innerHTML = orders.length
+                                ? orders
+                                      .map(function (o) {
+                                          var st = String(o.fulfillment_status || 'pending').toLowerCase();
+                                          return (
+                                              '<tr><td><strong>#' +
+                                              esc(o.order_number) +
+                                              '</strong></td><td>' +
+                                              esc(o.customer_name || 'Buyer') +
+                                              '</td><td>' +
+                                              esc(o.courier_name || 'Delhivery Express') +
+                                              '</td><td><code>' +
+                                              esc(o.tracking_number || 'Pending AWB') +
+                                              '</code></td><td>' +
+                                              inr(o.total_amount || 0) +
+                                              '</td><td>' +
+                                              dtBadge(st.toUpperCase(), st === 'delivered' ? 'success' : 'amber') +
+                                              '</td><td style="text-align:right;"><a href="/admin/shipping/labels.php?order_id=' +
+                                              esc(o.id) +
+                                              '" class="dt-btn dt-btn-pale dt-btn-sm">Label</a></td></tr>'
+                                          );
+                                      })
+                                      .join('')
+                                : '<tr><td colspan="7" style="text-align:center;padding:28px;color:#64748B;">No dispatch orders recorded yet.</td></tr>';
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- F. CUSTOMERS: SEGMENTS, TAGS, ANALYTICS ---
+        if (
+            path.indexOf('/admin/customers/segments') === 0 ||
+            path.indexOf('/admin/customers/tags') === 0 ||
+            path.indexOf('/admin/customers/analytics') === 0
+        ) {
+            Promise.all([apiJson('/api/customers.php'), apiJson('/api/orders.php')]).then(function (res) {
+                var cData = res[0],
+                    oData = res[1];
+                var custs = cData && Array.isArray(cData.customers) ? cData.customers : [];
+                var ords = oData && Array.isArray(oData.orders) ? oData.orders : [];
+                if (path.indexOf('/segments') !== -1) {
+                    var cntEl = document.getElementById('dtSegMatchedCount');
+                    if (cntEl) cntEl.textContent = String(custs.length);
+                    var segBody = document.getElementById('dtSegPreviewBody');
+                    if (segBody && !custs.length) {
+                        segBody.innerHTML =
+                            '<tr><td colspan="6" style="text-align:center;padding:28px;color:#64748B;">No customer profiles yet in D1. Add a customer to build live cohorts.</td></tr>';
+                    }
+                } else if (path.indexOf('/tags') !== -1) {
+                    var tBody = document.querySelector('#dtTagsMasterTable tbody, .adm-table tbody');
+                    if (tBody && !custs.length) {
+                        tBody.innerHTML =
+                            '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748B;">0 customer records in D1 — label &amp; tier distributions will populate automatically as customers register.</td></tr>';
+                    }
+                } else if (path.indexOf('/analytics') !== -1) {
+                    var caBody = document.querySelector('.dt-cohort-table tbody, .adm-table tbody');
+                    if (caBody) {
+                        var byPhone = {};
+                        ords.forEach(function (o) {
+                            var key = o.customer_phone || o.customer_name || 'order_' + o.id;
+                            if (!byPhone[key])
+                                byPhone[key] = {
+                                    name: o.customer_name || 'Guest',
+                                    phone: o.customer_phone || '—',
+                                    orders: 0,
+                                    spend: 0,
+                                };
+                            byPhone[key].orders++;
+                            byPhone[key].spend += Number(o.total_amount || 0);
+                        });
+                        var ranked = Object.values(byPhone).sort(function (a, b) {
+                            return b.spend - a.spend;
+                        });
+                        caBody.innerHTML = ranked.length
+                            ? ranked
+                                  .map(function (c) {
+                                      return (
+                                          '<tr><td><strong>' +
+                                          esc(c.name) +
+                                          '</strong></td><td>' +
+                                          esc(c.phone) +
+                                          '</td><td>' +
+                                          esc(c.orders) +
+                                          '</td><td><strong>' +
+                                          inr(c.spend) +
+                                          '</strong></td><td>' +
+                                          dtBadge(c.orders > 1 ? 'Repeat Buyer' : 'First Order', 'gold') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">No customer cohorts available yet.</td></tr>';
+                    }
+                }
+            });
+        }
+
+        // --- G. MARKETING EXTRAS (USAGE, AUDIT, CAMPAIGNS, BANNERS, SLIDERS, ANNOUNCEMENTS, COLLECTIONS, INDEX) ---
+        if (path.indexOf('/admin/marketing') === 0) {
+            if (path.indexOf('/usage') !== -1) {
+                apiJson('/api/coupons.php?action=usage').then(function (data) {
+                    if (!data || !data.success) return;
+                    var rows = Array.isArray(data.usage) ? data.usage : [];
+                    var bEl = document.querySelector('.adm-page-title .adm-badge');
+                    if (bEl) bEl.textContent = rows.length + ' Redemptions Logged';
+                    var uBody = document.querySelector('.adm-table tbody');
+                    if (uBody) {
+                        uBody.innerHTML = rows.length
+                            ? rows
+                                  .map(function (r) {
+                                      return (
+                                          '<tr><td><strong><code>' +
+                                          esc(r.coupon_code) +
+                                          '</code></strong></td><td>' +
+                                          esc(r.order_number || '—') +
+                                          '</td><td>' +
+                                          esc(r.customer_name || 'Buyer') +
+                                          '</td><td>' +
+                                          esc(r.customer_phone || '—') +
+                                          '</td><td>' +
+                                          inr(r.order_subtotal || 0) +
+                                          '</td><td><strong style="color:#15803D;">-' +
+                                          inr(r.discount_amount || 0) +
+                                          '</strong></td><td>' +
+                                          esc((r.created_at || '').slice(0, 16)) +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="7" style="text-align:center;padding:28px;color:#64748B;">No coupon redemptions recorded in D1 yet.</td></tr>';
+                    }
+                });
+            } else if (path.indexOf('/audit') !== -1) {
+                apiJson('/api/coupons.php?action=audit').then(function (data) {
+                    if (!data || !data.success) return;
+                    var logs = Array.isArray(data.audit) ? data.audit : [];
+                    var aBody = document.querySelector('.adm-table tbody');
+                    if (aBody) {
+                        aBody.innerHTML = logs.length
+                            ? logs
+                                  .map(function (l) {
+                                      return (
+                                          '<tr><td>' +
+                                          esc((l.created_at || '').slice(0, 16)) +
+                                          '</td><td>' +
+                                          dtBadge(l.action || 'COUPON_EVENT', 'gold') +
+                                          '</td><td><code>' +
+                                          esc(l.entity_id || '—') +
+                                          '</code></td><td>' +
+                                          esc(l.admin_name || 'Admin') +
+                                          '</td><td>' +
+                                          esc(l.details || '') +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748B;">No coupon audit events logged in D1 yet.</td></tr>';
+                    }
+                });
+            } else if (path.indexOf('/campaigns') !== -1) {
+                Promise.all([
+                    apiJson('/api/whatsapp.php'),
+                    apiJson('/api/customers.php'),
+                    apiJson('/api/orders.php'),
+                ]).then(function (res) {
+                    var wa = res[0],
+                        cu = res[1],
+                        or = res[2];
+                    var camps = wa && Array.isArray(wa.campaigns) ? wa.campaigns : [];
+                    var custs = cu && Array.isArray(cu.customers) ? cu.customers : [];
+                    var ords = or && Array.isArray(or.orders) ? or.orders : [];
+                    var totRev = ords.reduce(function (s, o) {
+                        return s + Number(o.total_amount || 0);
+                    }, 0);
+                    var setTxt = function (id, txt) {
+                        var el = document.getElementById(id);
+                        if (el) el.textContent = txt;
+                    };
+                    setTxt('campTotalBadge', camps.length + ' Campaigns');
+                    setTxt('campReachKpi', custs.length + ' Contacts');
+                    setTxt('campCountKpi', String(camps.length));
+                    var revEl = document.getElementById('campRevKpi');
+                    if (revEl) revEl.innerHTML = inr(totRev);
+                    setTxt(
+                        'campActiveKpi',
+                        String(
+                            camps.filter(function (c) {
+                                return String(c.status || '').toLowerCase() !== 'draft';
+                            }).length
+                        )
+                    );
+                    var cBody = document.getElementById('campaignTableBody');
+                    if (cBody) {
+                        cBody.innerHTML = camps.length
+                            ? camps
+                                  .map(function (c) {
+                                      return (
+                                          '<tr><td><strong>' +
+                                          esc(c.title || c.campaign_name || 'Broadcast') +
+                                          '</strong></td><td>' +
+                                          esc(c.target_segment || 'all') +
+                                          '</td><td>' +
+                                          esc(c.sent_count || 0) +
+                                          '</td><td>' +
+                                          dtBadge(String(c.status || 'sent').toUpperCase(), 'success') +
+                                          '</td><td>' +
+                                          esc((c.created_at || '').slice(0, 16)) +
+                                          '</td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748B;">No WhatsApp broadcast campaigns sent yet.</td></tr>';
+                    }
+                });
+            } else if (
+                path === '/admin/marketing/' ||
+                path === '/admin/marketing/index.php' ||
+                path === '/admin/marketing'
+            ) {
+                apiJson('/api/coupons.php').then(function (data) {
+                    if (!data || !data.success) return;
+                    var cps = Array.isArray(data.coupons) ? data.coupons : [];
+                    var kpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                    var red = cps.reduce(function (s, c) {
+                        return s + Number(c.used_count != null ? c.used_count : c.times_used || 0);
+                    }, 0);
+                    if (kpis[0]) kpis[0].textContent = cps.length + ' Active';
+                    if (kpis[1]) kpis[1].textContent = red + ' Uses';
+                    var mBody = document.querySelector('.adm-table tbody');
+                    if (mBody) {
+                        mBody.innerHTML = cps.length
+                            ? cps
+                                  .map(function (cp) {
+                                      var dVal =
+                                          String(cp.discount_type || '') === 'percentage'
+                                              ? Number(cp.discount_value || 0) + '% Off'
+                                              : inr(cp.discount_value || 0) + ' Flat';
+                                      var usedN = cp.used_count != null ? cp.used_count : cp.times_used || 0;
+                                      return (
+                                          '<tr id="coupon-row-' +
+                                          esc(cp.id) +
+                                          '"><td><strong style="color:#8A681F;">' +
+                                          esc(cp.code) +
+                                          '</strong></td><td><strong>' +
+                                          dVal +
+                                          '</strong></td><td>' +
+                                          inr(cp.min_order_value || 0) +
+                                          '</td><td><strong>' +
+                                          esc(usedN) +
+                                          ' used</strong></td><td>' +
+                                          dtBadge(
+                                              String(cp.status || 'active').toUpperCase(),
+                                              cp.status === 'active' ? 'success' : 'gray'
+                                          ) +
+                                          '</td><td><div style="display:flex;gap:6px;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="navigator.clipboard.writeText(\'' +
+                                          escJs(cp.code) +
+                                          '\');">Copy</button><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-del-cp="' +
+                                          esc(cp.id) +
+                                          '" style="color:#DC2626;">Delete</button></div></td></tr>'
+                                      );
+                                  })
+                                  .join('')
+                            : '<tr><td colspan="6" style="text-align:center;padding:28px;color:#64748B;">No promo coupons in D1 yet.</td></tr>';
+                        mBody.querySelectorAll('[data-del-cp]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                if (!confirm('Delete this coupon permanently?')) return;
+                                fetch('/api/coupons.php', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'delete',
+                                        id: Number(btn.getAttribute('data-del-cp')),
+                                    }),
+                                }).then(function () {
+                                    window.location.reload();
+                                });
+                            });
+                        });
+                    }
+                    var cpModalForm = document.querySelector('#createCouponModal form');
+                    if (cpModalForm && !cpModalForm.dataset.cfWired) {
+                        cpModalForm.dataset.cfWired = '1';
+                        cpModalForm.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            var fd = new FormData(cpModalForm);
+                            fetch('/api/coupons.php', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'create',
+                                    code: fd.get('code'),
+                                    discount_type: fd.get('discount_type'),
+                                    discount_value: Number(fd.get('discount_value') || 0),
+                                    min_order_value: Number(fd.get('min_order_value') || 0),
+                                }),
+                            }).then(function () {
+                                window.location.reload();
+                            });
+                        });
+                    }
+                });
+            }
+        }
+
+        // --- H. NOTIFICATIONS & WHATSAPP LEADS ---
+        if (path.indexOf('/admin/notifications') === 0) {
+            Promise.all([
+                apiJson('/api/notifications.php?action=stats'),
+                apiJson('/api/notifications.php?action=logs'),
+            ]).then(function (res) {
+                var stData = res[0],
+                    lgData = res[1];
+                var logs = lgData && Array.isArray(lgData.logs) ? lgData.logs : [];
+                var stats = stData && stData.stats ? stData.stats : {};
+                var nkpis = document.querySelectorAll('.dt-notif-kpi-card .adm-kpi-val');
+                if (nkpis[0]) nkpis[0].textContent = String(stats.dispatched_today || logs.length || 0);
+                if (nkpis[1])
+                    nkpis[1].textContent = String(stats.delivery_rate != null ? stats.delivery_rate : 100) + '%';
+                if (nkpis[2]) nkpis[2].textContent = String(stats.failed_count || 0);
+                var nBody = document.querySelector('.adm-table tbody');
+                if (
+                    nBody &&
+                    (path.indexOf('/logs') !== -1 ||
+                        path.indexOf('/failed') !== -1 ||
+                        path === '/admin/notifications/' ||
+                        path === '/admin/notifications/index.php' ||
+                        path.indexOf('/email') !== -1 ||
+                        path.indexOf('/sms') !== -1 ||
+                        path.indexOf('/push') !== -1)
+                ) {
+                    var filt = logs;
+                    if (path.indexOf('/failed') !== -1)
+                        filt = logs.filter(function (l) {
+                            return String(l.status || '').toLowerCase() === 'failed';
+                        });
+                    else if (path.indexOf('/email') !== -1)
+                        filt = logs.filter(function (l) {
+                            return String(l.channel || '').toLowerCase() === 'email';
+                        });
+                    else if (path.indexOf('/sms') !== -1)
+                        filt = logs.filter(function (l) {
+                            return String(l.channel || '').toLowerCase() === 'sms';
+                        });
+                    else if (path.indexOf('/push') !== -1)
+                        filt = logs.filter(function (l) {
+                            return String(l.channel || '').toLowerCase() === 'push';
+                        });
+                    var thCnt =
+                        (nBody.closest('table') && nBody.closest('table').querySelectorAll('thead th').length) || 6;
+                    nBody.innerHTML = filt.length
+                        ? filt
+                              .slice(0, 50)
+                              .map(function (l) {
+                                  var st = String(l.status || 'sent').toLowerCase();
+                                  return (
+                                      '<tr><td>' +
+                                      dtBadge(String(l.channel || 'email').toUpperCase(), 'gold') +
+                                      '</td><td><strong>' +
+                                      esc(l.recipient_name || 'Buyer') +
+                                      '</strong><div><code>' +
+                                      esc(l.recipient || '—') +
+                                      '</code></div></td><td>' +
+                                      esc((l.message || l.subject || 'Notification').slice(0, 90)) +
+                                      '</td><td>' +
+                                      dtBadge(st.toUpperCase(), st === 'failed' ? 'danger' : 'success') +
+                                      '</td><td>' +
+                                      esc((l.sent_at || l.created_at || '').slice(0, 16)) +
+                                      '</td><td style="text-align:right;">' +
+                                      esc(l.latency_ms ? l.latency_ms + 'ms' : 'D1 Logged') +
+                                      '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="' +
+                          thCnt +
+                          '" style="text-align:center;padding:28px;color:#64748B;">No live dispatches logged in this channel yet. Send a test dispatch above to verify live delivery logging.</td></tr>';
+                }
+            });
+        }
+
+        // Note: /admin/whatsapp/* pages are hydrated and auto-synced live by /admin/whatsapp/whatsapp.js.
+
+        // --- I. REVIEWS & AUDIT ---
+        if (path.indexOf('/admin/reviews') === 0) {
+            var revStatus =
+                path.indexOf('/pending') !== -1 ? 'pending' : path.indexOf('/flagged') !== -1 ? 'flagged' : 'all';
+            apiJson('/api/reviews.php?status=' + revStatus).then(function (data) {
+                if (!data || !data.success) return;
+                var revs = Array.isArray(data.reviews) ? data.reviews : [];
+                var stats = data.stats || {};
+                var rKpis = document.querySelectorAll('.adm-kpi-card .adm-kpi-val');
+                if (rKpis[0] && stats.avg_rating != null)
+                    rKpis[0].textContent = Number(stats.avg_rating).toFixed(1) + ' / 5.0';
+                if (rKpis[1] && stats.pending != null) rKpis[1].textContent = String(stats.pending);
+                if (rKpis[2] && stats.five_star != null) rKpis[2].textContent = String(stats.five_star);
+                var rvBody = document.querySelector('.adm-table tbody');
+                if (rvBody) {
+                    var colN =
+                        (rvBody.closest('table') && rvBody.closest('table').querySelectorAll('thead th').length) || 6;
+                    rvBody.innerHTML = revs.length
+                        ? revs
+                              .map(function (rev) {
+                                  var st = String(rev.status || 'pending').toLowerCase();
+                                  return (
+                                      '<tr><td><strong>' +
+                                      esc(rev.customer_name || 'Buyer') +
+                                      '</strong><div style="font-size:11px;color:#64748B;">' +
+                                      esc(rev.city || 'India') +
+                                      '</div></td><td>' +
+                                      esc(rev.product_title || 'Product #' + rev.product_id) +
+                                      '</td><td><strong>' +
+                                      esc(rev.rating || 5) +
+                                      ' / 5</strong></td><td><div>' +
+                                      esc(rev.comment || rev.review_text || rev.title || '') +
+                                      '</div></td><td>' +
+                                      dtBadge(
+                                          st.toUpperCase(),
+                                          st === 'approved' ? 'success' : st === 'rejected' ? 'danger' : 'amber'
+                                      ) +
+                                      '</td><td style="text-align:right;white-space:nowrap;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-rev-mod="approved" data-rev-id="' +
+                                      esc(rev.id) +
+                                      '">Approve</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-mod="rejected" data-rev-id="' +
+                                      esc(rev.id) +
+                                      '">Reject</button></td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="' +
+                          colN +
+                          '" style="text-align:center;padding:28px;color:#64748B;">No reviews found matching this queue.</td></tr>';
+                    rvBody.querySelectorAll('[data-rev-mod]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            fetch('/api/reviews.php', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'moderate',
+                                    review_id: Number(btn.getAttribute('data-rev-id')),
+                                    status: btn.getAttribute('data-rev-mod'),
+                                }),
+                            }).then(function () {
+                                window.location.reload();
+                            });
+                        });
+                    });
+                }
+            });
+        }
+
+        // --- J. USERS SESSIONS/LOGS ---
+        if (path.indexOf('/admin/users/activity-logs') === 0 || path.indexOf('/admin/audit') === 0) {
+            apiJson('/api/audit.php').then(function (data) {
+                if (!data || !data.success) return;
+                var logs = Array.isArray(data.data || data.logs || data.items)
+                    ? data.data || data.logs || data.items
+                    : [];
+                var aBody = document.querySelector('.adm-table tbody');
+                if (aBody) {
+                    var cols =
+                        (aBody.closest('table') && aBody.closest('table').querySelectorAll('thead th').length) || 5;
+                    aBody.innerHTML = logs.length
+                        ? logs
+                              .slice(0, 60)
+                              .map(function (l) {
+                                  return (
+                                      '<tr><td>' +
+                                      esc((l.created_at || '').slice(0, 16)) +
+                                      '</td><td><strong>' +
+                                      esc(l.actor || l.admin_name || 'Admin') +
+                                      '</strong></td><td>' +
+                                      dtBadge(l.entity_type || l.category || 'SYSTEM', 'gold') +
+                                      '</td><td>' +
+                                      esc(l.action || 'EVENT') +
+                                      ' — ' +
+                                      esc(l.details || l.entity_id || '') +
+                                      '</td><td>' +
+                                      esc(l.ip_address || 'Edge') +
+                                      '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="' +
+                          cols +
+                          '" style="text-align:center;padding:24px;color:#64748B;">No security audit events recorded yet.</td></tr>';
+                }
+            });
+        }
+
+        // --- K. WIRE CSV BUTTON ON PRICING HISTORY & CHECKOUT LINKS ---
+        document.querySelectorAll('button').forEach(function (btn) {
+            if (/Export CSV/i.test(btn.textContent || '') && path.indexOf('/admin/pricing/history') === 0) {
+                btn.onclick = function (e) {
+                    e.preventDefault();
+                    apiJson('/api/pricing.php?action=history').then(function (d) {
+                        var items = (d && (d.items || d.history)) || [];
+                        triggerCsvDownload(
+                            'dt-price-history.csv',
+                            ['Timestamp', 'Product', 'Role Tier', 'Old Price', 'New Price', 'Actor', 'Reason'],
+                            items.map(function (r) {
+                                return [
+                                    r.created_at || '',
+                                    r.product_title || '',
+                                    r.role_tier || '',
+                                    r.old_price || 0,
+                                    r.new_price || 0,
+                                    r.admin_name || '',
+                                    r.reason || '',
+                                ];
+                            })
+                        );
+                    });
+                };
+            }
+        });
+    }
+
+
+    window.__dtHydratorModules = window.__dtHydratorModules || {};
+    window.__dtHydratorModules.extended = function () { hydrateExtendedModules(); };
+    window.__dtHydratorModules.extended();
+})();

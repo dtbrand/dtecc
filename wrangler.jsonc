@@ -23,7 +23,18 @@
     "assets": {
         "directory": "./cloudflare/public",
         "binding": "ASSETS",
-        "run_worker_first": true,
+        "run_worker_first": [
+            "/*",
+            "!/assets/css/*",
+            "!/assets/js/*",
+            "!/assets/fonts/*",
+            "!/assets/images/*.webp",
+            "!/assets/images/*.svg",
+            "!/admin/assets/css/*",
+            "!/admin/assets/js/*",
+            "!/admin/*/assets/css/*",
+            "!/admin/*/assets/js/*",
+        ],
     },
     "d1_databases": [
         {

@@ -236,6 +236,67 @@ if (fs.existsSync(liveHydratorSrc)) {
     fs.copyFileSync(liveHydratorSrc, path.join(adminAssetsDestDir, 'assets', 'js', 'admin-live-hydrator.js'));
 }
 
+const adminModulesSrc = path.join(rootDir, 'cloudflare', 'admin-modules');
+if (fs.existsSync(adminModulesSrc)) {
+    const adminModulesDest = path.join(adminAssetsDestDir, 'assets', 'js', 'modules');
+    fs.mkdirSync(adminModulesDest, { recursive: true });
+    for (const entry of fs.readdirSync(adminModulesSrc)) {
+        if (entry.endsWith('.js')) {
+            fs.copyFileSync(path.join(adminModulesSrc, entry), path.join(adminModulesDest, entry));
+        }
+    }
+}
+
+// Emit Cloudflare Static Assets _headers for direct 0ms-CPU CDN delivery & layer isolation
+const cdnHeaders = [
+    '/assets/css/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: storefront-static-css',
+    '',
+    '/assets/js/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: storefront-static-js',
+    '',
+    '/assets/fonts/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: storefront-static-font',
+    '',
+    '/assets/images/*.webp',
+    '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: storefront-static-media',
+    '',
+    '/assets/images/*.svg',
+    '  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: storefront-static-media',
+    '',
+    '/admin/assets/css/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: admin-static-css',
+    '',
+    '/admin/assets/js/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: admin-static-js',
+    '',
+    '/admin/*/assets/css/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: admin-module-css',
+    '',
+    '/admin/*/assets/js/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '  X-Content-Type-Options: nosniff',
+    '  X-DT-Layer: admin-module-js',
+    '',
+].join('\n');
+fs.writeFileSync(path.join(publicDir, '_headers'), cdnHeaders);
+
 for (const file of ['manifest.json', 'robots.txt', 'sw.js']) {
     const src = path.join(rootDir, file);
     if (fs.existsSync(src)) {
