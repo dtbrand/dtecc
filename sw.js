@@ -9,9 +9,9 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v11';
-const MEDIA_CACHE = 'dt-brands-media-v11';
-const HTML_CACHE = 'dt-brands-html-v11';
+const SHELL_CACHE = 'dt-brands-shell-v12';
+const MEDIA_CACHE = 'dt-brands-media-v12';
+const HTML_CACHE = 'dt-brands-html-v12';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 const MAX_MEDIA_ENTRIES = 320;
 const MAX_HTML_ENTRIES = 50;
@@ -102,13 +102,8 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    // 1. NEVER cache API calls, admin pages, or HTTP Range video/audio streams
-    if (
-        req.headers.has('range') ||
-        url.pathname.startsWith('/api/') ||
-        url.pathname.startsWith('/admin') ||
-        url.pathname === '/sw.js'
-    ) {
+    // 1. NEVER cache API calls, admin pages, or worker control endpoints
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname === '/sw.js') {
         return;
     }
 

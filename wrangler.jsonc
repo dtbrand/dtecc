@@ -42,7 +42,7 @@
         "ORIGIN_URL": "https://dt.dt-brands.workers.dev",
     },
     "triggers": {
-        "crons": ["0 3 * * *", "*/5 * * * *"],
+        "crons": ["0 3 * * *"],
     },
     "previews": {
         "vars": {

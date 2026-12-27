@@ -95,5 +95,3 @@ $dtFooterPhpVer = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
         <span class="adm-dock-label">Orders</span>
     </a>
 </nav>
-
-<script src="/assets/js/dt-adaptive-video.js?v=3"></script>

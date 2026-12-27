@@ -1308,7 +1308,7 @@ $total_products = count($products);
                         $rImg = (!empty($rp['image']) && $rp['image'] !== '/assets/images/no-image.svg')
                             ? $rp['image'] : (!empty($rp['images'][0]) ? $rp['images'][0] : '/assets/images/no-image.svg');
                         $rVidSrc = $firstRealReelSrc($rp, 'videos', 'video');
-                        $rIsDirectVid = $rVidSrc !== '' && preg_match('/\.(mp4|webm|mov|m4v|ogv|ogg|m3u8)(\?|#|$)|^data:video\//i', $rVidSrc);
+                        $rIsDirectVid = $rVidSrc !== '' && preg_match('/\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)|^data:video\//i', $rVidSrc);
                         $rName = trim((string)($rp['name'] ?? $rp['title'] ?? ''));
                         $rFabric = trim((string)($rp['fabric'] ?? ''));
                         $rCat = trim((string)($rp['category'] ?? ''));
@@ -1318,7 +1318,7 @@ $total_products = count($products);
                     <div class="home-reel-card" data-product-id="<?php echo (int)$rp['id']; ?>" onclick="if(typeof window.openReelByProductId==='function'){window.openReelByProductId(<?php echo (int)$rp['id']; ?>);}else if(typeof window.openReelsModal==='function'){window.openReelsModal(<?php echo (int)$rIdx; ?>);}" role="button" tabindex="0">
                         <div class="reel-media-box">
                             <?php if ($rIsDirectVid): ?>
-                            <video data-src="<?php echo htmlspecialchars($rVidSrc); ?>"<?php echo $rImg !== '/assets/images/no-image.svg' ? ' poster="' . htmlspecialchars($rImg) . '"' : ''; ?> class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="none"></video>
+                            <video src="<?php echo htmlspecialchars($rVidSrc); ?>"<?php echo $rImg !== '/assets/images/no-image.svg' ? ' poster="' . htmlspecialchars($rImg) . '"' : ''; ?> class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="metadata"></video>
                             <?php else: ?>
                             <img src="<?php echo htmlspecialchars($rImg); ?>" alt="<?php echo htmlspecialchars($rName); ?>" class="reel-img" loading="lazy"<?php echo $rImg === '/assets/images/no-image.svg' ? ' style="opacity:.45;"' : ''; ?> />
                             <?php endif; ?>

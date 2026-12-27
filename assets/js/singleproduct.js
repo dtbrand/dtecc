@@ -1087,9 +1087,9 @@
                         idx +
                         '" data-kind="video">' +
                         '<div class="pdp-lb-video-wrap">' +
-                        '<video data-src="' +
-                        String(item.src).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') +
-                        '" controls playsinline webkit-playsinline preload="none" style="background:#0f0d0a;"></video>' +
+                        '<video src="' +
+                        item.src +
+                        '" controls autoplay playsinline webkit-playsinline preload="auto" style="background:#0f0d0a;"></video>' +
                         '</div>' +
                         '</div>'
                     );
@@ -1174,7 +1174,7 @@
             // Pause all videos
             if (lbSlider) {
                 lbSlider.querySelectorAll('video').forEach(function (v) {
-                    if (window.DTVideo) window.DTVideo.release(v); else v.pause();
+                    v.pause();
                 });
                 lbSlider.querySelectorAll('iframe').forEach(function (f) {
                     var s = f.src;
@@ -1213,10 +1213,9 @@
             var vid = sl.querySelector('video');
             if (vid) {
                 if (i === lbCurrentIdx) {
-                    if (!window.DTVideo && !vid.getAttribute('src')) vid.src = vid.dataset.src;
-                    (window.DTVideo ? window.DTVideo.play(vid) : vid.play()).catch(function () {});
+                    vid.play().catch(function () {});
                 } else {
-                    if (window.DTVideo) window.DTVideo.release(vid); else vid.pause();
+                    vid.pause();
                 }
             }
         });

@@ -1,4 +1,3 @@
-import { isStreamEnabled, lookupVideoPlayback, processVideoTranscodes } from './lib/adaptive-video.js';
 /**
  * DT Brand's & Jai Hanuman Tex — Cloudflare Workers Edge Storefront,
  * Real Enterprise Admin Panel (230+ pages), D1 SQL API Gateway, KV/R2 Cloud Storage & Email Service.
@@ -461,7 +460,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     if (html.toLowerCase().includes('</head>')) {
         html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
     }
-    const bridgeTag = `<script src="/assets/js/dt-adaptive-video.js?v=1"></script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf19"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf19"></script>`;
     html = html.toLowerCase().includes('</body>')
         ? injectBeforeLastTag(html, '</body>', bridgeTag)
         : `${bridgeHeadScript}\n${html}\n${bridgeTag}`;
@@ -1294,7 +1293,7 @@ ${pdpBootstrapLines}
         try {
             const liveBanners = bannerData.banners || [];
             const liveAnnouncements = bannerData.announcements || [];
-            const isVidUrl = (u) => /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8)(\?|#|$)/i.test(String(u || ''));
+            const isVidUrl = (u) => /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(u || ''));
             const safeUrl = (u, fb = '/shop') => {
                 const s = String(u || '').trim();
                 if (!s) return fb;
@@ -1316,9 +1315,7 @@ ${pdpBootstrapLines}
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                        const posterUrl =
-                            b.poster_url || b.thumbnail_url || (deskImg && !isVidUrl(deskImg) ? deskImg : '');
-                        const posterAttr = isVid && posterUrl ? ` poster="${escapeHtml(posterUrl)}"` : '';
+                        const posterAttr = '';
                         const badge = b.badge_text || b.badge || '';
                         const title = b.title || "DT Brand's";
                         const sub = b.subtitle || '';
@@ -1327,7 +1324,7 @@ ${pdpBootstrapLines}
                         const tag = idx === 0 ? 'h1' : 'h2';
                         if (idx === 0 && !isVid && mediaUrl) ssrHeroPreloadUrl = mediaUrl;
                         const mediaHtml = isVid
-                            ? `<video data-src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg" preload="none" muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>`
+                            ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg"${idx === 0 ? ' autoplay preload="auto"' : ' preload="metadata"'} muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>`
                             : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"'} style="object-position:top center;" />`;
                         return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(ctaLink)}" class="coyu-slide-cta-primary"><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
                     })
@@ -1426,13 +1423,10 @@ ${pdpBootstrapLines}
         );
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
-    html = html.replace(/\/assets\/js\/(home|singleproduct)\.js(?:\?[^"'\s]*)?/g, '/assets/js/$1.js?v=adaptive2');
-    if (!html.includes('/assets/js/dt-adaptive-video.js')) html = injectBeforeFirstTag(html, '</head>', '<script src="/assets/js/dt-adaptive-video.js?v=3"></script>');
-    else html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"'\s]*)?/g, '/assets/js/dt-adaptive-video.js?v=3');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd11" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd11');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd6');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1658,19 +1652,6 @@ export default {
                 });
             }
 
-            if (path === '/api/video-playback.php' && request.method === 'GET') {
-                const streamOn = isStreamEnabled(env);
-                const hls = streamOn ? await lookupVideoPlayback(env, url.searchParams.get('key')) : null;
-                return new Response(JSON.stringify({ hls }), {
-                    headers: {
-                        'content-type': 'application/json',
-                        'cache-control': hls || !streamOn ? 'public, max-age=60' : 'no-store',
-                        'x-dt-stream-enabled': streamOn ? '1' : '0',
-                        'x-content-type-options': 'nosniff',
-                    },
-                });
-            }
-
             // 2. Cloud Storage public media delivery (/media/<key>) with HTTP Range (206) streaming
             if (path.startsWith('/media/')) {
                 let fileKey = '';
@@ -1685,7 +1666,7 @@ export default {
                 const isHead = request.method === 'HEAD';
                 const rangeHeader = request.headers.get('range');
                 // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
-                const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8)$/i.test(fileKey);
+                const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
                 const edgeCache =
                     !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
                         ? caches.default
@@ -2024,10 +2005,6 @@ export default {
     async scheduled(controller, env, ctx) {
         ctx.waitUntil(
             (async () => {
-                if (controller?.cron === '*/5 * * * *') {
-                    await processVideoTranscodes(env);
-                    return;
-                }
                 await ensureRuntimeSchema(env);
                 await runScheduledAudit(env, controller?.cron ? `cron:${controller.cron}` : 'cron');
             })()
