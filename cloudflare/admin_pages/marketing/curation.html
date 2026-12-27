@@ -3226,21 +3226,12 @@ window.showToast = window.showToast || function(msg, type) {
 
             <!-- Quick Add Product Card -->
             <div class="adm-card" style="margin-bottom:20px; padding:16px 20px;">
-                <form method="POST" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin:0;">
-                    <input type="hidden" name="action" value="add_product">
+                <form id="curationPinForm" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin:0;">
                     <div style="flex:1; min-width:240px;">
-                        <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Pin Product to Featured Reel</label>
-                        <select name="product_id" required style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600;">
-                            <option value="">-- Choose a Product from Catalog --</option>
-                                                                                            <option value="1">#1 - Nilambari Silk Saree with Rich Zari Pallu (KLN-SR-111) - Rs. 1,399</option>
-                                                                                            <option value="2">#2 - Royal Banarasi Meenakari Silk Saree (BNR-SR-204) - Rs. 2,499</option>
-                                                                                            <option value="3">#3 - Maharani Paithani Pure Silk Saree (PTH-SR-308) - Rs. 3,999</option>
-                                                                                            <option value="4">#4 - Pastel Organza Scallop Embroidered Saree (ORG-SR-515) - Rs. 1,199</option>
-                                                                                            <option value="5">#5 - Surat Designer Embroidered Anarkali Kurti (DKR-KT-412) - Rs. 850</option>
-                                                                                            <option value="6">#6 - Velvet Zardozi Bridal Couture Lehenga (KN-LEH-006) - Rs. 7,999</option>
-                                                                                            <option value="7">#7 - Mustard Hand Block Print Mulmul Saree (KN-SAR-007) - Rs. 599</option>
-                                                                                            <option value="8">#8 - Surat Viscose Georgette Bandhani Saree (GGT-SR-620) - Rs. 1,050</option>
-                                                    </select>
+                        <label id="curationPinLabel" style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Pin Product to Showcase</label>
+                        <select id="curationProductSelect" name="product_id" required style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600;">
+                            <option value="">Loading live products…</option>
+                        </select>
                     </div>
                     <button type="submit" class="dt-btn-gold" style="height:38px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -3250,59 +3241,9 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
 
             <!-- Pinned Products Grid -->
-            <div class="dt-product-grid">
-                                                                                    <div class="dt-prod-card">
-                            <div style="font-weight:900; color:#8A681F; font-size:13px; width:22px;">#1</div>
-                            <div class="dt-prod-thumb" style="background-image:url('/assets/images/product1.png');"></div>
-                            <div style="flex:1; min-width:0;">
-                                <div style="font-weight:700; font-size:13px; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Nilambari Silk Saree with Rich Zari Pallu</div>
-                                <div style="font-size:11px; color:#64748B;">SKU: KLN-SR-111</div>
-                                <div style="font-weight:800; color:#8A681F; font-size:12.5px; margin-top:2px;">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; display:inline-block;"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>4,899.00                                </div>
-                            </div>
-                            <div>
-                                <form method="POST" style="margin:0;">
-                                    <input type="hidden" name="action" value="remove_product">
-                                    <input type="hidden" name="product_id" value="1">
-                                    <button type="submit" class="dt-btn-danger" title="Unpin from reel">&times;</button>
-                                </form>
-                            </div>
-                        </div>
-                                                                    <div class="dt-prod-card">
-                            <div style="font-weight:900; color:#8A681F; font-size:13px; width:22px;">#2</div>
-                            <div class="dt-prod-thumb" style="background-image:url('/assets/images/product1.png');"></div>
-                            <div style="flex:1; min-width:0;">
-                                <div style="font-weight:700; font-size:13px; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Royal Banarasi Meenakari Silk Saree</div>
-                                <div style="font-size:11px; color:#64748B;">SKU: BNR-SR-204</div>
-                                <div style="font-weight:800; color:#8A681F; font-size:12.5px; margin-top:2px;">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; display:inline-block;"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>8,499.00                                </div>
-                            </div>
-                            <div>
-                                <form method="POST" style="margin:0;">
-                                    <input type="hidden" name="action" value="remove_product">
-                                    <input type="hidden" name="product_id" value="2">
-                                    <button type="submit" class="dt-btn-danger" title="Unpin from reel">&times;</button>
-                                </form>
-                            </div>
-                        </div>
-                                                                    <div class="dt-prod-card">
-                            <div style="font-weight:900; color:#8A681F; font-size:13px; width:22px;">#3</div>
-                            <div class="dt-prod-thumb" style="background-image:url('/assets/images/product1.png');"></div>
-                            <div style="flex:1; min-width:0;">
-                                <div style="font-weight:700; font-size:13px; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Maharani Paithani Pure Silk Saree</div>
-                                <div style="font-size:11px; color:#64748B;">SKU: PTH-SR-308</div>
-                                <div style="font-weight:800; color:#8A681F; font-size:12.5px; margin-top:2px;">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; display:inline-block;"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>12,999.00                                </div>
-                            </div>
-                            <div>
-                                <form method="POST" style="margin:0;">
-                                    <input type="hidden" name="action" value="remove_product">
-                                    <input type="hidden" name="product_id" value="3">
-                                    <button type="submit" class="dt-btn-danger" title="Unpin from reel">&times;</button>
-                                </form>
-                            </div>
-                        </div>
-                                                </div>
+            <div class="dt-product-grid" id="curationPinnedGrid">
+<div style="grid-column:1/-1;padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading pinned products…</div>
+</div>
         </main>
         <!-- ══ Desktop Wholesaler-Style Status Bar ══ -->
 <footer class="adm-desktop-footer">

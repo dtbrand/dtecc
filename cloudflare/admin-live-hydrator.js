@@ -7351,3 +7351,139 @@
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { sync(window.DT_BRAND); });
         else sync(window.DT_BRAND);
     })();
+
+    /* Live /admin/marketing/curation.php Hydrator (Pin/Unpin via /api/products.php quick_edit) */
+    (function dtHydrateMarketingCuration() {
+        var cleanPath = String(window.location.pathname || '').replace(/\/+$/, '');
+        if (cleanPath !== '/admin/marketing/curation.php' && cleanPath !== '/admin/marketing/curation') return;
+        function run() {
+            var sel = document.getElementById('curationProductSelect');
+            var form = document.getElementById('curationPinForm');
+            var grid = document.getElementById('curationPinnedGrid');
+            if (!sel || !form || !grid) return;
+
+            var qs = new URLSearchParams(window.location.search || '');
+            var type = String(qs.get('type') || 'featured').toLowerCase();
+            var fieldMap = {
+                featured: { field: 'is_featured', label: 'Featured Showcase' },
+                bestseller: { field: 'is_bestseller', label: 'Best Sellers Reel' },
+                new_arrival: { field: 'is_new_arrival', label: 'New Arrivals (Fresh Looms)' },
+                trending: { field: 'is_featured', label: 'Trending Showcase' },
+            };
+            var cfg = fieldMap[type] || fieldMap.featured;
+            var lbl = document.getElementById('curationPinLabel');
+            if (lbl) lbl.textContent = 'Pin Product to ' + cfg.label;
+            document.querySelectorAll('.dt-tabs .dt-tab').forEach(function (a) {
+                var href = String(a.getAttribute('href') || '');
+                a.classList.toggle('active', href.indexOf('type=' + type) !== -1);
+            });
+
+            function csrf() {
+                return (
+                    window.DT_ADMIN_CSRF_TOKEN ||
+                    window.DT_CSRF_TOKEN ||
+                    (document.querySelector('meta[name="csrf-token"]') &&
+                        document.querySelector('meta[name="csrf-token"]').getAttribute('content')) ||
+                    ''
+                );
+            }
+            function escHtml(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+            function toast(msg, kind) {
+                if (typeof window.showToast === 'function') window.showToast(msg, kind || 'info');
+            }
+
+            async function reload() {
+                try {
+                    var r = await fetch('/api/products.php?include_drafts=1', { credentials: 'same-origin' });
+                    var d = await r.json().catch(function () { return {}; });
+                    var prods = Array.isArray(d.products) ? d.products : [];
+                    var pinned = prods.filter(function (p) { return Number(p[cfg.field] || 0) === 1 || p[cfg.field] === true; });
+                    var unpinned = prods.filter(function (p) { return !(Number(p[cfg.field] || 0) === 1 || p[cfg.field] === true); });
+
+                    sel.innerHTML =
+                        '<option value="">-- Choose a Product from Catalog --</option>' +
+                        unpinned
+                            .map(function (p) {
+                                var price = Number(p.wholesale_price || p.retail_price || 0);
+                                return (
+                                    '<option value="' + Number(p.id) + '">#' + Number(p.id) + ' - ' +
+                                    escHtml(p.title || 'Untitled') + ' (' + escHtml(p.sku || 'No SKU') + ') - ₹' +
+                                    Math.round(price).toLocaleString('en-IN') + '</option>'
+                                );
+                            })
+                            .join('');
+
+                    if (!pinned.length) {
+                        grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">No products pinned in ' + escHtml(cfg.label) + ' yet.</div>';
+                        return;
+                    }
+                    grid.innerHTML = pinned
+                        .map(function (p, i) {
+                            var img = String(p.primary_image || p.image || '/assets/images/no-image.svg');
+                            var price = Number(p.retail_price || p.wholesale_price || 0);
+                            return (
+                                '<div class="dt-prod-card">' +
+                                '<div style="font-weight:900;color:#8A681F;font-size:13px;width:22px;">#' + (i + 1) + '</div>' +
+                                '<div class="dt-prod-thumb" style="background-image:url(\'' + escHtml(img) + '\');"></div>' +
+                                '<div style="flex:1;min-width:0;">' +
+                                '<div style="font-weight:700;font-size:13px;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(p.title || 'Untitled') + '</div>' +
+                                '<div style="font-size:11px;color:#64748B;">SKU: ' + escHtml(p.sku || '—') + '</div>' +
+                                '<div style="font-weight:800;color:#8A681F;font-size:12.5px;margin-top:2px;">₹' + Math.round(price).toLocaleString('en-IN') + '</div>' +
+                                '</div>' +
+                                '<button type="button" class="dt-btn-danger" data-unpin="' + Number(p.id) + '" title="Unpin from ' + escHtml(cfg.label) + '">&times;</button>' +
+                                '</div>'
+                            );
+                        })
+                        .join('');
+                    grid.querySelectorAll('[data-unpin]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            updatePin(Number(btn.getAttribute('data-unpin')), 0);
+                        });
+                    });
+                } catch (_e) {
+                    grid.innerHTML = '<div style="grid-column:1/-1;padding:28px;text-align:center;color:#B91C1C;font-size:12.5px;">Could not load live products.</div>';
+                }
+            }
+
+            async function updatePin(pid, val) {
+                if (!pid) return;
+                var params = new URLSearchParams();
+                params.append('action', 'quick_edit');
+                params.append('id', String(pid));
+                params.append(cfg.field, String(val));
+                try {
+                    var r = await fetch('/api/products.php', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrf() },
+                        body: params.toString(),
+                    });
+                    var d = await r.json().catch(function () { return {}; });
+                    if (!r.ok || !d || d.success === false) {
+                        toast((d && d.message) || 'Could not update showcase pin.', 'error');
+                        return;
+                    }
+                    toast(val ? 'Pinned to ' + cfg.label + '!' : 'Unpinned from ' + cfg.label + '.', 'success');
+                    reload();
+                } catch (_e) {
+                    toast('Network error updating showcase.', 'error');
+                }
+            }
+
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                var pid = Number(sel.value || 0);
+                if (!pid) { toast('Select a product first.', 'warning'); return; }
+                updatePin(pid, 1);
+            });
+            reload();
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+        else run();
+    })();
