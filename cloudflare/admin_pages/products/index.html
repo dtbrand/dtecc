@@ -3905,7 +3905,25 @@ function processBulkAction(action) {
                     'success'
                 );
             }
-            setTimeout(() => window.location.reload(), 400);
+            ids.forEach(id => {
+                const row = document.getElementById('row-prod-' + id);
+                if (!row) return;
+                row.setAttribute('data-featured', makeFeatured ? '1' : '0');
+                const curSt = (row.getAttribute('data-status') || '').toLowerCase();
+                if (!curSt.includes('draft')) row.setAttribute('data-status', makeFeatured ? 'Featured' : 'Published');
+                const starBtn = row.querySelector('.wp-star-btn');
+                if (starBtn) {
+                    starBtn.classList.toggle('active', makeFeatured);
+                    starBtn.style.color = makeFeatured ? '#D4AF37' : '#c3c4c7';
+                    const poly = starBtn.querySelector('polygon');
+                    if (poly) {
+                        poly.setAttribute('fill', makeFeatured ? '#D4AF37' : 'none');
+                        poly.setAttribute('stroke', makeFeatured ? '#B8860B' : '#9ca3af');
+                    }
+                }
+            });
+            if (window.DTProducts && typeof window.DTProducts.resetSelectionControls === 'function') window.DTProducts.resetSelectionControls();
+            if (window.DTProducts && typeof window.DTProducts.recomputeHubMetrics === 'function') window.DTProducts.recomputeHubMetrics();
         })
         .catch(() => {
             if (typeof window.showToast === 'function') {
@@ -3916,9 +3934,7 @@ function processBulkAction(action) {
     else if (action === 'archive') {
         const ids = Array.from(selected).map(chk => chk.value);
         if (window.DTProducts && typeof window.DTProducts.bulkArchive === 'function') {
-            window.DTProducts.bulkArchive(ids, function() {
-                setTimeout(() => window.location.reload(), 450);
-            });
+            window.DTProducts.bulkArchive(ids);
             return;
         }
         window.dtAdminFetch('/api/products.php', {
@@ -3926,8 +3942,12 @@ function processBulkAction(action) {
             body: 'action=bulk_delete&permanent=0&ids=' + encodeURIComponent(ids.join(','))
         }).then(r => r.json()).then(d => {
             if (d && d.success) {
+                if (window.DTProducts && typeof window.DTProducts.setRowDraftState === 'function') {
+                    ids.forEach(id => window.DTProducts.setRowDraftState(id, true));
+                    window.DTProducts.resetSelectionControls();
+                    window.DTProducts.recomputeHubMetrics();
+                } else if (typeof window.dtReloadProductsHub === 'function') window.dtReloadProductsHub();
                 if (typeof window.showToast === 'function') window.showToast(d.message || `Archived ${ids.length} product(s).`, 'success');
-                setTimeout(() => window.location.reload(), 450);
             } else if (typeof window.showToast === 'function') {
                 window.showToast((d && d.message) || 'Could not archive products.', 'error');
             }
@@ -3940,48 +3960,49 @@ function processBulkAction(action) {
         params.append('ids', ids.join(','));
         params.append('status', 'publish');
         window.dtAdminFetch('/api/products.php', { method: 'POST', body: params.toString() })
-            .then(r => r.json())
-            .then(d => {
-                if (d && d.success) {
-                    if (typeof window.showToast === 'function') window.showToast(`Published ${ids.length} product(s) live!`, 'success');
-                    setTimeout(() => window.location.reload(), 450);
+            .then(async r => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
+            .then(({ ok, d }) => {
+                if (ok && d && d.success) {
+                    if (window.DTProducts && typeof window.DTProducts.setRowDraftState === 'function') {
+                        ids.forEach(id => window.DTProducts.setRowDraftState(id, false));
+                        window.DTProducts.resetSelectionControls();
+                        window.DTProducts.recomputeHubMetrics();
+                    } else if (typeof window.dtReloadProductsHub === 'function') window.dtReloadProductsHub();
+                    if (typeof window.showToast === 'function') window.showToast(`Published ${d.updated_count || ids.length} product(s) live!`, 'success');
                 } else if (typeof window.showToast === 'function') {
                     window.showToast((d && d.message) || 'Could not publish products.', 'error');
                 }
-            }).catch(() => {});
+            }).catch(() => {
+                if (typeof window.showToast === 'function') window.showToast('Network error publishing products.', 'error');
+            });
     }
     else if (action === 'trash') {
         const ids = Array.from(selected).map(chk => chk.value);
         if (window.DTProducts && typeof window.DTProducts.bulkDelete === 'function') {
-            window.DTProducts.bulkDelete(ids, function(data) {
-                const deletedIds = Array.isArray(data && data.deleted_ids) ? data.deleted_ids.map(String) : [];
-                deletedIds.forEach(id => {
-                    const row = document.getElementById('row-prod-' + id);
-                    if (row) {
-                        row.style.transition = 'all 0.3s ease';
-                        row.style.opacity = '0';
-                        row.style.transform = 'scale(0.95)';
-                        setTimeout(() => row.remove(), 300);
-                    }
-                });
-            });
+            window.DTProducts.bulkDelete(ids);
             return;
         }
 
         window.dtAdminFetch('/api/products.php', {
             method: 'POST',
-            body: 'action=bulk_delete&permanent=1&ids=' + encodeURIComponent(ids.join(','))
+            body: 'action=bulk_delete&permanent=1&force=1&ids=' + encodeURIComponent(ids.join(','))
         })
-        .then(res => res.json())
-        .then(data => {
-            if (data && data.success) {
-                const deletedIds = Array.isArray(data.deleted_ids) ? data.deleted_ids.map(String) : [];
+        .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (ok && data && data.success) {
+                const deletedIds = Array.isArray(data.deleted_ids) && data.deleted_ids.length ? data.deleted_ids.map(String) : ids.map(String);
                 deletedIds.forEach(id => {
                     const row = document.getElementById('row-prod-' + id);
                     if (row) row.remove();
+                    const card = document.getElementById('card-prod-' + id);
+                    if (card) card.remove();
                 });
+                if (window.DTProducts && typeof window.DTProducts.resetSelectionControls === 'function') {
+                    window.DTProducts.resetSelectionControls();
+                    window.DTProducts.recomputeHubMetrics();
+                }
                 if (typeof window.showToast === 'function') {
-                    window.showToast(data.message || `Deleted ${deletedIds.length} product(s).`, deletedIds.length > 0 ? 'success' : 'info');
+                    window.showToast(data.message || `Permanently deleted ${deletedIds.length} product(s).`, 'success');
                 }
             } else if (typeof window.showToast === 'function') {
                 window.showToast((data && data.message) || 'Bulk delete failed.', 'error');
@@ -4058,10 +4079,12 @@ function saveBulkEdit() {
             return;
         }
         closeBulkEditModal();
+        if (window.DTProducts && typeof window.DTProducts.resetSelectionControls === 'function') window.DTProducts.resetSelectionControls();
         if (typeof window.showToast === 'function') {
             window.showToast(data.message || `Bulk updated ${data.updated_count || ids.length} product(s) in live database!`, 'success');
         }
-        setTimeout(() => window.location.reload(), 400);
+        if (typeof window.dtReloadProductsHub === 'function') window.dtReloadProductsHub();
+        else setTimeout(() => window.location.reload(), 300);
     })
     .catch(() => {
         if (typeof window.showToast === 'function') {
@@ -4084,11 +4107,10 @@ if (typeof window.showToast === 'function') {
     .then(data => {
         if (data.success) {
             if (typeof window.showToast === 'function') {
-                window.showToast('Product duplicated successfully in live database!');
+                window.showToast('Product duplicated successfully in live database!', 'success');
             }
-            setTimeout(() => {
-                window.location.reload();
-            }, 400);
+            if (typeof window.dtReloadProductsHub === 'function') window.dtReloadProductsHub();
+            else setTimeout(() => window.location.reload(), 300);
         } else {
             if (typeof window.showToast === 'function') {
                 window.showToast('Error duplicating: ' + (data.message || 'Unknown error'), 'error');
@@ -4118,32 +4140,19 @@ function trashProductRow(rowId, productName) {
 
     window.dtAdminFetch('/api/products.php', {
         method: 'POST',
-        body: 'action=delete&id=' + encodeURIComponent(prodId)
+        body: 'action=delete&permanent=1&force=1&id=' + encodeURIComponent(prodId)
     })
-    .then(res => res.json().then(data => ({ status: res.status, data })))
-    .then(({ status, data }) => {
-        if (data && data.success) {
-            if (row) {
-                row.style.transition = 'all 0.25s ease';
-                row.style.opacity = '0';
-                row.style.transform = 'translateX(20px)';
-                setTimeout(() => {
-                    row.remove();
-                    if (typeof window.showToast === 'function') {
-                        window.showToast('"' + productName + '" permanently deleted from database.', 'success');
-                    }
-                }, 250);
+    .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+    .then(({ ok, data }) => {
+        if (ok && data && data.success) {
+            if (window.DTProducts && typeof window.DTProducts.removeProductNodes === 'function') {
+                window.DTProducts.removeProductNodes(prodId);
+            } else if (row) {
+                row.remove();
             }
-        } else if (status === 409 || (data && data.error === 'dependency_conflict')) {
             if (typeof window.showToast === 'function') {
-                window.showToast('Product has order/ledger history — archiving instead.', 'info');
+                window.showToast('"' + productName + '" permanently deleted from database.', 'success');
             }
-            window.dtAdminFetch('/api/products.php', {
-                method: 'POST',
-                body: 'action=archive&id=' + encodeURIComponent(prodId)
-            }).then(r2 => r2.json()).then(d2 => {
-                if (d2 && d2.success) setTimeout(() => window.location.reload(), 400);
-            });
         } else if (typeof window.showToast === 'function') {
             window.showToast((data && data.message) || 'Could not delete product.', 'error');
         }
@@ -4166,7 +4175,7 @@ function shareProductWhatsApp(productName, sku, wholesaleRate) {
     window.open(`https://api.whatsapp.com/send?phone=917046363528&text=${message}`, '_blank');
 }
 </script>
-<script src="/admin/assets/js/admin.js?v=adm2"></script>
-<script src="/admin/products/products.js?v=prod3"></script>
+<script src="/admin/assets/js/admin.js?v=adm3"></script>
+<script src="/admin/products/products.js?v=prod4"></script>
 </body>
 </html>

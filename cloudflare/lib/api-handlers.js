@@ -1609,7 +1609,15 @@ async function handleProducts(request, url, env, session, path) {
                 permRaw === undefined || permRaw === ''
                     ? true
                     : !['0', 'false', 'no', 'off'].includes(String(permRaw).trim().toLowerCase()) && Boolean(permRaw);
+            const forceRaw = body.force;
+            const forceDelete =
+                permanent &&
+                forceRaw !== undefined &&
+                forceRaw !== '' &&
+                !['0', 'false', 'no', 'off'].includes(String(forceRaw).trim().toLowerCase()) &&
+                Boolean(forceRaw);
             let deletedCount = 0;
+            let preservedOrderItems = 0;
             const deletedIds = [];
             const skippedReferencedIds = [];
             for (const pid of ids) {
@@ -1642,9 +1650,19 @@ async function handleProducts(request, url, env, session, path) {
                         .catch(() => ({ c: 0 })),
                 ]);
                 const refs = Number(r1?.c || 0) + Number(r2?.c || 0) + Number(r3?.c || 0) + Number(r4?.c || 0);
-                if (refs > 0) {
+                if (refs > 0 && !forceDelete) {
                     skippedReferencedIds.push(pid);
                     continue;
+                }
+                if (forceDelete) {
+                    preservedOrderItems += Number(r1?.c || 0);
+                    await Promise.all([
+                        env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM cart_items WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM wishlist WHERE product_id = ?').bind(pid).run().catch(() => null),
+                        env.DB.prepare('DELETE FROM stock_reservations WHERE product_id = ?').bind(pid).run().catch(() => null),
+                    ]);
                 }
                 const del = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(pid).run();
                 if (Number(del.meta?.changes || 0) > 0) {
@@ -1656,15 +1674,21 @@ async function handleProducts(request, url, env, session, path) {
             await logAudit(
                 env,
                 session.admin.email,
-                permanent ? 'product_bulk_delete' : 'product_bulk_archive',
+                !permanent
+                    ? 'product_bulk_archive'
+                    : forceDelete
+                      ? 'product_bulk_force_delete'
+                      : 'product_bulk_delete',
                 'product',
                 ids.join(','),
-                `${permanent ? 'Deleted' : 'Archived'} ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}`,
+                `${permanent ? (forceDelete ? 'Force-deleted' : 'Deleted') : 'Archived'} ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}; preserved order items: ${preservedOrderItems}`,
                 request
             );
             return jsonResponse({
                 success: true,
                 archived: !permanent,
+                forced: forceDelete,
+                preserved_order_items: preservedOrderItems,
                 deleted_count: deletedCount,
                 deleted_ids: deletedIds,
                 affected_count: deletedCount,
@@ -1672,7 +1696,7 @@ async function handleProducts(request, url, env, session, path) {
                 message: permanent
                     ? skippedReferencedIds.length > 0
                         ? `Deleted ${deletedCount} product(s); ${skippedReferencedIds.length} product(s) have order/ledger history and can be archived instead.`
-                        : `Deleted ${deletedCount} product(s) permanently from D1.`
+                        : `Permanently deleted ${deletedCount} product(s) from database.`
                     : `Archived ${deletedCount} product(s) safely as draft in D1.`,
             });
         }
@@ -1967,6 +1991,13 @@ async function handleProducts(request, url, env, session, path) {
                 permRaw === undefined || permRaw === ''
                     ? true
                     : !['0', 'false', 'no', 'off'].includes(String(permRaw).trim().toLowerCase()) && Boolean(permRaw);
+            const forceRaw = body.force;
+            const forceDelete =
+                permanent &&
+                forceRaw !== undefined &&
+                forceRaw !== '' &&
+                !['0', 'false', 'no', 'off'].includes(String(forceRaw).trim().toLowerCase()) &&
+                Boolean(forceRaw);
             if (!permanent) {
                 await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(targetId).run();
                 bumpCatalogCacheVersion();
@@ -2004,7 +2035,7 @@ async function handleProducts(request, url, env, session, path) {
                 price_history: Number(r4?.c || 0),
             };
             const refs = breakdown.orders + breakdown.inventory_ledger + breakdown.reservations + breakdown.price_history;
-            if (refs > 0) {
+            if (refs > 0 && !forceDelete) {
                 return jsonResponse(
                     {
                         success: false,
@@ -2018,6 +2049,15 @@ async function handleProducts(request, url, env, session, path) {
                     409
                 );
             }
+            if (forceDelete) {
+                await Promise.all([
+                    env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM cart_items WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM wishlist WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_reservations WHERE product_id = ?').bind(targetId).run().catch(() => null),
+                ]);
+            }
             const del = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(targetId).run();
             if (Number(del.meta?.changes || 0) < 1) {
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
@@ -2026,17 +2066,20 @@ async function handleProducts(request, url, env, session, path) {
             await logAudit(
                 env,
                 session.admin.email,
-                'product_delete',
+                forceDelete ? 'product_force_delete' : 'product_delete',
                 'product',
                 targetId,
-                `Deleted #${targetId}`,
+                `${forceDelete ? 'Force-deleted' : 'Deleted'} #${targetId} (preserved ${breakdown.orders} order item snapshot(s))`,
                 request
             );
             return jsonResponse({
                 success: true,
                 id: targetId,
+                deleted: true,
+                forced: forceDelete,
+                preserved_order_items: breakdown.orders,
                 affected_count: 1,
-                message: 'Product deleted from D1.',
+                message: 'Product permanently deleted from database.',
             });
         }
 

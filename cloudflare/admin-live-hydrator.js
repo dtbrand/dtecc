@@ -4070,7 +4070,8 @@
 
         // 1. Main Products & Wholesale Hub (/admin/products/ or /admin/products/index.php)
         if (cleanPath === '/admin/products' || cleanPath === '/admin/products/index.php') {
-            Promise.all([
+            var loadProductsHub = function () {
+            return Promise.all([
                 apiJson('/api/products.php?include_drafts=1'),
                 apiJson('/api/categories.php?all=1').catch(function () {
                     return { categories: [] };
@@ -4328,6 +4329,10 @@
                                         esc(brandName) +
                                         '" data-stock="' +
                                         esc(stockAttr) +
+                                        '" data-stock-qty="' +
+                                        qty +
+                                        '" data-wholesale="' +
+                                        wp +
                                         '" data-status="' +
                                         esc(statusAttr) +
                                         '" data-featured="' +
@@ -4459,7 +4464,9 @@
                                           esc(title) +
                                           '" class="dt-ws-card-img" style="object-fit:contain;padding:26px;opacity:0.55;">';
                                     return (
-                                        '<div class="dt-ws-card">' +
+                                        '<div id="card-prod-' +
+                                        pid +
+                                        '" class="dt-ws-card">' +
                                         '<div class="dt-ws-img-wrap" style="position:relative;">' +
                                         badgeTop +
                                         imgTag +
@@ -4533,6 +4540,9 @@
                     else if (uSearch && typeof window.searchWpProducts === 'function') window.searchWpProducts(uSearch);
                 })
                 .catch(function () {});
+            };
+            window.dtReloadProductsHub = loadProductsHub;
+            loadProductsHub();
             return;
         }
 
