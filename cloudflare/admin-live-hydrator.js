@@ -5793,20 +5793,42 @@
                             : '<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748B;">No terms yet. Click <strong>Add Term</strong> to add the first swatch.</div>';
                     }
                     window.postTermAction = function (act, termName, hex) {
+                        var csrf =
+                            window.DT_ADMIN_CSRF_TOKEN ||
+                            window.DT_CSRF_TOKEN ||
+                            (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                            '';
                         var ps = new URLSearchParams();
                         ps.append('action', act);
+                        ps.append('id', String(activeAttrId));
                         ps.append('attribute_id', String(activeAttrId));
                         ps.append('term_name', termName);
                         ps.append('hex', hex || '');
-                        return fetch('/api/attributes.php', { method: 'POST', body: ps, credentials: 'same-origin' })
+                        var hdrs = csrf ? { 'X-CSRF-Token': csrf } : undefined;
+                        return fetch('/api/attributes.php', {
+                            method: 'POST',
+                            headers: hdrs,
+                            body: ps,
+                            credentials: 'same-origin',
+                        })
                             .then(function (r) {
-                                return r.json();
+                                return r.json().catch(function () { return {}; }).then(function (res) {
+                                    return { ok: r.ok, res: res };
+                                });
                             })
-                            .then(function (res) {
-                                if (res && res.success) {
+                            .then(function (pair) {
+                                if (pair.ok && pair.res && pair.res.success) {
+                                    if (typeof window.showToast === 'function') {
+                                        window.showToast(pair.res.message || 'Attribute terms updated.', 'success');
+                                    }
                                     window.location.reload();
                                 } else if (typeof window.showToast === 'function') {
-                                    window.showToast((res && res.message) || 'Term update failed', 'error');
+                                    window.showToast((pair.res && pair.res.message) || 'Term update failed', 'error');
+                                }
+                            })
+                            .catch(function () {
+                                if (typeof window.showToast === 'function') {
+                                    window.showToast('Network error updating term.', 'error');
                                 }
                             });
                     };

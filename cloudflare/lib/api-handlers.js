@@ -13774,50 +13774,88 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             if (deny) return deny;
             const body = await readRequestBody(request);
             const action = String(body.action || 'create').trim();
-            const id = Number(body.id || 0);
+            const id = Number(body.id || body.attribute_id || 0);
             if (action === 'create') {
                 const name = String(body.name || '').trim();
                 if (!name) return jsonResponse({ success: false, message: 'Attribute name is required.' }, 400);
                 const slug = slugify(body.slug || name);
-                const vals = typeof body.values === 'string' ? body.values : JSON.stringify(body.values || []);
+                const vals =
+                    typeof body.values === 'string'
+                        ? body.values
+                        : JSON.stringify(Array.isArray(body.values) ? body.values : []);
                 const ins = await env.DB.prepare(
                     'INSERT INTO attributes (name, slug, type, values_json) VALUES (?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET name = excluded.name, type = excluded.type, values_json = excluded.values_json'
                 )
                     .bind(name, slug, String(body.type || 'Text Badge / Pill'), vals)
                     .run();
                 return jsonResponse(
-                    { success: true, id: Number(ins.meta?.last_row_id || 0), message: `Attribute "${name}" saved.` },
+                    {
+                        success: true,
+                        id: Number(ins.meta?.last_row_id || 0),
+                        slug,
+                        values: safeParseJsonArray(vals, []),
+                        message: `Attribute "${name}" saved.`,
+                    },
                     201
                 );
             }
             if (action === 'update' && id > 0) {
                 const cur = await env.DB.prepare('SELECT * FROM attributes WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Attribute not found.' }, 404);
-                await env.DB.prepare('UPDATE attributes SET name = ?, slug = ?, type = ? WHERE id = ?')
-                    .bind(
-                        String(body.name || cur.name),
-                        slugify(body.slug || body.name || cur.slug),
-                        String(body.type || cur.type || 'Text Badge / Pill'),
-                        id
-                    )
+                const nextName = String(body.name || cur.name).trim();
+                if (!nextName) return jsonResponse({ success: false, message: 'Attribute name is required.' }, 400);
+                const nextSlug = slugify(body.slug || nextName || cur.slug);
+                const clash = await env.DB.prepare('SELECT id FROM attributes WHERE slug = ? AND id != ? LIMIT 1')
+                    .bind(nextSlug, id)
+                    .first();
+                if (clash) {
+                    return jsonResponse({ success: false, message: `Slug "${nextSlug}" is already in use.` }, 409);
+                }
+                const nextType = String(body.type || cur.type || 'Text Badge / Pill');
+                const nextValsJson =
+                    body.values !== undefined
+                        ? typeof body.values === 'string'
+                            ? body.values
+                            : JSON.stringify(Array.isArray(body.values) ? body.values : [])
+                        : body.values_json !== undefined
+                          ? String(body.values_json || '[]')
+                          : String(cur.values_json || '[]');
+                await env.DB.prepare('UPDATE attributes SET name = ?, slug = ?, type = ?, values_json = ? WHERE id = ?')
+                    .bind(nextName, nextSlug, nextType, nextValsJson, id)
                     .run();
-                return jsonResponse({ success: true, id, message: 'Attribute updated.' });
+                return jsonResponse({
+                    success: true,
+                    id,
+                    slug: nextSlug,
+                    values: safeParseJsonArray(nextValsJson, []),
+                    message: 'Attribute updated.',
+                });
             }
             if (action === 'delete' && id > 0) {
-                await env.DB.prepare('DELETE FROM attributes WHERE id = ?').bind(id).run();
-                return jsonResponse({ success: true, id, message: 'Attribute deleted.' });
+                const del = await env.DB.prepare('DELETE FROM attributes WHERE id = ?').bind(id).run();
+                if (Number(del.meta?.changes || 0) < 1) {
+                    return jsonResponse({ success: false, message: 'Attribute not found.' }, 404);
+                }
+                return jsonResponse({ success: true, id, deleted_count: 1, message: 'Attribute deleted.' });
             }
             if (action === 'bulk_delete') {
-                const ids = (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
-                    .map((x) => Number(String(x).trim()))
-                    .filter((n) => n > 0);
+                const ids = [...new Set(
+                    (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
+                        .map((x) => Number(String(x).trim()))
+                        .filter((n) => Number.isInteger(n) && n > 0)
+                )];
+                if (!ids.length) {
+                    return jsonResponse({ success: false, message: 'No valid attribute IDs provided.' }, 400);
+                }
+                let deletedCount = 0;
                 for (const aid of ids) {
-                    await env.DB.prepare('DELETE FROM attributes WHERE id = ?').bind(aid).run();
+                    const del = await env.DB.prepare('DELETE FROM attributes WHERE id = ?').bind(aid).run();
+                    deletedCount += Number(del.meta?.changes || 0);
                 }
                 return jsonResponse({
                     success: true,
-                    deleted_count: ids.length,
-                    message: `Deleted ${ids.length} attribute(s).`,
+                    deleted_count: deletedCount,
+                    message: `Deleted ${deletedCount} attribute(s).`,
                 });
             }
             if ((action === 'add_term' || action === 'remove_term') && id > 0) {
@@ -13830,8 +13868,16 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 const hex = String(body.hex || '').trim();
                 if (action === 'add_term') {
                     if (!termName) return jsonResponse({ success: false, message: 'Term name required.' }, 400);
+                    const exists = terms.some((t) => {
+                        const n = typeof t === 'string' ? t : String(t?.name || '');
+                        return n.toLowerCase() === termName.toLowerCase();
+                    });
+                    if (exists) {
+                        return jsonResponse({ success: false, message: `Term "${termName}" already exists.` }, 409);
+                    }
                     terms.push({ name: termName, hex: hex || null });
                 } else {
+                    if (!termName) return jsonResponse({ success: false, message: 'Term name required.' }, 400);
                     terms = terms.filter((t) => {
                         const n = typeof t === 'string' ? t : String(t?.name || '');
                         return n.toLowerCase() !== termName.toLowerCase();
@@ -13840,11 +13886,15 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                 await env.DB.prepare('UPDATE attributes SET values_json = ? WHERE id = ?')
                     .bind(JSON.stringify(terms), id)
                     .run();
-                return jsonResponse({ success: true, id, terms, message: 'Attribute terms updated.' });
+                return jsonResponse({ success: true, id, values: terms, terms, message: 'Attribute terms updated.' });
             }
+            return jsonResponse({ success: false, message: 'Invalid attribute action or missing ID.' }, 400);
         }
         const rows = await env.DB.prepare('SELECT * FROM attributes ORDER BY id ASC').all();
-        const list = rows.results || [];
+        const list = (rows.results || []).map((a) => ({
+            ...a,
+            values: Array.isArray(a.values) ? a.values : safeParseJsonArray(a.values_json, []),
+        }));
         return jsonResponse({ success: true, count: list.length, data: list, attributes: list });
     }
 

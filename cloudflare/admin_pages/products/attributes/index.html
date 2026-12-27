@@ -3454,11 +3454,12 @@ function submitNewAttribute() {
     params.append('type', type);
     params.append('values', JSON.stringify(termsArr.map(t => ({ name: t, hex: null }))));
 
-    fetch('/api/attributes.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(data => {
-            if (data && data.success === false) {
-                if (typeof window.showToast === 'function') window.showToast(data.message || 'Could not save attribute');
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/api/attributes.php', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': csrf } : undefined, body: params, credentials: 'same-origin' })
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not save attribute', 'error');
                 return;
             }
             window.location.reload();
@@ -3473,11 +3474,12 @@ function deleteAttrRow(id) {
         const params = new URLSearchParams();
         params.append('action', 'delete');
         params.append('id', id);
-        fetch('/api/attributes.php', { method: 'POST', body: params, credentials: 'same-origin' })
-            .then(r => r.json())
-            .then(data => {
-                if (data && data.success === false) {
-                    if (typeof window.showToast === 'function') window.showToast(data.message || 'Delete failed', 'error');
+        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        fetch('/api/attributes.php', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': csrf } : undefined, body: params, credentials: 'same-origin' })
+            .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+            .then(({ ok, data }) => {
+                if (!ok || !data || data.success === false) {
+                    if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Delete failed', 'error');
                     return;
                 }
                 if (typeof window.showToast === 'function') window.showToast('Attribute deleted successfully.', 'success');
@@ -3529,11 +3531,12 @@ function saveEditedAttribute() {
     params.append('name', name);
     params.append('slug', slug);
     params.append('type', type);
-    fetch('/api/attributes.php', { method: 'POST', body: params, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(data => {
-            if (data && data.success === false) {
-                if (typeof window.showToast === 'function') window.showToast(data.message || 'Update failed');
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/api/attributes.php', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': csrf } : undefined, body: params, credentials: 'same-origin' })
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Update failed', 'error');
                 return;
             }
             window.location.reload();
