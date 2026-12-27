@@ -5,6 +5,15 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+
+let _acorn = null;
+try {
+    const mod = await import('acorn');
+    _acorn = mod.default || mod;
+} catch {
+    _acorn = null;
+}
 
 const rootDir = process.cwd();
 const publicDir = path.join(rootDir, 'cloudflare', 'public');
@@ -69,6 +78,92 @@ function minifyCssTree(dir) {
         } else if (entry.isFile() && entry.name.endsWith('.css') && !entry.name.endsWith('.min.css')) {
             const raw = fs.readFileSync(full, 'utf8');
             const min = minifyCssSafe(raw);
+            if (min.length < raw.length) {
+                fs.writeFileSync(full, min);
+                files++;
+                before += Buffer.byteLength(raw);
+                after += Buffer.byteLength(min);
+            }
+        }
+    }
+    return { files, before, after };
+}
+
+function compactJsSafe(src, filename) {
+    if (!_acorn || !src || src.length < 256) return src;
+    try {
+        const comments = [];
+        const tok = _acorn.tokenizer(src, {
+            ecmaVersion: 'latest',
+            sourceType: 'script',
+            allowHashBang: true,
+            onComment(block, _text, start, end) {
+                // Keep license/legal banners (/*!) intact
+                if (block && src.startsWith('/*!', start)) return;
+                comments.push([start, end, block]);
+            },
+        });
+        while (tok.getToken().type !== _acorn.tokTypes.eof) {
+            /* drain tokens to collect real comment ranges only */
+        }
+        // Rebuild source skipping comments (replace block comments with space to avoid token merge)
+        let out = '';
+        let pos = 0;
+        for (const [start, end, isBlock] of comments) {
+            if (start < pos) continue;
+            out += src.slice(pos, start);
+            out += isBlock && src.slice(start, end).includes('\n') ? '\n' : isBlock ? ' ' : '';
+            pos = end;
+        }
+        out += src.slice(pos);
+        // Mark lines touched by template literals or multi-line strings so their whitespace is never altered
+        const tokCheck = _acorn.tokenizer(out, {
+            ecmaVersion: 'latest',
+            sourceType: 'script',
+            allowHashBang: true,
+            locations: true,
+        });
+        const protectedLines = new Set();
+        let t;
+        while ((t = tokCheck.getToken()).type !== _acorn.tokTypes.eof) {
+            if (
+                t.type === _acorn.tokTypes.template ||
+                (t.type === _acorn.tokTypes.string && t.loc.start.line !== t.loc.end.line)
+            ) {
+                for (let ln = t.loc.start.line; ln <= t.loc.end.line; ln++) {
+                    protectedLines.add(ln);
+                }
+            }
+        }
+        const safeLines = out
+            .split('\n')
+            .map((line, idx) => (protectedLines.has(idx + 1) ? line : line.trim()))
+            .filter((line, idx) => protectedLines.has(idx + 1) || line.length > 0)
+            .join('\n');
+        if (safeLines.length >= src.length) return src;
+        // Strict syntax verification before emitting compacted file
+        new vm.Script(safeLines, { filename });
+        return safeLines;
+    } catch {
+        return src;
+    }
+}
+
+function compactJsTree(dir) {
+    if (!_acorn || !fs.existsSync(dir)) return { files: 0, before: 0, after: 0 };
+    let files = 0,
+        before = 0,
+        after = 0;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const sub = compactJsTree(full);
+            files += sub.files;
+            before += sub.before;
+            after += sub.after;
+        } else if (entry.isFile() && entry.name.endsWith('.js') && !entry.name.endsWith('.min.js')) {
+            const raw = fs.readFileSync(full, 'utf8');
+            const min = compactJsSafe(raw, entry.name);
             if (min.length < raw.length) {
                 fs.writeFileSync(full, min);
                 files++;
@@ -148,11 +243,16 @@ for (const file of ['manifest.json', 'robots.txt', 'sw.js']) {
     }
 }
 
+const jsStats = compactJsTree(assetsDestDir);
+const adminJsStats = compactJsTree(adminAssetsDestDir);
+const totJsBefore = jsStats.before + adminJsStats.before;
+const totJsAfter = jsStats.after + adminJsStats.after;
+const jsPctSaved = totJsBefore > 0 ? (((totJsBefore - totJsAfter) / totJsBefore) * 100).toFixed(1) : '0.0';
 const cssStats = minifyCssTree(assetsDestDir);
 const adminCssStats = minifyCssTree(adminAssetsDestDir);
 const totCssBefore = cssStats.before + adminCssStats.before;
 const totCssAfter = cssStats.after + adminCssStats.after;
 const pctSaved = totCssBefore > 0 ? (((totCssBefore - totCssAfter) / totCssBefore) * 100).toFixed(1) : '0.0';
 console.log(
-    `Prepared cloudflare/public static assets, storefront pages, and real admin templates/assets. (Minified ${cssStats.files + adminCssStats.files} CSS files: ${(totCssBefore / 1024).toFixed(1)}KB -> ${(totCssAfter / 1024).toFixed(1)}KB, -${pctSaved}%)`
+    `Prepared cloudflare/public static assets, storefront pages, and real admin templates/assets. (Minified ${cssStats.files + adminCssStats.files} CSS files: ${(totCssBefore / 1024).toFixed(1)}KB -> ${(totCssAfter / 1024).toFixed(1)}KB, -${pctSaved}% | Compacted ${jsStats.files + adminJsStats.files} JS files: ${(totJsBefore / 1024).toFixed(1)}KB -> ${(totJsAfter / 1024).toFixed(1)}KB, -${jsPctSaved}%)`
 );
