@@ -3025,178 +3025,11 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                         Registered Cron Jobs (6)
                     </h3>
-                    <span class="sys-health-badge pass" style="font-size:.68rem;">0 Active</span>
+                    <span class="sys-health-badge pass" id="cronActiveBadge" style="font-size:.68rem;">0 Active</span>
                 </div>
-                <div style="padding:0;">
-                                                            <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">Inventory Stock Sync &amp; Reservation Reconcile</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>0 * * * *</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge pass" style="font-size:.65rem;">OK</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('Inventory Stock Sync &amp; Reservation Reconcile', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('Inventory Stock Sync &amp; Reservation Reconcile')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                        <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">Stale Checkout &amp; Order Reconciliation</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>*/30 * * * *</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge pass" style="font-size:.65rem;">OK</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('Stale Checkout &amp; Order Reconciliation', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('Stale Checkout &amp; Order Reconciliation')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                        <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">Daily Abandoned Cart WhatsApp Alert</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>0 10 * * *</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge" style="font-size:.65rem;background:#F1F5F9;color:#64748B;">—</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('Daily Abandoned Cart WhatsApp Alert', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('Daily Abandoned Cart WhatsApp Alert')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                        <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">WhatsApp Dispatch Queue Worker</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>*/5 * * * *</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge pass" style="font-size:.65rem;">OK</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('WhatsApp Dispatch Queue Worker', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('WhatsApp Dispatch Queue Worker')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                        <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">Audit Log Retention Purge (7 Days)</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>0 2 * * 0</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge pass" style="font-size:.65rem;">OK</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('Audit Log Retention Purge (7 Days)', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('Audit Log Retention Purge (7 Days)')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                        <div class="sys-list-item">
-                        <div class="sys-list-icon" style="background:#F1F5F9;color:#94A3B8;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </div>
-                        <div class="sys-list-body">
-                            <div class="sys-list-name">Automated Database Snapshot</div>
-                            <div class="sys-list-meta">
-                                Schedule: <strong>0 3 * * *</strong>
-                                &nbsp;|&nbsp; Last run: Never                                &nbsp;|&nbsp; Next: —                            </div>
-                        </div>
-                        <div class="sys-list-actions">
-                            <!-- Last run status badge -->
-                                                        <span class="sys-health-badge pass" style="font-size:.65rem;">OK</span>
-                            
-                            <!-- Enable/Disable Toggle -->
-                            <label class="sys-toggle" title="Click to enable">
-                                <input type="checkbox"                                     onchange="sysCronToggle('Automated Database Snapshot', this.checked)">
-                                <span class="sys-toggle-slider"></span>
-                            </label>
-
-                            <!-- Manual Run -->
-                            <button class="sys-btn-pale" style="font-size:11px;padding:5px 10px;"
-                                onclick="sysCronRun('Automated Database Snapshot')">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                Run Now
-                            </button>
-                        </div>
-                    </div>
-                                    </div>
+                <div id="cronJobsList" style="padding:0;">
+                    <div style="padding:24px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live cron jobs from D1…</div>
+                </div>
             </div>
 
             <!-- Cron Table (detailed) -->
@@ -3216,80 +3049,9 @@ window.showToast = window.showToast || function(msg, type) {
                                 <th>Enabled</th>
                             </tr>
                         </thead>
-                        <tbody>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Inventory Stock Sync &amp; Reservation Reconcile</td>
-                                <td class="mono">0 * * * *</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">450ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-success">SUCCESS</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Stale Checkout &amp; Order Reconciliation</td>
-                                <td class="mono">*/30 * * * *</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">210ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-success">SUCCESS</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Daily Abandoned Cart WhatsApp Alert</td>
-                                <td class="mono">0 10 * * *</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">0ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-debug">IDLE</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">WhatsApp Dispatch Queue Worker</td>
-                                <td class="mono">*/5 * * * *</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">180ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-success">SUCCESS</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Audit Log Retention Purge (7 Days)</td>
-                                <td class="mono">0 2 * * 0</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">620ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-success">SUCCESS</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Automated Database Snapshot</td>
-                                <td class="mono">0 3 * * *</td>
-                                <td class="mono">Never</td>
-                                <td class="mono">1450ms</td>
-                                <td>
-                                                                        <span class="sys-lvl sys-lvl-success">SUCCESS</span>
-                                </td>
-                                <td>
-                                                                        <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Off</span>
-                                                                    </td>
-                            </tr>
-                                                                        </tbody>
+                        <tbody id="cronHistoryBody">
+                            <tr><td colspan="6" style="padding:24px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live execution history…</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -3297,12 +3059,12 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- Cron Setup Guide -->
             <div class="sys-card" style="margin-top:16px;">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">Hostinger Cron Configuration</h3>
+                    <h3 class="sys-card-title">Cloudflare Workers Cron Trigger</h3>
                 </div>
                 <div class="sys-card-body">
-                    <p style="font-size:12.5px;color:#64748B;margin:0 0 12px;">Add the following command to Hostinger hPanel → Cron Jobs (every minute):</p>
-                    <pre class="sys-log-pre" style="max-height:60px;font-size:12px;">* * * * * php /var/www/html/cron/runner.php >> /dev/null 2>&1</pre>
-                    <p style="font-size:11.5px;color:#94A3B8;margin:10px 0 0;">Alternatively set up individual jobs per-task for more granular control.</p>
+                    <p style="font-size:12.5px;color:#64748B;margin:0 0 12px;">Scheduled execution runs natively on Cloudflare Workers (configured in <code>wrangler.jsonc</code>):</p>
+                    <pre class="sys-log-pre" style="max-height:80px;font-size:12px;">"triggers": { "crons": ["0 3 * * *"] }</pre>
+                    <p style="font-size:11.5px;color:#64748B;margin:10px 0 0;">Toggle switches and manual <strong>Run Now</strong> actions persist directly in Cloudflare D1 with audit logging.</p>
                 </div>
             </div>
 
@@ -3364,14 +3126,89 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/system/system.js?v=cf"></script>
+<script src="/admin/system/system.js?v=sys2"></script>
 <script>
-async function sysCronToggle(job, enabled) {
-    try {
-        const data = await sysPost('/api/system.php', { action: 'cron_toggle', job, enabled: enabled ? 1 : 0, _csrf: 'c6faac354ab67501e3d475c5ab655489' });
-        sysToast(data.message || 'Cron updated.', data.success ? 'success' : 'error');
-    } catch (e) { sysToast('Toggle failed.', 'error'); }
-}
+(function () {
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function getCsrf() {
+        if (window.DT_ADMIN_CSRF_TOKEN) return window.DT_ADMIN_CSRF_TOKEN;
+        if (window.DT_CSRF_TOKEN) return window.DT_CSRF_TOKEN;
+        var m = document.querySelector('meta[name="csrf-token"]');
+        if (m && m.content) return m.content;
+        var inp = document.querySelector('input[name="_csrf"]');
+        return inp ? inp.value : '';
+    }
+    async function postCron(payload) {
+        var csrf = getCsrf();
+        var hdrs = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        if (csrf) { hdrs['X-CSRF-Token'] = csrf; payload._csrf = csrf; }
+        var res = await fetch('/api/system.php', { method: 'POST', credentials: 'same-origin', headers: hdrs, body: JSON.stringify(payload) });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || data.success === false) {
+            throw new Error(data.message || ('HTTP ' + res.status));
+        }
+        return data;
+    }
+    window.loadLiveCron = async function () {
+        try {
+            var res = await fetch('/api/system.php?action=cron', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) return;
+            var d = await res.json();
+            if (!d || !d.success || !Array.isArray(d.jobs)) return;
+            var badge = document.getElementById('cronActiveBadge');
+            if (badge) badge.textContent = (d.active_count || 0) + ' Active';
+            var list = document.getElementById('cronJobsList');
+            if (list) {
+                list.innerHTML = d.jobs.map(function (j, idx) {
+                    var stCls = j.status === 'SUCCESS' ? 'pass' : '';
+                    var stTxt = j.status === 'SUCCESS' ? 'OK' : 'IDLE';
+                    return '<div class="sys-list-item">' +
+                        '<div class="sys-list-icon" style="background:' + (j.enabled ? '#DCFCE7' : '#F1F5F9') + ';color:' + (j.enabled ? '#15803D' : '#94A3B8') + ';"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>' +
+                        '<div class="sys-list-body"><div class="sys-list-name">' + esc(j.name) + '</div><div class="sys-list-meta">Schedule: <strong>' + esc(j.schedule) + '</strong> &nbsp;|&nbsp; Last run: ' + esc(j.last_run) + '</div></div>' +
+                        '<div class="sys-list-actions">' +
+                        '<span class="sys-health-badge ' + stCls + '" style="font-size:.65rem;' + (stCls ? '' : 'background:#F1F5F9;color:#64748B;') + '">' + stTxt + '</span>' +
+                        '<label class="sys-toggle" title="Toggle job"><input type="checkbox" ' + (j.enabled ? 'checked' : '') + ' data-cron-idx="' + idx + '" onchange="sysCronToggle(this.dataset.cronJob, this.checked)" data-cron-job="' + esc(j.name) + '"><span class="sys-toggle-slider"></span></label>' +
+                        '<button type="button" class="sys-btn-pale" style="font-size:11px;padding:5px 10px;" data-cron-job="' + esc(j.name) + '" onclick="sysCronRunLive(this.dataset.cronJob, this)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Now</button>' +
+                        '</div></div>';
+                }).join('');
+            }
+            var tb = document.getElementById('cronHistoryBody');
+            if (tb) {
+                tb.innerHTML = d.jobs.map(function (j) {
+                    var lvl = j.status === 'SUCCESS' ? 'sys-lvl-success' : 'sys-lvl-debug';
+                    var dur = j.duration_ms != null ? (j.duration_ms + 'ms') : '—';
+                    return '<tr><td style="font-weight:700;color:#1F2937;">' + esc(j.name) + '</td><td class="mono">' + esc(j.schedule) + '</td><td class="mono">' + esc(j.last_run) + '</td><td class="mono">' + esc(dur) + '</td><td><span class="sys-lvl ' + lvl + '">' + esc(j.status) + '</span></td><td><span class="sys-health-badge ' + (j.enabled ? 'pass' : '') + '" style="' + (j.enabled ? '' : 'background:#F1F5F9;color:#64748B;') + '">' + (j.enabled ? 'On' : 'Off') + '</span></td></tr>';
+                }).join('');
+            }
+        } catch (e) {}
+    };
+    window.sysCronToggle = async function (job, enabled) {
+        try {
+            var data = await postCron({ action: 'cron_toggle', job: job, enabled: enabled ? 1 : 0 });
+            sysToast(data.message || 'Cron updated.', 'success');
+            await window.loadLiveCron();
+        } catch (e) {
+            sysToast('Toggle failed: ' + (e.message || 'error'), 'error');
+            await window.loadLiveCron();
+        }
+    };
+    window.sysCronRunLive = async function (job, btn) {
+        if (btn) btn.disabled = true;
+        try {
+            var data = await postCron({ action: 'cron_run', job: job });
+            sysToast(data.message || 'Executed.', 'success');
+            await window.loadLiveCron();
+        } catch (e) {
+            sysToast('Run failed: ' + (e.message || 'error'), 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.loadLiveCron);
+    else window.loadLiveCron();
+})();
 </script>
 </body>
 </html>

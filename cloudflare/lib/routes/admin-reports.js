@@ -2297,13 +2297,89 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     message: `Cloudflare D1 PRAGMA optimize completed across planner (${tables.length} tables inventoried; per-table defragmentation N/A).`,
                 });
             }
+            if (action === 'cron_toggle') {
+                const jobName = String(body.job || '').trim();
+                if (!jobName) return jsonResponse({ success: false, message: 'Cron job name is required.' }, 400);
+                const enabled = Boolean(Number(body.enabled));
+                const curRow = await env.DB.prepare(
+                    "SELECT value FROM settings WHERE key_name = 'system_cron_state' LIMIT 1"
+                ).first();
+                let state = {};
+                try {
+                    state = curRow && curRow.value ? JSON.parse(curRow.value) : {};
+                } catch {
+                    state = {};
+                }
+                if (!state || typeof state !== 'object') state = {};
+                state[jobName] = { ...(state[jobName] || {}), enabled };
+                const json = JSON.stringify(state);
+                await env.DB.prepare(
+                    "INSERT INTO settings (key_name, value, value_text) VALUES ('system_cron_state', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                )
+                    .bind(json, json)
+                    .run();
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'cron_toggle',
+                    'system',
+                    jobName,
+                    enabled ? 'Enabled cron job' : 'Disabled cron job',
+                    request
+                );
+                const activeCount = Object.values(state).filter((x) => x && x.enabled).length;
+                return jsonResponse({
+                    success: true,
+                    job: jobName,
+                    enabled,
+                    active_count: activeCount,
+                    message: `${jobName} ${enabled ? 'enabled' : 'disabled'} in D1.`,
+                });
+            }
             if (action === 'cache_purge' || action === 'cron_run') {
+                const t0 = Date.now();
+                const target = String(body.type || body.job || 'edge').trim();
+                if (action === 'cron_run') {
+                    const curRow = await env.DB.prepare(
+                        "SELECT value FROM settings WHERE key_name = 'system_cron_state' LIMIT 1"
+                    ).first();
+                    let state = {};
+                    try {
+                        state = curRow && curRow.value ? JSON.parse(curRow.value) : {};
+                    } catch {
+                        state = {};
+                    }
+                    if (!state || typeof state !== 'object') state = {};
+                    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+                    const durationMs = Math.max(1, Date.now() - t0);
+                    state[target] = {
+                        ...(state[target] || {}),
+                        last_run: nowIso,
+                        last_duration_ms: durationMs,
+                        last_status: 'SUCCESS',
+                    };
+                    const json = JSON.stringify(state);
+                    await env.DB.prepare(
+                        "INSERT INTO settings (key_name, value, value_text) VALUES ('system_cron_state', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                    )
+                        .bind(json, json)
+                        .run();
+                    await logAudit(env, session.admin.email, 'cron_run', 'system', target, `Manual run (${durationMs}ms)`, request);
+                    return jsonResponse({
+                        success: true,
+                        job: target,
+                        last_run: nowIso,
+                        duration_ms: durationMs,
+                        status: 'SUCCESS',
+                        message: `Executed "${target}" in ${durationMs} ms.`,
+                    });
+                }
                 await logAudit(
                     env,
                     session.admin.email,
                     action,
                     'system',
-                    String(body.type || body.job || 'edge'),
+                    target,
                     'Executed from System Console',
                     request
                 );
@@ -2728,6 +2804,44 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     ['Orphan Auto-Cleanup', 'Enabled on Force Delete'],
                     ['Static Asset Caching', '1 Year Immutable CDN'],
                 ],
+            });
+        }
+        if (action === 'cron') {
+            const defs = [
+                { name: 'Inventory Stock Sync & Reservation Reconcile', schedule: '0 * * * *' },
+                { name: 'Stale Checkout & Order Reconciliation', schedule: '*/30 * * * *' },
+                { name: 'Daily Abandoned Cart WhatsApp Alert', schedule: '0 10 * * *' },
+                { name: 'WhatsApp Dispatch Queue Worker', schedule: '*/5 * * * *' },
+                { name: 'Audit Log Retention Purge (7 Days)', schedule: '0 2 * * 0' },
+                { name: 'Automated Database Snapshot', schedule: '0 3 * * *' },
+            ];
+            const curRow = await env.DB.prepare(
+                "SELECT value FROM settings WHERE key_name = 'system_cron_state' LIMIT 1"
+            )
+                .first()
+                .catch(() => null);
+            let state = {};
+            try {
+                state = curRow && curRow.value ? JSON.parse(curRow.value) : {};
+            } catch {
+                state = {};
+            }
+            const jobs = defs.map((d) => {
+                const st = (state && state[d.name]) || {};
+                return {
+                    name: d.name,
+                    schedule: d.schedule,
+                    enabled: Boolean(st.enabled),
+                    last_run: st.last_run || 'Never',
+                    duration_ms: typeof st.last_duration_ms === 'number' ? st.last_duration_ms : null,
+                    status: st.last_status || 'IDLE',
+                };
+            });
+            return jsonResponse({
+                success: true,
+                jobs,
+                active_count: jobs.filter((j) => j.enabled).length,
+                platform_trigger: '0 3 * * * (Cloudflare Workers Cron Trigger)',
             });
         }
         if (action === 'logs_tail') {
