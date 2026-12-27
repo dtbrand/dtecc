@@ -5492,28 +5492,23 @@
 
         // 7. Brands Index & Edit
         if (cleanPath === '/admin/products/brands' || cleanPath === '/admin/products/brands/index.php') {
-            Promise.all([
-                apiJson('/api/brands.php'),
-                apiJson('/api/products.php?include_drafts=1').catch(function () {
-                    return { products: [] };
-                }),
-            ])
-                .then(function (pair) {
-                    var brands = pair[0] && Array.isArray(pair[0].brands) ? pair[0].brands : [];
-                    var prods = pair[1] && Array.isArray(pair[1].products) ? pair[1].products : [];
-                    var activeBrands = brands.filter(function (b) {
-                        return String(b.status || 'active') === 'active';
-                    });
-                    var brVal = prods.reduce(function (s, p) {
-                        return s + Number(p.stock_qty || 0) * Number(p.wholesale_price || 0);
-                    }, 0);
-                    var brStock = prods.reduce(function (s, p) {
-                        return s + Number(p.stock_qty || 0);
-                    }, 0);
+            apiJson('/api/brands.php')
+                .then(function (resp) {
+                    var brands = resp && Array.isArray(resp.brands) ? resp.brands : [];
+                    var sum = (resp && resp.summary) || {};
+                    var activeCount =
+                        sum.active_brands !== undefined
+                            ? Number(sum.active_brands)
+                            : brands.filter(function (b) {
+                                  return String(b.status || 'active').toLowerCase() === 'active';
+                              }).length;
+                    var totalProds = Number(sum.total_products || 0);
+                    var brVal = Number(sum.total_valuation || 0);
+                    var brStock = Number(sum.total_stock || 0);
 
-                    setById('brandTotalBadge', brands.length + ' Live Labels');
-                    setById('brandKpiActive', activeBrands.length + ' Live Brands');
-                    setById('brandKpiSkus', prods.length + ' Products');
+                    setById('brandTotalBadge', activeCount + ' / ' + brands.length + ' Active');
+                    setById('brandKpiActive', activeCount + ' Live Brands');
+                    setById('brandKpiSkus', totalProds + ' Products');
                     setById('brandKpiVal', valShort(brVal));
                     setById('brandKpiStock', brStock.toLocaleString('en-IN') + ' Units');
 
@@ -5524,6 +5519,9 @@
                                   .map(function (b) {
                                       var bid = Number(b.id);
                                       var logo = pImg(b.logo_url);
+                                      var isActive = String(b.status || 'active').toLowerCase() === 'active';
+                                      var pCnt = Number(b.products_count || 0);
+                                      var subText = b.description || b.tagline || 'No description yet';
                                       var ini = String(
                                           b.initials || (b.name || 'DT').replace(/\s+/g, '').slice(0, 2)
                                       ).toUpperCase();
@@ -5538,17 +5536,30 @@
                                           (logo
                                               ? '<img src="' + esc(logo) + '" alt="' + esc(b.name) + '">'
                                               : esc(ini)) +
-                                          '</div></td><td style="padding:12px;"><strong style="font-size:14px;color:#181512;display:block;"><a href="/admin/products/brands/edit.php?id=' +
+                                          '</div></td><td style="padding:12px;"><strong style="font-size:14px;color:#181512;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><a href="/admin/products/brands/edit.php?id=' +
                                           bid +
                                           '" style="color:inherit;text-decoration:none;">' +
                                           esc(b.name) +
-                                          '</a></strong><span style="font-size:12px;color:#646970;">' +
-                                          esc(b.description || 'No description yet') +
+                                          '</a><span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:#FAF5E8;border:1px solid #E5D4A1;color:#705114;">' +
+                                          pCnt +
+                                          (pCnt === 1 ? ' SKU' : ' SKUs') +
+                                          '</span></strong><span style="font-size:12px;color:#646970;">' +
+                                          esc(subText) +
                                           '</span></td><td style="padding:12px 10px;"><span class="adm-badge gold">' +
                                           esc(b.tier || 'Flagship') +
-                                          '</span></td><td style="padding:12px 10px;"><span class="adm-badge" style="background:#DCFCE7;color:#15803D;font-weight:700;">' +
-                                          esc(b.status === 'active' ? 'Active & Live' : b.status || 'active') +
-                                          '</span></td><td style="padding:12px;text-align:right;"><div style="display:flex;gap:5px;justify-content:flex-end;"><a href="/admin/products/brands/edit.php?id=' +
+                                          '</span></td><td style="padding:12px 10px;"><span class="adm-badge" style="background:' +
+                                          (isActive ? '#DCFCE7;color:#15803D;' : '#F1F5F9;color:#475569;') +
+                                          'font-weight:700;">' +
+                                          (isActive ? 'Active & Live' : 'Inactive') +
+                                          '</span></td><td style="padding:12px;text-align:right;"><div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;"><button type="button" class="dt-btn-action-pill" onclick="toggleBrandStatus(' +
+                                          bid +
+                                          ", '" +
+                                          (isActive ? 'inactive' : 'active') +
+                                          '\')" style="background:' +
+                                          (isActive ? '#FFFBEB;border:1px solid #FDE68A;color:#92400E;' : '#F0FDF4;border:1px solid #BBF7D0;color:#15803D;') +
+                                          '">' +
+                                          (isActive ? 'Pause' : 'Activate') +
+                                          '</button><a href="/admin/products/brands/edit.php?id=' +
                                           bid +
                                           '" class="dt-btn-action-pill" style="background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;">Edit</a><button type="button" class="dt-btn-action-pill" onclick="deleteBrandRow(' +
                                           bid +
@@ -5565,33 +5576,33 @@
 
         if (cleanPath === '/admin/products/brands/edit.php') {
             var bId = parseInt(qParam('id') || '1', 10) || 1;
-            Promise.all([
-                apiJson('/api/brands.php'),
-                apiJson('/api/products.php?include_drafts=1').catch(function () {
-                    return { products: [] };
-                }),
-            ])
-                .then(function (pair) {
-                    var brands = pair[0] && Array.isArray(pair[0].brands) ? pair[0].brands : [];
-                    var prods = pair[1] && Array.isArray(pair[1].products) ? pair[1].products : [];
-                    var b = brands.find(function (x) {
-                        return Number(x.id) === bId;
-                    });
+            apiJson('/api/brands.php?id=' + bId)
+                .then(function (resp) {
+                    var b = resp && resp.brand ? resp.brand : null;
                     if (!b) return;
-                    var bProds = prods.filter(function (p) {
-                        return String(p.brand || '').toLowerCase() === String(b.name || '').toLowerCase();
-                    });
-                    var bVal = bProds.reduce(function (s, p) {
-                        return s + Number(p.stock_qty || 0) * Number(p.wholesale_price || 0);
-                    }, 0);
+                    var bSkuCount = Number(b.products_count || 0);
+                    var bVal = Number(b.valuation || 0);
+                    var isActive = String(b.status || 'active').toLowerCase() === 'active';
                     setById('editBrandIdBadge', 'ID: #' + b.id);
                     setById('editBrandNameBadge', b.name || '');
-                    setById('editBrandKpiSkus', bProds.length + ' SKUs');
+                    setById('editBrandKpiSkus', bSkuCount + ' SKUs');
                     setById('editBrandKpiVal', valShort(bVal));
-                    setById('editBrandKpiStatus', String(b.status || 'active'));
+                    setById('editBrandKpiStatus', isActive ? 'Active' : 'Inactive');
+                    setValById('editBrandStatus', isActive ? 'active' : 'inactive');
+                    var stBadge = document.getElementById('editBrandBadgeStatus');
+                    if (stBadge) {
+                        stBadge.style.background = isActive ? '#DCFCE7' : '#F1F5F9';
+                        stBadge.style.color = isActive ? '#15803D' : '#475569';
+                        stBadge.innerHTML =
+                            '<span style="width:6px;height:6px;border-radius:50%;background:' +
+                            (isActive ? '#16A34A' : '#64748B') +
+                            ';display:inline-block;"></span><span>' +
+                            (isActive ? 'Active &amp; Live' : 'Inactive') +
+                            '</span>';
+                    }
                     setValById('editBrandName', b.name || '');
                     setValById('editBrandTier', b.tier || 'Primary Flagship');
-                    setValById('editBrandTagline', b.description || '');
+                    setValById('editBrandTagline', b.tagline || b.description || '');
                     setValById('editBrandSlug', b.slug || '');
                     setValById('editBrandDesc', b.description || '');
                     setValById(
@@ -5611,7 +5622,7 @@
                     if (vpl) {
                         vpl.setAttribute('href', '/admin/products/?brand=' + encodeURIComponent(b.name || ''));
                         var sp = vpl.querySelector('span');
-                        if (sp) sp.textContent = 'View Products in Label (' + bProds.length + ' SKUs)';
+                        if (sp) sp.textContent = 'View Products in Label (' + bSkuCount + ' SKUs)';
                     }
                     var tbBtn = document.getElementById('editBrandTrashBtn');
                     if (tbBtn) tbBtn.setAttribute('onclick', 'deleteThisBrand(' + Number(b.id) + ')');

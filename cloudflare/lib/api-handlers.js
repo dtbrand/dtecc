@@ -13255,6 +13255,8 @@ export async function routeApiRequest(request, url, env, session, ctx) {
     }
 
     if (path === '/api/brands.php') {
+        const ALLOWED_LOGO_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif']);
+        const ALLOWED_LOGO_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif']);
         if (request.method === 'POST') {
             const deny = requireAdmin(session, 'manage brands');
             if (deny) return deny;
@@ -13267,18 +13269,22 @@ export async function routeApiRequest(request, url, env, session, ctx) {
                     if (typeof v === 'string') {
                         body[k] = v;
                     } else if (v && typeof v.arrayBuffer === 'function' && v.size > 0) {
+                        const rawExt = String(v.name || 'logo.png').split('.').pop().toLowerCase().replace(/[^a-z0-9]/gi, '');
+                        const cleanMime = String(v.type || '').split(';')[0].trim().toLowerCase();
+                        if (!ALLOWED_LOGO_EXTS.has(rawExt) || (cleanMime && !ALLOWED_LOGO_MIMES.has(cleanMime))) {
+                            return jsonResponse({ success: false, message: 'Logo must be PNG, JPG, WebP, GIF, or AVIF image.' }, 400);
+                        }
+                        if (v.size > 5 * 1024 * 1024) {
+                            return jsonResponse({ success: false, message: 'Logo image must be under 5 MB.' }, 400);
+                        }
                         const bytes = new Uint8Array(await v.arrayBuffer());
-                        const ext =
-                            (v.name || 'logo.png')
-                                .split('.')
-                                .pop()
-                                .replace(/[^a-z0-9]/gi, '') || 'png';
-                        const fileKey = `brands/brand_${Date.now()}.${ext}`;
+                        const ext = rawExt || 'png';
+                        const fileKey = `brands/brand_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
                         const stored = await storeCloudObject(env, {
                             fileKey,
-                            filename: v.name || 'brand-logo.png',
+                            filename: v.name || `brand-logo.${ext}`,
                             bytes,
-                            contentType: v.type || 'image/png',
+                            contentType: cleanMime || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
                             uploadedBy: session.admin?.email || 'admin',
                         });
                         uploadedLogoUrl = stored.url;
@@ -13287,93 +13293,264 @@ export async function routeApiRequest(request, url, env, session, ctx) {
             } else {
                 body = await readRequestBody(request);
             }
-            const action = String(body.action || 'create').trim();
+            const action = String(body.action || 'create').trim().toLowerCase();
             const id = Number(body.id || 0);
             if (action === 'upload_logo') {
                 if (!uploadedLogoUrl)
                     return jsonResponse({ success: false, message: 'Valid logo image required.' }, 400);
                 if (id > 0) {
+                    const cur = await env.DB.prepare('SELECT id, name FROM brands WHERE id = ? LIMIT 1').bind(id).first();
+                    if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
                     await env.DB.prepare('UPDATE brands SET logo_url = ? WHERE id = ?').bind(uploadedLogoUrl, id).run();
+                    bumpCatalogCacheVersion();
+                    await logAudit(env, session.admin.email, 'brand_logo_upload', 'brand', id, `Updated logo for "${cur.name}"`, request);
                 }
                 return jsonResponse({
                     success: true,
+                    id: id > 0 ? id : undefined,
                     logo_url: uploadedLogoUrl,
                     message: 'Brand logo uploaded to Cloudflare storage.',
                 });
             }
-            if (action === 'delete' && id > 0) {
-                await env.DB.prepare('DELETE FROM brands WHERE id = ?').bind(id).run();
-                return jsonResponse({ success: true, id, message: 'Brand deleted.' });
-            }
-            if (action === 'bulk_delete') {
-                const ids = (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
-                    .map((x) => Number(String(x).trim()))
-                    .filter((n) => n > 0);
-                for (const bid of ids) {
-                    await env.DB.prepare('DELETE FROM brands WHERE id = ?').bind(bid).run();
-                }
+            if (action === 'toggle_status' && id > 0) {
+                const cur = await env.DB.prepare('SELECT id, name, status FROM brands WHERE id = ? LIMIT 1').bind(id).first();
+                if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
+                const reqStatus = String(body.status || '').trim().toLowerCase();
+                const nextStatus =
+                    reqStatus === 'active' || reqStatus === 'inactive'
+                        ? reqStatus
+                        : String(cur.status || 'active').toLowerCase() === 'active'
+                          ? 'inactive'
+                          : 'active';
+                await env.DB.prepare('UPDATE brands SET status = ? WHERE id = ?').bind(nextStatus, id).run();
+                bumpCatalogCacheVersion();
+                await logAudit(env, session.admin.email, 'brand_status', 'brand', id, `Brand "${cur.name}" -> ${nextStatus}`, request);
                 return jsonResponse({
                     success: true,
-                    deleted_count: ids.length,
-                    message: `Deleted ${ids.length} brand(s).`,
+                    id,
+                    status: nextStatus,
+                    message: `Brand "${cur.name}" set to ${nextStatus === 'active' ? 'Active & Live' : 'Inactive'}.`,
+                });
+            }
+            if (action === 'bulk_status') {
+                const ids = Array.from(
+                    new Set(
+                        (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
+                            .map((x) => Number(String(x).trim()))
+                            .filter((n) => n > 0)
+                    )
+                );
+                if (ids.length === 0) return jsonResponse({ success: false, message: 'No brands selected.' }, 400);
+                const nextStatus = String(body.status || '').trim().toLowerCase() === 'inactive' ? 'inactive' : 'active';
+                const ph = ids.map(() => '?').join(',');
+                const upd = await env.DB.prepare(`UPDATE brands SET status = ? WHERE id IN (${ph})`)
+                    .bind(nextStatus, ...ids)
+                    .run();
+                const updatedCount = Number(upd.meta?.changes || 0);
+                bumpCatalogCacheVersion();
+                await logAudit(env, session.admin.email, 'brand_bulk_status', 'brand', ids.join(','), `Set ${updatedCount} brand(s) to ${nextStatus}`, request);
+                return jsonResponse({
+                    success: true,
+                    updated_count: updatedCount,
+                    status: nextStatus,
+                    message: `Updated ${updatedCount} brand(s) to ${nextStatus === 'active' ? 'Active & Live' : 'Inactive'}.`,
+                });
+            }
+            if (action === 'delete' && id > 0) {
+                const cur = await env.DB.prepare('SELECT id, name FROM brands WHERE id = ? LIMIT 1').bind(id).first();
+                if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
+                const cntRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM products WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                    .bind(String(cur.name || ''))
+                    .first()
+                    .catch(() => ({ c: 0 }));
+                const del = await env.DB.prepare('DELETE FROM brands WHERE id = ?').bind(id).run();
+                const reassignTo = String(body.reassign_to || '').trim();
+                if (reassignTo && Number(cntRow?.c || 0) > 0) {
+                    await env.DB.prepare("UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                        .bind(reassignTo, String(cur.name || ''))
+                        .run()
+                        .catch(() => null);
+                }
+                bumpCatalogCacheVersion();
+                await logAudit(env, session.admin.email, 'brand_delete', 'brand', id, `Deleted brand "${cur.name}"`, request);
+                return jsonResponse({
+                    success: Number(del.meta?.changes || 0) > 0,
+                    id,
+                    assigned_products_count: Number(cntRow?.c || 0),
+                    reassigned_to: reassignTo || null,
+                    message: `Brand "${cur.name}" deleted.`,
+                });
+            }
+            if (action === 'bulk_delete') {
+                const ids = Array.from(
+                    new Set(
+                        (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
+                            .map((x) => Number(String(x).trim()))
+                            .filter((n) => n > 0)
+                    )
+                );
+                if (ids.length === 0) return jsonResponse({ success: false, message: 'No brands selected.' }, 400);
+                let deletedCount = 0;
+                for (const bid of ids) {
+                    const del = await env.DB.prepare('DELETE FROM brands WHERE id = ?').bind(bid).run();
+                    deletedCount += Number(del.meta?.changes || 0);
+                }
+                if (deletedCount > 0) bumpCatalogCacheVersion();
+                await logAudit(env, session.admin.email, 'brand_bulk_delete', 'brand', ids.join(','), `Deleted ${deletedCount} brand(s)`, request);
+                return jsonResponse({
+                    success: true,
+                    deleted_count: deletedCount,
+                    message: `Deleted ${deletedCount} brand(s).`,
                 });
             }
             if (action === 'update' && id > 0) {
                 const cur = await env.DB.prepare('SELECT * FROM brands WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
+                const nextName = String(body.name || cur.name).trim();
                 const nextLogo = uploadedLogoUrl || String(body.logo_url || cur.logo_url || '');
+                const nextStatus =
+                    String(body.status || cur.status || 'active').trim().toLowerCase() === 'inactive'
+                        ? 'inactive'
+                        : 'active';
                 await env.DB.prepare(
                     'UPDATE brands SET name = ?, slug = ?, tagline = ?, description = ?, tier = ?, country = ?, meta_title = ?, meta_description = ?, logo_url = ?, status = ? WHERE id = ?'
                 )
                     .bind(
-                        String(body.name || cur.name),
-                        slugify(body.slug || body.name || cur.slug),
-                        String(body.tagline ?? body.description ?? cur.tagline ?? ''),
+                        nextName,
+                        slugify(body.slug || nextName || cur.slug),
+                        String(body.tagline ?? cur.tagline ?? body.description ?? ''),
                         String(body.description ?? cur.description ?? ''),
                         String(body.tier ?? cur.tier ?? 'Primary Flagship'),
                         String(body.country ?? cur.country ?? 'India'),
                         String(body.meta_title ?? cur.meta_title ?? ''),
                         String(body.meta_description ?? cur.meta_description ?? ''),
                         nextLogo,
-                        String(body.status || cur.status || 'active'),
+                        nextStatus,
                         id
                     )
                     .run();
-                return jsonResponse({ success: true, id, logo_url: nextLogo, message: 'Brand updated in D1.' });
+                // Keep products.brand synced when a brand label is renamed
+                if (cur.name && nextName && String(cur.name).trim().toLowerCase() !== nextName.toLowerCase()) {
+                    await env.DB.prepare("UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                        .bind(nextName, String(cur.name))
+                        .run()
+                        .catch(() => null);
+                }
+                bumpCatalogCacheVersion();
+                await logAudit(env, session.admin.email, 'brand_update', 'brand', id, `Updated brand "${nextName}"`, request);
+                return jsonResponse({ success: true, id, name: nextName, status: nextStatus, logo_url: nextLogo, message: 'Brand updated in D1.' });
             }
             const name = String(body.name || '').trim();
             if (!name) return jsonResponse({ success: false, message: 'Brand name is required.' }, 400);
             const slug = slugify(body.slug || name);
-            const logoUrl = uploadedLogoUrl || String(body.logo_url || '/assets/images/logo.png');
+            const providedLogoUrl = uploadedLogoUrl || String(body.logo_url || '').trim();
+            const insertLogoUrl = providedLogoUrl || '/assets/images/logo.png';
+            const status = String(body.status || 'active').trim().toLowerCase() === 'inactive' ? 'inactive' : 'active';
+            const metaTitle = String(body.meta_title || '').trim();
+            const metaDesc = String(body.meta_description || '').trim();
+            const tagline = String(body.tagline || body.description || '').trim();
+            const description = String(body.description || '').trim();
+            const tier = String(body.tier || 'Primary Flagship').trim() || 'Primary Flagship';
+            const country = String(body.country || 'India').trim() || 'India';
             const ins = await env.DB.prepare(
-                'INSERT INTO brands (name, slug, tagline, description, tier, country, meta_title, meta_description, logo_url, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET name = excluded.name, description = excluded.description, tier = excluded.tier, country = excluded.country, logo_url = excluded.logo_url'
+                "INSERT INTO brands (name, slug, tagline, description, tier, country, meta_title, meta_description, logo_url, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET name = excluded.name, tagline = CASE WHEN excluded.tagline != '' THEN excluded.tagline ELSE brands.tagline END, description = CASE WHEN excluded.description != '' THEN excluded.description ELSE brands.description END, tier = excluded.tier, country = excluded.country, meta_title = CASE WHEN excluded.meta_title != '' THEN excluded.meta_title ELSE brands.meta_title END, meta_description = CASE WHEN excluded.meta_description != '' THEN excluded.meta_description ELSE brands.meta_description END, logo_url = CASE WHEN ? != '' THEN ? ELSE brands.logo_url END, status = excluded.status"
             )
                 .bind(
                     name,
                     slug,
-                    String(body.tagline || body.description || ''),
-                    String(body.description || ''),
-                    String(body.tier || 'Primary Flagship'),
-                    String(body.country || 'India'),
-                    String(body.meta_title || ''),
-                    String(body.meta_description || ''),
-                    logoUrl,
-                    String(body.status || 'active')
+                    tagline,
+                    description,
+                    tier,
+                    country,
+                    metaTitle,
+                    metaDesc,
+                    insertLogoUrl,
+                    status,
+                    providedLogoUrl,
+                    providedLogoUrl
                 )
                 .run();
+            bumpCatalogCacheVersion();
+            let savedId = Number(ins.meta?.last_row_id || 0);
+            const savedRow = await env.DB.prepare('SELECT id, logo_url FROM brands WHERE slug = ? LIMIT 1')
+                .bind(slug)
+                .first()
+                .catch(() => null);
+            if (savedRow && Number(savedRow.id || 0) > 0) savedId = Number(savedRow.id);
+            const finalLogoUrl = (savedRow && savedRow.logo_url) || insertLogoUrl;
+            await logAudit(env, session.admin.email, 'brand_create', 'brand', savedId, `Created brand "${name}"`, request);
             return jsonResponse(
                 {
                     success: true,
-                    id: Number(ins.meta?.last_row_id || 0),
-                    logo_url: logoUrl,
+                    id: savedId,
+                    name,
+                    slug,
+                    status,
+                    logo_url: finalLogoUrl,
                     message: `Brand "${name}" saved in D1.`,
                 },
                 201
             );
         }
-        const rows = await env.DB.prepare('SELECT * FROM brands ORDER BY id ASC').all();
-        const list = rows.results || [];
-        return jsonResponse({ success: true, count: list.length, data: list, brands: list });
+        const [brandRes, prodRes] = await Promise.all([
+            env.DB.prepare('SELECT * FROM brands ORDER BY id ASC').all(),
+            env.DB.prepare("SELECT brand, stock_qty, wholesale_price, retail_price, status FROM products WHERE status != 'draft'")
+                .all()
+                .catch(() => ({ results: [] })),
+        ]);
+        const statsByBrand = new Map();
+        let totalProducts = 0;
+        let totalStock = 0;
+        let totalValuation = 0;
+        for (const p of prodRes.results || []) {
+            const bKey = String(p.brand || '').trim().toLowerCase();
+            const qty = Math.max(0, Number(p.stock_qty || 0));
+            const unit = Number(p.wholesale_price || 0) > 0 ? Number(p.wholesale_price) : Number(p.retail_price || 0);
+            const val = qty * unit;
+            totalProducts++;
+            totalStock += qty;
+            totalValuation += val;
+            if (!bKey) continue;
+            const cur = statsByBrand.get(bKey) || { products_count: 0, stock_qty: 0, valuation: 0 };
+            cur.products_count += 1;
+            cur.stock_qty += qty;
+            cur.valuation += val;
+            statsByBrand.set(bKey, cur);
+        }
+        const rawList = (brandRes.results || []).map((b) => {
+            const st = statsByBrand.get(String(b.name || '').trim().toLowerCase()) || {
+                products_count: 0,
+                stock_qty: 0,
+                valuation: 0,
+            };
+            return {
+                ...b,
+                status: String(b.status || 'active').toLowerCase(),
+                products_count: st.products_count,
+                stock_qty: st.stock_qty,
+                valuation: Math.round(st.valuation),
+            };
+        });
+        const reqBrandId = Number(url.searchParams.get('id') || 0);
+        if (reqBrandId > 0) {
+            const found = rawList.find((x) => Number(x.id) === reqBrandId);
+            if (!found) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
+            return jsonResponse({ success: true, brand: found, data: found });
+        }
+        const activeBrands = rawList.filter((b) => b.status === 'active').length;
+        return jsonResponse({
+            success: true,
+            count: rawList.length,
+            data: rawList,
+            brands: rawList,
+            summary: {
+                total_brands: rawList.length,
+                active_brands: activeBrands,
+                total_products: totalProducts,
+                total_stock: totalStock,
+                total_valuation: Math.round(totalValuation),
+            },
+        });
     }
 
     if (path === '/api/attributes.php') {

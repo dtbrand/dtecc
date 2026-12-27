@@ -3229,6 +3229,8 @@ window.showToast = window.showToast || function(msg, type) {
                 <div class="wp-tablenav-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <select class="wp-select" id="brandBulkActionSelect" style="height:34px; font-size:12px;">
                         <option value="">Bulk actions</option>
+                        <option value="activate">Set Active &amp; Live</option>
+                        <option value="deactivate">Set Inactive (Pause)</option>
                         <option value="delete">Delete Selected Brands</option>
                     </select>
                     <button type="button" class="wp-button" onclick="handleBrandBulkAction()" style="height:34px; font-size:12px; font-weight:700; padding:0 12px; background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F;">Apply</button>
@@ -3374,12 +3376,12 @@ window.showToast = window.showToast || function(msg, type) {
                         DT
                     </div>
                     <div style="flex:1;">
-                        <input type="file" id="editBrandLogoFile" accept="image/*" style="display:none;" onchange="previewBrandLogoUpload(this, 'editBrandLogoPreview')">
+                        <input type="file" id="editBrandLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;" onchange="previewBrandLogoUpload(this, 'editBrandLogoPreview')">
                         <button type="button" class="dt-btn dt-btn-pale" onclick="document.getElementById('editBrandLogoFile').click()" style="height:32px; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:0 12px; border-radius:5px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                             <span>Change Brand Logo</span>
                         </button>
-                        <div style="font-size:11px; color:#64748B; margin-top:4px;">Upload PNG, JPG, WebP or SVG emblem</div>
+                        <div style="font-size:11px; color:#64748B; margin-top:4px;">PNG, JPG, WebP, GIF, or AVIF (max 5 MB)</div>
                     </div>
                 </div>
             </div>
@@ -3441,12 +3443,12 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D4AF37" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     </div>
                     <div style="flex:1;">
-                        <input type="file" id="newBrandLogoFile" accept="image/*" style="display:none;" onchange="previewBrandLogoUpload(this, 'newBrandLogoPreview')">
+                        <input type="file" id="newBrandLogoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;" onchange="previewBrandLogoUpload(this, 'newBrandLogoPreview')">
                         <button type="button" class="dt-btn dt-btn-pale" onclick="document.getElementById('newBrandLogoFile').click()" style="height:32px; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:0 12px; border-radius:5px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                             <span>Upload Brand Logo</span>
                         </button>
-                        <div style="font-size:11px; color:#64748B; margin-top:4px;">Upload PNG, JPG, WebP or SVG emblem</div>
+                        <div style="font-size:11px; color:#64748B; margin-top:4px;">PNG, JPG, WebP, GIF, or AVIF (max 5 MB)</div>
                     </div>
                 </div>
             </div>
@@ -3538,6 +3540,7 @@ function submitEditBrandModal() {
     formData.append('action', 'update');
     formData.append('id', id);
     formData.append('name', name);
+    formData.append('tagline', tagline);
     formData.append('description', tagline);
     formData.append('tier', tier);
 
@@ -3546,30 +3549,28 @@ function submitEditBrandModal() {
         formData.append('logo', fileInput.files[0]);
     }
 
-    fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(res => {
-            if (res.success) {
+    const brandCsrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/api/brands.php', { method: 'POST', headers: brandCsrf ? { 'X-CSRF-Token': brandCsrf } : undefined, body: formData, credentials: 'same-origin' })
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (ok && res && res.success) {
+                const m = document.getElementById('editBrandModal');
+                if (m) m.style.display = 'none';
                 if (typeof window.showToast === 'function') {
-                    window.showToast('Brand updated successfully!');
+                    window.showToast(res.message || 'Brand updated successfully!', 'success');
                 }
-                setTimeout(() => window.location.reload(), 500);
+                setTimeout(() => window.location.reload(), 400);
             } else {
                 if (typeof window.showToast === 'function') {
-                    window.showToast(res.message || 'Error updating brand', 'error');
-                } else {
-                    console.error(res.message || 'Error updating brand');
+                    window.showToast((res && res.message) || 'Error updating brand', 'error');
                 }
             }
         })
-        .catch(err => {
-            console.error(err);
+        .catch(() => {
             if (typeof window.showToast === 'function') {
                 window.showToast('Network error updating brand. Changes were NOT saved.', 'error');
             }
         });
-    const m = document.getElementById('addBrandModal');
-    if (m) m.style.display = 'none';
 }
 
 function openAddBrandModal() {
@@ -3593,6 +3594,7 @@ function submitNewBrand() {
     const formData = new FormData();
     formData.append('action', 'create');
     formData.append('name', name);
+    formData.append('tagline', tagline);
     formData.append('description', tagline);
     formData.append('tier', tier);
 
@@ -3601,36 +3603,61 @@ function submitNewBrand() {
         formData.append('logo', fileInput.files[0]);
     }
 
-    fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
-        .then(r => r.json())
-        .then(res => {
-            if (res.success) {
+    const brandCsrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/api/brands.php', { method: 'POST', headers: brandCsrf ? { 'X-CSRF-Token': brandCsrf } : undefined, body: formData, credentials: 'same-origin' })
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (ok && res && res.success) {
+                const m = document.getElementById('addBrandModal');
+                if (m) m.style.display = 'none';
                 if (typeof window.showToast === 'function') {
-                    window.showToast('Brand created successfully!');
+                    window.showToast(res.message || 'Brand created successfully!', 'success');
                 }
-                setTimeout(() => window.location.reload(), 500);
+                setTimeout(() => window.location.reload(), 400);
             } else {
                 if (typeof window.showToast === 'function') {
-                    window.showToast(res.message || 'Error creating brand', 'error');
-                } else {
-                    console.error(res.message || 'Error creating brand');
+                    window.showToast((res && res.message) || 'Error creating brand', 'error');
                 }
             }
         })
-        .catch(err => {
-            console.error(err);
+        .catch(() => {
             if (typeof window.showToast === 'function') {
                 window.showToast('Network error creating brand. Changes were NOT saved.', 'error');
             }
         });
 }
 
+function toggleBrandStatus(id, nextStatus) {
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    fetch('/api/brands.php', {
+        method: 'POST',
+        headers: headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'toggle_status', id: Number(id), status: nextStatus || '' }),
+    })
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not update brand status.', 'error');
+                return;
+            }
+            if (typeof window.showToast === 'function') window.showToast(data.message || 'Brand status updated.', 'success');
+            setTimeout(() => window.location.reload(), 350);
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error updating brand status.', 'error');
+        });
+}
+
 function deleteBrandRow(id) {
     const doDel = function() {
+        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const formData = new FormData();
         formData.append('action', 'delete');
         formData.append('id', id);
-        fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
+        fetch('/api/brands.php', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': csrf } : undefined, body: formData, credentials: 'same-origin' })
             .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
             .then(({ ok, data }) => {
                 if (!ok || !data || data.success === false) {
@@ -3667,16 +3694,41 @@ function searchBrandsTable(q) {
 
 function handleBrandBulkAction() {
     const action = document.getElementById('brandBulkActionSelect')?.value;
-    if (action !== 'delete') return;
+    if (!action) {
+        if (typeof window.showToast === 'function') window.showToast('Please select a bulk action', 'warning');
+        return;
+    }
     const ids = Array.from(document.querySelectorAll('.brand-row-check:checked')).map(cb => Number(cb.value)).filter(Boolean);
     if (!ids.length) {
         if (typeof window.showToast === 'function') window.showToast('Select at least one brand', 'warning');
         return;
     }
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+
+    if (action === 'activate' || action === 'deactivate') {
+        const nextStatus = action === 'activate' ? 'active' : 'inactive';
+        fetch('/api/brands.php', {
+            method: 'POST',
+            headers: headers,
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'bulk_status', ids: ids, status: nextStatus }),
+        })
+        .then(async r => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (ok && res && res.success) {
+                if (typeof window.showToast === 'function') window.showToast(res.message || 'Updated selected brands', 'success');
+                setTimeout(() => window.location.reload(), 350);
+            } else {
+                if (typeof window.showToast === 'function') window.showToast((res && res.message) || 'Status update failed', 'error');
+            }
+        })
+        .catch(() => { if (typeof window.showToast === 'function') window.showToast('Network error updating brands', 'error'); });
+        return;
+    }
+    if (action !== 'delete') return;
     const doBulk = function() {
-        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrf) headers['X-CSRF-Token'] = csrf;
         fetch('/api/brands.php', {
             method: 'POST',
             headers: headers,

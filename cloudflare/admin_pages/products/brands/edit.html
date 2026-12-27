@@ -3287,12 +3287,12 @@ window.showToast = window.showToast || function(msg, type) {
                                 <div style="display:flex; justify-content:center; margin-bottom:12px;">
                                                                             <div class="dt-brand-avatar-lg" id="editPageAvatarPreview">DT</div>
                                                                     </div>
-                                <input type="file" id="editPageEmblemInput" style="display:none;" accept="image/*" onchange="handleEditPageLogoUpload(this)">
+                                <input type="file" id="editPageEmblemInput" style="display:none;" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onchange="handleEditPageLogoUpload(this)">
                                 <button type="button" class="wp-button" onclick="document.getElementById('editPageEmblemInput').click()" style="height:32px; font-size:11.5px; font-weight:700; width:100%; justify-content:center; background:#FAF5E8; border:1px solid #D4AF37; color:#8A681F; display:flex; align-items:center; gap:6px; cursor:pointer;">
                                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                                     <span>Upload New Emblem Logo</span>
                                 </button>
-                                <div style="font-size:11px; color:#64748B; margin-top:6px;">PNG, JPG, WebP, SVG accepted</div>
+                                <div style="font-size:11px; color:#64748B; margin-top:6px;">PNG, JPG, WebP, GIF, or AVIF (max 5 MB)</div>
                             </div>
                         </div>
 
@@ -3323,9 +3323,16 @@ window.showToast = window.showToast || function(msg, type) {
                                 <h3 style="margin:0; font-size:14px; font-weight:800; color:#FAF5E8;">Publishing Actions</h3>
                             </div>
                             <div class="dt-card-body">
-                                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
                                     <span style="font-size:12px; color:#646970;">Status:</span>
                                     <span id="editBrandBadgeStatus" class="adm-badge" style="background:#DCFCE7; color:#15803D; font-weight:700; font-size:11px; display:inline-flex; align-items:center; gap:4px;"><span style="width:6px; height:6px; border-radius:50%; background:#16A34A; display:inline-block;"></span><span>Active &amp; Live</span></span>
+                                </div>
+                                <div class="dt-form-group" style="margin-bottom:12px;">
+                                    <label for="editBrandStatus" style="font-size:11.5px;">Visibility Status</label>
+                                    <select id="editBrandStatus" class="dt-form-select">
+                                        <option value="active">Active &amp; Live</option>
+                                        <option value="inactive">Inactive (Paused)</option>
+                                    </select>
                                 </div>
                                 <button type="submit" class="wp-button primary" style="width:100%; height:36px; background:linear-gradient(135deg, #B8860B 0%, #D4AF37 50%, #E6CA65 100%); color:#111827; font-weight:800; border:1px solid #8A681F; margin-bottom:8px; display:flex; align-items:center; justify-content:center; gap:6px;">
                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#181512" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -3441,7 +3448,9 @@ function handleSaveBrand() {
     const name = document.getElementById('editBrandName')?.value?.trim();
     const slug = document.getElementById('editBrandSlug')?.value?.trim();
     const tier = document.getElementById('editBrandTier')?.value || '';
-    const desc = document.getElementById('editBrandDesc')?.value?.trim();
+    const tagline = document.getElementById('editBrandTagline')?.value?.trim() || '';
+    const desc = document.getElementById('editBrandDesc')?.value?.trim() || '';
+    const status = document.getElementById('editBrandStatus')?.value || 'active';
     const metaTitle = document.getElementById('brandSeoTitle')?.value?.trim() || '';
     const metaDesc = document.getElementById('brandSeoDesc')?.value?.trim() || '';
 
@@ -3455,7 +3464,9 @@ function handleSaveBrand() {
     formData.append('id', id);
     formData.append('name', name);
     formData.append('slug', slug);
+    formData.append('tagline', tagline);
     formData.append('description', desc);
+    formData.append('status', status);
     formData.append('meta_title', metaTitle);
     formData.append('meta_description', metaDesc);
     if (tier) { formData.append('tier', tier); }
@@ -3465,14 +3476,15 @@ function handleSaveBrand() {
         formData.append('logo', fileInput.files[0]);
     }
 
-    fetch('/api/brands.php', { method: 'POST', body: formData, credentials: 'same-origin' })
-        .then(res => res.json())
-        .then(data => {
-            if (!data || !data.success) {
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/api/brands.php', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': csrf } : undefined, body: formData, credentials: 'same-origin' })
+        .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || !data.success) {
                 if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not update brand', 'error');
                 return;
             }
-            if (typeof window.showToast === 'function') window.showToast(`Brand "${name}" updated and saved to database!`, 'success');
+            if (typeof window.showToast === 'function') window.showToast(data.message || `Brand "${name}" updated and saved to database!`, 'success');
             setTimeout(() => window.location.href = '/admin/products/brands/', 500);
         })
         .catch(() => {
@@ -3482,14 +3494,27 @@ function handleSaveBrand() {
 
 function deleteThisBrand(id) {
     const doDel = function() {
+        const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+        if (csrf) headers['X-CSRF-Token'] = csrf;
         fetch('/api/brands.php', {
             method: 'POST',
             body: 'action=delete&id=' + encodeURIComponent(id),
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'}
+            headers: headers,
+            credentials: 'same-origin'
         })
-        .then(() => {
-            if (typeof window.showToast === 'function') window.showToast('Brand deleted from database', 'success');
-            setTimeout(() => window.location.href = '/admin/products/brands/', 400);
+        .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+            if (!ok || !data || data.success === false) {
+                if (typeof window.showToast === 'function') window.showToast((data && data.message) || 'Could not delete brand.', 'error');
+                return;
+            }
+            const extra = Number(data.assigned_products_count || 0) > 0 ? ` (${data.assigned_products_count} product(s) remain unlinked)` : '';
+            if (typeof window.showToast === 'function') window.showToast((data.message || 'Brand deleted from database.') + extra, 'success');
+            setTimeout(() => window.location.href = '/admin/products/brands/', 450);
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Network error deleting brand.', 'error');
         });
     };
 
