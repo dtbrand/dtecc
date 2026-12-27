@@ -1439,9 +1439,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd8" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd8');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd9');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load

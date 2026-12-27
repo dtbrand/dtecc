@@ -115,7 +115,13 @@
                 var mediaUrl = explicitVid && isVideoUrl(explicitVid) ? explicitVid : chosenImg;
                 var isVid =
                     isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                var posterAttr = '';
+                var posterCandidate =
+                    chosenImg && !isVideoUrl(chosenImg)
+                        ? chosenImg
+                        : deskImg && !isVideoUrl(deskImg)
+                          ? deskImg
+                          : '';
+                var posterAttr = posterCandidate ? ' poster="' + esc(posterCandidate) + '"' : '';
                 var badge = b.badge_text || b.badge || '';
                 var title = b.title || "DT Brand's";
                 var sub = b.subtitle || '';
@@ -836,7 +842,7 @@
                 if (parsed && parsed.ts && Date.now() - parsed.ts < 180000 && Array.isArray(parsed.ids)) {
                     hasFreshCatalogSnap = true;
                     window.DT_LIVE_ACTIVE_PRODUCT_IDS = parsed.ids;
-                    pruneStaleProductsAndStorage(parsed.ids, parsed.map || null);
+                    pruneStaleProductsAndStorage(parsed.ids, null);
                 }
             }
         } catch (_e) {}
