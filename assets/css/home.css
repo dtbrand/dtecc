@@ -12923,3 +12923,18 @@ input[type='range'].sf-range::-moz-range-thumb {
         height: 28px;
     }
 }
+
+/* Core Web Vitals: defer style/layout/paint for below-the-fold sections */
+#section-deals,
+#section-collections,
+#section-recommended,
+#section-reviews,
+#section-reels,
+.home-wa-concierge-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 520px;
+}
+#section-deals.home-deals-section,
+#section-recommended.rec-section {
+    contain-intrinsic-size: auto 620px;
+}

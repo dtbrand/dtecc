@@ -48,4 +48,3 @@ Crawl-delay: 1
 
 # Official Dynamic Sitemaps
 Sitemap: https://yourdomain.com/sitemap.xml
-Sitemap: https://yourdomain.com/sitemap.xml
