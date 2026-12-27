@@ -1806,9 +1806,40 @@
                     body: JSON.stringify({ action: 'delete', id: Number(id) }),
                 })
                     .then(function (r) {
-                        return r.json();
+                        return r.json().then(function (res) {
+                            return { status: r.status, res: res };
+                        });
                     })
-                    .then(function (res) {
+                    .then(function (out) {
+                        var res = out.res;
+                        if (out.status === 409 || (res && res.error === 'dependency_conflict')) {
+                            admConfirmAction(
+                                'This product has historical orders or ledger records so it cannot be hard-deleted. Archive it as Draft (hide from storefront safely)?',
+                                function () {
+                                    fetch('/api/products.php', {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ action: 'archive', id: Number(id) }),
+                                    })
+                                        .then(function (r2) {
+                                            return r2.json();
+                                        })
+                                        .then(function (d2) {
+                                            if (d2 && d2.success) {
+                                                products = products.map((p) =>
+                                                    Number(p.id) === Number(id) ? Object.assign({}, p, { status: 'draft' }) : p
+                                                );
+                                                renderProductsTable();
+                                                window.showToast('Product archived safely as Draft.');
+                                            } else {
+                                                window.showToast((d2 && d2.message) || 'Could not archive product.');
+                                            }
+                                        });
+                                }
+                            );
+                            return;
+                        }
                         if (!res || !res.success) {
                             window.showToast(res && res.message ? res.message : 'Failed to delete product.');
                             return;

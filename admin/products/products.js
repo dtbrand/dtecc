@@ -115,14 +115,75 @@
             return fetch(url, { ...options, headers });
         },
 
-        // ── Trash / Permanently Delete Product ──
+        // ── Helper: Describe historical dependencies clearly ──
+        formatDependencyNote: function (data) {
+            const b = data && data.dependency_breakdown;
+            if (!b || typeof b !== 'object') return 'historical orders or inventory/price records';
+            const parts = [];
+            if (Number(b.orders || 0) > 0) parts.push(`${b.orders} order item(s)`);
+            if (Number(b.inventory_ledger || 0) > 0) parts.push(`${b.inventory_ledger} inventory ledger entry(ies)`);
+            if (Number(b.reservations || 0) > 0) parts.push(`${b.reservations} reservation(s)`);
+            if (Number(b.price_history || 0) > 0) parts.push(`${b.price_history} price log(s)`);
+            return parts.length ? parts.join(', ') : `${data.dependency_count || 0} linked record(s)`;
+        },
+
+        // ── Archive (Hide from Storefront safely as Draft, keeping Order/Ledger History) ──
+        archiveProduct: function (rowId, productName) {
+            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            if (!prodId) return;
+            DTProducts.showToast(`Archiving "${productName || '#' + prodId}"...`, 'info');
+            DTProducts.adminFetch('/api/products.php', {
+                method: 'POST',
+                body: 'action=archive&id=' + encodeURIComponent(prodId),
+            })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (data && data.success) {
+                        DTProducts.showToast(
+                            `"${productName || 'Product #' + prodId}" archived & hidden from storefront (history kept).`,
+                            'success'
+                        );
+                        setTimeout(() => window.location.reload(), 450);
+                    } else {
+                        DTProducts.showToast((data && data.message) || 'Could not archive product.', 'error');
+                    }
+                })
+                .catch(() => {
+                    DTProducts.showToast('Network error while archiving product.', 'error');
+                });
+        },
+
+        // ── Restore / Publish Draft Product Live ──
+        restoreProduct: function (rowId, productName) {
+            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            if (!prodId) return;
+            DTProducts.showToast(`Publishing "${productName || '#' + prodId}"...`, 'info');
+            DTProducts.adminFetch('/api/products.php', {
+                method: 'POST',
+                body: 'action=restore&id=' + encodeURIComponent(prodId),
+            })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (data && data.success) {
+                        DTProducts.showToast(`"${productName || 'Product #' + prodId}" is now live on storefront!`, 'success');
+                        setTimeout(() => window.location.reload(), 450);
+                    } else {
+                        DTProducts.showToast((data && data.message) || 'Could not publish product.', 'error');
+                    }
+                })
+                .catch(() => {
+                    DTProducts.showToast('Network error while publishing product.', 'error');
+                });
+        },
+
+        // ── Trash / Permanently Delete Product (with smart 1-click Archive fallback on 409) ──
         trashProduct: function (rowId, productName) {
             DTProducts.confirmModal(
                 'Delete Product from Catalog',
-                `Are you sure you want to permanently delete "${productName}" from the database and live storefront? This action cannot be undone.`,
+                `Permanently delete "${productName}"? If it has order or inventory history, you will be given a 1-click option to Archive it (hide from storefront safely).`,
                 function () {
                     const row = document.getElementById(rowId);
-                    const prodId = rowId.replace('row-prod-', '').replace('card-prod-', '');
+                    const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
 
                     DTProducts.showToast(`Deleting "${productName}"...`, 'info');
 
@@ -130,9 +191,9 @@
                         method: 'POST',
                         body: 'action=delete&id=' + encodeURIComponent(prodId),
                     })
-                        .then((res) => res.json())
-                        .then((data) => {
-                            if (data.success) {
+                        .then((res) => res.json().then((data) => ({ ok: res.ok, status: res.status, data })))
+                        .then(({ status, data }) => {
+                            if (data && data.success) {
                                 if (row) {
                                     row.style.transition = 'all 0.3s ease';
                                     row.style.opacity = '0';
@@ -147,8 +208,19 @@
                                     setTimeout(() => card.remove(), 300);
                                 }
                                 DTProducts.showToast(`"${productName}" permanently deleted from catalog.`, 'success');
+                            } else if (status === 409 || (data && data.error === 'dependency_conflict')) {
+                                const detail = DTProducts.formatDependencyNote(data);
+                                DTProducts.confirmModal(
+                                    'Archive Instead (Protected History)',
+                                    `"${productName}" is linked to ${detail} so it cannot be hard-deleted (to keep GST invoices & stock records accurate). Archive it now to hide it from the live storefront?`,
+                                    function () {
+                                        DTProducts.archiveProduct(rowId, productName);
+                                    },
+                                    'Archive (Hide Live)',
+                                    false
+                                );
                             } else {
-                                DTProducts.showToast(data.message || 'Failed to delete product.', 'error');
+                                DTProducts.showToast((data && data.message) || 'Failed to delete product.', 'error');
                             }
                         })
                         .catch((err) => {
@@ -188,7 +260,39 @@
                 });
         },
 
-        // ── Bulk Delete Products ──
+        // ── Bulk Archive (Hide as Draft) ──
+        bulkArchive: function (ids, onDone) {
+            if (!ids || ids.length === 0) {
+                DTProducts.showToast('No products selected to archive.', 'info');
+                return;
+            }
+            DTProducts.confirmModal(
+                'Archive Selected Products',
+                `Move ${ids.length} selected product(s) to Draft so they are hidden from the storefront while preserving all order & stock records?`,
+                function () {
+                    DTProducts.showToast(`Archiving ${ids.length} product(s)...`, 'info');
+                    DTProducts.adminFetch('/api/products.php', {
+                        method: 'POST',
+                        body: 'action=bulk_delete&permanent=0&ids=' + encodeURIComponent(ids.join(',')),
+                    })
+                        .then((res) => res.json())
+                        .then((data) => {
+                            if (data && data.success) {
+                                DTProducts.showToast(data.message || `Archived ${ids.length} product(s).`, 'success');
+                                if (typeof onDone === 'function') onDone(data);
+                                else setTimeout(() => window.location.reload(), 450);
+                            } else {
+                                DTProducts.showToast((data && data.message) || 'Bulk archive failed.', 'error');
+                            }
+                        })
+                        .catch(() => DTProducts.showToast('Network error on bulk archive.', 'error'));
+                },
+                `Archive ${ids.length} Product(s)`,
+                false
+            );
+        },
+
+        // ── Bulk Delete Products (with smart 1-click Archive fallback for referenced IDs) ──
         bulkDelete: function (ids, onDone) {
             if (!ids || ids.length === 0) {
                 DTProducts.showToast('No products selected for deletion.', 'info');
@@ -197,31 +301,68 @@
 
             DTProducts.confirmModal(
                 'Bulk Delete Products',
-                `Are you sure you want to permanently delete ${ids.length} selected product(s) from the database? This cannot be undone.`,
+                `Permanently delete ${ids.length} selected product(s)? Any product with historical order or ledger records will be skipped and offered for safe Archiving instead.`,
                 function () {
                     DTProducts.showToast(`Deleting ${ids.length} products...`, 'info');
 
                     DTProducts.adminFetch('/api/products.php', {
                         method: 'POST',
-                        body: 'action=bulk_delete&ids=' + encodeURIComponent(ids.join(',')),
+                        body: 'action=bulk_delete&permanent=1&ids=' + encodeURIComponent(ids.join(',')),
                     })
                         .then((res) => res.json())
                         .then((data) => {
-                            if (data.success) {
-                                DTProducts.showToast(data.message || `Deleted ${ids.length} products.`, 'success');
-                                if (typeof onDone === 'function') {
-                                    onDone();
+                            if (data && data.success) {
+                                const delCount = Number(data.deleted_count || 0);
+                                const skipped = Array.isArray(data.skipped_referenced_ids)
+                                    ? data.skipped_referenced_ids
+                                    : [];
+                                if (delCount > 0 && typeof onDone === 'function') {
+                                    onDone(data);
+                                }
+                                if (skipped.length > 0) {
+                                    DTProducts.confirmModal(
+                                        'Archive Protected Products?',
+                                        `${delCount} deleted. ${skipped.length} product(s) (#${skipped.join(', #')}) have order/ledger history and cannot be hard-deleted. Archive them now to hide them from the storefront?`,
+                                        function () {
+                                            DTProducts.adminFetch('/api/products.php', {
+                                                method: 'POST',
+                                                body:
+                                                    'action=bulk_delete&permanent=0&ids=' +
+                                                    encodeURIComponent(skipped.join(',')),
+                                            })
+                                                .then((r2) => r2.json())
+                                                .then((d2) => {
+                                                    if (d2 && d2.success) {
+                                                        DTProducts.showToast(
+                                                            d2.message || `Archived ${skipped.length} product(s).`,
+                                                            'success'
+                                                        );
+                                                        setTimeout(() => window.location.reload(), 450);
+                                                    } else {
+                                                        DTProducts.showToast(
+                                                            (d2 && d2.message) || 'Could not archive products.',
+                                                            'error'
+                                                        );
+                                                    }
+                                                })
+                                                .catch(() =>
+                                                    DTProducts.showToast('Network error archiving products.', 'error')
+                                                );
+                                        },
+                                        `Archive ${skipped.length} Product(s)`,
+                                        false
+                                    );
                                 } else {
-                                    setTimeout(() => window.location.reload(), 450);
+                                    DTProducts.showToast(data.message || `Deleted ${delCount} products.`, 'success');
+                                    if (!onDone) setTimeout(() => window.location.reload(), 450);
                                 }
                             } else {
-                                DTProducts.showToast(data.message || 'Bulk delete failed.', 'error');
+                                DTProducts.showToast((data && data.message) || 'Bulk delete failed.', 'error');
                             }
                         })
                         .catch((err) => {
                             console.error('Bulk delete error:', err);
                             DTProducts.showToast('Network error on bulk delete.', 'error');
-                            setTimeout(() => window.location.reload(), 450);
                         });
                 },
                 `Delete ${ids.length} Products`,
@@ -306,6 +447,12 @@
             // Expose globally for legacy scripts
             window.trashProductRow = function (rowId, productName) {
                 DTProducts.trashProduct(rowId, productName);
+            };
+            window.archiveProductRow = function (rowId, productName) {
+                DTProducts.archiveProduct(rowId, productName);
+            };
+            window.restoreProductRow = function (rowId, productName) {
+                DTProducts.restoreProduct(rowId, productName);
             };
             window.duplicateProductRow = function (rowId) {
                 DTProducts.duplicateProduct(rowId);

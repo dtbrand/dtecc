@@ -1440,6 +1440,7 @@ async function handleProducts(request, url, env, session, path) {
             await env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id IN (${ph})`)
                 .bind(...binds, ...ids)
                 .run();
+            bumpCatalogCacheVersion();
             await logAudit(
                 env,
                 session.admin.email,
@@ -1589,15 +1590,23 @@ async function handleProducts(request, url, env, session, path) {
             const rawIds = Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(',');
             const ids = Array.from(new Set(rawIds.map((x) => Number(String(x).trim())).filter((n) => n > 0)));
             if (ids.length === 0) return jsonResponse({ success: false, message: 'No product IDs selected.' }, 400);
-            const permanent = body.permanent === undefined ? true : Boolean(body.permanent);
+            const permRaw = body.permanent;
+            const permanent =
+                permRaw === undefined || permRaw === ''
+                    ? true
+                    : !['0', 'false', 'no', 'off'].includes(String(permRaw).trim().toLowerCase()) && Boolean(permRaw);
             let deletedCount = 0;
+            const deletedIds = [];
             const skippedReferencedIds = [];
             for (const pid of ids) {
                 const ex = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(pid).first();
                 if (!ex) continue;
                 if (!permanent) {
                     const u = await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(pid).run();
-                    deletedCount += Number(u.meta?.changes || 0);
+                    if (Number(u.meta?.changes || 0) > 0) {
+                        deletedCount += Number(u.meta?.changes || 0);
+                        deletedIds.push(pid);
+                    }
                     continue;
                 }
                 const [r1, r2, r3, r4] = await Promise.all([
@@ -1624,23 +1633,33 @@ async function handleProducts(request, url, env, session, path) {
                     continue;
                 }
                 const del = await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(pid).run();
-                deletedCount += Number(del.meta?.changes || 0);
+                if (Number(del.meta?.changes || 0) > 0) {
+                    deletedCount += Number(del.meta?.changes || 0);
+                    deletedIds.push(pid);
+                }
             }
+            if (deletedCount > 0) bumpCatalogCacheVersion();
             await logAudit(
                 env,
                 session.admin.email,
-                'product_bulk_delete',
+                permanent ? 'product_bulk_delete' : 'product_bulk_archive',
                 'product',
                 ids.join(','),
-                `Processed ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}`,
+                `${permanent ? 'Deleted' : 'Archived'} ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}`,
                 request
             );
             return jsonResponse({
                 success: true,
+                archived: !permanent,
                 deleted_count: deletedCount,
+                deleted_ids: deletedIds,
                 affected_count: deletedCount,
                 skipped_referenced_ids: skippedReferencedIds,
-                message: `Processed ${deletedCount} product(s) in D1.`,
+                message: permanent
+                    ? skippedReferencedIds.length > 0
+                        ? `Deleted ${deletedCount} product(s); ${skippedReferencedIds.length} product(s) have order/ledger history and can be archived instead.`
+                        : `Deleted ${deletedCount} product(s) permanently from D1.`
+                    : `Archived ${deletedCount} product(s) safely as draft in D1.`,
             });
         }
 
@@ -1881,6 +1900,7 @@ async function handleProducts(request, url, env, session, path) {
             if (Number(upd.meta?.changes || 0) < 1) {
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             }
+            bumpCatalogCacheVersion();
             await logAudit(
                 env,
                 session.admin.email,
@@ -1899,18 +1919,49 @@ async function handleProducts(request, url, env, session, path) {
             });
         }
 
+        if (action === 'restore' || action === 'publish') {
+            if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
+            const curP = await env.DB.prepare('SELECT id, stock_qty FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
+            if (!curP) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
+            const nextStatus = Number(curP.stock_qty || 0) > 0 ? 'in_stock' : 'out_of_stock';
+            await env.DB.prepare('UPDATE products SET status = ? WHERE id = ?').bind(nextStatus, targetId).run();
+            bumpCatalogCacheVersion();
+            await logAudit(
+                env,
+                session.admin.email,
+                'product_restore',
+                'product',
+                targetId,
+                `Restored product #${targetId} to ${nextStatus}`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                id: targetId,
+                archived: false,
+                status: nextStatus,
+                message: 'Product restored and published live on storefront.',
+            });
+        }
+
         if (action === 'delete') {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
             const cur = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
-            const permanent = body.permanent === undefined ? true : Boolean(body.permanent);
+            const permRaw = body.permanent;
+            const permanent =
+                permRaw === undefined || permRaw === ''
+                    ? true
+                    : !['0', 'false', 'no', 'off'].includes(String(permRaw).trim().toLowerCase()) && Boolean(permRaw);
             if (!permanent) {
                 await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(targetId).run();
+                bumpCatalogCacheVersion();
                 return jsonResponse({
                     success: true,
                     id: targetId,
                     archived: true,
                     affected_count: 1,
+                    status: 'draft',
                     message: 'Product archived safely as draft in D1.',
                 });
             }
@@ -1932,13 +1983,21 @@ async function handleProducts(request, url, env, session, path) {
                     .first()
                     .catch(() => ({ c: 0 })),
             ]);
-            const refs = Number(r1?.c || 0) + Number(r2?.c || 0) + Number(r3?.c || 0) + Number(r4?.c || 0);
+            const breakdown = {
+                orders: Number(r1?.c || 0),
+                inventory_ledger: Number(r2?.c || 0),
+                reservations: Number(r3?.c || 0),
+                price_history: Number(r4?.c || 0),
+            };
+            const refs = breakdown.orders + breakdown.inventory_ledger + breakdown.reservations + breakdown.price_history;
             if (refs > 0) {
                 return jsonResponse(
                     {
                         success: false,
                         error: 'dependency_conflict',
                         dependency_count: refs,
+                        dependency_breakdown: breakdown,
+                        can_archive: true,
                         message:
                             'Cannot permanently delete product with historical orders or inventory ledger records; archive it instead.',
                     },
@@ -1949,6 +2008,7 @@ async function handleProducts(request, url, env, session, path) {
             if (Number(del.meta?.changes || 0) < 1) {
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             }
+            bumpCatalogCacheVersion();
             await logAudit(
                 env,
                 session.admin.email,
@@ -1975,6 +2035,7 @@ async function handleProducts(request, url, env, session, path) {
             if (Number(upd.meta?.changes || 0) < 1) {
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             }
+            bumpCatalogCacheVersion();
             return jsonResponse({ success: true, id: targetId, status: body.status });
         }
 

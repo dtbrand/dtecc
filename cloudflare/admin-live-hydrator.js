@@ -274,6 +274,17 @@
                             '    <a href="javascript:void(0)" onclick="duplicateProductRow(\'' +
                             esc(rowId) +
                             '\')" style="color:#1D4ED8; font-weight:600;">Duplicate</a> | ' +
+                            '    <a href="javascript:void(0)" onclick="' +
+                            (isDraft ? 'restoreProductRow' : 'archiveProductRow') +
+                            '(\'' +
+                            esc(rowId) +
+                            "', '" +
+                            escJs(p.title) +
+                            '\')" style="color:' +
+                            (isDraft ? '#15803D' : '#92400E') +
+                            '; font-weight:600;">' +
+                            (isDraft ? 'Publish' : 'Archive') +
+                            '</a> | ' +
                             '    <a href="javascript:void(0)" onclick="trashProductRow(\'' +
                             esc(rowId) +
                             "', '" +
@@ -323,7 +334,9 @@
                             '" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
                             '  </button>' +
                             '</td>' +
-                            '<td style="padding:10px 8px; font-size:11px; color:#64748B;"><div>Published</div><div>' +
+                            '<td style="padding:10px 8px; font-size:11px; color:#64748B;"><div>' +
+                            (isDraft ? 'Draft (Hidden)' : 'Published') +
+                            '</div><div>' +
                             esc((p.created_at || '2026').slice(0, 10)) +
                             '</div></td>' +
                             '</tr>'
@@ -4335,7 +4348,17 @@
                                         rowDomId +
                                         '\'); return false;">Duplicate</a> | <a href="/admin/products/view.php?id=' +
                                         pid +
-                                        '">View</a> | <a href="#" onclick="trashProductRow(\'' +
+                                        '">View</a> | <a href="#" onclick="' +
+                                        (isDraft ? 'restoreProductRow' : 'archiveProductRow') +
+                                        '(\'' +
+                                        rowDomId +
+                                        "', '" +
+                                        escJs(title) +
+                                        '\'); return false;" style="color:' +
+                                        (isDraft ? '#15803D' : '#92400E') +
+                                        ';font-weight:600;">' +
+                                        (isDraft ? 'Publish' : 'Archive') +
+                                        '</a> | <a href="#" onclick="trashProductRow(\'' +
                                         rowDomId +
                                         "', '" +
                                         escJs(title) +
