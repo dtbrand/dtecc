@@ -565,7 +565,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
 <script>
         window.shopProductsData = <?= json_encode(array_values($products)) ?>;
     </script>
-    <script src="/assets/js/shop.js?v=shop8"></script>
+    <script src="/assets/js/shop.js?v=shop10"></script>
 
 <!-- ════════════ INSTAGRAM REELS VIDEO FEED PARTIAL ════════════ -->
 <?php include_once __DIR__ . '/Shared/reels.php'; ?>

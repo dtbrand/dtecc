@@ -895,6 +895,11 @@
         if (typeof window.populateLiveMobileFilters === 'function') {
             window.populateLiveMobileFilters();
         }
+        if (typeof window.dtSyncBadges === 'function') {
+            window.dtSyncBadges('shop_sync');
+        } else if (typeof window.updateGlobalBadges === 'function') {
+            window.updateGlobalBadges();
+        }
     }
 
     window.rebuildShopTaxonomyFromLiveData = function () {
@@ -1462,7 +1467,9 @@
                 '</a>' +
                 '<button type="button" class="card-wishlist-btn" data-id="' +
                 escShopAttr(pid) +
-                '" aria-label="Wishlist" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleWishlist===\'function\'){window.dtToggleWishlist(' +
+                '" aria-label="Wishlist" aria-pressed="false" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleWishlist===\'function\'){window.dtToggleWishlist(' +
+                Number(pid) +
+                ');}else if(typeof window.toggleWishlistProduct===\'function\'){window.toggleWishlistProduct(' +
                 Number(pid) +
                 ');}">' +
                 '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>' +
@@ -1525,6 +1532,11 @@
         });
         if (typeof window.populateLiveMobileFilters === 'function') {
             window.populateLiveMobileFilters();
+        }
+        if (typeof window.dtSyncBadges === 'function') {
+            window.dtSyncBadges('shop_sync');
+        } else if (typeof window.updateGlobalBadges === 'function') {
+            window.updateGlobalBadges();
         }
     }
 
@@ -2246,6 +2258,8 @@
     var sfMinL = document.getElementById('sfPriceMinLabel');
     var sfMaxL = document.getElementById('sfPriceMaxLabel');
     var sfFill = document.getElementById('sfRangeFill');
+    var mfRangeMin = document.getElementById('mfPriceMin');
+    var mfRangeMax = document.getElementById('mfPriceMax');
 
     /* Track manual slider drag cleanly */
     if (mfRangeMin && mfRangeMax) {
@@ -2259,10 +2273,11 @@
 
     function updateSfRange() {
         if (!sfMin || !sfMax) return;
-        var mn = parseInt(sfMin.value),
-            mx = parseInt(sfMax.value);
-        var lo = parseInt(sfMin.min),
-            hi = parseInt(sfMin.max);
+        var mn = parseInt(sfMin.value, 10);
+        var mx = parseInt(sfMax.value, 10);
+        var lo = parseInt(sfMin.min, 10);
+        var hi = parseInt(sfMin.max, 10);
+        var span = Math.max(1, hi - lo);
 
         if (mn > mx - 500) {
             if (this === sfMin) mn = mx - 500;
@@ -2271,10 +2286,12 @@
             sfMax.value = mx;
         }
 
-        sfFill.style.left = ((mn - lo) / (hi - lo)) * 100 + '%';
-        sfFill.style.right = 100 - ((mx - lo) / (hi - lo)) * 100 + '%';
-        sfMinL.textContent = '₹' + mn.toLocaleString('en-IN');
-        sfMaxL.textContent = '₹' + mx.toLocaleString('en-IN');
+        if (sfFill) {
+            sfFill.style.left = ((mn - lo) / span) * 100 + '%';
+            sfFill.style.right = 100 - ((mx - lo) / span) * 100 + '%';
+        }
+        if (sfMinL) sfMinL.textContent = '₹' + mn.toLocaleString('en-IN');
+        if (sfMaxL) sfMaxL.textContent = '₹' + mx.toLocaleString('en-IN');
 
         _dtUserChangedPrice = true;
         window.masterFilterState.minPrice = mn;
@@ -2292,7 +2309,7 @@
         if (typeof window.syncMobileFilterUI === 'function') window.syncMobileFilterUI();
     }
 
-    if (sfMin) {
+    if (sfMin && sfMax) {
         sfMin.addEventListener('input', updateSfRange);
         sfMax.addEventListener('input', updateSfRange);
     }
@@ -2417,8 +2434,9 @@
             return;
         }
 
-        var wishTarget = e.target.closest('#wishlistBtn, #moreWishlistAction');
+        var wishTarget = e.target.closest('#wishlistBtn, #smartNavWishlist, #moreWishlistAction');
         if (wishTarget) {
+            if (wishTarget.hasAttribute('onclick')) return;
             e.preventDefault();
             if (typeof window.openWishlistDrawer === 'function') window.openWishlistDrawer();
             return;
@@ -2668,11 +2686,6 @@
                     window.allSubCategories = nextSubs;
                     if (typeof window.rebuildShopTaxonomyFromLiveData === 'function') {
                         window.rebuildShopTaxonomyFromLiveData();
-                        if (document.readyState === 'loading') {
-                            document.addEventListener('DOMContentLoaded', function () {
-                                syncShopHeaderAndFilterCategoryUi(catSource);
-                            });
-                        }
                     }
                     var curCat = (window.masterFilterState && window.masterFilterState.category) || 'All';
                     window.renderSubCategories(curCat);

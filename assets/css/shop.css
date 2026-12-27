@@ -1163,12 +1163,16 @@ input[type='range'].sf-range::-moz-range-thumb {
     width: clamp(24px, 7.5vw, 32px);
     height: clamp(24px, 7.5vw, 32px);
     border-radius: 50%;
-    background: rgba(248, 246, 240, 0.88);
+    background: rgba(248, 246, 240, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.6);
+    color: var(--dark-gold);
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 3;
+    z-index: 4;
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
     transition: all var(--transition);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
@@ -1182,6 +1186,7 @@ input[type='range'].sf-range::-moz-range-thumb {
 .card-wishlist-btn.active {
     background: #fde8e8;
     border-color: #e57373;
+    color: #dc2626;
 }
 .card-wishlist-btn svg {
     width: clamp(10px, 3.2vw, 14px);
@@ -1189,11 +1194,13 @@ input[type='range'].sf-range::-moz-range-thumb {
     stroke: var(--dark-gold);
     stroke-width: 2;
     fill: none;
+    pointer-events: none;
     transition: all var(--transition);
 }
-.card-wishlist-btn.active svg {
-    stroke: #e53935;
-    fill: #e53935;
+.card-wishlist-btn.active svg,
+.card-wishlist-btn.active svg path {
+    stroke: #dc2626;
+    fill: #dc2626;
 }
 
 /* ── Mobile Quick View Icon Button (Stacked directly below Wishlist on Mobile) ── */
