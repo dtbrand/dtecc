@@ -104,11 +104,23 @@ if (fs.existsSync(assetsSrcDir)) {
 }
 
 if (fs.existsSync(pagesSrcDir)) {
+    let htmlRaw = 0,
+        htmlMin = 0;
     for (const entry of fs.readdirSync(pagesSrcDir)) {
         if (entry.endsWith('.html')) {
-            fs.copyFileSync(path.join(pagesSrcDir, entry), path.join(pagesDestDir, entry));
+            const rawHtml = fs.readFileSync(path.join(pagesSrcDir, entry), 'utf8');
+            const minHtml = rawHtml.replace(
+                /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
+                (_, open, css, close) => open + minifyCssSafe(css) + close
+            );
+            htmlRaw += Buffer.byteLength(rawHtml);
+            htmlMin += Buffer.byteLength(minHtml);
+            fs.writeFileSync(path.join(pagesDestDir, entry), minHtml);
         }
     }
+    console.log(
+        `Minified inline <style> in _pages: ${(htmlRaw / 1024).toFixed(1)}KB -> ${(htmlMin / 1024).toFixed(1)}KB (-${htmlRaw > 0 ? (((htmlRaw - htmlMin) / htmlRaw) * 100).toFixed(1) : '0.0'}%)`
+    );
 }
 
 if (fs.existsSync(adminPagesSrcDir)) {

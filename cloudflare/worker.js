@@ -1207,9 +1207,17 @@ ${pdpBootstrapLines}
         }
     }
 
-    // Edge SSR live D1 banners & announcements into index.html so old/deleted slides never flash
+    // Edge SSR live D1 banners, announcements & active product guard in ONE parallel batch to cut TTFB
     let ssrLiveScript = '';
     let ssrHeroPreloadUrl = '';
+    let ssrProdRowsPromise = null;
+    if (env?.DB) {
+        ssrProdRowsPromise = env.DB.prepare(
+            "SELECT id FROM products WHERE status != 'draft' ORDER BY id ASC LIMIT 500"
+        )
+            .all()
+            .catch(() => null);
+    }
     if (templateName === 'index.html' && html.includes('id="coyuHeroVideoSlider"')) {
         try {
             const [bRes, aRes] = await Promise.all([
@@ -1281,14 +1289,9 @@ ${pdpBootstrapLines}
 
     // Inject live D1 active product IDs into EVERY storefront page BEFORE paint so deleted products never flash
     let ssrProdGuard = '';
-    if (env?.DB) {
+    if (ssrProdRowsPromise) {
         try {
-            const pRows =
-                (
-                    await env.DB.prepare(
-                        "SELECT id FROM products WHERE status != 'draft' ORDER BY id ASC LIMIT 500"
-                    ).all()
-                ).results || [];
+            const pRows = (await ssrProdRowsPromise)?.results || [];
             const activeIds = pRows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
             const activeSet = new Set(activeIds);
             // Collect any static [data-product-id="N"] embedded in the HTML template that is NOT live in D1
