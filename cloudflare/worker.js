@@ -1355,9 +1355,9 @@ ${pdpBootstrapLines}
     }
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd5"></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd6"></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd5');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd6');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1539,7 +1539,7 @@ export default {
                 aHeaders.set(
                     'cache-control',
                     hasVer
-                        ? 'public, max-age=604800, stale-while-revalidate=86400'
+                        ? 'public, max-age=31536000, immutable'
                         : 'public, max-age=3600, stale-while-revalidate=86400'
                 );
                 return new Response(aRes.body, { status: aRes.status, headers: aHeaders });
@@ -1566,6 +1566,16 @@ export default {
                 }
                 const isHead = request.method === 'HEAD';
                 const rangeHeader = request.headers.get('range');
+                // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
+                const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
+                const edgeCache =
+                    !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
+                        ? caches.default
+                        : null;
+                if (edgeCache) {
+                    const cachedEdge = await edgeCache.match(request).catch(() => null);
+                    if (cachedEdge) return cachedEdge;
+                }
                 const obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead);
                 if (!obj) {
                     return new Response('Media object not found.', { status: 404 });
@@ -1617,10 +1627,16 @@ export default {
                     headers['content-disposition'] = `attachment; filename="${baseName}"`;
                     headers['content-security-policy'] = "default-src 'none'; sandbox";
                 }
-                return new Response(isHead ? null : obj.body, {
+                const mediaRes = new Response(isHead ? null : obj.body, {
                     status: obj.status || 200,
                     headers,
                 });
+                if (edgeCache && (obj.status || 200) === 200 && rawType.startsWith('image/')) {
+                    if (ctx && typeof ctx.waitUntil === 'function') {
+                        ctx.waitUntil(edgeCache.put(request, mediaRes.clone()).catch(() => null));
+                    }
+                }
+                return mediaRes;
             }
 
             // 3. Edge Health Probes

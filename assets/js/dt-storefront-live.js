@@ -122,13 +122,15 @@
                 var ctaText = b.button_text || b.cta_text || 'Explore Collection';
                 var ctaLink = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var isFirstSlide = idx === 0;
+                var heroConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                var heroSlow = Boolean(heroConn && (heroConn.saveData || /^(slow-2g|2g)$/i.test(String(heroConn.effectiveType || ''))));
                 var mediaHtml = isVid
                     ? '<video src="' +
                       esc(mediaUrl) +
                       '"' +
                       posterAttr +
                       ' class="coyu-video-bg"' +
-                      (isFirstSlide ? ' autoplay preload="auto"' : ' preload="metadata"') +
+                      (isFirstSlide && !heroSlow ? ' autoplay preload="auto"' : ' preload="metadata"') +
                       ' muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +
@@ -592,11 +594,22 @@
         if (_dtNativeUiReady) return;
         _dtNativeUiReady = true;
         try {
-            // 1. Native touch feel, zero tap-highlight flash, smooth view transitions & Flipkart-style top progress bar
+            // 1. Native touch feel, Facebook-style 2G/3G/4G adaptive loading, shimmer & top progress bar
             var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-            var isSlowNet = Boolean(conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || ''))));
-            if (isSlowNet && document.documentElement) {
-                document.documentElement.classList.add('dt-slow-net');
+            var syncNetClasses = function () {
+                var et = String((conn && conn.effectiveType) || '').toLowerCase();
+                var sd = Boolean(conn && conn.saveData);
+                var slow = sd || /^(slow-2g|2g|3g)$/.test(et);
+                var ultra = sd || /^(slow-2g|2g)$/.test(et);
+                if (document.documentElement) {
+                    document.documentElement.classList.toggle('dt-slow-net', slow);
+                    document.documentElement.classList.toggle('dt-ultra-saver', ultra);
+                }
+                return { slow: slow, ultra: ultra, saveData: sd, type: et };
+            };
+            var netState = syncNetClasses();
+            if (conn && typeof conn.addEventListener === 'function') {
+                conn.addEventListener('change', syncNetClasses);
             }
             if (!document.getElementById('dtNativeAppCss')) {
                 var st = document.createElement('style');
@@ -608,10 +621,43 @@
                     '.product-card,.pdp-rel-card,.cat-pill,.shop-cat-circle,.home-deal-card,.rec-card,.home-reel-card{transition:transform .14s cubic-bezier(.22,1,.36,1);}' +
                     '.product-card:active,.pdp-rel-card:active,.cat-pill:active,.shop-cat-circle:active,.home-deal-card:active,.rec-card:active,.home-reel-card:active{transform:scale(0.965);}' +
                     'button:active:not(:disabled){transform:scale(0.965);}' +
+                    '@keyframes dtImgShim{0%{background-position:100% 0;}100%{background-position:-100% 0;}}' +
+                    '.dt-img-lazy{background:linear-gradient(90deg,#f5f0e6 25%,#fcf9f2 50%,#f5f0e6 75%);background-size:220% 100%;animation:dtImgShim 1.25s ease-in-out infinite;opacity:.88;transition:opacity .26s ease;}' +
+                    '.dt-img-ready{opacity:1;animation:none;background:none;transition:opacity .24s ease;}' +
+                    'html.dt-ultra-saver .dt-img-lazy{animation:none;background:#f5f0e6;}' +
                     '#dtTopNavBar{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:20000010;pointer-events:none;opacity:0;background:linear-gradient(90deg,#B8860B 0%,#F5D061 55%,#FFFFFF 85%,#D4AF37 100%);box-shadow:0 0 8px rgba(245,208,97,0.8);transition:width .24s cubic-bezier(.16,1,.3,1),opacity .16s ease;}' +
                     '#dtTopNavBar.is-loading{opacity:1;}' +
                     '#section-deals,#section-recommended,#section-recently-viewed,#section-reels,#pdpRelatedSection{content-visibility:auto;contain-intrinsic-size:auto 420px;}';
                 document.head.appendChild(st);
+            }
+            // Adaptive video saver: on 2G/Save-Data pause off-screen videos & defer buffering so photos load first
+            if (netState.ultra) {
+                document.querySelectorAll('video').forEach(function (v, vi) {
+                    if (vi > 0 || !v.closest('.coyu-hero-video-section')) {
+                        v.setAttribute('preload', 'none');
+                    } else {
+                        v.setAttribute('preload', 'metadata');
+                    }
+                });
+            }
+            if (typeof IntersectionObserver === 'function') {
+                var vidObs = new IntersectionObserver(
+                    function (entries) {
+                        entries.forEach(function (en) {
+                            var v = en.target;
+                            if (!v || v.tagName !== 'VIDEO') return;
+                            if (en.isIntersecting) {
+                                if (v.getAttribute('preload') === 'none' && !syncNetClasses().ultra) {
+                                    v.setAttribute('preload', 'metadata');
+                                }
+                            } else if (!v.paused && !v.closest('.reels-overlay.open')) {
+                                try { v.pause(); } catch (_e) {}
+                            }
+                        });
+                    },
+                    { rootMargin: '120px 0px' }
+                );
+                document.querySelectorAll('video').forEach(function (v) { vidObs.observe(v); });
             }
 
             // 2. Slim top gold progress bar for instant visual feedback on every screen tap
@@ -667,8 +713,8 @@
             window.addEventListener('pageshow', finishNavBar);
             window.addEventListener('load', finishNavBar);
 
-            // 3. Chromium Speculation Rules for near-0ms prefetch of key shopping routes
-            if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules') && !document.getElementById('dtSpecRules')) {
+            // 3. Chromium Speculation Rules for near-0ms prefetch of key shopping routes (skipped on 2G/Save-Data)
+            if (!netState.ultra && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules') && !document.getElementById('dtSpecRules')) {
                 var sr = document.createElement('script');
                 sr.id = 'dtSpecRules';
                 sr.type = 'speculationrules';
@@ -728,6 +774,8 @@
         if (_dtPrefetchInstalled) return;
         _dtPrefetchInstalled = true;
         var doPrefetch = function (ev) {
+            var connPref = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (connPref && (connPref.saveData || /^(slow-2g|2g)$/i.test(String(connPref.effectiveType || '')))) return;
             var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
             if (!a) return;
             var href = String(a.getAttribute('href') || '').trim();
@@ -765,17 +813,24 @@
             pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null);
         }
 
-        // Paint instantly from 90s sessionStorage catalog snapshot on repeat page taps
+        // Paint instantly from 180s sessionStorage catalog snapshot on repeat page taps
+        var hasFreshCatalogSnap = false;
         try {
             var cachedRaw = sessionStorage.getItem('dt_fast_catalog_v1');
             if (cachedRaw) {
                 var parsed = JSON.parse(cachedRaw);
-                if (parsed && parsed.ts && Date.now() - parsed.ts < 90000 && Array.isArray(parsed.ids)) {
+                if (parsed && parsed.ts && Date.now() - parsed.ts < 180000 && Array.isArray(parsed.ids)) {
+                    hasFreshCatalogSnap = true;
                     window.DT_LIVE_ACTIVE_PRODUCT_IDS = parsed.ids;
                     pruneStaleProductsAndStorage(parsed.ids, parsed.map || null);
                 }
             }
         } catch (_e) {}
+
+        var liveConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        var isUltraSlowNet = Boolean(
+            liveConn && (liveConn.saveData || /^(slow-2g|2g)$/i.test(String(liveConn.effectiveType || '')))
+        );
 
         try {
             var skipContentFetch = !!(window.DT_LIVE_CONTENT && window.DT_LIVE_CONTENT._ssr_fresh);
@@ -784,9 +839,25 @@
                 : fetch('/api/content.php', { credentials: 'same-origin', cache: 'no-store' })
                       .then(function (r) { return r.ok ? r.json() : null; })
                       .catch(function () { return null; });
-            var prodReq = fetch('/api/products.php?limit=200', { credentials: 'same-origin', cache: 'no-store' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .catch(function () { return null; });
+            // Avoid hogging 2G/Save-Data bandwidth when a fresh catalog snapshot is already painted
+            var skipProdFetch = hasFreshCatalogSnap && isUltraSlowNet;
+            var prodReq = skipProdFetch
+                ? Promise.resolve(null)
+                : new Promise(function (resolve) {
+                      var runProd = function () {
+                          fetch('/api/products.php?limit=200', { credentials: 'same-origin', cache: 'no-store' })
+                              .then(function (r) { return r.ok ? r.json() : null; })
+                              .then(resolve)
+                              .catch(function () { resolve(null); });
+                      };
+                      if (hasFreshCatalogSnap && typeof window.requestIdleCallback === 'function') {
+                          window.requestIdleCallback(runProd, { timeout: 1800 });
+                      } else if (hasFreshCatalogSnap) {
+                          setTimeout(runProd, 900);
+                      } else {
+                          runProd();
+                      }
+                  });
 
             var results = await Promise.all([contentReq, prodReq]);
             var data = results[0];

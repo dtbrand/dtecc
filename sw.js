@@ -9,19 +9,22 @@
  *   versioned ?v= query strings automatically fetch fresh on every deploy).
  * - Static images, icons & fonts: Cache-First in bounded media cache (max 120 entries, zero storage bloat).
  */
-const SHELL_CACHE = 'dt-brands-shell-v5';
-const MEDIA_CACHE = 'dt-brands-media-v5';
-const HTML_CACHE = 'dt-brands-html-v5';
+const SHELL_CACHE = 'dt-brands-shell-v6';
+const MEDIA_CACHE = 'dt-brands-media-v6';
+const HTML_CACHE = 'dt-brands-html-v6';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
-const MAX_MEDIA_ENTRIES = 200;
-const MAX_HTML_ENTRIES = 40;
-const NAV_TIMEOUT_MS = 2600;
+const MAX_MEDIA_ENTRIES = 320;
+const MAX_HTML_ENTRIES = 50;
+const NAV_TIMEOUT_MS = 2000;
+const NAV_TIMEOUT_SAVE_DATA_MS = 950;
 
 const CORE_PRECACHE = [
     '/assets/images/icon-192.png?v=3',
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.png',
+    '/assets/images/no-image.svg',
+    '/manifest.json',
 ];
 
 const OFFLINE_HTML = `<!DOCTYPE html>
@@ -104,16 +107,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2. Storefront HTML navigations: Fast network-first (2.6s timeout) with cached-shell fallback for slow 2G/3G
+    // 2. Storefront HTML navigations: Fast network-first (2.0s / 0.95s on Save-Data) with cached-shell fallback for 2G/3G
     //    (Never cache private/account/checkout/cart pages so auth & orders stay strictly live.)
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
         const isPrivateHtml = /^\/(account|checkout|cart|orders|wholesale|retailer|reseller|login|logout)/i.test(
             url.pathname
         );
+        const saveData = req.headers.get('save-data') === 'on';
+        const timeoutMs = saveData ? NAV_TIMEOUT_SAVE_DATA_MS : NAV_TIMEOUT_MS;
         event.respondWith(
             (async () => {
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                const timer = controller ? setTimeout(() => controller.abort(), NAV_TIMEOUT_MS) : null;
+                const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
                 try {
                     const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
                     const res =
@@ -130,7 +135,22 @@ self.addEventListener('fetch', (event) => {
                     if (timer) clearTimeout(timer);
                     if (!isPrivateHtml) {
                         const cachedHtml = await caches.match(req);
-                        if (cachedHtml) return cachedHtml;
+                        if (cachedHtml) {
+                            // Quietly refresh cache in background once connection responds
+                            fetch(req)
+                                .then((fresh) => {
+                                    if (fresh && fresh.ok && fresh.status === 200) {
+                                        caches
+                                            .open(HTML_CACHE)
+                                            .then((c) =>
+                                                c.put(req, fresh.clone()).then(() => trimCache(HTML_CACHE, MAX_HTML_ENTRIES))
+                                            )
+                                            .catch(() => null);
+                                    }
+                                })
+                                .catch(() => null);
+                            return cachedHtml;
+                        }
                     }
                     return offlineResponse();
                 }
