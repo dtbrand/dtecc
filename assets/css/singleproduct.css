@@ -1442,50 +1442,170 @@ button {
     transform: scale(1);
 }
 .pdp-color-btn.pdp-color-photo-btn {
-    width: 46px;
-    height: 58px;
-    border-radius: 8px;
-    border: 2px solid #ffffff;
-    outline: 1.5px solid rgba(212, 175, 55, 0.45);
-    overflow: hidden;
+    width: 68px;
+    height: auto;
+    min-width: 68px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+    overflow: visible;
     position: relative;
-    background: #faf7f2;
+    background: transparent;
     padding: 0;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    box-shadow: none;
+    scroll-snap-align: start;
 }
 .pdp-color-btn.pdp-color-photo-btn:hover {
-    transform: translateY(-2px);
-    outline-color: var(--dark-gold, #8a681f);
+    transform: translateY(-1px);
+    outline: none;
+    box-shadow: none;
 }
 .pdp-color-btn.pdp-color-photo-btn.active {
-    outline: 2.5px solid var(--dark-gold, #8a681f);
-    outline-offset: 1px;
-    transform: scale(1.04);
+    outline: none;
+    transform: none;
+    box-shadow: none;
+}
+.pdp-color-photo-frame {
+    position: relative;
+    width: 68px;
+    height: 90px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f8f5ef;
+    border: 2px solid rgba(212, 175, 55, 0.35);
+    box-shadow: 0 2px 8px rgba(24, 21, 18, 0.08);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    box-sizing: border-box;
+}
+.pdp-color-photo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+}
+.pdp-color-btn.pdp-color-photo-btn:hover .pdp-color-photo-frame {
+    border-color: var(--dark-gold, #8a681f);
+}
+.pdp-color-btn.pdp-color-photo-btn.active .pdp-color-photo-frame {
+    border: 2.5px solid var(--dark-gold, #8a681f);
     box-shadow:
-        0 0 0 3px rgba(212, 175, 55, 0.3),
-        0 4px 12px rgba(0, 0, 0, 0.16);
+        0 0 0 2px #fffefb,
+        0 0 0 4px rgba(212, 175, 55, 0.72),
+        0 5px 14px rgba(138, 104, 31, 0.24);
+    transform: translateY(-1px);
 }
 .pdp-color-photo-check {
     position: absolute;
-    right: 3px;
-    bottom: 3px;
-    width: 15px;
-    height: 15px;
+    right: 4px;
+    top: 4px;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
     background: #8a681f;
     color: #fff;
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 800;
+    line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 1.5px solid #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
     opacity: 0;
     transform: scale(0.6);
+    pointer-events: none;
     transition: all 0.16s ease;
 }
 .pdp-color-btn.pdp-color-photo-btn.active .pdp-color-photo-check {
     opacity: 1;
     transform: scale(1);
+}
+.pdp-color-photo-name {
+    width: 100%;
+    max-width: 72px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #4b5563;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pdp-color-btn.pdp-color-photo-btn.active .pdp-color-photo-name {
+    color: #8a681f;
+    font-weight: 800;
+}
+
+/* Override inline bottom-sheet compact defaults for clear saree photo visibility */
+.pdp-sheet-head .pdp-sheet-thumb,
+#pdpSheetThumb.pdp-sheet-thumb {
+    width: 76px !important;
+    height: 100px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    object-position: top center !important;
+    border: 1.5px solid rgba(197, 168, 89, 0.65) !important;
+    box-shadow: 0 4px 12px rgba(24, 21, 18, 0.12) !important;
+    background: #f5f1e8 !important;
+    flex-shrink: 0 !important;
+}
+.pdp-sheet-swatches.pdp-sheet-swatches--photos {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 10px !important;
+    padding: 5px 4px 8px !important;
+    scrollbar-width: none;
+    align-items: flex-start !important;
+}
+.pdp-sheet-swatches.pdp-sheet-swatches--photos::-webkit-scrollbar {
+    display: none;
+}
+.pdp-sheet-swatches .pdp-color-btn.pdp-color-photo-btn {
+    width: 68px !important;
+    min-width: 68px !important;
+    height: auto !important;
+    border-radius: 10px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    transform: none !important;
+}
+.pdp-sheet-swatches .pdp-color-btn.pdp-color-photo-btn.active {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+@media (min-width: 480px) {
+    .pdp-color-btn.pdp-color-photo-btn,
+    .pdp-sheet-swatches .pdp-color-btn.pdp-color-photo-btn {
+        width: 74px !important;
+        min-width: 74px !important;
+    }
+    .pdp-color-photo-frame {
+        width: 74px;
+        height: 98px;
+    }
+    .pdp-color-photo-name {
+        max-width: 76px;
+        font-size: 11px;
+    }
+    .pdp-sheet-head .pdp-sheet-thumb,
+    #pdpSheetThumb.pdp-sheet-thumb {
+        width: 82px !important;
+        height: 108px !important;
+    }
 }
 
 /* ════════════════════════════════════════════════════

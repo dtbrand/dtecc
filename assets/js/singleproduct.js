@@ -526,6 +526,11 @@
         var colorVal = btn.dataset.color || '';
         var nameEl = document.getElementById('pdpSelectedColorName');
         if (nameEl) nameEl.textContent = colorVal;
+        if (typeof btn.scrollIntoView === 'function') {
+            try {
+                btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+            } catch (e) {}
+        }
         syncAvailableSizesForColor(colorVal);
         var cImg = btn.getAttribute('data-color-img') || resolvePdpColorImage(colorVal, currentProduct);
         if (cImg) {
@@ -3563,13 +3568,18 @@
                 '</div></div>';
         } else {
             if (pColors.length > 0) {
+                var hasAnyColorPhoto = pColors.some(function (c) {
+                    return Boolean(resolvePdpColorImage(c, prod));
+                });
                 html +=
                     '<div>' +
                     '<div class="pdp-sheet-section-head">' +
                     '<span class="pdp-sheet-label">Select Color: <strong id="pdpSelectedColorName">' +
                     escPdpHtml(initialColor) +
                     '</strong></span></div>' +
-                    '<div class="pdp-sheet-swatches" id="pdpColorSwatches">' +
+                    '<div class="pdp-sheet-swatches' +
+                    (hasAnyColorPhoto ? ' pdp-sheet-swatches--photos' : '') +
+                    '" id="pdpColorSwatches">' +
                     pColors
                         .map(function (c) {
                             var isAct = String(c).toLowerCase() === String(initialColor).toLowerCase();
@@ -3582,17 +3592,22 @@
                                     escPdpHtml(c) +
                                     '" data-color-img="' +
                                     escPdpHtml(cImg) +
-                                    '" style="width:46px;height:58px;border-radius:8px;overflow:hidden;position:relative;background:#f8f5ef;padding:0;" title="' +
+                                    '" title="' +
                                     escPdpHtml(c) +
                                     '" aria-label="' +
                                     escPdpHtml(c) +
                                     '" onclick="selectPdpColor(this)">' +
+                                    '<span class="pdp-color-photo-frame">' +
                                     '<img src="' +
                                     escPdpHtml(cImg) +
                                     '" alt="' +
                                     escPdpHtml(c) +
-                                    '" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:6px;" />' +
+                                    '" class="pdp-color-photo-img" loading="lazy" />' +
                                     '<span class="pdp-color-photo-check" aria-hidden="true">&#10003;</span>' +
+                                    '</span>' +
+                                    '<span class="pdp-color-photo-name">' +
+                                    escPdpHtml(c) +
+                                    '</span>' +
                                     '</button>'
                                 );
                             }
