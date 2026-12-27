@@ -18,11 +18,6 @@ import {
     sha256Hex,
 } from '../utils.js';
 import { sendTransactionalEmail } from '../storage.js';
-import {
-    getOptedOutPhonesSet,
-    resolveWhatsAppCloudConfig,
-    sendMetaWhatsAppMessage,
-} from '../phase2-handlers.js';
 
 export async function handleOrderRoutes(request, url, env, session, deps) {
     const {
