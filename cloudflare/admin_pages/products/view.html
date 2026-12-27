@@ -2596,7 +2596,7 @@ window.showToast = window.showToast || function(msg, type) {
     // Universal Global Search across all Admin pages — Live Database Datasets
     window.DT_GLOBAL_PRODS = [];
     window.DT_GLOBAL_ORDERS = [];
-    window.DT_GLOBAL_PARTNERS = [{"name":"Radhika Sarees Emporium","city":"Surat","phone":"9876543210","tier":"Standard"}];
+    window.DT_GLOBAL_PARTNERS = [];
 
     // ════ UNIVERSAL AUTO CLEAR CACHE ENGINE ════
     window.dtAutoClearCache = async function() {
@@ -3382,9 +3382,9 @@ window.duplicateViewProduct = function(prodId) {
 
 window.shareProductWhatsApp = function(prodId) {
     const liveP = window.DT_PRODUCT;
-    var title = (liveP && (liveP.title || liveP.name)) || "Nilambari Silk Saree with Rich Zari Pallu";
-    var sku = (liveP && liveP.sku) || "KLN-SR-111";
-    var price = (liveP && liveP.wholesale_price) ? '₹' + Number(liveP.wholesale_price).toLocaleString('en-IN') : "&#8377;4,899";
+    var title = (liveP && (liveP.title || liveP.name)) || "";
+    var sku = (liveP && liveP.sku) || "";
+    var price = (liveP && liveP.wholesale_price) ? '₹' + Number(liveP.wholesale_price).toLocaleString('en-IN') : "";
     if (window.DTProducts && typeof window.DTProducts.shareWhatsApp === 'function') {
         window.DTProducts.shareWhatsApp(title, sku, price);
     } else {
