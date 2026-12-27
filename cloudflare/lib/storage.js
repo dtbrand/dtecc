@@ -406,13 +406,27 @@ function buildChunkOffsets(manifest) {
  * Read a cloud media object with full HTTP Range (`206 Partial Content`) support.
  * For chunked KV videos, ONLY fetches the overlapping chunk(s) for ultra-fast Reels first-frame playback!
  */
+const KV_MEDIA_CACHE_TTL_SEC = 86400; // 24h edge KV cache TTL for immutable uploaded media blobs
+
 export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
-    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null);
+    let _metaPromise = null;
+    const getMeta = () => {
+        if (!_metaPromise) {
+            _metaPromise = env.DB
+                ? env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+                      .bind(fileKey)
+                      .first()
+                      .catch(() => null)
+                : Promise.resolve(null);
+        }
+        return _metaPromise;
+    };
 
     // 1. Cloudflare R2 native range streaming
     if (env.MEDIA_BUCKET) {
         const headObj = await env.MEDIA_BUCKET.head(fileKey).catch(() => null);
         if (headObj) {
+            const meta = headObj.httpMetadata?.contentType ? null : await getMeta();
             const totalSize = Number(headObj.size || meta?.size_bytes || 0);
             const contentType = headObj.httpMetadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
@@ -450,9 +464,9 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
         }
     }
 
-    // 2. Chunked Cloudflare KV (fast partial chunk reads for large videos)
+    // 2. Chunked Cloudflare KV (fast partial chunk reads with accurate Content-Length via FixedLengthStream)
     if (env.KV) {
-        const manifestRaw = await env.KV.get(manifestKeyFor(fileKey));
+        const manifestRaw = await env.KV.get(manifestKeyFor(fileKey), { cacheTtl: KV_MEDIA_CACHE_TTL_SEC });
         if (manifestRaw) {
             let manifest = null;
             try {
@@ -461,6 +475,7 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 manifest = null;
             }
             if (manifest && manifest.chunked && Number(manifest.totalChunks) > 0) {
+                const meta = manifest.contentType ? null : await getMeta();
                 const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
                 const { offsets, totalSize } = buildChunkOffsets(manifest);
                 if (headOnly) {
@@ -477,30 +492,53 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 const reqLen = reqEnd - reqStart + 1;
                 const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
 
-                // Stream chunks sequentially to stay ultra-lightweight on Worker RAM
+                // Stream exact requested byte range sequentially with FixedLengthStream so Content-Length is preserved!
                 const kv = env.KV;
-                const stream = new ReadableStream({
-                    async start(controller) {
-                        try {
-                            for (const c of needed) {
-                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
-                                if (!buf) {
-                                    controller.error(new Error(`Missing media chunk ${c.index}`));
-                                    return;
-                                }
-                                const u8 = new Uint8Array(buf);
-                                const sliceStart = Math.max(0, reqStart - c.start);
-                                const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
-                                controller.enqueue(
-                                    sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
-                                );
+                const pumpInto = async (writeChunk, finish, fail) => {
+                    try {
+                        for (const c of needed) {
+                            const buf = await kv.get(chunkKeyFor(fileKey, c.index), {
+                                type: 'arrayBuffer',
+                                cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
+                            });
+                            if (!buf) {
+                                fail(new Error(`Missing media chunk ${c.index}`));
+                                return;
                             }
-                            controller.close();
-                        } catch (err) {
-                            controller.error(err);
+                            const u8 = new Uint8Array(buf);
+                            const sliceStart = Math.max(0, reqStart - c.start);
+                            const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
+                            await writeChunk(
+                                sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
+                            );
                         }
-                    },
-                });
+                        await finish();
+                    } catch (err) {
+                        fail(err);
+                    }
+                };
+
+                let stream;
+                if (typeof FixedLengthStream !== 'undefined') {
+                    const fls = new FixedLengthStream(reqLen);
+                    const writer = fls.writable.getWriter();
+                    pumpInto(
+                        (chunk) => writer.write(chunk),
+                        () => writer.close(),
+                        (err) => writer.abort(err).catch(() => null)
+                    );
+                    stream = fls.readable;
+                } else {
+                    stream = new ReadableStream({
+                        start(controller) {
+                            pumpInto(
+                                (chunk) => controller.enqueue(chunk),
+                                () => controller.close(),
+                                (err) => controller.error(err)
+                            );
+                        },
+                    });
+                }
 
                 return {
                     body: stream,
@@ -515,10 +553,14 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
         }
 
         // 3. Single Cloudflare KV blob
-        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, { type: 'arrayBuffer' });
+        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, {
+            type: 'arrayBuffer',
+            cacheTtl: KV_MEDIA_CACHE_TTL_SEC,
+        });
         if (res && res.value) {
             const u8 = new Uint8Array(res.value);
             const totalSize = u8.byteLength;
+            const meta = res.metadata?.contentType ? null : await getMeta();
             const contentType = res.metadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
                 return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };

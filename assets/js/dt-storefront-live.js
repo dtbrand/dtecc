@@ -130,7 +130,7 @@
                       '"' +
                       posterAttr +
                       ' class="coyu-video-bg"' +
-                      (isFirstSlide && !heroSlow ? ' autoplay preload="auto"' : ' preload="metadata"') +
+                      (isFirstSlide && !heroSlow ? ' autoplay preload="auto"' : ' preload="none"') +
                       ' muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>'
                     : '<img src="' +
                       esc(mediaUrl) +
@@ -382,7 +382,7 @@
             '<button type="button" id="dtLivePromoPopupClose" aria-label="Close" style="position:absolute;top:10px;right:10px;z-index:5;width:32px;height:32px;border-radius:999px;border:1px solid rgba(197,168,89,0.6);background:rgba(24,21,18,0.78);color:#fff;font-size:19px;font-weight:700;cursor:pointer;line-height:1;">&times;</button>' +
             (img
                 ? isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
+                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
                     : '<img src="' + esc(img) + '" alt="' + esc(title) + '" style="width:100%;max-height:240px;object-fit:cover;display:block;">'
                 : '') +
             '<div style="padding:18px 20px 20px;">' +
