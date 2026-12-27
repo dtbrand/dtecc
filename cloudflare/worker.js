@@ -1428,6 +1428,9 @@ ${pdpBootstrapLines}
     } else {
         html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd7');
     }
+    if (!html.includes('dt-adaptive-video.js')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av1" defer></script>');
+    }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
     const b2bScript = await buildB2bHydrationScript(url, env, session, templateName, savedAddresses, personalLink);
@@ -1667,6 +1670,14 @@ export default {
                 const rangeHeader = request.headers.get('range');
                 // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
                 const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
+                const qualityParam = String(url.searchParams.get('q') || 'hd').toLowerCase();
+                const isLiteQuality = isVideoExt && (qualityParam === 'lite' || qualityParam === 'saver');
+                const maxSliceBytes =
+                    qualityParam === 'lite'
+                        ? 512 * 1024
+                        : qualityParam === 'saver'
+                          ? 1024 * 1024
+                          : 2 * 1024 * 1024;
                 const edgeCache =
                     !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
                         ? caches.default
@@ -1675,7 +1686,22 @@ export default {
                     const cachedEdge = await edgeCache.match(request).catch(() => null);
                     if (cachedEdge) return cachedEdge;
                 }
-                const obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead);
+                let servedTier = 'hd';
+                let obj = null;
+                if (isLiteQuality) {
+                    const dotIdx = fileKey.lastIndexOf('.');
+                    const baseNoExt = dotIdx > 0 ? fileKey.slice(0, dotIdx) : fileKey;
+                    for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
+                        obj = await readCloudObjectRange(env, liteKey, rangeHeader, isHead, { maxSliceBytes });
+                        if (obj) {
+                            servedTier = 'lite';
+                            break;
+                        }
+                    }
+                }
+                if (!obj) {
+                    obj = await readCloudObjectRange(env, fileKey, rangeHeader, isHead, { maxSliceBytes });
+                }
                 if (!obj) {
                     return new Response('Media object not found.', { status: 404 });
                 }
@@ -1716,6 +1742,9 @@ export default {
                     'accept-ranges': 'bytes',
                     'x-content-type-options': 'nosniff',
                 };
+                if (isVideoExt) {
+                    headers['x-dt-video-tier'] = servedTier;
+                }
                 if (Number(obj.contentLength) >= 0) {
                     headers['content-length'] = String(obj.contentLength);
                 }

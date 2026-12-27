@@ -22,7 +22,7 @@
 
     var IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp'];
     var VIDEO_EXTS = ['mp4', 'webm', 'mov'];
-    var MAX_VIDEO_REENCODE_BYTES = 25 * 1024 * 1024;
+    var MAX_VIDEO_REENCODE_BYTES = 60 * 1024 * 1024; // Supports compressing 40-50 MB phone reels in-browser
     var MIN_PHOTO_SAVING_RATIO = 0.96; // Require >= 4% smaller
     var MIN_VIDEO_SAVING_RATIO = 0.9; // Require >= 10% smaller
 
@@ -33,6 +33,7 @@
     var queuedUrls = {};
 
     var PRESETS = {
+        instagram_saver: { label: 'Instagram Saver (480p)', maxWidth: 1080, quality: 0.58, videoMaxWidth: 480, videoBitsPerSecond: 520000 },
         ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 950000 },
         balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
         studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1850000 },

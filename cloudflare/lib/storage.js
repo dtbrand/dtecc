@@ -428,7 +428,7 @@ async function getCachedKvManifest(kv, fileKey) {
  * For chunked KV videos, ONLY fetches the overlapping chunk(s) with long edge cacheTtl
  * and caps open-ended Range reads at 2 MiB for instant start on slow 2G/3G/4G connections.
  */
-export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
+export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false, options = {}) {
     let _metaPromise = null;
     const getMeta = () => {
         if (!_metaPromise) {
@@ -501,11 +501,15 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             }
 
             const isVideoMime = String(contentType).toLowerCase().startsWith('video/');
+            const maxVideoSlice = Math.max(
+                256 * 1024,
+                Math.min(KV_VIDEO_MAX_CHUNK_SLICE, Number(options?.maxSliceBytes || KV_VIDEO_MAX_CHUNK_SLICE))
+            );
             const reqStart = parsed ? parsed.start : 0;
             let reqEnd = parsed ? parsed.end : totalSize - 1;
-            const isPartialResp = Boolean(parsed || (isVideoMime && totalSize > KV_VIDEO_MAX_CHUNK_SLICE));
-            if (isVideoMime && reqEnd - reqStart + 1 > KV_VIDEO_MAX_CHUNK_SLICE) {
-                reqEnd = Math.min(totalSize - 1, reqStart + KV_VIDEO_MAX_CHUNK_SLICE - 1);
+            const isPartialResp = Boolean(parsed || (isVideoMime && totalSize > maxVideoSlice));
+            if (isVideoMime && reqEnd - reqStart + 1 > maxVideoSlice) {
+                reqEnd = Math.min(totalSize - 1, reqStart + maxVideoSlice - 1);
             }
             const reqLen = reqEnd - reqStart + 1;
             const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
