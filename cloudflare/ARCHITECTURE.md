@@ -12,7 +12,7 @@ Storefront (customer-facing), Admin CRM, APIs, and Static Assets are strictly is
 | **Admin HTML** | `/admin/*` (230+ templates) | Auth-gated Edge Worker (`302 -> /admin/login/` when unauthenticated) + CSRF token injection | Loads slim **`admin-live-hydrator.js` core (~88 KB, down from 466 KB)** |
 | **Admin Lazy Modules** | `/admin/assets/js/modules/{orders,products,catalogue,extended}.js` | Downloaded on-demand **only** on matching `/admin/*` routes | Each module depends only on `window.__dtHydratorCore` |
 | **Cloud Media** | `/media/*` | Worker Range (206) streaming + Edge Cache for non-Range images | Decoupled from static bundles |
-| **API Layer** | `/api/*.php` | Worker JSON dispatcher (`cloudflare/lib/api-handlers.js`) delegating to 7 domain modules under `cloudflare/lib/routes/{taxonomy,content,storefront-cart,notifications,pricing-reviews,shipping,media-storage}.js`, plus `phase2-handlers.js`, `admin-data.js`, `storage.js`, `utils.js` | Strict CSRF + RBAC + D1 schema isolation |
+| **API Layer** | `/api/*.php` | Worker JSON dispatcher (`cloudflare/lib/api-handlers.js`) delegating to 9 domain modules under `cloudflare/lib/routes/{taxonomy,content,storefront-cart,notifications,pricing-reviews,shipping,media-storage,orders,payments}.js`, plus `phase2-handlers.js`, `admin-data.js`, `storage.js`, `utils.js` | Strict CSRF + RBAC + D1 schema isolation |
 
 ## 2. Admin Lazy Module Map
 
