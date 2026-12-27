@@ -4698,3 +4698,83 @@ button {
     content-visibility: auto;
     contain-intrinsic-size: auto 480px;
 }
+
+/* ── Flipkart / Amazon App-Density Mobile Scale (<=768px; desktop untouched) ── */
+@media (max-width: 768px) {
+    .pdp-main-wrapper {
+        padding-bottom: 70px !important;
+    }
+    .pdp-header {
+        height: 48px !important;
+        min-height: 48px !important;
+        padding: 0 10px !important;
+    }
+    .pdp-details-column {
+        padding: 10px 10px 14px !important;
+        gap: 8px !important;
+    }
+    .pdp-brand-tag {
+        font-size: 0.6rem !important;
+        letter-spacing: 0.08em !important;
+    }
+    .pdp-title {
+        font-size: 0.96rem !important;
+        line-height: 1.24 !important;
+        margin: 2px 0 0 !important;
+    }
+    .pdp-price-card {
+        padding: 9px 11px !important;
+        border-radius: 10px !important;
+    }
+    .pdp-price-val {
+        font-size: 1.28rem !important;
+    }
+    .pdp-trust-dual-strip {
+        gap: 6px !important;
+        margin-top: 6px !important;
+    }
+    .pdp-trust-title {
+        font-size: 0.66rem !important;
+    }
+    .pdp-trust-sub {
+        font-size: 0.58rem !important;
+    }
+    .pdp-delivery-box {
+        padding: 9px 10px !important;
+        border-radius: 10px !important;
+    }
+    .pdp-del-title {
+        font-size: 0.68rem !important;
+    }
+    .pdp-pincode-input {
+        height: 34px !important;
+        font-size: 0.76rem !important;
+    }
+    .pdp-acc-header {
+        padding: 10px 11px !important;
+        min-height: 42px !important;
+    }
+    .pdp-acc-title-text {
+        font-size: 0.72rem !important;
+    }
+    .pdp-acc-body {
+        padding: 8px 11px 12px !important;
+        font-size: 0.74rem !important;
+        line-height: 1.45 !important;
+    }
+    .pdp-mobile-bottom-bar {
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 7px !important;
+    }
+    .pdp-mob-btn-group {
+        gap: 7px !important;
+    }
+    .pdp-mobile-bottom-bar button,
+    .pdp-mobile-bottom-bar .pdp-buy-btn {
+        height: 42px !important;
+        min-height: 42px !important;
+        font-size: 0.72rem !important;
+        border-radius: 9px !important;
+        padding: 0 10px !important;
+    }
+}

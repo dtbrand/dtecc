@@ -2766,3 +2766,105 @@ input[type='range'].sf-range::-moz-range-thumb {
         transform: scaleX(0);
     }
 }
+
+/* ── Flipkart / Amazon App-Density Mobile Scale (<=768px; desktop untouched) ── */
+@media (max-width: 768px) {
+    .hero-banner-section {
+        padding: 6px 8px 4px !important;
+    }
+    .hero-banner-slide {
+        min-height: 108px !important;
+        padding: 12px 14px !important;
+        border-radius: 12px !important;
+    }
+    .hero-slide-title {
+        font-size: 0.96rem !important;
+        line-height: 1.2 !important;
+        margin: 2px 0 !important;
+    }
+    .hero-slide-desc {
+        font-size: 0.66rem !important;
+        margin: 0 0 6px !important;
+    }
+    .hero-slide-btn {
+        padding: 5px 11px !important;
+        font-size: 0.64rem !important;
+    }
+
+    /* Compact category circles strip */
+    .cat-slider-section {
+        padding: 6px 8px 4px !important;
+    }
+    .cat-slider-track {
+        gap: 10px !important;
+    }
+
+    /* Tight Flipkart/Amazon 2-column grid */
+    .products-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 7px !important;
+        padding: 6px 8px 16px !important;
+    }
+    .product-card {
+        border-radius: 10px !important;
+    }
+    .card-body {
+        padding: 6px 7px 7px !important;
+        gap: 2px !important;
+    }
+    .card-name {
+        font-size: 0.7rem !important;
+        line-height: 1.22 !important;
+        margin: 1px 0 !important;
+    }
+    .card-price-row {
+        gap: 4px !important;
+        margin-top: 2px !important;
+    }
+    .card-price {
+        font-size: 0.86rem !important;
+    }
+    .card-old-price {
+        font-size: 0.64rem !important;
+    }
+    .card-price-discount {
+        font-size: 0.56rem !important;
+        padding: 1px 4px !important;
+        border-radius: 4px !important;
+    }
+    .card-badge {
+        font-size: 7.5px !important;
+        padding: 2px 6px !important;
+        top: 6px !important;
+        left: 6px !important;
+    }
+    .card-wishlist-btn,
+    .card-mobile-qv-btn,
+    .card-share-btn {
+        width: 27px !important;
+        height: 27px !important;
+    }
+    .card-wishlist-btn svg,
+    .card-mobile-qv-btn svg,
+    .card-share-btn svg {
+        width: 13px !important;
+        height: 13px !important;
+    }
+    .card-colors-text,
+    .card-sizes-text {
+        font-size: 0.58rem !important;
+    }
+
+    /* Sleek app-like bottom nav */
+    .shop-smart-bottom-footer .shop-smart-nav-wrapper {
+        height: 54px !important;
+        padding: 0 6px !important;
+    }
+    .shop-smart-bottom-footer .shop-smart-nav-label {
+        font-size: 9px !important;
+    }
+    .shop-smart-bottom-footer .shop-smart-nav-svg {
+        width: 18px !important;
+        height: 18px !important;
+    }
+}

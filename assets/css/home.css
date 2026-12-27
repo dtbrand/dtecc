@@ -12938,3 +12938,286 @@ input[type='range'].sf-range::-moz-range-thumb {
 #section-recommended.rec-section {
     contain-intrinsic-size: auto 620px;
 }
+
+/* ── Flipkart / Amazon App-Density Mobile Scale (<=768px; desktop untouched) ── */
+@media (max-width: 768px) {
+    /* Compact Hero video/banner so Quick Access & Categories peek above the fold */
+    .coyu-hero-video-section,
+    .coyu-hero-video-container,
+    .coyu-video-slider,
+    .coyu-video-slide {
+        min-height: 280px !important;
+        max-height: 360px !important;
+        height: 46vh !important;
+    }
+    .coyu-slide-content {
+        padding: 12px 14px 20px !important;
+        gap: 4px !important;
+    }
+    .coyu-slide-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+    }
+    .coyu-slide-slogan {
+        font-size: 1.15rem !important;
+        line-height: 1.18 !important;
+        margin: 0 !important;
+    }
+    .coyu-slide-sub {
+        font-size: 0.72rem !important;
+        margin: 0 !important;
+    }
+    .coyu-slide-cta-primary {
+        padding: 6px 13px !important;
+        font-size: 0.72rem !important;
+        border-radius: 999px !important;
+    }
+
+    /* Tighter 2x2 Quick Access strip */
+    .home-quick-access-section {
+        padding: 8px 8px 6px !important;
+    }
+    .home-quick-access-section > .home-section-container {
+        padding: 0 !important;
+    }
+    .quick-access-grid {
+        gap: 7px !important;
+    }
+    .quick-card {
+        padding: 8px 9px !important;
+        gap: 8px !important;
+        border-radius: 11px !important;
+    }
+    .quick-card-icon-wrap {
+        width: 30px !important;
+        height: 30px !important;
+        border-radius: 8px !important;
+        flex-shrink: 0 !important;
+    }
+    .quick-card-svg {
+        width: 15px !important;
+        height: 15px !important;
+    }
+    .quick-card-badge {
+        font-size: 7.5px !important;
+        letter-spacing: 0.04em !important;
+        line-height: 1.1 !important;
+    }
+    .quick-card-title {
+        font-size: 0.74rem !important;
+        line-height: 1.18 !important;
+        margin: 1px 0 0 !important;
+    }
+    .quick-card-sub {
+        font-size: 0.62rem !important;
+        line-height: 1.15 !important;
+        margin: 1px 0 0 !important;
+    }
+    .quick-card-arrow {
+        width: 18px !important;
+        height: 18px !important;
+    }
+
+    /* Sleeker section containers & headers */
+    .home-section,
+    .home-deals-section,
+    .home-trending-section,
+    .rec-section {
+        padding: 8px 8px 10px !important;
+    }
+    .home-section > .home-section-container,
+    .home-trending-section > .home-section-container {
+        padding: 10px 8px 10px !important;
+        border-radius: 14px !important;
+    }
+    .home-section-header {
+        margin-bottom: 8px !important;
+    }
+    .home-section-tag {
+        font-size: 8.5px !important;
+        padding: 2px 7px !important;
+        margin-bottom: 3px !important;
+    }
+    .home-section-title,
+    .home-trending-section .home-section-title,
+    .deal-section-title {
+        font-size: 0.98rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.01em !important;
+    }
+    .trending-section-subtitle,
+    .deal-section-subtitle {
+        font-size: 0.64rem !important;
+        line-height: 1.25 !important;
+    }
+
+    /* Compact Shop By Category rail (~3.3 cards visible across mobile screen) */
+    .home-cat-scroll-track {
+        gap: 7px !important;
+        padding: 2px 2px 6px !important;
+    }
+    .home-cat-card {
+        flex: 0 0 104px !important;
+        min-width: 104px !important;
+        max-width: 112px !important;
+        border-radius: 10px !important;
+    }
+    .home-cat-card-img-wrap {
+        aspect-ratio: 3 / 4 !important;
+    }
+    .home-cat-card-body {
+        padding: 5px 5px 6px !important;
+        gap: 2px !important;
+    }
+    .home-cat-card-name {
+        font-size: 0.64rem !important;
+        line-height: 1.18 !important;
+    }
+    .home-cat-card-count {
+        font-size: 0.56rem !important;
+        padding: 1px 5px !important;
+    }
+    .home-cat-explore-btn {
+        font-size: 0.56rem !important;
+    }
+
+    /* Compact Flipkart/Amazon-style Trending product cards (~2.3 visible on rail) */
+    .home-trending-section .products-grid.products-scroll-rail {
+        gap: 8px !important;
+        padding: 2px 2px 6px !important;
+    }
+    .home-trending-section .products-grid .product-card {
+        flex: 0 0 156px !important;
+        min-width: 156px !important;
+        max-width: 168px !important;
+        border-radius: 11px !important;
+    }
+    .home-trending-section .card-body {
+        padding: 6px 7px 7px !important;
+        gap: 2px !important;
+    }
+    .home-trending-section .card-sku-text {
+        font-size: 0.56rem !important;
+    }
+    .home-trending-section .card-name {
+        font-size: 0.68rem !important;
+        line-height: 1.22 !important;
+    }
+    .home-trending-section .card-colors-text,
+    .home-trending-section .card-sizes-text {
+        font-size: 0.58rem !important;
+    }
+    .home-trending-section .card-price {
+        font-size: 0.84rem !important;
+    }
+    .home-trending-section .card-old-price {
+        font-size: 0.62rem !important;
+    }
+    .home-trending-section .card-price-discount {
+        font-size: 0.56rem !important;
+        padding: 1px 4px !important;
+    }
+    .home-trending-section .card-add-cart-btn {
+        height: 29px !important;
+        min-height: 29px !important;
+        padding: 0 8px !important;
+        font-size: 0.66rem !important;
+        border-radius: 7px !important;
+        margin-top: 4px !important;
+    }
+    .home-trending-section .card-badge {
+        font-size: 7.5px !important;
+        padding: 2px 6px !important;
+        top: 6px !important;
+        left: 6px !important;
+    }
+    .home-trending-section .card-wishlist-btn,
+    .home-trending-section .card-mobile-qv-btn,
+    .home-trending-section .card-share-btn {
+        width: 26px !important;
+        height: 26px !important;
+    }
+    .home-trending-section .card-wishlist-btn svg,
+    .home-trending-section .card-mobile-qv-btn svg,
+    .home-trending-section .card-share-btn svg {
+        width: 13px !important;
+        height: 13px !important;
+    }
+
+    /* Compact Deal of the Day rail & timer */
+    .deal-countdown-box {
+        padding: 4px 8px !important;
+        border-radius: 9px !important;
+        font-size: 0.68rem !important;
+    }
+    .home-deals-grid {
+        gap: 8px !important;
+    }
+    .home-deal-card {
+        flex: 0 0 156px !important;
+        min-width: 156px !important;
+        max-width: 168px !important;
+        border-radius: 11px !important;
+    }
+    .deal-card-body {
+        padding: 6px 7px 7px !important;
+        gap: 3px !important;
+    }
+    .deal-card-title {
+        font-size: 0.68rem !important;
+        line-height: 1.2 !important;
+    }
+    .deal-sale-price {
+        font-size: 0.84rem !important;
+    }
+    .deal-mrp {
+        font-size: 0.62rem !important;
+    }
+    .deal-save-chip {
+        font-size: 0.56rem !important;
+        padding: 1px 5px !important;
+    }
+    .deal-btn-claim {
+        height: 29px !important;
+        padding: 0 8px !important;
+        font-size: 0.66rem !important;
+        border-radius: 7px !important;
+    }
+
+    /* Compact Recently Viewed & Recommended cards */
+    .rv-card-body,
+    .rec-card-body {
+        padding: 6px 7px !important;
+    }
+    .rec-card-price {
+        font-size: 0.82rem !important;
+    }
+
+    /* Sleek app-like floating bottom nav bar */
+    .home-smart-bottom-footer .smart-nav-wrapper {
+        height: 54px !important;
+        padding: 0 6px !important;
+    }
+    .home-smart-bottom-footer .smart-nav-label {
+        font-size: 9px !important;
+    }
+    .home-smart-bottom-footer .smart-nav-svg {
+        width: 18px !important;
+        height: 18px !important;
+    }
+}
+
+@media (max-width: 390px) {
+    .home-cat-card {
+        flex: 0 0 96px !important;
+        min-width: 96px !important;
+    }
+    .home-trending-section .products-grid .product-card,
+    .home-deal-card {
+        flex: 0 0 148px !important;
+        min-width: 148px !important;
+    }
+    .quick-card-title {
+        font-size: 0.7rem !important;
+    }
+}
