@@ -96,6 +96,58 @@ import {
 const FREE_SHIPPING_THRESHOLD = 1999;
 const STANDARD_SHIPPING_RATE = 99;
 
+function extractMediaUrlsFromValue(val, outSet) {
+    if (!val) return;
+    const str = typeof val === 'string' ? val : JSON.stringify(val);
+    const re = /\/media\/[A-Za-z0-9._\-\/]+/g;
+    let m;
+    while ((m = re.exec(str))) {
+        const clean = m[0].split('?')[0].split('#')[0];
+        if (clean.length > 7) outSet.add(clean);
+    }
+}
+
+async function cleanupOrphanProductMedia(env, candidateUrls) {
+    const urls = Array.from(candidateUrls || []).filter((u) => typeof u === 'string' && u.startsWith('/media/'));
+    if (!urls.length) return 0;
+
+    // Collect every remaining live reference across storefront & catalog tables
+    const liveBlobParts = [];
+    const safeSelect = async (sql) => {
+        try {
+            const res = await env.DB.prepare(sql).all();
+            for (const row of res?.results || []) liveBlobParts.push(JSON.stringify(row));
+        } catch {
+            /* table may not exist in older mock/schema */
+        }
+    };
+    await Promise.all([
+        safeSelect('SELECT primary_image, gallery_json, videos_json, colors_json FROM products'),
+        safeSelect('SELECT image FROM product_variants'),
+        safeSelect('SELECT image FROM categories'),
+        safeSelect('SELECT image FROM subcategories'),
+        safeSelect('SELECT logo_url FROM brands'),
+        safeSelect('SELECT image_url, video_url, mobile_image_url, mobile_video_url FROM banners'),
+        safeSelect('SELECT image FROM curated_collections'),
+    ]);
+    const liveText = liveBlobParts.join('\n');
+
+    let deletedMediaCount = 0;
+    for (const urlPath of urls) {
+        if (liveText.includes(urlPath)) continue;
+        const fileKey = urlPath.replace(/^\/media\//, '').trim();
+        if (!fileKey) continue;
+        const mfRow = await env.DB.prepare('SELECT file_key FROM media_files WHERE file_key = ? OR public_url = ? OR public_url LIKE ? LIMIT 1')
+            .bind(fileKey, urlPath, `%${urlPath}`)
+            .first()
+            .catch(() => null);
+        const resolvedKey = String(mfRow?.file_key || fileKey);
+        await deleteCloudObject(env, resolvedKey).catch(() => null);
+        deletedMediaCount += 1;
+    }
+    return deletedMediaCount;
+}
+
 function requireAdmin(session, actionLabel = 'perform this action') {
     if (!session.isAdmin) {
         return jsonResponse(
@@ -1620,8 +1672,13 @@ async function handleProducts(request, url, env, session, path) {
             let preservedOrderItems = 0;
             const deletedIds = [];
             const skippedReferencedIds = [];
+            const orphanMediaCandidates = new Set();
             for (const pid of ids) {
-                const ex = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(pid).first();
+                const ex = await env.DB.prepare(
+                    'SELECT id, primary_image, gallery_json, videos_json, colors_json FROM products WHERE id = ? LIMIT 1'
+                )
+                    .bind(pid)
+                    .first();
                 if (!ex) continue;
                 if (!permanent) {
                     const u = await env.DB.prepare("UPDATE products SET status = 'draft' WHERE id = ?").bind(pid).run();
@@ -1656,6 +1713,20 @@ async function handleProducts(request, url, env, session, path) {
                 }
                 if (forceDelete) {
                     preservedOrderItems += Number(r1?.c || 0);
+                    extractMediaUrlsFromValue(ex.primary_image, orphanMediaCandidates);
+                    extractMediaUrlsFromValue(ex.gallery_json, orphanMediaCandidates);
+                    extractMediaUrlsFromValue(ex.videos_json, orphanMediaCandidates);
+                    extractMediaUrlsFromValue(ex.colors_json, orphanMediaCandidates);
+                    const varImgs = await env.DB.prepare('SELECT image FROM product_variants WHERE product_id = ?')
+                        .bind(pid)
+                        .all()
+                        .catch(() => ({ results: [] }));
+                    for (const vr of varImgs?.results || []) extractMediaUrlsFromValue(vr.image, orphanMediaCandidates);
+                    const pmImgs = await env.DB.prepare('SELECT image_url FROM product_media WHERE product_id = ?')
+                        .bind(pid)
+                        .all()
+                        .catch(() => ({ results: [] }));
+                    for (const pm of pmImgs?.results || []) extractMediaUrlsFromValue(pm.image_url, orphanMediaCandidates);
                     await Promise.all([
                         env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(pid).run().catch(() => null),
@@ -1670,6 +1741,10 @@ async function handleProducts(request, url, env, session, path) {
                     deletedIds.push(pid);
                 }
             }
+            const deletedMediaCount =
+                forceDelete && orphanMediaCandidates.size > 0
+                    ? await cleanupOrphanProductMedia(env, orphanMediaCandidates)
+                    : 0;
             if (deletedCount > 0) bumpCatalogCacheVersion();
             await logAudit(
                 env,
@@ -1681,7 +1756,7 @@ async function handleProducts(request, url, env, session, path) {
                       : 'product_bulk_delete',
                 'product',
                 ids.join(','),
-                `${permanent ? (forceDelete ? 'Force-deleted' : 'Deleted') : 'Archived'} ${deletedCount} product(s); skipped referenced: ${skippedReferencedIds.length}; preserved order items: ${preservedOrderItems}`,
+                `${permanent ? (forceDelete ? 'Force-deleted' : 'Deleted') : 'Archived'} ${deletedCount} product(s); orphan media deleted: ${deletedMediaCount}; skipped referenced: ${skippedReferencedIds.length}; preserved order items: ${preservedOrderItems}`,
                 request
             );
             return jsonResponse({
@@ -1689,6 +1764,7 @@ async function handleProducts(request, url, env, session, path) {
                 archived: !permanent,
                 forced: forceDelete,
                 preserved_order_items: preservedOrderItems,
+                deleted_media_count: deletedMediaCount,
                 deleted_count: deletedCount,
                 deleted_ids: deletedIds,
                 affected_count: deletedCount,
@@ -1696,7 +1772,7 @@ async function handleProducts(request, url, env, session, path) {
                 message: permanent
                     ? skippedReferencedIds.length > 0
                         ? `Deleted ${deletedCount} product(s); ${skippedReferencedIds.length} product(s) have order/ledger history and can be archived instead.`
-                        : `Permanently deleted ${deletedCount} product(s) from database.`
+                        : `Permanently deleted ${deletedCount} product(s)${deletedMediaCount > 0 ? ` and ${deletedMediaCount} unused media file(s)` : ''} from database.`
                     : `Archived ${deletedCount} product(s) safely as draft in D1.`,
             });
         }
@@ -1984,7 +2060,11 @@ async function handleProducts(request, url, env, session, path) {
 
         if (action === 'delete') {
             if (targetId <= 0) return jsonResponse({ success: false, message: 'Product ID required.' }, 400);
-            const cur = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1').bind(targetId).first();
+            const cur = await env.DB.prepare(
+                'SELECT id, primary_image, gallery_json, videos_json, colors_json FROM products WHERE id = ? LIMIT 1'
+            )
+                .bind(targetId)
+                .first();
             if (!cur) return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             const permRaw = body.permanent;
             const permanent =
@@ -2049,7 +2129,22 @@ async function handleProducts(request, url, env, session, path) {
                     409
                 );
             }
+            const orphanMediaCandidates = new Set();
             if (forceDelete) {
+                extractMediaUrlsFromValue(cur.primary_image, orphanMediaCandidates);
+                extractMediaUrlsFromValue(cur.gallery_json, orphanMediaCandidates);
+                extractMediaUrlsFromValue(cur.videos_json, orphanMediaCandidates);
+                extractMediaUrlsFromValue(cur.colors_json, orphanMediaCandidates);
+                const varImgs = await env.DB.prepare('SELECT image FROM product_variants WHERE product_id = ?')
+                    .bind(targetId)
+                    .all()
+                    .catch(() => ({ results: [] }));
+                for (const vr of varImgs?.results || []) extractMediaUrlsFromValue(vr.image, orphanMediaCandidates);
+                const pmImgs = await env.DB.prepare('SELECT image_url FROM product_media WHERE product_id = ?')
+                    .bind(targetId)
+                    .all()
+                    .catch(() => ({ results: [] }));
+                for (const pm of pmImgs?.results || []) extractMediaUrlsFromValue(pm.image_url, orphanMediaCandidates);
                 await Promise.all([
                     env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(targetId).run().catch(() => null),
@@ -2062,6 +2157,10 @@ async function handleProducts(request, url, env, session, path) {
             if (Number(del.meta?.changes || 0) < 1) {
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             }
+            const deletedMediaCount =
+                forceDelete && orphanMediaCandidates.size > 0
+                    ? await cleanupOrphanProductMedia(env, orphanMediaCandidates)
+                    : 0;
             bumpCatalogCacheVersion();
             await logAudit(
                 env,
@@ -2069,7 +2168,7 @@ async function handleProducts(request, url, env, session, path) {
                 forceDelete ? 'product_force_delete' : 'product_delete',
                 'product',
                 targetId,
-                `${forceDelete ? 'Force-deleted' : 'Deleted'} #${targetId} (preserved ${breakdown.orders} order item snapshot(s))`,
+                `${forceDelete ? 'Force-deleted' : 'Deleted'} #${targetId} (orphan media deleted: ${deletedMediaCount}; preserved ${breakdown.orders} order item snapshot(s))`,
                 request
             );
             return jsonResponse({
@@ -2077,9 +2176,10 @@ async function handleProducts(request, url, env, session, path) {
                 id: targetId,
                 deleted: true,
                 forced: forceDelete,
+                deleted_media_count: deletedMediaCount,
                 preserved_order_items: breakdown.orders,
                 affected_count: 1,
-                message: 'Product permanently deleted from database.',
+                message: `Product permanently deleted from database${deletedMediaCount > 0 ? ` (${deletedMediaCount} unused media file(s) removed)` : ''}.`,
             });
         }
 
@@ -8267,6 +8367,49 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         const deny = requireAdmin(session, 'delete cloud media');
         if (deny) return deny;
         const body = await readRequestBody(request);
+        const batchKeys = Array.isArray(body.file_keys)
+            ? body.file_keys
+            : Array.isArray(body.keys)
+              ? body.keys
+              : String(body.file_keys || '')
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+        const isBatch = String(body.action || '').trim().toLowerCase() === 'bulk_delete' || batchKeys.length > 0;
+        if (isBatch) {
+            const uniqueKeys = Array.from(new Set(batchKeys.map((k) => String(k || '').trim()).filter(Boolean))).slice(0, 200);
+            if (!uniqueKeys.length) {
+                return jsonResponse({ success: false, message: 'No media files selected.' }, 400);
+            }
+            const deletedKeys = [];
+            for (const fk of uniqueKeys) {
+                let resolvedKey = fk;
+                const match = await env.DB.prepare(
+                    'SELECT file_key FROM media_files WHERE file_key = ? OR filename = ? OR public_url LIKE ? LIMIT 1'
+                )
+                    .bind(fk, fk, `%${fk}`)
+                    .first()
+                    .catch(() => null);
+                if (match && match.file_key) resolvedKey = String(match.file_key);
+                await deleteCloudObject(env, resolvedKey).catch(() => null);
+                deletedKeys.push(fk);
+            }
+            await logAudit(
+                env,
+                session.admin.email,
+                'media_bulk_delete',
+                'media',
+                deletedKeys.slice(0, 20).join(','),
+                `Bulk deleted ${deletedKeys.length} media file(s)`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                deleted_count: deletedKeys.length,
+                deleted_keys: deletedKeys,
+                message: `Deleted ${deletedKeys.length} media file(s) permanently.`,
+            });
+        }
         let fileKey = String(body.file_key || url.searchParams.get('file_key') || '').trim();
         const fileName = String(body.filename || body.file || url.searchParams.get('filename') || '').trim();
         if (!fileKey && fileName) {
@@ -8280,6 +8423,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         }
         if (!fileKey) return jsonResponse({ success: false, message: 'file_key required.' }, 400);
         await deleteCloudObject(env, fileKey);
+        await logAudit(env, session.admin.email, 'media_delete', 'media', fileKey, `Deleted media ${fileKey}`, request);
         return jsonResponse({ success: true, deleted: fileKey, message: 'Media file deleted from cloud storage.' });
     }
 

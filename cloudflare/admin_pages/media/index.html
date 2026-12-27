@@ -110,21 +110,66 @@
 
         .ml-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+        @media (max-width: 1120px) {
+            .ml-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+        }
+        @media (max-width: 720px) {
+            .ml-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         }
         .ml-card {
             background: #ffffff; border: 1.5px solid #ebe5d8; border-radius: 14px; overflow: hidden;
             display: flex; flex-direction: column; transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-            box-shadow: 0 2px 8px rgba(24, 21, 18, 0.04); min-width: 0;
+            box-shadow: 0 2px 10px rgba(24, 21, 18, 0.05); min-width: 0; position: relative;
         }
-        .ml-card:hover { transform: translateY(-3px); border-color: #d4af37; box-shadow: 0 12px 26px rgba(138, 104, 31, 0.14); }
+        .ml-card:hover { transform: translateY(-3px); border-color: #d4af37; box-shadow: 0 12px 28px rgba(138, 104, 31, 0.15); }
         .ml-card.is-fresh { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16); }
+        .ml-card.is-selected {
+            border-color: #b8860b;
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 10px 24px rgba(138, 104, 31, 0.16);
+        }
         .ml-thumb {
-            position: relative; width: 100%; aspect-ratio: 4 / 3;
+            position: relative; width: 100%; aspect-ratio: 3 / 4;
             background: linear-gradient(135deg, #1f1912 0%, #332717 100%);
             overflow: hidden; cursor: pointer;
         }
+        .ml-select-pill {
+            position: absolute; bottom: 8px; left: 8px; z-index: 4;
+            display: inline-flex; align-items: center; gap: 5px;
+            background: rgba(24, 21, 18, 0.8); color: #faf5e8;
+            border: 1.5px solid rgba(212, 175, 55, 0.7); border-radius: 999px;
+            padding: 4px 8px; font-size: 0.64rem; font-weight: 800; cursor: pointer;
+            backdrop-filter: blur(6px); user-select: none; transition: all 0.15s ease;
+        }
+        .ml-select-pill:hover { background: rgba(24, 21, 18, 0.94); border-color: #d4af37; }
+        .ml-card.is-selected .ml-select-pill {
+            background: linear-gradient(135deg, #b8860b 0%, #d4af37 100%);
+            color: #181512; border-color: #fff6d6;
+        }
+        .ml-select-chk { width: 14px; height: 14px; accent-color: #b8860b; cursor: pointer; margin: 0; }
+        .ml-bulk-bar {
+            margin-top: 8px; padding: 9px 12px;
+            background: linear-gradient(135deg, #1c1610 0%, #2c2214 100%);
+            border: 1.5px solid #d4af37; border-radius: 10px;
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 8px; color: #faf5e8; font-size: 0.74rem;
+        }
+        .ml-bulk-btn {
+            height: 29px; padding: 0 11px; border-radius: 7px; font-size: 0.72rem;
+            font-weight: 800; cursor: pointer; border: 1px solid rgba(212,175,55,0.55);
+            background: rgba(255,255,255,0.08); color: #faf5e8; display: inline-flex;
+            align-items: center; gap: 5px; transition: all 0.15s ease;
+        }
+        .ml-bulk-btn:hover { background: rgba(212,175,55,0.22); border-color: #d4af37; }
+        .ml-bulk-btn.danger {
+            background: #dc2626; border-color: #f87171; color: #ffffff;
+        }
+        .ml-bulk-btn.danger:hover { background: #b91c1c; }
+        .ml-bulk-btn.danger:disabled { opacity: 0.45; cursor: not-allowed; }
+        .ml-tag.unused { background: rgba(245, 158, 11, 0.92); color: #181512; }
+        .ml-tag.used { background: rgba(21, 128, 61, 0.9); color: #ffffff; }
         .ml-video-poster {
             position: absolute; inset: 0; display: flex; flex-direction: column;
             align-items: center; justify-content: center; gap: 6px;
@@ -3391,6 +3436,7 @@ window.showToast = window.showToast || function(msg, type) {
                     <div class="ml-pills" id="mlFilterPills">
                         <button type="button" class="ml-pill active" data-filter="all">All <span class="ml-pill-count" id="mlCntAll">0</span></button>
                         <button type="button" class="ml-pill" data-filter="upload">Uploads <span class="ml-pill-count" id="mlCntUpload">0</span></button>
+                        <button type="button" class="ml-pill" data-filter="unused" style="border-color:#FCD34D; color:#92400E;">Unused <span class="ml-pill-count" id="mlCntUnused" style="background:#FEF3C7; color:#92400E;">0</span></button>
                         <button type="button" class="ml-pill" data-filter="heavy">Heavy (&gt;250 KB) <span class="ml-pill-count" id="mlCntHeavy">0</span></button>
                         <button type="button" class="ml-pill" data-filter="dupes" style="border-color:#FECDD3; color:#9F1239;">Duplicates <span class="ml-pill-count" id="mlCntDupes" style="background:#FFE4E6; color:#9F1239;">0</span></button>
                         <button type="button" class="ml-pill" data-filter="image">Images <span class="ml-pill-count" id="mlCntImage">0</span></button>
@@ -3444,6 +3490,17 @@ window.showToast = window.showToast || function(msg, type) {
                         <div id="mlDedupeProgFill" style="height:100%; width:0%; background:linear-gradient(90deg,#BE123C,#FB7185); transition:width 0.2s ease;"></div>
                     </div>
                     <div id="mlDedupePreview" style="display:none; margin-top:8px; padding:10px 12px; background:#fff; border:1px solid #FECDD3; border-radius:9px; flex-direction:column; gap:8px;"></div>
+                    <!-- Multi-Select & Bulk Delete Action Bar -->
+                    <div id="mlBulkBar" class="ml-bulk-bar">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <strong style="color:#F6E3A2;">&#9745; Multi-Select</strong>
+                            <span id="mlSelectedCount" style="background:rgba(212,175,55,0.2); border:1px solid rgba(212,175,55,0.45); color:#F6E3A2; padding:2px 8px; border-radius:999px; font-weight:800; font-size:0.7rem;">0 Selected</span>
+                            <button type="button" class="ml-bulk-btn" id="mlSelectAllBtn">Select All Visible</button>
+                            <button type="button" class="ml-bulk-btn" id="mlSelectUnusedBtn">Select Unused</button>
+                            <button type="button" class="ml-bulk-btn" id="mlClearSelBtn" style="display:none;">Clear</button>
+                        </div>
+                        <button type="button" class="ml-bulk-btn danger" id="mlBulkDeleteBtn" disabled>&#128465; Delete Selected (0)</button>
+                    </div>
                 </div>
 
                 <!-- Media Grid / List -->
@@ -3553,6 +3610,7 @@ window.showToast = window.showToast || function(msg, type) {
     let SESSION_DEDUPED_COUNT = 0;
     let SESSION_DEDUPED_BYTES = 0;
     const FRESH_URLS = new Set();
+    const SELECTED_KEYS = new Set();
 
     function esc(v) {
         return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -3626,9 +3684,11 @@ window.showToast = window.showToast || function(msg, type) {
         setT('mlKpiVideos', String(videos));
         setT('mlKpiSize', fmtBytes(bytes));
         setT('mlCntAll', String(total));
+        const unused = ALL_ITEMS.filter(i => i.deletable && Number(i.usage_count || 0) === 0).length;
         const heavy = ALL_ITEMS.filter(i => Number(i.size || 0) > 250 * 1024).length;
         const dupesCount = Number((LAST_DEDUPE_SCAN && LAST_DEDUPE_SCAN.duplicateCount) || 0);
         setT('mlCntUpload', String(uploads));
+        setT('mlCntUnused', String(unused));
         setT('mlCntHeavy', String(heavy));
         setT('mlCntDupes', String(dupesCount));
         const dedupeBadge = document.getElementById('mlDedupeBtnCount');
@@ -3642,10 +3702,27 @@ window.showToast = window.showToast || function(msg, type) {
         setT('mlCntPngJpg', String(pngjpg));
     }
 
+    function updateBulkBar() {
+        const cnt = SELECTED_KEYS.size;
+        const cntEl = document.getElementById('mlSelectedCount');
+        const delBtn = document.getElementById('mlBulkDeleteBtn');
+        const clearBtn = document.getElementById('mlClearSelBtn');
+        const unusedCnt = ALL_ITEMS.filter(i => i.deletable && Number(i.usage_count || 0) === 0).length;
+        const unusedBtn = document.getElementById('mlSelectUnusedBtn');
+        if (cntEl) cntEl.textContent = cnt + ' Selected';
+        if (delBtn) {
+            delBtn.disabled = cnt === 0;
+            delBtn.innerHTML = '&#128465; Delete Selected (' + cnt + ')';
+        }
+        if (clearBtn) clearBtn.style.display = cnt > 0 ? 'inline-flex' : 'none';
+        if (unusedBtn) unusedBtn.textContent = 'Select Unused (' + unusedCnt + ')';
+    }
+
     function getFilteredSorted() {
         const q = ACTIVE_QUERY.trim().toLowerCase();
         const list = ALL_ITEMS.filter(i => {
             if (ACTIVE_FILTER === 'upload' && i.source !== 'upload') return false;
+            if (ACTIVE_FILTER === 'unused' && !(i.deletable && Number(i.usage_count || 0) === 0)) return false;
             if (ACTIVE_FILTER === 'heavy' && Number(i.size || 0) <= 250 * 1024) return false;
             if (ACTIVE_FILTER === 'dupes' && !(LAST_DEDUPE_SCAN.dupKeys[i.file_key] || LAST_DEDUPE_SCAN.keepKeys[i.file_key])) return false;
             if (ACTIVE_FILTER === 'image' && i.kind !== 'image') return false;
@@ -3667,6 +3744,7 @@ window.showToast = window.showToast || function(msg, type) {
 
     function render() {
         updateCounts();
+        updateBulkBar();
         const grid = document.getElementById('mlGrid');
         if (!grid) return;
         const rows = getFilteredSorted();
@@ -3677,6 +3755,7 @@ window.showToast = window.showToast || function(msg, type) {
         grid.innerHTML = rows.map((item, idx) => {
             const abs = fullUrl(item.url);
             const isFresh = FRESH_URLS.has(item.url);
+            const isSel = item.deletable && SELECTED_KEYS.has(item.file_key);
             const dateLabel = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
             const isHeavyVideo = item.kind === 'video' && Number(item.size || 0) > 12 * 1024 * 1024;
             const playOverlay =
@@ -3689,8 +3768,16 @@ window.showToast = window.showToast || function(msg, type) {
                     ? playOverlay
                     : '<video src="' + esc(item.url) + '#t=0.5" muted playsinline preload="metadata"></video>' + playOverlay)
                 : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.src=\'/assets/images/product1.png\';">';
+            const usageBadge = item.deletable
+                ? (Number(item.usage_count || 0) > 0
+                    ? '<span class="ml-tag used">Used &times;' + Number(item.usage_count) + '</span>'
+                    : '<span class="ml-tag unused">Unused</span>')
+                : '';
+            const selectPill = item.deletable
+                ? '<label class="ml-select-pill" data-selwrap="' + esc(item.file_key) + '" onclick="event.stopPropagation();"><input type="checkbox" class="ml-select-chk" data-sel="' + esc(item.file_key) + '"' + (isSel ? ' checked' : '') + '><span>' + (isSel ? 'Selected' : 'Select') + '</span></label>'
+                : '';
             return (
-                '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + '" data-idx="' + idx + '">' +
+                '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + (isSel ? ' is-selected' : '') + '" data-idx="' + idx + '" data-key="' + esc(item.file_key) + '">' +
                     '<div class="ml-thumb" data-open="' + esc(item.url) + '">' +
                         thumb +
                         '<div class="ml-badges-top">' +
@@ -3699,13 +3786,14 @@ window.showToast = window.showToast || function(msg, type) {
                                 ? '<span class="ml-tag" style="background:#E11D48;color:#fff;">' + (LAST_DEDUPE_SCAN.dupKeys[item.file_key].reason === 'exact' ? 'EXACT DUP' : 'DUP') + '</span>'
                                 : (LAST_DEDUPE_SCAN.keepKeys[item.file_key]
                                     ? '<span class="ml-tag" style="background:#15803D;color:#fff;">KEEP</span>'
-                                    : (isFresh ? '<span class="ml-tag new">NEW</span>' : (item.source === 'upload' ? '<span class="ml-tag src">UPLOAD</span>' : '')))) +
+                                    : (isFresh ? '<span class="ml-tag new">NEW</span>' : usageBadge))) +
                             (item.saved_pct_p2 > 0 ? '<span class="ml-tag" style="background:#15803D;color:#fff;">-' + item.saved_pct_p2 + '%</span>' : '') +
                         '</div>' +
+                        selectPill +
                     '</div>' +
                     '<div class="ml-body">' +
                         '<div class="ml-name" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
-                        '<div class="ml-meta"><span>' + esc(fmtBytes(item.size)) + (item.usage_count > 0 ? ' • Used &times;' + item.usage_count : '') + '</span><span>' + esc(dateLabel) + '</span></div>' +
+                        '<div class="ml-meta"><span>' + esc(fmtBytes(item.size)) + '</span><span>' + esc(dateLabel) + '</span></div>' +
                         '<div class="ml-link-row">' +
                             '<input type="text" class="ml-link-input" readonly value="' + esc(abs) + '" onclick="this.select();">' +
                         '</div>' +
@@ -3719,6 +3807,21 @@ window.showToast = window.showToast || function(msg, type) {
             );
         }).join('');
 
+        grid.querySelectorAll('[data-sel]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const k = chk.getAttribute('data-sel');
+                if (chk.checked) SELECTED_KEYS.add(k);
+                else SELECTED_KEYS.delete(k);
+                const card = chk.closest('.ml-card');
+                const pill = chk.closest('.ml-select-pill');
+                if (card) card.classList.toggle('is-selected', chk.checked);
+                if (pill) {
+                    const sp = pill.querySelector('span');
+                    if (sp) sp.textContent = chk.checked ? 'Selected' : 'Select';
+                }
+                updateBulkBar();
+            });
+        });
         grid.querySelectorAll('[data-copy]').forEach(btn => {
             btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy'), 'Direct link copied!'));
         });
@@ -3798,6 +3901,7 @@ window.showToast = window.showToast || function(msg, type) {
                 throw new Error((data && data.message) || 'Delete failed.');
             }
             ALL_ITEMS = ALL_ITEMS.filter(x => x.file_key !== fileKey && x.name !== fileKey);
+            SELECTED_KEYS.delete(fileKey);
             if (ACTIVE_MODAL_ITEM && (ACTIVE_MODAL_ITEM.file_key === fileKey || ACTIVE_MODAL_ITEM.name === fileKey)) {
                 closeModal();
             }
@@ -3808,6 +3912,53 @@ window.showToast = window.showToast || function(msg, type) {
             if (btn) btn.disabled = false;
         }
     }
+
+    async function bulkDeleteSelected() {
+        const keys = Array.from(SELECTED_KEYS);
+        if (!keys.length) return;
+        if (!confirm('Permanently delete ' + keys.length + ' selected media file(s) from storage?')) return;
+        const delBtn = document.getElementById('mlBulkDeleteBtn');
+        if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'Deleting ' + keys.length + '…'; }
+        try {
+            const res = await fetch('/api/media/delete.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrf() },
+                body: JSON.stringify({ action: 'bulk_delete', file_keys: keys })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data || data.success === false) {
+                throw new Error((data && data.message) || 'Bulk delete failed.');
+            }
+            const delSet = new Set(Array.isArray(data.deleted_keys) && data.deleted_keys.length ? data.deleted_keys : keys);
+            ALL_ITEMS = ALL_ITEMS.filter(x => !delSet.has(x.file_key) && !delSet.has(x.name));
+            delSet.forEach(k => SELECTED_KEYS.delete(k));
+            notify(data.message || ('Deleted ' + delSet.size + ' media file(s).'), 'success');
+            render();
+        } catch (err) {
+            notify(err.message || 'Could not delete selected files.', 'error');
+            updateBulkBar();
+        }
+    }
+
+    (function wireBulkToolbar() {
+        const selAll = document.getElementById('mlSelectAllBtn');
+        const selUnused = document.getElementById('mlSelectUnusedBtn');
+        const clrBtn = document.getElementById('mlClearSelBtn');
+        const bulkDel = document.getElementById('mlBulkDeleteBtn');
+        if (selAll) selAll.addEventListener('click', () => {
+            getFilteredSorted().forEach(it => { if (it.deletable) SELECTED_KEYS.add(it.file_key); });
+            render();
+        });
+        if (selUnused) selUnused.addEventListener('click', () => {
+            SELECTED_KEYS.clear();
+            ALL_ITEMS.forEach(it => { if (it.deletable && Number(it.usage_count || 0) === 0) SELECTED_KEYS.add(it.file_key); });
+            if (SELECTED_KEYS.size === 0) notify('No unused media files found.', 'info');
+            render();
+        });
+        if (clrBtn) clrBtn.addEventListener('click', () => { SELECTED_KEYS.clear(); render(); });
+        if (bulkDel) bulkDel.addEventListener('click', bulkDeleteSelected);
+    })();
 
     async function handleUploadFiles(fileList) {
         const queue = document.getElementById('mlUploadQueue');
