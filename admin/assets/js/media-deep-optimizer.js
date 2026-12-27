@@ -743,8 +743,87 @@
         }
     };
 
+    /**
+     * Batch Dual-Quality Lite 480p Generator for all heavy videos missing a __lite sibling.
+     * Heaviest videos run first so biggest buffering wins happen immediately.
+     */
+    window.dtCreateLiteBatch = async function (items, opts) {
+        var cfg = opts || {};
+        var onStep = typeof cfg.onStep === 'function' ? cfg.onStep : function () {};
+        batchCancelRequested = false;
+        var list = Array.isArray(items) ? items : [];
+        var existingBases = {};
+        list.forEach(function (i) {
+            var k = String((i && (i.file_key || i.name)) || '');
+            var m = k.match(/^(.*)__lite\.(webm|mp4)$/i);
+            if (m && m[1]) existingBases[m[1].toLowerCase()] = true;
+        });
+        var minBytes = Number(cfg.minBytes || 4 * 1024 * 1024); // Skip videos already under 4 MB unless forced
+        var targets = list.filter(function (i) {
+            if (!i || !(i.deletable || i.source === 'upload')) return false;
+            var ext = String(i.ext || extFrom(i.url) || '').toLowerCase();
+            var isVid = i.kind === 'video' || VIDEO_EXTS.indexOf(ext) !== -1;
+            if (!isVid) return false;
+            var k = String(i.file_key || i.name || '');
+            if (/__lite\.(webm|mp4)$/i.test(k)) return false;
+            var dot = k.lastIndexOf('.');
+            var base = (dot > 0 ? k.slice(0, dot) : k).toLowerCase();
+            if (existingBases[base]) return false;
+            return Number(i.size || 0) >= minBytes;
+        });
+        targets.sort(function (a, b) {
+            return Number(b.size || 0) - Number(a.size || 0);
+        });
+        var createdCount = 0;
+        var skippedCount = 0;
+        var errorCount = 0;
+        var totalSavedBytes = 0;
+        var cancelled = false;
+
+        for (var i = 0; i < targets.length; i++) {
+            if (batchCancelRequested) {
+                cancelled = true;
+                break;
+            }
+            var item = targets[i];
+            onStep({ index: i + 1, total: targets.length, item: item, phase: 'running', createdCount: createdCount, skippedCount: skippedCount, totalSavedBytes: totalSavedBytes });
+            var res = await window.dtGenerateLiteVideoCopy(item, {
+                onProgress: function (p) {
+                    onStep({ index: i + 1, total: targets.length, item: item, phase: 'progress', progress: p, createdCount: createdCount, totalSavedBytes: totalSavedBytes });
+                },
+            });
+            if (res.status === 'created') {
+                createdCount++;
+                totalSavedBytes += Number(res.savedBytes || 0);
+            } else if (res.status === 'error') {
+                errorCount++;
+            } else {
+                skippedCount++;
+            }
+            onStep({
+                index: i + 1,
+                total: targets.length,
+                item: item,
+                result: res,
+                phase: i + 1 === targets.length ? 'done' : 'step_done',
+                createdCount: createdCount,
+                skippedCount: skippedCount,
+                errorCount: errorCount,
+                totalSavedBytes: totalSavedBytes,
+            });
+        }
+        return {
+            total: targets.length,
+            createdCount: createdCount,
+            skippedCount: skippedCount,
+            errorCount: errorCount,
+            totalSavedBytes: totalSavedBytes,
+            cancelled: cancelled,
+        };
+    };
+
     window.DT_MEDIA_DEEP_OPT = {
-        version: '1.2.0',
+        version: '1.3.0',
         presets: PRESETS,
         completed: completedUrls,
         getSettings: window.dtGetDeepOptSettings,
@@ -754,6 +833,7 @@
         optimizeVideo: window.dtDeepOptimizeVideo,
         reoptimizeItem: window.dtReoptimizeGalleryItem,
         generateLiteVideoCopy: window.dtGenerateLiteVideoCopy,
+        createLiteBatch: window.dtCreateLiteBatch,
         queuePostSave: window.dtQueuePostSaveDeepOptimize,
         optimizeBatch: window.dtDeepOptimizeGalleryBatch,
     };

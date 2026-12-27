@@ -3396,6 +3396,7 @@ window.showToast = window.showToast || function(msg, type) {
                             </select>
                         </div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <button type="button" id="mlCreateLiteAllBtn" class="ml-btn copy" style="height:26px; padding:0 10px; flex:0 0 auto; border-color:#D4AF37; background:#fff; color:#705114; font-weight:800;" title="Generate 480p Lite sibling copies for all heavy videos (>4 MB) while keeping HD intact">&#128246; Lite 480p All</button>
                             <span id="mlDeepStatsText" style="font-weight:700; color:#15803D;">Saved this session: 0 KB</span>
                             <button type="button" id="mlDeepCancelBtn" class="ml-btn del" style="display:none; height:26px; padding:0 10px;">Stop</button>
                         </div>
@@ -3521,7 +3522,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt4"></script>
-<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt4"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt5"></script>
 <script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
 <script>
 (function () {
@@ -3656,12 +3657,22 @@ window.showToast = window.showToast || function(msg, type) {
             grid.innerHTML = '<div class="ml-empty"><strong>No matching media files found.</strong><br><span style="font-size:0.8rem;">Try another filter or drop a photo/video above to upload instantly.</span></div>';
             return;
         }
+        const liteBases = {};
+        ALL_ITEMS.forEach(x => {
+            const m = String(x.file_key || x.name || '').match(/^(.*)__lite\.(webm|mp4)$/i);
+            if (m && m[1]) liteBases[m[1].toLowerCase()] = true;
+        });
         grid.innerHTML = rows.map((item, idx) => {
             const abs = fullUrl(item.url);
             const isFresh = FRESH_URLS.has(item.url);
             const dateLabel = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
+            const fk = String(item.file_key || item.name || '');
+            const isLiteFile = /__lite\.(webm|mp4)$/i.test(fk);
+            const fkBase = (fk.lastIndexOf('.') > 0 ? fk.slice(0, fk.lastIndexOf('.')) : fk).toLowerCase();
+            const hasLiteSibling = item.kind === 'video' && !isLiteFile && Boolean(liteBases[fkBase]);
+            const needsLite = item.kind === 'video' && !isLiteFile && !hasLiteSibling && Number(item.size || 0) > 8 * 1024 * 1024;
             const thumb = item.kind === 'video'
-                ? '<video src="' + esc(item.url) + '" muted playsinline preload="metadata"></video>'
+                ? '<video src="' + esc(item.url) + '" muted playsinline preload="' + (Number(item.size || 0) > 10 * 1024 * 1024 ? 'none' : 'metadata') + '"></video>'
                 : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.src=\'/assets/images/product1.png\';">';
             return (
                 '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + '" data-idx="' + idx + '">' +
@@ -3669,6 +3680,11 @@ window.showToast = window.showToast || function(msg, type) {
                         thumb +
                         '<div class="ml-badges-top">' +
                             '<span class="ml-tag ext">' + esc((item.ext || 'FILE').toUpperCase()) + '</span>' +
+                            (isLiteFile
+                                ? '<span class="ml-tag" style="background:#0F766E;color:#fff;">480P LITE</span>'
+                                : (hasLiteSibling
+                                    ? '<span class="ml-tag" style="background:#15803D;color:#fff;">LITE READY</span>'
+                                    : (needsLite ? '<span class="ml-tag" style="background:#B45309;color:#fff;">NEEDS LITE</span>' : ''))) +
                             (LAST_DEDUPE_SCAN.dupKeys[item.file_key]
                                 ? '<span class="ml-tag" style="background:#E11D48;color:#fff;">' + (LAST_DEDUPE_SCAN.dupKeys[item.file_key].reason === 'exact' ? 'EXACT DUP' : 'DUP') + '</span>'
                                 : (LAST_DEDUPE_SCAN.keepKeys[item.file_key]
@@ -4236,6 +4252,55 @@ window.showToast = window.showToast || function(msg, type) {
                 await runDedupeFlow({ autoDelete: true, silentIfClean: false });
             }
         });
+        const liteAllBtn = document.getElementById('mlCreateLiteAllBtn');
+        if (liteAllBtn) {
+            liteAllBtn.addEventListener('click', async () => {
+                if (typeof window.dtCreateLiteBatch !== 'function') return;
+                liteAllBtn.disabled = true;
+                if (deepCancelBtn) { deepCancelBtn.style.display = 'inline-flex'; deepCancelBtn.textContent = 'Stop'; }
+                if (deepProgWrap) deepProgWrap.style.display = 'block';
+                if (deepProgFill) deepProgFill.style.width = '4%';
+                const origTxt = liteAllBtn.innerHTML;
+                const summary = await window.dtCreateLiteBatch(ALL_ITEMS, {
+                    onStep: (st) => {
+                        if (st.phase === 'progress' && st.progress && st.progress.pct) {
+                            liteAllBtn.textContent = 'Lite ' + st.index + '/' + st.total + ' (' + st.progress.pct + '%)';
+                        } else {
+                            liteAllBtn.textContent = 'Lite ' + st.index + '/' + st.total + '…';
+                        }
+                        if (deepProgFill) deepProgFill.style.width = Math.max(4, Math.round((st.index / Math.max(1, st.total)) * 100)) + '%';
+                        if (st.result && st.result.status === 'created' && st.result.liteFileKey && st.result.liteUrl) {
+                            if (!ALL_ITEMS.some(x => x.file_key === st.result.liteFileKey)) {
+                                ALL_ITEMS.unshift({
+                                    file_key: st.result.liteFileKey,
+                                    name: st.result.liteFileKey,
+                                    url: st.result.liteUrl,
+                                    size: st.result.newSize,
+                                    ext: 'webm',
+                                    kind: 'video',
+                                    source: 'upload',
+                                    mtime: Math.floor(Date.now() / 1000),
+                                    updated_at: new Date().toISOString(),
+                                    deletable: true
+                                });
+                                render();
+                            }
+                        }
+                    }
+                });
+                liteAllBtn.disabled = false;
+                liteAllBtn.innerHTML = origTxt;
+                if (deepCancelBtn) deepCancelBtn.style.display = 'none';
+                setTimeout(() => { if (deepProgWrap) deepProgWrap.style.display = 'none'; }, 1200);
+                if (summary.total === 0) {
+                    notify('All heavy videos already have 480p Lite streams!', 'info');
+                } else if (summary.cancelled) {
+                    notify('Lite batch stopped — created ' + summary.createdCount + ' copy(ies).', 'info');
+                } else {
+                    notify('Created ' + summary.createdCount + ' Lite 480p video(s), saved ' + fmtBytes(summary.totalSavedBytes) + ' bandwidth (HD kept)!', summary.createdCount > 0 ? 'success' : 'info');
+                }
+            });
+        }
         if (deepAllBtn) {
             deepAllBtn.addEventListener('click', async () => {
                 if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
