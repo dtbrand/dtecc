@@ -3087,7 +3087,7 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="wp-heading-wrap" style="justify-content: space-between; border-bottom: 1px solid #c3c4c7; padding-bottom: 10px; margin-bottom: 14px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <h1 class="wp-heading-inline">Edit Product</h1>
-                    <span class="wp-page-title-action gold" style="font-weight:700;">SKU: KLN-SR-111</span>
+                    <span class="wp-page-title-action gold" style="font-weight:700;">SKU: —</span>
                     <a href="/admin/products/add.php" class="wp-page-title-action secondary">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span>Add New</span>
@@ -3174,11 +3174,11 @@ window.showToast = window.showToast || function(msg, type) {
                 <label class="adm-form-label" for="pFormName">Product Name / Title <span style="color:#b32d2e;">*</span></label>
                 <input type="text" id="pFormName" class="adm-form-input" placeholder="e.g. Kanjivaram Pure Silk Gold Zari Wedding Saree"
                        oninput="if(typeof updateGoogleSeoPreview==='function') updateGoogleSeoPreview();"
-                       value="Nilambari Silk Saree with Rich Zari Pallu">
+                       value="">
             </div>
             <div class="adm-form-group">
                 <label class="adm-form-label" for="pFormSku">SKU Code</label>
-                <input type="text" id="pFormSku" class="adm-form-input" placeholder="e.g. KLN-SR-111" value="KLN-SR-111">
+                <input type="text" id="pFormSku" class="adm-form-input" placeholder="e.g. KLN-SR-111" value="">
                 <small style="font-size:10.5px; color:#646970;">Leave blank and one is generated from the title. Duplicates get a suffix.</small>
             </div>
             <div class="adm-form-group">
@@ -5277,9 +5277,9 @@ window.DT_VARIANT_SEED = [];
         <div style="margin-top:12px;">
             <label class="adm-form-label" style="margin-bottom:6px; display:block;">Google Search Snippet Preview</label>
             <div class="dt-google-snippet" style="background:#f8f9fa; border:1px solid #dfe1e5; border-radius:6px; padding:12px;">
-                                <div class="dt-google-url" id="dtGoogleUrlPreview" style="font-size:12px; color:#202124;">https://yourdomain.com/product/nilambari-silk-saree-rich-zari-pallu</div>
-                <div class="dt-google-title" id="dtGoogleTitlePreview" style="font-size:15px; color:#1a0dab; font-weight:500; margin:2px 0;">Nilambari Silk Saree with Rich Zari Pallu | DT Brand&#039;s</div>
-                <div class="dt-google-desc" id="dtGoogleDescPreview" style="font-size:12px; color:#4d5156;">Authentic handwoven Kanjivaram pure silk saree featuring pure tested gold zari pallu and contrast korvai border.</div>
+                                <div class="dt-google-url" id="dtGoogleUrlPreview" style="font-size:12px; color:#202124;">https://dt.dt-brands.workers.dev/product/</div>
+                <div class="dt-google-title" id="dtGoogleTitlePreview" style="font-size:15px; color:#1a0dab; font-weight:500; margin:2px 0;">Product Title | DT Brand&#039;s</div>
+                <div class="dt-google-desc" id="dtGoogleDescPreview" style="font-size:12px; color:#4d5156;">Product description preview appears here as you type.</div>
             </div>
             <p style="font-size:10.5px; color:#646970; margin:8px 0 0; line-height:1.55;">
                 A preview, not a stored record: the shop has no per-product meta description, so the snippet
@@ -5465,7 +5465,7 @@ window.dtSlugFromTitle = function () {
 <script>
 // The edit form used to open with an empty media panel and empty variants even
 // when the product had both in the database, so pressing Update wiped them.
-window.DT_PRODUCT = {"primary_image":"/assets/images/product1.png","gallery":["/assets/images/product1.png"],"videos":[],"embeds":[],"variants":[{"id":1,"variant_id":1,"sku":"KLN-SR-111-RB","color":"Royal Blue","size":"Free Size","stock_qty":25,"status":"active","price":null,"retail_price":4899,"retailer_price":4899,"wholesale_price":1399,"reseller_price":2100,"retail_sale_price":null,"retailer_sale_price":null,"wholesale_sale_price":null,"reseller_sale_price":null,"customer_price":null,"customer_sale_price":null,"full_set_retailer_price":null,"full_set_wholesale_price":null,"full_set_retailer_sale_price":null,"full_set_wholesale_sale_price":null,"selling_type":"single_piece","mcq_ratio":1,"image":""}]};
+window.DT_PRODUCT = {"primary_image":"","gallery":[],"videos":[],"embeds":[],"variants":[]};
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.dtPrefillMedia === 'function') { window.dtPrefillMedia(window.DT_PRODUCT); }
     if (typeof window.dtPrefillVariants === 'function') { window.dtPrefillVariants(window.DT_PRODUCT.variants); }
