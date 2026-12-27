@@ -121,7 +121,27 @@
         .ml-card:hover { transform: translateY(-3px); border-color: #d4af37; box-shadow: 0 12px 26px rgba(138, 104, 31, 0.14); }
         .ml-card.is-fresh { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16); }
         .ml-thumb {
-            position: relative; width: 100%; aspect-ratio: 4 / 3; background: #181512; overflow: hidden; cursor: pointer;
+            position: relative; width: 100%; aspect-ratio: 4 / 3;
+            background: linear-gradient(135deg, #1f1912 0%, #332717 100%);
+            overflow: hidden; cursor: pointer;
+        }
+        .ml-video-poster {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 6px;
+            background: radial-gradient(circle at 50% 42%, rgba(212,175,55,0.22) 0%, rgba(24,21,18,0.92) 70%);
+            color: #FAF5E8; pointer-events: none;
+        }
+        .ml-play-circle {
+            width: 44px; height: 44px; border-radius: 50%;
+            background: rgba(212,175,55,0.92); color: #181512;
+            display: inline-flex; align-items: center; justify-content: center;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+            transition: transform 0.2s ease;
+        }
+        .ml-card:hover .ml-play-circle { transform: scale(1.08); }
+        .ml-video-meta {
+            font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em;
+            color: #E7D59B; text-transform: uppercase;
         }
         .ml-thumb img, .ml-thumb video {
             width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block;
@@ -3520,7 +3540,7 @@ window.showToast = window.showToast || function(msg, type) {
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt4"></script>
 <script src="/admin/assets/js/media-deep-optimizer.js?v=dopt2"></script>
-<script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
+<script src="/admin/assets/js/media-dedupe.js?v=dd2"></script>
 <script>
 (function () {
     'use strict';
@@ -3658,8 +3678,16 @@ window.showToast = window.showToast || function(msg, type) {
             const abs = fullUrl(item.url);
             const isFresh = FRESH_URLS.has(item.url);
             const dateLabel = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
+            const isHeavyVideo = item.kind === 'video' && Number(item.size || 0) > 12 * 1024 * 1024;
+            const playOverlay =
+                '<div class="ml-video-poster"' + (isHeavyVideo ? '' : ' style="background:rgba(24,21,18,0.18);"') + '>' +
+                    '<span class="ml-play-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg></span>' +
+                    (isHeavyVideo ? '<span class="ml-video-meta">' + esc((item.ext || 'MP4').toUpperCase()) + ' • ' + esc(fmtBytes(item.size)) + '</span>' : '') +
+                '</div>';
             const thumb = item.kind === 'video'
-                ? '<video src="' + esc(item.url) + '" muted playsinline preload="metadata"></video>'
+                ? (isHeavyVideo
+                    ? playOverlay
+                    : '<video src="' + esc(item.url) + '#t=0.5" muted playsinline preload="metadata"></video>' + playOverlay)
                 : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.src=\'/assets/images/product1.png\';">';
             return (
                 '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + '" data-idx="' + idx + '">' +

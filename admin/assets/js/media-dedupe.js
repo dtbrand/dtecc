@@ -186,7 +186,13 @@
             vid.muted = true;
             vid.playsInline = true;
             vid.preload = 'metadata';
-            vid.crossOrigin = 'anonymous';
+            var sameOrigin = false;
+            try {
+                sameOrigin =
+                    String(url || '').charAt(0) === '/' ||
+                    new URL(url, window.location.origin).origin === window.location.origin;
+            } catch (_e) {}
+            if (!sameOrigin) vid.crossOrigin = 'anonymous';
             var done = false;
             var finish = function (val) {
                 if (done) return;
@@ -201,7 +207,7 @@
             };
             var timer = setTimeout(function () {
                 finish(null);
-            }, 10000);
+            }, 4000);
             vid.onloadedmetadata = function () {
                 var dur = Number(vid.duration || 0);
                 var target = dur > 0.4 ? Math.min(dur * 0.25, 3) : 0;
@@ -430,10 +436,12 @@
                 }
             }
             if (mode === 'smart' && !vhObj && item.ext !== 'gif') {
-                vhObj =
-                    item.kind === 'video'
-                        ? await computeVideoVisualHash(item.url)
-                        : await computeImageVisualHash(item.url);
+                if (item.kind === 'video') {
+                    // Skip slow client-side frame decoding on huge >25 MB videos during bulk scans
+                    vhObj = Number(item.size || 0) <= MAX_HASH_FETCH_BYTES ? await computeVideoVisualHash(item.url) : null;
+                } else {
+                    vhObj = await computeImageVisualHash(item.url);
+                }
                 if (vhObj) {
                     item.visual_hash = JSON.stringify(vhObj);
                     changed = true;
@@ -445,6 +453,11 @@
                     content_hash: ch || '',
                     visual_hash: vhObj ? JSON.stringify(vhObj) : '',
                 });
+                // Checkpoint-save every 10 hashes so progress survives Stop / tab close
+                if (pendingSaves.length >= 10) {
+                    var flushBatch = pendingSaves.splice(0, pendingSaves.length);
+                    await persistHashesBatch(flushBatch);
+                }
             }
             if (typeof opts.onProgress === 'function') {
                 opts.onProgress({ index: i + 1, total: total, item: item });
