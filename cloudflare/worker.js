@@ -1209,6 +1209,7 @@ ${pdpBootstrapLines}
 
     // Edge SSR live D1 banners & announcements into index.html so old/deleted slides never flash
     let ssrLiveScript = '';
+    let ssrHeroPreloadUrl = '';
     if (templateName === 'index.html' && html.includes('id="coyuHeroVideoSlider"')) {
         try {
             const [bRes, aRes] = await Promise.all([
@@ -1250,6 +1251,7 @@ ${pdpBootstrapLines}
                         const ctaText = b.button_text || b.cta_text || 'Explore Collection';
                         const ctaLink = safeUrl(b.link_url || b.cta_link || b.cta_url, '/shop');
                         const tag = idx === 0 ? 'h1' : 'h2';
+                        if (idx === 0 && !isVid && mediaUrl) ssrHeroPreloadUrl = mediaUrl;
                         const mediaHtml = isVid
                             ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg"${idx === 0 ? ' autoplay preload="auto"' : ' preload="metadata"'} muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>`
                             : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"'} style="object-position:top center;" />`;
@@ -1314,10 +1316,20 @@ ${pdpBootstrapLines}
         .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=4"')
         .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
 
+    const lcpPreloadUrl =
+        (pdpProduct && (pdpProduct.primary_image || (Array.isArray(pdpProduct.images) && pdpProduct.images[0]))) ||
+        ssrHeroPreloadUrl ||
+        '';
+    const lcpPreloadTag =
+        lcpPreloadUrl && /^(\/|https?:\/\/)/i.test(String(lcpPreloadUrl))
+            ? `<link rel="preload" as="image" href="${escapeHtml(String(lcpPreloadUrl))}" fetchpriority="high">`
+            : '<link rel="preload" as="image" href="/assets/images/logo.png">';
+
     const pwaHeadTags = [
         !html.includes('rel="preconnect" href="https://fonts.googleapis.com"')
-            ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-            : '',
+            ? '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            : '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com">',
+        lcpPreloadTag,
         !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
             ? '<link rel="manifest" href="/manifest.json?v=4">'
             : '',
