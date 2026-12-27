@@ -13130,6 +13130,16 @@ input[type='range'].sf-range::-moz-range-thumb {
         padding: 2px 6px !important;
         top: 6px !important;
         left: 6px !important;
+        bottom: auto !important;
+        height: auto !important;
+        max-height: 20px !important;
+        width: auto !important;
+        max-width: calc(100% - 40px) !important;
+        line-height: 1.2 !important;
+        border-radius: 10px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
     }
     .home-trending-section .card-wishlist-btn,
     .home-trending-section .card-mobile-qv-btn,
