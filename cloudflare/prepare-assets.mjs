@@ -31,6 +31,55 @@ const STATIC_EXTS = new Set([
     '.json',
 ]);
 
+function minifyCssSafe(css) {
+    // Protect quoted strings and url(...) data URIs before stripping comments & whitespace
+    const tokens = [];
+    const placeholder = (m) => {
+        const id = tokens.length;
+        tokens.push(m);
+        return `__DT_TOK_${id}__`;
+    };
+    let out = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    out = out.replace(/url\((?:[^)"']|"[^"]*"|'[^']*')*\)/gi, placeholder);
+    out = out.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, placeholder);
+    out = out
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([{}:;,>~])\s*/g, '$1')
+        .replace(/;\}/g, '}')
+        // Restore required space before open paren in media/supports queries & calc operators
+        .replace(/\band\(/gi, 'and (')
+        .replace(/\bor\(/gi, 'or (')
+        .replace(/\bnot\(/gi, 'not (');
+    out = out.replace(/__DT_TOK_(\d+)__/g, (_, i) => tokens[Number(i)]);
+    return out.trim();
+}
+
+function minifyCssTree(dir) {
+    if (!fs.existsSync(dir)) return { files: 0, before: 0, after: 0 };
+    let files = 0,
+        before = 0,
+        after = 0;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const sub = minifyCssTree(full);
+            files += sub.files;
+            before += sub.before;
+            after += sub.after;
+        } else if (entry.isFile() && entry.name.endsWith('.css') && !entry.name.endsWith('.min.css')) {
+            const raw = fs.readFileSync(full, 'utf8');
+            const min = minifyCssSafe(raw);
+            if (min.length < raw.length) {
+                fs.writeFileSync(full, min);
+                files++;
+                before += Buffer.byteLength(raw);
+                after += Buffer.byteLength(min);
+            }
+        }
+    }
+    return { files, before, after };
+}
+
 function copyFilteredStaticTree(src, dest) {
     if (!fs.existsSync(src)) return;
     fs.mkdirSync(dest, { recursive: true });
@@ -87,4 +136,11 @@ for (const file of ['manifest.json', 'robots.txt', 'sw.js']) {
     }
 }
 
-console.log('Prepared cloudflare/public static assets, storefront pages, and real admin templates/assets.');
+const cssStats = minifyCssTree(assetsDestDir);
+const adminCssStats = minifyCssTree(adminAssetsDestDir);
+const totCssBefore = cssStats.before + adminCssStats.before;
+const totCssAfter = cssStats.after + adminCssStats.after;
+const pctSaved = totCssBefore > 0 ? (((totCssBefore - totCssAfter) / totCssBefore) * 100).toFixed(1) : '0.0';
+console.log(
+    `Prepared cloudflare/public static assets, storefront pages, and real admin templates/assets. (Minified ${cssStats.files + adminCssStats.files} CSS files: ${(totCssBefore / 1024).toFixed(1)}KB -> ${(totCssAfter / 1024).toFixed(1)}KB, -${pctSaved}%)`
+);
