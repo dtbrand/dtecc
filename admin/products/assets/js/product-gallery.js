@@ -721,10 +721,15 @@
                 dimLabel.textContent = 'No cover photo yet';
             }
         }
+        var seenPrefillGal = {};
+        var primaryPrefillKey = normGalleryUrlKey(primary);
+        if (primaryPrefillKey) seenPrefillGal[primaryPrefillKey] = true;
         (data.gallery || []).forEach(function (url) {
-            if (!url || url === primary) {
+            var pk = normGalleryUrlKey(url);
+            if (!url || !pk || seenPrefillGal[pk]) {
                 return;
             }
+            seenPrefillGal[pk] = true;
             var card = buildGalleryCard(url);
             card.setAttribute('data-server-url', url);
             if (addSlot && grid) {
