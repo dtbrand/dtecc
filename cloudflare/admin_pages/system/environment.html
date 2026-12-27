@@ -3010,389 +3010,142 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
                         Server Environment
                     </h1>
-                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">PHP runtime, server software, loaded extensions, and INI configuration requirements.</p>
+                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Live Cloudflare Workers runtime, D1/KV bindings, CDN isolation &amp; security diagnostics.</p>
                 </div>
-                <a href="/admin/system/" class="sys-btn-pale">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back to Suite
-                </a>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="sys-btn-gold" onclick="if(window.loadLiveEnv)window.loadLiveEnv();">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        Refresh
+                    </button>
+                    <a href="/admin/system/" class="sys-btn-pale">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+                        Back to Suite
+                    </a>
+                </div>
             </div>
 
-            <!-- Requirements Grid -->
+            <!-- Live Runtime Requirements Grid -->
             <div class="sys-card">
                 <div class="sys-card-head">
                     <h3 class="sys-card-title">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        PHP & Extension Requirements
+                        Cloudflare Workers Runtime &amp; Binding Checks
                     </h3>
-                                        <span class="sys-health-badge fail">
-                        4 Failed                    </span>
+                    <span class="sys-health-badge warn" id="envReqBadge">Checking…</span>
                 </div>
                 <div class="sys-table-wrap">
                     <table class="sys-table">
                         <thead>
                             <tr>
                                 <th>Requirement</th>
-                                <th>Required</th>
-                                <th>Current Value</th>
+                                <th>Expected</th>
+                                <th>Live Value</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
-                        <tbody>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">PHP Version</td>
-                                <td class="mono">8.1</td>
-                                <td class="mono">8.5.13</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">OPcache Extension</td>
-                                <td class="mono">opcache</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge fail">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                        Fail
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">PDO MySQL Extension</td>
-                                <td class="mono">pdo_mysql</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">cURL Extension</td>
-                                <td class="mono">curl</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">GD / Imagick</td>
-                                <td class="mono">gd</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">JSON Extension</td>
-                                <td class="mono">json</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">mbstring Extension</td>
-                                <td class="mono">mbstring</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">openssl Extension</td>
-                                <td class="mono">openssl</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">zip Extension</td>
-                                <td class="mono">zip</td>
-                                <td class="mono">Enabled</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Memory Limit</td>
-                                <td class="mono">128M</td>
-                                <td class="mono">128M</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Upload Max Filesize</td>
-                                <td class="mono">32M</td>
-                                <td class="mono">2M</td>
-                                <td>
-                                                                        <span class="sys-health-badge fail">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                        Fail
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Post Max Size</td>
-                                <td class="mono">32M</td>
-                                <td class="mono">8M</td>
-                                <td>
-                                                                        <span class="sys-health-badge fail">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                        Fail
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Max Execution Time</td>
-                                <td class="mono">60</td>
-                                <td class="mono">10</td>
-                                <td>
-                                                                        <span class="sys-health-badge fail">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                        Fail
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                    <tr>
-                                <td style="font-weight:700;color:#1F2937;">Display Errors</td>
-                                <td class="mono">Off</td>
-                                <td class="mono">Off</td>
-                                <td>
-                                                                        <span class="sys-health-badge pass">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
-                                        Pass
-                                    </span>
-                                                                    </td>
-                            </tr>
-                                                </tbody>
+                        <tbody id="envReqBody">
+                            <tr><td colspan="4" style="padding:24px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Checking live Cloudflare Workers environment…</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
 
             <!-- Full Environment Info -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px;">
-                <!-- Server Info -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;">
                 <div class="sys-card">
                     <div class="sys-card-head">
-                        <h3 class="sys-card-title">Server Information</h3>
+                        <h3 class="sys-card-title">Edge Runtime Information</h3>
                     </div>
-                    <div class="sys-card-body" style="padding:0;">
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">OS</div>
-                                <div class="sys-list-meta">Linux</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">Server Software</div>
-                                <div class="sys-list-meta">LiteSpeed / Apache</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">PHP Version</div>
-                                <div class="sys-list-meta">8.5.13</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">PHP SAPI</div>
-                                <div class="sys-list-meta">cli</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">Server Name</div>
-                                <div class="sys-list-meta">localhost</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">Document Root</div>
-                                <div class="sys-list-meta">/var/www/html</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">Default Timezone</div>
-                                <div class="sys-list-meta">UTC</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:12px;">Current Server Time</div>
-                                <div class="sys-list-meta">2026-12-23 22:45:58 UTC</div>
-                            </div>
-                        </div>
-                                            </div>
+                    <div class="sys-card-body" id="envServerInfo" style="padding:0;">
+                        <div style="padding:18px;text-align:center;color:#64748B;font-size:12.5px;">Loading…</div>
+                    </div>
                 </div>
 
-                <!-- PHP INI Values -->
                 <div class="sys-card">
                     <div class="sys-card-head">
-                        <h3 class="sys-card-title">PHP INI Values</h3>
+                        <h3 class="sys-card-title">Architecture &amp; Limits</h3>
                     </div>
-                    <div class="sys-card-body" style="padding:0;">
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">memory_limit</div>
-                                <div class="sys-list-meta">128M</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">upload_max_filesize</div>
-                                <div class="sys-list-meta">2M</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">post_max_size</div>
-                                <div class="sys-list-meta">8M</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">max_execution_time</div>
-                                <div class="sys-list-meta">10s</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">max_input_time</div>
-                                <div class="sys-list-meta">-1s</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">max_file_uploads</div>
-                                <div class="sys-list-meta">20</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">default_charset</div>
-                                <div class="sys-list-meta">UTF-8</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">date.timezone</div>
-                                <div class="sys-list-meta">UTC</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">display_errors</div>
-                                <div class="sys-list-meta">Off</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">log_errors</div>
-                                <div class="sys-list-meta">On</div>
-                            </div>
-                        </div>
-                                                <div class="sys-list-item" style="padding:10px 16px;">
-                            <div class="sys-list-body">
-                                <div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">error_log</div>
-                                <div class="sys-list-meta">(system default)</div>
-                            </div>
-                        </div>
-                                            </div>
+                    <div class="sys-card-body" id="envRuntimeLimits" style="padding:0;">
+                        <div style="padding:18px;text-align:center;color:#64748B;font-size:12.5px;">Loading…</div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Loaded Extensions -->
+            <!-- Active Capabilities & API Modules -->
             <div class="sys-card" style="margin-top:16px;">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">Loaded PHP Extensions (50)</h3>
+                    <h3 class="sys-card-title" id="envCapsTitle">Active Capabilities &amp; API Modules</h3>
                 </div>
                 <div class="sys-card-body">
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">Core</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">date</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">lexbor</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">openssl</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">pcre</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">sqlite3</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">zlib</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">bcmath</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">bz2</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">calendar</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">ctype</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">curl</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">uri</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">json</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">mbstring</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">SPL</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">FFI</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">fileinfo</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">filter</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">gmp</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">hash</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">iconv</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">intl</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">session</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">standard</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">libxml</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">mysqlnd</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">mysqli</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">Zend OPcache</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">pcntl</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">PDO</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">pdo_mysql</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">pdo_sqlite</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">Phar</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">posix</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">random</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">readline</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">Reflection</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">exif</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">SimpleXML</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">sockets</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">tidy</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">tokenizer</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">dom</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">xml</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">xmlreader</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">xmlwriter</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">xsl</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">zip</span>
-                                                <span style="display:inline-block;padding:3px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">gd</span>
-                                            </div>
+                    <div id="envCapsList" style="display:flex;flex-wrap:wrap;gap:6px;">
+                        <span style="color:#64748B;font-size:12.5px;">Loading…</span>
+                    </div>
                 </div>
             </div>
+            <script>
+            (function () {
+                function esc(s) {
+                    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+                }
+                function badge(st) {
+                    var cls = st === 'pass' ? 'pass' : st === 'warn' ? 'warn' : 'fail';
+                    var ico = cls === 'pass'
+                        ? '<polyline points="20 6 9 17 4 12"/>'
+                        : cls === 'warn'
+                          ? '<path d="M12 9v4m0 4h.01"/>'
+                          : '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>';
+                    return '<span class="sys-health-badge ' + cls + '"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8">' + ico + '</svg> ' + cls.toUpperCase() + '</span>';
+                }
+                window.loadLiveEnv = function () {
+                    fetch('/api/system.php?action=environment', { credentials: 'same-origin', cache: 'no-store' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (d) {
+                            if (!d || !d.success) return;
+                            var reqs = d.requirements || [];
+                            var fails = reqs.filter(function (x) { return x.status === 'fail'; }).length;
+                            var warns = reqs.filter(function (x) { return x.status === 'warn'; }).length;
+                            var b = document.getElementById('envReqBadge');
+                            if (b) {
+                                b.className = 'sys-health-badge ' + (fails > 0 ? 'fail' : warns > 0 ? 'warn' : 'pass');
+                                b.textContent = fails > 0 ? (fails + ' Failed') : warns > 0 ? ((reqs.length - warns) + ' Passed · ' + warns + ' Optional') : ('All ' + reqs.length + ' Passed');
+                            }
+                            var tb = document.getElementById('envReqBody');
+                            if (tb) {
+                                tb.innerHTML = reqs.map(function (r) {
+                                    return '<tr><td style="font-weight:700;color:#1F2937;">' + esc(r.name) + '</td><td class="mono">' + esc(r.required) + '</td><td class="mono">' + esc(r.current) + '</td><td>' + badge(r.status) + '</td></tr>';
+                                }).join('');
+                            }
+                            var si = document.getElementById('envServerInfo');
+                            if (si) {
+                                si.innerHTML = (d.server_info || []).map(function (row) {
+                                    return '<div class="sys-list-item" style="padding:10px 16px;"><div class="sys-list-body"><div class="sys-list-name" style="font-size:12px;">' + esc(row[0]) + '</div><div class="sys-list-meta">' + esc(row[1]) + '</div></div></div>';
+                                }).join('');
+                            }
+                            var rl = document.getElementById('envRuntimeLimits');
+                            if (rl) {
+                                rl.innerHTML = (d.runtime_limits || []).map(function (row) {
+                                    return '<div class="sys-list-item" style="padding:10px 16px;"><div class="sys-list-body"><div class="sys-list-name" style="font-size:11.5px;font-family:monospace;">' + esc(row[0]) + '</div><div class="sys-list-meta">' + esc(row[1]) + '</div></div></div>';
+                                }).join('');
+                            }
+                            var caps = d.capabilities || [];
+                            var ct = document.getElementById('envCapsTitle');
+                            if (ct) ct.textContent = 'Active Capabilities & API Modules (' + caps.length + ')';
+                            var cl = document.getElementById('envCapsList');
+                            if (cl) {
+                                cl.innerHTML = caps.map(function (c) {
+                                    return '<span style="display:inline-block;padding:4px 10px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;font-size:11.5px;font-weight:600;color:#374151;font-family:monospace;">' + esc(c) + '</span>';
+                                }).join('');
+                            }
+                        })
+                        .catch(function () {});
+                };
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', window.loadLiveEnv);
+                } else {
+                    window.loadLiveEnv();
+                }
+            })();
+            </script>
 
         </main>
         <!-- ══ Desktop Wholesaler-Style Status Bar ══ -->
