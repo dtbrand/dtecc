@@ -6,7 +6,15 @@
 import { buildAdminDashboardPayload, invalidateAdminDashboardCache } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
-import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
+import {
+    getLiteVariantCache,
+    getStorageStatus,
+    liteBaseKeyFor,
+    readCloudObject,
+    readCloudObjectRange,
+    sendTransactionalEmail,
+    setLiteVariantCache,
+} from './lib/storage.js';
 import {
     ADMIN_COOKIE,
     LINK_UNLOCK_COOKIE,
@@ -1429,7 +1437,9 @@ ${pdpBootstrapLines}
         html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd7');
     }
     if (!html.includes('dt-adaptive-video.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av1" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-adaptive-video.js?v=av2" defer></script>');
+    } else {
+        html = html.replace(/\/assets\/js\/dt-adaptive-video\.js(?:\?[^"']*)?/g, '/assets/js/dt-adaptive-video.js?v=av2');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1687,16 +1697,35 @@ export default {
                     if (cachedEdge) return cachedEdge;
                 }
                 let servedTier = 'hd';
+                let liteAvailable = undefined;
                 let obj = null;
-                if (isLiteQuality) {
-                    const dotIdx = fileKey.lastIndexOf('.');
-                    const baseNoExt = dotIdx > 0 ? fileKey.slice(0, dotIdx) : fileKey;
-                    for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
-                        obj = await readCloudObjectRange(env, liteKey, rangeHeader, isHead, { maxSliceBytes });
+                if (isLiteQuality && !/__lite\.(webm|mp4)$/i.test(fileKey)) {
+                    const cachedLite = getLiteVariantCache(fileKey);
+                    if (cachedLite === null) {
+                        liteAvailable = false;
+                    } else if (typeof cachedLite === 'string') {
+                        obj = await readCloudObjectRange(env, cachedLite, rangeHeader, isHead, { maxSliceBytes });
                         if (obj) {
                             servedTier = 'lite';
-                            break;
+                            liteAvailable = true;
+                        } else {
+                            setLiteVariantCache(fileKey, null);
+                            liteAvailable = false;
                         }
+                    } else {
+                        const baseNoExt = liteBaseKeyFor(fileKey);
+                        let matchedLite = null;
+                        for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
+                            obj = await readCloudObjectRange(env, liteKey, rangeHeader, isHead, { maxSliceBytes });
+                            if (obj) {
+                                servedTier = 'lite';
+                                matchedLite = liteKey;
+                                liteAvailable = true;
+                                break;
+                            }
+                        }
+                        if (!matchedLite) liteAvailable = false;
+                        setLiteVariantCache(fileKey, matchedLite);
                     }
                 }
                 if (!obj) {
@@ -1744,6 +1773,9 @@ export default {
                 };
                 if (isVideoExt) {
                     headers['x-dt-video-tier'] = servedTier;
+                    if (liteAvailable !== undefined) {
+                        headers['x-dt-video-lite-available'] = liteAvailable ? '1' : '0';
+                    }
                 }
                 if (Number(obj.contentLength) >= 0) {
                     headers['content-length'] = String(obj.contentLength);

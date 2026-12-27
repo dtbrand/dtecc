@@ -3509,8 +3509,9 @@ window.showToast = window.showToast || function(msg, type) {
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
                 <button type="button" class="dt-btn dt-btn-gold" id="mlModalCopyFull" style="width:100%; justify-content:center;">Copy Full URL</button>
-                <div style="display:flex; gap:8px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <button type="button" id="mlModalOptimize" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; height:36px; font-weight:700;">&#9889; Re-Optimize</button>
+                    <button type="button" id="mlModalLiteCopy" class="dt-btn dt-btn-pale" style="display:none; flex:1; justify-content:center; height:36px; font-weight:700; border-color:#D4AF37; color:#705114;" title="Keep HD video intact and create a 480p Lite copy for slow 2G/3G/4G networks">&#128246; Lite 480p</button>
                     <a id="mlModalOpen" target="_blank" rel="noopener" class="dt-btn dt-btn-pale" style="flex:1; justify-content:center; text-decoration:none;">Open</a>
                     <button type="button" id="mlModalDelete" class="ml-btn del" style="flex:1; height:36px;">Delete</button>
                 </div>
@@ -3520,7 +3521,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt4"></script>
-<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt3"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt4"></script>
 <script src="/admin/assets/js/media-dedupe.js?v=dd1"></script>
 <script>
 (function () {
@@ -3744,6 +3745,50 @@ window.showToast = window.showToast || function(msg, type) {
                 }
                 optBtn.disabled = false;
                 optBtn.innerHTML = '&#9889; Re-Optimize';
+            };
+        }
+        const liteBtn = document.getElementById('mlModalLiteCopy');
+        if (liteBtn) {
+            const isMainVideo = item.deletable && item.kind === 'video' && !/__lite\.(webm|mp4)$/i.test(item.file_key || item.name || '');
+            liteBtn.style.display = isMainVideo ? 'inline-flex' : 'none';
+            liteBtn.disabled = false;
+            liteBtn.innerHTML = '&#128246; Lite 480p';
+            liteBtn.onclick = async function () {
+                if (typeof window.dtGenerateLiteVideoCopy !== 'function') return;
+                liteBtn.disabled = true;
+                liteBtn.textContent = 'Creating Lite…';
+                const r = await window.dtGenerateLiteVideoCopy(item, {
+                    onProgress: function (p) {
+                        if (p && p.pct) liteBtn.textContent = 'Lite ' + p.pct + '%…';
+                    }
+                });
+                if (r.status === 'created') {
+                    notify(r.message, 'success');
+                    if (r.liteFileKey && r.liteUrl) {
+                        const already = ALL_ITEMS.some(x => x.file_key === r.liteFileKey);
+                        if (!already) {
+                            ALL_ITEMS.unshift({
+                                file_key: r.liteFileKey,
+                                name: r.liteFileKey,
+                                url: r.liteUrl,
+                                size: r.newSize,
+                                ext: 'webm',
+                                kind: 'video',
+                                source: 'upload',
+                                mtime: Math.floor(Date.now() / 1000),
+                                updated_at: new Date().toISOString(),
+                                deletable: true
+                            });
+                            render();
+                        }
+                    }
+                } else if (r.status === 'error') {
+                    notify(r.message || 'Lite copy failed.', 'error');
+                } else {
+                    notify(r.message || 'Already lightweight.', 'info');
+                }
+                liteBtn.disabled = false;
+                liteBtn.innerHTML = '&#128246; Lite 480p';
             };
         }
         const delBtn = document.getElementById('mlModalDelete');

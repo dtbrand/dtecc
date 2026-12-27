@@ -9,7 +9,7 @@
  *      Strictly non-destructive: skips if savings < 4%.
  *   2. Videos (`dtDeepOptimizeVideo`):
  *      Real in-browser Pass-2 VP9/VP8 WebM re-encode via captureStream() + MediaRecorder
- *      for videos <= 25 MB (keeps audio track when available, targets mobile-fast 720p ~1.4 Mbps).
+ *      for videos <= 60 MB (keeps audio track when available, targets mobile-fast 720p ~1.35 Mbps or 480p ~520 kbps).
  *      Strictly non-destructive: skips if output is not at least 10% smaller or unsupported.
  *   3. In-place cloud replacement (`POST /api/media/optimize.php`):
  *      Replaces the EXACT same file_key & public_url in R2/KV and updates D1 size_bytes so
@@ -641,8 +641,110 @@
         };
     };
 
+    /**
+     * Dual-Quality Sibling Generator: keeps original HD untouched and uploads a
+     * 480p • 520 kbps `__lite.webm` copy via `/api/media/optimize.php` (`save_as_lite=1`).
+     * Edge Worker automatically serves it on `?q=lite|saver` (2G/3G/slow internet)!
+     */
+    window.dtGenerateLiteVideoCopy = async function (item, opts) {
+        var cfg = opts || {};
+        var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
+        if (!item || !item.url || (!item.deletable && item.source !== 'upload')) {
+            return { status: 'skipped', reason: 'read_only_asset', oldSize: item ? item.size || 0 : 0, newSize: item ? item.size || 0 : 0, savedBytes: 0, savedPct: 0 };
+        }
+        var ext = String(item.ext || extFrom(item.url) || '').toLowerCase();
+        var isVideo = item.kind === 'video' || VIDEO_EXTS.indexOf(ext) !== -1;
+        if (!isVideo) {
+            return { status: 'skipped', reason: 'not_a_video', oldSize: item.size || 0, newSize: item.size || 0, savedBytes: 0, savedPct: 0, message: 'Lite copies are for videos only.' };
+        }
+        try {
+            onProgress({ phase: 'fetching', pct: 8, message: 'Reading HD video…' });
+            var fetchUrl = item.url + (item.url.indexOf('?') === -1 ? '?' : '&') + '_dtlite=' + Date.now();
+            var res = await fetch(fetchUrl, { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var origBlob = await res.blob();
+            var oldSize = origBlob.size || Number(item.size || 0);
+
+            var preset = PRESETS.instagram_saver;
+            onProgress({ phase: 'optimizing', pct: 18, message: 'Encoding 480p Lite stream…' });
+            var optResult = await window.dtDeepOptimizeVideo(origBlob, {
+                maxWidth: cfg.videoMaxWidth || preset.videoMaxWidth,
+                videoBitsPerSecond: cfg.videoBitsPerSecond || preset.videoBitsPerSecond,
+                onProgress: function (vp) {
+                    onProgress({ phase: 'optimizing', pct: 18 + Math.round(vp * 0.65), message: 'Encoding 480p Lite ' + vp + '%…' });
+                },
+            });
+
+            if (!optResult || !optResult.optimized || !optResult.blob) {
+                return {
+                    status: 'skipped',
+                    reason: (optResult && optResult.reason) || 'already_optimal',
+                    oldSize: oldSize,
+                    newSize: oldSize,
+                    savedBytes: 0,
+                    savedPct: 0,
+                    message: 'Could not shrink further (' + fmtBytes(oldSize) + ')',
+                };
+            }
+
+            onProgress({ phase: 'saving', pct: 88, message: 'Uploading __lite.webm (HD kept)…' });
+            var fd = new FormData();
+            fd.append('file_key', item.file_key || '');
+            fd.append('url', item.url || '');
+            fd.append('save_as_lite', '1');
+            fd.append('variant', 'lite');
+            var cleanBase = String(item.name || 'video').replace(/\.[^.]+$/, '');
+            var liteFile = new File([optResult.blob], cleanBase + '__lite.' + optResult.ext, {
+                type: optResult.mime,
+                lastModified: Date.now(),
+            });
+            fd.append('file', liteFile);
+
+            var csrf = getCsrf();
+            var saveRes = await fetch('/api/media/optimize.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: csrf ? { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' } : { 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd,
+            });
+            var saveData = await saveRes.json().catch(function () {
+                return {};
+            });
+            if (!saveRes.ok || !saveData || !saveData.success) {
+                throw new Error((saveData && saveData.message) || 'Lite save failed (HTTP ' + saveRes.status + ')');
+            }
+
+            var out = {
+                status: saveData.skipped ? 'skipped' : 'created',
+                variant: 'lite',
+                originalFileKey: saveData.original_file_key || item.file_key,
+                liteFileKey: saveData.lite_file_key || saveData.file_key,
+                liteUrl: saveData.lite_url || saveData.public_url,
+                oldSize: Number(saveData.old_size || oldSize),
+                newSize: Number(saveData.new_size || optResult.newSize),
+                savedBytes: Number(saveData.saved_bytes || optResult.savedBytes),
+                savedPct: Number(saveData.saved_pct || optResult.savedPct),
+                message: saveData.skipped
+                    ? saveData.message || 'Already lightweight'
+                    : '480p Lite ready (-' + saveData.saved_pct + '%, HD preserved: ' + fmtBytes(saveData.new_size) + ')',
+            };
+            onProgress({ phase: 'done', pct: 100, message: out.message });
+            window.dispatchEvent(new CustomEvent('dt:media-lite-created', { detail: out }));
+            return out;
+        } catch (err) {
+            return {
+                status: 'error',
+                oldSize: Number(item.size || 0),
+                newSize: Number(item.size || 0),
+                savedBytes: 0,
+                savedPct: 0,
+                message: (err && err.message) || 'Lite video generation error',
+            };
+        }
+    };
+
     window.DT_MEDIA_DEEP_OPT = {
-        version: '1.1.0',
+        version: '1.2.0',
         presets: PRESETS,
         completed: completedUrls,
         getSettings: window.dtGetDeepOptSettings,
@@ -651,6 +753,7 @@
         optimizeImage: window.dtDeepOptimizeImage,
         optimizeVideo: window.dtDeepOptimizeVideo,
         reoptimizeItem: window.dtReoptimizeGalleryItem,
+        generateLiteVideoCopy: window.dtGenerateLiteVideoCopy,
         queuePostSave: window.dtQueuePostSaveDeepOptimize,
         optimizeBatch: window.dtDeepOptimizeGalleryBatch,
     };

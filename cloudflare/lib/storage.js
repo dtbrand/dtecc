@@ -154,6 +154,7 @@ export async function storeCloudObject(env, { fileKey, filename, bytes, contentT
         backend,
         uploadedBy,
     });
+    invalidateKvManifestCache(fileKey);
 
     return {
         file_key: fileKey,
@@ -347,6 +348,7 @@ export async function completeChunkedUpload(env, session) {
         backend: session.backend,
         uploadedBy: session.uploadedBy,
     });
+    invalidateKvManifestCache(session.fileKey);
 
     return {
         file_key: session.fileKey,
@@ -403,9 +405,47 @@ function buildChunkOffsets(manifest) {
 }
 
 const _kvManifestCache = new Map();
+const _liteVariantCache = new Map();
 const KV_MANIFEST_TTL_MS = 600000; // 10 min in-isolate manifest cache for instant Range seeks
+const LITE_CACHE_TTL_MS = 300000; // 5 min in-isolate cache for __lite sibling lookup (0 extra KV calls on miss)
 const KV_VIDEO_MAX_CHUNK_SLICE = 2 * 1024 * 1024; // 2 MiB progressive cap on open-ended Range reads
 const KV_MEDIA_CACHE_TTL_SEC = 86400; // Edge KV cache TTL for immutable media blobs
+
+export function liteBaseKeyFor(fileKey) {
+    const raw = String(fileKey || '').trim();
+    const dotIdx = raw.lastIndexOf('.');
+    const noExt = dotIdx > 0 ? raw.slice(0, dotIdx) : raw;
+    return noExt.replace(/__lite$/i, '');
+}
+
+export function getLiteVariantCache(fileKey) {
+    const base = liteBaseKeyFor(fileKey);
+    if (!base) return undefined;
+    const hit = _liteVariantCache.get(base);
+    if (!hit) return undefined;
+    if (Date.now() - hit.ts >= LITE_CACHE_TTL_MS) {
+        _liteVariantCache.delete(base);
+        return undefined;
+    }
+    return hit.liteKey;
+}
+
+export function setLiteVariantCache(fileKey, liteKeyOrNull) {
+    const base = liteBaseKeyFor(fileKey);
+    if (!base) return;
+    if (_liteVariantCache.size > 256) _liteVariantCache.clear();
+    _liteVariantCache.set(base, { ts: Date.now(), liteKey: liteKeyOrNull || null });
+}
+
+export function clearLiteVariantCache(fileKey) {
+    const base = liteBaseKeyFor(fileKey);
+    if (base) _liteVariantCache.delete(base);
+}
+
+export function invalidateKvManifestCache(fileKey) {
+    if (fileKey) _kvManifestCache.delete(String(fileKey));
+    clearLiteVariantCache(fileKey);
+}
 
 async function getCachedKvManifest(kv, fileKey) {
     const now = Date.now();
@@ -651,6 +691,34 @@ export async function deleteCloudObject(env, fileKey) {
         await env.KV.delete(`blob:${fileKey}`).catch(() => null);
     }
     await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(fileKey).run();
+    invalidateKvManifestCache(fileKey);
+    // Clean up orphaned __lite sibling streams when the original HD video is deleted
+    if (!/__lite\.(webm|mp4)$/i.test(String(fileKey)) && /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(String(fileKey))) {
+        const baseNoExt = liteBaseKeyFor(fileKey);
+        for (const liteKey of [`${baseNoExt}__lite.webm`, `${baseNoExt}__lite.mp4`]) {
+            if (env.MEDIA_BUCKET) await env.MEDIA_BUCKET.delete(liteKey).catch(() => null);
+            if (env.KV) {
+                const lManRaw = await env.KV.get(manifestKeyFor(liteKey)).catch(() => null);
+                if (lManRaw) {
+                    try {
+                        const lMan = JSON.parse(lManRaw);
+                        const lc = Number(lMan?.totalChunks || 0);
+                        if (lc > 0) {
+                            await Promise.all(
+                                Array.from({ length: lc }, (_, i) => env.KV.delete(chunkKeyFor(liteKey, i)).catch(() => null))
+                            );
+                        }
+                    } catch {
+                        /* ignore */
+                    }
+                    await env.KV.delete(manifestKeyFor(liteKey)).catch(() => null);
+                }
+                await env.KV.delete(`blob:${liteKey}`).catch(() => null);
+            }
+            await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(liteKey).run().catch(() => null);
+            _kvManifestCache.delete(liteKey);
+        }
+    }
     return true;
 }
 
