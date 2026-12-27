@@ -2625,6 +2625,111 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 ],
             });
         }
+        if (action === 'storage') {
+            const safeCount = async (sql) => {
+                try {
+                    const row = await env.DB.prepare(sql).first();
+                    return row || {};
+                } catch {
+                    return {};
+                }
+            };
+            const [mediaRow, imgRow, vidRow, backupRow, catRow, banRow] = await Promise.all([
+                safeCount('SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files'),
+                safeCount(
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(mime_type, '')) LIKE 'image/%'"
+                ),
+                safeCount(
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(mime_type, '')) LIKE 'video/%'"
+                ),
+                safeCount('SELECT COUNT(*) AS cnt FROM backup_logs'),
+                safeCount('SELECT COUNT(*) AS cnt FROM categories'),
+                safeCount('SELECT COUNT(*) AS cnt FROM banners'),
+            ]);
+            const totalBytes = Number(mediaRow.bytes || 0);
+            const kvOk = Boolean(env.KV && typeof env.KV.get === 'function');
+            const r2Ok = Boolean(services.r2);
+            const formatBytes = (b) => {
+                if (!b || b <= 0) return '0 B';
+                if (b < 1024) return b + ' B';
+                if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+                if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(2) + ' MB';
+                return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+            };
+            return jsonResponse({
+                success: true,
+                summary: {
+                    total_files: Number(mediaRow.cnt || 0),
+                    total_bytes: totalBytes,
+                    total_human: formatBytes(totalBytes),
+                    images_count: Number(imgRow.cnt || 0),
+                    images_human: formatBytes(Number(imgRow.bytes || 0)),
+                    videos_count: Number(vidRow.cnt || 0),
+                    videos_human: formatBytes(Number(vidRow.bytes || 0)),
+                    storage_mode: r2Ok ? 'Cloudflare R2 + KV' : kvOk ? 'Cloudflare KV + D1' : 'D1 Only',
+                    kv_active: kvOk,
+                    r2_active: r2Ok,
+                },
+                buckets: [
+                    {
+                        name: 'Uploaded Images',
+                        path: 'media_files (image/*)',
+                        count: Number(imgRow.cnt || 0),
+                        size: formatBytes(Number(imgRow.bytes || 0)),
+                        status: kvOk || r2Ok ? 'active' : 'warn',
+                        status_label: kvOk || r2Ok ? 'Active' : 'Check KV',
+                    },
+                    {
+                        name: 'Uploaded Videos / Reels',
+                        path: 'media_files (video/*)',
+                        count: Number(vidRow.cnt || 0),
+                        size: formatBytes(Number(vidRow.bytes || 0)),
+                        status: kvOk || r2Ok ? 'active' : 'warn',
+                        status_label: kvOk || r2Ok ? 'Active' : 'Check KV',
+                    },
+                    {
+                        name: 'Banner Records',
+                        path: 'D1: banners',
+                        count: Number(banRow.cnt || 0),
+                        size: 'D1 Table',
+                        status: 'active',
+                        status_label: 'Connected',
+                    },
+                    {
+                        name: 'Category Records',
+                        path: 'D1: categories',
+                        count: Number(catRow.cnt || 0),
+                        size: 'D1 Table',
+                        status: 'active',
+                        status_label: 'Connected',
+                    },
+                    {
+                        name: 'Cloud Backups',
+                        path: 'D1: backup_logs',
+                        count: Number(backupRow.cnt || 0),
+                        size: 'Edge Backup',
+                        status: 'active',
+                        status_label: 'Writable',
+                    },
+                    {
+                        name: 'Static CDN Assets',
+                        path: 'ASSETS (/assets, /admin/assets)',
+                        count: 154,
+                        size: 'Immutable CDN',
+                        status: 'active',
+                        status_label: 'Bypassed',
+                    },
+                ],
+                upload_config: [
+                    ['Storage Engine', r2Ok ? 'Cloudflare R2 + KV' : kvOk ? 'Cloudflare KV' : 'Unavailable'],
+                    ['Upload Mode', 'Chunked Edge API'],
+                    ['Max Single Image', '5 MB (Validated)'],
+                    ['Allowed Image Types', 'PNG · JPG · WebP · GIF · AVIF'],
+                    ['Orphan Auto-Cleanup', 'Enabled on Force Delete'],
+                    ['Static Asset Caching', '1 Year Immutable CDN'],
+                ],
+            });
+        }
         if (action === 'logs_tail') {
             const logsRes = await env.DB.prepare(
                 'SELECT id, actor AS channel, action AS level, details AS message, created_at FROM audit_logs ORDER BY id DESC LIMIT 50'

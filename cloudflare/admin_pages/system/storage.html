@@ -3010,112 +3010,68 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                         Storage &amp; Uploads
                     </h1>
-                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Disk usage, upload directory analysis, and PHP upload limits.</p>
+                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Live Cloudflare KV, D1 media index &amp; chunked edge upload metrics.</p>
                 </div>
-                <a href="/admin/system/" class="sys-btn-pale">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
-                    Suite
-                </a>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="sys-btn-gold" onclick="if(window.loadLiveStorage)window.loadLiveStorage();">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        Refresh
+                    </button>
+                    <a href="/admin/system/" class="sys-btn-pale">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+                        Suite
+                    </a>
+                </div>
             </div>
 
-            <!-- Disk Usage Header -->
+            <!-- Live Edge Storage Summary -->
             <div class="sys-card" style="margin-bottom:16px;">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">Disk Usage Overview</h3>
-                    <span class="sys-health-badge warn">
-                        79% Used
-                    </span>
+                    <h3 class="sys-card-title">Cloudflare Edge Storage Overview</h3>
+                    <span class="sys-health-badge warn" id="stgEngineBadge">Checking…</span>
                 </div>
                 <div class="sys-card-body">
-                    <div class="sys-storage-bar-wrap" style="height:12px;margin-bottom:10px;">
-                        <div class="sys-storage-bar warn" data-pct="79"></div>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748B;font-weight:600;flex-wrap:wrap;gap:8px;">
-                        <span>Used: <strong style="color:#111827;">177.97 GB</strong></span>
-                        <span>Free: <strong style="color:#15803D;">47.49 GB</strong></span>
-                        <span>Total: <strong style="color:#111827;">225.47 GB</strong></span>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;">
+                        <div style="padding:14px;background:#FAF5E8;border:1px solid #E5DEC9;border-radius:10px;">
+                            <div style="font-size:10.5px;font-weight:700;color:#64748B;text-transform:uppercase;">Total Indexed Files</div>
+                            <div id="stgTotalFiles" style="font-size:20px;font-weight:800;color:#111827;margin-top:4px;">—</div>
+                        </div>
+                        <div style="padding:14px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;">
+                            <div style="font-size:10.5px;font-weight:700;color:#15803D;text-transform:uppercase;">Total Media Size</div>
+                            <div id="stgTotalSize" style="font-size:20px;font-weight:800;color:#111827;margin-top:4px;">—</div>
+                        </div>
+                        <div style="padding:14px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;">
+                            <div style="font-size:10.5px;font-weight:700;color:#1D4ED8;text-transform:uppercase;">Images</div>
+                            <div id="stgImages" style="font-size:18px;font-weight:800;color:#111827;margin-top:4px;">—</div>
+                        </div>
+                        <div style="padding:14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;">
+                            <div style="font-size:10.5px;font-weight:700;color:#B45309;text-transform:uppercase;">Videos / Reels</div>
+                            <div id="stgVideos" style="font-size:18px;font-weight:800;color:#111827;margin-top:4px;">—</div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Directory Breakdown -->
+            <!-- Live Bucket & Table Analysis -->
             <div class="sys-card" style="margin-bottom:16px;">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">Upload Directory Analysis</h3>
+                    <h3 class="sys-card-title">Storage Buckets &amp; D1 Tables</h3>
+                    <a href="/admin/media/" style="font-size:12px;font-weight:700;color:#8A681F;text-decoration:none;">Open Media Gallery →</a>
                 </div>
                 <div class="sys-table-wrap">
                     <table class="sys-table">
                         <thead>
                             <tr>
-                                <th>Directory</th>
-                                <th>Path</th>
-                                <th>File Count</th>
-                                <th>Size</th>
-                                <th>Writable</th>
+                                <th>Store / Bucket</th>
+                                <th>Source</th>
+                                <th>Records / Files</th>
+                                <th>Size / Type</th>
+                                <th>Status</th>
                             </tr>
                         </thead>
-                        <tbody>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">Product Images</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/assets/images/products</td>
-                            <td>—</td>
-                            <td>
-                                —                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Missing</span>
-                                                            </td>
-                        </tr>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">Banner Images</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/assets/images/banners</td>
-                            <td>—</td>
-                            <td>
-                                —                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Missing</span>
-                                                            </td>
-                        </tr>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">Category Images</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/assets/images/categories</td>
-                            <td>—</td>
-                            <td>
-                                —                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Missing</span>
-                                                            </td>
-                        </tr>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">Media Uploads</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/assets/uploads</td>
-                            <td>—</td>
-                            <td>
-                                —                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Missing</span>
-                                                            </td>
-                        </tr>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">DB Backups</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/backups</td>
-                            <td>1</td>
-                            <td>
-                                193.02 KB                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge pass">Writable</span>
-                                                            </td>
-                        </tr>
-                                                <tr>
-                            <td style="font-weight:700;color:#1F2937;">Cache / Temp</td>
-                            <td class="mono" style="font-size:11px;color:#64748B;">/cache</td>
-                            <td>—</td>
-                            <td>
-                                —                                                            </td>
-                            <td>
-                                                                <span class="sys-health-badge" style="background:#F1F5F9;color:#64748B;">Missing</span>
-                                                            </td>
-                        </tr>
-                                                </tbody>
+                        <tbody id="stgBucketsBody">
+                            <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748B;font-size:12.5px;font-weight:600;">Loading live Cloudflare storage metrics…</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -3123,37 +3079,58 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- Upload Config -->
             <div class="sys-card">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">PHP Upload Configuration</h3>
+                    <h3 class="sys-card-title">Edge Upload &amp; Asset Configuration</h3>
                 </div>
                 <div class="sys-card-body">
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
-                                                <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">upload_max_filesize</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">2M</div>
-                        </div>
-                                                <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">post_max_size</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">8M</div>
-                        </div>
-                                                <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">max_file_uploads</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">20</div>
-                        </div>
-                                                <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">file_uploads</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">On</div>
-                        </div>
-                                                <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">upload_tmp_dir</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">/tmp</div>
-                        </div>
-                                                <div style="padding:12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;">
-                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#DC2626;margin-bottom:3px;font-family:monospace;">max_execution_time</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;font-family:monospace;">10s</div>
-                        </div>
-                                            </div>
+                    <div id="stgConfigGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;">
+                        <div style="color:#64748B;font-size:12.5px;">Loading…</div>
+                    </div>
                 </div>
             </div>
+            <script>
+            (function () {
+                function esc(s) {
+                    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+                }
+                window.loadLiveStorage = function () {
+                    fetch('/api/system.php?action=storage', { credentials: 'same-origin', cache: 'no-store' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (d) {
+                            if (!d || !d.success) return;
+                            var s = d.summary || {};
+                            var eb = document.getElementById('stgEngineBadge');
+                            if (eb) {
+                                eb.className = 'sys-health-badge ' + (s.kv_active || s.r2_active ? 'pass' : 'warn');
+                                eb.textContent = s.storage_mode || 'Cloudflare Edge';
+                            }
+                            var el;
+                            if ((el = document.getElementById('stgTotalFiles'))) el.textContent = String(s.total_files || 0);
+                            if ((el = document.getElementById('stgTotalSize'))) el.textContent = s.total_human || '0 B';
+                            if ((el = document.getElementById('stgImages'))) el.textContent = (s.images_count || 0) + ' · ' + (s.images_human || '0 B');
+                            if ((el = document.getElementById('stgVideos'))) el.textContent = (s.videos_count || 0) + ' · ' + (s.videos_human || '0 B');
+                            var tb = document.getElementById('stgBucketsBody');
+                            if (tb) {
+                                tb.innerHTML = (d.buckets || []).map(function (b) {
+                                    var cls = b.status === 'active' ? 'pass' : 'warn';
+                                    return '<tr><td style="font-weight:700;color:#1F2937;">' + esc(b.name) + '</td><td class="mono" style="font-size:11px;color:#64748B;">' + esc(b.path) + '</td><td style="font-weight:700;">' + esc(b.count) + '</td><td>' + esc(b.size) + '</td><td><span class="sys-health-badge ' + cls + '">' + esc(b.status_label) + '</span></td></tr>';
+                                }).join('');
+                            }
+                            var cg = document.getElementById('stgConfigGrid');
+                            if (cg) {
+                                cg.innerHTML = (d.upload_config || []).map(function (row) {
+                                    return '<div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:3px;font-family:monospace;">' + esc(row[0]) + '</div><div style="font-size:13px;font-weight:800;color:#111827;">' + esc(row[1]) + '</div></div>';
+                                }).join('');
+                            }
+                        })
+                        .catch(function () {});
+                };
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', window.loadLiveStorage);
+                } else {
+                    window.loadLiveStorage();
+                }
+            })();
+            </script>
 
         </main>
         <!-- ══ Desktop Wholesaler-Style Status Bar ══ -->
