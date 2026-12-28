@@ -1100,11 +1100,21 @@
             }
         });
 
-        // B. Live Categories Accordion (replaces hardcoded static list & fake "1" badges!)
+        // Keep category expansion separate from navigation when live data replaces the drawer.
         var accGroup = drawer.querySelector('.home-menu-accordions-group');
         if (accGroup && (Object.keys(countByCat).length > 0 || activeCats.length > 0)) {
             var items = [];
-            var seen = {};
+            var seen = Object.create(null);
+            var subcategories = new Map();
+            liveProds.forEach(function (product) {
+                var category = String(product.category_name || product.category || '')
+                    .trim()
+                    .toLowerCase();
+                var sub = String(product.subcategory || product.subcategory_name || '').trim();
+                if (!category || !sub) return;
+                if (!subcategories.has(category)) subcategories.set(category, new Map());
+                subcategories.get(category).set(sub.toLowerCase(), sub);
+            });
             var sorted = activeCats.slice().sort(function (a, b) {
                 var ca =
                     countByCat[
@@ -1145,17 +1155,38 @@
                 }
             });
             if (items.length > 0) {
+                var openItem = accGroup.querySelector('.home-menu-accordion-item.open');
+                var openCategory = String((openItem && openItem.dataset.category) || '').toLowerCase();
                 accGroup.innerHTML = items
                     .map(function (it) {
+                        var key = it.name.toLowerCase();
+                        var expanded = key === openCategory;
+                        var subs = Array.from((subcategories.get(key) || new Map()).values());
                         var safeNm = esc(it.name);
                         var href = '/shop.php?category=' + encodeURIComponent(it.name);
+                        var subLinks = subs
+                            .map(function (sub) {
+                                var url = href + '&subcategory=' + encodeURIComponent(sub);
+                                return (
+                                    '<li><a class="home-menu-sub-link" href="' +
+                                    esc(url) +
+                                    '">' +
+                                    esc(sub) +
+                                    '</a></li>'
+                                );
+                            })
+                            .join('');
                         return (
-                            '<div class="home-menu-accordion-item" data-menu-search="' +
-                            esc(it.name.toLowerCase()) +
+                            '<div class="home-menu-accordion-item' +
+                            (expanded ? ' open' : '') +
+                            '" data-category="' +
+                            safeNm +
+                            '" data-menu-search="' +
+                            esc([key].concat(subs).join(' ').toLowerCase()) +
                             '">' +
-                            '<a href="' +
-                            esc(href) +
-                            '" class="home-menu-accordion-header" style="text-decoration:none;" onclick="if(typeof toggleHomeMobileMenu===\'function\')toggleHomeMobileMenu(false);">' +
+                            '<button type="button" class="home-menu-accordion-header" aria-expanded="' +
+                            expanded +
+                            '" onclick="toggleMenuAccordion(this)">' +
                             '<div class="home-menu-accordion-title">' +
                             '<span class="drawer-cat-dot" aria-hidden="true"></span>' +
                             '<span>' +
@@ -1165,11 +1196,22 @@
                             '<span class="home-menu-link-badge subtle">' +
                             it.count +
                             '</span>' +
-                            '<svg class="home-menu-accordion-arrow" viewBox="0 0 24 24" style="transform:rotate(-90deg);"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
-                            '</div></a></div>'
+                            '<svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+                            '</div></button><div class="home-menu-accordion-panel"><ul class="home-menu-sub-list">' +
+                            '<li><a class="home-menu-sub-viewall" href="' +
+                            esc(href) +
+                            '">View all ' +
+                            safeNm +
+                            '</a></li>' +
+                            subLinks +
+                            '</ul></div></div>'
                         );
                     })
                     .join('');
+                var search = drawer.querySelector('#homeDrawerSearchInput');
+                if (search && search.value && typeof window.filterHomeDrawerMenu === 'function') {
+                    window.filterHomeDrawerMenu(search.value);
+                }
             }
         }
 

@@ -333,7 +333,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         rawQ = rawQ.replace(/\b(sarees|lehengas|gowns|kurtis)\b/g, function (m) {
             return m.slice(0, -1);
         });
-        var words = rawQ.split(/[\s,\-\+]+/).filter(function (w) {
+        var words = rawQ.split(/[\s,+-]+/).filter(function (w) {
             return w.length > 1;
         });
         if (words.length === 0) return safeText;
@@ -682,20 +682,18 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             var role = String(user.type || user.role || '').toLowerCase();
             label.textContent = firstName;
             if (dropWholesaler) {
+                var span = dropWholesaler.querySelector('span');
                 if (role === 'wholesale' || role === 'wholesaler') {
                     dropWholesaler.style.display = 'flex';
                     dropWholesaler.href = '/wholesale.php';
-                    var span = dropWholesaler.querySelector('span');
                     if (span) span.textContent = 'Wholesaler B2B Hub';
                 } else if (role === 'retailer') {
                     dropWholesaler.style.display = 'flex';
                     dropWholesaler.href = '/retailer.php';
-                    var span = dropWholesaler.querySelector('span');
                     if (span) span.textContent = 'Retailer B2B Hub';
                 } else if (role === 'reseller') {
                     dropWholesaler.style.display = 'flex';
                     dropWholesaler.href = '/reseller.php';
-                    var span = dropWholesaler.querySelector('span');
                     if (span) span.textContent = 'Reseller B2B Hub';
                 } else {
                     dropWholesaler.style.display = 'none';

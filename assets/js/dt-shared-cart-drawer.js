@@ -233,7 +233,6 @@
             wrap.dataset.emptyRendered = '0';
             if (footer) footer.style.display = 'flex';
             var html = '';
-            var totalPrice = 0;
             var escCd = function (s) {
                 return String(s == null ? '' : s)
                     .replace(/&/g, '&amp;')

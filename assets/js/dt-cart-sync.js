@@ -565,8 +565,8 @@
         if (curRole === 'wholesaler') curRole = 'wholesale';
         if (curRole === 'retail') curRole = 'customer';
         if (window.isWholesaleUser && curRole === 'guest') curRole = 'wholesale';
-        var isTradeRole = curRole === 'admin' || curRole === 'wholesale' || curRole === 'retailer';
-        if (p.is_purchasable === false || (pSellingType === 'full_set' && !isTradeRole)) {
+        var canBuyFullSet = curRole === 'admin' || curRole === 'wholesale' || curRole === 'retailer';
+        if (p.is_purchasable === false || (pSellingType === 'full_set' && !canBuyFullSet)) {
             dtToast('Full Set catalog lots are exclusively available to verified Retailers and Wholesalers.', 'remove');
             return false;
         }

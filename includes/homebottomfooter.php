@@ -1016,25 +1016,19 @@ $currentSubParam = $_GET['subcategory'] ?? ($_GET['sub'] ?? '');
                     $iconSvg = $catIconMap[$dcSlug] ?? '<svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
                     
                     // Match subcategories cleanly
-                    $subs = $categorySubMap[$dcSlug] ?? ($categorySubMap[strtolower($dcName)] ?? ($defaultCategorySubs[$dcSlug] ?? []));
-                    $hasSubs = !empty($subs);
+                    $subs = $categorySubMap['id_' . (int)($dc['id'] ?? 0)] ?? $categorySubMap[$dcSlug] ?? $categorySubMap[strtolower($dcName)] ?? $defaultCategorySubs[$dcSlug] ?? [];
                 ?>
-                <div class="home-menu-accordion-item <?= ($isDActive && $hasSubs) ? 'open' : '' ?>" data-menu-search="<?= htmlspecialchars(strtolower($dcName . ' ' . $displayLabel)) ?>">
-                    <button type="button" class="home-menu-accordion-header <?= $isDActive ? 'active' : '' ?>" onclick="<?= $hasSubs ? 'toggleMenuAccordion(this)' : 'toggleHomeMobileMenu(false); window.location.href=\'/shop.php?category=' . urlencode($dcName) . '\'' ?>" aria-expanded="<?= ($isDActive && $hasSubs) ? 'true' : 'false' ?>">
+                <div class="home-menu-accordion-item <?= $isDActive ? 'open' : '' ?>" data-category="<?= htmlspecialchars($dcName) ?>" data-menu-search="<?= htmlspecialchars(strtolower($dcName . ' ' . $displayLabel)) ?>">
+                    <button type="button" class="home-menu-accordion-header <?= $isDActive ? 'active' : '' ?>" onclick="toggleMenuAccordion(this)" aria-expanded="<?= $isDActive ? 'true' : 'false' ?>">
                         <div class="home-menu-accordion-title">
                             <?= $iconSvg ?>
                             <span><?= htmlspecialchars($displayLabel) ?></span>
                         </div>
                         <div class="home-menu-accordion-meta">
                             <span class="home-menu-link-badge subtle"><?= htmlspecialchars($dcBadge) ?></span>
-                            <?php if ($hasSubs): ?>
                             <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                            <?php else: ?>
-                            <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24" style="transform:rotate(-90deg);opacity:.7;"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                            <?php endif; ?>
                         </div>
                     </button>
-                    <?php if ($hasSubs): ?>
                     <div class="home-menu-accordion-panel">
                         <ul class="home-menu-sub-list">
                             <li>
@@ -1061,7 +1055,6 @@ $currentSubParam = $_GET['subcategory'] ?? ($_GET['sub'] ?? '');
                             <?php endforeach; ?>
                         </ul>
                     </div>
-                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>
