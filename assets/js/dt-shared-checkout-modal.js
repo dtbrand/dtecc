@@ -136,7 +136,7 @@
         var cart = [];
         try {
             cart = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]') || [];
-        } catch(e) { cart = window.cartState || []; }
+        } catch { cart = window.cartState || []; }
         window.cartState = cart;
 
         if (!cart || cart.length === 0) {
@@ -382,12 +382,12 @@
         var manualForm = document.getElementById('coManualAddressForm');
         var isFormVisible = manualForm && manualForm.style.display === 'block';
 
+        var grid = document.getElementById('coSavedAddressesGrid');
         if (isFormVisible) {
             // Switch back to the selected saved address
             var addresses = window.DT_SAVED_ADDRESSES || [];
             if (addresses.length > 0) {
                 var selectedIdx = 0;
-                var grid = document.getElementById('coSavedAddressesGrid');
                 if (grid) {
                     var selCard = grid.querySelector('.co-address-card.selected');
                     if (selCard) selectedIdx = parseInt(selCard.dataset.idx, 10);
@@ -397,7 +397,6 @@
         } else {
             // User wants to enter a new delivery address
             coSelectedAddressId = null;
-            var grid = document.getElementById('coSavedAddressesGrid');
             if (grid) {
                 grid.querySelectorAll('.co-address-card').forEach(function(c) {
                     c.classList.remove('selected');
@@ -1019,7 +1018,7 @@
                 number: w.order.order_number, amount: w.order.amount, placed: w.placed, path: location.pathname + location.search,
                 cartKey: w.order.cartKey, owner: String((window.DT_LOGGED_USER || {}).id || '')
             }));
-        } catch (e) { /* Private browsing may disable storage. */ }
+        } catch { /* Private browsing may disable storage. */ }
     }
     function pauseUpi() {
         if (!upiWatch) return;
@@ -1038,7 +1037,7 @@
         try {
             var item = JSON.parse(sessionStorage.getItem(pendingKey));
             if (item && previous && item.number === previous.order.order_number) sessionStorage.removeItem(pendingKey);
-        } catch (e) {}
+        } catch { /* Storage can be unavailable in a private tab. */ }
     }
     function paymentTools(visible) {
         [el('coUpiQrSection'), el('coDirectUpiIntentBtn').parentElement,
@@ -1111,7 +1110,7 @@
             if (!response.ok || !data.success) throw new Error('Unavailable');
             w.errors = 0;
             applyReview(w, data);
-        } catch (e) {
+        } catch {
             if (w === upiWatch && w.open && w.read === controller) {
                 w.errors++;
                 setReviewMessage('Unable to check right now. Reconnect and check status. Do not pay again.');
@@ -1196,7 +1195,7 @@
                 if (!res.ok || result.success !== true || result.order_number !== w.order.order_number ||
                     result.amount !== w.order.amount || result.gateway !== 'direct_upi') throw new Error();
                 showUpiLinks(w, result.data, false);
-            } catch (err) {
+            } catch {
                 if (w === upiWatch) setReviewMessage('Unable to show the QR. Check the existing order or contact support.');
             } finally { this.disabled = false; }
         };
@@ -1296,14 +1295,14 @@
                 return;
             }
             openReview({number:number, amount:data.amount, cartKey:'review-only', reviewOnly:true});
-        } catch (e) {
+        } catch {
             showCoNotice('Unable to check that order. Sign in to the original account. Do not pay again.',false);
         }
     };
 
     function recoverUpi() {
         var record;
-        try { record = JSON.parse(sessionStorage.getItem(pendingKey)); } catch (e) { return; }
+        try { record = JSON.parse(sessionStorage.getItem(pendingKey)); } catch { return; }
         if (!record || record.path !== location.pathname + location.search || !/^DT-ORD-[A-Z0-9]{4,12}$/.test(record.number) || !(record.amount > 0) ||
             record.owner !== String((window.DT_LOGGED_USER || {}).id || '') ||
             Date.now()-record.placed > 86400000 || !el('coUpiModalOverlay')) return;
@@ -1392,7 +1391,7 @@
             }
             input.value = '';
             applyReview(w, data);
-        } catch (err) {
+        } catch {
             if (w === upiWatch && w.open) setReviewMessage('Checking whether your reference was saved. Do not pay again.');
         } finally {
             clearTimeout(timeout);
@@ -1453,11 +1452,11 @@
                     });
                 }
             };
-            var rzp = new Razorpay(options);
+            var rzp = new window.Razorpay(options);
             rzp.open();
         }
 
-        if (typeof Razorpay === 'undefined') {
+        if (typeof window.Razorpay === 'undefined') {
             var script = document.createElement('script');
             script.src = 'https://checkout.razorpay.com/v1/checkout.js';
             script.onload = openRzp;
@@ -1543,12 +1542,12 @@
                 detail: { order_number: orderNum, amount: order.amount, items: order.cart || [],
                     payment_method: order.reviewOnly ? 'direct_upi' : activePaymentMethod, payment_status: refId ? 'paid' : 'pending' }
             }));
-        } catch (e) {}
+        } catch { /* A failed widget should not stop order completion. */ }
 
         // Clear cart and sync all storefront widgets + SQL backend immediately without reload
         var freshCart;
         try { freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || []; }
-        catch (e) { freshCart = window.cartState || []; }
+        catch { freshCart = window.cartState || []; }
         if (order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
             (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))) {
             if (typeof window.loadCustomerLiveOrders === 'function') {
@@ -1568,7 +1567,7 @@
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
                 body: JSON.stringify({ action: 'clear', csrf_token: csrfTok })
             }).catch(function() {});
-        } catch (e) {}
+        } catch { /* Refreshing the cart can retry the server sync. */ }
         if (typeof window.dtSyncBadges === 'function') window.dtSyncBadges();
         if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
         if (typeof window.renderCart === 'function') window.renderCart();
@@ -1586,7 +1585,7 @@
             if (typeof window.dtInitPersonalLinkWidget === 'function') {
                 window.dtInitPersonalLinkWidget(true);
             }
-        } catch (e) {}
+        } catch { /* Optional portal widgets must not interrupt checkout. */ }
 
         if (activePaymentMethod === 'whatsapp') {
             window.open(waUrl, '_blank');
