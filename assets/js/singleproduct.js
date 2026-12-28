@@ -2001,16 +2001,42 @@
                 if (!revs.length) {
                     listEl.innerHTML = '';
                     listEl.style.display = 'none';
+                    var oldDots = document.getElementById('pdpLiveRevDots');
+                    if (oldDots) oldDots.style.display = 'none';
+                    var oldAvg = document.getElementById('pdpRevHeroAvg');
+                    if (oldAvg) oldAvg.style.display = 'none';
                     return;
                 }
-                listEl.style.display = 'grid';
+                // Update compact inline summary pill inside the reviews header row
+                var revHero = document.querySelector('#pdpReviewsSection .pdp-reviews-empty-hero');
+                if (revHero && data.stats) {
+                    revHero.classList.add('has-live-reviews');
+                    var avgNum = Number(data.stats.avg_rating || 5).toFixed(1);
+                    var avgEl = document.getElementById('pdpRevHeroAvg');
+                    if (!avgEl) {
+                        avgEl = document.createElement('span');
+                        avgEl.id = 'pdpRevHeroAvg';
+                        avgEl.className = 'pdp-rev-hero-avg';
+                        var starsWrap = revHero.querySelector('.pdp-rev-5stars-wrap');
+                        if (starsWrap && starsWrap.parentNode) {
+                            starsWrap.parentNode.insertBefore(avgEl, starsWrap.nextSibling);
+                        } else {
+                            revHero.insertBefore(avgEl, revHero.firstChild);
+                        }
+                    }
+                    avgEl.style.display = 'inline-flex';
+                    avgEl.textContent = avgNum + ' • ' + revs.length + (revs.length === 1 ? ' Review' : ' Reviews');
+                }
+                listEl.style.display = 'flex';
                 listEl.innerHTML = revs
                     .map(function (r) {
-                        var nm = String(r.customer_name || 'Buyer');
+                        var nm = String(r.customer_name || 'Buyer').trim();
                         var ini = nm.slice(0, 2).toUpperCase();
                         var rt = Math.min(5, Math.max(1, Number(r.rating || 5)));
-                        var starsTxt = '★★★★★'.slice(0, rt) + '☆☆☆☆☆'.slice(0, 5 - rt);
+                        var starsTxt = '★★★★★'.slice(0, rt);
                         var city = String(r.city || '').trim();
+                        var bodyTxt = String(r.review_text || '').trim();
+                        var isLong = bodyTxt.length > 96;
                         var photos = Array.isArray(r.photos) ? r.photos : [];
                         var videos = Array.isArray(r.videos) ? r.videos : [];
                         var mediaHtml = '';
@@ -2040,18 +2066,22 @@
                                 '</div>';
                         }
                         var replyHtml = r.store_reply
-                            ? '<div class="pdp-live-rev-reply"><strong>DT Brand\'s Reply:</strong> ' +
+                            ? '<div class="pdp-live-rev-reply"><strong>DT Brand\'s:</strong> ' +
                               escRevHtml(r.store_reply) +
                               '</div>'
                             : '';
                         return (
                             '<article class="pdp-live-rev-card">' +
                             '<div class="pdp-live-rev-top">' +
-                            '<div class="pdp-live-rev-user"><div class="pdp-live-rev-avatar">' +
+                            '<div class="pdp-live-rev-user">' +
+                            '<div class="pdp-live-rev-avatar">' +
                             escRevHtml(ini) +
-                            '</div><div style="min-width:0;"><strong style="font-size:0.8rem;color:#18130d;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                            '</div>' +
+                            '<div class="pdp-live-rev-who">' +
+                            '<strong class="pdp-live-rev-name">' +
                             escRevHtml(nm) +
-                            '</strong><div class="pdp-live-rev-meta">' +
+                            '</strong>' +
+                            '<div class="pdp-live-rev-meta">' +
                             (city && city !== 'India'
                                 ? '<span class="pdp-live-rev-city">' + escRevHtml(city) + '</span>'
                                 : '') +
@@ -2059,23 +2089,98 @@
                                 ? '<span class="pdp-live-rev-ver">✓ Verified</span>'
                                 : '') +
                             '</div></div></div>' +
-                            '<span class="pdp-live-rev-stars" aria-label="' +
+                            '<span class="pdp-live-rev-rate-pill" aria-label="' +
                             rt +
-                            ' out of 5">' +
+                            ' out of 5"><span class="st">' +
                             starsTxt +
-                            '</span></div>' +
+                            '</span></span></div>' +
+                            '<div class="pdp-live-rev-content">' +
                             (r.review_title
                                 ? '<div class="pdp-live-rev-title">' + escRevHtml(r.review_title) + '</div>'
                                 : '') +
-                            '<p class="pdp-live-rev-body">' +
-                            escRevHtml(r.review_text || '') +
+                            '<p class="pdp-live-rev-body' +
+                            (isLong ? ' is-clamped' : '') +
+                            '">' +
+                            escRevHtml(bodyTxt) +
                             '</p>' +
+                            (isLong
+                                ? '<button type="button" class="pdp-live-rev-more" onclick="var p=this.previousElementSibling;if(!p)return;var c=p.classList.toggle(\'is-clamped\');this.textContent=c?\'Read more\':\'Show less\';">Read more</button>'
+                                : '') +
+                            '</div>' +
                             mediaHtml +
                             replyHtml +
                             '</article>'
                         );
                     })
                     .join('');
+                // Build sleek dot indicator bar beneath the 1-line swipe slider
+                var dotsWrap = document.getElementById('pdpLiveRevDots');
+                if (revs.length > 1) {
+                    if (!dotsWrap) {
+                        dotsWrap = document.createElement('div');
+                        dotsWrap.id = 'pdpLiveRevDots';
+                        dotsWrap.className = 'pdp-live-rev-dots';
+                        listEl.parentNode.insertBefore(dotsWrap, listEl.nextSibling);
+                    }
+                    dotsWrap.style.display = 'flex';
+                    dotsWrap.innerHTML = revs
+                        .map(function (_r, i) {
+                            return (
+                                '<button type="button" class="pdp-live-rev-dot' +
+                                (i === 0 ? ' active' : '') +
+                                '" aria-label="Review ' +
+                                (i + 1) +
+                                '" data-idx="' +
+                                i +
+                                '"></button>'
+                            );
+                        })
+                        .join('');
+                    var syncRevDots = function () {
+                        var cards = listEl.querySelectorAll('.pdp-live-rev-card');
+                        if (!cards.length) return;
+                        var sl = listEl.scrollLeft;
+                        var best = 0;
+                        var bestDist = Infinity;
+                        cards.forEach(function (c, idx) {
+                            var d = Math.abs(c.offsetLeft - listEl.offsetLeft - sl);
+                            if (d < bestDist) {
+                                bestDist = d;
+                                best = idx;
+                            }
+                        });
+                        dotsWrap.querySelectorAll('.pdp-live-rev-dot').forEach(function (dt, idx) {
+                            dt.classList.toggle('active', idx === best);
+                        });
+                    };
+                    dotsWrap.querySelectorAll('.pdp-live-rev-dot').forEach(function (dt) {
+                        dt.addEventListener('click', function () {
+                            var idx = Number(dt.getAttribute('data-idx') || 0);
+                            var target = listEl.querySelectorAll('.pdp-live-rev-card')[idx];
+                            if (target) {
+                                listEl.scrollTo({
+                                    left: Math.max(0, target.offsetLeft - listEl.offsetLeft),
+                                    behavior: 'smooth',
+                                });
+                            }
+                        });
+                    });
+                    if (!listEl._dtDotsBound) {
+                        listEl._dtDotsBound = true;
+                        var revDotTimer = null;
+                        listEl.addEventListener(
+                            'scroll',
+                            function () {
+                                clearTimeout(revDotTimer);
+                                revDotTimer = setTimeout(syncRevDots, 60);
+                            },
+                            { passive: true }
+                        );
+                    }
+                    syncRevDots();
+                } else if (dotsWrap) {
+                    dotsWrap.style.display = 'none';
+                }
             })
             .catch(function () {});
     };
