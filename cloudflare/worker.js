@@ -1697,7 +1697,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported checkout surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi3');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi4');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
     } else {
@@ -2164,7 +2164,22 @@ export default {
             if (path === '/login' || path === '/login.php') {
                 return Response.redirect(new URL('/account.php?tab=login', url.origin).toString(), 302);
             }
-            // Wave 64: Allow Guests to open /checkout.php & /checkout.php?buy_id=... directly (POST /api/orders.php supports guest checkout).
+            // Wave 65: Restore strict Guest login gate on /checkout.php (honored seamlessly by account.html ?redirect= after login)
+            if (
+                (path === '/checkout' || path === '/checkout.php') &&
+                request.method === 'GET' &&
+                !session?.user &&
+                !session?.isAdmin
+            ) {
+                const redir = encodeURIComponent(path + (url.search || ''));
+                return new Response(null, {
+                    status: 302,
+                    headers: {
+                        location: new URL(`/account.php?tab=login&redirect=${redir}`, url.origin).toString(),
+                        'cache-control': 'no-store',
+                    },
+                });
+            }
             if (
                 (path === '/account' || path === '/account.php') &&
                 request.method === 'GET' &&

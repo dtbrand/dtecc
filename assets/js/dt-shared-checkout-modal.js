@@ -144,6 +144,22 @@
             return;
         }
 
+        // Wave 65: Strict login gate before opening Checkout modal for Guests (cart stays saved in localStorage)
+        var authUser =
+            (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id)
+                ? window.DT_LOGGED_USER
+                : (window.DT_CURRENT_USER && window.DT_CURRENT_USER.id)
+                    ? window.DT_CURRENT_USER
+                    : null;
+        if (!authUser) {
+            var curDest = '/checkout.php';
+            if (typeof window.showToast === 'function') {
+                window.showToast('Please sign in to continue checkout');
+            }
+            window.location.href = '/account.php?tab=login&redirect=' + encodeURIComponent(curDest);
+            return;
+        }
+
         coUserEditedFields = {};
         var successOverlay = document.getElementById('coSuccessOverlay');
         if (successOverlay) successOverlay.classList.remove('active');
@@ -181,6 +197,8 @@
             if (newBtn) newBtn.style.display = 'none';
             var saveRow = document.getElementById('coSaveAddressRow');
             if (saveRow) saveRow.style.display = 'none';
+            var manualFormGuest = document.getElementById('coManualAddressForm');
+            if (manualFormGuest) manualFormGuest.style.display = 'block';
             return;
         }
 
