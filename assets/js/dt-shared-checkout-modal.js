@@ -801,7 +801,14 @@
 
         // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
-            var randomHex = 100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+            var range = 900000;
+            var maxUint32 = 0x100000000; // 2^32
+            var limit = Math.floor(maxUint32 / range) * range;
+            var rand;
+            do {
+                rand = crypto.getRandomValues(new Uint32Array(1))[0];
+            } while (rand >= limit);
+            var randomHex = 100000 + (rand % range);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
         }
         if (!coActiveIdempotencyKey) {
