@@ -735,6 +735,20 @@
         if (guardStyle) guardStyle.remove();
     }
 
+    function storefrontNavUrl(href) {
+        var raw = String(href || '').trim();
+        if (!raw || raw.startsWith('#')) return null;
+        try {
+            var url = new URL(raw, document.baseURI || location.href);
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+            if (url.username || url.password || url.origin !== location.origin) return null;
+            if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return null;
+            return url;
+        } catch {
+            return null;
+        }
+    }
+
     var _dtNativeUiReady = false;
     function installNativeAppFeel() {
         if (_dtNativeUiReady) return;
@@ -849,23 +863,8 @@
                     var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
                     if (!a) return;
                     if (a.target === '_blank' || a.hasAttribute('download')) return;
-                    var raw = String(a.getAttribute('href') || '').trim();
-                    if (
-                        !raw ||
-                        raw.startsWith('#') ||
-                        raw.startsWith('javascript:') ||
-                        raw.startsWith('mailto:') ||
-                        raw.startsWith('tel:')
-                    )
-                        return;
-                    try {
-                        var u = new URL(a.href, location.origin);
-                        if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-                        if (u.href === location.href) return;
-                        startNavBar();
-                    } catch {
-                        /* ignore */
-                    }
+                    var u = storefrontNavUrl(a.getAttribute('href'));
+                    if (u && u.href !== location.href) startNavBar();
                 },
                 { passive: true, capture: false }
             );
@@ -945,13 +944,15 @@
             var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
             if (!a) return;
             var href = String(a.getAttribute('href') || '').trim();
-            if (!href || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
+            if (!href.startsWith('/') || href.startsWith('//')) return;
+            var target = storefrontNavUrl(href);
+            if (!target) return;
             if (href.indexOf('logout') !== -1 || href.indexOf('#') === 0 || _dtPrefetched.has(href)) return;
             _dtPrefetched.add(href);
             try {
                 var l = document.createElement('link');
                 l.rel = 'prefetch';
-                l.href = href;
+                l.href = target.href;
                 document.head.appendChild(l);
                 // Speculatively warm product API JSON so PDP opens in 1 click with zero spinner
                 var pm = href.match(/\/product\.php\?id=(\d+)/i);

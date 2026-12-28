@@ -184,14 +184,18 @@ function injectBeforeLastTag(html, tag, snippet) {
 }
 
 function rewriteOriginUrls(text, url) {
-    const s = String(text || '');
-    if (
-        !s ||
-        (s.indexOf('yourdomain.com') === -1 && s.indexOf('YOURDOMAIN.COM') === -1 && !/yourdomain\.com/i.test(s))
-    ) {
-        return s;
-    }
-    return s.replace(/https?:\/\/yourdomain\.com/gi, () => url.origin).replace(/yourdomain\.com/gi, () => url.host);
+    // Templates contain canonical URLs, mailboxes, HTML-quoted links and encoded share messages.
+    const source = String(text || '');
+    const hosts =
+        /(^|[\s"'(>]|&quot;|&#(?:34|39);)(?:(https?:\/\/|\/\/)|([\w.+-]+@))?yourdomain\.com(?=$|[\s"'<>)/?#,]|&quot;|&#(?:34|39);)/gi;
+    const shareLinks = /(^|[\s"'(>=]|%0[ad]|%20)https?%3a%2f%2fyourdomain\.com(?=$|%2f|%3f|%23|[\s"'<>])/gi;
+    return source
+        .replace(hosts, (_, boundary, scheme, mailbox) => {
+            if (mailbox) return boundary + mailbox + url.hostname;
+            if (scheme === '//') return boundary + '//' + url.host;
+            return boundary + (scheme ? url.origin : url.host);
+        })
+        .replace(shareLinks, (_, boundary) => boundary + encodeURIComponent(url.origin));
 }
 
 function replaceSingleLineAssignment(html, marker, replacement) {
@@ -393,7 +397,7 @@ async function handleAdminRoutes(request, url, env, session) {
         );
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -663,7 +667,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     }
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf29"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf29"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1641,10 +1645,41 @@ ${pdpBootstrapLines}
         .filter(Boolean)
         .join('\n');
 
-    const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
-    const storeBrandUpper = escapeHtml(storeBrand.name.toUpperCase());
-    const storeBrandJsAttr = storeBrand.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    const instantSplashBody = `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
+    const storeBrandJson = safeJsonInline(storeBrand);
+    // The script is static. Read the serialized identity as data and use DOM text properties.
+    const instantSplashBody = `<script>(function () {
+        if (!document.documentElement.classList.contains('dt-pwa-boot')) return;
+        try {
+            sessionStorage.setItem('dt_splash_shown', '1');
+            var name = String((window.DT_BRAND && window.DT_BRAND.name) || '');
+            var el = document.createElement('div');
+            el.id = 'dtAppSplash';
+            var ring = document.createElement('div');
+            ring.className = 'dt-spl-ring';
+            var icon = document.createElement('img');
+            icon.src = '/assets/images/icon-192.png?v=3';
+            icon.alt = name;
+            ring.appendChild(icon);
+            var title = document.createElement('div');
+            title.className = 'dt-spl-brand';
+            title.textContent = name.toUpperCase();
+            var subtitle = document.createElement('div');
+            subtitle.className = 'dt-spl-sub';
+            subtitle.textContent = 'Surat • Official Store';
+            var bar = document.createElement('div');
+            bar.className = 'dt-spl-bar';
+            bar.appendChild(document.createElement('span'));
+            el.append(ring, title, subtitle, bar);
+            document.body.insertBefore(el, document.body.firstChild);
+            setTimeout(function () {
+                document.documentElement.classList.remove('dt-pwa-boot');
+                el.classList.add('is-done');
+                setTimeout(function () { el.remove(); }, 240);
+            }, 440);
+        } catch {
+            document.documentElement.classList.remove('dt-pwa-boot');
+        }
+    })();</script>`;
 
     html = applyBrandHtml(html, storeBrand);
     if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
@@ -1661,16 +1696,20 @@ ${pdpBootstrapLines}
         /\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi3'
     );
+    html = html.replace(
+        /\/assets\/js\/dt-shared-hd-download\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-hd-download.js?v=hd2'
+    );
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(
             html,
             '</body>',
-            '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>'
+            '<script src="/assets/js/dt-storefront-live.js?v=spd10" defer></script>'
         );
     } else {
         html = html.replace(
             /\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g,
-            '/assets/js/dt-storefront-live.js?v=spd9'
+            '/assets/js/dt-storefront-live.js?v=spd10'
         );
     }
 

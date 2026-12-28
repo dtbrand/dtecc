@@ -9,10 +9,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import worker from '../cloudflare/worker.js';
 import { routeApiRequest } from '../cloudflare/lib/api-handlers.js';
 import {
     ADMIN_COOKIE,
     ensureRuntimeSchema,
+    getBrandIdentity,
     getSessionContext,
     getSigningSecret,
     signToken,
@@ -1385,6 +1387,62 @@ assert(
         w5RuleOk.json?.supported === true &&
         Number(w5RuleOk.json?.writes_performed) === 0,
     'Worker Wave 5 AI scope/order-IDOR (DT-080/081) & AutoAudit proposal/rule registry parity (DT-077/085) pass'
+);
+
+// Exercise the real Worker with local assets and the suite's in-memory D1 database.
+const storefrontOrigin = 'https://shop.example.test:8443';
+const placeholders = [
+    'Sitemap: https://YOURDOMAIN.com/shop',
+    'admin@yourdomain.com',
+    'copyText(&quot;https://yourdomain.com/api/webhooks&quot;)',
+    'link%3A%0Ahttps%3A%2F%2Fyourdomain.com%2Fshop',
+    'https://yourdomain.com.example.test/shop',
+    'https://images.example.test/yourdomain.com?label=yourdomain.com',
+];
+const pageTemplate =
+    '<html><head></head><body><script src="/assets/js/dt-shared-hd-download.js?v=ex1"></script></body></html>';
+const templateEnv = {
+    ...env,
+    ASSETS: {
+        async fetch(request) {
+            const pathname = new URL(request.url).pathname;
+            if (pathname === '/robots.txt') return new Response(placeholders.join('\n'));
+            if (pathname === '/_pages/contact.html') return new Response(pageTemplate);
+            return new Response('Missing test asset', { status: 404 });
+        },
+    },
+};
+const robots = await worker.fetch(new Request(storefrontOrigin + '/robots.txt'), templateEnv, {});
+assert(
+    robots.ok &&
+        (await robots.text()) ===
+            [
+                'Sitemap: ' + storefrontOrigin + '/shop',
+                'admin@shop.example.test',
+                'copyText(&quot;' + storefrontOrigin + '/api/webhooks&quot;)',
+                'link%3A%0A' + encodeURIComponent(storefrontOrigin) + '%2Fshop',
+                placeholders[4],
+                placeholders[5],
+            ].join('\n'),
+    'Worker replaces only complete placeholder hosts in plain, quoted and encoded links'
+);
+
+const fixtureName = 'Artisan "Silk" & Co. \'A\' <Seasonal> </script>';
+sqlite.prepare("INSERT OR REPLACE INTO settings (key_name, value) VALUES ('store_title', ?)").run(fixtureName);
+await getBrandIdentity(templateEnv, { force: true });
+const page = await worker.fetch(new Request(storefrontOrigin + '/contact'), templateEnv, {});
+const pageHtml = await page.text();
+const brandJson = pageHtml.match(/<script>window\.DT_BRAND=(.+?);<\/script>/)?.[1];
+const splash = pageHtml.split('<body>')[1]?.split('</script>')[0] || '';
+assert(
+    page.ok &&
+        brandJson &&
+        JSON.parse(brandJson).name === fixtureName &&
+        !pageHtml.includes(fixtureName) &&
+        !splash.includes('Artisan') &&
+        splash.includes('icon.alt = name') &&
+        splash.includes('title.textContent = name.toUpperCase()'),
+    'PWA splash keeps quotes and markup in brand data outside executable code'
 );
 
 console.log(`\nWorker P2 Parity Summary: ${passed} PASSED, ${failed} FAILED`);

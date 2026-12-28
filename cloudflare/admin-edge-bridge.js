@@ -2532,22 +2532,17 @@
             HTMLScriptElement.supports('speculationrules');
 
         function isSafeAdminNavUrl(href) {
-            if (
-                !href ||
-                href.startsWith('#') ||
-                href.startsWith('javascript:') ||
-                href.startsWith('mailto:') ||
-                href.startsWith('tel:')
-            )
-                return null;
+            const raw = String(href || '').trim();
+            if (!raw || raw.startsWith('#')) return null;
             let u;
             try {
-                u = new URL(href, window.location.origin);
+                u = new URL(raw, document.baseURI || window.location.href);
             } catch {
                 return null;
             }
-            if (u.origin !== window.location.origin) return null;
-            if (!u.pathname.startsWith('/admin')) return null;
+            if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+            if (u.username || u.password || u.origin !== window.location.origin) return null;
+            if (u.pathname !== '/admin' && !u.pathname.startsWith('/admin/')) return null;
             if (/^\/admin\/(logout|login)/i.test(u.pathname)) return null;
             if (/(delete|remove|download|export|backup)/i.test(u.search)) return null;
             if (u.pathname === window.location.pathname && u.search === window.location.search) return null;

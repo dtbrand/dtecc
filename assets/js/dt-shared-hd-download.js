@@ -76,30 +76,37 @@
         msg += '• 💎 7-Day Fast Doorstep Exchange\n';
         msg += '• 🎁 Complimentary Royal Box Packaging\n\n';
 
-        var fullLink = item.fullUrl || item.url || window.location.href;
-        if (!fullLink.startsWith('http')) {
-            fullLink = window.location.origin + (fullLink.startsWith('/') ? '' : '/') + fullLink;
-        }
+        var fullLink = normalizeMediaUrl(item.fullUrl || item.url) || window.location.href;
         msg += '🔗 *View & Order Online:*\n' + fullLink + '\n\n';
         msg += '💬 *To Order on WhatsApp:* Reply here to book your order directly!';
         return msg;
     }
 
-    /* Helper: Validate if string is a real valid photo URL */
-    function isRealPhoto(src) {
-        if (!src || typeof src !== 'string') return false;
-        var s = src.trim();
-        if (!s || s.indexOf('data:image') !== -1 || s.indexOf('no-image.svg') !== -1) return false;
-        return true;
+    function parseMediaUrl(src) {
+        if (typeof src !== 'string' || !src.trim()) return null;
+        try {
+            var url = new URL(src.trim(), window.location.origin);
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+            if (url.username || url.password) return null;
+            return url;
+        } catch {
+            return null;
+        }
     }
 
-    /* Helper: Validate if string is a real valid direct video file URL */
+    function isRealPhoto(src) {
+        var url = parseMediaUrl(src);
+        return Boolean(url && !url.pathname.endsWith('/no-image.svg'));
+    }
+
+    // Exclude video player pages from the direct-download list. A query string is not a hostname.
     function isRealVideo(src) {
-        if (!src || typeof src !== 'string') return false;
-        var s = src.trim();
-        if (!s || s.indexOf('youtube.com') !== -1 || s.indexOf('youtu.be') !== -1 || s.indexOf('vimeo.com') !== -1)
-            return false;
-        return true;
+        var url = parseMediaUrl(src);
+        if (!url) return false;
+        var host = url.hostname.toLowerCase().replace(/\.$/, '');
+        return !['youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vimeo.com'].some(function (domain) {
+            return host === domain || host.endsWith('.' + domain);
+        });
     }
 
     /* Helper: Get File Extension */
@@ -112,12 +119,8 @@
 
     /* Helper: Normalize URL to absolute */
     function normalizeMediaUrl(url) {
-        if (!url || typeof url !== 'string') return '';
-        var u = url.trim();
-        if (u.startsWith('//')) return window.location.protocol + u;
-        if (u.startsWith('http://') || u.startsWith('https://')) return u;
-        if (u.startsWith('/')) return window.location.origin + u;
-        return window.location.origin + '/' + u;
+        var parsed = parseMediaUrl(url);
+        return parsed ? parsed.href : '';
     }
 
     /* ── MASTER MEDIA COLLECTOR: Photos + Videos ── */
@@ -463,7 +466,7 @@
         var mediaCountText = document.getElementById('smartShareMediaCountText');
 
         if (thumb) {
-            thumb.src = isRealPhoto(currentShareItem.image) ? currentShareItem.image : NO_IMAGE;
+            thumb.src = isRealPhoto(currentShareItem.image) ? normalizeMediaUrl(currentShareItem.image) : NO_IMAGE;
             thumb.alt = currentShareItem.name || '';
         }
         if (name) name.textContent = currentShareItem.name || 'Ethnic Luxury Outfit';
@@ -513,11 +516,7 @@
             }
         }
 
-        var resolvedUrl = currentShareItem.url || window.location.href;
-        if (!resolvedUrl.startsWith('http')) {
-            resolvedUrl = window.location.origin + (resolvedUrl.startsWith('/') ? '' : '/') + resolvedUrl;
-        }
-        currentShareItem.fullUrl = resolvedUrl;
+        currentShareItem.fullUrl = normalizeMediaUrl(currentShareItem.url) || window.location.href;
 
         // Open the Popup Modal
         var overlay = document.getElementById('smartShareOverlay');
