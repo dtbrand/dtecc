@@ -2638,7 +2638,7 @@
     </section>
 
     <!-- ════════════ SECTION 30.5: MASTER LUXURY DESIGNER FOOTER ════════════ -->
-    <link rel="stylesheet" href="/assets/css/footer.css?v=crm33" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/footer.css?v=crm33"></noscript>
+    <link rel="stylesheet" href="/assets/css/footer.css?v=crm34" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/footer.css?v=crm34"></noscript>
 <footer class="dt-master-footer" id="dtMasterFooter">
     <!-- ════ TOP LUXURY TRUST USP RIBBON (1-Line Pure CSS Seamless Marquee) ════ -->
     <div class="dt-footer-perks-ribbon">
@@ -4318,6 +4318,27 @@ body.sort-open .home-smart-bottom-footer {
         document.querySelectorAll('#homeMenuDrawer .home-menu-list li').forEach(function(li) {
             var text = (li.textContent || '').toLowerCase();
             li.style.display = (q === '' || text.indexOf(q) !== -1) ? '' : 'none';
+        });
+        // Auto-hide dangling empty section titles when searching inside drawer
+        document.querySelectorAll('#homeMenuDrawer .home-menu-cat-title').forEach(function(title) {
+            if (q === '') {
+                title.style.display = '';
+                return;
+            }
+            var next = title.nextElementSibling;
+            var hasVisible = false;
+            if (next && next.classList.contains('home-menu-list')) {
+                hasVisible = Array.prototype.some.call(next.querySelectorAll('li'), function(li) {
+                    return li.style.display !== 'none';
+                });
+            } else if (next && next.classList.contains('home-menu-accordions-group')) {
+                hasVisible = Array.prototype.some.call(next.querySelectorAll('.home-menu-accordion-item'), function(it) {
+                    return it.style.display !== 'none';
+                });
+            } else {
+                hasVisible = true;
+            }
+            title.style.display = hasVisible ? '' : 'none';
         });
     };
 
