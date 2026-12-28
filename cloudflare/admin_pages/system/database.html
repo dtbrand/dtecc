@@ -3010,7 +3010,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
                         Database Tools
                     </h1>
-                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Table inspector, size analysis, and one-click OPTIMIZE for all InnoDB tables.</p>
+                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Table inspector, size analysis, and one-click OPTIMIZE for all Cloudflare D1 tables.</p>
                 </div>
                 <div style="display:flex;gap:8px;">
                     <button class="sys-btn-gold" onclick="sysDbOptimize()">
@@ -3032,7 +3032,7 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                     <div class="sys-health-label">Connection</div>
                     <div class="sys-health-value">Active</div>
-                    <div class="sys-health-meta">MySQL PDO Driver</div>
+                    <div class="sys-health-meta">Cloudflare D1 (SQLite)</div>
                 </div>
                 <div class="sys-health-card pass">
                     <div class="sys-health-icon pass">
@@ -4323,9 +4323,9 @@ window.showToast = window.showToast || function(msg, type) {
                 </div>
             </div>
 
-            <!-- MySQL Server Variables -->
+            <!-- D1 Runtime Variables -->
                         <div class="sys-card" style="margin-top:16px;">
-                <div class="sys-card-head"><h3 class="sys-card-title">MySQL Server Variables</h3></div>
+                <div class="sys-card-head"><h3 class="sys-card-title">Cloudflare D1 Runtime Variables</h3></div>
                 <div class="sys-card-body">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
                                         </div>
@@ -4390,7 +4390,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/system/system.js?v=sys3"></script>
+<script src="/admin/system/system.js?v=sys4"></script>
 <script>
 function filterTables() {
     const q = document.getElementById('tableSearch').value.toLowerCase();
@@ -4401,10 +4401,10 @@ function filterTables() {
 async function sysDbOptimize() {
     sysToast('Optimizing and defragmenting database tables…', 'info');
     try {
-        const data = await sysPost('/api/system.php', { action: 'db_optimize', _csrf: 'fa54e9e1b574c3be0918f8af7007fc94' });
+        const data = await sysPost('/api/system.php', { action: 'db_optimize' });
         sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
         if (data.success) setTimeout(() => location.reload(), 2000);
-    } catch(e) { sysToast('Optimize failed.', 'error'); }
+    } catch(e) { sysToast('Optimize failed: ' + (e && e.message ? e.message : 'Error'), 'error'); }
 }
 </script>
 </body>

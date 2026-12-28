@@ -86,16 +86,16 @@ document.head.appendChild(style);
    AJAX HELPER — POST JSON
 ══════════════════════════════════════════ */
 async function sysPost(url, payload) {
-    const csrfToken =
-        (payload && (payload._csrf || payload.csrf_token)) ||
+    const liveCsrf =
         window.DT_ADMIN_CSRF_TOKEN ||
         window.DT_CSRF_TOKEN ||
-        (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value) ||
         (document.querySelector('meta[name="csrf-token"]') &&
             document.querySelector('meta[name="csrf-token"]').content) ||
+        (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value) ||
         '';
+    const csrfToken = liveCsrf || (payload && (payload._csrf || payload.csrf_token)) || '';
     const bodyObj = payload && typeof payload === 'object' ? { ...payload } : {};
-    if (csrfToken && !bodyObj._csrf) bodyObj._csrf = csrfToken;
+    if (csrfToken) bodyObj._csrf = csrfToken;
     const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
     if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
     const res = await fetch(url, {

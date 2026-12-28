@@ -3158,7 +3158,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/system/system.js?v=sys3"></script>
+<script src="/admin/system/system.js?v=sys4"></script>
 <script>
 let pendingMaintenanceEnable = false;
 
@@ -3191,26 +3191,28 @@ document.addEventListener('DOMContentLoaded', function() {
                 const data = await sysPost('/api/system.php', {
                     action: 'maintenance_toggle',
                     enable: pendingMaintenanceEnable ? 1 : 0,
-                    password: pwd,
-                    _csrf: '75be9cea81045721a8f3e632ff9dacf0'
+                    password: pwd
                 });
                 sysToast(data.message || 'Done.', data.success ? 'success' : 'error');
                 if (data.success) setTimeout(() => location.reload(), 1400);
-            } catch (e) { sysToast('Operation failed.', 'error'); }
+            } catch (e) { sysToast('Operation failed: ' + (e && e.message ? e.message : 'Error'), 'error'); }
         };
     }
 });
 
 async function saveMaintConfig() {
-    const data = await sysPost('/api/system.php', {
-        action: 'general',
-        section: 'maintenance',
-        maintenance_message:  document.getElementById('maintMessage').value,
-        maintenance_eta:      document.getElementById('maintEta').value,
-        maintenance_bypass:   document.getElementById('maintBypassIps').value,
-        _csrf: '75be9cea81045721a8f3e632ff9dacf0'
-    });
-    sysToast(data.message || 'Saved.', data.success ? 'success' : 'error');
+    try {
+        const data = await sysPost('/api/system.php', {
+            action: 'general',
+            section: 'maintenance',
+            maintenance_message:  document.getElementById('maintMessage').value,
+            maintenance_eta:      document.getElementById('maintEta').value,
+            maintenance_bypass:   document.getElementById('maintBypassIps').value
+        });
+        sysToast(data.message || 'Saved.', data.success ? 'success' : 'error');
+    } catch (e) {
+        sysToast('Save failed: ' + (e && e.message ? e.message : 'Error'), 'error');
+    }
 }
 </script>
 </body>
