@@ -292,118 +292,118 @@ export async function ensureRuntimeSchema(env) {
             // settings table may not exist yet on a brand-new database; fall through to apply DDL once.
         }
         const alterStmts = [
-        "CREATE TABLE IF NOT EXISTS homepage_sections (id INTEGER PRIMARY KEY AUTOINCREMENT, section_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, subtitle TEXT DEFAULT '', display_order INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1)",
-        "CREATE TABLE IF NOT EXISTS social_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT DEFAULT 'whatsapp', title TEXT NOT NULL, handle TEXT DEFAULT '', url TEXT NOT NULL, display_order INTEGER DEFAULT 1, status TEXT DEFAULT 'active')",
-        "CREATE TABLE IF NOT EXISTS cms_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, content TEXT DEFAULT '', status TEXT DEFAULT 'published', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
-        "ALTER TABLE orders ADD COLUMN notes TEXT DEFAULT ''",
-        'ALTER TABLE cart_items ADD COLUMN variant_id INTEGER DEFAULT NULL',
-        "ALTER TABLE cart_items ADD COLUMN lot_type TEXT DEFAULT 'single'",
-        "ALTER TABLE categories ADD COLUMN subcategories_json TEXT DEFAULT '[]'",
-        "ALTER TABLE brands ADD COLUMN description TEXT DEFAULT ''",
-        "ALTER TABLE brands ADD COLUMN tier TEXT DEFAULT 'Primary Flagship'",
-        "ALTER TABLE attributes ADD COLUMN type TEXT DEFAULT 'Text Badge / Pill'",
-        "ALTER TABLE banners ADD COLUMN image_mobile_url TEXT DEFAULT ''",
-        "ALTER TABLE announcements ADD COLUMN title TEXT DEFAULT ''",
-        "ALTER TABLE announcements ADD COLUMN placement TEXT DEFAULT 'top_bar'",
-        "ALTER TABLE customers ADD COLUMN business_name TEXT DEFAULT ''",
-        "ALTER TABLE customers ADD COLUMN tier TEXT DEFAULT 'Standard'",
-        'ALTER TABLE customers ADD COLUMN credit_limit REAL DEFAULT 0',
-        'ALTER TABLE customers ADD COLUMN outstanding_balance REAL DEFAULT 0',
-        'ALTER TABLE customers ADD COLUMN commission_rate REAL DEFAULT 15',
-        'ALTER TABLE customers ADD COLUMN total_orders INTEGER DEFAULT 0',
-        'ALTER TABLE customers ADD COLUMN lifetime_spend REAL DEFAULT 0',
-        'ALTER TABLE customers ADD COLUMN gst_verified INTEGER DEFAULT 0',
-        "ALTER TABLE customers ADD COLUMN kyc_status TEXT DEFAULT 'pending'",
-        'ALTER TABLE addresses ADD COLUMN is_billing_default INTEGER DEFAULT 0',
-        "ALTER TABLE reviews ADD COLUMN admin_reply TEXT DEFAULT ''",
-        "ALTER TABLE reviews ADD COLUMN rejection_reason TEXT DEFAULT ''",
-        "ALTER TABLE reviews ADD COLUMN customer_email TEXT DEFAULT ''",
-        "ALTER TABLE reviews ADD COLUMN customer_phone TEXT DEFAULT ''",
-        'ALTER TABLE reviews ADD COLUMN user_id INTEGER DEFAULT 0',
-        "ALTER TABLE reviews ADD COLUMN city TEXT DEFAULT ''",
-        "ALTER TABLE reviews ADD COLUMN photos_json TEXT DEFAULT '[]'",
-        "ALTER TABLE reviews ADD COLUMN videos_json TEXT DEFAULT '[]'",
-        'ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN is_bestseller INTEGER DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN is_new_arrival INTEGER DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN subcategory_id INTEGER DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN customer_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN customer_sale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN sale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN reseller_sale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN wholesale_sale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN full_set_retailer_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN full_set_retailer_sale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN full_set_wholesale_price REAL DEFAULT 0',
-        'ALTER TABLE products ADD COLUMN full_set_wholesale_sale_price REAL DEFAULT 0',
-        "ALTER TABLE products ADD COLUMN videos_json TEXT DEFAULT '[]'",
-        "ALTER TABLE products ADD COLUMN embeds_json TEXT DEFAULT '[]'",
-        "ALTER TABLE products ADD COLUMN meta_title TEXT DEFAULT ''",
-        "ALTER TABLE products ADD COLUMN meta_description TEXT DEFAULT ''",
-        "ALTER TABLE products ADD COLUMN brand TEXT DEFAULT 'DT Brand''s'",
-        "ALTER TABLE brands ADD COLUMN country TEXT DEFAULT 'India'",
-        "ALTER TABLE brands ADD COLUMN meta_title TEXT DEFAULT ''",
-        "ALTER TABLE brands ADD COLUMN meta_description TEXT DEFAULT ''",
-        "ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT '/assets/images/product2.png'",
-        "ALTER TABLE inventory_ledger ADD COLUMN movement_type TEXT DEFAULT 'adjustment'",
-        'ALTER TABLE inventory_ledger ADD COLUMN adjustment_qty INTEGER DEFAULT 0',
-        'ALTER TABLE coupons ADD COLUMN usage_limit INTEGER DEFAULT 1000',
-        'ALTER TABLE coupons ADD COLUMN used_count INTEGER DEFAULT 0',
-        'ALTER TABLE coupons ADD COLUMN starts_at TEXT DEFAULT NULL',
-        'ALTER TABLE coupons ADD COLUMN expires_at TEXT DEFAULT NULL',
-        "ALTER TABLE subcategories ADD COLUMN image TEXT DEFAULT ''",
-        "ALTER TABLE subcategories ADD COLUMN banner_image TEXT DEFAULT ''",
-        'ALTER TABLE subcategories ADD COLUMN display_order INTEGER DEFAULT 1',
-        'ALTER TABLE subcategories ADD COLUMN is_featured INTEGER DEFAULT 0',
-        "ALTER TABLE subcategories ADD COLUMN display_style TEXT DEFAULT 'Grid'",
-        'ALTER TABLE subcategories ADD COLUMN updated_at TEXT DEFAULT NULL',
-        'ALTER TABLE products ADD COLUMN retailer_sale_price REAL DEFAULT 0',
-        "ALTER TABLE product_variants ADD COLUMN color_hex TEXT DEFAULT ''",
-        'ALTER TABLE product_variants ADD COLUMN retailer_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN retail_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN retailer_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN wholesale_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN reseller_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN customer_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN customer_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN full_set_retailer_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN full_set_wholesale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN full_set_retailer_sale_price REAL DEFAULT NULL',
-        'ALTER TABLE product_variants ADD COLUMN full_set_wholesale_sale_price REAL DEFAULT NULL',
-        "ALTER TABLE product_variants ADD COLUMN selling_type TEXT DEFAULT 'single_piece'",
-        "ALTER TABLE orders ADD COLUMN billing_address TEXT DEFAULT ''",
-        "ALTER TABLE orders ADD COLUMN billing_firm TEXT DEFAULT ''",
-        "ALTER TABLE orders ADD COLUMN billing_gstin TEXT DEFAULT ''",
-        'ALTER TABLE orders ADD COLUMN wallet_discount REAL DEFAULT 0',
-        'ALTER TABLE orders ADD COLUMN taxable_amount REAL DEFAULT 0',
-        "ALTER TABLE orders ADD COLUMN gst_mode TEXT DEFAULT 'inclusive'",
-        'ALTER TABLE orders ADD COLUMN cgst_amount REAL DEFAULT 0',
-        'ALTER TABLE orders ADD COLUMN sgst_amount REAL DEFAULT 0',
-        'ALTER TABLE orders ADD COLUMN igst_amount REAL DEFAULT 0',
-        'ALTER TABLE orders ADD COLUMN cod_fee REAL DEFAULT 0',
-        'ALTER TABLE orders ADD COLUMN other_charges REAL DEFAULT 0',
-        "ALTER TABLE orders ADD COLUMN payment_gateway TEXT DEFAULT ''",
-        "ALTER TABLE orders ADD COLUMN gateway_payment_id TEXT DEFAULT ''",
-        "ALTER TABLE orders ADD COLUMN updated_at TEXT DEFAULT NULL",
-        "ALTER TABLE integrations ADD COLUMN description TEXT DEFAULT ''",
-        "ALTER TABLE curated_collections ADD COLUMN tagline TEXT DEFAULT ''",
-        "ALTER TABLE curated_collections ADD COLUMN badge TEXT DEFAULT ''",
-        'ALTER TABLE curated_collections ADD COLUMN is_featured INTEGER DEFAULT 0',
-        "ALTER TABLE curated_collections ADD COLUMN start_date TEXT DEFAULT ''",
-        "ALTER TABLE curated_collections ADD COLUMN end_date TEXT DEFAULT ''",
-        "ALTER TABLE returns ADD COLUMN qc_status TEXT DEFAULT 'pending'",
-        "ALTER TABLE returns ADD COLUMN notes TEXT DEFAULT ''",
-        "ALTER TABLE categories ADD COLUMN short_desc TEXT DEFAULT ''",
-        'ALTER TABLE categories ADD COLUMN parent_id INTEGER DEFAULT 0',
-        'ALTER TABLE categories ADD COLUMN is_featured INTEGER DEFAULT 0',
-        "ALTER TABLE categories ADD COLUMN display_style TEXT DEFAULT 'Banner + Grid'",
-        'ALTER TABLE categories ADD COLUMN show_menu INTEGER DEFAULT 1',
-        'ALTER TABLE categories ADD COLUMN show_home INTEGER DEFAULT 1',
-        'ALTER TABLE categories ADD COLUMN show_search INTEGER DEFAULT 1',
-        'ALTER TABLE categories ADD COLUMN show_filters INTEGER DEFAULT 1',
-        'ALTER TABLE categories ADD COLUMN updated_at TEXT DEFAULT NULL',
-        `CREATE TABLE IF NOT EXISTS wa_conversations (
+            "CREATE TABLE IF NOT EXISTS homepage_sections (id INTEGER PRIMARY KEY AUTOINCREMENT, section_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, subtitle TEXT DEFAULT '', display_order INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1)",
+            "CREATE TABLE IF NOT EXISTS social_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT DEFAULT 'whatsapp', title TEXT NOT NULL, handle TEXT DEFAULT '', url TEXT NOT NULL, display_order INTEGER DEFAULT 1, status TEXT DEFAULT 'active')",
+            "CREATE TABLE IF NOT EXISTS cms_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, content TEXT DEFAULT '', status TEXT DEFAULT 'published', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+            "ALTER TABLE orders ADD COLUMN notes TEXT DEFAULT ''",
+            'ALTER TABLE cart_items ADD COLUMN variant_id INTEGER DEFAULT NULL',
+            "ALTER TABLE cart_items ADD COLUMN lot_type TEXT DEFAULT 'single'",
+            "ALTER TABLE categories ADD COLUMN subcategories_json TEXT DEFAULT '[]'",
+            "ALTER TABLE brands ADD COLUMN description TEXT DEFAULT ''",
+            "ALTER TABLE brands ADD COLUMN tier TEXT DEFAULT 'Primary Flagship'",
+            "ALTER TABLE attributes ADD COLUMN type TEXT DEFAULT 'Text Badge / Pill'",
+            "ALTER TABLE banners ADD COLUMN image_mobile_url TEXT DEFAULT ''",
+            "ALTER TABLE announcements ADD COLUMN title TEXT DEFAULT ''",
+            "ALTER TABLE announcements ADD COLUMN placement TEXT DEFAULT 'top_bar'",
+            "ALTER TABLE customers ADD COLUMN business_name TEXT DEFAULT ''",
+            "ALTER TABLE customers ADD COLUMN tier TEXT DEFAULT 'Standard'",
+            'ALTER TABLE customers ADD COLUMN credit_limit REAL DEFAULT 0',
+            'ALTER TABLE customers ADD COLUMN outstanding_balance REAL DEFAULT 0',
+            'ALTER TABLE customers ADD COLUMN commission_rate REAL DEFAULT 15',
+            'ALTER TABLE customers ADD COLUMN total_orders INTEGER DEFAULT 0',
+            'ALTER TABLE customers ADD COLUMN lifetime_spend REAL DEFAULT 0',
+            'ALTER TABLE customers ADD COLUMN gst_verified INTEGER DEFAULT 0',
+            "ALTER TABLE customers ADD COLUMN kyc_status TEXT DEFAULT 'pending'",
+            'ALTER TABLE addresses ADD COLUMN is_billing_default INTEGER DEFAULT 0',
+            "ALTER TABLE reviews ADD COLUMN admin_reply TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN rejection_reason TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN customer_email TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN customer_phone TEXT DEFAULT ''",
+            'ALTER TABLE reviews ADD COLUMN user_id INTEGER DEFAULT 0',
+            "ALTER TABLE reviews ADD COLUMN city TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN photos_json TEXT DEFAULT '[]'",
+            "ALTER TABLE reviews ADD COLUMN videos_json TEXT DEFAULT '[]'",
+            'ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN is_bestseller INTEGER DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN is_new_arrival INTEGER DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN subcategory_id INTEGER DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN customer_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN customer_sale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN sale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN reseller_sale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN wholesale_sale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN full_set_retailer_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN full_set_retailer_sale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN full_set_wholesale_price REAL DEFAULT 0',
+            'ALTER TABLE products ADD COLUMN full_set_wholesale_sale_price REAL DEFAULT 0',
+            "ALTER TABLE products ADD COLUMN videos_json TEXT DEFAULT '[]'",
+            "ALTER TABLE products ADD COLUMN embeds_json TEXT DEFAULT '[]'",
+            "ALTER TABLE products ADD COLUMN meta_title TEXT DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN meta_description TEXT DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN brand TEXT DEFAULT 'DT Brand''s'",
+            "ALTER TABLE brands ADD COLUMN country TEXT DEFAULT 'India'",
+            "ALTER TABLE brands ADD COLUMN meta_title TEXT DEFAULT ''",
+            "ALTER TABLE brands ADD COLUMN meta_description TEXT DEFAULT ''",
+            "ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT '/assets/images/product2.png'",
+            "ALTER TABLE inventory_ledger ADD COLUMN movement_type TEXT DEFAULT 'adjustment'",
+            'ALTER TABLE inventory_ledger ADD COLUMN adjustment_qty INTEGER DEFAULT 0',
+            'ALTER TABLE coupons ADD COLUMN usage_limit INTEGER DEFAULT 1000',
+            'ALTER TABLE coupons ADD COLUMN used_count INTEGER DEFAULT 0',
+            'ALTER TABLE coupons ADD COLUMN starts_at TEXT DEFAULT NULL',
+            'ALTER TABLE coupons ADD COLUMN expires_at TEXT DEFAULT NULL',
+            "ALTER TABLE subcategories ADD COLUMN image TEXT DEFAULT ''",
+            "ALTER TABLE subcategories ADD COLUMN banner_image TEXT DEFAULT ''",
+            'ALTER TABLE subcategories ADD COLUMN display_order INTEGER DEFAULT 1',
+            'ALTER TABLE subcategories ADD COLUMN is_featured INTEGER DEFAULT 0',
+            "ALTER TABLE subcategories ADD COLUMN display_style TEXT DEFAULT 'Grid'",
+            'ALTER TABLE subcategories ADD COLUMN updated_at TEXT DEFAULT NULL',
+            'ALTER TABLE products ADD COLUMN retailer_sale_price REAL DEFAULT 0',
+            "ALTER TABLE product_variants ADD COLUMN color_hex TEXT DEFAULT ''",
+            'ALTER TABLE product_variants ADD COLUMN retailer_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN retail_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN retailer_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN wholesale_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN reseller_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN customer_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN customer_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN full_set_retailer_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN full_set_wholesale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN full_set_retailer_sale_price REAL DEFAULT NULL',
+            'ALTER TABLE product_variants ADD COLUMN full_set_wholesale_sale_price REAL DEFAULT NULL',
+            "ALTER TABLE product_variants ADD COLUMN selling_type TEXT DEFAULT 'single_piece'",
+            "ALTER TABLE orders ADD COLUMN billing_address TEXT DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN billing_firm TEXT DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN billing_gstin TEXT DEFAULT ''",
+            'ALTER TABLE orders ADD COLUMN wallet_discount REAL DEFAULT 0',
+            'ALTER TABLE orders ADD COLUMN taxable_amount REAL DEFAULT 0',
+            "ALTER TABLE orders ADD COLUMN gst_mode TEXT DEFAULT 'inclusive'",
+            'ALTER TABLE orders ADD COLUMN cgst_amount REAL DEFAULT 0',
+            'ALTER TABLE orders ADD COLUMN sgst_amount REAL DEFAULT 0',
+            'ALTER TABLE orders ADD COLUMN igst_amount REAL DEFAULT 0',
+            'ALTER TABLE orders ADD COLUMN cod_fee REAL DEFAULT 0',
+            'ALTER TABLE orders ADD COLUMN other_charges REAL DEFAULT 0',
+            "ALTER TABLE orders ADD COLUMN payment_gateway TEXT DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN gateway_payment_id TEXT DEFAULT ''",
+            'ALTER TABLE orders ADD COLUMN updated_at TEXT DEFAULT NULL',
+            "ALTER TABLE integrations ADD COLUMN description TEXT DEFAULT ''",
+            "ALTER TABLE curated_collections ADD COLUMN tagline TEXT DEFAULT ''",
+            "ALTER TABLE curated_collections ADD COLUMN badge TEXT DEFAULT ''",
+            'ALTER TABLE curated_collections ADD COLUMN is_featured INTEGER DEFAULT 0',
+            "ALTER TABLE curated_collections ADD COLUMN start_date TEXT DEFAULT ''",
+            "ALTER TABLE curated_collections ADD COLUMN end_date TEXT DEFAULT ''",
+            "ALTER TABLE returns ADD COLUMN qc_status TEXT DEFAULT 'pending'",
+            "ALTER TABLE returns ADD COLUMN notes TEXT DEFAULT ''",
+            "ALTER TABLE categories ADD COLUMN short_desc TEXT DEFAULT ''",
+            'ALTER TABLE categories ADD COLUMN parent_id INTEGER DEFAULT 0',
+            'ALTER TABLE categories ADD COLUMN is_featured INTEGER DEFAULT 0',
+            "ALTER TABLE categories ADD COLUMN display_style TEXT DEFAULT 'Banner + Grid'",
+            'ALTER TABLE categories ADD COLUMN show_menu INTEGER DEFAULT 1',
+            'ALTER TABLE categories ADD COLUMN show_home INTEGER DEFAULT 1',
+            'ALTER TABLE categories ADD COLUMN show_search INTEGER DEFAULT 1',
+            'ALTER TABLE categories ADD COLUMN show_filters INTEGER DEFAULT 1',
+            'ALTER TABLE categories ADD COLUMN updated_at TEXT DEFAULT NULL',
+            `CREATE TABLE IF NOT EXISTS wa_conversations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             phone TEXT NOT NULL UNIQUE,
             customer_id INTEGER DEFAULT NULL,
@@ -423,7 +423,7 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS wa_messages (
+            `CREATE TABLE IF NOT EXISTS wa_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER NOT NULL,
             direction TEXT NOT NULL DEFAULT 'outbound',
@@ -440,12 +440,12 @@ export async function ensureRuntimeSchema(env) {
             error_message TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        "ALTER TABLE wa_messages ADD COLUMN media_type TEXT DEFAULT ''",
-        "ALTER TABLE wa_messages ADD COLUMN media_id TEXT DEFAULT ''",
-        "ALTER TABLE wa_messages ADD COLUMN media_filename TEXT DEFAULT ''",
-        "DELETE FROM wa_messages WHERE provider_msg_id IS NOT NULL AND provider_msg_id != '' AND id NOT IN (SELECT MIN(id) FROM wa_messages WHERE provider_msg_id IS NOT NULL AND provider_msg_id != '' GROUP BY provider_msg_id)",
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_msg_pid_uniq ON wa_messages(provider_msg_id) WHERE provider_msg_id IS NOT NULL AND provider_msg_id != ''",
-        `CREATE TABLE IF NOT EXISTS theme_versions (
+            "ALTER TABLE wa_messages ADD COLUMN media_type TEXT DEFAULT ''",
+            "ALTER TABLE wa_messages ADD COLUMN media_id TEXT DEFAULT ''",
+            "ALTER TABLE wa_messages ADD COLUMN media_filename TEXT DEFAULT ''",
+            "DELETE FROM wa_messages WHERE provider_msg_id IS NOT NULL AND provider_msg_id != '' AND id NOT IN (SELECT MIN(id) FROM wa_messages WHERE provider_msg_id IS NOT NULL AND provider_msg_id != '' GROUP BY provider_msg_id)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_msg_pid_uniq ON wa_messages(provider_msg_id) WHERE provider_msg_id IS NOT NULL AND provider_msg_id != ''",
+            `CREATE TABLE IF NOT EXISTS theme_versions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             version_code TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
@@ -461,7 +461,7 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS user_dashboard_config (
+            `CREATE TABLE IF NOT EXISTS user_dashboard_config (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             admin_id INTEGER NOT NULL DEFAULT 0,
             role_name TEXT NOT NULL DEFAULT 'super_admin',
@@ -470,7 +470,7 @@ export async function ensureRuntimeSchema(env) {
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(admin_id, role_name)
         )`,
-        `CREATE TABLE IF NOT EXISTS ai_providers (
+            `CREATE TABLE IF NOT EXISTS ai_providers (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             provider_key TEXT NOT NULL UNIQUE,
             display_name TEXT NOT NULL,
@@ -487,7 +487,7 @@ export async function ensureRuntimeSchema(env) {
             last_checked_at TEXT DEFAULT NULL,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS ai_knowledge_docs (
+            `CREATE TABLE IF NOT EXISTS ai_knowledge_docs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             doc_key TEXT NOT NULL UNIQUE,
             title TEXT NOT NULL,
@@ -498,7 +498,7 @@ export async function ensureRuntimeSchema(env) {
             updated_by INTEGER DEFAULT NULL,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS ai_conversations (
+            `CREATE TABLE IF NOT EXISTS ai_conversations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             session_key TEXT NOT NULL,
             user_role TEXT DEFAULT 'guest',
@@ -509,7 +509,7 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS ai_messages (
+            `CREATE TABLE IF NOT EXISTS ai_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER NOT NULL,
             sender TEXT NOT NULL DEFAULT 'user',
@@ -519,7 +519,7 @@ export async function ensureRuntimeSchema(env) {
             products_json TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS ai_action_logs (
+            `CREATE TABLE IF NOT EXISTS ai_action_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER DEFAULT NULL,
             channel TEXT DEFAULT 'storefront',
@@ -537,7 +537,7 @@ export async function ensureRuntimeSchema(env) {
             latency_ms INTEGER DEFAULT 0,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS audit_runs (
+            `CREATE TABLE IF NOT EXISTS audit_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             run_uid TEXT NOT NULL UNIQUE,
             trigger_source TEXT DEFAULT 'manual',
@@ -551,7 +551,7 @@ export async function ensureRuntimeSchema(env) {
             started_at TEXT DEFAULT NULL,
             completed_at TEXT DEFAULT NULL
         )`,
-        `CREATE TABLE IF NOT EXISTS audit_findings (
+            `CREATE TABLE IF NOT EXISTS audit_findings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             run_id INTEGER DEFAULT NULL,
             code TEXT NOT NULL,
@@ -569,7 +569,7 @@ export async function ensureRuntimeSchema(env) {
             last_seen_at TEXT DEFAULT NULL,
             resolved_at TEXT DEFAULT NULL
         )`,
-        `CREATE TABLE IF NOT EXISTS audit_repair_proposals (
+            `CREATE TABLE IF NOT EXISTS audit_repair_proposals (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             finding_id INTEGER DEFAULT NULL,
             action_key TEXT NOT NULL,
@@ -584,7 +584,7 @@ export async function ensureRuntimeSchema(env) {
             executed_at TEXT DEFAULT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS automation_rules (
+            `CREATE TABLE IF NOT EXISTS automation_rules (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             rule_key TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
@@ -598,20 +598,20 @@ export async function ensureRuntimeSchema(env) {
             created_by INTEGER DEFAULT NULL,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, api_key_env_var, last_status) VALUES
+            `INSERT OR IGNORE INTO ai_providers (provider_key, display_name, base_url, model_id, is_enabled, is_default, api_key_env_var, last_status) VALUES
             ('gemini', 'Google Gemini API', 'https://generativelanguage.googleapis.com/v1beta', 'gemini-2.5-flash', 0, 1, 'GEMINI_API_KEY', 'unconfigured'),
             ('openai', 'OpenAI API', 'https://api.openai.com/v1', 'gpt-4o-mini', 0, 0, 'OPENAI_API_KEY', 'unconfigured'),
             ('anthropic', 'Anthropic Claude API', 'https://api.anthropic.com/v1', 'claude-3-5-sonnet-latest', 0, 0, 'ANTHROPIC_API_KEY', 'unconfigured'),
             ('deepseek', 'DeepSeek API', 'https://api.deepseek.com/v1', 'deepseek-chat', 0, 0, 'DEEPSEEK_API_KEY', 'unconfigured')`,
-        `INSERT OR IGNORE INTO ai_knowledge_docs (doc_key, title, category, role_scope, content, is_active) VALUES
+            `INSERT OR IGNORE INTO ai_knowledge_docs (doc_key, title, category, role_scope, content, is_active) VALUES
             ('b2b-kyc-policy', 'B2B Account Approval & MCQ Rules', 'b2b', 'all', 'Retail customer accounts activate immediately upon registration. Wholesale, Retailer, and Reseller B2B trade registrations enter pending status for admin KYC review before accessing wholesale rates or Full Set assortment bundles. Full Set orders require all active color/size assortment variants to be in stock.', 1),
             ('shipping-dispatch-policy', 'Surat Depot Dispatch & Free Shipping', 'shipping', 'all', 'Orders ship from our Surat Textile Market depot. Standard zones apply Gujarat Local, West & North Express, and Pan-India delivery slabs with free retail shipping threshold configured in live checkout settings.', 1),
             ('payments-concierge-policy', 'Verified Payment Methods & WhatsApp Support', 'policy', 'all', 'We accept server-verified Razorpay, Cashfree, Direct UPI QR (917046363528@okaxis, MCC 5691), and eligible COD orders. Official WhatsApp concierge support is +91 70463 63528.', 1)`,
-        `INSERT OR IGNORE INTO automation_rules (rule_key, name, trigger_event, condition_json, action_type, action_config_json, is_enabled) VALUES
+            `INSERT OR IGNORE INTO automation_rules (rule_key, name, trigger_event, condition_json, action_type, action_config_json, is_enabled) VALUES
             ('daily_health_watchdog', 'Daily System & Data Integrity Audit', 'daily.schedule', '{"cron":"0 3 * * *"}', 'run_auto_audit', '{"apply_safe_repairs":false,"record_proposals":true}', 1),
             ('low_stock_alert_digest', 'Low Stock Threshold Watchdog', 'stock.threshold_crossed', '{"threshold":25}', 'create_audit_finding', '{"severity":"medium","notify_admin":true}', 1),
             ('b2b_pending_review_alert', 'Pending B2B KYC Queue Reminder', 'customer.registered', '{"types":["wholesale","retailer","reseller"]}', 'queue_admin_notice', '{"target":"admin_inbox"}', 1)`,
-        `CREATE TABLE IF NOT EXISTS admin_roles (
+            `CREATE TABLE IF NOT EXISTS admin_roles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             slug TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
@@ -620,7 +620,7 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS admin_role_permissions (
+            `CREATE TABLE IF NOT EXISTS admin_role_permissions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             role_slug TEXT NOT NULL,
             module TEXT NOT NULL,
@@ -628,7 +628,7 @@ export async function ensureRuntimeSchema(env) {
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(role_slug, module, action)
         )`,
-        `CREATE TABLE IF NOT EXISTS admin_sessions (
+            `CREATE TABLE IF NOT EXISTS admin_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             session_id TEXT NOT NULL UNIQUE,
             user_id INTEGER NOT NULL,
@@ -642,7 +642,7 @@ export async function ensureRuntimeSchema(env) {
             last_activity TEXT DEFAULT CURRENT_TIMESTAMP,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS admin_login_audit (
+            `CREATE TABLE IF NOT EXISTS admin_login_audit (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER DEFAULT NULL,
             attempted_identity TEXT NOT NULL,
@@ -652,7 +652,7 @@ export async function ensureRuntimeSchema(env) {
             failure_reason TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS security_events (
+            `CREATE TABLE IF NOT EXISTS security_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             category TEXT NOT NULL,
             severity TEXT NOT NULL DEFAULT 'info',
@@ -666,7 +666,7 @@ export async function ensureRuntimeSchema(env) {
             user_agent TEXT DEFAULT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS product_price_history (
+            `CREATE TABLE IF NOT EXISTS product_price_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             product_id INTEGER NOT NULL,
             product_type TEXT NOT NULL DEFAULT 'single_piece',
@@ -680,7 +680,7 @@ export async function ensureRuntimeSchema(env) {
             change_reason TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS notifications (
+            `CREATE TABLE IF NOT EXISTS notifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER DEFAULT NULL,
             customer_id INTEGER DEFAULT NULL,
@@ -691,33 +691,33 @@ export async function ensureRuntimeSchema(env) {
             is_read INTEGER NOT NULL DEFAULT 0,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )`,
-        `ALTER TABLE notifications_log ADD COLUMN mode TEXT DEFAULT 'dispatch'`,
-        `ALTER TABLE notifications_log ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0`,
-        `ALTER TABLE notifications_log ADD COLUMN last_retry_at TEXT DEFAULT NULL`,
-        `ALTER TABLE notifications_log ADD COLUMN queued_at TEXT DEFAULT NULL`,
-        `ALTER TABLE notifications_log ADD COLUMN sent_at TEXT DEFAULT NULL`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON orders(customer_phone)`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_fulfillment ON orders(fulfillment_status)`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status)`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_channel ON orders(channel)`,
-        `CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at)`,
-        `CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)`,
-        `CREATE INDEX IF NOT EXISTS idx_order_items_product_id ON order_items(product_id)`,
-        `CREATE INDEX IF NOT EXISTS idx_products_status ON products(status)`,
-        `CREATE INDEX IF NOT EXISTS idx_products_category_name ON products(category_name)`,
-        `CREATE INDEX IF NOT EXISTS idx_products_sku ON products(sku)`,
-        `CREATE INDEX IF NOT EXISTS idx_product_variants_product_id ON product_variants(product_id)`,
-        `CREATE INDEX IF NOT EXISTS idx_customers_type_status ON customers(type, status)`,
-        `CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)`,
-        `CREATE INDEX IF NOT EXISTS idx_customers_created_at ON customers(created_at)`,
-        `CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews(product_id, status)`,
-        `CREATE INDEX IF NOT EXISTS idx_support_tickets_cust_status ON support_tickets(customer_id, status)`,
-        `CREATE INDEX IF NOT EXISTS idx_returns_order_number ON returns(order_number)`,
-        `CREATE INDEX IF NOT EXISTS idx_shipments_order_number ON shipments(order_number)`,
-        `CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number)`,
-        `CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number)`,
-    ];
+            `ALTER TABLE notifications_log ADD COLUMN mode TEXT DEFAULT 'dispatch'`,
+            `ALTER TABLE notifications_log ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0`,
+            `ALTER TABLE notifications_log ADD COLUMN last_retry_at TEXT DEFAULT NULL`,
+            `ALTER TABLE notifications_log ADD COLUMN queued_at TEXT DEFAULT NULL`,
+            `ALTER TABLE notifications_log ADD COLUMN sent_at TEXT DEFAULT NULL`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON orders(customer_phone)`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_fulfillment ON orders(fulfillment_status)`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status)`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_channel ON orders(channel)`,
+            `CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_order_items_product_id ON order_items(product_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_products_status ON products(status)`,
+            `CREATE INDEX IF NOT EXISTS idx_products_category_name ON products(category_name)`,
+            `CREATE INDEX IF NOT EXISTS idx_products_sku ON products(sku)`,
+            `CREATE INDEX IF NOT EXISTS idx_product_variants_product_id ON product_variants(product_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_customers_type_status ON customers(type, status)`,
+            `CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)`,
+            `CREATE INDEX IF NOT EXISTS idx_customers_created_at ON customers(created_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews(product_id, status)`,
+            `CREATE INDEX IF NOT EXISTS idx_support_tickets_cust_status ON support_tickets(customer_id, status)`,
+            `CREATE INDEX IF NOT EXISTS idx_returns_order_number ON returns(order_number)`,
+            `CREATE INDEX IF NOT EXISTS idx_shipments_order_number ON shipments(order_number)`,
+            `CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number)`,
+            `CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number)`,
+        ];
         // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
         const chunkSize = 15;
         for (let i = 0; i < alterStmts.length; i += chunkSize) {
@@ -748,7 +748,10 @@ export async function ensureRuntimeSchema(env) {
     return runtimeSchemaPromise;
 }
 
-export async function pushNotification(env, { user_id = null, customer_id = null, type = 'info', title = '', message = '', link = '' } = {}) {
+export async function pushNotification(
+    env,
+    { user_id = null, customer_id = null, type = 'info', title = '', message = '', link = '' } = {}
+) {
     if (!env?.DB || !title || !message) return 0;
     try {
         const res = await env.DB.prepare(
@@ -990,9 +993,7 @@ export function normalizeProduct(row, userRole = 'guest') {
             ? Math.round(((strikePrice - effectivePrice) / strikePrice) * 100)
             : 0;
     const saveAmount =
-        hasRoleSale && strikePrice > effectivePrice && strikePrice > 0
-            ? Math.round(strikePrice - effectivePrice)
-            : 0;
+        hasRoleSale && strikePrice > effectivePrice && strikePrice > 0 ? Math.round(strikePrice - effectivePrice) : 0;
 
     const cleanPrimary = String(row.primary_image || '').trim();
     const rawGallery = safeParseJsonArray(row.gallery_json, cleanPrimary ? [cleanPrimary] : []);
@@ -1975,7 +1976,9 @@ export async function getWalletForCustomer(env, customerId) {
         .bind(cid)
         .first()
         .catch(() => null);
-    const phone10 = String(custRow?.phone || '').replace(/\D+/g, '').slice(-10);
+    const phone10 = String(custRow?.phone || '')
+        .replace(/\D+/g, '')
+        .slice(-10);
 
     const [w, txRes, ordRes] = await Promise.all([
         env.DB.prepare('SELECT balance, pending_payout, lifetime_earned FROM wallets WHERE customer_id = ? LIMIT 1')
@@ -2412,227 +2415,244 @@ export async function enrichB2bOrders(env, rawOrders) {
 
     return orders
         .filter((o) => {
-            const fs = String(o.fulfillment_status || o.order_status || o.status || '').trim().toLowerCase();
-            const os = String(o.order_state || '').trim().toLowerCase();
+            const fs = String(o.fulfillment_status || o.order_status || o.status || '')
+                .trim()
+                .toLowerCase();
+            const os = String(o.order_state || '')
+                .trim()
+                .toLowerCase();
             return fs !== 'cancelled' && fs !== 'canceled' && os !== 'cancelled' && os !== 'canceled';
         })
         .map((ord) => {
-        const oid = Number(ord.id || 0);
-        const items = itemsByOrder.get(oid) || [];
-        const first = items[0] || null;
-        const itemQtySum = items.reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0);
-        const qty = items.length > 0 ? itemQtySum : Math.max(1, Number(ord.items_count || ord.qty || 1));
-        const total = Number(ord.total_amount ?? ord.total ?? 0);
-        const couponDisc = Number(ord.discount_amount ?? ord.discount ?? 0);
-        const walletDisc = Number(ord.wallet_discount ?? 0);
-        const shippingFee = Number(ord.shipping_fee ?? 0);
-        const codFee = Number(ord.cod_fee ?? 0);
-        const otherCharges = Number(ord.other_charges ?? 0);
-        let subtotal = Number(ord.subtotal ?? ord.sub_total ?? 0);
-        if (subtotal <= 0 && items.length > 0) {
-            subtotal = Math.round(items.reduce((s, it) => s + Number(it.total_price || 0), 0) * 100) / 100;
-        }
-        const netGoods = Math.max(0, Math.round((subtotal - couponDisc - walletDisc) * 100) / 100);
-        const gstMode = String(ord.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
-        const gstRate = Number(ord.gst_rate ?? 5) >= 0 ? Number(ord.gst_rate ?? 5) : 5;
-        let tax = Number(ord.gst_amount ?? ord.tax_amount ?? ord.tax ?? 0);
-        let taxableAmount = Number(ord.taxable_amount ?? 0);
-        if (tax <= 0 && gstRate > 0 && netGoods > 0) {
-            if (gstMode === 'inclusive') {
-                taxableAmount = Math.round((netGoods / (1 + gstRate / 100)) * 100) / 100;
-                tax = Math.round((netGoods - taxableAmount) * 100) / 100;
-            } else {
-                taxableAmount = netGoods;
-                tax = Math.round(netGoods * (gstRate / 100) * 100) / 100;
+            const oid = Number(ord.id || 0);
+            const items = itemsByOrder.get(oid) || [];
+            const first = items[0] || null;
+            const itemQtySum = items.reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0);
+            const qty = items.length > 0 ? itemQtySum : Math.max(1, Number(ord.items_count || ord.qty || 1));
+            const total = Number(ord.total_amount ?? ord.total ?? 0);
+            const couponDisc = Number(ord.discount_amount ?? ord.discount ?? 0);
+            const walletDisc = Number(ord.wallet_discount ?? 0);
+            const shippingFee = Number(ord.shipping_fee ?? 0);
+            const codFee = Number(ord.cod_fee ?? 0);
+            const otherCharges = Number(ord.other_charges ?? 0);
+            let subtotal = Number(ord.subtotal ?? ord.sub_total ?? 0);
+            if (subtotal <= 0 && items.length > 0) {
+                subtotal = Math.round(items.reduce((s, it) => s + Number(it.total_price || 0), 0) * 100) / 100;
             }
-        } else if (taxableAmount <= 0 && netGoods > 0) {
-            taxableAmount =
-                gstMode === 'inclusive'
-                    ? Math.round((netGoods - tax) * 100) / 100
-                    : netGoods;
-        }
-        const shipStateLower = String(ord.state || ord.shipping_state || '').toLowerCase();
-        const isIntraState = !shipStateLower || shipStateLower.includes('gujarat') || shipStateLower.includes('24');
-        let cgstAmount = Number(ord.cgst_amount ?? 0);
-        let sgstAmount = Number(ord.sgst_amount ?? 0);
-        let igstAmount = Number(ord.igst_amount ?? 0);
-        if (tax > 0 && cgstAmount <= 0 && sgstAmount <= 0 && igstAmount <= 0) {
-            if (isIntraState) {
-                cgstAmount = Math.round((tax / 2) * 100) / 100;
-                sgstAmount = Math.round((tax - cgstAmount) * 100) / 100;
-            } else {
-                igstAmount = tax;
+            const netGoods = Math.max(0, Math.round((subtotal - couponDisc - walletDisc) * 100) / 100);
+            const gstMode =
+                String(ord.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+            const gstRate = Number(ord.gst_rate ?? 5) >= 0 ? Number(ord.gst_rate ?? 5) : 5;
+            let tax = Number(ord.gst_amount ?? ord.tax_amount ?? ord.tax ?? 0);
+            let taxableAmount = Number(ord.taxable_amount ?? 0);
+            if (tax <= 0 && gstRate > 0 && netGoods > 0) {
+                if (gstMode === 'inclusive') {
+                    taxableAmount = Math.round((netGoods / (1 + gstRate / 100)) * 100) / 100;
+                    tax = Math.round((netGoods - taxableAmount) * 100) / 100;
+                } else {
+                    taxableAmount = netGoods;
+                    tax = Math.round(netGoods * (gstRate / 100) * 100) / 100;
+                }
+            } else if (taxableAmount <= 0 && netGoods > 0) {
+                taxableAmount = gstMode === 'inclusive' ? Math.round((netGoods - tax) * 100) / 100 : netGoods;
             }
-        }
-        const discount = couponDisc;
-        if (subtotal <= 0 && total > 0) {
-            subtotal = Math.max(0, Math.round((total - (gstMode === 'exclusive' ? tax : 0) - shippingFee - codFee - otherCharges + couponDisc + walletDisc) * 100) / 100);
-        }
-        const unitPrice =
-            first && Number(first.unit_price) > 0
-                ? Number(first.unit_price)
-                : qty > 0 && subtotal > 0
-                  ? Math.round((subtotal / qty) * 100) / 100
-                  : 0;
-        const orderNumber = ord.order_number || `ORD-${oid}`;
-        const ordNumKey = String(orderNumber).trim().toUpperCase();
-        const latestShip = shipmentsByOrd.get(ordNumKey) || null;
-        const shipmentEvents = shipLogsByOrd.get(ordNumKey) || [];
-        const realAwb = String(ord.tracking_number || latestShip?.awb_number || ord.awb || '').trim();
-        const realCourier = String(ord.courier_name || latestShip?.carrier || ord.courier || '').trim();
-        const trackingUrl = buildCarrierTrackingUrl(
-            realCourier,
-            realAwb,
-            latestShip?.tracking_url || ord.tracking_url || ''
-        );
-        const productName = first
-            ? `${first.product_title}${items.length > 1 ? ` (+${items.length - 1} more)` : ''}`
-            : ord.productName || ord.product_name || `Order #${orderNumber}`;
-        const rawStatus = ord.fulfillment_status || ord.order_status || ord.status || 'processing';
-        const statusDisplay = mapOrderDisplayStatus(rawStatus);
-        const fulLow = String(rawStatus || 'processing')
-            .trim()
-            .toLowerCase();
-        const isCancelledOrder = fulLow === 'cancelled' || fulLow === 'canceled' || fulLow === 'rejected';
-        const isDeliveredOrder = fulLow === 'delivered' || fulLow === 'completed';
-        const isPreShipStatus = [
-            'pending',
-            'confirmed',
-            'processing',
-            'packed',
-            'ready_to_dispatch',
-            'unfulfilled',
-            'placed',
-            'new',
-        ].includes(fulLow);
-        const isShippedOrder =
-            !isDeliveredOrder &&
-            !isCancelledOrder &&
-            (['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
-                fulLow
-            ) ||
-                Boolean(realAwb));
-        const isPreShipCancelable =
-            !isCancelledOrder && !isDeliveredOrder && !isShippedOrder && isPreShipStatus && !realAwb;
-        let cancelWindowOpen = false;
-        let cancelWindowMinsLeft = 0;
-        if (isPreShipCancelable) {
-            const cRaw = String(ord.created_at || ord.date || '').trim();
-            if (cRaw) {
-                const cIso = cRaw.includes('T')
-                    ? cRaw
-                    : cRaw.replace(' ', 'T') + (cRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(cRaw) ? '' : 'Z');
-                const cMs = Date.parse(cIso);
-                if (!Number.isNaN(cMs)) {
-                    const cancelWinMs = 4 * 60 * 60 * 1000;
-                    const cElapsed = Date.now() - cMs;
-                    if (cElapsed >= -60000 && cElapsed <= cancelWinMs) {
-                        cancelWindowOpen = true;
-                        cancelWindowMinsLeft = Math.max(0, Math.ceil((cancelWinMs - Math.max(0, cElapsed)) / 60000));
+            const shipStateLower = String(ord.state || ord.shipping_state || '').toLowerCase();
+            const isIntraState = !shipStateLower || shipStateLower.includes('gujarat') || shipStateLower.includes('24');
+            let cgstAmount = Number(ord.cgst_amount ?? 0);
+            let sgstAmount = Number(ord.sgst_amount ?? 0);
+            let igstAmount = Number(ord.igst_amount ?? 0);
+            if (tax > 0 && cgstAmount <= 0 && sgstAmount <= 0 && igstAmount <= 0) {
+                if (isIntraState) {
+                    cgstAmount = Math.round((tax / 2) * 100) / 100;
+                    sgstAmount = Math.round((tax - cgstAmount) * 100) / 100;
+                } else {
+                    igstAmount = tax;
+                }
+            }
+            const discount = couponDisc;
+            if (subtotal <= 0 && total > 0) {
+                subtotal = Math.max(
+                    0,
+                    Math.round(
+                        (total -
+                            (gstMode === 'exclusive' ? tax : 0) -
+                            shippingFee -
+                            codFee -
+                            otherCharges +
+                            couponDisc +
+                            walletDisc) *
+                            100
+                    ) / 100
+                );
+            }
+            const unitPrice =
+                first && Number(first.unit_price) > 0
+                    ? Number(first.unit_price)
+                    : qty > 0 && subtotal > 0
+                      ? Math.round((subtotal / qty) * 100) / 100
+                      : 0;
+            const orderNumber = ord.order_number || `ORD-${oid}`;
+            const ordNumKey = String(orderNumber).trim().toUpperCase();
+            const latestShip = shipmentsByOrd.get(ordNumKey) || null;
+            const shipmentEvents = shipLogsByOrd.get(ordNumKey) || [];
+            const realAwb = String(ord.tracking_number || latestShip?.awb_number || ord.awb || '').trim();
+            const realCourier = String(ord.courier_name || latestShip?.carrier || ord.courier || '').trim();
+            const trackingUrl = buildCarrierTrackingUrl(
+                realCourier,
+                realAwb,
+                latestShip?.tracking_url || ord.tracking_url || ''
+            );
+            const productName = first
+                ? `${first.product_title}${items.length > 1 ? ` (+${items.length - 1} more)` : ''}`
+                : ord.productName || ord.product_name || `Order #${orderNumber}`;
+            const rawStatus = ord.fulfillment_status || ord.order_status || ord.status || 'processing';
+            const statusDisplay = mapOrderDisplayStatus(rawStatus);
+            const fulLow = String(rawStatus || 'processing')
+                .trim()
+                .toLowerCase();
+            const isCancelledOrder = fulLow === 'cancelled' || fulLow === 'canceled' || fulLow === 'rejected';
+            const isDeliveredOrder = fulLow === 'delivered' || fulLow === 'completed';
+            const isPreShipStatus = [
+                'pending',
+                'confirmed',
+                'processing',
+                'packed',
+                'ready_to_dispatch',
+                'unfulfilled',
+                'placed',
+                'new',
+            ].includes(fulLow);
+            const isShippedOrder =
+                !isDeliveredOrder &&
+                !isCancelledOrder &&
+                (['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
+                    fulLow
+                ) ||
+                    Boolean(realAwb));
+            const isPreShipCancelable =
+                !isCancelledOrder && !isDeliveredOrder && !isShippedOrder && isPreShipStatus && !realAwb;
+            let cancelWindowOpen = false;
+            let cancelWindowMinsLeft = 0;
+            if (isPreShipCancelable) {
+                const cRaw = String(ord.created_at || ord.date || '').trim();
+                if (cRaw) {
+                    const cIso = cRaw.includes('T')
+                        ? cRaw
+                        : cRaw.replace(' ', 'T') + (cRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(cRaw) ? '' : 'Z');
+                    const cMs = Date.parse(cIso);
+                    if (!Number.isNaN(cMs)) {
+                        const cancelWinMs = 4 * 60 * 60 * 1000;
+                        const cElapsed = Date.now() - cMs;
+                        if (cElapsed >= -60000 && cElapsed <= cancelWinMs) {
+                            cancelWindowOpen = true;
+                            cancelWindowMinsLeft = Math.max(
+                                0,
+                                Math.ceil((cancelWinMs - Math.max(0, cElapsed)) / 60000)
+                            );
+                        }
                     }
                 }
             }
-        }
-        const canCancelOrder = isPreShipCancelable && cancelWindowOpen;
+            const canCancelOrder = isPreShipCancelable && cancelWindowOpen;
 
-        let deliveredAtRaw = '';
-        if (isDeliveredOrder) {
-            deliveredAtRaw = String(ord.delivered_at || '').trim();
-            if (!deliveredAtRaw && shipmentEvents.length > 0) {
-                const delivEv = shipmentEvents.find((ev) =>
-                    String(ev.status || ev.event_type || ev.description || '')
-                        .toLowerCase()
-                        .includes('deliver')
-                );
-                if (delivEv) deliveredAtRaw = String(delivEv.created_at || delivEv.timestamp || '').trim();
-            }
-            if (!deliveredAtRaw) {
-                deliveredAtRaw = String(
-                    latestShip?.updated_at || latestShip?.created_at || ord.updated_at || ord.created_at || ''
-                ).trim();
-            }
-        }
-        let returnWindowOpen = false;
-        let returnWindowHoursLeft = 0;
-        let deliveredMs = NaN;
-        if (isDeliveredOrder && deliveredAtRaw) {
-            const iso = deliveredAtRaw.includes('T')
-                ? deliveredAtRaw
-                : deliveredAtRaw.replace(' ', 'T') +
-                  (deliveredAtRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(deliveredAtRaw) ? '' : 'Z');
-            deliveredMs = Date.parse(iso);
-            if (!Number.isNaN(deliveredMs)) {
-                const windowMs = 3 * 24 * 60 * 60 * 1000;
-                const elapsed = Date.now() - deliveredMs;
-                if (elapsed >= -60000 && elapsed <= windowMs) {
-                    returnWindowOpen = true;
-                    returnWindowHoursLeft = Math.max(0, Math.ceil((windowMs - Math.max(0, elapsed)) / 3600000));
+            let deliveredAtRaw = '';
+            if (isDeliveredOrder) {
+                deliveredAtRaw = String(ord.delivered_at || '').trim();
+                if (!deliveredAtRaw && shipmentEvents.length > 0) {
+                    const delivEv = shipmentEvents.find((ev) =>
+                        String(ev.status || ev.event_type || ev.description || '')
+                            .toLowerCase()
+                            .includes('deliver')
+                    );
+                    if (delivEv) deliveredAtRaw = String(delivEv.created_at || delivEv.timestamp || '').trim();
+                }
+                if (!deliveredAtRaw) {
+                    deliveredAtRaw = String(
+                        latestShip?.updated_at || latestShip?.created_at || ord.updated_at || ord.created_at || ''
+                    ).trim();
                 }
             }
-        }
+            let returnWindowOpen = false;
+            let returnWindowHoursLeft = 0;
+            let deliveredMs = NaN;
+            if (isDeliveredOrder && deliveredAtRaw) {
+                const iso = deliveredAtRaw.includes('T')
+                    ? deliveredAtRaw
+                    : deliveredAtRaw.replace(' ', 'T') +
+                      (deliveredAtRaw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(deliveredAtRaw) ? '' : 'Z');
+                deliveredMs = Date.parse(iso);
+                if (!Number.isNaN(deliveredMs)) {
+                    const windowMs = 3 * 24 * 60 * 60 * 1000;
+                    const elapsed = Date.now() - deliveredMs;
+                    if (elapsed >= -60000 && elapsed <= windowMs) {
+                        returnWindowOpen = true;
+                        returnWindowHoursLeft = Math.max(0, Math.ceil((windowMs - Math.max(0, elapsed)) / 3600000));
+                    }
+                }
+            }
 
-        return {
-            ...ord,
-            db_id: oid,
-            id: orderNumber,
-            order_number: orderNumber,
-            delivered_at: deliveredAtRaw,
-            delivered_at_display: deliveredAtRaw ? formatReadableOrderDate(deliveredAtRaw) : '',
-            can_cancel: canCancelOrder,
-            cancel_window_open: cancelWindowOpen,
-            cancel_window_mins_left: cancelWindowMinsLeft,
-            is_shipped: isShippedOrder,
-            is_delivered: isDeliveredOrder,
-            return_window_open: returnWindowOpen,
-            return_window_hours_left: returnWindowHoursLeft,
-            created_at: ord.created_at || '',
-            created_at_display: formatReadableOrderDateTime(ord.created_at || ord.date || ''),
-            date: formatReadableOrderDate(ord.created_at || ord.date || ''),
-            productName,
-            category: first?.category || ord.category || 'Ethnic Wear',
-            sku: first?.sku || ord.sku || `LOT-${oid}`,
-            hsn: first?.hsn || '5407',
-            qty,
-            items_count: qty,
-            unitPrice,
-            unit_price: unitPrice,
-            subtotal,
-            taxable_amount: taxableAmount,
-            gst_rate: gstRate,
-            gst_mode: gstMode,
-            tax,
-            gst_amount: tax,
-            cgst_amount: cgstAmount,
-            sgst_amount: sgstAmount,
-            igst_amount: igstAmount,
-            is_intra_state: isIntraState,
-            discount,
-            discount_amount: discount,
-            wallet_discount: walletDisc,
-            shipping_fee: shippingFee,
-            cod_fee: codFee,
-            other_charges: otherCharges,
-            total,
-            total_amount: total,
-            payment: ord.payment_method || ord.payment || 'Online Payment',
-            payment_method: ord.payment_method || ord.payment || 'Online Payment',
-            payment_status: ord.payment_status || 'pending',
-            status: statusDisplay,
-            fulfillment_status: ord.fulfillment_status || rawStatus,
-            order_status: ord.order_status || rawStatus,
-            awb: realAwb,
-            tracking_number: realAwb,
-            courier: realCourier,
-            courier_name: realCourier,
-            tracking_url: trackingUrl,
-            shipment_status: latestShip?.status || ord.fulfillment_status || rawStatus,
-            shipment_created_at:
-                latestShip?.created_at_display || formatReadableOrderDateTime(latestShip?.created_at || ''),
-            shipment_events: shipmentEvents,
-            image: first?.image || ord.image || '/assets/images/placeholder-product.svg',
-            items,
-        };
-    });
+            return {
+                ...ord,
+                db_id: oid,
+                id: orderNumber,
+                order_number: orderNumber,
+                delivered_at: deliveredAtRaw,
+                delivered_at_display: deliveredAtRaw ? formatReadableOrderDate(deliveredAtRaw) : '',
+                can_cancel: canCancelOrder,
+                cancel_window_open: cancelWindowOpen,
+                cancel_window_mins_left: cancelWindowMinsLeft,
+                is_shipped: isShippedOrder,
+                is_delivered: isDeliveredOrder,
+                return_window_open: returnWindowOpen,
+                return_window_hours_left: returnWindowHoursLeft,
+                created_at: ord.created_at || '',
+                created_at_display: formatReadableOrderDateTime(ord.created_at || ord.date || ''),
+                date: formatReadableOrderDate(ord.created_at || ord.date || ''),
+                productName,
+                category: first?.category || ord.category || 'Ethnic Wear',
+                sku: first?.sku || ord.sku || `LOT-${oid}`,
+                hsn: first?.hsn || '5407',
+                qty,
+                items_count: qty,
+                unitPrice,
+                unit_price: unitPrice,
+                subtotal,
+                taxable_amount: taxableAmount,
+                gst_rate: gstRate,
+                gst_mode: gstMode,
+                tax,
+                gst_amount: tax,
+                cgst_amount: cgstAmount,
+                sgst_amount: sgstAmount,
+                igst_amount: igstAmount,
+                is_intra_state: isIntraState,
+                discount,
+                discount_amount: discount,
+                wallet_discount: walletDisc,
+                shipping_fee: shippingFee,
+                cod_fee: codFee,
+                other_charges: otherCharges,
+                total,
+                total_amount: total,
+                payment: ord.payment_method || ord.payment || 'Online Payment',
+                payment_method: ord.payment_method || ord.payment || 'Online Payment',
+                payment_status: ord.payment_status || 'pending',
+                status: statusDisplay,
+                fulfillment_status: ord.fulfillment_status || rawStatus,
+                order_status: ord.order_status || rawStatus,
+                awb: realAwb,
+                tracking_number: realAwb,
+                courier: realCourier,
+                courier_name: realCourier,
+                tracking_url: trackingUrl,
+                shipment_status: latestShip?.status || ord.fulfillment_status || rawStatus,
+                shipment_created_at:
+                    latestShip?.created_at_display || formatReadableOrderDateTime(latestShip?.created_at || ''),
+                shipment_events: shipmentEvents,
+                image: first?.image || ord.image || '/assets/images/placeholder-product.svg',
+                items,
+            };
+        });
 }
 
 export function computeB2bDashboardSummary(orders, cust, wallet, channel = 'wholesale') {
@@ -2950,13 +2970,20 @@ export async function getBrandIdentity(env, opts = {}) {
         const rawEmail = m.support_email || m.contact_support_email || '';
         const cleanEmail = rawEmail && !/arniya\.in|yourdomain\.com/i.test(rawEmail) ? rawEmail : '';
         const waDigits =
-            (m.contact_whatsapp_hotline || m.whatsapp_number || m.support_phone || fallback.whatsapp).replace(/\D+/g, '') ||
-            fallback.whatsapp;
+            (m.contact_whatsapp_hotline || m.whatsapp_number || m.support_phone || fallback.whatsapp).replace(
+                /\D+/g,
+                ''
+            ) || fallback.whatsapp;
         const identity = {
             name: primaryName,
             legal_name: legalName,
             tagline: m.store_tagline || fallback.tagline,
-            phone: m.whatsapp_display || m.support_phone || m.contact_whatsapp_hotline || m.whatsapp_number || fallback.phone,
+            phone:
+                m.whatsapp_display ||
+                m.support_phone ||
+                m.contact_whatsapp_hotline ||
+                m.whatsapp_number ||
+                fallback.phone,
             whatsapp: waDigits,
             email: cleanEmail,
             logo_url: m.logo_url || m.site_logo || m.brand_logo || fallback.logo_url,
@@ -2998,11 +3025,7 @@ export function applyBrandHtml(html, brand) {
         return src;
     }
 
-    const htmlSafe = rawName
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    const htmlSafe = rawName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const jsSingleSafe = rawName
         .replace(/\\/g, '\\\\')
         .replace(/'/g, "\\'")
@@ -3055,11 +3078,13 @@ export function applyBrandHtml(html, brand) {
         const sStart = src.indexOf('<script', pos);
         if (sStart === -1) {
             const tail = src.slice(pos);
-            out += tail.indexOf('Hanuman') !== -1 || tail.indexOf('hanuman') !== -1 ? replaceInText(tail, htmlSafe) : tail;
+            out +=
+                tail.indexOf('Hanuman') !== -1 || tail.indexOf('hanuman') !== -1 ? replaceInText(tail, htmlSafe) : tail;
             break;
         }
         const chunk = src.slice(pos, sStart);
-        out += chunk.indexOf('Hanuman') !== -1 || chunk.indexOf('hanuman') !== -1 ? replaceInText(chunk, htmlSafe) : chunk;
+        out +=
+            chunk.indexOf('Hanuman') !== -1 || chunk.indexOf('hanuman') !== -1 ? replaceInText(chunk, htmlSafe) : chunk;
         const openEnd = src.indexOf('>', sStart + 7);
         if (openEnd === -1) {
             out += src.slice(sStart);
@@ -3132,7 +3157,10 @@ export async function getStorePricingSettings(env, opts = {}) {
         const cfg = {
             free_shipping_threshold: parseNonNeg(m.free_shipping_threshold, defaults.free_shipping_threshold),
             flat_shipping_retail: parseNonNeg(m.flat_shipping_retail, defaults.flat_shipping_retail),
-            flat_shipping_trade: parseNonNeg(m.flat_shipping_trade, parseNonNeg(m.flat_shipping_retail, defaults.flat_shipping_trade)),
+            flat_shipping_trade: parseNonNeg(
+                m.flat_shipping_trade,
+                parseNonNeg(m.flat_shipping_retail, defaults.flat_shipping_trade)
+            ),
             gst_enabled: gstEnabled,
             gst_mode: gstMode,
             gst_rate_apparel: parseNonNeg(m.gst_rate_apparel ?? m.tax_rate, defaults.gst_rate_apparel),
@@ -3157,7 +3185,10 @@ export async function computeOrderPricing(env, opts = {}) {
     const rawSubtotal =
         opts.subtotal !== undefined && Number(opts.subtotal) >= 0
             ? Number(opts.subtotal)
-            : items.reduce((s, it) => s + Number(it.total_price ?? Number(it.unit_price || 0) * Number(it.quantity || 1)), 0);
+            : items.reduce(
+                  (s, it) => s + Number(it.total_price ?? Number(it.unit_price || 0) * Number(it.quantity || 1)),
+                  0
+              );
     const subtotal = round2(Math.max(0, rawSubtotal));
     const couponDiscount = round2(Math.max(0, Math.min(subtotal, Number(opts.couponDiscount ?? opts.discount ?? 0))));
     const afterCoupon = round2(Math.max(0, subtotal - couponDiscount));
@@ -3190,7 +3221,9 @@ export async function computeOrderPricing(env, opts = {}) {
     }
 
     const sellerLower = String(cfg.seller_state || '24-Gujarat').toLowerCase();
-    const buyerLower = String(opts.state || '').toLowerCase().trim();
+    const buyerLower = String(opts.state || '')
+        .toLowerCase()
+        .trim();
     const isIntraState =
         !buyerLower ||
         ((sellerLower.includes('gujarat') || sellerLower.includes('24')) &&

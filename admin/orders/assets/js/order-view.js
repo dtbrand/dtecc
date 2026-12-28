@@ -1650,12 +1650,20 @@
                 const qtyVal = order.items_count || 25;
 
                 const escLbl = (v) =>
-                    String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-                const rawPay = String(order.payment_method || order.payment || currentOrder.payment_method || currentOrder.payment || '').toLowerCase();
+                    String(v == null ? '' : v).replace(
+                        /[&<>"']/g,
+                        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+                    );
+                const rawPay = String(
+                    order.payment_method || order.payment || currentOrder.payment_method || currentOrder.payment || ''
+                ).toLowerCase();
                 const isCod = rawPay.includes('cod') || rawPay.includes('cash on delivery');
                 const amtNum = Number(order.amount || order.total || currentOrder.total || 0);
                 const rawTrkStr = String(order.tracking || '').trim();
-                const isFakeLocalAwb = /^LOCAL-DISPATCH-/i.test(rawTrkStr) || /^DELH[0-9A-F]{8,}$/i.test(rawTrkStr) || /^DLV-[0-9A-F]{6,}$/i.test(rawTrkStr);
+                const isFakeLocalAwb =
+                    /^LOCAL-DISPATCH-/i.test(rawTrkStr) ||
+                    /^DELH[0-9A-F]{8,}$/i.test(rawTrkStr) ||
+                    /^DLV-[0-9A-F]{6,}$/i.test(rawTrkStr);
                 const realAwb = rawTrkStr && rawTrkStr !== '-' && rawTrkStr !== '—' && !isFakeLocalAwb ? rawTrkStr : '';
                 const payBadgeHtml = isCod
                     ? `<span style="font-size:10.5px; font-weight:800; border:2px solid #B91C1C; padding:3px 10px; border-radius:4px; background:#FEF2F2; color:#991B1B; letter-spacing:0.5px; display:inline-block;">COD${amtNum > 0 ? ' • ₹' + Math.round(amtNum).toLocaleString('en-IN') : ''}</span>`

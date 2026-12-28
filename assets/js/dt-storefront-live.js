@@ -43,7 +43,9 @@
                 return (p === 'hero' || p === 'slider' || p === '') && st === 'active';
             })
             .sort(function (a, b) {
-                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                return (
+                    Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0)
+                );
             });
 
         if (heroSlides.length === 0) {
@@ -71,7 +73,11 @@
             return;
         }
         // Skip DOM teardown when Worker Edge SSR already rendered these exact slides
-        if (!sliderWrap.dataset.dtHeroKey && window.DT_SSR_LIVE_CONTENT && Array.isArray(window.DT_SSR_LIVE_CONTENT.banners)) {
+        if (
+            !sliderWrap.dataset.dtHeroKey &&
+            window.DT_SSR_LIVE_CONTENT &&
+            Array.isArray(window.DT_SSR_LIVE_CONTENT.banners)
+        ) {
             var ssrKey = window.DT_SSR_LIVE_CONTENT.banners
                 .filter(function (b) {
                     var p = String(b.placement || 'hero').toLowerCase();
@@ -79,7 +85,10 @@
                     return (p === 'hero' || p === 'slider' || p === '') && st === 'active';
                 })
                 .sort(function (a, b) {
-                    return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                    return (
+                        Number(a.display_order || 0) - Number(b.display_order || 0) ||
+                        Number(a.id || 0) - Number(b.id || 0)
+                    );
                 })
                 .map(function (b) {
                     return [
@@ -113,14 +122,9 @@
                 var explicitVid = b.video_url || '';
                 var chosenImg = isMobile && mobImg ? mobImg : deskImg;
                 var mediaUrl = explicitVid && isVideoUrl(explicitVid) ? explicitVid : chosenImg;
-                var isVid =
-                    isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
+                var isVid = isVideoUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
                 var posterCandidate =
-                    chosenImg && !isVideoUrl(chosenImg)
-                        ? chosenImg
-                        : deskImg && !isVideoUrl(deskImg)
-                          ? deskImg
-                          : '';
+                    chosenImg && !isVideoUrl(chosenImg) ? chosenImg : deskImg && !isVideoUrl(deskImg) ? deskImg : '';
                 var posterAttr = posterCandidate ? ' poster="' + esc(posterCandidate) + '"' : '';
                 var badge = b.badge_text || b.badge || '';
                 var title = b.title || "DT Brand's";
@@ -129,7 +133,9 @@
                 var ctaLink = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var isFirstSlide = idx === 0;
                 var heroConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                var heroSlow = Boolean(heroConn && (heroConn.saveData || /^(slow-2g|2g)$/i.test(String(heroConn.effectiveType || ''))));
+                var heroSlow = Boolean(
+                    heroConn && (heroConn.saveData || /^(slow-2g|2g)$/i.test(String(heroConn.effectiveType || '')))
+                );
                 var mediaHtml = isVid
                     ? '<video src="' +
                       esc(mediaUrl) +
@@ -146,7 +152,9 @@
                       (isFirstSlide ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') +
                       ' style="object-position:top center;" />';
                 var headingTag = idx === 0 ? 'h1' : 'h2';
-                var cleanCta = String(ctaLink || '').trim().toLowerCase();
+                var cleanCta = String(ctaLink || '')
+                    .trim()
+                    .toLowerCase();
                 var partnerTarget = /^\/reseller(?:\.php)?(?:[?#]|$)/.test(cleanCta)
                     ? 'reseller'
                     : /^\/wholesale(?:\.php)?(?:[?#]|$)/.test(cleanCta)
@@ -228,14 +236,21 @@
         var secWrap = grid.closest('section') || grid.parentElement;
         var cards = banners
             .filter(function (b) {
-                var p = String(b.placement || '').trim().toLowerCase();
-                var st = String(b.status || 'active').trim().toLowerCase();
+                var p = String(b.placement || '')
+                    .trim()
+                    .toLowerCase();
+                var st = String(b.status || 'active')
+                    .trim()
+                    .toLowerCase();
                 return p === 'signature_collection' && st === 'active';
             })
             .sort(function (a, b) {
-                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                return (
+                    Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0)
+                );
             });
-        var isConfigured = Array.isArray(configuredPlacements) && configuredPlacements.indexOf('signature_collection') !== -1;
+        var isConfigured =
+            Array.isArray(configuredPlacements) && configuredPlacements.indexOf('signature_collection') !== -1;
         if (cards.length === 0) {
             if (isConfigured && secWrap) secWrap.style.display = 'none';
             return; // keep defaults only if Admin has never added signature_collection rows
@@ -247,7 +262,9 @@
                 var deskImg = b.image_url || b.image || '/assets/images/product' + ((idx % 6) + 1) + '.png';
                 var mobImg = b.image_mobile_url || b.image_mobile || deskImg;
                 var img = isMobSig && mobImg ? mobImg : deskImg;
-                var safeCssImg = String(img).replace(/['"\\()]/g, function (ch) { return '\\' + ch; });
+                var safeCssImg = String(img).replace(/['"\\()]/g, function (ch) {
+                    return '\\' + ch;
+                });
                 var isVid = isVideoUrl(img);
                 var title = b.title || 'Collection';
                 var badge = b.badge_text || b.badge || 'CURATED';
@@ -256,17 +273,33 @@
                 var cls = idx % 3 === 0 ? 'col-bridal' : idx % 3 === 1 ? 'col-festive' : 'col-party';
                 var bgStyle = isVid
                     ? 'position:relative;overflow:hidden;background:#181512;'
-                    : 'background-image:linear-gradient(180deg,rgba(15,12,8,0.12) 0%,rgba(15,12,8,0.78) 100%),url(\'' + esc(safeCssImg) + '\');background-size:cover;background-position:center;';
+                    : "background-image:linear-gradient(180deg,rgba(15,12,8,0.12) 0%,rgba(15,12,8,0.78) 100%),url('" +
+                      esc(safeCssImg) +
+                      "');background-size:cover;background-position:center;";
                 var vidEl = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
+                    ? '<video src="' +
+                      esc(img) +
+                      '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85;pointer-events:none;z-index:0;"></video>'
                     : '';
                 return (
-                    '<div class="col-banner-card ' + cls + '" style="cursor:pointer;' + bgStyle + '" onclick="window.location.href=this.dataset.href;" data-href="' + esc(href) + '">' +
+                    '<div class="col-banner-card ' +
+                    cls +
+                    '" style="cursor:pointer;' +
+                    bgStyle +
+                    '" onclick="window.location.href=this.dataset.href;" data-href="' +
+                    esc(href) +
+                    '">' +
                     vidEl +
                     '<div class="col-banner-content" style="position:relative;z-index:2;">' +
-                    '<span class="col-tag">' + esc(badge) + '</span>' +
-                    '<h3 class="col-title">' + esc(title) + '</h3>' +
-                    '<span class="col-link">' + esc(cta) + ' <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span>' +
+                    '<span class="col-tag">' +
+                    esc(badge) +
+                    '</span>' +
+                    '<h3 class="col-title">' +
+                    esc(title) +
+                    '</h3>' +
+                    '<span class="col-link">' +
+                    esc(cta) +
+                    ' <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span>' +
                     '</div></div>'
                 );
             })
@@ -280,12 +313,18 @@
         var secWrap = track.closest('.hero-banner-section') || track.closest('section');
         var slides = banners
             .filter(function (b) {
-                var p = String(b.placement || '').trim().toLowerCase();
-                var st = String(b.status || 'active').trim().toLowerCase();
+                var p = String(b.placement || '')
+                    .trim()
+                    .toLowerCase();
+                var st = String(b.status || 'active')
+                    .trim()
+                    .toLowerCase();
                 return p === 'shop_banner' && st === 'active';
             })
             .sort(function (a, b) {
-                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                return (
+                    Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0)
+                );
             });
         var isConfigured = Array.isArray(configuredPlacements) && configuredPlacements.indexOf('shop_banner') !== -1;
         if (slides.length === 0) {
@@ -307,17 +346,31 @@
                 var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var cls = 'hero-slide-' + ((idx % 3) + 1);
                 var media = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
+                    ? '<video src="' +
+                      esc(img) +
+                      '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;"></video>'
                     : '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" />';
                 return (
-                    '<div class="hero-banner-slide ' + cls + '" style="cursor:pointer;" onclick="window.location.href=this.dataset.href;" data-href="' + esc(href) + '">' +
+                    '<div class="hero-banner-slide ' +
+                    cls +
+                    '" style="cursor:pointer;" onclick="window.location.href=this.dataset.href;" data-href="' +
+                    esc(href) +
+                    '">' +
                     '<div class="hero-slide-content">' +
-                    '<span class="hero-slide-tag">' + esc(badge) + '</span>' +
-                    '<h2 class="hero-slide-title">' + esc(title) + '</h2>' +
+                    '<span class="hero-slide-tag">' +
+                    esc(badge) +
+                    '</span>' +
+                    '<h2 class="hero-slide-title">' +
+                    esc(title) +
+                    '</h2>' +
                     (sub ? '<p class="hero-slide-desc">' + esc(sub) + '</p>' : '') +
-                    '<button type="button" class="hero-slide-btn dt-btn dt-btn-gold">' + esc(cta) + ' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button>' +
+                    '<button type="button" class="hero-slide-btn dt-btn dt-btn-gold">' +
+                    esc(cta) +
+                    ' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button>' +
                     '</div>' +
-                    '<div class="hero-slide-img-wrap">' + media + '</div>' +
+                    '<div class="hero-slide-img-wrap">' +
+                    media +
+                    '</div>' +
                     '</div>'
                 );
             })
@@ -333,7 +386,13 @@
             dotsWrap.innerHTML = showNav
                 ? slides
                       .map(function (_s, idx) {
-                          return '<span class="hero-banner-dot' + (idx === 0 ? ' active' : '') + '" data-slide="' + idx + '"></span>';
+                          return (
+                              '<span class="hero-banner-dot' +
+                              (idx === 0 ? ' active' : '') +
+                              '" data-slide="' +
+                              idx +
+                              '"></span>'
+                          );
                       })
                       .join('')
                 : '';
@@ -348,12 +407,18 @@
         if (!Array.isArray(banners)) return;
         var strips = banners
             .filter(function (b) {
-                var p = String(b.placement || '').trim().toLowerCase();
-                var st = String(b.status || 'active').trim().toLowerCase();
+                var p = String(b.placement || '')
+                    .trim()
+                    .toLowerCase();
+                var st = String(b.status || 'active')
+                    .trim()
+                    .toLowerCase();
                 return p === 'promo_strip' && st === 'active';
             })
             .sort(function (a, b) {
-                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                return (
+                    Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0)
+                );
             });
         var existing = document.getElementById('dtLivePromoStripsWrap');
         if (strips.length === 0) {
@@ -366,32 +431,49 @@
             existing = document.createElement('section');
             existing.id = 'dtLivePromoStripsWrap';
             existing.setAttribute('aria-label', 'Promotional Strips');
-            existing.style.cssText = 'max-width:1280px;margin:14px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;';
+            existing.style.cssText =
+                'max-width:1280px;margin:14px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;';
             anchor.parentNode.insertBefore(existing, anchor.nextSibling);
         }
         existing.innerHTML = strips
             .map(function (b) {
                 var img = b.image_url || b.image || '';
                 var isVid = isVideoUrl(img);
-                var title = b.title || "Special Offer";
+                var title = b.title || 'Special Offer';
                 var sub = b.subtitle || '';
                 var badge = b.badge_text || b.badge || '';
                 var ctaText = b.button_text || b.cta_text || 'Shop Now';
                 var href = safeHref(b.link_url || b.cta_link || b.cta_url, '/shop');
                 var bgMedia = isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;pointer-events:none;"></video>'
+                    ? '<video src="' +
+                      esc(img) +
+                      '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;pointer-events:none;"></video>'
                     : img
-                      ? '<img src="' + esc(img) + '" alt="' + esc(title) + '" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.36;pointer-events:none;">'
+                      ? '<img src="' +
+                        esc(img) +
+                        '" alt="' +
+                        esc(title) +
+                        '" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.36;pointer-events:none;">'
                       : '';
                 return (
-                    '<a href="' + esc(href) + '" style="position:relative;overflow:hidden;border-radius:16px;padding:18px 20px;background:linear-gradient(135deg,#181512 0%,#2B2318 100%);border:1.5px solid #C5A859;color:#FAF5E8;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:92px;box-shadow:0 8px 24px rgba(24,21,18,0.12);">' +
+                    '<a href="' +
+                    esc(href) +
+                    '" style="position:relative;overflow:hidden;border-radius:16px;padding:18px 20px;background:linear-gradient(135deg,#181512 0%,#2B2318 100%);border:1.5px solid #C5A859;color:#FAF5E8;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:92px;box-shadow:0 8px 24px rgba(24,21,18,0.12);">' +
                     bgMedia +
                     '<div style="position:relative;z-index:2;min-width:0;">' +
-                    (badge ? '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#D4AF37;color:#181512;font-size:10px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:5px;">' + esc(badge) + '</span>' : '') +
-                    '<div style="font-size:1.05rem;font-weight:800;line-height:1.25;color:#FFFFFF;">' + esc(title) + '</div>' +
+                    (badge
+                        ? '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#D4AF37;color:#181512;font-size:10px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:5px;">' +
+                          esc(badge) +
+                          '</span>'
+                        : '') +
+                    '<div style="font-size:1.05rem;font-weight:800;line-height:1.25;color:#FFFFFF;">' +
+                    esc(title) +
+                    '</div>' +
                     (sub ? '<div style="font-size:0.8rem;color:#F3E5AB;margin-top:3px;">' + esc(sub) + '</div>' : '') +
                     '</div>' +
-                    '<span style="position:relative;z-index:2;flex-shrink:0;padding:8px 14px;border-radius:999px;background:linear-gradient(135deg,#C5A859,#E7CC7D);color:#181512;font-size:12px;font-weight:800;white-space:nowrap;">' + esc(ctaText) + ' &rarr;</span>' +
+                    '<span style="position:relative;z-index:2;flex-shrink:0;padding:8px 14px;border-radius:999px;background:linear-gradient(135deg,#C5A859,#E7CC7D);color:#181512;font-size:12px;font-weight:800;white-space:nowrap;">' +
+                    esc(ctaText) +
+                    ' &rarr;</span>' +
                     '</a>'
                 );
             })
@@ -402,12 +484,18 @@
         if (!Array.isArray(banners)) return;
         var popups = banners
             .filter(function (b) {
-                var p = String(b.placement || '').trim().toLowerCase();
-                var st = String(b.status || 'active').trim().toLowerCase();
+                var p = String(b.placement || '')
+                    .trim()
+                    .toLowerCase();
+                var st = String(b.status || 'active')
+                    .trim()
+                    .toLowerCase();
                 return p === 'popup' && st === 'active';
             })
             .sort(function (a, b) {
-                return Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0);
+                return (
+                    Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0)
+                );
             });
         if (popups.length === 0) return;
         var p = popups[0];
@@ -416,11 +504,12 @@
             if (sessionStorage.getItem(dismissKey) === '1') return;
         } catch (_e) {}
         if (document.getElementById('dtLivePromoPopup')) return;
-        if (window.location.pathname.indexOf('/checkout') !== -1 || window.location.pathname.indexOf('/admin') !== -1) return;
+        if (window.location.pathname.indexOf('/checkout') !== -1 || window.location.pathname.indexOf('/admin') !== -1)
+            return;
 
         var img = p.image_url || p.image || '';
         var isVid = isVideoUrl(img);
-        var title = p.title || "Special Offer";
+        var title = p.title || 'Special Offer';
         var sub = p.subtitle || '';
         var badge = p.badge_text || p.badge || '';
         var ctaText = p.button_text || p.cta_text || 'Explore Now';
@@ -428,27 +517,50 @@
 
         var wrap = document.createElement('div');
         wrap.id = 'dtLivePromoPopup';
-        wrap.style.cssText = 'position:fixed;inset:0;z-index:1900000;background:rgba(15,12,8,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        wrap.style.cssText =
+            'position:fixed;inset:0;z-index:1900000;background:rgba(15,12,8,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
         wrap.innerHTML =
             '<div style="position:relative;max-width:420px;width:100%;background:#FFFDF8;border:2px solid #C5A859;border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.4);text-align:center;">' +
             '<button type="button" id="dtLivePromoPopupClose" aria-label="Close" style="position:absolute;top:10px;right:10px;z-index:5;width:32px;height:32px;border-radius:999px;border:1px solid rgba(197,168,89,0.6);background:rgba(24,21,18,0.78);color:#fff;font-size:19px;font-weight:700;cursor:pointer;line-height:1;">&times;</button>' +
             (img
                 ? isVid
-                    ? '<video src="' + esc(img) + '" autoplay muted loop playsinline style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
-                    : '<img src="' + esc(img) + '" alt="' + esc(title) + '" style="width:100%;max-height:240px;object-fit:cover;display:block;">'
+                    ? '<video src="' +
+                      esc(img) +
+                      '" autoplay muted loop playsinline style="width:100%;max-height:240px;object-fit:cover;display:block;background:#181512;"></video>'
+                    : '<img src="' +
+                      esc(img) +
+                      '" alt="' +
+                      esc(title) +
+                      '" style="width:100%;max-height:240px;object-fit:cover;display:block;">'
                 : '') +
             '<div style="padding:18px 20px 20px;">' +
-            (badge ? '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#FAF5E8;border:1px solid #C5A859;color:#6F5218;font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">' + esc(badge) + '</span>' : '') +
-            '<h3 style="margin:0 0 6px;font-size:1.2rem;font-weight:800;color:#181512;">' + esc(title) + '</h3>' +
-            (sub ? '<p style="margin:0 0 14px;font-size:0.86rem;color:#574E42;line-height:1.45;">' + esc(sub) + '</p>' : '') +
-            '<a href="' + esc(href) + '" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 22px;border-radius:999px;background:linear-gradient(135deg,#B8860B,#D4AF37,#E6CA65);color:#181512;font-weight:800;font-size:0.9rem;text-decoration:none;box-shadow:0 6px 16px rgba(184,134,11,0.35);">' + esc(ctaText) + ' &rarr;</a>' +
+            (badge
+                ? '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#FAF5E8;border:1px solid #C5A859;color:#6F5218;font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">' +
+                  esc(badge) +
+                  '</span>'
+                : '') +
+            '<h3 style="margin:0 0 6px;font-size:1.2rem;font-weight:800;color:#181512;">' +
+            esc(title) +
+            '</h3>' +
+            (sub
+                ? '<p style="margin:0 0 14px;font-size:0.86rem;color:#574E42;line-height:1.45;">' + esc(sub) + '</p>'
+                : '') +
+            '<a href="' +
+            esc(href) +
+            '" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 22px;border-radius:999px;background:linear-gradient(135deg,#B8860B,#D4AF37,#E6CA65);color:#181512;font-weight:800;font-size:0.9rem;text-decoration:none;box-shadow:0 6px 16px rgba(184,134,11,0.35);">' +
+            esc(ctaText) +
+            ' &rarr;</a>' +
             '</div></div>';
 
         var closePopup = function () {
-            try { sessionStorage.setItem(dismissKey, '1'); } catch (_e) {}
+            try {
+                sessionStorage.setItem(dismissKey, '1');
+            } catch (_e) {}
             wrap.remove();
         };
-        wrap.addEventListener('click', function (ev) { if (ev.target === wrap) closePopup(); });
+        wrap.addEventListener('click', function (ev) {
+            if (ev.target === wrap) closePopup();
+        });
         document.body.appendChild(wrap);
         var closeBtn = document.getElementById('dtLivePromoPopupClose');
         if (closeBtn) closeBtn.addEventListener('click', closePopup);
@@ -466,7 +578,11 @@
                     var text = (a.title ? a.title + ' — ' : '') + (a.message || '');
                     var href = safeHref(a.link_url, '');
                     var inner = href
-                        ? '<a href="' + esc(href) + '" style="color:inherit;text-decoration:none;">' + esc(text) + '</a>'
+                        ? '<a href="' +
+                          esc(href) +
+                          '" style="color:inherit;text-decoration:none;">' +
+                          esc(text) +
+                          '</a>'
                         : esc(text);
                     return (
                         '<div class="dt-ticker-slide' +
@@ -568,7 +684,11 @@
 
     function pruneStaleProductsAndStorage(activeIds, productMap) {
         if (!Array.isArray(activeIds)) return;
-        var activeSet = new Set(activeIds.map(function (n) { return Number(n); }));
+        var activeSet = new Set(
+            activeIds.map(function (n) {
+                return Number(n);
+            })
+        );
 
         // 1. Prune browser localStorage caches so deleted products never linger in Recently Viewed / Wishlist
         ['dtbrands_recently_viewed', 'dtbrands_wishlist'].forEach(function (lsKey) {
@@ -584,7 +704,9 @@
                 if (filtered.length !== arr.length) {
                     localStorage.setItem(lsKey, JSON.stringify(filtered));
                 }
-            } catch { /* ignore storage parse issues */ }
+            } catch {
+                /* ignore storage parse issues */
+            }
         });
 
         // 2. Remove stale/deleted DOM product cards across Home, Shop, PDP (skip .reel-slide video slides)
@@ -606,7 +728,9 @@
             }
             var live = productMap && productMap[pid];
             if (live) {
-                var titleEl = el.querySelector('.product-title, .pc-title, .rv-title, .rec-title, .related-title, h3, h4');
+                var titleEl = el.querySelector(
+                    '.product-title, .pc-title, .rv-title, .rec-title, .related-title, h3, h4'
+                );
                 if (titleEl && live.title) titleEl.textContent = live.title;
                 var priceEl = el.querySelector('.price-current, .pc-price, .rv-price, .current-price');
                 var effPrice = live.is_purchasable === false ? 0 : Number(live.effective_price ?? live.price ?? 0);
@@ -631,11 +755,14 @@
 
         // 3. Also prune standalone cards inside Recently Viewed / Related / Similar tracks
         document
-            .querySelectorAll('#recentlyViewedTrack > *, #relatedTrack > *, #pdpRelTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *')
+            .querySelectorAll(
+                '#recentlyViewedTrack > *, #relatedTrack > *, #pdpRelTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *'
+            )
             .forEach(function (node) {
-                var a = node.matches && node.matches('a[href*="product.php?id="]')
-                    ? node
-                    : node.querySelector('a[href*="product.php?id="]');
+                var a =
+                    node.matches && node.matches('a[href*="product.php?id="]')
+                        ? node
+                        : node.querySelector('a[href*="product.php?id="]');
                 if (!a) return;
                 var m = String(a.getAttribute('href') || '').match(/[?&]id=(\d+)/);
                 if (m && !activeSet.has(Number(m[1]))) node.remove();
@@ -645,11 +772,15 @@
         var rvTrack = document.getElementById('recentlyViewedTrack');
         var rvSec = document.getElementById('section-recently-viewed');
         if (rvTrack && rvSec && rvTrack.children.length === 0) rvSec.style.display = 'none';
-        document.querySelectorAll('#pdpRelatedSection, .pdp-related-section, .related-products-section, .similar-products-section').forEach(function (sec) {
-            if (sec.querySelectorAll('a[href*="product.php?id="], [data-product-id]').length === 0) {
-                sec.style.display = 'none';
-            }
-        });
+        document
+            .querySelectorAll(
+                '#pdpRelatedSection, .pdp-related-section, .related-products-section, .similar-products-section'
+            )
+            .forEach(function (sec) {
+                if (sec.querySelectorAll('a[href*="product.php?id="], [data-product-id]').length === 0) {
+                    sec.style.display = 'none';
+                }
+            });
 
         var guardStyle = document.getElementById('dtStaleProdGuard');
         if (guardStyle) guardStyle.remove();
@@ -717,13 +848,17 @@
                                     v.setAttribute('preload', 'metadata');
                                 }
                             } else if (!v.paused && !v.closest('.reels-overlay.open')) {
-                                try { v.pause(); } catch (_e) {}
+                                try {
+                                    v.pause();
+                                } catch (_e) {}
                             }
                         });
                     },
                     { rootMargin: '120px 0px' }
                 );
-                document.querySelectorAll('video').forEach(function (v) { vidObs.observe(v); });
+                document.querySelectorAll('video').forEach(function (v) {
+                    vidObs.observe(v);
+                });
             }
 
             // 2. Slim top gold progress bar for instant visual feedback on every screen tap
@@ -766,13 +901,22 @@
                     if (!a) return;
                     if (a.target === '_blank' || a.hasAttribute('download')) return;
                     var raw = String(a.getAttribute('href') || '').trim();
-                    if (!raw || raw.startsWith('#') || raw.startsWith('javascript:') || raw.startsWith('mailto:') || raw.startsWith('tel:')) return;
+                    if (
+                        !raw ||
+                        raw.startsWith('#') ||
+                        raw.startsWith('javascript:') ||
+                        raw.startsWith('mailto:') ||
+                        raw.startsWith('tel:')
+                    )
+                        return;
                     try {
                         var u = new URL(a.href, location.origin);
                         if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
                         if (u.href === location.href) return;
                         startNavBar();
-                    } catch { /* ignore */ }
+                    } catch {
+                        /* ignore */
+                    }
                 },
                 { passive: true, capture: false }
             );
@@ -780,7 +924,12 @@
             window.addEventListener('load', finishNavBar);
 
             // 3. Chromium Speculation Rules for near-0ms prefetch of key shopping routes (skipped on 2G/Save-Data)
-            if (!netState.ultra && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules') && !document.getElementById('dtSpecRules')) {
+            if (
+                !netState.ultra &&
+                HTMLScriptElement.supports &&
+                HTMLScriptElement.supports('speculationrules') &&
+                !document.getElementById('dtSpecRules')
+            ) {
                 var sr = document.createElement('script');
                 sr.id = 'dtSpecRules';
                 sr.type = 'speculationrules';
@@ -831,7 +980,9 @@
                     im.addEventListener('error', doneFn, { once: true });
                 }
             });
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
     }
 
     var _dtPrefetched = new Set();
@@ -865,7 +1016,9 @@
                         }
                     }
                 }
-            } catch { /* ignore */ }
+            } catch {
+                /* ignore */
+            }
         };
         document.addEventListener('pointerenter', doPrefetch, { passive: true, capture: true });
         document.addEventListener('touchstart', doPrefetch, { passive: true, capture: true });
@@ -903,8 +1056,12 @@
             var contentReq = skipContentFetch
                 ? Promise.resolve(window.DT_LIVE_CONTENT)
                 : fetch('/api/content.php', { credentials: 'same-origin', cache: 'no-store' })
-                      .then(function (r) { return r.ok ? r.json() : null; })
-                      .catch(function () { return null; });
+                      .then(function (r) {
+                          return r.ok ? r.json() : null;
+                      })
+                      .catch(function () {
+                          return null;
+                      });
             // Avoid hogging 2G/Save-Data bandwidth when a fresh catalog snapshot is already painted
             var skipProdFetch = hasFreshCatalogSnap && isUltraSlowNet;
             var prodReq = skipProdFetch
@@ -912,9 +1069,13 @@
                 : new Promise(function (resolve) {
                       var runProd = function () {
                           fetch('/api/products.php?limit=200', { credentials: 'same-origin', cache: 'no-store' })
-                              .then(function (r) { return r.ok ? r.json() : null; })
+                              .then(function (r) {
+                                  return r.ok ? r.json() : null;
+                              })
                               .then(resolve)
-                              .catch(function () { resolve(null); });
+                              .catch(function () {
+                                  resolve(null);
+                              });
                       };
                       if (hasFreshCatalogSnap && typeof window.requestIdleCallback === 'function') {
                           window.requestIdleCallback(runProd, { timeout: 1800 });
@@ -1003,17 +1164,30 @@
             document.body.appendChild(el);
             setTimeout(function () {
                 el.classList.add('is-done');
-                setTimeout(function () { el.remove(); }, 220);
+                setTimeout(function () {
+                    el.remove();
+                }, 220);
             }, 420);
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
     }
 
     function registerPwaServiceWorker() {
         try {
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* ignore */ });
+            if (
+                'serviceWorker' in navigator &&
+                (location.protocol === 'https:' ||
+                    location.hostname === 'localhost' ||
+                    location.hostname === '127.0.0.1')
+            ) {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {
+                    /* ignore */
+                });
             }
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
     }
 
     if (document.readyState === 'loading') {
@@ -1107,8 +1281,7 @@
             updateScrollState();
 
             // 4. Lightweight section reveal via IntersectionObserver (below-fold only, skipped on slow net / reduced motion)
-            var reduced =
-                window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             var slowNet = document.documentElement && document.documentElement.classList.contains('dt-slow-net');
             if (!reduced && !slowNet && typeof IntersectionObserver !== 'undefined') {
                 var secTargets = document.querySelectorAll(
@@ -1152,7 +1325,9 @@
             var contentSyncCh = new BroadcastChannel('dt_content_live_sync');
             contentSyncCh.onmessage = function () {
                 fetch('/api/content.php?type=banners', { cache: 'no-store' })
-                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (r) {
+                        return r.ok ? r.json() : null;
+                    })
                     .then(function (d) {
                         if (!d || !d.success) return;
                         var list = d.banners || d.hero_banners || [];

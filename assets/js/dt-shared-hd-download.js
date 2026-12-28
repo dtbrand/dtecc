@@ -1,5 +1,5 @@
 /* ── MEESHO-STYLE 1-CLICK DIRECT HD MEDIA (PHOTOS + VIDEOS) DOWNLOAD & SHARE ENGINE ── */
-(function() {
+(function () {
     'use strict';
 
     var currentShareItem = {
@@ -17,7 +17,7 @@
         fabric: '',
         colors: '',
         sizes: '',
-        url: window.location.href
+        url: window.location.href,
     };
 
     var NO_IMAGE = '/assets/images/no-image.svg';
@@ -29,12 +29,18 @@
         }
         var s = document.createElement('script');
         s.src = '/assets/js/jszip.min.js';
-        s.onload = function() { callback(window.JSZip); };
-        s.onerror = function() {
+        s.onload = function () {
+            callback(window.JSZip);
+        };
+        s.onerror = function () {
             var cdn = document.createElement('script');
             cdn.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-            cdn.onload = function() { callback(window.JSZip); };
-            cdn.onerror = function() { callback(null); };
+            cdn.onload = function () {
+                callback(window.JSZip);
+            };
+            cdn.onerror = function () {
+                callback(null);
+            };
             document.head.appendChild(cdn);
         };
         document.head.appendChild(s);
@@ -46,7 +52,7 @@
         var oldPrice = Number(item.old_price) || 0;
         var discount = Number(item.discount) || 0;
 
-        var msg = '👑 *DT BRAND\'S — ETHNIC LUXURY COUTURE*\n';
+        var msg = "👑 *DT BRAND'S — ETHNIC LUXURY COUTURE*\n";
         if (item.name) msg += '✨ *' + item.name + '*\n';
         msg += '\n';
         if (price > 0) {
@@ -91,7 +97,8 @@
     function isRealVideo(src) {
         if (!src || typeof src !== 'string') return false;
         var s = src.trim();
-        if (!s || s.indexOf('youtube.com') !== -1 || s.indexOf('youtu.be') !== -1 || s.indexOf('vimeo.com') !== -1) return false;
+        if (!s || s.indexOf('youtube.com') !== -1 || s.indexOf('youtu.be') !== -1 || s.indexOf('vimeo.com') !== -1)
+            return false;
         return true;
     }
 
@@ -117,7 +124,11 @@
     function collectAllProductMedia(item) {
         var images = [];
         var videos = [];
-        var sanitizedName = (item.name || 'product').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'product';
+        var sanitizedName =
+            (item.name || 'product')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'product';
 
         // 1. Check primary image
         if (isRealPhoto(item.image)) {
@@ -126,7 +137,7 @@
 
         // 2. Check item.gallery and item.images arrays
         var rawGallery = [].concat(item.gallery || [], item.images || []);
-        rawGallery.forEach(function(img) {
+        rawGallery.forEach(function (img) {
             if (isRealPhoto(img)) {
                 var norm = normalizeMediaUrl(img);
                 if (images.indexOf(norm) === -1) images.push(norm);
@@ -135,7 +146,7 @@
 
         // 3. Check item.video and item.videos arrays
         var rawVideos = [].concat(item.video ? [item.video] : [], item.videos || []);
-        rawVideos.forEach(function(vid) {
+        rawVideos.forEach(function (vid) {
             if (isRealVideo(vid)) {
                 var norm = normalizeMediaUrl(vid);
                 if (videos.indexOf(norm) === -1) videos.push(norm);
@@ -145,21 +156,23 @@
         // 4. Synchronously check window.allProducts / window.catalogProducts / window.products by ID
         var prodId = Number(item.id);
         if (prodId > 0 && Array.isArray(window.allProducts)) {
-            var matched = window.allProducts.find(function(p) { return Number(p.id) === prodId; });
+            var matched = window.allProducts.find(function (p) {
+                return Number(p.id) === prodId;
+            });
             if (matched) {
                 if (isRealPhoto(matched.image)) {
                     var n = normalizeMediaUrl(matched.image);
                     if (images.indexOf(n) === -1) images.push(n);
                 }
                 var mGallery = [].concat(matched.gallery || [], matched.images || []);
-                mGallery.forEach(function(img) {
+                mGallery.forEach(function (img) {
                     if (isRealPhoto(img)) {
                         var n = normalizeMediaUrl(img);
                         if (images.indexOf(n) === -1) images.push(n);
                     }
                 });
                 var mVideos = [].concat(matched.video ? [matched.video] : [], matched.videos || []);
-                mVideos.forEach(function(vid) {
+                mVideos.forEach(function (vid) {
                     if (isRealVideo(vid)) {
                         var n = normalizeMediaUrl(vid);
                         if (videos.indexOf(n) === -1) videos.push(n);
@@ -169,8 +182,10 @@
         }
 
         // 5. On PDP (Single Product Page), scan live DOM for any extra uploaded angles or videos
-        var pdpImgDoms = document.querySelectorAll('.pdp-slider-track img, .pdp-slide img, .pdp-thumb-item img, .pdp-gallery-column img');
-        pdpImgDoms.forEach(function(img) {
+        var pdpImgDoms = document.querySelectorAll(
+            '.pdp-slider-track img, .pdp-slide img, .pdp-thumb-item img, .pdp-gallery-column img'
+        );
+        pdpImgDoms.forEach(function (img) {
             var src = img.currentSrc || img.src || img.getAttribute('src');
             if (isRealPhoto(src)) {
                 var n = normalizeMediaUrl(src);
@@ -179,7 +194,7 @@
         });
 
         var pdpVidDoms = document.querySelectorAll('.pdp-slide video source, .pdp-slide video, video[data-pdp-video]');
-        pdpVidDoms.forEach(function(vid) {
+        pdpVidDoms.forEach(function (vid) {
             var src = vid.src || vid.getAttribute('src') || vid.currentSrc;
             if (isRealVideo(src)) {
                 var n = normalizeMediaUrl(src);
@@ -188,7 +203,7 @@
         });
 
         if (Array.isArray(window.pdpVideos)) {
-            window.pdpVideos.forEach(function(v) {
+            window.pdpVideos.forEach(function (v) {
                 if (isRealVideo(v)) {
                     var n = normalizeMediaUrl(v);
                     if (videos.indexOf(n) === -1) videos.push(n);
@@ -200,18 +215,18 @@
             slug: sanitizedName,
             images: images,
             videos: videos,
-            total: images.length + videos.length
+            total: images.length + videos.length,
         };
     }
 
     /* Single File Direct Download Helper via Blob for Original HD Quality */
     function triggerSingleDownload(url, filename) {
         return fetch(url)
-            .then(function(res) {
+            .then(function (res) {
                 if (!res.ok) throw new Error('Fetch failed: ' + res.status);
                 return res.blob();
             })
-            .then(function(blob) {
+            .then(function (blob) {
                 var blobUrl = URL.createObjectURL(blob);
                 var a = document.createElement('a');
                 a.href = blobUrl;
@@ -220,9 +235,11 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1500);
+                setTimeout(function () {
+                    URL.revokeObjectURL(blobUrl);
+                }, 1500);
             })
-            .catch(function() {
+            .catch(function () {
                 var a = document.createElement('a');
                 a.href = url;
                 a.download = filename;
@@ -245,31 +262,40 @@
         }
 
         var itemsToDownload = [];
-        media.images.forEach(function(imgUrl, idx) {
+        media.images.forEach(function (imgUrl, idx) {
             var ext = getFileExtension(imgUrl, 'jpg');
             itemsToDownload.push({
                 url: imgUrl,
                 filename: media.slug + '-' + (idx + 1) + '.' + ext,
-                type: 'image'
+                type: 'image',
             });
         });
 
-        media.videos.forEach(function(vidUrl, idx) {
+        media.videos.forEach(function (vidUrl, idx) {
             var ext = getFileExtension(vidUrl, 'mp4');
             itemsToDownload.push({
                 url: vidUrl,
                 filename: media.slug + '-video-' + (idx + 1) + '.' + ext,
-                type: 'video'
+                type: 'video',
             });
         });
 
-        showShareToast('Downloading ' + media.images.length + ' Photo' + (media.images.length === 1 ? '' : 's') + (media.videos.length ? (' & ' + media.videos.length + ' Video' + (media.videos.length === 1 ? '' : 's')) : '') + ' directly... (Click "Allow" once if browser asks)');
+        showShareToast(
+            'Downloading ' +
+                media.images.length +
+                ' Photo' +
+                (media.images.length === 1 ? '' : 's') +
+                (media.videos.length
+                    ? ' & ' + media.videos.length + ' Video' + (media.videos.length === 1 ? '' : 's')
+                    : '') +
+                ' directly... (Click "Allow" once if browser asks)'
+        );
 
         var completed = 0;
-        return new Promise(function(resolve) {
-            itemsToDownload.forEach(function(fileItem, index) {
-                setTimeout(function() {
-                    triggerSingleDownload(fileItem.url, fileItem.filename).then(function() {
+        return new Promise(function (resolve) {
+            itemsToDownload.forEach(function (fileItem, index) {
+                setTimeout(function () {
+                    triggerSingleDownload(fileItem.url, fileItem.filename).then(function () {
                         completed++;
                         if (completed === total) {
                             showShareToast('All ' + total + ' HD photos and videos downloaded successfully!');
@@ -297,8 +323,8 @@
 
         showShareToast('Packaging ' + media.images.length + ' Photos & ' + media.videos.length + ' Videos into ZIP...');
 
-        return new Promise(function(resolve) {
-            ensureJSZip(function(JSZip) {
+        return new Promise(function (resolve) {
+            ensureJSZip(function (JSZip) {
                 if (!JSZip) {
                     window.location.href = '/api/download_product_media.php?id=' + (item.id || 0);
                     return resolve({ success: true, total: total, type: 'server_zip' });
@@ -310,51 +336,65 @@
 
                 var fetchPromises = [];
 
-                media.images.forEach(function(imgUrl, idx) {
+                media.images.forEach(function (imgUrl, idx) {
                     var ext = getFileExtension(imgUrl, 'jpg');
                     var entryName = media.slug + '-' + (idx + 1) + '.' + ext;
                     var p = fetch(imgUrl)
-                        .then(function(r) { return r.ok ? r.blob() : null; })
-                        .then(function(blob) {
+                        .then(function (r) {
+                            return r.ok ? r.blob() : null;
+                        })
+                        .then(function (blob) {
                             if (blob) zip.file(entryName, blob);
                         })
-                        .catch(function() {});
+                        .catch(function () {});
                     fetchPromises.push(p);
                 });
 
-                media.videos.forEach(function(vidUrl, idx) {
+                media.videos.forEach(function (vidUrl, idx) {
                     var ext = getFileExtension(vidUrl, 'mp4');
                     var entryName = media.slug + '-video-' + (idx + 1) + '.' + ext;
                     var p = fetch(vidUrl)
-                        .then(function(r) { return r.ok ? r.blob() : null; })
-                        .then(function(blob) {
+                        .then(function (r) {
+                            return r.ok ? r.blob() : null;
+                        })
+                        .then(function (blob) {
                             if (blob) zip.file(entryName, blob);
                         })
-                        .catch(function() {});
+                        .catch(function () {});
                     fetchPromises.push(p);
                 });
 
-                Promise.all(fetchPromises).then(function() {
-                    zip.generateAsync({ type: 'blob' }, function(metadata) {
+                Promise.all(fetchPromises).then(function () {
+                    zip.generateAsync({ type: 'blob' }, function (metadata) {
                         if (typeof onProgress === 'function') onProgress(metadata.percent);
-                    }).then(function(zipBlob) {
-                        var blobUrl = URL.createObjectURL(zipBlob);
-                        var a = document.createElement('a');
-                        a.href = blobUrl;
-                        a.download = media.slug + '-Catalog-Media.zip';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1200);
+                    })
+                        .then(function (zipBlob) {
+                            var blobUrl = URL.createObjectURL(zipBlob);
+                            var a = document.createElement('a');
+                            a.href = blobUrl;
+                            a.download = media.slug + '-Catalog-Media.zip';
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            setTimeout(function () {
+                                URL.revokeObjectURL(blobUrl);
+                            }, 1200);
 
-                        showShareToast('All ' + media.images.length + ' Photos & ' + media.videos.length + ' Videos Downloaded in 1 ZIP!');
-                        resolve({ success: true, total: total, type: 'client_zip' });
-                    }).catch(function(err) {
-                        if (item.id) {
-                            window.location.href = '/api/download_product_media.php?id=' + item.id;
-                        }
-                        resolve({ success: false, error: err });
-                    });
+                            showShareToast(
+                                'All ' +
+                                    media.images.length +
+                                    ' Photos & ' +
+                                    media.videos.length +
+                                    ' Videos Downloaded in 1 ZIP!'
+                            );
+                            resolve({ success: true, total: total, type: 'client_zip' });
+                        })
+                        .catch(function (err) {
+                            if (item.id) {
+                                window.location.href = '/api/download_product_media.php?id=' + item.id;
+                            }
+                            resolve({ success: false, error: err });
+                        });
                 });
             });
         });
@@ -367,7 +407,9 @@
         if (msgEl) msgEl.textContent = msg;
         if (banner) {
             banner.classList.add('active');
-            setTimeout(function() { banner.classList.remove('active'); }, 3500);
+            setTimeout(function () {
+                banner.classList.remove('active');
+            }, 3500);
         }
     }
 
@@ -381,7 +423,7 @@
     }
 
     /* Master 1-Click Direct All Media (Photos + Videos) Download & WhatsApp Share */
-    window.oneClickAllDownloadAndShare = function(itemData) {
+    window.oneClickAllDownloadAndShare = function (itemData) {
         var item = Object.assign({}, currentShareItem, itemData || {});
         currentShareItem = item;
 
@@ -391,7 +433,7 @@
         // 2. Auto-Copy Formatted Details to Clipboard
         var formattedText = buildFormattedWhatsAppMessage(item);
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(formattedText).catch(function() {
+            navigator.clipboard.writeText(formattedText).catch(function () {
                 fallbackCopyText(formattedText);
             });
         } else {
@@ -399,14 +441,14 @@
         }
 
         // 3. Launch WhatsApp in 1 Click!
-        setTimeout(function() {
+        setTimeout(function () {
             var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(formattedText);
             window.open(waUrl, '_blank');
         }, 600);
     };
 
     /* Open Smart Share Modal with Product Snapshot */
-    window.openSmartShareModal = function(itemData) {
+    window.openSmartShareModal = function (itemData) {
         if (itemData) {
             currentShareItem = Object.assign({}, currentShareItem, itemData);
         }
@@ -491,7 +533,7 @@
         }
     };
 
-    window.closeSmartShareModal = function() {
+    window.closeSmartShareModal = function () {
         var overlay = document.getElementById('smartShareOverlay');
         if (overlay) {
             if (document.activeElement && overlay.contains(document.activeElement)) {
@@ -509,13 +551,13 @@
     };
 
     /* 1-Click Direct Download & WhatsApp Share from Modal */
-    window.executeSmartMeeshoShare = function() {
+    window.executeSmartMeeshoShare = function () {
         window.closeSmartShareModal();
         window.oneClickAllDownloadAndShare(currentShareItem);
     };
 
     /* Download All Product Media (Direct Files by default or ZIP if specified) */
-    window.downloadSmartProductMedia = function(type) {
+    window.downloadSmartProductMedia = function (type) {
         if (type === 'zip') {
             downloadZipProductMedia(currentShareItem);
         } else {
@@ -524,19 +566,21 @@
     };
 
     /* Copy Product Details to Clipboard */
-    window.copySmartProductText = function() {
+    window.copySmartProductText = function () {
         var formattedText = buildFormattedWhatsAppMessage(currentShareItem);
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(formattedText).then(function() {
-                showShareToast('Full product details copied to clipboard successfully.');
-            }).catch(function() {
-                fallbackCopyText(formattedText);
-                showShareToast('Full product details copied to clipboard successfully.');
-            });
+            navigator.clipboard
+                .writeText(formattedText)
+                .then(function () {
+                    showShareToast('Full product details copied to clipboard successfully.');
+                })
+                .catch(function () {
+                    fallbackCopyText(formattedText);
+                    showShareToast('Full product details copied to clipboard successfully.');
+                });
         } else {
             fallbackCopyText(formattedText);
             showShareToast('Full product details copied to clipboard successfully.');
         }
     };
-
 })();

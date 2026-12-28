@@ -1,4 +1,4 @@
-(function() {
+(function () {
     'use strict';
 
     var activePaymentMethod = 'direct_upi';
@@ -27,8 +27,10 @@
         }
         var lower = clean.toLowerCase();
         var opts = el.options ? Array.prototype.slice.call(el.options) : [];
-        var matched = opts.find(function(opt) {
-            return String(opt.value || '').toLowerCase() === lower || String(opt.textContent || '').toLowerCase() === lower;
+        var matched = opts.find(function (opt) {
+            return (
+                String(opt.value || '').toLowerCase() === lower || String(opt.textContent || '').toLowerCase() === lower
+            );
         });
         if (matched) {
             el.value = matched.value;
@@ -54,7 +56,8 @@
             placeBtn.style.opacity = '0.78';
             placeBtn.style.cursor = 'not-allowed';
             if (iconEl) {
-                iconEl.innerHTML = '<svg class="dt-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg>';
+                iconEl.innerHTML =
+                    '<svg class="dt-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg>';
             }
             if (txtEl) txtEl.textContent = 'Securing Order...';
             return;
@@ -68,13 +71,15 @@
         var iconSvg = '<svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>';
         var label = 'Proceed to Pay (Instant UPI)';
         if (activeM === 'razorpay') {
-            iconSvg = '<svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>';
+            iconSvg =
+                '<svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>';
             label = 'Pay with Cards / NetBanking';
         } else if (activeM === 'cod') {
             iconSvg = '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>';
             label = 'Confirm Cash on Delivery Order';
         } else if (activeM === 'whatsapp') {
-            iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
+            iconSvg =
+                '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
             label = 'Confirm & Order via WhatsApp';
         }
         if (iconEl) iconEl.innerHTML = iconSvg;
@@ -86,8 +91,12 @@
         var prevUserSig = JSON.stringify(window.DT_LOGGED_USER || null);
         var prevAddrSig = JSON.stringify(window.DT_SAVED_ADDRESSES || []);
         return fetch('/api/auth.php?action=me', { credentials: 'same-origin' })
-            .then(function(r) { return r.json().catch(function() { return null; }); })
-            .then(function(meRes) {
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (meRes) {
                 if (!meRes || !meRes.success) return null;
                 if (meRes.csrf_token) window.DT_CSRF_TOKEN = meRes.csrf_token;
                 if (meRes.authenticated && meRes.user && meRes.user.id) {
@@ -95,8 +104,12 @@
                     window.DT_CURRENT_USER = meRes.user;
                     window.DT_CUSTOMER_PROFILE = meRes.user;
                     return fetch('/api/auth.php?action=get_addresses', { credentials: 'same-origin' })
-                        .then(function(r2) { return r2.json().catch(function() { return null; }); })
-                        .then(function(addrRes) {
+                        .then(function (r2) {
+                            return r2.json().catch(function () {
+                                return null;
+                            });
+                        })
+                        .then(function (addrRes) {
                             if (addrRes && addrRes.success && Array.isArray(addrRes.addresses)) {
                                 window.DT_SAVED_ADDRESSES = addrRes.addresses;
                                 if (Array.isArray(window.b2bAddresses)) {
@@ -106,7 +119,11 @@
                             var nextUserSig = JSON.stringify(window.DT_LOGGED_USER || null);
                             var nextAddrSig = JSON.stringify(window.DT_SAVED_ADDRESSES || []);
                             var manualForm = document.getElementById('coManualAddressForm');
-                            var userAddingManual = !!(manualForm && manualForm.style.display === 'block' && Object.keys(coUserEditedFields).length > 0);
+                            var userAddingManual = !!(
+                                manualForm &&
+                                manualForm.style.display === 'block' &&
+                                Object.keys(coUserEditedFields).length > 0
+                            );
                             if (nextUserSig !== prevUserSig || nextAddrSig !== prevAddrSig) {
                                 syncCheckoutAuthUser(true, !userAddingManual && nextAddrSig !== prevAddrSig);
                             }
@@ -122,11 +139,13 @@
                     return false;
                 }
             })
-            .catch(function() { return null; });
+            .catch(function () {
+                return null;
+            });
     }
 
     /* Global open/close triggers */
-    window.openCheckout = function() {
+    window.openCheckout = function () {
         var modal = document.getElementById('checkoutBackdrop');
         if (!modal) return;
         if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer();
@@ -136,7 +155,9 @@
         var cart = [];
         try {
             cart = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]') || [];
-        } catch { cart = window.cartState || []; }
+        } catch {
+            cart = window.cartState || [];
+        }
         window.cartState = cart;
 
         if (!cart || cart.length === 0) {
@@ -146,11 +167,11 @@
 
         // Wave 65: Strict login gate before opening Checkout modal for Guests (cart stays saved in localStorage)
         var authUser =
-            (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id)
+            window.DT_LOGGED_USER && window.DT_LOGGED_USER.id
                 ? window.DT_LOGGED_USER
-                : (window.DT_CURRENT_USER && window.DT_CURRENT_USER.id)
-                    ? window.DT_CURRENT_USER
-                    : null;
+                : window.DT_CURRENT_USER && window.DT_CURRENT_USER.id
+                  ? window.DT_CURRENT_USER
+                  : null;
         if (!authUser) {
             var curDest = '/checkout.php';
             if (typeof window.showToast === 'function') {
@@ -284,7 +305,7 @@
         if (countPill) countPill.textContent = addresses.length + ' Saved';
 
         var html = '';
-        addresses.forEach(function(addr, idx) {
+        addresses.forEach(function (addr, idx) {
             var recName = addr.recipient_name || addr.company_name || addr.name || 'Delivery Hub';
             var phone = addr.phone || addr.mobile || '';
             var line1 = addr.address_line1 || addr.address || '';
@@ -292,12 +313,17 @@
             var fullLine = [line1, line2].filter(Boolean).join(', ');
             var loc = `${addr.city || 'Surat'}, ${addr.state || 'Gujarat'} - ${addr.pincode || '395002'}`;
             var type = (addr.address_type || 'shipping').toLowerCase();
-            var isDef = (Number(addr.is_default) === 1 || addr.is_default === true);
+            var isDef = Number(addr.is_default) === 1 || addr.is_default === true;
 
             var typeBadgeClass = 'shipping';
             var typeLabel = 'Shipping';
-            if (type === 'billing') { typeBadgeClass = 'billing'; typeLabel = 'Billing'; }
-            else if (type === 'warehouse') { typeBadgeClass = 'warehouse'; typeLabel = 'Godown'; }
+            if (type === 'billing') {
+                typeBadgeClass = 'billing';
+                typeLabel = 'Billing';
+            } else if (type === 'warehouse') {
+                typeBadgeClass = 'warehouse';
+                typeLabel = 'Godown';
+            }
 
             html += `
                 <div class="co-address-card" data-idx="${idx}">
@@ -311,12 +337,16 @@
                             <span class="co-addr-badge ${typeBadgeClass}">${typeLabel}</span>
                         </div>
                     </div>
-                    ${phone ? `
+                    ${
+                        phone
+                            ? `
                         <div class="co-address-card-phone">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
                             <span>+91 ${escapeHtml(phone)}</span>
                         </div>
-                    ` : ''}
+                    `
+                            : ''
+                    }
                     <div class="co-address-card-body">${escapeHtml(fullLine)}</div>
                     <div class="co-address-card-loc">${escapeHtml(loc)}</div>
                     <div class="co-address-card-selected-bar">
@@ -329,16 +359,20 @@
 
         grid.innerHTML = html;
 
-        grid.querySelectorAll('.co-address-card').forEach(function(card) {
-            card.addEventListener('click', function() {
+        grid.querySelectorAll('.co-address-card').forEach(function (card) {
+            card.addEventListener('click', function () {
                 var idx = parseInt(card.dataset.idx, 10);
                 selectAddressByIndex(idx);
             });
         });
 
-        var defaultIdx = addresses.findIndex(function(a) { return (Number(a.is_default) === 1 && (a.address_type || 'shipping') === 'shipping'); });
+        var defaultIdx = addresses.findIndex(function (a) {
+            return Number(a.is_default) === 1 && (a.address_type || 'shipping') === 'shipping';
+        });
         if (defaultIdx === -1) {
-            defaultIdx = addresses.findIndex(function(a) { return Number(a.is_default) === 1; });
+            defaultIdx = addresses.findIndex(function (a) {
+                return Number(a.is_default) === 1;
+            });
         }
         if (defaultIdx === -1) defaultIdx = 0;
 
@@ -353,7 +387,7 @@
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (grid) {
-            grid.querySelectorAll('.co-address-card').forEach(function(c, i) {
+            grid.querySelectorAll('.co-address-card').forEach(function (c, i) {
                 c.classList.toggle('selected', i === idx);
             });
         }
@@ -375,7 +409,11 @@
         setCoStateValue(addr.state || '');
         if (landmarkInput) landmarkInput.value = addr.landmark || '';
 
-        if (addr.recipient_name && (!document.getElementById('coFullName').value.trim() || document.getElementById('coFullName').value === 'Guest')) {
+        if (
+            addr.recipient_name &&
+            (!document.getElementById('coFullName').value.trim() ||
+                document.getElementById('coFullName').value === 'Guest')
+        ) {
             document.getElementById('coFullName').value = addr.recipient_name;
         }
         if (addr.phone && !document.getElementById('coWhatsApp').value.trim()) {
@@ -393,10 +431,12 @@
         var txt = document.getElementById('coNewAddressBtnText');
         var icon = document.getElementById('coNewAddressBtnIcon');
         if (txt) txt.textContent = 'New Address';
-        if (icon) icon.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
+        if (icon)
+            icon.innerHTML =
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
     }
 
-    window.coToggleNewAddress = function() {
+    window.coToggleNewAddress = function () {
         var manualForm = document.getElementById('coManualAddressForm');
         var isFormVisible = manualForm && manualForm.style.display === 'block';
 
@@ -416,7 +456,7 @@
             // User wants to enter a new delivery address
             coSelectedAddressId = null;
             if (grid) {
-                grid.querySelectorAll('.co-address-card').forEach(function(c) {
+                grid.querySelectorAll('.co-address-card').forEach(function (c) {
                     c.classList.remove('selected');
                 });
             }
@@ -428,7 +468,9 @@
             var saveRow = document.getElementById('coSaveAddressRow');
             var saveCb = document.getElementById('coSaveAddressCheckbox');
 
-            if (addrInput) { addrInput.value = ''; }
+            if (addrInput) {
+                addrInput.value = '';
+            }
             if (pinInput) pinInput.value = '';
             if (cityInput) cityInput.value = '';
             setCoStateValue('');
@@ -444,7 +486,9 @@
             var txt = document.getElementById('coNewAddressBtnText');
             var icon = document.getElementById('coNewAddressBtnIcon');
             if (txt) txt.textContent = 'Use Saved Address';
-            if (icon) icon.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>';
+            if (icon)
+                icon.innerHTML =
+                    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>';
 
             if (addrInput) addrInput.focus();
         }
@@ -464,7 +508,7 @@
 
     window.openCheckoutModal = window.openCheckout;
 
-    window.closeCheckout = function() {
+    window.closeCheckout = function () {
         if (upiWatch && upiWatch.order.reviewOnly) {
             forgetUpi();
             currentOrderData = null;
@@ -488,7 +532,7 @@
 
     window.closeCheckoutModal = window.closeCheckout;
 
-    window.closeUpiStudio = function() {
+    window.closeUpiStudio = function () {
         if (upiWatch && upiWatch.order.reviewOnly) {
             window.closeCheckout();
             el('coUpiModalOverlay').classList.remove('active');
@@ -502,38 +546,41 @@
         setPlaceOrderButtonState(false, activePaymentMethod);
     };
 
-    window.selectPaymentMethod = function(method) {
+    window.selectPaymentMethod = function (method) {
         if (coIsPlacingOrder) return;
         if (upiWatch) {
             launchUpiStudio(null, upiWatch.order);
             return;
         }
         activePaymentMethod = method;
-        document.querySelectorAll('.co-pay-option').forEach(function(opt) {
+        document.querySelectorAll('.co-pay-option').forEach(function (opt) {
             opt.classList.toggle('selected', opt.dataset.method === method);
         });
         setPlaceOrderButtonState(false, method);
     };
 
     /* Render Cart Items */
-    window.renderCheckoutItems = function() {
+    window.renderCheckoutItems = function () {
         var listContainer = document.getElementById('coItemsList');
         var countEl = document.getElementById('coItemCount');
         if (!listContainer) return;
 
         var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
-        var totalQty = cart.reduce(function(sum, item) { return sum + (item.qty || 1); }, 0);
+        var totalQty = cart.reduce(function (sum, item) {
+            return sum + (item.qty || 1);
+        }, 0);
         if (countEl) countEl.textContent = totalQty;
 
         if (cart.length === 0) {
-            listContainer.innerHTML = '<div style="text-align:center;padding:20px;font-size:0.8rem;color:#8E877D;">Your bag is empty</div>';
+            listContainer.innerHTML =
+                '<div style="text-align:center;padding:20px;font-size:0.8rem;color:#8E877D;">Your bag is empty</div>';
             return;
         }
 
         var subtotal = 0;
         var html = '';
 
-        cart.forEach(function(item) {
+        cart.forEach(function (item) {
             var isFs = String(item.selling_type || item.product_type || '').toLowerCase() === 'full_set';
             var fsPcs = isFs ? Math.max(1, parseInt(item.full_set_pieces || 1, 10) || 1) : 1;
             var itemMcq = isFs ? 1 : Math.max(1, parseInt(item.mcq || 1, 10) || 1);
@@ -544,7 +591,11 @@
             var itemTotal = priceNum * qty;
             subtotal += itemTotal;
             var imgSrc = item.image || item.img || '/assets/images/no-image.svg';
-            var itemName = String(item.name || item.title || 'Ethnic Attire').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            var itemName = String(item.name || item.title || 'Ethnic Attire')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
             var coMeta = isFs
                 ? `<strong>Full Set (${fsPcs} pcs/set)</strong> | ${qty} ${qty === 1 ? 'Set' : 'Sets'} (${qty * fsPcs} pcs)${perPc > 0 ? ' @ ₹' + Math.round(perPc).toLocaleString('en-IN') + '/pc' : ''}`
                 : `${item.size ? 'Size: <strong>' + item.size + '</strong> | ' : ''}${item.color ? 'Color: <strong>' + item.color + '</strong> | ' : ''}Qty: <strong>${qty}${itemMcq > 1 ? ' pcs (MCQ ' + itemMcq + ')' : ''}</strong>`;
@@ -564,17 +615,23 @@
         listContainer.innerHTML = html;
 
         var afterDisc = Math.max(0, subtotal - appliedDiscountAmount);
-        var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
-        var codFee = (subtotal > 0 && typeof activePaymentMethod !== 'undefined' && activePaymentMethod === 'cod') ? Number(window._coLiveCodFee || 0) : 0;
+        var shippingFee = subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD ? STANDARD_SHIPPING_RATE : 0;
+        var codFee =
+            subtotal > 0 && typeof activePaymentMethod !== 'undefined' && activePaymentMethod === 'cod'
+                ? Number(window._coLiveCodFee || 0)
+                : 0;
         var otherFee = subtotal > 0 ? Number(window._coLiveOtherCharges || 0) : 0;
         var gstMode = String(window._coLiveGstMode || 'inclusive').toLowerCase();
         var gstRate = Number(window._coLiveGstRate != null ? window._coLiveGstRate : 5);
-        var gstAmt = gstRate > 0 && afterDisc > 0
-            ? (gstMode === 'exclusive'
-                ? Math.round(afterDisc * (gstRate / 100) * 100) / 100
-                : Math.round((afterDisc - (afterDisc / (1 + gstRate / 100))) * 100) / 100)
-            : 0;
-        var grandTotal = Math.round((afterDisc + (gstMode === 'exclusive' ? gstAmt : 0) + shippingFee + codFee + otherFee) * 100) / 100;
+        var gstAmt =
+            gstRate > 0 && afterDisc > 0
+                ? gstMode === 'exclusive'
+                    ? Math.round(afterDisc * (gstRate / 100) * 100) / 100
+                    : Math.round((afterDisc - afterDisc / (1 + gstRate / 100)) * 100) / 100
+                : 0;
+        var grandTotal =
+            Math.round((afterDisc + (gstMode === 'exclusive' ? gstAmt : 0) + shippingFee + codFee + otherFee) * 100) /
+            100;
         var subtotalEl = document.getElementById('coSubtotalVal');
         var discountRow = document.getElementById('coDiscountRow');
         var discountEl = document.getElementById('coDiscountVal');
@@ -614,10 +671,13 @@
             otherEl.textContent = '₹' + otherFee.toLocaleString('en-IN');
         }
         if (gstLbl && gstValEl) {
-            gstLbl.textContent = gstRate > 0 ? ('GST (' + gstRate + '%)') : 'GST & Taxes';
-            gstValEl.textContent = gstAmt > 0
-                ? (gstMode === 'exclusive' ? ('+₹' + gstAmt.toLocaleString('en-IN')) : ('₹' + gstAmt.toLocaleString('en-IN') + ' (Incl.)'))
-                : 'Included';
+            gstLbl.textContent = gstRate > 0 ? 'GST (' + gstRate + '%)' : 'GST & Taxes';
+            gstValEl.textContent =
+                gstAmt > 0
+                    ? gstMode === 'exclusive'
+                        ? '+₹' + gstAmt.toLocaleString('en-IN')
+                        : '₹' + gstAmt.toLocaleString('en-IN') + ' (Incl.)'
+                    : 'Included';
         }
         if (grandTotalEl) grandTotalEl.textContent = '₹' + grandTotal.toLocaleString('en-IN');
 
@@ -625,7 +685,13 @@
         if (subtotal > 0 && !window._coQuoteInFlight) {
             var qStateEl = document.getElementById('coState');
             var qState = qStateEl ? qStateEl.value.trim() : '';
-            var qSig = [subtotal, appliedDiscountAmount, activePaymentMethod || '', qState, appliedCouponCode || ''].join('|');
+            var qSig = [
+                subtotal,
+                appliedDiscountAmount,
+                activePaymentMethod || '',
+                qState,
+                appliedCouponCode || '',
+            ].join('|');
             if (window._coLastQuoteSig !== qSig) {
                 window._coLastQuoteSig = qSig;
                 window._coQuoteInFlight = true;
@@ -638,45 +704,60 @@
                         items: cart,
                         coupon_code: appliedCouponCode || '',
                         payment_method: activePaymentMethod || '',
-                        state: qState
+                        state: qState,
+                    }),
+                })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            return null;
+                        });
                     })
-                }).then(function(r) { return r.json().catch(function() { return null; }); }).then(function(q) {
-                    if (!q || !q.success || !q.pricing) return;
-                    var pr = q.pricing;
-                    if (pr.free_shipping_threshold != null) FREE_SHIPPING_THRESHOLD = Number(pr.free_shipping_threshold);
-                    if (pr.shipping_rate != null) STANDARD_SHIPPING_RATE = Number(pr.shipping_rate);
-                    window._coLiveCodFee = Number(pr.cod_fee || 0);
-                    window._coLiveOtherCharges = Number(pr.other_charges || 0);
-                    window._coLiveGstMode = pr.gst_mode || 'inclusive';
-                    window._coLiveGstRate = pr.gst_rate != null ? Number(pr.gst_rate) : 5;
-                    if (shippingEl) {
-                        if (Number(pr.shipping_fee || 0) > 0) {
-                            shippingEl.textContent = '₹' + Number(pr.shipping_fee).toLocaleString('en-IN');
-                            shippingEl.style.color = '#111827';
-                        } else {
-                            shippingEl.textContent = 'FREE DISPATCH';
-                            shippingEl.style.color = '#15803D';
+                    .then(function (q) {
+                        if (!q || !q.success || !q.pricing) return;
+                        var pr = q.pricing;
+                        if (pr.free_shipping_threshold != null)
+                            FREE_SHIPPING_THRESHOLD = Number(pr.free_shipping_threshold);
+                        if (pr.shipping_rate != null) STANDARD_SHIPPING_RATE = Number(pr.shipping_rate);
+                        window._coLiveCodFee = Number(pr.cod_fee || 0);
+                        window._coLiveOtherCharges = Number(pr.other_charges || 0);
+                        window._coLiveGstMode = pr.gst_mode || 'inclusive';
+                        window._coLiveGstRate = pr.gst_rate != null ? Number(pr.gst_rate) : 5;
+                        if (shippingEl) {
+                            if (Number(pr.shipping_fee || 0) > 0) {
+                                shippingEl.textContent = '₹' + Number(pr.shipping_fee).toLocaleString('en-IN');
+                                shippingEl.style.color = '#111827';
+                            } else {
+                                shippingEl.textContent = 'FREE DISPATCH';
+                                shippingEl.style.color = '#15803D';
+                            }
                         }
-                    }
-                    if (codRow && codEl) {
-                        codRow.style.display = Number(pr.cod_fee || 0) > 0 ? 'flex' : 'none';
-                        codEl.textContent = '₹' + Number(pr.cod_fee || 0).toLocaleString('en-IN');
-                    }
-                    if (otherRow && otherEl) {
-                        otherRow.style.display = Number(pr.other_charges || 0) > 0 ? 'flex' : 'none';
-                        otherEl.textContent = '₹' + Number(pr.other_charges || 0).toLocaleString('en-IN');
-                    }
-                    if (gstLbl && gstValEl) {
-                        var gR = Number(pr.gst_rate || 0);
-                        var gA = Number(pr.gst_amount || 0);
-                        var gType = pr.is_intra_state === false ? 'IGST' : 'CGST+SGST';
-                        gstLbl.textContent = gR > 0 ? ('GST ' + gR + '% (' + gType + ')') : 'GST & Taxes';
-                        gstValEl.textContent = gA > 0
-                            ? (pr.gst_mode === 'exclusive' ? ('+₹' + gA.toLocaleString('en-IN')) : ('₹' + gA.toLocaleString('en-IN') + ' (Incl.)'))
-                            : 'Nil';
-                    }
-                    if (grandTotalEl) grandTotalEl.textContent = '₹' + Number(pr.total_amount || 0).toLocaleString('en-IN');
-                }).catch(function() {}).finally(function() { window._coQuoteInFlight = false; });
+                        if (codRow && codEl) {
+                            codRow.style.display = Number(pr.cod_fee || 0) > 0 ? 'flex' : 'none';
+                            codEl.textContent = '₹' + Number(pr.cod_fee || 0).toLocaleString('en-IN');
+                        }
+                        if (otherRow && otherEl) {
+                            otherRow.style.display = Number(pr.other_charges || 0) > 0 ? 'flex' : 'none';
+                            otherEl.textContent = '₹' + Number(pr.other_charges || 0).toLocaleString('en-IN');
+                        }
+                        if (gstLbl && gstValEl) {
+                            var gR = Number(pr.gst_rate || 0);
+                            var gA = Number(pr.gst_amount || 0);
+                            var gType = pr.is_intra_state === false ? 'IGST' : 'CGST+SGST';
+                            gstLbl.textContent = gR > 0 ? 'GST ' + gR + '% (' + gType + ')' : 'GST & Taxes';
+                            gstValEl.textContent =
+                                gA > 0
+                                    ? pr.gst_mode === 'exclusive'
+                                        ? '+₹' + gA.toLocaleString('en-IN')
+                                        : '₹' + gA.toLocaleString('en-IN') + ' (Incl.)'
+                                    : 'Nil';
+                        }
+                        if (grandTotalEl)
+                            grandTotalEl.textContent = '₹' + Number(pr.total_amount || 0).toLocaleString('en-IN');
+                    })
+                    .catch(function () {})
+                    .finally(function () {
+                        window._coQuoteInFlight = false;
+                    });
             }
         }
     };
@@ -702,9 +783,9 @@
         }
 
         var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
-        var subtotal = cart.reduce(function(sum, item) {
+        var subtotal = cart.reduce(function (sum, item) {
             var priceNum = parseFloat(String(item.price || '0').replace(/[^0-9.]/g, '')) || 0;
-            return sum + (priceNum * (parseInt(item.qty || item.quantity || 1, 10) || 1));
+            return sum + priceNum * (parseInt(item.qty || item.quantity || 1, 10) || 1);
         }, 0);
 
         var resolvedChannel = 'customer';
@@ -721,7 +802,7 @@
 
         var phoneEl = document.getElementById('coWhatsApp');
         var phoneVal = phoneEl ? phoneEl.value.trim() : '';
-        var custId = (window.DT_LOGGED_USER && window.DT_LOGGED_USER.id) ? String(window.DT_LOGGED_USER.id) : '';
+        var custId = window.DT_LOGGED_USER && window.DT_LOGGED_USER.id ? String(window.DT_LOGGED_USER.id) : '';
 
         if (applyBtn) {
             applyBtn.disabled = true;
@@ -732,21 +813,29 @@
             action: 'validate',
             code: code,
             subtotal: String(subtotal),
-            channel: resolvedChannel
+            channel: resolvedChannel,
         });
         if (phoneVal) qs.set('phone', phoneVal);
         if (custId) qs.set('customer_id', custId);
 
         fetch('/api/coupons.php?' + qs.toString(), { credentials: 'same-origin' })
-            .then(function(r) { return r.json(); })
-            .then(function(res) {
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (res) {
                 if (res && res.success && Number(res.discount) > 0) {
                     appliedDiscountAmount = Math.round(Number(res.discount));
                     appliedCouponCode = res.code || code;
                     if (msg) {
                         msg.style.display = 'block';
                         msg.style.color = '#15803D';
-                        msg.textContent = res.message || ('Coupon ' + appliedCouponCode + ' applied! You saved ₹' + appliedDiscountAmount.toLocaleString('en-IN') + '.');
+                        msg.textContent =
+                            res.message ||
+                            'Coupon ' +
+                                appliedCouponCode +
+                                ' applied! You saved ₹' +
+                                appliedDiscountAmount.toLocaleString('en-IN') +
+                                '.';
                     }
                 } else {
                     appliedDiscountAmount = 0;
@@ -754,12 +843,15 @@
                     if (msg) {
                         msg.style.display = 'block';
                         msg.style.color = '#DC2626';
-                        msg.textContent = (res && res.message) ? res.message : 'Invalid or inapplicable coupon code. Try FESTIVE25 or ROYAL10.';
+                        msg.textContent =
+                            res && res.message
+                                ? res.message
+                                : 'Invalid or inapplicable coupon code. Try FESTIVE25 or ROYAL10.';
                     }
                 }
                 window.renderCheckoutItems();
             })
-            .catch(function() {
+            .catch(function () {
                 appliedDiscountAmount = 0;
                 appliedCouponCode = '';
                 if (msg) {
@@ -769,7 +861,7 @@
                 }
                 window.renderCheckoutItems();
             })
-            .finally(function() {
+            .finally(function () {
                 if (applyBtn) {
                     applyBtn.disabled = false;
                     applyBtn.textContent = 'Apply';
@@ -798,23 +890,42 @@
         var landmark = document.getElementById('coLandmark') ? document.getElementById('coLandmark').value.trim() : '';
         var note = document.getElementById('coNote').value.trim();
 
-        if (!fullName) { showCoNotice('Please enter your Full Name.', false); document.getElementById('coFullName').focus(); return; }
-        if (!whatsApp || whatsApp.length < 10) { showCoNotice('Please enter a valid 10-digit WhatsApp number.', false); document.getElementById('coWhatsApp').focus(); return; }
-        if (!address) { showCoNotice('Please enter your Delivery Address.', false); document.getElementById('coAddress').focus(); return; }
-        if (!pincode || pincode.length < 6) { showCoNotice('Please enter a valid 6-digit Pincode.', false); document.getElementById('coPincode').focus(); return; }
+        if (!fullName) {
+            showCoNotice('Please enter your Full Name.', false);
+            document.getElementById('coFullName').focus();
+            return;
+        }
+        if (!whatsApp || whatsApp.length < 10) {
+            showCoNotice('Please enter a valid 10-digit WhatsApp number.', false);
+            document.getElementById('coWhatsApp').focus();
+            return;
+        }
+        if (!address) {
+            showCoNotice('Please enter your Delivery Address.', false);
+            document.getElementById('coAddress').focus();
+            return;
+        }
+        if (!pincode || pincode.length < 6) {
+            showCoNotice('Please enter a valid 6-digit Pincode.', false);
+            document.getElementById('coPincode').focus();
+            return;
+        }
 
         var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
-        if (cart.length === 0) { showCoNotice('Your bag is empty.', false); return; }
+        if (cart.length === 0) {
+            showCoNotice('Your bag is empty.', false);
+            return;
+        }
 
         // IMMEDIATE IN-FLIGHT LOCK: Prevent rapid double-clicks from creating duplicate orders
         coIsPlacingOrder = true;
 
-        var subtotal = cart.reduce(function(sum, item) {
+        var subtotal = cart.reduce(function (sum, item) {
             var p = parseFloat(String(item.price || '0').replace(/[^0-9.]/g, '')) || 0;
-            return sum + (p * (parseInt(item.qty || item.quantity || 1, 10) || 1));
+            return sum + p * (parseInt(item.qty || item.quantity || 1, 10) || 1);
         }, 0);
         var afterDisc = Math.max(0, subtotal - appliedDiscountAmount);
-        var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
+        var shippingFee = subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
         // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
@@ -830,21 +941,31 @@
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
         }
         if (!coActiveIdempotencyKey) {
-            coActiveIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
-                ? window.crypto.randomUUID()
-                : ('dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
+            coActiveIdempotencyKey =
+                window.crypto && typeof window.crypto.randomUUID === 'function'
+                    ? window.crypto.randomUUID()
+                    : 'dt_co_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
         }
         var orderNum = coActiveOrderNumber;
         window.coActiveOrderNumber = orderNum;
 
-        var fullAddr = [address, (landmark ? 'Near ' + landmark : ''), city, state, pincode].filter(Boolean).join(', ');
+        var fullAddr = [address, landmark ? 'Near ' + landmark : '', city, state, pincode].filter(Boolean).join(', ');
 
         var resolvedChannel = 'retail';
-        if (window.location.pathname.indexOf('wholesale') !== -1 || (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'wholesale')) {
+        if (
+            window.location.pathname.indexOf('wholesale') !== -1 ||
+            (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'wholesale')
+        ) {
             resolvedChannel = 'wholesale';
-        } else if (window.location.pathname.indexOf('retailer') !== -1 || (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'retailer')) {
+        } else if (
+            window.location.pathname.indexOf('retailer') !== -1 ||
+            (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'retailer')
+        ) {
             resolvedChannel = 'retailer';
-        } else if (window.location.pathname.indexOf('reseller') !== -1 || (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'reseller')) {
+        } else if (
+            window.location.pathname.indexOf('reseller') !== -1 ||
+            (window.DT_LOGGED_USER && window.DT_LOGGED_USER.type === 'reseller')
+        ) {
             resolvedChannel = 'reseller';
         }
 
@@ -862,24 +983,34 @@
             pincode: pincode,
             landmark: landmark,
             note: note,
-            items: cart
+            items: cart,
         };
 
         setPlaceOrderButtonState(true, activePaymentMethod);
 
-        var coCsrfTok = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
+        var coCsrfTok =
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+            window.DT_CSRF_TOKEN ||
+            window.DT_ADMIN_CSRF_TOKEN ||
+            '';
 
         // Auto-save delivery address to customer profile if enabled
         var saveRow = document.getElementById('coSaveAddressRow');
         var saveCheckbox = document.getElementById('coSaveAddressCheckbox');
-        if (saveRow && saveRow.style.display !== 'none' && saveCheckbox && saveCheckbox.checked && window.DT_LOGGED_USER) {
-            var makeDef = (!window.DT_SAVED_ADDRESSES || window.DT_SAVED_ADDRESSES.length === 0) ? 1 : 0;
+        if (
+            saveRow &&
+            saveRow.style.display !== 'none' &&
+            saveCheckbox &&
+            saveCheckbox.checked &&
+            window.DT_LOGGED_USER
+        ) {
+            var makeDef = !window.DT_SAVED_ADDRESSES || window.DT_SAVED_ADDRESSES.length === 0 ? 1 : 0;
             fetch('/api/auth.php', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-Token': coCsrfTok
+                    'X-CSRF-Token': coCsrfTok,
                 },
                 body: JSON.stringify({
                     action: 'save_address',
@@ -894,18 +1025,23 @@
                     pincode: pincode,
                     address_type: 'shipping',
                     is_default: makeDef,
-                    is_default_shipping: makeDef
+                    is_default_shipping: makeDef,
+                }),
+            })
+                .then(function (r) {
+                    return r.json();
                 })
-            }).then(function(r) { return r.json(); }).then(function(res) {
-                if (res && res.addresses) {
-                    window.DT_SAVED_ADDRESSES = res.addresses;
-                    if (Array.isArray(window.b2bAddresses)) {
-                        window.b2bAddresses = res.addresses;
-                        if (typeof window.renderAddresses === 'function') window.renderAddresses();
+                .then(function (res) {
+                    if (res && res.addresses) {
+                        window.DT_SAVED_ADDRESSES = res.addresses;
+                        if (Array.isArray(window.b2bAddresses)) {
+                            window.b2bAddresses = res.addresses;
+                            if (typeof window.renderAddresses === 'function') window.renderAddresses();
+                        }
+                        renderCustomerAddresses();
                     }
-                    renderCustomerAddresses();
-                }
-            }).catch(function() {});
+                })
+                .catch(function () {});
         }
 
         // 1. Save or Reuse Base Order in MySQL / D1 with full Idempotency
@@ -947,103 +1083,157 @@
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-CSRF-Token': coCsrfTok, 'X-Idempotency-Key': coActiveIdempotencyKey },
-            body: orderFormData
+            body: orderFormData,
         })
-        .then(function(r) {
-            return r.json().catch(function() { return {}; }).then(function(res) {
-                if (r.status === 409 && res.conflict) {
-                    coActiveIdempotencyKey = null;
-                    coActiveOrderNumber = null;
-                }
-                if (!r.ok || !res || !res.success) {
-                    throw new Error((res && res.message) || 'Could not create order in database. Please verify your items and address.');
-                }
-                return res;
-            });
-        })
-        .then(function(res) {
-            if (res.order) {
-                if (res.order.order_number) {
-                    orderNum = res.order.order_number;
-                    coActiveOrderNumber = orderNum;
-                    window.coActiveOrderNumber = orderNum;
-                    orderPayload.order_number = orderNum;
-                }
-                if (Number(res.order.total_amount) > 0) {
-                    grandTotal = Number(res.order.total_amount);
-                    orderPayload.amount = grandTotal;
-                }
-            }
-            if (activePaymentMethod === 'cod' || activePaymentMethod === 'whatsapp') {
-                return { success: true, gateway: activePaymentMethod, order_created: true };
-            }
-            orderPayload.csrf_token = coCsrfTok;
-            return fetch('/api/payment/create_order.php', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': coCsrfTok },
-                body: JSON.stringify(orderPayload)
-            }).then(function(r) {
-                return r.json().catch(function() { return {}; }).then(function(data) {
-                    if (!r.ok || !data || !data.success) {
-                        throw new Error((data && (data.error || data.message)) || 'Payment gateway initialization failed.');
+            .then(function (r) {
+                return r
+                    .json()
+                    .catch(function () {
+                        return {};
+                    })
+                    .then(function (res) {
+                        if (r.status === 409 && res.conflict) {
+                            coActiveIdempotencyKey = null;
+                            coActiveOrderNumber = null;
+                        }
+                        if (!r.ok || !res || !res.success) {
+                            throw new Error(
+                                (res && res.message) ||
+                                    'Could not create order in database. Please verify your items and address.'
+                            );
+                        }
+                        return res;
+                    });
+            })
+            .then(function (res) {
+                if (res.order) {
+                    if (res.order.order_number) {
+                        orderNum = res.order.order_number;
+                        coActiveOrderNumber = orderNum;
+                        window.coActiveOrderNumber = orderNum;
+                        orderPayload.order_number = orderNum;
                     }
-                    return data;
+                    if (Number(res.order.total_amount) > 0) {
+                        grandTotal = Number(res.order.total_amount);
+                        orderPayload.amount = grandTotal;
+                    }
+                }
+                if (activePaymentMethod === 'cod' || activePaymentMethod === 'whatsapp') {
+                    return { success: true, gateway: activePaymentMethod, order_created: true };
+                }
+                orderPayload.csrf_token = coCsrfTok;
+                return fetch('/api/payment/create_order.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': coCsrfTok },
+                    body: JSON.stringify(orderPayload),
+                }).then(function (r) {
+                    return r
+                        .json()
+                        .catch(function () {
+                            return {};
+                        })
+                        .then(function (data) {
+                            if (!r.ok || !data || !data.success) {
+                                throw new Error(
+                                    (data && (data.error || data.message)) || 'Payment gateway initialization failed.'
+                                );
+                            }
+                            return data;
+                        });
                 });
+            })
+            .then(function (data) {
+                coIsPlacingOrder = false;
+                setPlaceOrderButtonState(false, activePaymentMethod);
+
+                currentOrderData = {
+                    order_number: orderNum,
+                    amount: grandTotal,
+                    customer_name: fullName,
+                    customer_phone: whatsApp,
+                    customer_email: email,
+                    address: `${address}, ${city}, ${state} - ${pincode}`,
+                    note: note,
+                    cart: cart.slice(),
+                    cartKey: cartKey(cart),
+                };
+
+                if (
+                    activePaymentMethod === 'direct_upi' &&
+                    data.gateway === 'direct_upi' &&
+                    data.success &&
+                    data.data &&
+                    data.order_number === orderNum &&
+                    data.amount === grandTotal &&
+                    data.currency === 'INR'
+                ) {
+                    launchUpiStudio(data.data, currentOrderData);
+                } else if (
+                    activePaymentMethod === 'razorpay' &&
+                    data.gateway === 'razorpay' &&
+                    data.success &&
+                    data.gateway_order_id
+                ) {
+                    launchRazorpayCheckout(data, currentOrderData);
+                } else if (data.order_created && ['cod', 'whatsapp'].includes(activePaymentMethod)) {
+                    completeOrderSuccess(orderNum, currentOrderData);
+                } else {
+                    throw new Error(
+                        'Unable to validate the payment session. Check your existing order before proceeding.'
+                    );
+                }
+            })
+            .catch(function (err) {
+                coIsPlacingOrder = false;
+                setPlaceOrderButtonState(false, activePaymentMethod);
+                showCoNotice(
+                    err && err.message ? err.message : 'Unable to place order right now. Please try again.',
+                    false
+                );
             });
-        })
-        .then(function(data) {
-            coIsPlacingOrder = false;
-            setPlaceOrderButtonState(false, activePaymentMethod);
-
-            currentOrderData = {
-                order_number: orderNum,
-                amount: grandTotal,
-                customer_name: fullName,
-                customer_phone: whatsApp,
-                customer_email: email,
-                address: `${address}, ${city}, ${state} - ${pincode}`,
-                note: note,
-                cart: cart.slice(), cartKey: cartKey(cart)
-            };
-
-            if (activePaymentMethod === 'direct_upi' && data.gateway === 'direct_upi' && data.success && data.data &&
-                data.order_number === orderNum && data.amount === grandTotal && data.currency === 'INR') {
-                launchUpiStudio(data.data, currentOrderData);
-            } else if (activePaymentMethod === 'razorpay' && data.gateway === 'razorpay' && data.success && data.gateway_order_id) {
-                launchRazorpayCheckout(data, currentOrderData);
-            } else if (data.order_created && ['cod','whatsapp'].includes(activePaymentMethod)) {
-                completeOrderSuccess(orderNum, currentOrderData);
-            } else {
-                throw new Error('Unable to validate the payment session. Check your existing order before proceeding.');
-            }
-        })
-        .catch(function(err) {
-            coIsPlacingOrder = false;
-            setPlaceOrderButtonState(false, activePaymentMethod);
-            showCoNotice((err && err.message) ? err.message : 'Unable to place order right now. Please try again.', false);
-        });
     }
 
     /* Direct UPI. A return from an app is a reason to check the server, never a receipt. */
     var upiWatch = null;
     var pendingKey = 'dt.upi.review.v2';
-    function el(id) { return document.getElementById(id); }
+    function el(id) {
+        return document.getElementById(id);
+    }
     function cartKey(items) {
-        return JSON.stringify((items || []).map(function(it) {
-            return [it.product_id || it.id, it.variant_id, it.color, it.size, it.lot_type,
-                it.qty || it.quantity || 1, it.price, it.sku];
-        }));
+        return JSON.stringify(
+            (items || []).map(function (it) {
+                return [
+                    it.product_id || it.id,
+                    it.variant_id,
+                    it.color,
+                    it.size,
+                    it.lot_type,
+                    it.qty || it.quantity || 1,
+                    it.price,
+                    it.sku,
+                ];
+            })
+        );
     }
     function rememberUpi(w) {
         if (w.order.reviewOnly) return;
         try {
             // No buyer details, UTR, app link or credentials in tab storage.
-            sessionStorage.setItem(pendingKey, JSON.stringify({
-                number: w.order.order_number, amount: w.order.amount, placed: w.placed, path: location.pathname + location.search,
-                cartKey: w.order.cartKey, owner: String((window.DT_LOGGED_USER || {}).id || '')
-            }));
-        } catch { /* Private browsing may disable storage. */ }
+            sessionStorage.setItem(
+                pendingKey,
+                JSON.stringify({
+                    number: w.order.order_number,
+                    amount: w.order.amount,
+                    placed: w.placed,
+                    path: location.pathname + location.search,
+                    cartKey: w.order.cartKey,
+                    owner: String((window.DT_LOGGED_USER || {}).id || ''),
+                })
+            );
+        } catch {
+            /* Private browsing may disable storage. */
+        }
     }
     function pauseUpi() {
         if (!upiWatch) return;
@@ -1062,12 +1252,19 @@
         try {
             var item = JSON.parse(sessionStorage.getItem(pendingKey));
             if (item && previous && item.number === previous.order.order_number) sessionStorage.removeItem(pendingKey);
-        } catch { /* Storage can be unavailable in a private tab. */ }
+        } catch {
+            /* Storage can be unavailable in a private tab. */
+        }
     }
     function paymentTools(visible) {
-        [el('coUpiQrSection'), el('coDirectUpiIntentBtn').parentElement,
-            el('coUpiVpaText').parentElement.parentElement, el('coUpiCountdown').parentElement.parentElement]
-            .forEach(function(node) { node.style.display = visible ? (node.dataset.display || '') : 'none'; });
+        [
+            el('coUpiQrSection'),
+            el('coDirectUpiIntentBtn').parentElement,
+            el('coUpiVpaText').parentElement.parentElement,
+            el('coUpiCountdown').parentElement.parentElement,
+        ].forEach(function (node) {
+            node.style.display = visible ? node.dataset.display || '' : 'none';
+        });
     }
     function showClaim(visible) {
         el('coUpiUtrInput').parentElement.parentElement.style.display = visible ? '' : 'none';
@@ -1091,18 +1288,24 @@
         el('dtUpiReopen').style.display = allowReopen ? 'inline-flex' : 'none';
         var text = {
             awaiting_utr: 'After paying, enter your 12-digit UTR for merchant review. If debited, do not pay again.',
-            under_review: 'Reference received. This screen updates automatically when the store verifies the bank credit. Do not pay again.',
+            under_review:
+                'Reference received. This screen updates automatically when the store verifies the bank credit. Do not pay again.',
             rejected: 'We could not match that reference. Check your UTR or contact support. Do not pay again.',
             hold: 'This order needs attention. Track the order or contact support. Do not pay again.',
-            checking: 'Checking your payment status…'
+            checking: 'Checking your payment status…',
         };
         setReviewMessage(text[state] || text.hold);
     }
     function applyReview(w, data) {
         if (upiWatch !== w || !w.open) return;
-        if (!data || data.success !== true || data.order_number !== w.order.order_number ||
-            data.currency !== 'INR' || data.amount !== w.order.amount ||
-            !['direct_upi','upi_direct','upi'].includes(data.gateway)) {
+        if (
+            !data ||
+            data.success !== true ||
+            data.order_number !== w.order.order_number ||
+            data.currency !== 'INR' ||
+            data.amount !== w.order.amount ||
+            !['direct_upi', 'upi_direct', 'upi'].includes(data.gateway)
+        ) {
             renderReview(w, 'hold');
             return;
         }
@@ -1113,21 +1316,30 @@
             completeOrderSuccess(order.order_number, order, data.reference);
             return;
         }
-        renderReview(w, data.payment_status === 'pending' &&
-            ['awaiting_utr','under_review','rejected'].includes(data.review_status) ? data.review_status : 'hold');
+        renderReview(
+            w,
+            data.payment_status === 'pending' &&
+                ['awaiting_utr', 'under_review', 'rejected'].includes(data.review_status)
+                ? data.review_status
+                : 'hold'
+        );
     }
     async function checkUpi() {
         var w = upiWatch;
         if (!w || !w.open || w.read || w.saving || document.hidden) return;
         clearTimeout(w.poll);
-        var controller = w.read = new AbortController();
-        var timeout = setTimeout(function() { controller.abort(); }, 10000);
+        var controller = (w.read = new AbortController());
+        var timeout = setTimeout(function () {
+            controller.abort();
+        }, 10000);
         try {
-            var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(w.order.order_number),
-                { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+            var response = await fetch(
+                '/api/payments/upi_status.php?order_number=' + encodeURIComponent(w.order.order_number),
+                { credentials: 'same-origin', cache: 'no-store', signal: controller.signal }
+            );
             var data = await response.json();
             if (w.read !== controller || w !== upiWatch || !w.open) return;
-            if ([401,403,404].includes(response.status)) {
+            if ([401, 403, 404].includes(response.status)) {
                 renderReview(w, 'hold');
                 setReviewMessage('Sign in to the original account and check this order. Do not pay again.');
                 return;
@@ -1146,8 +1358,13 @@
                 w.read = null;
                 if (w === upiWatch && w.open && !document.hidden && w.state !== 'hold') {
                     var elapsed = Date.now() - w.opened;
-                    var delay = w.errors ? Math.min(60000, 5000 * Math.pow(2, w.errors)) :
-                        elapsed < 60000 ? 5000 : elapsed < 300000 ? 12000 : 30000;
+                    var delay = w.errors
+                        ? Math.min(60000, 5000 * Math.pow(2, w.errors))
+                        : elapsed < 60000
+                          ? 5000
+                          : elapsed < 300000
+                            ? 12000
+                            : 30000;
                     if (elapsed < 1800000) w.poll = setTimeout(checkUpi, delay);
                     else setReviewMessage('Automatic checks paused. Use Check status to resume. Do not pay again.');
                 }
@@ -1165,14 +1382,16 @@
         w.opened = Date.now();
         checkUpi();
     }
-    document.addEventListener('visibilitychange', function() {
+    document.addEventListener('visibilitychange', function () {
         if (document.hidden && upiWatch) {
             upiWatch.left = true;
             clearTimeout(upiWatch.intent);
             clearTimeout(upiWatch.poll);
         } else resumeUpi();
     });
-    ['pageshow','online','focus'].forEach(function(name) { window.addEventListener(name, resumeUpi); });
+    ['pageshow', 'online', 'focus'].forEach(function (name) {
+        window.addEventListener(name, resumeUpi);
+    });
 
     function setupUpiPanel() {
         if (el('dtUpiState')) return;
@@ -1182,60 +1401,83 @@
         var input = el('coUpiUtrInput');
         input.inputMode = 'numeric';
         input.autocomplete = 'off';
-        input.setAttribute('aria-label','12-digit bank UTR');
+        input.setAttribute('aria-label', '12-digit bank UTR');
         input.style.minWidth = '0';
         input.parentElement.style.flexWrap = 'wrap';
         input.style.flex = '1 1 138px';
-        input.addEventListener('input', function() { this.value = this.value.replace(/\D/g,'').slice(0,12); });
+        input.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').slice(0, 12);
+        });
         el('coSubmitUtrBtn').textContent = 'Submit UTR';
-        [el('coUpiVpaText').parentElement.parentElement, el('coUpiCountdown').parentElement.parentElement]
-            .forEach(function(node) { node.dataset.display = node.style.display; });
+        [el('coUpiVpaText').parentElement.parentElement, el('coUpiCountdown').parentElement.parentElement].forEach(
+            function (node) {
+                node.dataset.display = node.style.display;
+            }
+        );
         var panel = document.createElement('div');
-        panel.style.cssText = 'font:600 13px/1.45 Inter,sans-serif;color:#513708;background:#fff8df;padding:10px 12px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere';
-        panel.innerHTML = '<div role="status" aria-live="polite" id="dtUpiState"></div>' +
+        panel.style.cssText =
+            'font:600 13px/1.45 Inter,sans-serif;color:#513708;background:#fff8df;padding:10px 12px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere';
+        panel.innerHTML =
+            '<div role="status" aria-live="polite" id="dtUpiState"></div>' +
             '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center">' +
             '<button id="dtUpiCheck" class="co-coupon-btn dt-btn dt-btn-pale" style="min-height:40px" type="button">Check status</button>' +
             '<a id="dtUpiTrack" class="co-coupon-btn dt-btn dt-btn-pale" style="display:inline-flex;align-items:center;min-height:40px">Track order</a></div>' +
             '<button type="button" id="dtUpiReopen" class="co-coupon-btn dt-btn dt-btn-gold" style="margin-top:6px;min-height:40px" hidden>Unpaid? Show QR</button>';
         card.insertBefore(panel, el('coUpiQrSection'));
         el('dtUpiCheck').onclick = resumeUpi;
-        el('dtUpiTrack').onclick = function() {
+        el('dtUpiTrack').onclick = function () {
             if (upiWatch) {
                 forgetUpi();
                 coActiveIdempotencyKey = coActiveOrderNumber = window.coActiveOrderNumber = null;
             }
         };
-        el('dtUpiReopen').onclick = async function() {
+        el('dtUpiReopen').onclick = async function () {
             var w = upiWatch;
             if (!w || w.order.reviewOnly || w.saving || w.state !== 'awaiting_utr' || !w.open) return;
             if (!window.confirm('Show the QR only if the previous attempt was not debited. Continue?')) return;
             this.disabled = true;
             try {
                 var res = await fetch('/api/payment/create_order.php', {
-                    method: 'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' },
-                    body: JSON.stringify({ order_number:w.order.order_number, gateway:'direct_upi' })
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_number: w.order.order_number, gateway: 'direct_upi' }),
                 });
                 var result = await res.json();
                 if (w !== upiWatch || !w.open || w.state !== 'awaiting_utr') return;
-                if (!res.ok || result.success !== true || result.order_number !== w.order.order_number ||
-                    result.amount !== w.order.amount || result.gateway !== 'direct_upi') throw new Error();
+                if (
+                    !res.ok ||
+                    result.success !== true ||
+                    result.order_number !== w.order.order_number ||
+                    result.amount !== w.order.amount ||
+                    result.gateway !== 'direct_upi'
+                )
+                    throw new Error();
                 showUpiLinks(w, result.data, false);
             } catch {
-                if (w === upiWatch) setReviewMessage('Unable to show the QR. Check the existing order or contact support.');
-            } finally { this.disabled = false; }
+                if (w === upiWatch)
+                    setReviewMessage('Unable to show the QR. Check the existing order or contact support.');
+            } finally {
+                this.disabled = false;
+            }
         };
     }
 
     function showUpiLinks(w, data, autoOpen) {
         if (!data || data.order_number !== w.order.order_number || data.amount !== w.order.amount || !data.app_links) {
-            renderReview(w,'hold');
+            renderReview(w, 'hold');
             return;
         }
         var uri = new URL(data.upi_uri);
-        if (uri.protocol !== 'upi:' || uri.host !== 'pay' || uri.searchParams.get('tr') !== w.order.order_number ||
-            uri.searchParams.get('cu') !== 'INR' || Number(uri.searchParams.get('am')) !== w.order.amount ||
-            uri.searchParams.get('pa') !== data.upi_vpa) {
-            renderReview(w,'hold');
+        if (
+            uri.protocol !== 'upi:' ||
+            uri.host !== 'pay' ||
+            uri.searchParams.get('tr') !== w.order.order_number ||
+            uri.searchParams.get('cu') !== 'INR' ||
+            Number(uri.searchParams.get('am')) !== w.order.amount ||
+            uri.searchParams.get('pa') !== data.upi_vpa
+        ) {
+            renderReview(w, 'hold');
             return;
         }
         w.showPayment = true;
@@ -1249,25 +1491,28 @@
         var image = el('coUpiDynamicQrImg');
         image.removeAttribute('src');
         image.alt = 'Preparing QR…';
-        import('/assets/vendor/upi-qr/qrcode-2.0.4.mjs').then(function(qrModule) {
-            if (w !== upiWatch || !w.open || !w.showPayment) return;
-            var qr = qrModule.default(0, 'M');
-            qr.addData(data.upi_uri);
-            qr.make();
-            image.src = qr.createDataURL(6,24);
-            image.alt = 'Scan to pay for ' + w.order.order_number;
-        }).catch(function() {
-            if (w === upiWatch) image.alt = 'QR unavailable. Use a payment app below.';
-        });
+        import('/assets/vendor/upi-qr/qrcode-2.0.4.mjs')
+            .then(function (qrModule) {
+                if (w !== upiWatch || !w.open || !w.showPayment) return;
+                var qr = qrModule.default(0, 'M');
+                qr.addData(data.upi_uri);
+                qr.make();
+                image.src = qr.createDataURL(6, 24);
+                image.alt = 'Scan to pay for ' + w.order.order_number;
+            })
+            .catch(function () {
+                if (w === upiWatch) image.alt = 'QR unavailable. Use a payment app below.';
+            });
         if (autoOpen && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-            w.intent = setTimeout(function() {
+            w.intent = setTimeout(function () {
                 if (w === upiWatch && w.open && w.showPayment && !document.hidden) window.location.href = data.upi_uri;
             }, 300);
         }
         var expires = Date.now() + 300000;
         function tick() {
-            var left = Math.max(0, Math.ceil((expires-Date.now())/1000));
-            el('coUpiCountdown').textContent = String(Math.floor(left/60)).padStart(2,'0') + ':' + String(left%60).padStart(2,'0');
+            var left = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+            el('coUpiCountdown').textContent =
+                String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
             if (!left || !w.showPayment) {
                 clearInterval(upiTimerInterval);
                 if (!left && w.showPayment) {
@@ -1287,7 +1532,13 @@
         if (!modal) throw new Error('Open your order to check the payment.');
         pauseUpi();
         setupUpiPanel();
-        var w = upiWatch = { order:order, open:true, opened:Date.now(), placed:order.placed || Date.now(), errors:0 };
+        var w = (upiWatch = {
+            order: order,
+            open: true,
+            opened: Date.now(),
+            placed: order.placed || Date.now(),
+            errors: 0,
+        });
         setPlaceOrderButtonState(false, activePaymentMethod);
         order.cartKey = order.cartKey || cartKey(order.cart);
         order.placed = w.placed;
@@ -1295,7 +1546,7 @@
         el('coUpiUtrInput').value = '';
         el('coSubmitUtrBtn').disabled = false;
         el('coSubmitUtrBtn').textContent = 'Submit UTR';
-        el('coUpiModalAmount').textContent = '₹' + order.amount.toLocaleString('en-IN', {minimumFractionDigits:2});
+        el('coUpiModalAmount').textContent = '₹' + order.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 });
         el('coUpiModalOrderNum').textContent = 'Order #' + order.order_number;
         el('dtUpiTrack').href = '/track.php?upi=1&order_number=' + encodeURIComponent(order.order_number);
         modal.classList.add('active');
@@ -1305,48 +1556,79 @@
     }
 
     // Older orders can submit a bank reference from My Orders without launching a new payment.
-    window.reviewCustomerUpi = async function(index) {
+    window.reviewCustomerUpi = async function (index) {
         var row = (window.DT_CUSTOMER_ORDERS || [])[index];
         var number = typeof index === 'string' ? index : row && row.order_number;
         if (!/^DT-ORD-[A-Z0-9]{4,12}$/.test(number || '') || coIsPlacingOrder) return;
         try {
-            var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(number),
-                {credentials:'same-origin', cache:'no-store'});
+            var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(number), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
             var data = await response.json();
-            if (!response.ok || !data.success || data.order_number !== number || data.currency !== 'INR' ||
-                !['direct_upi','upi_direct','upi'].includes(data.gateway) || !(data.amount > 0)) throw new Error();
+            if (
+                !response.ok ||
+                !data.success ||
+                data.order_number !== number ||
+                data.currency !== 'INR' ||
+                !['direct_upi', 'upi_direct', 'upi'].includes(data.gateway) ||
+                !(data.amount > 0)
+            )
+                throw new Error();
             if (upiWatch || coIsPlacingOrder) {
-                showCoNotice('Finish the open checkout before reviewing another payment.',false);
+                showCoNotice('Finish the open checkout before reviewing another payment.', false);
                 return;
             }
             if (data.payment_status !== 'pending') {
-                showCoNotice(data.verified && data.review_status === 'confirmed' ? 'Payment already confirmed.' :
-                    'Check the order status with the store. Do not pay again.', data.verified === true);
+                showCoNotice(
+                    data.verified && data.review_status === 'confirmed'
+                        ? 'Payment already confirmed.'
+                        : 'Check the order status with the store. Do not pay again.',
+                    data.verified === true
+                );
                 return;
             }
-            openReview({number:number, amount:data.amount, cartKey:'review-only', reviewOnly:true});
+            openReview({ number: number, amount: data.amount, cartKey: 'review-only', reviewOnly: true });
         } catch {
-            showCoNotice('Unable to check that order. Sign in to the original account. Do not pay again.',false);
+            showCoNotice('Unable to check that order. Sign in to the original account. Do not pay again.', false);
         }
     };
 
     function recoverUpi() {
         var record;
-        try { record = JSON.parse(sessionStorage.getItem(pendingKey)); } catch { return; }
-        if (!record || record.path !== location.pathname + location.search || !/^DT-ORD-[A-Z0-9]{4,12}$/.test(record.number) || !(record.amount > 0) ||
+        try {
+            record = JSON.parse(sessionStorage.getItem(pendingKey));
+        } catch {
+            return;
+        }
+        if (
+            !record ||
+            record.path !== location.pathname + location.search ||
+            !/^DT-ORD-[A-Z0-9]{4,12}$/.test(record.number) ||
+            !(record.amount > 0) ||
             record.owner !== String((window.DT_LOGGED_USER || {}).id || '') ||
-            Date.now()-record.placed > 86400000 || !el('coUpiModalOverlay')) return;
+            Date.now() - record.placed > 86400000 ||
+            !el('coUpiModalOverlay')
+        )
+            return;
         openReview(record);
     }
     function openReview(record) {
         var backdrop = el('checkoutBackdrop');
         if (!backdrop) return;
         if (el('coSuccessOverlay')) el('coSuccessOverlay').classList.remove('active');
-        currentOrderData = { order_number:record.number, amount:record.amount, placed:record.placed,
-            cartKey:record.cartKey, restored:true, reviewOnly:!!record.reviewOnly, cart:[] };
+        currentOrderData = {
+            order_number: record.number,
+            amount: record.amount,
+            placed: record.placed,
+            cartKey: record.cartKey,
+            restored: true,
+            reviewOnly: !!record.reviewOnly,
+            cart: [],
+        };
         coActiveOrderNumber = window.coActiveOrderNumber = record.number;
         backdrop.removeAttribute('inert');
-        backdrop.setAttribute('aria-hidden','false');
+        backdrop.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('active');
         if (typeof window.dtSyncBodyScrollLock === 'function') window.dtSyncBodyScrollLock();
         launchUpiStudio(null, currentOrderData);
@@ -1357,7 +1639,8 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'coUpiNoticeBanner';
-            el.style.cssText = 'position:fixed; top:24px; left:50%; transform:translateX(-50%); z-index:9999999; padding:11px 22px; border-radius:8px; font-weight:700; font-size:13px; font-family:"Plus Jakarta Sans", sans-serif; box-shadow:0 8px 28px rgba(0,0,0,0.3); transition:all 0.3s ease; display:flex; align-items:center; gap:8px;';
+            el.style.cssText =
+                'position:fixed; top:24px; left:50%; transform:translateX(-50%); z-index:9999999; padding:11px 22px; border-radius:8px; font-weight:700; font-size:13px; font-family:"Plus Jakarta Sans", sans-serif; box-shadow:0 8px 28px rgba(0,0,0,0.3); transition:all 0.3s ease; display:flex; align-items:center; gap:8px;';
             document.body.appendChild(el);
         }
         el.style.background = isSuccess ? '#15803D' : '#DC2626';
@@ -1365,26 +1648,31 @@
         el.textContent = msg;
         el.style.opacity = '1';
         el.style.display = 'flex';
-        setTimeout(function() {
+        setTimeout(function () {
             el.style.opacity = '0';
-            setTimeout(function() { if (el) el.style.display = 'none'; }, 300);
+            setTimeout(function () {
+                if (el) el.style.display = 'none';
+            }, 300);
         }, 3200);
     }
 
     /* Copy UPI VPA */
-    window.copyUpiVpa = function() {
+    window.copyUpiVpa = function () {
         var vpa = document.getElementById('coUpiVpaText').textContent;
-        navigator.clipboard.writeText(vpa).then(function() {
-            showCoNotice('UPI ID ' + vpa + ' copied to clipboard!', true);
-        }).catch(function() {
-            showCoNotice('UPI ID: ' + vpa, true);
-        });
+        navigator.clipboard
+            .writeText(vpa)
+            .then(function () {
+                showCoNotice('UPI ID ' + vpa + ' copied to clipboard!', true);
+            })
+            .catch(function () {
+                showCoNotice('UPI ID: ' + vpa, true);
+            });
     };
 
     /* Sending a 12-digit reference only starts review. */
-    window.submitUpiUtr = async function() {
+    window.submitUpiUtr = async function () {
         var w = upiWatch;
-        if (!w || !w.open || w.saving || !['awaiting_utr','rejected'].includes(w.state)) return;
+        if (!w || !w.open || w.saving || !['awaiting_utr', 'rejected'].includes(w.state)) return;
         var input = el('coUpiUtrInput');
         var utr = input.value.trim();
         if (!/^\d{12}$/.test(utr)) {
@@ -1406,13 +1694,22 @@
         button.disabled = true;
         var csrf = window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.content || '';
         var controller = new AbortController();
-        var timeout = setTimeout(function() { controller.abort(); }, 12000);
+        var timeout = setTimeout(function () {
+            controller.abort();
+        }, 12000);
         try {
             var res = await fetch('/api/payment/verify.php', {
-                method:'POST', credentials:'same-origin', signal:controller.signal,
-                headers:{ 'Content-Type':'application/json', 'X-CSRF-Token':csrf },
-                body:JSON.stringify({ gateway:'direct_upi', review_version:2, csrf_token:csrf,
-                    order_number:w.order.order_number, utr_reference:utr })
+                method: 'POST',
+                credentials: 'same-origin',
+                signal: controller.signal,
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify({
+                    gateway: 'direct_upi',
+                    review_version: 2,
+                    csrf_token: csrf,
+                    order_number: w.order.order_number,
+                    utr_reference: utr,
+                }),
             });
             var data = await res.json();
             if (w !== upiWatch || !w.open) return;
@@ -1423,7 +1720,8 @@
             input.value = '';
             applyReview(w, data);
         } catch {
-            if (w === upiWatch && w.open) setReviewMessage('Checking whether your reference was saved. Do not pay again.');
+            if (w === upiWatch && w.open)
+                setReviewMessage('Checking whether your reference was saved. Do not pay again.');
         } finally {
             clearTimeout(timeout);
             w.saving = false;
@@ -1448,17 +1746,21 @@
                 prefill: {
                     name: order.customer_name,
                     contact: order.customer_phone,
-                    email: order.customer_email || ''
+                    email: order.customer_email || '',
                 },
                 theme: { color: '#8A681F' },
                 modal: {
-                    ondismiss: function() {
+                    ondismiss: function () {
                         coIsPlacingOrder = false;
                         setPlaceOrderButtonState(false, activePaymentMethod);
-                    }
+                    },
                 },
-                handler: function(response) {
-                    var rzpVerifyCsrf = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
+                handler: function (response) {
+                    var rzpVerifyCsrf =
+                        document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                        window.DT_CSRF_TOKEN ||
+                        window.DT_ADMIN_CSRF_TOKEN ||
+                        '';
                     fetch('/api/payment/verify.php', {
                         method: 'POST',
                         credentials: 'same-origin',
@@ -1469,19 +1771,28 @@
                             order_number: order.order_number,
                             razorpay_order_id: response.razorpay_order_id,
                             razorpay_payment_id: response.razorpay_payment_id,
-                            razorpay_signature: response.razorpay_signature
+                            razorpay_signature: response.razorpay_signature,
+                        }),
+                    })
+                        .then(async function (r) {
+                            var result = await r.json();
+                            if (
+                                !r.ok ||
+                                result.success !== true ||
+                                result.verified !== true ||
+                                result.payment_status !== 'paid' ||
+                                result.order_number !== order.order_number
+                            )
+                                throw new Error();
+                            completeOrderSuccess(order.order_number, order, response.razorpay_payment_id);
                         })
-                    })
-                    .then(async function(r) {
-                        var result = await r.json();
-                        if (!r.ok || result.success !== true || result.verified !== true ||
-                            result.payment_status !== 'paid' || result.order_number !== order.order_number) throw new Error();
-                        completeOrderSuccess(order.order_number, order, response.razorpay_payment_id);
-                    })
-                    .catch(function() {
-                        showCoNotice('Payment not confirmed. Check order ' + order.order_number + ' before paying again.', false);
-                    });
-                }
+                        .catch(function () {
+                            showCoNotice(
+                                'Payment not confirmed. Check order ' + order.order_number + ' before paying again.',
+                                false
+                            );
+                        });
+                },
             };
             var rzp = new window.Razorpay(options);
             rzp.open();
@@ -1511,36 +1822,44 @@
         var successWaLink = document.getElementById('coSuccessWhatsAppLink');
 
         if (successOrderId) successOrderId.textContent = '#' + orderNum;
-        if (el('coSuccessDesc')) el('coSuccessDesc').textContent = refId
-            ? 'Payment confirmed. Your order is ready for processing.' : 'Thank you. Your order has been received.';
+        if (el('coSuccessDesc'))
+            el('coSuccessDesc').textContent = refId
+                ? 'Payment confirmed. Your order is ready for processing.'
+                : 'Thank you. Your order has been received.';
 
         // Build luxury WhatsApp invoice text
         var itemsTxt = '';
-        (order.cart || []).forEach(function(it, i) {
+        (order.cart || []).forEach(function (it, i) {
             var p = parseFloat(String(it.price || '0').replace(/[^0-9.]/g, '')) || 0;
             var q = parseInt(it.qty || it.quantity || 1, 10) || 1;
             itemsTxt += `${i + 1}. *${it.name || 'Ethnic Attire'}* (Size: ${it.size || 'Free Size'}, Qty: ${q}) — ₹${(p * q).toLocaleString('en-IN')}\n`;
         });
 
-
-        var msg = `👑 *DT BRAND'S ETHNIC LUXURY — ORDER CONFIRMATION*\n\n` +
-                  `🔖 *Order Number:* #${orderNum}\n` +
-                  `👤 *Customer Name:* ${order.customer_name}\n` +
-                  `📞 *WhatsApp:* +91 ${order.customer_phone}\n` +
-                  `📍 *Shipping Address:* ${order.address}\n` +
-                  (order.note ? `📝 *Custom Note:* ${order.note}\n` : '') +
-                  `───────────────\n` +
-                  `🛍️ *ORDERED ITEMS:*\n${itemsTxt}` +
-                  `───────────────\n` +
-                  `✨ *GRAND TOTAL:* ₹${order.amount.toLocaleString('en-IN')}\n` +
-                  `💳 *Payment Method:* ${activePaymentMethod.toUpperCase()}` + (refId ? ` (Ref/UTR: ${refId})` : '') + `\n` +
-                  `Please confirm order booking and dispatch tracking. Thank you! 🙏`;
+        var msg =
+            `👑 *DT BRAND'S ETHNIC LUXURY — ORDER CONFIRMATION*\n\n` +
+            `🔖 *Order Number:* #${orderNum}\n` +
+            `👤 *Customer Name:* ${order.customer_name}\n` +
+            `📞 *WhatsApp:* +91 ${order.customer_phone}\n` +
+            `📍 *Shipping Address:* ${order.address}\n` +
+            (order.note ? `📝 *Custom Note:* ${order.note}\n` : '') +
+            `───────────────\n` +
+            `🛍️ *ORDERED ITEMS:*\n${itemsTxt}` +
+            `───────────────\n` +
+            `✨ *GRAND TOTAL:* ₹${order.amount.toLocaleString('en-IN')}\n` +
+            `💳 *Payment Method:* ${activePaymentMethod.toUpperCase()}` +
+            (refId ? ` (Ref/UTR: ${refId})` : '') +
+            `\n` +
+            `Please confirm order booking and dispatch tracking. Thank you! 🙏`;
 
         var waUrl = `https://api.whatsapp.com/send?phone=${BRAND_WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`;
 
-        if (successWaLink) successWaLink.href = order.restored
-            ? 'https://api.whatsapp.com/send?phone=' + BRAND_WHATSAPP_NUMBER + '&text=' + encodeURIComponent('Track order ' + orderNum)
-            : waUrl;
+        if (successWaLink)
+            successWaLink.href = order.restored
+                ? 'https://api.whatsapp.com/send?phone=' +
+                  BRAND_WHATSAPP_NUMBER +
+                  '&text=' +
+                  encodeURIComponent('Track order ' + orderNum)
+                : waUrl;
         if (successOverlay) successOverlay.classList.add('active');
 
         appliedDiscountAmount = 0;
@@ -1555,32 +1874,52 @@
 
         // Update in-memory catalog stock & emit live order event for zero-refresh PDP/B2B stock badges
         try {
-            (order.cart || []).forEach(function(ordIt) {
+            (order.cart || []).forEach(function (ordIt) {
                 var pid = parseInt(ordIt.product_id || ordIt.id, 10);
                 var qty = parseInt(ordIt.qty || ordIt.quantity || 1, 10) || 1;
                 if (Array.isArray(window.shopProductsData)) {
-                    window.shopProductsData.forEach(function(p) {
+                    window.shopProductsData.forEach(function (p) {
                         if (parseInt(p.id, 10) === pid && typeof p.stock_qty === 'number') {
                             p.stock_qty = Math.max(0, p.stock_qty - qty);
                         }
                     });
                 }
-                if (window.currentProductData && parseInt(window.currentProductData.id, 10) === pid && typeof window.currentProductData.stock_qty === 'number') {
+                if (
+                    window.currentProductData &&
+                    parseInt(window.currentProductData.id, 10) === pid &&
+                    typeof window.currentProductData.stock_qty === 'number'
+                ) {
                     window.currentProductData.stock_qty = Math.max(0, window.currentProductData.stock_qty - qty);
                 }
             });
-            window.dispatchEvent(new CustomEvent('dt:order-completed', {
-                detail: { order_number: orderNum, amount: order.amount, items: order.cart || [],
-                    payment_method: order.reviewOnly ? 'direct_upi' : activePaymentMethod, payment_status: refId ? 'paid' : 'pending' }
-            }));
-        } catch { /* A failed widget should not stop order completion. */ }
+            window.dispatchEvent(
+                new CustomEvent('dt:order-completed', {
+                    detail: {
+                        order_number: orderNum,
+                        amount: order.amount,
+                        items: order.cart || [],
+                        payment_method: order.reviewOnly ? 'direct_upi' : activePaymentMethod,
+                        payment_status: refId ? 'paid' : 'pending',
+                    },
+                })
+            );
+        } catch {
+            /* A failed widget should not stop order completion. */
+        }
 
         // Clear cart and sync all storefront widgets + SQL backend immediately without reload
         var freshCart;
-        try { freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || []; }
-        catch { freshCart = window.cartState || []; }
-        if (order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
-            (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))) {
+        try {
+            freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || [];
+        } catch {
+            freshCart = window.cartState || [];
+        }
+        if (
+            order.reviewOnly ||
+            (order.cartKey &&
+                (cartKey(freshCart) !== order.cartKey ||
+                    (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))
+        ) {
             if (typeof window.loadCustomerLiveOrders === 'function') {
                 var account = window.DT_LOGGED_USER || window.DT_CURRENT_USER || {};
                 window.loadCustomerLiveOrders(account.phone || account.rawPhone || '');
@@ -1596,9 +1935,11 @@
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
-                body: JSON.stringify({ action: 'clear', csrf_token: csrfTok })
-            }).catch(function() {});
-        } catch { /* Refreshing the cart can retry the server sync. */ }
+                body: JSON.stringify({ action: 'clear', csrf_token: csrfTok }),
+            }).catch(function () {});
+        } catch {
+            /* Refreshing the cart can retry the server sync. */
+        }
         if (typeof window.dtSyncBadges === 'function') window.dtSyncBadges();
         if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
         if (typeof window.renderCart === 'function') window.renderCart();
@@ -1616,7 +1957,9 @@
             if (typeof window.dtInitPersonalLinkWidget === 'function') {
                 window.dtInitPersonalLinkWidget(true);
             }
-        } catch { /* Optional portal widgets must not interrupt checkout. */ }
+        } catch {
+            /* Optional portal widgets must not interrupt checkout. */
+        }
 
         if (activePaymentMethod === 'whatsapp') {
             window.open(waUrl, '_blank');
@@ -1624,30 +1967,38 @@
     }
 
     /* Event Listeners */
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         syncCheckoutAuthUser(false);
         recoverUpi();
 
-        ['coFullName', 'coWhatsApp', 'coEmail', 'coAddress', 'coPincode', 'coCity', 'coState', 'coLandmark'].forEach(function(fid) {
-            var el = document.getElementById(fid);
-            if (el) {
-                el.addEventListener('input', function() { coUserEditedFields[fid] = true; });
-                el.addEventListener('change', function() { coUserEditedFields[fid] = true; });
+        ['coFullName', 'coWhatsApp', 'coEmail', 'coAddress', 'coPincode', 'coCity', 'coState', 'coLandmark'].forEach(
+            function (fid) {
+                var el = document.getElementById(fid);
+                if (el) {
+                    el.addEventListener('input', function () {
+                        coUserEditedFields[fid] = true;
+                    });
+                    el.addEventListener('change', function () {
+                        coUserEditedFields[fid] = true;
+                    });
+                }
             }
-        });
+        );
 
         var pinEl = document.getElementById('coPincode');
         if (pinEl) {
-            pinEl.addEventListener('input', function() {
+            pinEl.addEventListener('input', function () {
                 var cleanPin = pinEl.value.replace(/\D/g, '').slice(0, 6);
                 if (pinEl.value !== cleanPin) pinEl.value = cleanPin;
                 if (cleanPin.length !== 6) return;
                 var cityEl = document.getElementById('coCity');
                 var stateEl = document.getElementById('coState');
-                if ((cityEl && cityEl.value.trim()) && (stateEl && stateEl.value.trim())) return;
+                if (cityEl && cityEl.value.trim() && stateEl && stateEl.value.trim()) return;
                 fetch('https://api.postalpincode.in/pincode/' + cleanPin)
-                    .then(function(r) { return r.json(); })
-                    .then(function(arr) {
+                    .then(function (r) {
+                        return r.json();
+                    })
+                    .then(function (arr) {
                         var rec = Array.isArray(arr) && arr[0];
                         var po = rec && Array.isArray(rec.PostOffice) && rec.PostOffice[0];
                         if (!po) return;
@@ -1658,7 +2009,7 @@
                             setCoStateValue(po.State);
                         }
                     })
-                    .catch(function() {});
+                    .catch(function () {});
             });
         }
 
@@ -1667,14 +2018,14 @@
 
         var backdrop = document.getElementById('checkoutBackdrop');
         if (backdrop) {
-            backdrop.addEventListener('click', function(e) {
+            backdrop.addEventListener('click', function (e) {
                 if (e.target === backdrop) window.closeCheckout();
             });
         }
 
         var upiOverlay = document.getElementById('coUpiModalOverlay');
         if (upiOverlay) {
-            upiOverlay.addEventListener('click', function(e) {
+            upiOverlay.addEventListener('click', function (e) {
                 if (e.target === upiOverlay) window.closeUpiStudio();
             });
         }
@@ -1685,15 +2036,14 @@
         var placeBtn = document.getElementById('coPlaceOrderBtn');
         if (placeBtn) placeBtn.addEventListener('click', handlePlaceOrder);
 
-        ['coDirectUpiIntentBtn', 'coGpayLink', 'coPhonepeLink', 'coPaytmLink', 'coCredLink'].forEach(function(id) {
+        ['coDirectUpiIntentBtn', 'coGpayLink', 'coPhonepeLink', 'coPaytmLink', 'coCredLink'].forEach(function (id) {
             var a = document.getElementById(id);
             if (a) {
-                a.addEventListener('click', function(e) {
+                a.addEventListener('click', function (e) {
                     var href = a.getAttribute('href') || '#';
                     if (href === '#' || !upiWatch || !upiWatch.showPayment) e.preventDefault();
                 });
             }
         });
     });
-
 })();

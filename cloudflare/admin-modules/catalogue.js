@@ -6,7 +6,13 @@
     'use strict';
     var C = window.__dtHydratorCore;
     if (!C) return;
-    var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    var esc = C.esc,
+        escJs = C.escJs,
+        inr = C.inr,
+        RUPEE_SVG = C.RUPEE_SVG,
+        qParam = C.qParam,
+        apiJson = C.apiJson,
+        path = C.path;
 
     /* ── Catalogue & Taxonomy Studio Live D1 Hydrator ── */
     function hydrateCatalogueSuite() {
@@ -1216,8 +1222,9 @@
             .catch(function () {});
     }
 
-
     window.__dtHydratorModules = window.__dtHydratorModules || {};
-    window.__dtHydratorModules.catalogue = function () { hydrateCatalogueSuite(); };
+    window.__dtHydratorModules.catalogue = function () {
+        hydrateCatalogueSuite();
+    };
     window.__dtHydratorModules.catalogue();
 })();

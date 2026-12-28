@@ -79,7 +79,9 @@ function sniffReviewMedia(bytes, declaredMime = '', filename = '') {
 }
 
 function decodeBase64Bytes(b64Str) {
-    const clean = String(b64Str || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+    const clean = String(b64Str || '')
+        .replace(/^data:[^;]+;base64,/i, '')
+        .replace(/\s+/g, '');
     if (!clean) return new Uint8Array(0);
     const bin = atob(clean);
     const out = new Uint8Array(bin.length);
@@ -133,10 +135,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
     const { requireAdmin } = deps;
     if (path === '/api/search.php' || path === '/api/search') {
         const rawQ = String(
-            url.searchParams.get('q') ||
-                url.searchParams.get('query') ||
-                url.searchParams.get('search') ||
-                ''
+            url.searchParams.get('q') || url.searchParams.get('query') || url.searchParams.get('search') || ''
         )
             .replace(/[\u0000-\u001f\u007f<>]/g, '')
             .trim()
@@ -151,7 +150,10 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             "SELECT id, name, slug, image, products_count FROM categories WHERE status = 'active' ORDER BY display_order ASC"
         ).all();
         let categories = catRows.results || [];
-        const trendingCats = categories.slice(0, 6).map((c) => String(c.name || '').trim()).filter(Boolean);
+        const trendingCats = categories
+            .slice(0, 6)
+            .map((c) => String(c.name || '').trim())
+            .filter(Boolean);
         if (lowerQ.length >= 2)
             categories = categories.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(lowerQ)).slice(0, 5);
         else categories = categories.slice(0, 6);
@@ -160,7 +162,11 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         let products = (prodRows.results || []).map((r) => normalizeProduct(r, session.userRole));
         if (cat && cat.toLowerCase() !== 'all') {
             const normCat = cat.toLowerCase().replace(/(sarees|lehengas|kurtis)$/g, (m) => m.slice(0, -1));
-            products = products.filter((p) => String(p.category_name || '').toLowerCase().includes(normCat));
+            products = products.filter((p) =>
+                String(p.category_name || '')
+                    .toLowerCase()
+                    .includes(normCat)
+            );
         }
         if (lowerQ.length >= 3) {
             const tokens = lowerQ
@@ -186,7 +192,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 p.show_sale === true && oldPrice > price && price > 0
                     ? Math.round(((oldPrice - price) / oldPrice) * 100)
                     : Number(p.discount || 0);
-            const img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg');
+            const img = String(
+                p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg'
+            );
             return {
                 id: p.id,
                 title: p.title || p.name || 'Ethnic Attire',
@@ -207,7 +215,13 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         // Only return matching categories that actually have live products when searching
         const activeCatSet = new Set(liveCatNames.map((n) => n.toLowerCase()));
         if (liveCatNames.length > 0 && !lowerQ) {
-            categories = categories.filter((c) => activeCatSet.has(String(c.name || '').trim().toLowerCase()));
+            categories = categories.filter((c) =>
+                activeCatSet.has(
+                    String(c.name || '')
+                        .trim()
+                        .toLowerCase()
+                )
+            );
         }
         const dataPayload = {
             total: products.length,
@@ -582,9 +596,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 };
             } else if (pid > 0) {
                 const avgVal = enriched.length
-                    ? Math.round(
-                          (enriched.reduce((s, x) => s + Number(x.rating || 5), 0) / enriched.length) * 10
-                      ) / 10
+                    ? Math.round((enriched.reduce((s, x) => s + Number(x.rating || 5), 0) / enriched.length) * 10) / 10
                     : 0;
                 stats = {
                     total: enriched.length,
@@ -598,7 +610,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         // Public customer photo/video upload for reviews (strict magic-byte + size guard, isolated reviews/ prefix)
         if (ct.includes('multipart/form-data')) {
             const fd = await request.formData();
-            const fdAct = String(fd.get('action') || 'upload_media').trim().toLowerCase();
+            const fdAct = String(fd.get('action') || 'upload_media')
+                .trim()
+                .toLowerCase();
             if (fdAct === 'upload_media') {
                 const file = fd.get('file');
                 if (!file || typeof file.arrayBuffer !== 'function') {
@@ -611,7 +625,10 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 const sniffed = sniffReviewMedia(bytes, String(file.type || '').toLowerCase(), String(file.name || ''));
                 if (!sniffed) {
                     return jsonResponse(
-                        { success: false, message: 'Only JPG, PNG, WebP photos and MP4, WebM, MOV videos are allowed.' },
+                        {
+                            success: false,
+                            message: 'Only JPG, PNG, WebP photos and MP4, WebM, MOV videos are allowed.',
+                        },
                         400
                     );
                 }
@@ -647,7 +664,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         }
 
         const body = await readRequestBody(request);
-        const revAct = String(body.action || '').trim().toLowerCase();
+        const revAct = String(body.action || '')
+            .trim()
+            .toLowerCase();
         if (revAct === 'upload_media') {
             let bytes;
             try {
@@ -705,7 +724,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             if (deny) return deny;
             const rid = Number(body.id || body.review_id || 0);
             if (rid <= 0) return jsonResponse({ success: false, message: 'Review ID required.' }, 400);
-            const existingRev = await env.DB.prepare('SELECT id, product_id, photos_json, videos_json FROM reviews WHERE id = ? LIMIT 1')
+            const existingRev = await env.DB.prepare(
+                'SELECT id, product_id, photos_json, videos_json FROM reviews WHERE id = ? LIMIT 1'
+            )
                 .bind(rid)
                 .first()
                 .catch(() => null);
@@ -756,7 +777,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             });
         }
         const productId = Number(body.product_id || 0);
-        const text = String(body.review_text || body.comment || '').trim().slice(0, 2000);
+        const text = String(body.review_text || body.comment || '')
+            .trim()
+            .slice(0, 2000);
         if (productId <= 0 || !text)
             return jsonResponse({ success: false, message: 'Product ID and review text required.' }, 400);
 
@@ -775,7 +798,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             (sessUser && String(sessUser.phone || '').trim()) ||
             String(body.customer_phone || '').trim()
         ).slice(0, 30);
-        let resolvedCity = String(body.city || '').trim().slice(0, 80);
+        let resolvedCity = String(body.city || '')
+            .trim()
+            .slice(0, 80);
         if (!resolvedCity && sessUser) {
             resolvedCity = String(sessUser.city || '').trim();
             if (!resolvedCity && userId > 0) {
@@ -804,7 +829,9 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                   ? 1
                   : 0;
         const ratingVal = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
-        const safeTitle = String(body.review_title || body.title || '').trim().slice(0, 150);
+        const safeTitle = String(body.review_title || body.title || '')
+            .trim()
+            .slice(0, 150);
         const runReviewInsert = async () =>
             env.DB.prepare(
                 'INSERT INTO reviews (product_id, user_id, customer_name, customer_email, customer_phone, city, rating, review_title, review_text, photos_json, videos_json, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -833,7 +860,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             if (/no column named|no such column|no such table/i.test(msg)) {
                 const heals = [
                     "CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, user_id INTEGER DEFAULT 0, customer_name TEXT NOT NULL, customer_email TEXT DEFAULT '', customer_phone TEXT DEFAULT '', city TEXT DEFAULT '', rating INTEGER NOT NULL DEFAULT 5, review_title TEXT DEFAULT '', review_text TEXT NOT NULL, photos_json TEXT DEFAULT '[]', videos_json TEXT DEFAULT '[]', admin_reply TEXT DEFAULT '', rejection_reason TEXT DEFAULT '', verified_buyer INTEGER DEFAULT 0, status TEXT DEFAULT 'approved', created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
-                    "ALTER TABLE reviews ADD COLUMN user_id INTEGER DEFAULT 0",
+                    'ALTER TABLE reviews ADD COLUMN user_id INTEGER DEFAULT 0',
                     "ALTER TABLE reviews ADD COLUMN customer_email TEXT DEFAULT ''",
                     "ALTER TABLE reviews ADD COLUMN customer_phone TEXT DEFAULT ''",
                     "ALTER TABLE reviews ADD COLUMN city TEXT DEFAULT ''",
@@ -842,7 +869,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     "ALTER TABLE reviews ADD COLUMN videos_json TEXT DEFAULT '[]'",
                     "ALTER TABLE reviews ADD COLUMN admin_reply TEXT DEFAULT ''",
                     "ALTER TABLE reviews ADD COLUMN rejection_reason TEXT DEFAULT ''",
-                    "ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0",
+                    'ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0',
                 ];
                 for (const ddl of heals) {
                     try {

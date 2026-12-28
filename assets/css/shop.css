@@ -2987,7 +2987,6 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
-
 /* ═════════════════════════════════════════════════════════════════════
    WAVE 73: FLIPKART-APP COMPACT MOBILE DENSITY & ZERO EXTRA GAPS
    Strictly @media (max-width: 767px) — zero desktop or UI changes.
@@ -3054,7 +3053,6 @@ input[type='range'].sf-range::-moz-range-thumb {
         margin-bottom: 5px !important;
     }
 }
-
 
 /* ═════════════════════════════════════════════════════════════════════
    WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE

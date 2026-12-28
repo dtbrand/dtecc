@@ -1538,7 +1538,8 @@
             ],
             milestoneBadge: tierName + ' (Active)',
             milestoneVal: tierName + ' Member',
-            milestoneOrders: (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
+            milestoneOrders:
+                (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
             milestonePct: real ? real.tierPct : Math.min(100, Math.round((totalOrders / 50) * 100)),
             milestoneDesc:
                 'Complete <strong>' +
@@ -1713,7 +1714,13 @@
         try {
             var nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
             var fmt = function (d) {
-                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                return (
+                    d.getFullYear() +
+                    '-' +
+                    String(d.getMonth() + 1).padStart(2, '0') +
+                    '-' +
+                    String(d.getDate()).padStart(2, '0')
+                );
             };
             var d30 = new Date(nowIst.getFullYear(), nowIst.getMonth(), nowIst.getDate() - 29);
             if (eEl && (!eEl.value || currentSelectedDateRange !== 'custom')) eEl.value = fmt(nowIst);
@@ -3157,7 +3164,7 @@
 
         var formatYTick = function (v) {
             if (v <= 0) return '₹0';
-            if (v >= 100000) return '₹' + (Math.round((v / 100000) * 10) / 10) + 'L';
+            if (v >= 100000) return '₹' + Math.round((v / 100000) * 10) / 10 + 'L';
             if (v >= 1000) return '₹' + Math.round(v / 1000) + 'k';
             return '₹' + Math.round(v);
         };
@@ -3188,8 +3195,12 @@
                 kpiStrip.className = 'ws-sales-kpi-strip';
                 chartWrap.parentNode.insertBefore(kpiStrip, chartWrap);
             }
-            var cycleTotal = rawValues.reduce(function (s, v) { return s + v; }, 0);
-            var activeMonths = rawValues.filter(function (v) { return v > 0; }).length;
+            var cycleTotal = rawValues.reduce(function (s, v) {
+                return s + v;
+            }, 0);
+            var activeMonths = rawValues.filter(function (v) {
+                return v > 0;
+            }).length;
             var peakIdx = 0;
             for (var pi = 1; pi < rawValues.length; pi++) {
                 if (rawValues[pi] >= rawValues[peakIdx]) peakIdx = pi;
@@ -3197,9 +3208,15 @@
             var avgActive = activeMonths > 0 ? Math.round(cycleTotal / activeMonths) : 0;
             var peakLabel = maxVal > 0 ? data[peakIdx].m + ' • ₹' + Math.round(maxVal).toLocaleString('en-IN') : '—';
             kpiStrip.innerHTML =
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' + Math.round(cycleTotal).toLocaleString('en-IN') + '</span></div>' +
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' + peakLabel + '</span></div>' +
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' + avgActive.toLocaleString('en-IN') + '</span></div>';
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' +
+                Math.round(cycleTotal).toLocaleString('en-IN') +
+                '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' +
+                peakLabel +
+                '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' +
+                avgActive.toLocaleString('en-IN') +
+                '</span></div>';
         }
 
         // Auto-select real peak/active month & replace stale "No consignments" pill
@@ -3213,7 +3230,8 @@
         var tooltipEl = document.getElementById('chartTooltipText');
         if (tooltipEl) {
             if (maxVal > 0 && data[activeIdx]) {
-                tooltipEl.textContent = data[activeIdx].m + ' (Peak): ' + data[activeIdx].val + ' • ' + data[activeIdx].qty;
+                tooltipEl.textContent =
+                    data[activeIdx].m + ' (Peak): ' + data[activeIdx].val + ' • ' + data[activeIdx].qty;
             } else {
                 tooltipEl.textContent = 'No consignments placed in this cycle';
             }
@@ -4270,8 +4288,20 @@
         window.updateWholesaleWishlistBadge();
         try {
             var qs = new URLSearchParams(window.location.search);
-            var urlTab = String(qs.get('tab') || '').trim().toLowerCase();
-            var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'details', 'gst', 'address', 'trending'];
+            var urlTab = String(qs.get('tab') || '')
+                .trim()
+                .toLowerCase();
+            var allowedTabs = [
+                'overview',
+                'orders',
+                'reports',
+                'tracking',
+                'support',
+                'details',
+                'gst',
+                'address',
+                'trending',
+            ];
             if (urlTab && allowedTabs.indexOf(urlTab) !== -1 && typeof window.switchWsTab === 'function') {
                 window.switchWsTab(urlTab);
             }
@@ -4336,7 +4366,8 @@ function directAddWholesaleToCart(prodOrId, btn) {
             if (cn) colSet[cn] = true;
             if (sn) sizeSet[sn] = true;
         });
-        var cCount = Object.keys(colSet).length || (Array.isArray(prod.colors) ? prod.colors.filter(Boolean).length : 0);
+        var cCount =
+            Object.keys(colSet).length || (Array.isArray(prod.colors) ? prod.colors.filter(Boolean).length : 0);
         var sCount =
             Object.keys(sizeSet).length ||
             (Array.isArray(prod.sizes || prod.size) ? (prod.sizes || prod.size).filter(Boolean).length : 0);

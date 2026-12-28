@@ -57,9 +57,12 @@
 
     window.dtSetDedupeSettings = function (patch) {
         try {
-            if (patch && typeof patch.auto === 'boolean') localStorage.setItem('dt_dedupe_auto', patch.auto ? '1' : '0');
-            if (patch && (patch.mode === 'exact' || patch.mode === 'smart')) localStorage.setItem('dt_dedupe_mode', patch.mode);
-            if (patch && typeof patch.remapRefs === 'boolean') localStorage.setItem('dt_dedupe_remap', patch.remapRefs ? '1' : '0');
+            if (patch && typeof patch.auto === 'boolean')
+                localStorage.setItem('dt_dedupe_auto', patch.auto ? '1' : '0');
+            if (patch && (patch.mode === 'exact' || patch.mode === 'smart'))
+                localStorage.setItem('dt_dedupe_mode', patch.mode);
+            if (patch && typeof patch.remapRefs === 'boolean')
+                localStorage.setItem('dt_dedupe_remap', patch.remapRefs ? '1' : '0');
         } catch (_e) {}
         return window.dtGetDedupeSettings();
     };
@@ -163,7 +166,11 @@
                 done = true;
                 clearTimeout(timer);
                 try {
-                    var sig = computeDHashFromSource(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+                    var sig = computeDHashFromSource(
+                        img,
+                        img.naturalWidth || img.width,
+                        img.naturalHeight || img.height
+                    );
                     resolve(sig ? Object.assign({ kind: 'image' }, sig) : null);
                 } catch (_e) {
                     resolve(null);
@@ -315,7 +322,9 @@
         // 1. Exact SHA-256 hash matches
         var hashMap = {};
         for (var i1 = 0; i1 < n; i1++) {
-            var h = String(items[i1].content_hash || '').trim().toLowerCase();
+            var h = String(items[i1].content_hash || '')
+                .trim()
+                .toLowerCase();
             if (!h) continue;
             if (hashMap[h] !== undefined) {
                 union(hashMap[h], i1);
@@ -369,7 +378,10 @@
             });
             var groupReclaim = 0;
             deletes.forEach(function (d) {
-                dupKeys[d.file_key] = { keepKey: keep.file_key, reason: reasons[d.file_key] || (hasExact ? 'exact' : 'visual') };
+                dupKeys[d.file_key] = {
+                    keepKey: keep.file_key,
+                    reason: reasons[d.file_key] || (hasExact ? 'exact' : 'visual'),
+                };
                 duplicateCount++;
                 groupReclaim += Math.max(0, Number(d.size || 0));
             });
@@ -438,7 +450,8 @@
             if (mode === 'smart' && !vhObj && item.ext !== 'gif') {
                 if (item.kind === 'video') {
                     // Skip slow client-side frame decoding on huge >25 MB videos during bulk scans
-                    vhObj = Number(item.size || 0) <= MAX_HASH_FETCH_BYTES ? await computeVideoVisualHash(item.url) : null;
+                    vhObj =
+                        Number(item.size || 0) <= MAX_HASH_FETCH_BYTES ? await computeVideoVisualHash(item.url) : null;
                 } else {
                     vhObj = await computeImageVisualHash(item.url);
                 }

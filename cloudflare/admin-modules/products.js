@@ -6,7 +6,13 @@
     'use strict';
     var C = window.__dtHydratorCore;
     if (!C) return;
-    var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    var esc = C.esc,
+        escJs = C.escJs,
+        inr = C.inr,
+        RUPEE_SVG = C.RUPEE_SVG,
+        qParam = C.qParam,
+        apiJson = C.apiJson,
+        path = C.path;
 
     function hydrateProductsStudioSuite() {
         var path = (window.location.pathname || '').toLowerCase();
@@ -62,475 +68,480 @@
         // 1. Main Products & Wholesale Hub (/admin/products/ or /admin/products/index.php)
         if (cleanPath === '/admin/products' || cleanPath === '/admin/products/index.php') {
             var loadProductsHub = function () {
-            return Promise.all([
-                apiJson('/api/products.php?include_drafts=1'),
-                apiJson('/api/categories.php?all=1').catch(function () {
-                    return { categories: [] };
-                }),
-                apiJson('/api/brands.php').catch(function () {
-                    return { brands: [] };
-                }),
-            ])
-                .then(function (res) {
-                    var prods = res[0] && Array.isArray(res[0].products) ? res[0].products.slice() : [];
-                    prods.sort(function (a, b) {
-                        var tA = Date.parse(String((a && a.created_at) || '').replace(' ', 'T')) || 0;
-                        var tB = Date.parse(String((b && b.created_at) || '').replace(' ', 'T')) || 0;
-                        return tB - tA || Number((b && b.id) || 0) - Number((a && a.id) || 0);
-                    });
-                    var cats = res[1] && Array.isArray(res[1].categories) ? res[1].categories : [];
-                    var brands = res[2] && Array.isArray(res[2].brands) ? res[2].brands : [];
+                return Promise.all([
+                    apiJson('/api/products.php?include_drafts=1'),
+                    apiJson('/api/categories.php?all=1').catch(function () {
+                        return { categories: [] };
+                    }),
+                    apiJson('/api/brands.php').catch(function () {
+                        return { brands: [] };
+                    }),
+                ])
+                    .then(function (res) {
+                        var prods = res[0] && Array.isArray(res[0].products) ? res[0].products.slice() : [];
+                        prods.sort(function (a, b) {
+                            var tA = Date.parse(String((a && a.created_at) || '').replace(' ', 'T')) || 0;
+                            var tB = Date.parse(String((b && b.created_at) || '').replace(' ', 'T')) || 0;
+                            return tB - tA || Number((b && b.id) || 0) - Number((a && a.id) || 0);
+                        });
+                        var cats = res[1] && Array.isArray(res[1].categories) ? res[1].categories : [];
+                        var brands = res[2] && Array.isArray(res[2].brands) ? res[2].brands : [];
 
-                    window.DT_GLOBAL_PRODS = prods.slice(0, 50).map(function (p) {
-                        return {
-                            id: Number(p.id),
-                            sku: String(p.sku || ''),
-                            name: String(p.title || ''),
-                            category: String(p.category_name || ''),
-                            wholesale_price: Number(p.wholesale_price || 0),
-                            retail_price: Number(p.retail_price || 0),
-                            stock: Number(p.stock_qty || 0),
-                            image: firstPhoto(p) || '/assets/images/no-image.svg',
-                        };
-                    });
-                    syncAllProductsBadges(prods.length);
-                    setById('prodTotalBadge', prods.length + ' Total');
-                    setById('prodCatBtnCount', 'Categories (' + cats.length + ')');
-                    setById('prodBrandBtnCount', 'Brands (' + brands.length + ')');
+                        window.DT_GLOBAL_PRODS = prods.slice(0, 50).map(function (p) {
+                            return {
+                                id: Number(p.id),
+                                sku: String(p.sku || ''),
+                                name: String(p.title || ''),
+                                category: String(p.category_name || ''),
+                                wholesale_price: Number(p.wholesale_price || 0),
+                                retail_price: Number(p.retail_price || 0),
+                                stock: Number(p.stock_qty || 0),
+                                image: firstPhoto(p) || '/assets/images/no-image.svg',
+                            };
+                        });
+                        syncAllProductsBadges(prods.length);
+                        setById('prodTotalBadge', prods.length + ' Total');
+                        setById('prodCatBtnCount', 'Categories (' + cats.length + ')');
+                        setById('prodBrandBtnCount', 'Brands (' + brands.length + ')');
 
-                    var totalUnits = 0;
-                    var totalValuation = 0;
-                    var lowLots = 0;
-                    var pubCount = 0;
-                    var draftCount = 0;
-                    var lowCount = 0;
-                    var outCount = 0;
-                    var featCount = 0;
-                    var bestCount = 0;
-                    var newArrCount = 0;
+                        var totalUnits = 0;
+                        var totalValuation = 0;
+                        var lowLots = 0;
+                        var pubCount = 0;
+                        var draftCount = 0;
+                        var lowCount = 0;
+                        var outCount = 0;
+                        var featCount = 0;
+                        var bestCount = 0;
+                        var newArrCount = 0;
 
-                    prods.forEach(function (p) {
-                        var qty = Number(p.stock_qty || 0);
-                        var wp = Number(p.wholesale_price || p.retail_price || 0);
-                        var st = String(p.status || 'in_stock').toLowerCase();
-                        totalUnits += qty;
-                        totalValuation += qty * wp;
-                        if (st === 'draft') {
-                            draftCount += 1;
-                        } else {
-                            pubCount += 1;
-                        }
-                        if (st === 'out_of_stock' || qty <= 0) {
-                            outCount += 1;
-                            lowLots += 1;
-                        } else if (st === 'low_stock' || qty <= 5) {
-                            lowCount += 1;
-                            lowLots += 1;
-                        }
-                        if (Number(p.is_featured || 0) === 1 || p.is_featured === true) featCount += 1;
-                        if (Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true) bestCount += 1;
-                        if (Number(p.is_new_arrival || 0) === 1 || p.is_new_arrival === true) newArrCount += 1;
-                    });
+                        prods.forEach(function (p) {
+                            var qty = Number(p.stock_qty || 0);
+                            var wp = Number(p.wholesale_price || p.retail_price || 0);
+                            var st = String(p.status || 'in_stock').toLowerCase();
+                            totalUnits += qty;
+                            totalValuation += qty * wp;
+                            if (st === 'draft') {
+                                draftCount += 1;
+                            } else {
+                                pubCount += 1;
+                            }
+                            if (st === 'out_of_stock' || qty <= 0) {
+                                outCount += 1;
+                                lowLots += 1;
+                            } else if (st === 'low_stock' || qty <= 5) {
+                                lowCount += 1;
+                                lowLots += 1;
+                            }
+                            if (Number(p.is_featured || 0) === 1 || p.is_featured === true) featCount += 1;
+                            if (Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true) bestCount += 1;
+                            if (Number(p.is_new_arrival || 0) === 1 || p.is_new_arrival === true) newArrCount += 1;
+                        });
 
-                    setById('prodKpiSkus', prods.length + ' SKUs');
-                    setById('prodKpiValuation', moneyInr(totalValuation));
-                    setById('prodKpiUnits', totalUnits.toLocaleString('en-IN') + ' Units');
-                    setById('prodKpiLowStock', lowLots + ' Lots');
+                        setById('prodKpiSkus', prods.length + ' SKUs');
+                        setById('prodKpiValuation', moneyInr(totalValuation));
+                        setById('prodKpiUnits', totalUnits.toLocaleString('en-IN') + ' Units');
+                        setById('prodKpiLowStock', lowLots + ' Lots');
 
-                    document.querySelectorAll('.wp-subsubsub a').forEach(function (a) {
-                        var txt = (a.textContent || '').toLowerCase();
-                        var span = a.querySelector('.count');
-                        if (!span) return;
-                        if (txt.indexOf('all') === 0) span.textContent = '(' + prods.length + ')';
-                        else if (txt.indexOf('published') !== -1) span.textContent = '(' + pubCount + ')';
-                        else if (txt.indexOf('draft') !== -1) span.textContent = '(' + draftCount + ')';
-                        else if (txt.indexOf('low stock') !== -1) span.textContent = '(' + lowCount + ')';
-                        else if (txt.indexOf('out of stock') !== -1) span.textContent = '(' + outCount + ')';
-                        else if (txt.indexOf('featured') !== -1) span.textContent = '(' + featCount + ')';
-                        else if (txt.indexOf('best sellers') !== -1) span.textContent = '(' + bestCount + ')';
-                        else if (txt.indexOf('new arrivals') !== -1) span.textContent = '(' + newArrCount + ')';
-                    });
+                        document.querySelectorAll('.wp-subsubsub a').forEach(function (a) {
+                            var txt = (a.textContent || '').toLowerCase();
+                            var span = a.querySelector('.count');
+                            if (!span) return;
+                            if (txt.indexOf('all') === 0) span.textContent = '(' + prods.length + ')';
+                            else if (txt.indexOf('published') !== -1) span.textContent = '(' + pubCount + ')';
+                            else if (txt.indexOf('draft') !== -1) span.textContent = '(' + draftCount + ')';
+                            else if (txt.indexOf('low stock') !== -1) span.textContent = '(' + lowCount + ')';
+                            else if (txt.indexOf('out of stock') !== -1) span.textContent = '(' + outCount + ')';
+                            else if (txt.indexOf('featured') !== -1) span.textContent = '(' + featCount + ')';
+                            else if (txt.indexOf('best sellers') !== -1) span.textContent = '(' + bestCount + ')';
+                            else if (txt.indexOf('new arrivals') !== -1) span.textContent = '(' + newArrCount + ')';
+                        });
 
-                    var catNames = [];
-                    var catSeen = {};
-                    cats.forEach(function (c) {
-                        var cn = String(c.name || '').trim();
-                        if (cn && !catSeen[cn.toLowerCase()]) {
-                            catSeen[cn.toLowerCase()] = true;
-                            catNames.push(cn);
-                        }
-                    });
-                    prods.forEach(function (p) {
-                        var cn = String(p.category_name || '').trim();
-                        if (cn && !catSeen[cn.toLowerCase()]) {
-                            catSeen[cn.toLowerCase()] = true;
-                            catNames.push(cn);
-                        }
-                    });
-                    window.DT_AVAILABLE_CATEGORIES = catNames;
+                        var catNames = [];
+                        var catSeen = {};
+                        cats.forEach(function (c) {
+                            var cn = String(c.name || '').trim();
+                            if (cn && !catSeen[cn.toLowerCase()]) {
+                                catSeen[cn.toLowerCase()] = true;
+                                catNames.push(cn);
+                            }
+                        });
+                        prods.forEach(function (p) {
+                            var cn = String(p.category_name || '').trim();
+                            if (cn && !catSeen[cn.toLowerCase()]) {
+                                catSeen[cn.toLowerCase()] = true;
+                                catNames.push(cn);
+                            }
+                        });
+                        window.DT_AVAILABLE_CATEGORIES = catNames;
 
-                    ['wpCategoryFilter', 'bulkEditCategory'].forEach(function (selId) {
-                        var sel = document.getElementById(selId);
-                        if (!sel) return;
-                        var prev = sel.value;
-                        var firstOpt =
-                            selId === 'bulkEditCategory'
-                                ? '<option value="">— No Change —</option>'
-                                : '<option value="">All Categories</option>';
-                        sel.innerHTML =
-                            firstOpt +
-                            catNames
-                                .map(function (c) {
-                                    return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
-                                })
-                                .join('');
-                        if (prev) sel.value = prev;
-                    });
+                        ['wpCategoryFilter', 'bulkEditCategory'].forEach(function (selId) {
+                            var sel = document.getElementById(selId);
+                            if (!sel) return;
+                            var prev = sel.value;
+                            var firstOpt =
+                                selId === 'bulkEditCategory'
+                                    ? '<option value="">— No Change —</option>'
+                                    : '<option value="">All Categories</option>';
+                            sel.innerHTML =
+                                firstOpt +
+                                catNames
+                                    .map(function (c) {
+                                        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+                                    })
+                                    .join('');
+                            if (prev) sel.value = prev;
+                        });
 
-                    var brandNames = [];
-                    var brandSeen = {};
-                    brands.forEach(function (b) {
-                        var bn = String(b.name || '').trim();
-                        if (bn && !brandSeen[bn.toLowerCase()]) {
-                            brandSeen[bn.toLowerCase()] = true;
-                            brandNames.push(bn);
-                        }
-                    });
-                    prods.forEach(function (p) {
-                        var bn = String(p.brand || '').trim();
-                        if (bn && !brandSeen[bn.toLowerCase()]) {
-                            brandSeen[bn.toLowerCase()] = true;
-                            brandNames.push(bn);
-                        }
-                    });
+                        var brandNames = [];
+                        var brandSeen = {};
+                        brands.forEach(function (b) {
+                            var bn = String(b.name || '').trim();
+                            if (bn && !brandSeen[bn.toLowerCase()]) {
+                                brandSeen[bn.toLowerCase()] = true;
+                                brandNames.push(bn);
+                            }
+                        });
+                        prods.forEach(function (p) {
+                            var bn = String(p.brand || '').trim();
+                            if (bn && !brandSeen[bn.toLowerCase()]) {
+                                brandSeen[bn.toLowerCase()] = true;
+                                brandNames.push(bn);
+                            }
+                        });
 
-                    ['wpBrandFilter', 'bulkEditBrand'].forEach(function (selId) {
-                        var sel = document.getElementById(selId);
-                        if (!sel) return;
-                        var prev = sel.value;
-                        var firstOpt =
-                            selId === 'bulkEditBrand'
-                                ? '<option value="">— No Change —</option>'
-                                : '<option value="">All Brands</option>';
-                        sel.innerHTML =
-                            firstOpt +
-                            brandNames
-                                .map(function (b) {
-                                    return '<option value="' + esc(b) + '">' + esc(b) + '</option>';
-                                })
-                                .join('');
-                        if (prev) sel.value = prev;
-                    });
+                        ['wpBrandFilter', 'bulkEditBrand'].forEach(function (selId) {
+                            var sel = document.getElementById(selId);
+                            if (!sel) return;
+                            var prev = sel.value;
+                            var firstOpt =
+                                selId === 'bulkEditBrand'
+                                    ? '<option value="">— No Change —</option>'
+                                    : '<option value="">All Brands</option>';
+                            sel.innerHTML =
+                                firstOpt +
+                                brandNames
+                                    .map(function (b) {
+                                        return '<option value="' + esc(b) + '">' + esc(b) + '</option>';
+                                    })
+                                    .join('');
+                            if (prev) sel.value = prev;
+                        });
 
-                    var tbody = document.getElementById('wpProductsTableBody');
-                    if (tbody) {
-                        if (!prods.length) {
-                            tbody.innerHTML =
-                                '<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748B;">No products in catalog yet.</td></tr>';
-                        } else {
-                            tbody.innerHTML = prods
-                                .map(function (p) {
-                                    var pid = Number(p.id);
-                                    var title = String(p.title || 'Untitled Product');
-                                    var sku = String(p.sku || 'DT-' + pid);
-                                    var catName = String(p.category_name || 'Sarees');
-                                    var brandName = String(p.brand || "DT Brand's");
-                                    var qty = Number(p.stock_qty || 0);
-                                    var st = String(p.status || 'in_stock').toLowerCase();
-                                    var isDraft = st === 'draft';
-                                    var isOut = qty <= 0 || st === 'out_of_stock';
-                                    var isLow = !isOut && (qty <= 5 || st === 'low_stock');
-                                    var isFeat = Number(p.is_featured || 0) === 1 || p.is_featured === true;
-                                    var isBest = Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true;
-                                    var isNew = Number(p.is_new_arrival || 0) === 1 || p.is_new_arrival === true;
-                                    var stockAttr = isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock';
-                                    var statusAttr = isDraft ? 'Draft' : isFeat ? 'Featured' : 'Published';
-                                    var stockBadge = isOut
-                                        ? '<span style="color:#b32d2e;font-weight:700;">Out of stock</span> <span style="color:#646970;">(' +
-                                          qty +
-                                          ')</span>'
-                                        : isLow
-                                          ? '<span style="color:#b45309;font-weight:700;">Low stock</span> <span style="color:#646970;">(' +
+                        var tbody = document.getElementById('wpProductsTableBody');
+                        if (tbody) {
+                            if (!prods.length) {
+                                tbody.innerHTML =
+                                    '<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748B;">No products in catalog yet.</td></tr>';
+                            } else {
+                                tbody.innerHTML = prods
+                                    .map(function (p) {
+                                        var pid = Number(p.id);
+                                        var title = String(p.title || 'Untitled Product');
+                                        var sku = String(p.sku || 'DT-' + pid);
+                                        var catName = String(p.category_name || 'Sarees');
+                                        var brandName = String(p.brand || "DT Brand's");
+                                        var qty = Number(p.stock_qty || 0);
+                                        var st = String(p.status || 'in_stock').toLowerCase();
+                                        var isDraft = st === 'draft';
+                                        var isOut = qty <= 0 || st === 'out_of_stock';
+                                        var isLow = !isOut && (qty <= 5 || st === 'low_stock');
+                                        var isFeat = Number(p.is_featured || 0) === 1 || p.is_featured === true;
+                                        var isBest = Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true;
+                                        var isNew = Number(p.is_new_arrival || 0) === 1 || p.is_new_arrival === true;
+                                        var stockAttr = isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock';
+                                        var statusAttr = isDraft ? 'Draft' : isFeat ? 'Featured' : 'Published';
+                                        var stockBadge = isOut
+                                            ? '<span style="color:#b32d2e;font-weight:700;">Out of stock</span> <span style="color:#646970;">(' +
+                                              qty +
+                                              ')</span>'
+                                            : isLow
+                                              ? '<span style="color:#b45309;font-weight:700;">Low stock</span> <span style="color:#646970;">(' +
+                                                qty +
+                                                ')</span>'
+                                              : '<span style="color:#15803D;font-weight:700;">In stock</span> <span style="color:#646970;">(' +
+                                                qty +
+                                                ')</span>';
+                                        var rp = Number(p.retail_price || 0);
+                                        var mrp = Number(p.mrp || rp);
+                                        var wp = Number(p.wholesale_price || Math.round(rp * 0.7));
+                                        var resPrice = Number(p.reseller_price || Math.round(rp * 0.85));
+                                        var custRaw = Number(p.raw_customer_price || 0);
+                                        var saleDisc = Number(p.sale_discount || 0);
+                                        var img = firstPhoto(p);
+                                        var thumbHtml = img
+                                            ? '<img src="' +
+                                              esc(img) +
+                                              '" alt="' +
+                                              esc(title) +
+                                              '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid rgba(212,175,55,0.45);" onerror="this.src=\'/assets/images/no-image.svg\';">'
+                                            : '<img src="/assets/images/no-image.svg" alt="" style="width:38px;height:38px;object-fit:contain;border-radius:4px;border:1px dashed #cbd5e1;padding:4px;opacity:0.6;">';
+                                        var ratingVal = (p.rating != null ? Number(p.rating) : 4.8).toFixed(1);
+                                        var revCnt = Number(p.reviews_count || 0);
+                                        var dateTxt = String(p.updated_at || p.created_at || '').slice(0, 10) || '—';
+                                        var qeCall =
+                                            'openProductQuickEdit(' +
+                                            pid +
+                                            ", '" +
+                                            escJs(title) +
+                                            "', '" +
+                                            escJs(sku) +
+                                            "', " +
+                                            rp +
+                                            ', ' +
+                                            custRaw +
+                                            ', ' +
+                                            saleDisc +
+                                            ', ' +
+                                            wp +
+                                            ', ' +
                                             qty +
-                                            ')</span>'
-                                          : '<span style="color:#15803D;font-weight:700;">In stock</span> <span style="color:#646970;">(' +
-                                            qty +
-                                            ')</span>';
-                                    var rp = Number(p.retail_price || 0);
-                                    var mrp = Number(p.mrp || rp);
-                                    var wp = Number(p.wholesale_price || Math.round(rp * 0.7));
-                                    var resPrice = Number(p.reseller_price || Math.round(rp * 0.85));
-                                    var custRaw = Number(p.raw_customer_price || 0);
-                                    var saleDisc = Number(p.sale_discount || 0);
-                                    var img = firstPhoto(p);
-                                    var thumbHtml = img
-                                        ? '<img src="' +
-                                          esc(img) +
-                                          '" alt="' +
-                                          esc(title) +
-                                          '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid rgba(212,175,55,0.45);" onerror="this.src=\'/assets/images/no-image.svg\';">'
-                                        : '<img src="/assets/images/no-image.svg" alt="" style="width:38px;height:38px;object-fit:contain;border-radius:4px;border:1px dashed #cbd5e1;padding:4px;opacity:0.6;">';
-                                    var ratingVal = (p.rating != null ? Number(p.rating) : 4.8).toFixed(1);
-                                    var revCnt = Number(p.reviews_count || 0);
-                                    var dateTxt = String(p.updated_at || p.created_at || '').slice(0, 10) || '—';
-                                    var qeCall =
-                                        'openProductQuickEdit(' +
-                                        pid +
-                                        ", '" +
-                                        escJs(title) +
-                                        "', '" +
-                                        escJs(sku) +
-                                        "', " +
-                                        rp +
-                                        ', ' +
-                                        custRaw +
-                                        ', ' +
-                                        saleDisc +
-                                        ', ' +
-                                        wp +
-                                        ', ' +
-                                        qty +
-                                        ", '" +
-                                        escJs(catName) +
-                                        "', '" +
-                                        escJs(st) +
-                                        "'); return false;";
-                                    var starSvg =
-                                        '<svg viewBox="0 0 24 24" width="14" height="14" fill="' +
-                                        (isFeat ? '#D4AF37' : 'none') +
-                                        '" stroke="' +
-                                        (isFeat ? '#B8860B' : '#9ca3af') +
-                                        '" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
-                                    var tagsHtml =
-                                        '<span style="display:inline-block;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;padding:2px 7px;border-radius:10px;font-size:10.5px;font-weight:700;">' +
-                                        esc(catName) +
-                                        '</span>';
-                                    if (p.subcategory)
-                                        tagsHtml +=
-                                            '<span style="display:block;font-size:10px;color:#646970;margin-top:2px;">' +
-                                            esc(p.subcategory) +
+                                            ", '" +
+                                            escJs(catName) +
+                                            "', '" +
+                                            escJs(st) +
+                                            "'); return false;";
+                                        var starSvg =
+                                            '<svg viewBox="0 0 24 24" width="14" height="14" fill="' +
+                                            (isFeat ? '#D4AF37' : 'none') +
+                                            '" stroke="' +
+                                            (isFeat ? '#B8860B' : '#9ca3af') +
+                                            '" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+                                        var tagsHtml =
+                                            '<span style="display:inline-block;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;padding:2px 7px;border-radius:10px;font-size:10.5px;font-weight:700;">' +
+                                            esc(catName) +
                                             '</span>';
-                                    var rowDomId = 'row-prod-' + pid;
-                                    return (
-                                        '<tr id="' +
-                                        rowDomId +
-                                        '" data-cat="' +
-                                        esc(catName) +
-                                        '" data-brand="' +
-                                        esc(brandName) +
-                                        '" data-stock="' +
-                                        esc(stockAttr) +
-                                        '" data-stock-qty="' +
-                                        qty +
-                                        '" data-wholesale="' +
-                                        wp +
-                                        '" data-status="' +
-                                        esc(statusAttr) +
-                                        '" data-featured="' +
-                                        (isFeat ? '1' : '0') +
-                                        '" data-bestseller="' +
-                                        (isBest ? '1' : '0') +
-                                        '" data-new-arrival="' +
-                                        (isNew ? '1' : '0') +
-                                        '" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;">' +
-                                        '<th class="check-column" style="text-align:center;"><input type="checkbox" class="wp-row-check" value="' +
-                                        pid +
-                                        '" style="cursor:pointer;width:14px;height:14px;"></th>' +
-                                        '<td class="column-thumb">' +
-                                        thumbHtml +
-                                        '</td>' +
-                                        '<td class="column-name"><strong style="display:block;"><a class="row-title" href="/admin/products/edit.php?id=' +
-                                        pid +
-                                        '" style="color:#181512;font-weight:700;text-decoration:none;">' +
-                                        esc(title) +
-                                        '</a>' +
-                                        (isDraft ? ' <span style="font-size:10px;color:#64748B;">— Draft</span>' : '') +
-                                        '</strong>' +
-                                        '<div class="row-actions" style="font-size:11px;margin-top:3px;color:#64748B;"><span>ID: ' +
-                                        pid +
-                                        '</span> | <a href="/admin/products/edit.php?id=' +
-                                        pid +
-                                        '">Edit</a> | <a href="#" onclick="' +
-                                        qeCall +
-                                        '">Quick Edit</a> | <a href="#" onclick="duplicateProductRow(\'' +
-                                        rowDomId +
-                                        '\'); return false;">Duplicate</a> | <a href="/admin/products/view.php?id=' +
-                                        pid +
-                                        '">View</a> | <a href="#" onclick="' +
-                                        (isDraft ? 'restoreProductRow' : 'archiveProductRow') +
-                                        '(\'' +
-                                        rowDomId +
-                                        "', '" +
-                                        escJs(title) +
-                                        '\'); return false;" style="color:' +
-                                        (isDraft ? '#15803D' : '#92400E') +
-                                        ';font-weight:600;">' +
-                                        (isDraft ? 'Publish' : 'Archive') +
-                                        '</a> | <a href="#" onclick="trashProductRow(\'' +
-                                        rowDomId +
-                                        "', '" +
-                                        escJs(title) +
-                                        '\'); return false;" style="color:#b32d2e;">Trash</a></div></td>' +
-                                        '<td class="column-sku"><code>' +
-                                        esc(sku) +
-                                        '</code></td>' +
-                                        '<td class="column-stock">' +
-                                        stockBadge +
-                                        '</td>' +
-                                        '<td class="column-price"><strong style="color:#181512;">' +
-                                        moneyInr(rp) +
-                                        '</strong>' +
-                                        (mrp > rp
-                                            ? ' <del style="color:#94a3b8;font-size:10.5px;">' +
-                                              moneyInr(mrp) +
-                                              '</del>'
-                                            : '') +
-                                        '<div style="font-size:10.5px;color:#8A681F;font-weight:600;">Whl: ' +
-                                        moneyInr(wp) +
-                                        ' &bull; Res: ' +
-                                        moneyInr(resPrice) +
-                                        '</div></td>' +
-                                        '<td class="column-categories">' +
-                                        tagsHtml +
-                                        '</td>' +
-                                        '<td class="column-brand">' +
-                                        esc(brandName) +
-                                        '</td>' +
-                                        '<td class="column-rating" style="font-size:11px;"><strong style="color:#181512;">' +
-                                        ratingVal +
-                                        '</strong> <span style="color:#646970;">(' +
-                                        revCnt +
-                                        ')</span></td>' +
-                                        '<td class="column-featured" style="text-align:center;"><button type="button" class="wp-star-btn' +
-                                        (isFeat ? ' active' : '') +
-                                        '" onclick="toggleFeaturedProduct(this, \'' +
-                                        rowDomId +
-                                        "', '" +
-                                        escJs(title) +
-                                        '\')" title="Toggle Featured" style="background:none;border:none;cursor:pointer;padding:2px;">' +
-                                        starSvg +
-                                        '</button></td>' +
-                                        '<td class="column-date" style="font-size:11px;"><strong>' +
-                                        esc(isDraft ? 'Draft' : 'Published') +
-                                        '</strong><br><span style="color:#646970;">' +
-                                        esc(dateTxt) +
-                                        '</span></td>' +
-                                        '</tr>'
-                                    );
-                                })
-                                .join('');
+                                        if (p.subcategory)
+                                            tagsHtml +=
+                                                '<span style="display:block;font-size:10px;color:#646970;margin-top:2px;">' +
+                                                esc(p.subcategory) +
+                                                '</span>';
+                                        var rowDomId = 'row-prod-' + pid;
+                                        return (
+                                            '<tr id="' +
+                                            rowDomId +
+                                            '" data-cat="' +
+                                            esc(catName) +
+                                            '" data-brand="' +
+                                            esc(brandName) +
+                                            '" data-stock="' +
+                                            esc(stockAttr) +
+                                            '" data-stock-qty="' +
+                                            qty +
+                                            '" data-wholesale="' +
+                                            wp +
+                                            '" data-status="' +
+                                            esc(statusAttr) +
+                                            '" data-featured="' +
+                                            (isFeat ? '1' : '0') +
+                                            '" data-bestseller="' +
+                                            (isBest ? '1' : '0') +
+                                            '" data-new-arrival="' +
+                                            (isNew ? '1' : '0') +
+                                            '" style="border-bottom:1px solid #f0f0f1; transition:background 0.15s;">' +
+                                            '<th class="check-column" style="text-align:center;"><input type="checkbox" class="wp-row-check" value="' +
+                                            pid +
+                                            '" style="cursor:pointer;width:14px;height:14px;"></th>' +
+                                            '<td class="column-thumb">' +
+                                            thumbHtml +
+                                            '</td>' +
+                                            '<td class="column-name"><strong style="display:block;"><a class="row-title" href="/admin/products/edit.php?id=' +
+                                            pid +
+                                            '" style="color:#181512;font-weight:700;text-decoration:none;">' +
+                                            esc(title) +
+                                            '</a>' +
+                                            (isDraft
+                                                ? ' <span style="font-size:10px;color:#64748B;">— Draft</span>'
+                                                : '') +
+                                            '</strong>' +
+                                            '<div class="row-actions" style="font-size:11px;margin-top:3px;color:#64748B;"><span>ID: ' +
+                                            pid +
+                                            '</span> | <a href="/admin/products/edit.php?id=' +
+                                            pid +
+                                            '">Edit</a> | <a href="#" onclick="' +
+                                            qeCall +
+                                            '">Quick Edit</a> | <a href="#" onclick="duplicateProductRow(\'' +
+                                            rowDomId +
+                                            '\'); return false;">Duplicate</a> | <a href="/admin/products/view.php?id=' +
+                                            pid +
+                                            '">View</a> | <a href="#" onclick="' +
+                                            (isDraft ? 'restoreProductRow' : 'archiveProductRow') +
+                                            "('" +
+                                            rowDomId +
+                                            "', '" +
+                                            escJs(title) +
+                                            '\'); return false;" style="color:' +
+                                            (isDraft ? '#15803D' : '#92400E') +
+                                            ';font-weight:600;">' +
+                                            (isDraft ? 'Publish' : 'Archive') +
+                                            '</a> | <a href="#" onclick="trashProductRow(\'' +
+                                            rowDomId +
+                                            "', '" +
+                                            escJs(title) +
+                                            '\'); return false;" style="color:#b32d2e;">Trash</a></div></td>' +
+                                            '<td class="column-sku"><code>' +
+                                            esc(sku) +
+                                            '</code></td>' +
+                                            '<td class="column-stock">' +
+                                            stockBadge +
+                                            '</td>' +
+                                            '<td class="column-price"><strong style="color:#181512;">' +
+                                            moneyInr(rp) +
+                                            '</strong>' +
+                                            (mrp > rp
+                                                ? ' <del style="color:#94a3b8;font-size:10.5px;">' +
+                                                  moneyInr(mrp) +
+                                                  '</del>'
+                                                : '') +
+                                            '<div style="font-size:10.5px;color:#8A681F;font-weight:600;">Whl: ' +
+                                            moneyInr(wp) +
+                                            ' &bull; Res: ' +
+                                            moneyInr(resPrice) +
+                                            '</div></td>' +
+                                            '<td class="column-categories">' +
+                                            tagsHtml +
+                                            '</td>' +
+                                            '<td class="column-brand">' +
+                                            esc(brandName) +
+                                            '</td>' +
+                                            '<td class="column-rating" style="font-size:11px;"><strong style="color:#181512;">' +
+                                            ratingVal +
+                                            '</strong> <span style="color:#646970;">(' +
+                                            revCnt +
+                                            ')</span></td>' +
+                                            '<td class="column-featured" style="text-align:center;"><button type="button" class="wp-star-btn' +
+                                            (isFeat ? ' active' : '') +
+                                            '" onclick="toggleFeaturedProduct(this, \'' +
+                                            rowDomId +
+                                            "', '" +
+                                            escJs(title) +
+                                            '\')" title="Toggle Featured" style="background:none;border:none;cursor:pointer;padding:2px;">' +
+                                            starSvg +
+                                            '</button></td>' +
+                                            '<td class="column-date" style="font-size:11px;"><strong>' +
+                                            esc(isDraft ? 'Draft' : 'Published') +
+                                            '</strong><br><span style="color:#646970;">' +
+                                            esc(dateTxt) +
+                                            '</span></td>' +
+                                            '</tr>'
+                                        );
+                                    })
+                                    .join('');
+                            }
                         }
-                    }
 
-                    var gridEl = document.getElementById('productGridView');
-                    if (gridEl) {
-                        if (!prods.length) {
-                            gridEl.innerHTML =
-                                '<div style="grid-column:1/-1;padding:28px;text-align:center;color:#64748B;">No products available in catalog.</div>';
-                        } else {
-                            gridEl.innerHTML = prods
-                                .map(function (p) {
-                                    var pid = Number(p.id);
-                                    var title = String(p.title || 'Product');
-                                    var sku = String(p.sku || 'DT-' + pid);
-                                    var wp = Number(p.wholesale_price || 0);
-                                    var rp = Number(p.retail_price || 0);
-                                    var mrp = Number(p.mrp || rp);
-                                    var qty = Number(p.stock_qty || 0);
-                                    var isBest = Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true;
-                                    var isFeat = Number(p.is_featured || 0) === 1 || p.is_featured === true;
-                                    var img = firstPhoto(p);
-                                    var badgeTop = isBest
-                                        ? '<span class="dt-ws-badge-top">Best Seller</span>'
-                                        : isFeat
-                                          ? '<span class="dt-ws-badge-top">Featured</span>'
-                                          : '';
-                                    var imgTag = img
-                                        ? '<img src="' +
-                                          esc(img) +
-                                          '" alt="' +
-                                          esc(title) +
-                                          '" class="dt-ws-card-img" onerror="this.src=\'/assets/images/no-image.svg\';">'
-                                        : '<img src="/assets/images/no-image.svg" alt="' +
-                                          esc(title) +
-                                          '" class="dt-ws-card-img" style="object-fit:contain;padding:26px;opacity:0.55;">';
-                                    return (
-                                        '<div id="card-prod-' +
-                                        pid +
-                                        '" class="dt-ws-card">' +
-                                        '<div class="dt-ws-img-wrap" style="position:relative;">' +
-                                        badgeTop +
-                                        imgTag +
-                                        '</div>' +
-                                        '<div style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">' +
-                                        '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;"><span class="adm-badge gold" style="font-size:10px;font-weight:800;">' +
-                                        esc(sku) +
-                                        '</span><span style="font-size:10.5px;font-weight:700;color:' +
-                                        (qty > 5 ? '#15803D' : '#B45309') +
-                                        ';">' +
-                                        qty +
-                                        ' pcs</span></div>' +
-                                        '<strong style="font-size:13px;color:#181512;display:block;margin-bottom:6px;line-height:1.3;">' +
-                                        esc(title) +
-                                        '</strong>' +
-                                        '<div style="background:#FAF5E8;border:1px solid rgba(212,175,55,0.4);border-radius:6px;padding:6px 8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
-                                        '<div><strong style="font-size:13.5px;color:#8A681F;">' +
-                                        moneyInr(wp) +
-                                        '/pc</strong><span style="display:block;font-size:10px;color:#646970;">Wholesale</span></div>' +
-                                        '<div style="text-align:right;"><strong style="font-size:12px;color:#181512;">' +
-                                        moneyInr(rp) +
-                                        '</strong>' +
-                                        (mrp > rp
-                                            ? '<del style="display:block;font-size:10px;color:#94a3b8;">' +
-                                              moneyInr(mrp) +
-                                              '</del>'
-                                            : '') +
-                                        '</div>' +
-                                        '</div></div>' +
-                                        '<div style="display:flex;gap:6px;padding-top:8px;border-top:1px solid #f1f5f9;">' +
-                                        '<a href="/admin/products/edit.php?id=' +
-                                        pid +
-                                        '" class="wp-button" style="flex:1;height:28px;font-size:11px;font-weight:700;text-decoration:none;justify-content:center;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;">Edit</a>' +
-                                        '<a href="/admin/products/view.php?id=' +
-                                        pid +
-                                        '" class="wp-button" style="flex:1;height:28px;font-size:11px;font-weight:700;text-decoration:none;justify-content:center;background:#EFF6FF;border:1px solid #93C5FD;color:#1D4ED8;">View</a>' +
-                                        '<button type="button" class="wp-button" onclick="shareProductWhatsApp(\'' +
-                                        escJs(title) +
-                                        "', '" +
-                                        escJs(sku) +
-                                        "', '" +
-                                        moneyInr(wp) +
-                                        '\')" style="height:28px;padding:0 9px;background:#DCFCE7;border:1px solid #86EFAC;color:#15803D;font-size:11px;font-weight:700;">WA</button>' +
-                                        '</div></div></div>'
-                                    );
-                                })
-                                .join('');
+                        var gridEl = document.getElementById('productGridView');
+                        if (gridEl) {
+                            if (!prods.length) {
+                                gridEl.innerHTML =
+                                    '<div style="grid-column:1/-1;padding:28px;text-align:center;color:#64748B;">No products available in catalog.</div>';
+                            } else {
+                                gridEl.innerHTML = prods
+                                    .map(function (p) {
+                                        var pid = Number(p.id);
+                                        var title = String(p.title || 'Product');
+                                        var sku = String(p.sku || 'DT-' + pid);
+                                        var wp = Number(p.wholesale_price || 0);
+                                        var rp = Number(p.retail_price || 0);
+                                        var mrp = Number(p.mrp || rp);
+                                        var qty = Number(p.stock_qty || 0);
+                                        var isBest = Number(p.is_bestseller || 0) === 1 || p.is_bestseller === true;
+                                        var isFeat = Number(p.is_featured || 0) === 1 || p.is_featured === true;
+                                        var img = firstPhoto(p);
+                                        var badgeTop = isBest
+                                            ? '<span class="dt-ws-badge-top">Best Seller</span>'
+                                            : isFeat
+                                              ? '<span class="dt-ws-badge-top">Featured</span>'
+                                              : '';
+                                        var imgTag = img
+                                            ? '<img src="' +
+                                              esc(img) +
+                                              '" alt="' +
+                                              esc(title) +
+                                              '" class="dt-ws-card-img" onerror="this.src=\'/assets/images/no-image.svg\';">'
+                                            : '<img src="/assets/images/no-image.svg" alt="' +
+                                              esc(title) +
+                                              '" class="dt-ws-card-img" style="object-fit:contain;padding:26px;opacity:0.55;">';
+                                        return (
+                                            '<div id="card-prod-' +
+                                            pid +
+                                            '" class="dt-ws-card">' +
+                                            '<div class="dt-ws-img-wrap" style="position:relative;">' +
+                                            badgeTop +
+                                            imgTag +
+                                            '</div>' +
+                                            '<div style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">' +
+                                            '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;"><span class="adm-badge gold" style="font-size:10px;font-weight:800;">' +
+                                            esc(sku) +
+                                            '</span><span style="font-size:10.5px;font-weight:700;color:' +
+                                            (qty > 5 ? '#15803D' : '#B45309') +
+                                            ';">' +
+                                            qty +
+                                            ' pcs</span></div>' +
+                                            '<strong style="font-size:13px;color:#181512;display:block;margin-bottom:6px;line-height:1.3;">' +
+                                            esc(title) +
+                                            '</strong>' +
+                                            '<div style="background:#FAF5E8;border:1px solid rgba(212,175,55,0.4);border-radius:6px;padding:6px 8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
+                                            '<div><strong style="font-size:13.5px;color:#8A681F;">' +
+                                            moneyInr(wp) +
+                                            '/pc</strong><span style="display:block;font-size:10px;color:#646970;">Wholesale</span></div>' +
+                                            '<div style="text-align:right;"><strong style="font-size:12px;color:#181512;">' +
+                                            moneyInr(rp) +
+                                            '</strong>' +
+                                            (mrp > rp
+                                                ? '<del style="display:block;font-size:10px;color:#94a3b8;">' +
+                                                  moneyInr(mrp) +
+                                                  '</del>'
+                                                : '') +
+                                            '</div>' +
+                                            '</div></div>' +
+                                            '<div style="display:flex;gap:6px;padding-top:8px;border-top:1px solid #f1f5f9;">' +
+                                            '<a href="/admin/products/edit.php?id=' +
+                                            pid +
+                                            '" class="wp-button" style="flex:1;height:28px;font-size:11px;font-weight:700;text-decoration:none;justify-content:center;background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;">Edit</a>' +
+                                            '<a href="/admin/products/view.php?id=' +
+                                            pid +
+                                            '" class="wp-button" style="flex:1;height:28px;font-size:11px;font-weight:700;text-decoration:none;justify-content:center;background:#EFF6FF;border:1px solid #93C5FD;color:#1D4ED8;">View</a>' +
+                                            '<button type="button" class="wp-button" onclick="shareProductWhatsApp(\'' +
+                                            escJs(title) +
+                                            "', '" +
+                                            escJs(sku) +
+                                            "', '" +
+                                            moneyInr(wp) +
+                                            '\')" style="height:28px;padding:0 9px;background:#DCFCE7;border:1px solid #86EFAC;color:#15803D;font-size:11px;font-weight:700;">WA</button>' +
+                                            '</div></div></div>'
+                                        );
+                                    })
+                                    .join('');
+                            }
                         }
-                    }
 
-                    // Apply query filters (?category=, ?brand=, ?status=, ?s=) if present in URL
-                    var uCat = qParam('category') || qParam('cat');
-                    var uBrand = qParam('brand');
-                    var uStatus = qParam('status');
-                    var uSearch = qParam('s') || qParam('q');
-                    if (uCat) {
-                        var cf = document.getElementById('wpCategoryFilter');
-                        if (cf) cf.value = uCat;
-                    }
-                    if (uBrand) {
-                        var bf = document.getElementById('wpBrandFilter');
-                        if (bf) bf.value = uBrand;
-                    }
-                    if (uSearch) {
-                        var si = document.getElementById('wpSearchInput') || document.getElementById('wpProductSearchInput');
-                        if (si) si.value = uSearch;
-                    }
-                    if ((uCat || uBrand) && typeof window.applyWpFilters === 'function') window.applyWpFilters();
-                    else if (uStatus && typeof window.filterWpProducts === 'function')
-                        window.filterWpProducts(uStatus, null);
-                    else if (uSearch && typeof window.searchWpProducts === 'function') window.searchWpProducts(uSearch);
-                })
-                .catch(function () {});
+                        // Apply query filters (?category=, ?brand=, ?status=, ?s=) if present in URL
+                        var uCat = qParam('category') || qParam('cat');
+                        var uBrand = qParam('brand');
+                        var uStatus = qParam('status');
+                        var uSearch = qParam('s') || qParam('q');
+                        if (uCat) {
+                            var cf = document.getElementById('wpCategoryFilter');
+                            if (cf) cf.value = uCat;
+                        }
+                        if (uBrand) {
+                            var bf = document.getElementById('wpBrandFilter');
+                            if (bf) bf.value = uBrand;
+                        }
+                        if (uSearch) {
+                            var si =
+                                document.getElementById('wpSearchInput') ||
+                                document.getElementById('wpProductSearchInput');
+                            if (si) si.value = uSearch;
+                        }
+                        if ((uCat || uBrand) && typeof window.applyWpFilters === 'function') window.applyWpFilters();
+                        else if (uStatus && typeof window.filterWpProducts === 'function')
+                            window.filterWpProducts(uStatus, null);
+                        else if (uSearch && typeof window.searchWpProducts === 'function')
+                            window.searchWpProducts(uSearch);
+                    })
+                    .catch(function () {});
             };
             window.dtReloadProductsHub = loadProductsHub;
             loadProductsHub();
@@ -729,8 +740,7 @@
                             bestEl.checked = Number(prod.is_bestseller || 0) === 1 || prod.is_bestseller === true;
                         var newArrEl = document.getElementById('pFormNewArrival');
                         if (newArrEl)
-                            newArrEl.checked =
-                                Number(prod.is_new_arrival || 0) === 1 || prod.is_new_arrival === true;
+                            newArrEl.checked = Number(prod.is_new_arrival || 0) === 1 || prod.is_new_arrival === true;
 
                         setValById('pFormRetail', nzPrice(prod.retail_price));
                         setValById(
@@ -1607,7 +1617,9 @@
                 var ban = ((document.getElementById('subcatBannerImage') || {}).value || '').trim();
                 var ord = parseInt((document.getElementById('subcatDisplayOrder') || {}).value || '1', 10) || 1;
                 var style = ((document.getElementById('subcatDisplayStyle') || {}).value || 'Grid').trim();
-                var feat = !!(document.getElementById('subcatFeatured') && document.getElementById('subcatFeatured').checked);
+                var feat = !!(
+                    document.getElementById('subcatFeatured') && document.getElementById('subcatFeatured').checked
+                );
                 var desc = ((document.getElementById('subcatDesc') || {}).value || '').trim();
                 var csrf =
                     window.DT_ADMIN_CSRF_TOKEN ||
@@ -1638,7 +1650,10 @@
                 fetch('/api/categories.php', {
                     method: 'POST',
                     credentials: 'same-origin',
-                    headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+                    headers: Object.assign(
+                        { 'Content-Type': 'application/json' },
+                        csrf ? { 'X-CSRF-Token': csrf } : {}
+                    ),
                     body: JSON.stringify(payload),
                 })
                     .then(function (r) {
@@ -1655,7 +1670,9 @@
                             broadcastTaxSync();
                             if (typeof window.showToast === 'function')
                                 window.showToast(
-                                    mode === 'edit' ? 'Subcategory saved & synced live!' : 'Subcategory created & synced live!',
+                                    mode === 'edit'
+                                        ? 'Subcategory saved & synced live!'
+                                        : 'Subcategory created & synced live!',
                                     'success'
                                 );
                             setTimeout(function () {
@@ -1789,7 +1806,9 @@
                                           ", '" +
                                           (isActive ? 'inactive' : 'active') +
                                           '\')" style="background:' +
-                                          (isActive ? '#FFFBEB;border:1px solid #FDE68A;color:#92400E;' : '#F0FDF4;border:1px solid #BBF7D0;color:#15803D;') +
+                                          (isActive
+                                              ? '#FFFBEB;border:1px solid #FDE68A;color:#92400E;'
+                                              : '#F0FDF4;border:1px solid #BBF7D0;color:#15803D;') +
                                           '">' +
                                           (isActive ? 'Pause' : 'Activate') +
                                           '</button><a href="/admin/products/brands/edit.php?id=' +
@@ -1845,9 +1864,7 @@
                     setValById(
                         'brandSeoDesc',
                         b.meta_description ||
-                            'Explore official ' +
-                                b.name +
-                                " catalog at factory wholesale prices from DT Brand's Surat."
+                            'Explore official ' + b.name + " catalog at factory wholesale prices from DT Brand's Surat."
                     );
                     var sl = document.getElementById('editBrandShopLink');
                     if (sl) sl.setAttribute('href', '/shop?brand=' + encodeURIComponent(b.name || ''));
@@ -2027,9 +2044,14 @@
                             credentials: 'same-origin',
                         })
                             .then(function (r) {
-                                return r.json().catch(function () { return {}; }).then(function (res) {
-                                    return { ok: r.ok, res: res };
-                                });
+                                return r
+                                    .json()
+                                    .catch(function () {
+                                        return {};
+                                    })
+                                    .then(function (res) {
+                                        return { ok: r.ok, res: res };
+                                    });
                             })
                             .then(function (pair) {
                                 if (pair.ok && pair.res && pair.res.success) {
@@ -2149,7 +2171,10 @@
                 return apiJson('/api/variants.php').then(function (data) {
                     renderVariantsMatrix(data);
                     if (data && Number(data.pruned_orphans || 0) > 0 && typeof window.showToast === 'function') {
-                        window.showToast('Auto-cleaned ' + data.pruned_orphans + ' orphan variant(s) from deleted products.', 'success');
+                        window.showToast(
+                            'Auto-cleaned ' + data.pruned_orphans + ' orphan variant(s) from deleted products.',
+                            'success'
+                        );
                     }
                     return data;
                 });
@@ -2393,8 +2418,9 @@
         }
     }
 
-
     window.__dtHydratorModules = window.__dtHydratorModules || {};
-    window.__dtHydratorModules.products = function () { hydrateProductsStudioSuite(); };
+    window.__dtHydratorModules.products = function () {
+        hydrateProductsStudioSuite();
+    };
     window.__dtHydratorModules.products();
 })();

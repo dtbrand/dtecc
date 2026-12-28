@@ -150,7 +150,9 @@ async function cleanupOrphanProductMedia(env, candidateUrls) {
         if (liveText.includes(urlPath)) continue;
         const fileKey = urlPath.replace(/^\/media\//, '').trim();
         if (!fileKey) continue;
-        const mfRow = await env.DB.prepare('SELECT file_key FROM media_files WHERE file_key = ? OR public_url = ? OR public_url LIKE ? LIMIT 1')
+        const mfRow = await env.DB.prepare(
+            'SELECT file_key FROM media_files WHERE file_key = ? OR public_url = ? OR public_url LIKE ? LIMIT 1'
+        )
             .bind(fileKey, urlPath, `%${urlPath}`)
             .first()
             .catch(() => null);

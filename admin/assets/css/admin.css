@@ -5644,8 +5644,14 @@ svg.adm-search-icon {
     animation: dtGlobalModalIn 0.2s ease-out;
 }
 @keyframes dtGlobalModalIn {
-    from { opacity: 0; transform: scale(0.95) translateY(-8px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
+    from {
+        opacity: 0;
+        transform: scale(0.95) translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
 .dt-modal-backdrop .dt-modal-header {
     background:
@@ -5676,7 +5682,9 @@ svg.adm-search-icon {
     padding: 0 4px;
     line-height: 1;
 }
-.dt-modal-backdrop .dt-modal-close:hover { opacity: 1; }
+.dt-modal-backdrop .dt-modal-close:hover {
+    opacity: 1;
+}
 .dt-modal-backdrop .dt-modal-body {
     padding: 18px;
     font-size: 13.5px;

@@ -3,12 +3,7 @@
  * Owns: /api/content.php (banners, collections, announcements, SEO, navigation, merchandising)
  */
 
-import {
-    jsonResponse,
-    readRequestBody,
-    safeParseJsonArray,
-    slugify,
-} from '../utils.js';
+import { jsonResponse, readRequestBody, safeParseJsonArray, slugify } from '../utils.js';
 
 export async function handleContentRoutes(request, url, env, session, path, deps) {
     const { requireAdmin } = deps;
@@ -16,12 +11,16 @@ export async function handleContentRoutes(request, url, env, session, path, deps
         if (request.method === 'GET') {
             const deny = requireAdmin(session, 'view all banners');
             if (deny) return deny;
-            const filterPlacement = String(url.searchParams.get('placement') || '').trim().toLowerCase();
+            const filterPlacement = String(url.searchParams.get('placement') || '')
+                .trim()
+                .toLowerCase();
             const rows = await env.DB.prepare('SELECT * FROM banners ORDER BY display_order ASC, id ASC').all();
             let list = rows.results || [];
             if (filterPlacement) {
                 list = list.filter((b) => {
-                    const bp = String(b.placement || 'hero').trim().toLowerCase();
+                    const bp = String(b.placement || 'hero')
+                        .trim()
+                        .toLowerCase();
                     return filterPlacement === 'hero' || filterPlacement === 'slider'
                         ? bp === 'hero' || bp === 'slider'
                         : bp === filterPlacement;
@@ -48,7 +47,9 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                               .toLowerCase();
                 const imgDesk = String(body.image_url || body.image || '/assets/images/product1.png').trim();
                 const imgMob = String(body.image_mobile_url || body.image_mobile || '').trim();
-                const rawStat = String(body.status || 'active').trim().toLowerCase();
+                const rawStat = String(body.status || 'active')
+                    .trim()
+                    .toLowerCase();
                 const safeStat = rawStat === 'inactive' || rawStat === 'draft' ? 'inactive' : 'active';
                 const safeOrd = Math.max(0, Number(body.display_order || 1) || 1);
                 const ins = await env.DB.prepare(
@@ -70,7 +71,10 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                     .run();
                 const newId = Number(ins.meta?.last_row_id || 0);
                 const savedBanner = newId
-                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(newId).first().catch(() => null)
+                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1')
+                          .bind(newId)
+                          .first()
+                          .catch(() => null)
                     : null;
                 return jsonResponse(
                     { success: true, id: newId, banner: savedBanner, message: 'Banner saved live in D1.' },
@@ -156,7 +160,12 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                     .bind(id)
                     .first()
                     .catch(() => null);
-                return jsonResponse({ success: true, id, banner: updatedBanner, message: 'Banner updated live in D1.' });
+                return jsonResponse({
+                    success: true,
+                    id,
+                    banner: updatedBanner,
+                    message: 'Banner updated live in D1.',
+                });
             }
             if (action === 'duplicate_banner') {
                 if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
@@ -189,7 +198,10 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                     .run();
                 const newId = Number(ins.meta?.last_row_id || 0);
                 const cloned = newId
-                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(newId).first().catch(() => null)
+                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1')
+                          .bind(newId)
+                          .first()
+                          .catch(() => null)
                     : null;
                 return jsonResponse(
                     { success: true, id: newId, banner: cloned, message: 'Banner duplicated as Inactive draft.' },
@@ -596,7 +608,9 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             pubContactRows,
         ] = await Promise.all([
             env.DB.prepare(`SELECT * FROM banners${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
-            env.DB.prepare('SELECT LOWER(COALESCE(placement, \'hero\')) AS placement, LOWER(COALESCE(status, \'active\')) AS status, COUNT(*) AS cnt FROM banners GROUP BY 1, 2')
+            env.DB.prepare(
+                "SELECT LOWER(COALESCE(placement, 'hero')) AS placement, LOWER(COALESCE(status, 'active')) AS status, COUNT(*) AS cnt FROM banners GROUP BY 1, 2"
+            )
                 .all()
                 .catch(() => ({ results: [] })),
             env.DB.prepare(`SELECT * FROM announcements${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
@@ -629,15 +643,19 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             if (v) pubMap[String(pr.key_name || '')] = v;
         }
         const rawPubEmail = pubMap.contact_support_email || pubMap.support_email || '';
-        const cleanPubEmail =
-            rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
+        const cleanPubEmail = rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
         const rawPubState = pubMap.company_state || '24-Gujarat';
         const cleanPubState = rawPubState === 'Gujarat' ? '24-Gujarat' : rawPubState;
         const livePubBrand = pubMap.store_title || pubMap.store_name || pubMap.site_name || "DT Brand's";
         const publicContact = {
             brand_name: livePubBrand,
             store_title: livePubBrand,
-            company_legal_name: pubMap.store_title || pubMap.company_legal_name || pubMap.store_name || pubMap.site_name || livePubBrand,
+            company_legal_name:
+                pubMap.store_title ||
+                pubMap.company_legal_name ||
+                pubMap.store_name ||
+                pubMap.site_name ||
+                livePubBrand,
             logo_url: pubMap.logo_url || pubMap.site_logo || pubMap.brand_logo || '/assets/images/logo.png',
             tagline: pubMap.store_tagline || '',
             address:
@@ -654,8 +672,12 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 pubMap.whatsapp_number ||
                 '+91 70463 63528',
             whatsapp:
-                (pubMap.contact_whatsapp_hotline || pubMap.whatsapp_number || pubMap.support_phone || '917046363528')
-                    .replace(/\D+/g, '') || '917046363528',
+                (
+                    pubMap.contact_whatsapp_hotline ||
+                    pubMap.whatsapp_number ||
+                    pubMap.support_phone ||
+                    '917046363528'
+                ).replace(/\D+/g, '') || '917046363528',
             email: cleanPubEmail,
             invoice_terms:
                 pubMap.invoice_terms ||
@@ -667,11 +689,23 @@ export async function handleContentRoutes(request, url, env, session, path, deps
         };
         const bannerRows = banners.results || [];
         const heroOnlyBanners = bannerRows.filter((b) => {
-            const p = String(b.placement || 'hero').trim().toLowerCase();
+            const p = String(b.placement || 'hero')
+                .trim()
+                .toLowerCase();
             return p === 'hero' || p === 'slider' || p === '';
         });
-        const shopOnlyBanners = bannerRows.filter((b) => String(b.placement || '').trim().toLowerCase() === 'shop_banner');
-        const sigOnlyBanners = bannerRows.filter((b) => String(b.placement || '').trim().toLowerCase() === 'signature_collection');
+        const shopOnlyBanners = bannerRows.filter(
+            (b) =>
+                String(b.placement || '')
+                    .trim()
+                    .toLowerCase() === 'shop_banner'
+        );
+        const sigOnlyBanners = bannerRows.filter(
+            (b) =>
+                String(b.placement || '')
+                    .trim()
+                    .toLowerCase() === 'signature_collection'
+        );
         const configuredPlacements = [];
         const placementCounts = {
             all: 0,
@@ -685,8 +719,12 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             shop_banner: 0,
         };
         for (const pr of allBannerPlacements.results || []) {
-            const pl = String(pr.placement || 'hero').trim().toLowerCase();
-            const st = String(pr.status || 'active').trim().toLowerCase();
+            const pl = String(pr.placement || 'hero')
+                .trim()
+                .toLowerCase();
+            const st = String(pr.status || 'active')
+                .trim()
+                .toLowerCase();
             const cnt = Number(pr.cnt || 0);
             if (cnt > 0 && !configuredPlacements.includes(pl)) configuredPlacements.push(pl);
             placementCounts.all += cnt;

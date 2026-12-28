@@ -158,7 +158,9 @@ const INDIAN_LANGUAGE_NAMES = {
 };
 
 function resolveLanguageInstruction(rawLang) {
-    const k = String(rawLang || '').trim().toLowerCase();
+    const k = String(rawLang || '')
+        .trim()
+        .toLowerCase();
     const label = INDIAN_LANGUAGE_NAMES[k];
     if (!label) return '';
     return `\nRESPONSE LANGUAGE: Reply strictly in ${label}. Keep SKU codes, order numbers, and ₹ numbers accurate.`;
@@ -166,23 +168,38 @@ function resolveLanguageInstruction(rawLang) {
 
 const LOCALIZED_REPLIES = {
     greeting: {
-        'en-in': "Namaste! Welcome to **DT Brand's** ✨ Tell me what you're looking for — e.g. *\"Silk saree under ₹5000\"*, *\"Banarasi collection\"*, shipping/KYC, or your order status!",
-        'hi-latn': 'Namaste! **DT Brand\'s** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?',
-        'hi-in': 'नमस्ते! **DT Brand\'s** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?',
-        'gu-in': 'નમસ્તે! **DT Brand\'s** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું — સિલ્ક સાડી, બનારસી કલેક્શન, શિપિંગ કે ઓર્ડર ટ્રેકિંગ?',
-        'mr-in': 'नमस्कार! **DT Brand\'s** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?',
-        'bn-in': 'নমস্কার! **DT Brand\'s**-এ আপনাকে স্বাগতম ✨ বলুন আমি কীভাবে সাহায্য করতে পারি — সিল্ক শাড়ি, বেনারসি কালেকশন, শিপিং বা অর্ডার ট্র্যাকিং?',
-        'ta-in': 'வணக்கம்! **DT Brand\'s**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும் — சில்க் புடவை, பனாரசி கலெக்ஷன், ஷிப்பிங் அல்லது ஆர்டர் டிராக்கிங்?',
-        'te-in': 'నమస్కారం! **DT Brand\'s** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి — సిల్క్ చీరలు, బనారసీ కలెక్షన్, షిప్పింగ్ లేదా ఆర్డర్ ట్రాకింగ్?',
-        'kn-in': 'ನಮಸ್ಕಾರ! **DT Brand\'s** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು — ಸಿಲ್ಕ್ ಸೀರೆಗಳು, ಬನಾರಸಿ ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್?',
-        'ml-in': 'നമസ്കാരം! **DT Brand\'s**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം — സിൽക്ക് സാരികൾ, ബനാറസി കളക്ഷൻ, ഷിപ്പിംഗ് അല്ലെങ്കിൽ ഓർഡർ ട്രാക്കിംഗ്?',
-        'pa-in': 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand\'s** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰਾਂ — ਸਿਲਕ ਸਾੜ੍ਹੀ, ਬਨਾਰਸੀ ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ ਜਾਂ ਆਰਡਰ ਟਰੈਕਿੰਗ?',
-        'or-in': 'ନମସ୍କାର! **DT Brand\'s** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି — ସିଲ୍କ ଶାଢ଼ୀ, ବନାରସୀ କଲେକ୍ସନ, ଶିପିଂ କିମ୍ବା ଅର୍ଡର ଟ୍ରାକିଂ?',
-        'ur-in': 'آداب! **DT Brand\'s** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں — سلک ساڑھی، بنارسی کلیکشن، شپنگ یا آرڈر ٹریکنگ؟',
+        'en-in':
+            'Namaste! Welcome to **DT Brand\'s** ✨ Tell me what you\'re looking for — e.g. *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, or your order status!',
+        'hi-latn':
+            'Namaste! **DT Brand\'s** me aapka swagat hai ✨ Boliye kya dekhna hai — *"Silk saree under ₹5000"*, *"Banarasi collection"*, shipping/KYC, ya order status?',
+        'hi-in':
+            "नमस्ते! **DT Brand's** में आपका स्वागत है ✨ बताइए मैं आपकी क्या मदद करूँ — सिल्क साड़ी, बनारसी कलेक्शन, शिपिंग या ऑर्डर ट्रैकिंग?",
+        'gu-in':
+            "નમસ્તે! **DT Brand's** માં આપનું સ્વાગત છે ✨ જણાવો હું આપની શું મદદ કરું — સિલ્ક સાડી, બનારસી કલેક્શન, શિપિંગ કે ઓર્ડર ટ્રેકિંગ?",
+        'mr-in':
+            "नमस्कार! **DT Brand's** मध्ये तुमचे स्वागत आहे ✨ सांगा मी तुमची काय मदत करू — सिल्क साडी, बनारसी कलेक्शन, शिपिंग किंवा ऑर्डर ट्रॅकिंग?",
+        'bn-in':
+            "নমস্কার! **DT Brand's**-এ আপনাকে স্বাগতম ✨ বলুন আমি কীভাবে সাহায্য করতে পারি — সিল্ক শাড়ি, বেনারসি কালেকশন, শিপিং বা অর্ডার ট্র্যাকিং?",
+        'ta-in':
+            "வணக்கம்! **DT Brand's**-க்கு வரவேற்கிறோம் ✨ உங்களுக்கு என்ன உதவி வேண்டும் — சில்க் புடவை, பனாரசி கலெக்ஷன், ஷிப்பிங் அல்லது ஆர்டர் டிராக்கிங்?",
+        'te-in':
+            "నమస్కారం! **DT Brand's** కు స్వాగతం ✨ మీకు ఏ సహాయం కావాలి — సిల్క్ చీరలు, బనారసీ కలెక్షన్, షిప్పింగ్ లేదా ఆర్డర్ ట్రాకింగ్?",
+        'kn-in':
+            "ನಮಸ್ಕಾರ! **DT Brand's** ಗೆ ಸುಸ್ವಾಗತ ✨ ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು — ಸಿಲ್ಕ್ ಸೀರೆಗಳು, ಬನಾರಸಿ ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್ ಅಥವಾ ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್?",
+        'ml-in':
+            "നമസ്കാരം! **DT Brand's**-ലേക്ക് സ്വാഗതം ✨ ഞാൻ എങ്ങനെ സഹായിക്കാം — സിൽക്ക് സാരികൾ, ബനാറസി കളക്ഷൻ, ഷിപ്പിംഗ് അല്ലെങ്കിൽ ഓർഡർ ട്രാക്കിംഗ്?",
+        'pa-in':
+            "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! **DT Brand's** ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ ✨ ਦੱਸੋ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰਾਂ — ਸਿਲਕ ਸਾੜ੍ਹੀ, ਬਨਾਰਸੀ ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ ਜਾਂ ਆਰਡਰ ਟਰੈਕਿੰਗ?",
+        'or-in':
+            "ନମସ୍କାର! **DT Brand's** କୁ ସ୍ୱାଗତ ✨ କୁହନ୍ତୁ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି — ସିଲ୍କ ଶାଢ଼ୀ, ବନାରସୀ କଲେକ୍ସନ, ଶିପିଂ କିମ୍ବା ଅର୍ଡର ଟ୍ରାକିଂ?",
+        'ur-in':
+            "آداب! **DT Brand's** میں خوش آمدید ✨ بتائیے میں آپ کی کیا مدد کروں — سلک ساڑھی، بنارسی کلیکشن، شپنگ یا آرڈر ٹریکنگ؟",
     },
     small_talk: {
-        'en-in': "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.",
-        'hi-latn': 'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?',
+        'en-in':
+            "I'm doing great, thank you! 😊 How are you? Tell me what you're looking for today — silk sarees, collections, shipping, or order tracking.",
+        'hi-latn':
+            'Main bilkul theek hoon, shukriya! 😊 Aap kaise hain? Boliye aaj kya dekhna hai — *"Silk saree under ₹5000"*, **DT Brand\'s info**, shipping ya order status?',
         'hi-in': 'मैं बिल्कुल ठीक हूँ, शुक्रिया! 😊 आप कैसे हैं? बताइए आज कौन सी साड़ी दिखाऊँ?',
         'gu-in': 'હું એકદમ મજામાં છું, આભાર! 😊 તમે કેમ છો? જણાવો આજે કઈ સાડી બતાવું?',
         'mr-in': 'मी एकदम छान आहे, धन्यवाद! 😊 तुम्ही कसे आहात? सांगा आज कोणती साडी दाखवू?',
@@ -196,38 +213,62 @@ const LOCALIZED_REPLIES = {
         'ur-in': 'میں بالکل ٹھیک ہوں، شکریہ! 😊 آپ کیسے ہیں؟ بتائیے آج کون سی ساڑھی دکھاؤں؟',
     },
     brand_location: {
-        'en-in': "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's** dispatches directly from our Surat depot across India. ✨",
-        'hi-latn': 'Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand\'s** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528',
-        'hi-in': 'हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand\'s** सीधे सूरत डिपो से पूरे भारत में डिस्पैच करता है। ✨',
-        'gu-in': 'અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand\'s** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨',
-        'mr-in': 'आम्ही **सूरत, गुजरात** (भारताचे टेक्सटाईल हब) येथून आहोत! **DT Brand\'s** थेट सूरत डेपोमधून संपूर्ण भारतात डिस्पॅच करते. ✨',
-        'bn-in': 'আমরা **সুরাট, গুজরাট** (ভারতের টেক্সটাইল হাব) থেকে! **DT Brand\'s** সরাসরি সুরাট ডিপো থেকে সারা ভারতে ডিসপ্যাচ করে। ✨',
-        'ta-in': 'நாங்கள் **சூரத், குஜராத்** (இந்தியாவின் டெக்ஸ்டைல் ஹப்) இருந்து செயல்படுகிறோம்! **DT Brand\'s** இந்தியா முழுவதும் நேரடி டிஸ்பாட்ச் செய்கிறது. ✨',
-        'te-in': 'మేము **సూరత్, గుజరాత్** (భారత టెక్స్‌టైల్ హబ్) నుండి! **DT Brand\'s** దేశవ్యాప్తంగా నేరుగా డిస్పాచ్ చేస్తుంది. ✨',
-        'kn-in': 'ನಾವು **ಸೂರತ್, ಗುಜರಾತ್** ನಿಂದ! **DT Brand\'s** ಭಾರತದಾದ್ಯಂತ ನೇರ ಡಿಸ್ಪ್ಯಾಚ್ ನೀಡುತ್ತದೆ. ✨',
-        'ml-in': 'ഞങ്ങൾ **സൂറത്ത്, ഗുജറാത്ത്** നിന്നാണ്! **DT Brand\'s** ഇന്ത്യ മുഴുവൻ നേരിട്ട് ഡിസ്പാച്ച് ചെയ്യുന്നു. ✨',
-        'pa-in': 'ਅਸੀਂ **ਸੂਰਤ, ਗੁਜਰਾਤ** ਤੋਂ ਹਾਂ! **DT Brand\'s** ਪੂਰੇ ਭਾਰਤ ਵਿੱਚ ਸਿੱਧਾ ਡਿਸਪੈਚ ਦਿੰਦਾ ਹੈ। ✨',
-        'or-in': 'ଆମେ **ସୁରତ, ଗୁଜରାଟ** ରୁ! **DT Brand\'s** ସାରା ଭାରତକୁ ସିଧାସଳଖ ଡିସପ୍ୟାଚ୍ କରେ। ✨',
-        'ur-in': 'ہم **سورت، گجرات** (انڈیا کے ٹیکسٹائل حب) سے ہیں! **DT Brand\'s** پورے بھارت میں براہِ راست ڈسپیچ کرتا ہے۔ ✨',
+        'en-in':
+            "We're based in **Surat, Gujarat** — India's textile hub! **DT Brand's** dispatches directly from our Surat depot across India. ✨",
+        'hi-latn':
+            "Hum **Surat, Gujarat** (India ke Textile Hub) se hain! **DT Brand's** direct Surat depot se poore India me Retail, Reseller aur Wholesale dispatch deta hai. ✨\n\nWhatsApp: +91 70463 63528",
+        'hi-in':
+            "हम **सूरत, गुजरात** (India के Textile Hub) से हैं! **DT Brand's** सीधे सूरत डिपो से पूरे भारत में डिस्पैच करता है। ✨",
+        'gu-in': "અમે **સુરત, ગુજરાત** થી છીએ! **DT Brand's** સીધું સુરત ડેપોથી સમગ્ર ભારતમાં ડિસ્પેચ કરે છે. ✨",
+        'mr-in':
+            "आम्ही **सूरत, गुजरात** (भारताचे टेक्सटाईल हब) येथून आहोत! **DT Brand's** थेट सूरत डेपोमधून संपूर्ण भारतात डिस्पॅच करते. ✨",
+        'bn-in':
+            "আমরা **সুরাট, গুজরাট** (ভারতের টেক্সটাইল হাব) থেকে! **DT Brand's** সরাসরি সুরাট ডিপো থেকে সারা ভারতে ডিসপ্যাচ করে। ✨",
+        'ta-in':
+            "நாங்கள் **சூரத், குஜராத்** (இந்தியாவின் டெக்ஸ்டைல் ஹப்) இருந்து செயல்படுகிறோம்! **DT Brand's** இந்தியா முழுவதும் நேரடி டிஸ்பாட்ச் செய்கிறது. ✨",
+        'te-in':
+            "మేము **సూరత్, గుజరాత్** (భారత టెక్స్‌టైల్ హబ్) నుండి! **DT Brand's** దేశవ్యాప్తంగా నేరుగా డిస్పాచ్ చేస్తుంది. ✨",
+        'kn-in': "ನಾವು **ಸೂರತ್, ಗುಜರಾತ್** ನಿಂದ! **DT Brand's** ಭಾರತದಾದ್ಯಂತ ನೇರ ಡಿಸ್ಪ್ಯಾಚ್ ನೀಡುತ್ತದೆ. ✨",
+        'ml-in':
+            "ഞങ്ങൾ **സൂറത്ത്, ഗുജറാത്ത്** നിന്നാണ്! **DT Brand's** ഇന്ത്യ മുഴുവൻ നേരിട്ട് ഡിസ്പാച്ച് ചെയ്യുന്നു. ✨",
+        'pa-in': "ਅਸੀਂ **ਸੂਰਤ, ਗੁਜਰਾਤ** ਤੋਂ ਹਾਂ! **DT Brand's** ਪੂਰੇ ਭਾਰਤ ਵਿੱਚ ਸਿੱਧਾ ਡਿਸਪੈਚ ਦਿੰਦਾ ਹੈ। ✨",
+        'or-in': "ଆମେ **ସୁରତ, ଗୁଜରାଟ** ରୁ! **DT Brand's** ସାରା ଭାରତକୁ ସିଧାସଳଖ ଡିସପ୍ୟାଚ୍ କରେ। ✨",
+        'ur-in':
+            "ہم **سورت، گجرات** (انڈیا کے ٹیکسٹائل حب) سے ہیں! **DT Brand's** پورے بھارت میں براہِ راست ڈسپیچ کرتا ہے۔ ✨",
     },
     human_handoff: {
-        'en-in': "Of course! I've added direct handoff options to our **Surat support team** below. Chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.",
-        'hi-latn': 'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein! 🙏',
-        'hi-in': 'बिल्कुल! हमारी **Surat Support Team** से सीधे जुड़ने के बटन नीचे हैं — **WhatsApp (+91 70463 63528)** या **Support Ticket**। 🙏',
-        'gu-in': 'ચોક્કસ! અમારી **Surat Support Team** સાથે સીધા સંપર્ક માટે નીચેના બટનો વાપરો — **WhatsApp (+91 70463 63528)** અથવા **Support Ticket**. 🙏',
-        'mr-in': 'नक्कीच! आमच्या **Surat Support Team** शी थेट जोडण्यासाठी खालील **WhatsApp (+91 70463 63528)** किंवा **Support Ticket** बटण वापरा. 🙏',
-        'bn-in': 'অবশ্যই! আমাদের **Surat Support Team**-এর সাথে সরাসরি যোগাযোগের জন্য নিচে **WhatsApp (+91 70463 63528)** বা **Support Ticket** বাটন ব্যবহার করুন। 🙏',
-        'ta-in': 'கண்டிப்பாக! எங்கள் **Surat Support Team**-ஐ தொடர்புகொள்ள கீழே உள்ள **WhatsApp (+91 70463 63528)** அல்லது **Support Ticket** பொத்தானைப் பயன்படுத்தவும். 🙏',
-        'te-in': 'ఖచ్చితంగా! మా **Surat Support Team** ను సంప్రదించడానికి కింది **WhatsApp (+91 70463 63528)** లేదా **Support Ticket** బటన్‌ను ఉపయోగించండి. 🙏',
-        'kn-in': 'ಖಂಡಿತ! ನಮ್ಮ **Surat Support Team** ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಕೆಳಗಿನ **WhatsApp (+91 70463 63528)** ಅಥವಾ **Support Ticket** ಬಳಸಿ. 🙏',
-        'ml-in': 'തീർച്ചയായും! ഞങ്ങളുടെ **Surat Support Team**-മായി ബന്ധപ്പെടാൻ താഴെയുള്ള **WhatsApp (+91 70463 63528)** അല്ലെങ്കിൽ **Support Ticket** ഉപയോഗിക്കൂ. 🙏',
-        'pa-in': 'ਬਿਲਕੁਲ! ਸਾਡੀ **Surat Support Team** ਨਾਲ ਜੁੜਨ ਲਈ ਹੇਠਾਂ **WhatsApp (+91 70463 63528)** ਜਾਂ **Support Ticket** ਵਰਤੋ। 🙏',
-        'or-in': 'ନିଶ୍ଚୟ! ଆମର **Surat Support Team** ସହ ଯୋଗାଯୋଗ ପାଇଁ ତଳେ ଥିବା **WhatsApp (+91 70463 63528)** କିମ୍ବା **Support Ticket** ବ୍ୟବହାର କରନ୍ତୁ। 🙏',
-        'ur-in': 'بالکل! ہماری **Surat Support Team** سے رابطے کے لیے نیچے **WhatsApp (+91 70463 63528)** یا **Support Ticket** استعمال کریں۔ 🙏',
+        'en-in':
+            "Of course! I've added direct handoff options to our **Surat support team** below. Chat immediately on **WhatsApp (+91 70463 63528)** or log a **Support Ticket**.",
+        'hi-latn':
+            'Bilkul! Maine hamari **Surat Support Team** se seedhe baat karne ke options niche de diye hain — **WhatsApp (+91 70463 63528)** par message karein ya **Support Ticket** raise karein! 🙏',
+        'hi-in':
+            'बिल्कुल! हमारी **Surat Support Team** से सीधे जुड़ने के बटन नीचे हैं — **WhatsApp (+91 70463 63528)** या **Support Ticket**। 🙏',
+        'gu-in':
+            'ચોક્કસ! અમારી **Surat Support Team** સાથે સીધા સંપર્ક માટે નીચેના બટનો વાપરો — **WhatsApp (+91 70463 63528)** અથવા **Support Ticket**. 🙏',
+        'mr-in':
+            'नक्कीच! आमच्या **Surat Support Team** शी थेट जोडण्यासाठी खालील **WhatsApp (+91 70463 63528)** किंवा **Support Ticket** बटण वापरा. 🙏',
+        'bn-in':
+            'অবশ্যই! আমাদের **Surat Support Team**-এর সাথে সরাসরি যোগাযোগের জন্য নিচে **WhatsApp (+91 70463 63528)** বা **Support Ticket** বাটন ব্যবহার করুন। 🙏',
+        'ta-in':
+            'கண்டிப்பாக! எங்கள் **Surat Support Team**-ஐ தொடர்புகொள்ள கீழே உள்ள **WhatsApp (+91 70463 63528)** அல்லது **Support Ticket** பொத்தானைப் பயன்படுத்தவும். 🙏',
+        'te-in':
+            'ఖచ్చితంగా! మా **Surat Support Team** ను సంప్రదించడానికి కింది **WhatsApp (+91 70463 63528)** లేదా **Support Ticket** బటన్‌ను ఉపయోగించండి. 🙏',
+        'kn-in':
+            'ಖಂಡಿತ! ನಮ್ಮ **Surat Support Team** ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಕೆಳಗಿನ **WhatsApp (+91 70463 63528)** ಅಥವಾ **Support Ticket** ಬಳಸಿ. 🙏',
+        'ml-in':
+            'തീർച്ചയായും! ഞങ്ങളുടെ **Surat Support Team**-മായി ബന്ധപ്പെടാൻ താഴെയുള്ള **WhatsApp (+91 70463 63528)** അല്ലെങ്കിൽ **Support Ticket** ഉപയോഗിക്കൂ. 🙏',
+        'pa-in':
+            'ਬਿਲਕੁਲ! ਸਾਡੀ **Surat Support Team** ਨਾਲ ਜੁੜਨ ਲਈ ਹੇਠਾਂ **WhatsApp (+91 70463 63528)** ਜਾਂ **Support Ticket** ਵਰਤੋ। 🙏',
+        'or-in':
+            'ନିଶ୍ଚୟ! ଆମର **Surat Support Team** ସହ ଯୋଗାଯୋଗ ପାଇଁ ତଳେ ଥିବା **WhatsApp (+91 70463 63528)** କିମ୍ବା **Support Ticket** ବ୍ୟବହାର କରନ୍ତୁ। 🙏',
+        'ur-in':
+            'بالکل! ہماری **Surat Support Team** سے رابطے کے لیے نیچے **WhatsApp (+91 70463 63528)** یا **Support Ticket** استعمال کریں۔ 🙏',
     },
     ack_no: {
-        'en-in': "No problem at all! 😊 Let me know whenever you'd like to explore sarees, check shipping/exchange rules, or track an order.",
-        'hi-latn': 'Koi baat nahi ji! 😊 Jab bhi saree dekhni ho, shipping poochhna ho, ya order track karna ho, bataiyega!',
+        'en-in':
+            "No problem at all! 😊 Let me know whenever you'd like to explore sarees, check shipping/exchange rules, or track an order.",
+        'hi-latn':
+            'Koi baat nahi ji! 😊 Jab bhi saree dekhni ho, shipping poochhna ho, ya order track karna ho, bataiyega!',
         'hi-in': 'कोई बात नहीं जी! 😊 जब भी साड़ी देखनी हो, शिपिंग पूछनी हो या ऑर्डर ट्रैक करना हो, बताइएगा!',
         'gu-in': 'કંઈ વાંધો નહીં જી! 😊 જ્યારે પણ સાડી જોવી હોય કે ઓર્ડર ટ્રેક કરવો હોય, જણાવજો!',
         'mr-in': 'काही हरकत नाही जी! 😊 जेव्हा कधी साडी पाहायची असेल किंवा ऑर्डर ट्रॅक करायची असेल, नक्की सांगा!',
@@ -241,25 +282,40 @@ const LOCALIZED_REPLIES = {
         'ur-in': 'کوئی بات نہیں جی! 😊 جب بھی ساڑھی دیکھنی ہو یا آرڈر ٹریک کرنا ہو، بتائیے گا!',
     },
     fallback: {
-        'en-in': 'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share our live catalog & price range, explain DT Brand\'s Surat info, shipping/exchange & B2B KYC rules, or track your order.',
-        'hi-latn': 'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **kya milta hai / price range**, **DT Brand\'s Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?',
-        'hi-in': 'मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand\'s** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें!',
-        'gu-in': 'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું. જણાવો શું જાણવું છે?',
-        'mr-in': 'मी तुम्हाला सिल्क/बनारसी साड्या शोधण्यात, **DT Brand\'s** ची माहिती, किंमत रेंज, शिपिंग/एक्सचेंज नियम आणि ऑर्डर ट्रॅक करण्यात मदत करू शकतो. सांगा काय जाणून घ्यायचे आहे?',
-        'bn-in': 'আমি আপনাকে সিল্ক/বেনারসি শাড়ি খোঁজা, দাম/কালেকশন, শিপিং/এক্সচেঞ্জ নিয়ম এবং অর্ডার ট্র্যাক করতে সাহায্য করতে পারি। কী জানতে চান বলুন!',
-        'ta-in': 'சில்க்/பனாரசி புடவைகள், விலை/கலெக்ஷன், ஷிப்பிங்/எக்ஸ்சேஞ்ச் விதிகள் மற்றும் ஆர்டர் டிராக்கிங்கில் நான் உதவ முடியும். என்ன தெரிந்துகொள்ள வேண்டும்?',
-        'te-in': 'సిల్క్/బనారసీ చీరలు, ధర/కలెక్షన్, షిప్పింగ్/ఎక్స్ఛేంజ్ నియమాలు మరియు ఆర్డర్ ట్రాకింగ్‌లో నేను సహాయం చేయగలను. మీకు ఏం కావాలి?',
-        'kn-in': 'ಸಿಲ್ಕ್/ಬನಾರಸಿ ಸೀರೆಗಳು, ಬೆಲೆ/ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್/ಎಕ್ಸ್‌ಚೇಂಜ್ ನಿಯಮಗಳು ಮತ್ತು ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್‌ನಲ್ಲಿ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ. ನಿಮಗೆ ಏನು ಬೇಕು?',
-        'ml-in': 'സിൽക്ക്/ബനാറസി സാരികൾ, വില/കളക്ഷൻ, ഷിപ്പിംഗ്/എക്സ്ചേഞ്ച് നിയമങ്ങൾ, ഓർഡർ ട്രാക്കിംഗ് എന്നിവയിൽ എനിക്ക് സഹായിക്കാനാകും. എന്താണ് അറിയേണ്ടത്?',
-        'pa-in': 'ਮੈਂ ਸਿਲਕ/ਬਨਾਰਸੀ ਸਾੜ੍ਹੀਆਂ, ਕੀਮਤ/ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ/ਐਕਸਚੇਂਜ ਨਿਯਮਾਂ ਅਤੇ ਆਰਡਰ ਟਰੈਕਿੰਗ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ। ਦੱਸੋ ਕੀ ਜਾਣਨਾ ਹੈ?',
-        'or-in': 'ମୁଁ ସିଲ୍କ/ବନାରସୀ ଶାଢ଼ୀ, ଦାମ/କଲେକ୍ସନ, ଶିପିଂ/ଏକ୍ସଚେଞ୍ଜ ନିୟମ ଏବଂ ଅର୍ଡର ଟ୍ରାକିଂରେ ସାହାଯ୍ୟ କରିପାରିବି। କଣ ଜାଣିବାକୁ ଚାହାନ୍ତି?',
-        'ur-in': 'میں سلک/بنارسی ساڑھیاں تلاش کرنے، قیمت/کلیکشن، شپنگ/ایکسچینج اصول اور آرڈر ٹریکنگ میں مدد کر سکتا ہوں۔ بتائیے کیا جاننا ہے؟',
+        'en-in':
+            'Namaste! I can help you find silk sarees by budget (e.g. *"silk saree under ₹5000"*), share our live catalog & price range, explain DT Brand\'s Surat info, shipping/exchange & B2B KYC rules, or track your order.',
+        'hi-latn':
+            'Main aapki madad kar sakta hoon **sarees search** (*"silk saree under ₹5000"*), **kya milta hai / price range**, **DT Brand\'s Surat info**, **shipping/delivery**, **change/exchange**, ya **order tracking** me. Boliye kya jaanna hai?',
+        'hi-in':
+            "मैं आपकी सिल्क/बनारसी साड़ियाँ खोजने, **DT Brand's** की जानकारी, रेट/कलेक्शन, शिपिंग व एक्सचेंज नियम, और ऑर्डर ट्रैक करने में मदद कर सकता हूँ। कृपया अपना सवाल लिखें!",
+        'gu-in':
+            'હું આપને સાડી શોધવામાં, કલેક્શન/રેટ, શિપિંગ/B2B KYC નિયમો અને ઓર્ડર ટ્રેકિંગમાં મદદ કરી શકું છું. જણાવો શું જાણવું છે?',
+        'mr-in':
+            "मी तुम्हाला सिल्क/बनारसी साड्या शोधण्यात, **DT Brand's** ची माहिती, किंमत रेंज, शिपिंग/एक्सचेंज नियम आणि ऑर्डर ट्रॅक करण्यात मदत करू शकतो. सांगा काय जाणून घ्यायचे आहे?",
+        'bn-in':
+            'আমি আপনাকে সিল্ক/বেনারসি শাড়ি খোঁজা, দাম/কালেকশন, শিপিং/এক্সচেঞ্জ নিয়ম এবং অর্ডার ট্র্যাক করতে সাহায্য করতে পারি। কী জানতে চান বলুন!',
+        'ta-in':
+            'சில்க்/பனாரசி புடவைகள், விலை/கலெக்ஷன், ஷிப்பிங்/எக்ஸ்சேஞ்ச் விதிகள் மற்றும் ஆர்டர் டிராக்கிங்கில் நான் உதவ முடியும். என்ன தெரிந்துகொள்ள வேண்டும்?',
+        'te-in':
+            'సిల్క్/బనారసీ చీరలు, ధర/కలెక్షన్, షిప్పింగ్/ఎక్స్ఛేంజ్ నియమాలు మరియు ఆర్డర్ ట్రాకింగ్‌లో నేను సహాయం చేయగలను. మీకు ఏం కావాలి?',
+        'kn-in':
+            'ಸಿಲ್ಕ್/ಬನಾರಸಿ ಸೀರೆಗಳು, ಬೆಲೆ/ಕಲೆಕ್ಷನ್, ಶಿಪ್ಪಿಂಗ್/ಎಕ್ಸ್‌ಚೇಂಜ್ ನಿಯಮಗಳು ಮತ್ತು ಆರ್ಡರ್ ಟ್ರ್ಯಾಕಿಂಗ್‌ನಲ್ಲಿ ನಾನು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ. ನಿಮಗೆ ಏನು ಬೇಕು?',
+        'ml-in':
+            'സിൽക്ക്/ബനാറസി സാരികൾ, വില/കളക്ഷൻ, ഷിപ്പിംഗ്/എക്സ്ചേഞ്ച് നിയമങ്ങൾ, ഓർഡർ ട്രാക്കിംഗ് എന്നിവയിൽ എനിക്ക് സഹായിക്കാനാകും. എന്താണ് അറിയേണ്ടത്?',
+        'pa-in':
+            'ਮੈਂ ਸਿਲਕ/ਬਨਾਰਸੀ ਸਾੜ੍ਹੀਆਂ, ਕੀਮਤ/ਕਲੈਕਸ਼ਨ, ਸ਼ਿਪਿੰਗ/ਐਕਸਚੇਂਜ ਨਿਯਮਾਂ ਅਤੇ ਆਰਡਰ ਟਰੈਕਿੰਗ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ। ਦੱਸੋ ਕੀ ਜਾਣਨਾ ਹੈ?',
+        'or-in':
+            'ମୁଁ ସିଲ୍କ/ବନାରସୀ ଶାଢ଼ୀ, ଦାମ/କଲେକ୍ସନ, ଶିପିଂ/ଏକ୍ସଚେଞ୍ଜ ନିୟମ ଏବଂ ଅର୍ଡର ଟ୍ରାକିଂରେ ସାହାଯ୍ୟ କରିପାରିବି। କଣ ଜାଣିବାକୁ ଚାହାନ୍ତି?',
+        'ur-in':
+            'میں سلک/بنارسی ساڑھیاں تلاش کرنے، قیمت/کلیکشن، شپنگ/ایکسچینج اصول اور آرڈر ٹریکنگ میں مدد کر سکتا ہوں۔ بتائیے کیا جاننا ہے؟',
     },
 };
 
 function getLocalizedReply(bucket, langKey) {
     const map = LOCALIZED_REPLIES[bucket] || LOCALIZED_REPLIES.fallback;
-    const k = String(langKey || '').trim().toLowerCase();
+    const k = String(langKey || '')
+        .trim()
+        .toLowerCase();
     return map[k] || map['en-in'];
 }
 
@@ -923,7 +979,9 @@ function resolveProviderKeyFromEnvOrRow(env, row) {
         const ev = String(env[envVar]).trim();
         if (ev && !ev.includes('••••') && !ev.toLowerCase().includes('replace')) return ev;
     }
-    const pKey = String(row?.provider_key || '').trim().toLowerCase();
+    const pKey = String(row?.provider_key || '')
+        .trim()
+        .toLowerCase();
     const allow = AI_PROVIDER_ALLOWLIST[pKey];
     if (allow && Array.isArray(allow.env_vars)) {
         for (const v of allow.env_vars) {
@@ -1018,7 +1076,10 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt, opts = {}) {
         const pKey = String(p.provider_key || '').toLowerCase();
         const rawDailyBudget = p.daily_budget_usd;
         const dailyBudgetUsd =
-            rawDailyBudget === null || rawDailyBudget === undefined || rawDailyBudget === '' || Number(rawDailyBudget) === 0
+            rawDailyBudget === null ||
+            rawDailyBudget === undefined ||
+            rawDailyBudget === '' ||
+            Number(rawDailyBudget) === 0
                 ? 5
                 : Number(rawDailyBudget);
         if (!Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd < 0) continue;
@@ -1117,7 +1178,9 @@ async function callActiveLlmGrounded(env, systemPrompt, userPrompt, opts = {}) {
                     const safeDetail = detail
                         ? detail.replaceAll(apiKey, '[redacted]').replace(/\s+/g, ' ').slice(0, 140)
                         : '';
-                    lastErrText = safeDetail ? `HTTP ${res.status} (${model}): ${safeDetail}` : `HTTP ${res.status} (${model})`;
+                    lastErrText = safeDetail
+                        ? `HTTP ${res.status} (${model}): ${safeDetail}`
+                        : `HTTP ${res.status} (${model})`;
                     // Stop immediately on invalid auth/key (retrying other models wastes time)
                     if (res.status === 401 || res.status === 403) {
                         break;
@@ -1224,7 +1287,10 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let quickReplies = [];
     const facts = [];
     let replyText = '';
-    const activeLangEarly = String(ctx?.language || '').trim().toLowerCase() || (channel === 'whatsapp' ? detectIndianLangFromText(cleanMsg) : '');
+    const activeLangEarly =
+        String(ctx?.language || '')
+            .trim()
+            .toLowerCase() || (channel === 'whatsapp' ? detectIndianLangFromText(cleanMsg) : '');
 
     // Load last 6–8 thread messages early for multi-turn flows (Order ID -> Phone, Product follow-up, LLM context)
     let recentHistoryRows = [];
@@ -1250,7 +1316,9 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     ).results || [];
                 recentHistoryRows = hRows.reverse();
                 recentHistoryText = recentHistoryRows
-                    .map((m) => `${m.sender === 'bot' ? 'Assistant' : 'Customer'}: ${String(m.body || '').slice(0, 200)}`)
+                    .map(
+                        (m) => `${m.sender === 'bot' ? 'Assistant' : 'Customer'}: ${String(m.body || '').slice(0, 200)}`
+                    )
                     .join('\n');
             }
         } catch {
@@ -1322,20 +1390,19 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 .first()
                 .catch(() => null);
             if (cust) {
-                const ordAgg = await env.DB.prepare(
-                    'SELECT COUNT(*) AS cnt FROM orders WHERE customer_id = ?'
-                )
+                const ordAgg = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM orders WHERE customer_id = ?')
                     .bind(customerId)
                     .first()
                     .catch(() => ({ cnt: 0 }));
-                const ownOrds = (
-                    await env.DB.prepare(
-                        'SELECT order_number, fulfillment_status, payment_status, total_amount FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 2'
-                    )
-                        .bind(customerId)
-                        .all()
-                        .catch(() => ({ results: [] }))
-                ).results || [];
+                const ownOrds =
+                    (
+                        await env.DB.prepare(
+                            'SELECT order_number, fulfillment_status, payment_status, total_amount FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 2'
+                        )
+                            .bind(customerId)
+                            .all()
+                            .catch(() => ({ results: [] }))
+                    ).results || [];
                 const maskPh = cust.phone ? `••••••${String(cust.phone).replace(/\D+/g, '').slice(-4)}` : 'Not added';
                 const rawEm = String(cust.email || '').trim();
                 const emParts = rawEm.includes('@') ? rawEm.split('@') : [];
@@ -1345,7 +1412,17 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 const recentTxt = ownOrds.length
                     ? `\n\n**Your Recent Orders:**\n${ownOrds.map((o) => `• **${o.order_number}** — ${o.fulfillment_status || 'processing'} | Pay: ${o.payment_status} | ₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`).join('\n')}`
                     : '';
-                facts.push(JSON.stringify({ name: cust.name, tier: cust.type, status: cust.status, total_orders: totalOrds, city: cust.city, state: cust.state, recent_orders: ownOrds }));
+                facts.push(
+                    JSON.stringify({
+                        name: cust.name,
+                        tier: cust.type,
+                        status: cust.status,
+                        total_orders: totalOrds,
+                        city: cust.city,
+                        state: cust.state,
+                        recent_orders: ownOrds,
+                    })
+                );
                 replyText =
                     activeLangEarly === 'hi-in'
                         ? `**आपका वेरिफ़ाइड अकाउंट विवरण**\n• **नाम:** ${cust.name || 'Customer'}\n• **टियर / रोल:** ${String(cust.type || 'retail').toUpperCase()}\n• **स्टेटस:** ${cust.status || 'active'}\n• **मोबाइल:** ${maskPh}\n• **ईमेल:** ${maskEm}\n• **शहर:** ${[cust.city, cust.state].filter(Boolean).join(', ') || '—'}\n• **कुल ऑर्डर:** ${totalOrds}\n• **कुल खर्च:** ₹${spend.toLocaleString('en-IN')}${recentTxt}`
@@ -1438,7 +1515,8 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     .first()
                     .catch(() => null);
                 const ordItemLines = (itemsRes.results || []).map(
-                    (it) => `• ${it.product_title || 'Item'} × ${Number(it.quantity || 1)} (₹${Number(it.unit_price || 0).toLocaleString('en-IN')})`
+                    (it) =>
+                        `• ${it.product_title || 'Item'} × ${Number(it.quantity || 1)} (₹${Number(it.unit_price || 0).toLocaleString('en-IN')})`
                 );
                 orderInfo = {
                     order_number: row.order_number,
@@ -1568,23 +1646,79 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
             replyText = `Matching active items for your tier (${role}):\n- ${summaryLines.join('\n- ')}`;
         }
     } else {
-        const activeLangKeyInit = activeLangEarly || String(ctx?.language || '').trim().toLowerCase();
+        const activeLangKeyInit =
+            activeLangEarly ||
+            String(ctx?.language || '')
+                .trim()
+                .toLowerCase();
         // 1. Check language switch FIRST so "Hindi me baat kro" / "English me baat kro" / "Gujarat me baat kro"
         //    NEVER falsely trigger human handoff ("baat")!
         const langSwitchPatterns = [
-            { code: 'hi-IN', rx: /\b(?:hindi|हिन्दी|हिंदी)\b/i, reply: 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको क्या चाहिए — *"₹5000 के अंदर सिल्क साड़ी"*, ब्रांड जानकारी, शिपिंग या ऑर्डर ट्रैकिंग?' },
-            { code: 'hi-Latn', rx: /\b(?:hinglish)\b/i, reply: 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?' },
-            { code: 'gu-IN', rx: /\b(?:gujarati|gujarat|ગુજરાતી)\b/i, reply: 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — શિપિંગ, કલેક્શન કે ઓર્ડર ટ્રેકિંગ?' },
-            { code: 'mr-IN', rx: /\b(?:marathi|मराठी)\b/i, reply: 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?' },
-            { code: 'bn-IN', rx: /\b(?:bengali|bangla|বাংলা)\b/i, reply: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?' },
-            { code: 'ta-IN', rx: /\b(?:tamil|தமிழ்)\b/i, reply: 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?' },
-            { code: 'te-IN', rx: /\b(?:telugu|తెలుగు)\b/i, reply: 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?' },
-            { code: 'kn-IN', rx: /\b(?:kannada|ಕನ್ನಡ)\b/i, reply: 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?' },
-            { code: 'ml-IN', rx: /\b(?:malayalam|മലയാളം)\b/i, reply: 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?' },
-            { code: 'pa-IN', rx: /\b(?:punjabi|ਪੰਜਾਬੀ)\b/i, reply: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?' },
-            { code: 'or-IN', rx: /\b(?:odia|oriya|ଓଡ଼ିଆ)\b/i, reply: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?' },
-            { code: 'ur-IN', rx: /\b(?:urdu|اردو)\b/i, reply: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟' },
-            { code: 'en-IN', rx: /\b(?:english|angrezi)\b/i, reply: "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand\'s info, shipping, or your order status." },
+            {
+                code: 'hi-IN',
+                rx: /\b(?:hindi|हिन्दी|हिंदी)\b/i,
+                reply: 'नमस्ते! अब मैं आपसे **हिन्दी** में बात करूँगा। बताइए आपको क्या चाहिए — *"₹5000 के अंदर सिल्क साड़ी"*, ब्रांड जानकारी, शिपिंग या ऑर्डर ट्रैकिंग?',
+            },
+            {
+                code: 'hi-Latn',
+                rx: /\b(?:hinglish)\b/i,
+                reply: 'Namaste! Ab main aapse **Hinglish** me baat karunga. Boliye kya dekhna hai — *"silk saree under ₹5000"*, *"Banarasi sarees"*, shipping, ya order tracking?',
+            },
+            {
+                code: 'gu-IN',
+                rx: /\b(?:gujarati|gujarat|ગુજરાતી)\b/i,
+                reply: 'નમસ્તે! હવે હું તમારી સાથે **ગુજરાતી**માં વાત કરીશ. જણાવો તમને કઈ સાડી જોવી છે — શિપિંગ, કલેક્શન કે ઓર્ડર ટ્રેકિંગ?',
+            },
+            {
+                code: 'mr-IN',
+                rx: /\b(?:marathi|मराठी)\b/i,
+                reply: 'नमस्कार! आता मी तुमच्याशी **मराठी**मध्ये बोलेन. तुम्हाला कोणती साडी हवी आहे?',
+            },
+            {
+                code: 'bn-IN',
+                rx: /\b(?:bengali|bangla|বাংলা)\b/i,
+                reply: 'নমস্কার! এখন আমি আপনার সাথে **বাংলা**য় কথা বলব। আপনি কোন শাড়ি দেখতে চান?',
+            },
+            {
+                code: 'ta-IN',
+                rx: /\b(?:tamil|தமிழ்)\b/i,
+                reply: 'வணக்கம்! இனி நான் உங்களுடன் **தமிழ்** மொழியில் பேசுவேன். எந்த புடவை பார்க்க விரும்புகிறீர்கள்?',
+            },
+            {
+                code: 'te-IN',
+                rx: /\b(?:telugu|తెలుగు)\b/i,
+                reply: 'నమస్కారం! ఇకపై నేను మీతో **తెలుగు**లో మాట్లాడతాను. మీకు ఏ చీర కావాలి?',
+            },
+            {
+                code: 'kn-IN',
+                rx: /\b(?:kannada|ಕನ್ನಡ)\b/i,
+                reply: 'ನಮಸ್ಕಾರ! ಈಗ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ **ಕನ್ನಡ**ದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಯಾವ ಸೀರೆ ಬೇಕು?',
+            },
+            {
+                code: 'ml-IN',
+                rx: /\b(?:malayalam|മലയാളം)\b/i,
+                reply: 'നമസ്കാരം! ഇനി ഞാൻ നിങ്ങളോട് **മലയാള**ത്തിൽ സംസാരിക്കാം. ഏത് സാരിയാണ് വേണ്ടത്?',
+            },
+            {
+                code: 'pa-IN',
+                rx: /\b(?:punjabi|ਪੰਜਾਬੀ)\b/i,
+                reply: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਹੁਣ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ **ਪੰਜਾਬੀ** ਵਿੱਚ ਗੱਲ ਕਰਾਂਗਾ। ਕਿਹੜੀ ਸਾੜੀ ਦੇਖਣੀ ਹੈ?',
+            },
+            {
+                code: 'or-IN',
+                rx: /\b(?:odia|oriya|ଓଡ଼ିଆ)\b/i,
+                reply: 'ନମସ୍କାର! ଏବେ ମୁଁ ଆପଣଙ୍କ ସହ **ଓଡ଼ିଆ**ରେ କଥା ହେବି। ଆପଣ କେଉଁ ଶାଢ଼ୀ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି?',
+            },
+            {
+                code: 'ur-IN',
+                rx: /\b(?:urdu|اردو)\b/i,
+                reply: 'آداب! اب میں آپ سے **اردو** میں بات کروں گا۔ بتائیے آپ کون سی ساڑھی دیکھنا چاہتے ہیں؟',
+            },
+            {
+                code: 'en-IN',
+                rx: /\b(?:english|angrezi)\b/i,
+                reply: "Sure! I'll reply in **English**. Ask me about sarees by budget/fabric, DT Brand\'s info, shipping, or your order status.",
+            },
         ];
         const isLangRequest =
             /\b(baat\s*k[ar]o|baat\s*kar|bolo|boli|bolna|talk\s*in|speak\s*in|reply\s*in|switch\s*to|change\s*lang|language|bhasha|mein|me\b|in\b)/i.test(
@@ -1624,10 +1758,31 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 ).results || [];
             // Note: bare 'support' removed so generic questions don't falsely return payment docs
             const kwSynonyms = [
-                { match: ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'], doc: ['return', 'refund', 'exchange'] },
-                { match: ['shipping', 'delivery', 'deliver', 'dispatch', 'courier', 'kitne din', 'kab milega', 'delivery time'], doc: ['shipping', 'delivery', 'dispatch'] },
-                { match: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'], doc: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller'] },
-                { match: ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash on delivery'], doc: ['payment', 'upi', 'cod', 'razorpay'] },
+                {
+                    match: ['return', 'refund', 'exchange', 'change', 'replace', 'badal', 'badalna'],
+                    doc: ['return', 'refund', 'exchange'],
+                },
+                {
+                    match: [
+                        'shipping',
+                        'delivery',
+                        'deliver',
+                        'dispatch',
+                        'courier',
+                        'kitne din',
+                        'kab milega',
+                        'delivery time',
+                    ],
+                    doc: ['shipping', 'delivery', 'dispatch'],
+                },
+                {
+                    match: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller', 'bulk'],
+                    doc: ['b2b', 'kyc', 'mcq', 'wholesale', 'reseller'],
+                },
+                {
+                    match: ['payment', 'upi', 'cod', 'razorpay', 'gpay', 'phonepe', 'pay', 'cash on delivery'],
+                    doc: ['payment', 'upi', 'cod', 'razorpay'],
+                },
                 { match: ['whatsapp number', 'contact number', 'phone number'], doc: ['whatsapp'] },
             ];
             const matched = docs.filter((d) => {
@@ -1641,15 +1796,35 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                 replyText = `**${matched[0].title}**\n${matched[0].content}`;
             } else {
                 const activeLangKey = activeLangKeyInit;
-                const isGreeting = /^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|salaam|good\s*(morning|afternoon|evening|night)|radhe\s*radhe|jai\s*shree)/i.test(lower);
-                const isHowAreYou = /\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho|kaisa\s*hai)\b/i.test(lower);
-                const isOrigin = /\b(kha\s*se|kaha\s*se|kahan\s*se|kahaan\s*se|kidhar\s*se|where\s*are\s*you\s*from|where\s*from|kahan\s*ka|surat\s*kahan|city|address|location|dukaan|shop\s*address)\b/i.test(lower);
-                const isBrandAbout = /\b(about|brand|company|who\s*are\s*you|kaun\s*ho|tum\s*kaun|naam\s*kya|your\s*name|dt\s*brand|jai\s*hanuman|owner)\b/i.test(lower);
-                const isCatalogOverview = /\b(kya\s*milta|kya\s*hai\b|kya\s*bechte|what\s*do\s*you\s*sell|sab\s*kuch|all\s*products|categories|collection|range|price\s*range|starting\s*price|sabse\s*sasta|rate|rates|kya\s*kya\s*hai)\b/i.test(lower);
-                const isTrust = /\b(trust|real|fake|original|genuine|safe|verified|bharosa|asli|nakli|quality)\b/i.test(lower);
+                const isGreeting =
+                    /^(hi+|hello+|hey+|namaste|namaskar|hlo|hola|salaam|good\s*(morning|afternoon|evening|night)|radhe\s*radhe|jai\s*shree)/i.test(
+                        lower
+                    );
+                const isHowAreYou =
+                    /\b(kaise\s*ho|kesh\s*ho|kese\s*ho|kya\s*haal|how\s*are\s*you|how\s*r\s*u|sab\s*theek|kem\s*cho|kaisa\s*hai)\b/i.test(
+                        lower
+                    );
+                const isOrigin =
+                    /\b(kha\s*se|kaha\s*se|kahan\s*se|kahaan\s*se|kidhar\s*se|where\s*are\s*you\s*from|where\s*from|kahan\s*ka|surat\s*kahan|city|address|location|dukaan|shop\s*address)\b/i.test(
+                        lower
+                    );
+                const isBrandAbout =
+                    /\b(about|brand|company|who\s*are\s*you|kaun\s*ho|tum\s*kaun|naam\s*kya|your\s*name|dt\s*brand|jai\s*hanuman|owner)\b/i.test(
+                        lower
+                    );
+                const isCatalogOverview =
+                    /\b(kya\s*milta|kya\s*hai\b|kya\s*bechte|what\s*do\s*you\s*sell|sab\s*kuch|all\s*products|categories|collection|range|price\s*range|starting\s*price|sabse\s*sasta|rate|rates|kya\s*kya\s*hai)\b/i.test(
+                        lower
+                    );
+                const isTrust = /\b(trust|real|fake|original|genuine|safe|verified|bharosa|asli|nakli|quality)\b/i.test(
+                    lower
+                );
                 const isOffer = /\b(discount|offer|coupon|sale|promo|kam\s*karo|bargain|sasta)\b/i.test(lower);
                 const isExchange = /\b(change|exchange|replace|return|badal|badalna|cancel)\b/i.test(lower);
-                const isThanks = /\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye|accha|bahut\s*accha|badiya|nice|great|awesome|wah|super|ok+|okay|theek\s*hai)\b/i.test(lower);
+                const isThanks =
+                    /\b(thank|thanks|shukriya|dhanyavad|dhanyawad|thx|bye|goodbye|accha|bahut\s*accha|badiya|nice|great|awesome|wah|super|ok+|okay|theek\s*hai)\b/i.test(
+                        lower
+                    );
 
                 const isShortNo = /^(na+|nahi+|no+|nope|nako|naa|illai|ledu|illa)$/i.test(lower.trim());
                 if (isHowAreYou) {
@@ -1658,7 +1833,9 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     replyText = getLocalizedReply('small_talk', activeLangKey);
                 } else if (isOrigin) {
                     toolCalled = 'brand_location';
-                    facts.push("DT Brand's is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528.");
+                    facts.push(
+                        "DT Brand's is based in Surat, Gujarat (India's textile hub) with direct Pan-India depot dispatch. Official WhatsApp: +91 70463 63528."
+                    );
                     replyText = getLocalizedReply('brand_location', activeLangKey);
                 } else if (isBrandAbout) {
                     toolCalled = 'brand_info';
@@ -1667,12 +1844,18 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     )
                         .first()
                         .catch(() => ({ cnt: 0, min_p: 0, max_p: 0 }));
-                    const bCats = (
-                        await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 10')
-                            .all()
-                            .catch(() => ({ results: [] }))
-                    ).results || [];
-                    const catList = bCats.map((c) => String(c.name || '')).filter(Boolean).join(', ') || 'Kanjivaram Silk, Banarasi Silk, Paithani, Organza, Georgette, Cotton, Designer Kurtis';
+                    const bCats =
+                        (
+                            await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 10')
+                                .all()
+                                .catch(() => ({ results: [] }))
+                        ).results || [];
+                    const catList =
+                        bCats
+                            .map((c) => String(c.name || ''))
+                            .filter(Boolean)
+                            .join(', ') ||
+                        'Kanjivaram Silk, Banarasi Silk, Paithani, Organza, Georgette, Cotton, Designer Kurtis';
                     const liveCnt = Number(bStat?.cnt || 0);
                     facts.push(
                         `DT Brand's is based in Surat, Gujarat (India's textile hub). Products/makes: ${catList} (${liveCnt} active items, starting ₹${Number(bStat?.min_p || 0)}). Serves Retail, Reseller, Retailer & Wholesale buyers with direct Surat depot Pan-India dispatch. Payments: Razorpay, Cashfree, UPI QR, eligible COD. Official WhatsApp: +91 70463 63528.`
@@ -1709,16 +1892,22 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     )
                         .first()
                         .catch(() => ({ cnt: 0, min_p: 0, max_p: 0 }));
-                    const catRows = (
-                        await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 12')
-                            .all()
-                            .catch(() => ({ results: [] }))
-                    ).results || [];
-                    const catNames = catRows.map((c) => String(c.name || '')).filter(Boolean).join(', ');
+                    const catRows =
+                        (
+                            await env.DB.prepare('SELECT name FROM categories ORDER BY id ASC LIMIT 12')
+                                .all()
+                                .catch(() => ({ results: [] }))
+                        ).results || [];
+                    const catNames = catRows
+                        .map((c) => String(c.name || ''))
+                        .filter(Boolean)
+                        .join(', ');
                     const minP = Number(stat?.min_p || 0);
                     const maxP = Number(stat?.max_p || 0);
                     const cnt = Number(stat?.cnt || 0);
-                    facts.push(`Active catalogue has ${cnt} products (${catNames || 'Silk Sarees, Ethnic Wear'}). Price range: ₹${minP} to ₹${maxP}.`);
+                    facts.push(
+                        `Active catalogue has ${cnt} products (${catNames || 'Silk Sarees, Ethnic Wear'}). Price range: ₹${minP} to ₹${maxP}.`
+                    );
                     if (activeLangKey === 'hi-in') {
                         replyText = `नमस्ते! हमारे पास **${cnt} लाइव प्रोडक्ट्स** हैं (${catNames || 'सिल्क साड़ी, बनारसी'}) — कीमत ₹${minP.toLocaleString('en-IN')} से ₹${maxP.toLocaleString('en-IN')}। कौन सी साड़ी या बजट देख रहे हैं?`;
                     } else if (activeLangKey === 'hi-latn') {
@@ -1728,35 +1917,47 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     }
                 } else if (isTrust) {
                     toolCalled = 'trust_info';
-                    facts.push("DT Brand's uses server-verified payments (Razorpay, Cashfree, UPI, eligible COD) and dispatches directly from Surat with live tracking and WhatsApp support (+91 70463 63528).");
-                    replyText = activeLangKey === 'hi-latn'
-                        ? "Bilkul bharosa kar sakte hain! 🙏 **DT Brand's** direct Surat depot se dispatch karta hai, server-verified **Razorpay / Cashfree / UPI / eligible COD** payments leta hai, aur har order par live tracking + WhatsApp support (+91 70463 63528) milta hai."
-                        : "You can shop with complete confidence! 🙏 **DT Brand's** dispatches directly from Surat with server-verified payments (Razorpay, Cashfree, UPI & eligible COD), live courier tracking, and WhatsApp support (+91 70463 63528).";
+                    facts.push(
+                        "DT Brand's uses server-verified payments (Razorpay, Cashfree, UPI, eligible COD) and dispatches directly from Surat with live tracking and WhatsApp support (+91 70463 63528)."
+                    );
+                    replyText =
+                        activeLangKey === 'hi-latn'
+                            ? "Bilkul bharosa kar sakte hain! 🙏 **DT Brand's** direct Surat depot se dispatch karta hai, server-verified **Razorpay / Cashfree / UPI / eligible COD** payments leta hai, aur har order par live tracking + WhatsApp support (+91 70463 63528) milta hai."
+                            : "You can shop with complete confidence! 🙏 **DT Brand's** dispatches directly from Surat with server-verified payments (Razorpay, Cashfree, UPI & eligible COD), live courier tracking, and WhatsApp support (+91 70463 63528).";
                 } else if (isOffer) {
                     toolCalled = 'offers_info';
-                    facts.push('Check checkout for active coupons. Approved Wholesale and Retailer accounts automatically receive tiered trade rates.');
-                    replyText = activeLangKey === 'hi-latn'
-                        ? 'Active **offers / coupons** checkout page par apply hote hain! Agar aap **Reseller ya Wholesale** bulk order lena chahte hain, to B2B KYC apply karein — wholesale rates automatically unlock ho jaate hain.'
-                        : 'Available **coupons & offers** apply directly at checkout. For bulk or trade orders, register for a **Wholesale / Reseller** account to unlock approved tiered pricing automatically.';
+                    facts.push(
+                        'Check checkout for active coupons. Approved Wholesale and Retailer accounts automatically receive tiered trade rates.'
+                    );
+                    replyText =
+                        activeLangKey === 'hi-latn'
+                            ? 'Active **offers / coupons** checkout page par apply hote hain! Agar aap **Reseller ya Wholesale** bulk order lena chahte hain, to B2B KYC apply karein — wholesale rates automatically unlock ho jaate hain.'
+                            : 'Available **coupons & offers** apply directly at checkout. For bulk or trade orders, register for a **Wholesale / Reseller** account to unlock approved tiered pricing automatically.';
                 } else if (isExchange) {
                     toolCalled = 'exchange_policy';
                     handoffSuggested = true;
-                    facts.push('For product change, exchange, cancel, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).');
+                    facts.push(
+                        'For product change, exchange, cancel, or return requests, please share your Order Number and an unboxing photo/video with our Surat support team on WhatsApp (+91 70463 63528).'
+                    );
                     if (activeLangKey === 'hi-in') {
-                        replyText = 'प्रोडक्ट **Change / Exchange / Cancel** या रिटर्न के लिए अपना **Order Number** और फोटो/अनबॉक्सिंग वीडियो WhatsApp (+91 70463 63528) पर भेजें या नीचे **Support Ticket** लॉग करें।';
+                        replyText =
+                            'प्रोडक्ट **Change / Exchange / Cancel** या रिटर्न के लिए अपना **Order Number** और फोटो/अनबॉक्सिंग वीडियो WhatsApp (+91 70463 63528) पर भेजें या नीचे **Support Ticket** लॉग करें।';
                     } else if (activeLangKey === 'hi-latn') {
-                        replyText = 'Product **Change / Exchange / Cancel** ya return ke liye apna **Order Number** aur photo/video hamare WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!';
+                        replyText =
+                            'Product **Change / Exchange / Cancel** ya return ke liye apna **Order Number** aur photo/video hamare WhatsApp (+91 70463 63528) par bhej dijiye, ya niche **Support Ticket** raise karein. Team turant help karegi!';
                     } else {
-                        replyText = 'For a **change, exchange, cancel, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below.';
+                        replyText =
+                            'For a **change, exchange, cancel, or return**, please share your **Order Number** with a photo/unboxing video on WhatsApp (+91 70463 63528) or tap **Support Ticket** below.';
                     }
                 } else if (isThanks) {
                     toolCalled = 'small_talk';
                     facts.push('Polite acknowledgement or closing.');
-                    replyText = activeLangKey === 'hi-in'
-                        ? 'जी, आपका बहुत-बहुत धन्यवाद! 🙏 कभी भी कुछ पूछना हो तो बेझिझक मैसेज करें।'
-                        : activeLangKey === 'hi-latn'
-                          ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
-                          : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
+                    replyText =
+                        activeLangKey === 'hi-in'
+                            ? 'जी, आपका बहुत-बहुत धन्यवाद! 🙏 कभी भी कुछ पूछना हो तो बेझिझक मैसेज करें।'
+                            : activeLangKey === 'hi-latn'
+                              ? 'Shukriya ji! 😊 Aur kuch dekhna ya poochna ho to bilkul bataiye — main yahin hoon!'
+                              : "You're very welcome! 😊 Let me know anytime if you need help finding sarees, policies, or order tracking.";
                 } else if (isShortNo) {
                     toolCalled = 'small_talk';
                     facts.push('Customer declined politely.');
@@ -1767,7 +1968,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     replyText = getLocalizedReply('greeting', activeLangKey);
                 } else {
                     facts.push(
-                        'Supported self-service scopes: live product search, catalog overview, DT Brand\'s Surat info, shipping/exchange/B2B KYC policies, and signed-in order status.'
+                        "Supported self-service scopes: live product search, catalog overview, DT Brand's Surat info, shipping/exchange/B2B KYC policies, and signed-in order status."
                     );
                     replyText = getLocalizedReply('fallback', activeLangKey);
                 }
@@ -1779,7 +1980,11 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
     let providerKey = 'deterministic';
     let modelId = '';
     let tokensUsed = 0;
-    const effectiveLang = activeLangEarly || String(ctx?.language || '').trim().toLowerCase();
+    const effectiveLang =
+        activeLangEarly ||
+        String(ctx?.language || '')
+            .trim()
+            .toLowerCase();
     const langInstruction = resolveLanguageInstruction(effectiveLang);
     const isWaChannel = channel === 'whatsapp';
     const llm = await callActiveLlmGrounded(
@@ -1836,7 +2041,13 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
         } else if (toolCalled === 'human_handoff' || toolCalled === 'exchange_policy') {
             quickReplies = ['Track My Order', 'Shipping & Delivery', 'Browse Silk Sarees'];
         } else {
-            quickReplies = ['Track My Order', 'Kya milta hai?', 'Shipping & Delivery', 'My Account', "About DT Brand's"];
+            quickReplies = [
+                'Track My Order',
+                'Kya milta hai?',
+                'Shipping & Delivery',
+                'My Account',
+                "About DT Brand's",
+            ];
         }
     }
 
@@ -2497,11 +2708,7 @@ export async function handleAiApi(request, url, env, session) {
                 try {
                     const parsedErr = JSON.parse(rawBody);
                     detail = String(
-                        parsedErr?.error?.message ||
-                            parsedErr?.detail ||
-                            parsedErr?.message ||
-                            parsedErr?.title ||
-                            ''
+                        parsedErr?.error?.message || parsedErr?.detail || parsedErr?.message || parsedErr?.title || ''
                     ).trim();
                 } catch {
                     detail = '';
@@ -2998,7 +3205,9 @@ export async function handleAiApi(request, url, env, session) {
 
     if (action === 'parse_product_text') {
         const tParse0 = Date.now();
-        const rawText = String(body.raw_text || body.text || '').trim().slice(0, 6000);
+        const rawText = String(body.raw_text || body.text || '')
+            .trim()
+            .slice(0, 6000);
         if (!rawText) {
             return jsonResponse({ success: false, message: 'Please paste your supplier/product text first.' }, 400);
         }
@@ -3046,7 +3255,11 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             .replace(/[*•·~#_{}[\]|<>]+/g, ' ')
             .replace(/[()]/g, ' ');
         if (isSku) {
-            s = s.replace(/[^A-Za-z0-9\-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').toUpperCase();
+            s = s
+                .replace(/[^A-Za-z0-9\-]/g, '')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '')
+                .toUpperCase();
         } else {
             s = s
                 .replace(/\s*[—–]+\s*/g, ' ')
@@ -3069,7 +3282,9 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             .map((line) => {
                 let s = line.replace(/^\s*[-:;,.]+\s*/, '').trim();
                 if (!s) return '';
-                s = s.replace(/\b([A-Z]{2,}[A-Z0-9]*-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g, (m) => m.replace(/-/g, '__SKUDASH__'));
+                s = s.replace(/\b([A-Z]{2,}[A-Z0-9]*-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g, (m) =>
+                    m.replace(/-/g, '__SKUDASH__')
+                );
                 s = s.replace(/[-]+/g, ' ');
                 s = s.replace(/__SKUDASH__/g, '-');
                 s = s.replace(/\s{2,}/g, ' ').trim();
@@ -3109,13 +3324,60 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
     };
     const shortProductTitle = (rawTitle, fabricHint = '', occHint = '', garmentHint = '') => {
         const stop = new Set([
-            'pure', 'heavy', 'rich', 'soft', 'finish', 'new', 'latest', 'collection',
-            'design', 'designer', 'premium', 'luxury', 'best', 'quality', 'super',
-            'original', 'authentic', 'exclusive', 'special', 'fancy', 'unique',
-            'style', 'type', 'very', 'with', 'for', 'and', 'the', 'of', 'in', 'to',
-            'on', 'at', 'by', 'from', 'all', 'good', 'nice', 'beautiful', 'gorgeous',
-            'elegant', 'trending', 'viral', 'hot', 'hand', 'crafted', 'wear', 'look',
-            'free', 'size', 'unstitched', 'piece', 'unstich', 'full',
+            'pure',
+            'heavy',
+            'rich',
+            'soft',
+            'finish',
+            'new',
+            'latest',
+            'collection',
+            'design',
+            'designer',
+            'premium',
+            'luxury',
+            'best',
+            'quality',
+            'super',
+            'original',
+            'authentic',
+            'exclusive',
+            'special',
+            'fancy',
+            'unique',
+            'style',
+            'type',
+            'very',
+            'with',
+            'for',
+            'and',
+            'the',
+            'of',
+            'in',
+            'to',
+            'on',
+            'at',
+            'by',
+            'from',
+            'all',
+            'good',
+            'nice',
+            'beautiful',
+            'gorgeous',
+            'elegant',
+            'trending',
+            'viral',
+            'hot',
+            'hand',
+            'crafted',
+            'wear',
+            'look',
+            'free',
+            'size',
+            'unstitched',
+            'piece',
+            'unstich',
+            'full',
         ]);
         const canon = (w) => {
             const k = w.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -3128,7 +3390,22 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             return k;
         };
         const synonymGroup = (k) => {
-            if (k === 'bridal' || k === 'wedding' || k === 'marriage' || k === 'shaadi' || k === 'festive' || k === 'festival' || k === 'reception' || k === 'party' || k === 'haldi' || k === 'mehendi' || k === 'sangeet' || k === 'puja' || k === 'pooja') return 'GRP_OCC';
+            if (
+                k === 'bridal' ||
+                k === 'wedding' ||
+                k === 'marriage' ||
+                k === 'shaadi' ||
+                k === 'festive' ||
+                k === 'festival' ||
+                k === 'reception' ||
+                k === 'party' ||
+                k === 'haldi' ||
+                k === 'mehendi' ||
+                k === 'sangeet' ||
+                k === 'puja' ||
+                k === 'pooja'
+            )
+                return 'GRP_OCC';
             if (k === 'handloom' || k === 'loom' || k === 'handwoven') return 'GRP_LOOM';
             return k;
         };
@@ -3147,7 +3424,17 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
                 if (seen.has(c) || seen.has(g)) continue;
                 seen.add(c);
                 seen.add(g);
-                out.push(c === 'saree' ? 'Saree' : c === 'kurti' ? 'Kurti' : c === 'lehenga' ? 'Lehenga' : c === 'dupatta' ? 'Dupatta' : w.charAt(0).toUpperCase() + w.slice(1));
+                out.push(
+                    c === 'saree'
+                        ? 'Saree'
+                        : c === 'kurti'
+                          ? 'Kurti'
+                          : c === 'lehenga'
+                            ? 'Lehenga'
+                            : c === 'dupatta'
+                              ? 'Dupatta'
+                              : w.charAt(0).toUpperCase() + w.slice(1)
+                );
             }
         };
         const garmentWord = garmentHint || 'Saree';
@@ -3180,7 +3467,10 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         return clean(result, 52);
     };
     const grab = (labels, isSku = false) => {
-        const re = new RegExp(`(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:${labels})[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)`, 'i');
+        const re = new RegExp(
+            `(?:^|[\\r\\n|,•*·])\\s*[*_\\-•·\\s]*(?:${labels})[*_\\s]*[:\\-=]+\\s*([^\\r\\n|]+)`,
+            'i'
+        );
         const m = rawText.match(re);
         return m && m[1] ? clean(m[1].replace(/[\s,;.]+$/, ''), 200, isSku) : '';
     };
@@ -3201,7 +3491,9 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         size: grab('Sizes?|Length|Cut|Meter|Saree\\s*Length'),
         description: grab('Description|Details|About|Info'),
     };
-    const priceTxt = grab('Wholesale\\s*Price|Trade\\s*Price|Retail\\s*Price|Full\\s*Set\\s*Price|Price|Rate|Amount|Cost|Rs\\.?');
+    const priceTxt = grab(
+        'Wholesale\\s*Price|Trade\\s*Price|Retail\\s*Price|Full\\s*Set\\s*Price|Price|Rate|Amount|Cost|Rs\\.?'
+    );
     const mrpTxt = grab('MRP|Customer\\s*Price|Consumer\\s*Price|Market\\s*Price');
     const saleTxt = grab('Sale\\s*Price|Offer\\s*Price|Discount\\s*Price');
     const toNum = (s) => {
@@ -3214,15 +3506,21 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
 
     // Smart keyword inference when free-form WhatsApp caption lacks explicit labels
     if (!f.fabric) {
-        const fabMatch = low.match(/\b(pure\s+mulberry\s+silk|pure\s+kanjivaram\s+silk|kanjivaram\s+silk|banarasi\s+silk|katan\s+silk|paithani\s+silk|tussar\s+silk|soft\s+silk|glass\s+organza|pure\s+organza|organza|pure\s+chiffon|chiffon|viscose\s+georgette|pure\s+georgette|georgette|mulmul\s+cotton|chanderi\s+silk|cotton\s+silk|raw\s+silk|velvet|linen|muslin|crepe|satin|silk)\b/i);
+        const fabMatch = low.match(
+            /\b(pure\s+mulberry\s+silk|pure\s+kanjivaram\s+silk|kanjivaram\s+silk|banarasi\s+silk|katan\s+silk|paithani\s+silk|tussar\s+silk|soft\s+silk|glass\s+organza|pure\s+organza|organza|pure\s+chiffon|chiffon|viscose\s+georgette|pure\s+georgette|georgette|mulmul\s+cotton|chanderi\s+silk|cotton\s+silk|raw\s+silk|velvet|linen|muslin|crepe|satin|silk)\b/i
+        );
         if (fabMatch) f.fabric = fabMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
     }
     if (!f.weave) {
-        const weaveMatch = low.match(/\b(korvai\s+handloom|handloom\s+brocade|handloom\s+weave|kadwa\s+meenakari|kadwa\s+weave|banarasi\s+brocade|jacquard\s+weave|hand\s+bandhej|bandhani|gota\s+patti|zardozi|embroidery|sequins|handloom|powerloom|digital\s+print|block\s+print|kantha|chikankari|paithani\s+weave|kaddi)\b/i);
+        const weaveMatch = low.match(
+            /\b(korvai\s+handloom|handloom\s+brocade|handloom\s+weave|kadwa\s+meenakari|kadwa\s+weave|banarasi\s+brocade|jacquard\s+weave|hand\s+bandhej|bandhani|gota\s+patti|zardozi|embroidery|sequins|handloom|powerloom|digital\s+print|block\s+print|kantha|chikankari|paithani\s+weave|kaddi)\b/i
+        );
         if (weaveMatch) f.weave = weaveMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
     }
     if (!f.occasion) {
-        const occMatch = low.match(/\b(bridal\s*&?\s*wedding|bridal\s*&?\s*festive|bridal|wedding|reception|festive|party\s*wear|haldi|mehendi|sangeet|casual|office\s*wear|daily\s*wear|traditional|puja)\b/i);
+        const occMatch = low.match(
+            /\b(bridal\s*&?\s*wedding|bridal\s*&?\s*festive|bridal|wedding|reception|festive|party\s*wear|haldi|mehendi|sangeet|casual|office\s*wear|daily\s*wear|traditional|puja)\b/i
+        );
         if (occMatch) f.occasion = occMatch[1].replace(/\b\w/g, (c) => c.toUpperCase());
     }
     if (!f.price) {
@@ -3230,7 +3528,9 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         if (pm) f.price = toNum(pm[1]);
     }
     if (!f.category) {
-        const catHint = low.match(/\b(kanjivaram|banarasi|paithani|organza|chiffon|georgette|cotton|kurti|kurtis|lehenga|suit|dupatta|saree|sarees)\b/i);
+        const catHint = low.match(
+            /\b(kanjivaram|banarasi|paithani|organza|chiffon|georgette|cotton|kurti|kurtis|lehenga|suit|dupatta|saree|sarees)\b/i
+        );
         if (catHint) {
             const k = catHint[1].toLowerCase();
             if (k.includes('kurti')) f.category = 'Designer Kurtis';
@@ -3276,7 +3576,20 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
             const jm = stripped.match(/\{[\s\S]*\}/);
             const parsed = JSON.parse(jm ? jm[0] : stripped);
             if (parsed && typeof parsed === 'object') {
-                for (const k of ['title', 'sku', 'category', 'subcategory', 'occasion', 'fabric', 'weave', 'blouse', 'border', 'zari', 'colour', 'size']) {
+                for (const k of [
+                    'title',
+                    'sku',
+                    'category',
+                    'subcategory',
+                    'occasion',
+                    'fabric',
+                    'weave',
+                    'blouse',
+                    'border',
+                    'zari',
+                    'colour',
+                    'size',
+                ]) {
                     const pv = clean(parsed[k], 140, k === 'sku');
                     if (pv && (!f[k] || k === 'title')) f[k] = pv;
                 }
@@ -3315,8 +3628,12 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
 
     // Clean SKU fallback from code/title when missing
     if (!f.sku && (f.category || f.title)) {
-        const seed = (f.category || f.title || 'DT').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || 'DTB';
-        const digits = String(Math.floor(100 + ((Date.now() % 899))));
+        const seed =
+            (f.category || f.title || 'DT')
+                .replace(/[^A-Za-z]/g, '')
+                .toUpperCase()
+                .slice(0, 3) || 'DTB';
+        const digits = String(Math.floor(100 + (Date.now() % 899)));
         f.sku = `DT-${seed}-${digits}`;
     }
 
@@ -3352,7 +3669,9 @@ async function parseAndEnhanceProductText(env, rawText, opts = {}) {
         if (highlights.length > 0) {
             parts.push(`Product Highlights\n${highlights.join('\n')}`);
         }
-        parts.push('Care Instructions\nDry clean recommended to preserve weave richness, sheen, and detailing.\nStore folded in a breathable cotton bag away from direct sunlight and moisture.');
+        parts.push(
+            'Care Instructions\nDry clean recommended to preserve weave richness, sheen, and detailing.\nStore folded in a breathable cotton bag away from direct sunlight and moisture.'
+        );
         f.description = stripNoisyMultiline(parts.join('\n\n'));
     }
 
@@ -3618,11 +3937,15 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
         };
     }
     const tplName = String(opts.templateName || '').trim();
-    const mediaType = String(opts.mediaType || '').trim().toLowerCase();
+    const mediaType = String(opts.mediaType || '')
+        .trim()
+        .toLowerCase();
     const mediaUrl = String(opts.mediaUrl || '').trim();
     const mediaId = String(opts.mediaId || '').trim();
     const mediaCaption = applyBrandText(String(opts.text || opts.caption || '').trim(), waBrand.name).slice(0, 1024);
-    const mediaFilename = String(opts.mediaFilename || '').trim().slice(0, 120);
+    const mediaFilename = String(opts.mediaFilename || '')
+        .trim()
+        .slice(0, 120);
     let payload;
     if (tplName) {
         payload = {
@@ -3670,7 +3993,12 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             messaging_product: 'whatsapp',
             to: normTo,
             type: 'text',
-            text: { body: String(opts.text || '').trim().slice(0, 4096), preview_url: Boolean(opts.previewUrl) },
+            text: {
+                body: String(opts.text || '')
+                    .trim()
+                    .slice(0, 4096),
+                preview_url: Boolean(opts.previewUrl),
+            },
         };
     }
 
@@ -3700,7 +4028,9 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             };
         }
         const errObj = decoded?.error || {};
-        const errCode = errObj.code ? `[#${errObj.code}${errObj.error_subcode ? '/' + errObj.error_subcode : ''}] ` : '';
+        const errCode = errObj.code
+            ? `[#${errObj.code}${errObj.error_subcode ? '/' + errObj.error_subcode : ''}] `
+            : '';
         const errDetail = errObj.error_data?.details ? ` — ${String(errObj.error_data.details)}` : '';
         const errUserMsg = errObj.error_user_msg ? ` (${String(errObj.error_user_msg)})` : '';
         const traceId = errObj.fbtrace_id ? ` [trace:${String(errObj.fbtrace_id).slice(0, 10)}]` : '';
@@ -3710,7 +4040,10 @@ export async function sendMetaWhatsAppMessage(env, opts = {}) {
             provider: 'whatsapp_cloud',
             status: 'failed',
             messageId: `wam_${randomHex(6)}`,
-            error: `${errCode}${String(errObj.message || `Meta Graph HTTP ${resp.status}`)}${errUserMsg}${errDetail}${traceId}`.slice(0, 320),
+            error: `${errCode}${String(errObj.message || `Meta Graph HTTP ${resp.status}`)}${errUserMsg}${errDetail}${traceId}`.slice(
+                0,
+                320
+            ),
             errorCode: Number(errObj.code || 0),
             httpStatus: resp.status,
         };
@@ -3737,14 +4070,11 @@ export async function proxyMetaWhatsAppMedia(env, mediaId, download = false, fil
         return jsonResponse({ success: false, message: 'Meta WhatsApp Cloud API is not configured.' }, 422);
     }
     try {
-        const metaResp = await fetch(
-            `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cleanId)}`,
-            {
-                method: 'GET',
-                headers: { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' },
-                signal: AbortSignal.timeout(9000),
-            }
-        );
+        const metaResp = await fetch(`https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cleanId)}`, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' },
+            signal: AbortSignal.timeout(9000),
+        });
         const mj = await metaResp.json().catch(() => ({}));
         if (!metaResp.ok || !mj?.url) {
             return jsonResponse(
@@ -3778,7 +4108,10 @@ export async function proxyMetaWhatsAppMedia(env, mediaId, download = false, fil
             headers,
         });
     } catch (err) {
-        return jsonResponse({ success: false, message: `Media proxy error: ${String(err?.message || 'timeout')}` }, 502);
+        return jsonResponse(
+            { success: false, message: `Media proxy error: ${String(err?.message || 'timeout')}` },
+            502
+        );
     }
 }
 
@@ -3806,7 +4139,8 @@ export async function uploadMetaWhatsAppMedia(env, fileObj, overrideMime = '') {
         else if (lower.endsWith('.amr')) mime = 'audio/amr';
         else if (lower.endsWith('.pdf')) mime = 'application/pdf';
         else if (lower.endsWith('.doc')) mime = 'application/msword';
-        else if (lower.endsWith('.docx')) mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        else if (lower.endsWith('.docx'))
+            mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         else if (lower.endsWith('.xls')) mime = 'application/vnd.ms-excel';
         else if (lower.endsWith('.xlsx')) mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         else if (lower.endsWith('.txt')) mime = 'text/plain';
@@ -3842,7 +4176,9 @@ export async function uploadMetaWhatsAppMedia(env, fileObj, overrideMime = '') {
 
 async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const cleanBody = String(bodyText || '').trim();
-    const mediaType = String(opts.media_type || '').trim().toLowerCase();
+    const mediaType = String(opts.media_type || '')
+        .trim()
+        .toLowerCase();
     const mediaUrl = String(opts.media_url || '').trim();
     const mediaId = String(opts.media_id || '').trim();
     const mediaMime = String(opts.media_mime || '').trim();
@@ -3852,7 +4188,12 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     if (!cleanBody && !hasMedia && !hasInteractive) {
         return { status_code: 400, success: false, message: 'Message text or media attachment is required.' };
     }
-    const labelMap = { image: '📷 Photo', video: '🎥 Video', audio: '🎵 Audio', document: `📄 ${mediaFilename || 'Document'}` };
+    const labelMap = {
+        image: '📷 Photo',
+        video: '🎥 Video',
+        audio: '🎵 Audio',
+        document: `📄 ${mediaFilename || 'Document'}`,
+    };
     const displayBody = cleanBody || labelMap[mediaType] || 'Attachment';
     const conv = await env.DB.prepare('SELECT * FROM wa_conversations WHERE id = ? LIMIT 1').bind(convId).first();
     if (!conv) return { status_code: 404, success: false, message: 'Conversation not found.' };
@@ -3891,7 +4232,11 @@ async function sendInboxReplyD1(env, convId, bodyText, opts = {}) {
     const providerMsgId = sendRes.messageId || `wam_${randomHex(8)}`;
     const deliveryStatus = sendRes.status;
     const errMsg = sendRes.ok ? '' : String(sendRes.error || '');
-    const storedMediaUrl = hasMedia ? (mediaId ? `/api/whatsapp.php?action=media&media_id=${encodeURIComponent(mediaId)}` : mediaUrl) : '';
+    const storedMediaUrl = hasMedia
+        ? mediaId
+            ? `/api/whatsapp.php?action=media&media_id=${encodeURIComponent(mediaId)}`
+            : mediaUrl
+        : '';
 
     const now = nowSql();
     const insMsg = await env.DB.prepare(
@@ -4025,9 +4370,7 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         )
             .first()
             .catch(() => null)) || { total: 0, open_cnt: 0, unread_cnt: 0, optout_cnt: 0 };
-        const inboundRow = (await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'"
-        )
+        const inboundRow = (await env.DB.prepare("SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'")
             .first()
             .catch(() => null)) || { c: 0 };
         const aiProvRow = await env.DB.prepare(
@@ -4073,28 +4416,34 @@ export async function handleWhatsAppInboxAction(env, session, body, action, meta
         if (convId <= 0) return jsonResponse({ success: false, message: 'conversation_id is required.' }, 400);
         const conv = await env.DB.prepare('SELECT * FROM wa_conversations WHERE id = ? LIMIT 1').bind(convId).first();
         if (!conv) return jsonResponse({ success: false, message: 'Conversation not found.' }, 404);
-        const messages = sinceId > 0
-            ? (
-                await env.DB.prepare('SELECT * FROM wa_messages WHERE conversation_id = ? AND id > ? ORDER BY id ASC LIMIT 100')
-                    .bind(convId, sinceId)
-                    .all()
-            ).results || []
-            : (
-                await env.DB.prepare('SELECT * FROM wa_messages WHERE conversation_id = ? ORDER BY id ASC LIMIT 200')
-                    .bind(convId)
-                    .all()
-            ).results || [];
-        const statuses = sinceId > 0
-            ? (
-                await env.DB.prepare('SELECT id, delivery_status, error_message FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 40')
-                    .bind(convId)
-                    .all()
-                    .catch(() => ({ results: [] }))
-            ).results || []
-            : [];
-        const inboundRow = (await env.DB.prepare(
-            "SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'"
-        )
+        const messages =
+            sinceId > 0
+                ? (
+                      await env.DB.prepare(
+                          'SELECT * FROM wa_messages WHERE conversation_id = ? AND id > ? ORDER BY id ASC LIMIT 100'
+                      )
+                          .bind(convId, sinceId)
+                          .all()
+                  ).results || []
+                : (
+                      await env.DB.prepare(
+                          'SELECT * FROM wa_messages WHERE conversation_id = ? ORDER BY id ASC LIMIT 200'
+                      )
+                          .bind(convId)
+                          .all()
+                  ).results || [];
+        const statuses =
+            sinceId > 0
+                ? (
+                      await env.DB.prepare(
+                          'SELECT id, delivery_status, error_message FROM wa_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 40'
+                      )
+                          .bind(convId)
+                          .all()
+                          .catch(() => ({ results: [] }))
+                  ).results || []
+                : [];
+        const inboundRow = (await env.DB.prepare("SELECT COUNT(*) AS c FROM wa_messages WHERE direction = 'inbound'")
             .first()
             .catch(() => null)) || { c: 0 };
         let ordersCount = 0;
@@ -4232,12 +4581,36 @@ function pdfEscapeText(str) {
 function pdfNumberToIndianWords(num) {
     let n = Math.round(Number(num || 0));
     if (!n || n <= 0) return 'Zero Rupees Only';
-    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const ones = [
+        '',
+        'One',
+        'Two',
+        'Three',
+        'Four',
+        'Five',
+        'Six',
+        'Seven',
+        'Eight',
+        'Nine',
+        'Ten',
+        'Eleven',
+        'Twelve',
+        'Thirteen',
+        'Fourteen',
+        'Fifteen',
+        'Sixteen',
+        'Seventeen',
+        'Eighteen',
+        'Nineteen',
+    ];
     const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
     const twoD = (v) => (v < 20 ? ones[v] : tens[Math.floor(v / 10)] + (v % 10 ? ' ' + ones[v % 10] : ''));
-    const threeD = (v) => (v >= 100 ? ones[Math.floor(v / 100)] + ' Hundred' + (v % 100 ? ' ' + twoD(v % 100) : '') : twoD(v));
-    const crore = Math.floor(n / 10000000); n %= 10000000;
-    const lakh = Math.floor(n / 100000); n %= 100000;
+    const threeD = (v) =>
+        v >= 100 ? ones[Math.floor(v / 100)] + ' Hundred' + (v % 100 ? ' ' + twoD(v % 100) : '') : twoD(v);
+    const crore = Math.floor(n / 10000000);
+    n %= 10000000;
+    const lakh = Math.floor(n / 100000);
+    n %= 100000;
     const thousand = Math.floor(n / 1000);
     const rest = n % 1000;
     const out = [];
@@ -4249,7 +4622,9 @@ function pdfNumberToIndianWords(num) {
 }
 
 function pdfWrap(str, maxChars) {
-    const clean = String(str || '').replace(/\s+/g, ' ').trim();
+    const clean = String(str || '')
+        .replace(/\s+/g, ' ')
+        .trim();
     if (!clean) return [];
     const words = clean.split(' ');
     const lines = [];
@@ -4272,7 +4647,8 @@ function pdfEstWidth(str, size, bold) {
     for (let i = 0; i < s.length; i++) {
         const c = s.charCodeAt(i);
         if (c === 32) sum += 0.28;
-        else if (c === 105 || c === 108 || c === 46 || c === 44 || c === 58 || c === 59 || c === 124 || c === 39) sum += 0.27;
+        else if (c === 105 || c === 108 || c === 46 || c === 44 || c === 58 || c === 59 || c === 124 || c === 39)
+            sum += 0.27;
         else if (c === 73 || c === 106 || c === 116 || c === 102 || c === 114) sum += 0.34;
         else if (c === 77 || c === 87 || c === 109 || c === 119 || c === 37) sum += bold ? 0.86 : 0.8;
         else if (c >= 65 && c <= 90) sum += bold ? 0.68 : 0.63;
@@ -4296,7 +4672,8 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     const sellerEmail = String(opts.sellerEmail || '').trim();
     const portalHost = String(opts.portalHost || 'dt.dt-brands.workers.dev').trim();
     const termsText = String(
-        opts.terms || 'Goods once sold will not be taken back or exchanged. Subject to Surat Jurisdiction. Thank you for doing business with us.'
+        opts.terms ||
+            'Goods once sold will not be taken back or exchanged. Subject to Surat Jurisdiction. Thank you for doing business with us.'
     ).trim();
 
     const pageStreams = [];
@@ -4373,7 +4750,11 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
         const val = String(extra || '').trim();
         if (val && !lowerRawAddr.includes(val.toLowerCase())) addrParts.push(val);
     }
-    const buyerAddr = addrParts.join(', ').replace(/,\s*,+/g, ', ').replace(/^,\s*|\s*,$/g, '') || 'Surat Dispatch';
+    const buyerAddr =
+        addrParts
+            .join(', ')
+            .replace(/,\s*,+/g, ', ')
+            .replace(/^,\s*|\s*,$/g, '') || 'Surat Dispatch';
     const buyerState = String(o.state || o.shipping_state || 'Gujarat').trim() || 'Gujarat';
     const ordNum = String(o.order_number || o.id || '').replace(/^#/, '');
     const dateDisp = String(o.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -4451,7 +4832,9 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
         }
         if (tPrice <= 0 && uPrice > 0) tPrice = Math.round(uPrice * q * 100) / 100;
         itemsSum += tPrice;
-        const variant = [it.variant_color || it.color || '', it.variant_size || it.size || ''].filter(Boolean).join(' / ');
+        const variant = [it.variant_color || it.color || '', it.variant_size || it.size || '']
+            .filter(Boolean)
+            .join(' / ');
         return {
             title: String(it.product_title || it.product_name || it.title || it.name || 'Silk Saree'),
             sku: String(it.sku || ''),
@@ -4574,10 +4957,19 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     if (pTax > 0) {
         extraLines.push(['Taxable Value', `Rs. ${pdfFmtNum(pTaxable)}`]);
         if (isIntra) {
-            extraLines.push([`CGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''})`, `Rs. ${pdfFmtNum(pCgst)}`]);
-            extraLines.push([`SGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''})`, `Rs. ${pdfFmtNum(pSgst)}`]);
+            extraLines.push([
+                `CGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''})`,
+                `Rs. ${pdfFmtNum(pCgst)}`,
+            ]);
+            extraLines.push([
+                `SGST (${pGstRate / 2}%${pGstMode === 'inclusive' ? ' incl.' : ''})`,
+                `Rs. ${pdfFmtNum(pSgst)}`,
+            ]);
         } else {
-            extraLines.push([`IGST (${pGstRate}%${pGstMode === 'inclusive' ? ' incl.' : ''})`, `Rs. ${pdfFmtNum(pIgst)}`]);
+            extraLines.push([
+                `IGST (${pGstRate}%${pGstMode === 'inclusive' ? ' incl.' : ''})`,
+                `Rs. ${pdfFmtNum(pIgst)}`,
+            ]);
         }
     }
     extraLines.push(['Shipping', pShip > 0 ? `Rs. ${pdfFmtNum(pShip)}` : 'FREE']);
@@ -4642,9 +5034,27 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     if (wLines[1]) text(X + 310, ry - 19, wLines[1], 7.1, true);
     const payY = ry - (wLines[1] ? 30 : 21);
     text(X + 310, payY, `Received (${payLabel})`, 7.4, false);
-    textRight(X + W - 12, payY, `Rs. ${pdfFmtNum(paidAmount)}`, 7.6, true, isPaid ? 0.08 : 0.54, isPaid ? 0.5 : 0.41, 0.15);
+    textRight(
+        X + W - 12,
+        payY,
+        `Rs. ${pdfFmtNum(paidAmount)}`,
+        7.6,
+        true,
+        isPaid ? 0.08 : 0.54,
+        isPaid ? 0.5 : 0.41,
+        0.15
+    );
     text(X + 310, payY - 12, 'Balance Due', 7.8, true);
-    textRight(X + W - 12, payY - 12, `Rs. ${pdfFmtNum(balanceAmount)}`, 7.8, true, balanceAmount > 0 ? 0.72 : 0.08, balanceAmount > 0 ? 0.11 : 0.5, 0.12);
+    textRight(
+        X + W - 12,
+        payY - 12,
+        `Rs. ${pdfFmtNum(balanceAmount)}`,
+        7.8,
+        true,
+        balanceAmount > 0 ? 0.72 : 0.08,
+        balanceAmount > 0 ? 0.11 : 0.5,
+        0.12
+    );
 
     // Footer: Full Terms & Authorized Signatory
     text(X + 12, sumBot - 18, 'TERMS AND CONDITIONS', 7.8, true, 0.54, 0.41, 0.12);
@@ -4668,7 +5078,8 @@ export function buildInvoicePdfBytes(order, items = [], opts = {}) {
     objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
     for (let p = 0; p < pageStreams.length; p++) {
         const sBody = pageStreams[p];
-        objs[5 + p * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + p * 2} 0 R >>`;
+        objs[5 + p * 2] =
+            `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + p * 2} 0 R >>`;
         objs[6 + p * 2] = `<< /Length ${sBody.length} >>\nstream\n${sBody}\nendstream`;
     }
     let pdf = '%PDF-1.4\n';
@@ -4744,7 +5155,9 @@ function xmlEsc(str) {
 }
 
 function csvEsc(str) {
-    const s = String(str ?? '').replace(/\r?\n/g, ' ').trim();
+    const s = String(str ?? '')
+        .replace(/\r?\n/g, ' ')
+        .trim();
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return `"${safe.replace(/"/g, '""')}"`;
 }
@@ -4766,17 +5179,30 @@ async function fetchPublicCatalogRows(env) {
         return {
             id: String(p.sku || `DT-${p.id}`).trim(),
             productId: Number(p.id),
-            title: String(p.title || 'DT Saree').trim().slice(0, 150),
-            description: String(p.description || `${p.title || ''} — ${p.fabric || 'Pure Silk'} by DT Brand's, Surat.`).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 999),
+            title: String(p.title || 'DT Saree')
+                .trim()
+                .slice(0, 150),
+            description: String(p.description || `${p.title || ''} — ${p.fabric || 'Pure Silk'} by DT Brand's, Surat.`)
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 999),
             availability: Number(p.stock_qty || 0) > 0 ? 'in stock' : 'out of stock',
             condition: 'new',
             price: `${basePrice.toFixed(2)} INR`,
             sale_price: hasSale ? `${salePrice.toFixed(2)} INR` : '',
             link: `https://dt.dt-brands.workers.dev/product.php?id=${Number(p.id)}`,
-            image_link: resolvePublicMediaUrl(p.primary_image) || 'https://dt.dt-brands.workers.dev/assets/images/logo.png',
-            brand: String(p.brand || "DT Brand's").trim().slice(0, 70),
-            product_type: String(p.category_name || 'Silk Sarees').trim().slice(0, 100),
-            custom_label_0: String(p.category_name || 'Silk Sarees').trim().slice(0, 100),
+            image_link:
+                resolvePublicMediaUrl(p.primary_image) || 'https://dt.dt-brands.workers.dev/assets/images/logo.png',
+            brand: String(p.brand || "DT Brand's")
+                .trim()
+                .slice(0, 70),
+            product_type: String(p.category_name || 'Silk Sarees')
+                .trim()
+                .slice(0, 100),
+            custom_label_0: String(p.category_name || 'Silk Sarees')
+                .trim()
+                .slice(0, 100),
         };
     });
 }
@@ -4816,7 +5242,20 @@ ${body}
 export async function buildMetaCatalogFeedCsv(env) {
     const xmlBrand = await getBrandIdentity(env);
     const items = await fetchPublicCatalogRows(env);
-    const cols = ['id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'brand', 'product_type', 'custom_label_0'];
+    const cols = [
+        'id',
+        'title',
+        'description',
+        'availability',
+        'condition',
+        'price',
+        'sale_price',
+        'link',
+        'image_link',
+        'brand',
+        'product_type',
+        'custom_label_0',
+    ];
     const lines = [cols.join(',')];
     for (const it of items) {
         lines.push(cols.map((k) => csvEsc(it[k] || '')).join(','));
@@ -4827,7 +5266,11 @@ export async function buildMetaCatalogFeedCsv(env) {
 export async function syncMetaCatalogId(env) {
     const cfg = await resolveWhatsAppCloudConfig(env);
     if (!cfg.configured || !cfg.wabaId) {
-        return { ok: false, message: 'Configure WhatsApp Access Token, Phone Number ID & WABA ID first.', httpStatus: 422 };
+        return {
+            ok: false,
+            message: 'Configure WhatsApp Access Token, Phone Number ID & WABA ID first.',
+            httpStatus: 422,
+        };
     }
     try {
         const resp = await fetch(
@@ -4851,7 +5294,8 @@ export async function syncMetaCatalogId(env) {
             return {
                 ok: false,
                 catalogs: [],
-                message: 'No Meta Commerce Catalog is linked to this WABA yet. Link your catalog in Meta Commerce Manager using our Feed URL first.',
+                message:
+                    'No Meta Commerce Catalog is linked to this WABA yet. Link your catalog in Meta Commerce Manager using our Feed URL first.',
                 httpStatus: 404,
             };
         }
@@ -4897,12 +5341,21 @@ export async function sendInteractiveCategoryCatalog(env, conv, opts = {}) {
     }
     const rows = catRows.slice(0, 10).map((c) => {
         const name = String(c.cat || 'Collection').trim();
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'all';
+        const slug =
+            name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '')
+                .slice(0, 60) || 'all';
         const minP = Math.round(Number(c.min_p || 0));
         return {
             id: `cat:${slug}`,
             title: name.slice(0, 24),
-            description: `${Number(c.cnt || 0)} item${Number(c.cnt || 0) === 1 ? '' : 's'}${minP > 0 ? ` • From ₹${minP.toLocaleString('en-IN')}` : ''}`.slice(0, 72),
+            description:
+                `${Number(c.cnt || 0)} item${Number(c.cnt || 0) === 1 ? '' : 's'}${minP > 0 ? ` • From ₹${minP.toLocaleString('en-IN')}` : ''}`.slice(
+                    0,
+                    72
+                ),
         };
     });
     const interactive = {
@@ -4964,7 +5417,10 @@ async function sendProductCarouselMessage(env, conv, products, headerBodyText, r
                 image: { link: imgUrl },
             },
             body: {
-                text: `*${String(p.title || 'Saree').slice(0, 48)}*\n₹${pr.toLocaleString('en-IN')} (${String(role || 'retail').toUpperCase()}) • ${String(p.fabric || p.category_name || 'Silk').slice(0, 28)} • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}`.slice(0, 160),
+                text: `*${String(p.title || 'Saree').slice(0, 48)}*\n₹${pr.toLocaleString('en-IN')} (${String(role || 'retail').toUpperCase()}) • ${String(p.fabric || p.category_name || 'Silk').slice(0, 28)} • ${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}`.slice(
+                    0,
+                    160
+                ),
             },
             action: {
                 name: 'cta_url',
@@ -4975,7 +5431,8 @@ async function sendProductCarouselMessage(env, conv, products, headerBodyText, r
             },
         }));
         const summaryLines = cardCandidates.map(
-            ({ p, pr }) => `• *${p.title}* — ₹${pr.toLocaleString('en-IN')} (${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'})`
+            ({ p, pr }) =>
+                `• *${p.title}* — ₹${pr.toLocaleString('en-IN')} (${Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'})`
         );
         const displaySummary = `${headerBodyText}\n\n${summaryLines.join('\n')}`;
         const carRes = await sendInboxReplyD1(env, Number(conv.id), displaySummary, {
@@ -4983,7 +5440,9 @@ async function sendProductCarouselMessage(env, conv, products, headerBodyText, r
             is_ai_generated: senderType === 'bot',
             interactive: {
                 type: 'carousel',
-                body: { text: String(headerBodyText || 'Swipe left/right to explore our latest collection!').slice(0, 1024) },
+                body: {
+                    text: String(headerBodyText || 'Swipe left/right to explore our latest collection!').slice(0, 1024),
+                },
                 action: { cards },
             },
         });
@@ -4996,29 +5455,36 @@ async function sendProductCarouselMessage(env, conv, products, headerBodyText, r
         const cap =
             `*${first.p.title}*\n` +
             `₹${first.pr.toLocaleString('en-IN')} (${String(role || 'retail').toUpperCase()}) • ${first.p.fabric || first.p.category_name || 'Silk'} • ${Number(first.p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock'}`;
-        return sendInboxReplyD1(env, Number(conv.id), `${cap}\nhttps://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`, {
-            sender_type: senderType,
-            is_ai_generated: senderType === 'bot',
-            interactive: {
-                type: 'cta_url',
-                header: { type: 'image', image: { link: first.imgUrl } },
-                body: { text: cap.slice(0, 1024) },
-                footer: { text: "DT Brand's" },
-                action: {
-                    name: 'cta_url',
-                    parameters: {
-                        display_text: 'View & Order',
-                        url: `https://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`,
+        return sendInboxReplyD1(
+            env,
+            Number(conv.id),
+            `${cap}\nhttps://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`,
+            {
+                sender_type: senderType,
+                is_ai_generated: senderType === 'bot',
+                interactive: {
+                    type: 'cta_url',
+                    header: { type: 'image', image: { link: first.imgUrl } },
+                    body: { text: cap.slice(0, 1024) },
+                    footer: { text: "DT Brand's" },
+                    action: {
+                        name: 'cta_url',
+                        parameters: {
+                            display_text: 'View & Order',
+                            url: `https://dt.dt-brands.workers.dev/product.php?id=${Number(first.p.id)}`,
+                        },
                     },
                 },
-            },
-        });
+            }
+        );
     }
 
-    const lines = uniqueProds.slice(0, 5).map(
-        (p) =>
-            `• *${p.title}* — ₹${Number(p._price ?? pickProductPriceForRole(p, role)).toLocaleString('en-IN')}\n  https://dt.dt-brands.workers.dev/product.php?id=${p.id}`
-    );
+    const lines = uniqueProds
+        .slice(0, 5)
+        .map(
+            (p) =>
+                `• *${p.title}* — ₹${Number(p._price ?? pickProductPriceForRole(p, role)).toLocaleString('en-IN')}\n  https://dt.dt-brands.workers.dev/product.php?id=${p.id}`
+        );
     return sendInboxReplyD1(env, Number(conv.id), `${headerBodyText}\n\n${lines.join('\n\n')}`, {
         sender_type: senderType,
         is_ai_generated: senderType === 'bot',
@@ -5040,13 +5506,14 @@ export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, rol
                 .all()
                 .catch(() => ({ results: [] }))
         ).results || [];
-    const matched = catClean && catClean !== 'all'
-        ? allProds.filter((p) => {
-              const cName = String(p.category_name || '').toLowerCase();
-              const norm = cName.replace(/[^a-z0-9]+/g, ' ').trim();
-              return norm === catClean || norm.includes(catClean) || catClean.includes(norm);
-          })
-        : allProds;
+    const matched =
+        catClean && catClean !== 'all'
+            ? allProds.filter((p) => {
+                  const cName = String(p.category_name || '').toLowerCase();
+                  const norm = cName.replace(/[^a-z0-9]+/g, ' ').trim();
+                  return norm === catClean || norm.includes(catClean) || catClean.includes(norm);
+              })
+            : allProds;
     const picked = (matched.length ? matched : allProds).slice(0, 10);
     if (!picked.length) {
         return sendInboxReplyD1(env, Number(conv.id), 'Live catalogue: https://dt.dt-brands.workers.dev/shop', {
@@ -5098,32 +5565,31 @@ export async function sendCategoryProductsInteractive(env, conv, rawCatSlug, rol
         role,
         senderType
     );
-    return sendInboxReplyD1(
-        env,
-        Number(conv.id),
-        `More in *${catLabel}* — pick an option below:`,
-        {
-            sender_type: senderType,
-            is_ai_generated: senderType === 'bot',
-            interactive: {
-                type: 'button',
-                body: { text: `More in *${catLabel}* — pick an option below:` },
-                footer: { text: "DT Brand's" },
-                action: {
-                    buttons: [
-                        { type: 'reply', reply: { id: 'btn_catalog', title: 'Other Categories' } },
-                        { type: 'reply', reply: { id: 'btn_track', title: 'Track Order' } },
-                        { type: 'reply', reply: { id: 'btn_bill', title: 'Get PDF Bill' } },
-                    ],
-                },
+    return sendInboxReplyD1(env, Number(conv.id), `More in *${catLabel}* — pick an option below:`, {
+        sender_type: senderType,
+        is_ai_generated: senderType === 'bot',
+        interactive: {
+            type: 'button',
+            body: { text: `More in *${catLabel}* — pick an option below:` },
+            footer: { text: "DT Brand's" },
+            action: {
+                buttons: [
+                    { type: 'reply', reply: { id: 'btn_catalog', title: 'Other Categories' } },
+                    { type: 'reply', reply: { id: 'btn_track', title: 'Track Order' } },
+                    { type: 'reply', reply: { id: 'btn_bill', title: 'Get PDF Bill' } },
+                ],
             },
-        }
-    );
+        },
+    });
 }
 
 async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, interactiveId = '') {
-    const lower = String(txt || '').toLowerCase().trim();
-    const intId = String(interactiveId || '').trim().toLowerCase();
+    const lower = String(txt || '')
+        .toLowerCase()
+        .trim();
+    const intId = String(interactiveId || '')
+        .trim()
+        .toLowerCase();
     const isHiLatn = detectedLang === 'hi-latn';
     const role = String(conv?.channel_role || 'retail').toLowerCase();
 
@@ -5138,7 +5604,11 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
             lower
         )
     ) {
-        await sendInteractiveCategoryCatalog(env, conv, { lang: detectedLang, sender_type: 'bot', is_ai_generated: true });
+        await sendInteractiveCategoryCatalog(env, conv, {
+            lang: detectedLang,
+            sender_type: 'bot',
+            is_ai_generated: true,
+        });
         return true;
     }
 
@@ -5238,9 +5708,7 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
                 ? isHiLatn
                     ? `Abhi aapke number (*+${conv.phone}*) par koi order nahi mila. Account tier: *${role.toUpperCase()}*.${revNote}`
                     : `No orders are linked to *+${conv.phone}* yet. Account tier: *${role.toUpperCase()}*.${revNote}`
-                : (isHiLatn
-                      ? `📊 *Aapka Verified Purchase Summary*\n`
-                      : `📊 *Your Verified Purchase Summary*\n`) +
+                : (isHiLatn ? `📊 *Aapka Verified Purchase Summary*\n` : `📊 *Your Verified Purchase Summary*\n`) +
                   `• *Account:* ${conv.contact_name || '+' + conv.phone} (${role.toUpperCase()})\n` +
                   `• *Total Orders:* ${totalOrders}\n` +
                   `• *Total Purchase:* ₹${totalPurchase.toLocaleString('en-IN')}\n` +
@@ -5290,7 +5758,9 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
         }
         const lines = matched.map((o) => {
             const awb = String(o.tracking_number || '').trim();
-            const trackUrl = awb ? `\n  Track: https://www.delhivery.com/track-v2/package/${encodeURIComponent(awb)}` : '';
+            const trackUrl = awb
+                ? `\n  Track: https://www.delhivery.com/track-v2/package/${encodeURIComponent(awb)}`
+                : '';
             return `• *${o.order_number}* — ${String(o.fulfillment_status || 'processing').toUpperCase()}\n  ₹${Number(o.total_amount || 0).toLocaleString('en-IN')} | Payment: ${o.payment_status || 'pending'} | ${o.courier_name || 'Delhivery'}${awb ? `\n  AWB: \`${awb}\`` : ''}${trackUrl}`;
         });
         const reply =
@@ -5309,9 +5779,48 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
             lower
         )
     ) {
-        const budgetMatch = lower.match(/(?:under|below|less\s*than|ke\s*andar|tak|budget|max)\s*(?:rs\.?|₹|inr)?\s*(\d{3,6})/);
+        const budgetMatch = lower.match(
+            /(?:under|below|less\s*than|ke\s*andar|tak|budget|max)\s*(?:rs\.?|₹|inr)?\s*(\d{3,6})/
+        );
         const maxBudget = budgetMatch ? Number(budgetMatch[1]) : 0;
-        const stopWords = new Set(['saree','sarees','saari','photo','photos','image','dikhao','dikha','please','plz','send','bhej','bhejo','mujhe','chahiye','price','rate','rates','under','below','budget','kya','milta','bechte','hai','new','arrival','best','seller','catalog','catalogue','collection','me','ka','ki','ke']);
+        const stopWords = new Set([
+            'saree',
+            'sarees',
+            'saari',
+            'photo',
+            'photos',
+            'image',
+            'dikhao',
+            'dikha',
+            'please',
+            'plz',
+            'send',
+            'bhej',
+            'bhejo',
+            'mujhe',
+            'chahiye',
+            'price',
+            'rate',
+            'rates',
+            'under',
+            'below',
+            'budget',
+            'kya',
+            'milta',
+            'bechte',
+            'hai',
+            'new',
+            'arrival',
+            'best',
+            'seller',
+            'catalog',
+            'catalogue',
+            'collection',
+            'me',
+            'ka',
+            'ki',
+            'ke',
+        ]);
         const tokens = lower
             .replace(/[^a-z0-9\s]/g, ' ')
             .split(/\s+/)
@@ -5320,7 +5829,9 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
         const clauses = ["LOWER(COALESCE(status,'active')) != 'draft'"];
         const binds = [];
         for (const tk of tokens) {
-            clauses.push("(LOWER(title) LIKE ? OR LOWER(COALESCE(fabric,'')) LIKE ? OR LOWER(COALESCE(category_name,'')) LIKE ?)");
+            clauses.push(
+                "(LOWER(title) LIKE ? OR LOWER(COALESCE(fabric,'')) LIKE ? OR LOWER(COALESCE(category_name,'')) LIKE ?)"
+            );
             binds.push(`%${tk}%`, `%${tk}%`, `%${tk}%`);
         }
         let prods =
@@ -5365,7 +5876,11 @@ async function tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, intera
     }
 
     // 5. SUPPORT TICKET / RETURN / EXCHANGE / DAMAGE / COMPLAINT
-    if (/\b(return|refund|exchange|damage|damaged|defect|defective|broken|complaint|wrong\s*item|issue|problem|galat|kharab|toota|badal)\b/i.test(lower)) {
+    if (
+        /\b(return|refund|exchange|damage|damaged|defect|defective|broken|complaint|wrong\s*item|issue|problem|galat|kharab|toota|badal)\b/i.test(
+            lower
+        )
+    ) {
         const cid = Number(conv.customer_id || 0);
         let ticketCode = '';
         if (cid > 0 && lower.length >= 10) {
@@ -5520,7 +6035,13 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                         !(await isAiKillSwitchActive(env))
                     ) {
                         const detectedLang = detectIndianLangFromText(txt);
-                        const handledSmart = await tryHandleWhatsAppSmartAction(env, conv, txt, detectedLang, interactiveReplyId);
+                        const handledSmart = await tryHandleWhatsAppSmartAction(
+                            env,
+                            conv,
+                            txt,
+                            detectedLang,
+                            interactiveReplyId
+                        );
                         if (!handledSmart) {
                             const waHistRows =
                                 (
@@ -5532,12 +6053,16 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                                         .catch(() => ({ results: [] }))
                                 ).results || [];
                             const lastBotMsg = String(
-                                waHistRows.find((h) => h.direction === 'outbound' && h.sender_type === 'bot')?.body || ''
+                                waHistRows.find((h) => h.direction === 'outbound' && h.sender_type === 'bot')?.body ||
+                                    ''
                             ).trim();
                             const waHistText = waHistRows
                                 .reverse()
                                 .slice(0, -1)
-                                .map((h) => `${h.direction === 'inbound' ? 'Customer' : h.sender_type === 'bot' ? 'Assistant' : 'Agent'}: ${String(h.body || '').slice(0, 180)}`)
+                                .map(
+                                    (h) =>
+                                        `${h.direction === 'inbound' ? 'Customer' : h.sender_type === 'bot' ? 'Assistant' : 'Agent'}: ${String(h.body || '').slice(0, 180)}`
+                                )
                                 .join('\n');
                             const aiRes = await runStorefrontHelp(env, txt, {
                                 role: conv.channel_role || 'retail',
@@ -5584,7 +6109,9 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                 const errMsg = String(stObj.errors?.[0]?.title || stObj.errors?.[0]?.message || '');
                 const errCode = stObj.errors?.[0]?.code ? `[#${stObj.errors[0].code}] ` : '';
                 const fullErr = `${errCode}${errMsg}`.trim().slice(0, 300);
-                await env.DB.prepare("UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END WHERE template_key = ?")
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END WHERE template_key = ?"
+                )
                     .bind(next, fullErr, fullErr, pid)
                     .run()
                     .catch(() => null);
@@ -6707,9 +7234,7 @@ export async function handleSupportApi(request, url, env, session) {
             request
         );
         if (!isInternal && Number(existing.customer_id || 0) > 0) {
-            const notifMsg = replyText
-                ? replyText.slice(0, 160)
-                : `Ticket status updated to ${nextStatus}.`;
+            const notifMsg = replyText ? replyText.slice(0, 160) : `Ticket status updated to ${nextStatus}.`;
             const targetPath =
                 existing.channel === 'wholesale'
                     ? '/wholesale.php?tab=support'

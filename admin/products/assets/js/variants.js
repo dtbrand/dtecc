@@ -152,11 +152,7 @@
         var dr = a.r - b.r;
         var dg = a.g - b.g;
         var db = a.b - b.b;
-        return Math.sqrt(
-            (2 + rmean / 256) * dr * dr +
-                4 * dg * dg +
-                (2 + (255 - rmean) / 256) * db * db
-        );
+        return Math.sqrt((2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db);
     }
 
     /** Closest real Indian trade colour name to any hex swatch. */
@@ -243,7 +239,18 @@
             var mx = Math.max(r, g, b);
             var mn = Math.min(r, g, b);
             var sat = mx === 0 ? 0 : (mx - mn) / mx;
-            return r > 120 && g > 75 && b > 50 && r > g && g > b && r - b > 25 && r - b < 110 && sat >= 0.16 && sat <= 0.56 && (r - g) < 58;
+            return (
+                r > 120 &&
+                g > 75 &&
+                b > 50 &&
+                r > g &&
+                g > b &&
+                r - b > 25 &&
+                r - b < 110 &&
+                sat >= 0.16 &&
+                sat <= 0.56 &&
+                r - g < 58
+            );
         }
 
         // Step 2: Sample garment/saree body zone (skipping head/wall top & outer edges)
@@ -422,13 +429,11 @@
                 window.DT_CSRF_TOKEN ||
                 (document.querySelector('meta[name="csrf-token"]') || {}).content ||
                 '';
-            return window
-                .dtSmartUploadMedia(file, { csrfToken: csrf })
-                .then(function (r) {
-                    var u = (r && r.payload && (r.payload.url || r.payload.public_url)) || '';
-                    if (!u) throw new Error('Upload returned no image URL.');
-                    return u;
-                });
+            return window.dtSmartUploadMedia(file, { csrfToken: csrf }).then(function (r) {
+                var u = (r && r.payload && (r.payload.url || r.payload.public_url)) || '';
+                if (!u) throw new Error('Upload returned no image URL.');
+                return u;
+            });
         }
         if (typeof window.dtUploadMedia === 'function') {
             return window.dtUploadMedia(file);
@@ -1351,7 +1356,10 @@
                         colours[lastAutoColourIdx].hex = sHex;
                         var rows = document.querySelectorAll('#dtVariantRows tr[data-vrow]');
                         for (var ri = 0; ri < rows.length; ri++) {
-                            if (String(rows[ri].getAttribute('data-vcolour') || '').toLowerCase() === oldName.toLowerCase()) {
+                            if (
+                                String(rows[ri].getAttribute('data-vcolour') || '').toLowerCase() ===
+                                oldName.toLowerCase()
+                            ) {
                                 rows[ri].setAttribute('data-vcolour', sName);
                                 rows[ri].setAttribute('data-vhex', sHex);
                                 if (keepImg) rows[ri].setAttribute('data-vimage', keepImg);
@@ -1360,7 +1368,8 @@
                             }
                         }
                         renderColourChips();
-                        if (typeof window.dtRecalculateFullSetPreview === 'function') window.dtRecalculateFullSetPreview();
+                        if (typeof window.dtRecalculateFullSetPreview === 'function')
+                            window.dtRecalculateFullSetPreview();
                         toast('Switched colour to "' + sName + '" (' + sHex + ').', 'success');
                         return;
                     }

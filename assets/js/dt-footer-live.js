@@ -24,7 +24,9 @@
     }
 
     function normalizePortalRole(raw) {
-        var r = String(raw || '').trim().toLowerCase();
+        var r = String(raw || '')
+            .trim()
+            .toLowerCase();
         if (r === 'wholesaler' || r === 'wholesale') return 'wholesale';
         if (r === 'retailer' || r === 'retail') return 'retailer';
         if (r === 'reseller') return 'reseller';
@@ -58,7 +60,9 @@
 
     function getRoleOrdersUrl(rawRole, orderNo) {
         var role = normalizePortalRole(rawRole) || inferPortalRole();
-        var cleanOrd = String(orderNo || '').replace(/^#/, '').trim();
+        var cleanOrd = String(orderNo || '')
+            .replace(/^#/, '')
+            .trim();
         var ordQ = cleanOrd ? '&order=' + encodeURIComponent(cleanOrd) : '';
         if (role === 'wholesale') return '/wholesale.php?tab=orders' + ordQ;
         if (role === 'retailer') return '/retailer.php?tab=orders' + ordQ;
@@ -224,8 +228,7 @@
             var content = res[0];
             var prodRes = res[1];
             var catRes = res[2];
-            var nestedCats =
-                catRes && catRes.success && Array.isArray(catRes.categories) ? catRes.categories : [];
+            var nestedCats = catRes && catRes.success && Array.isArray(catRes.categories) ? catRes.categories : [];
             window.__dtCategoriesCache = nestedCats;
             var liveProds =
                 prodRes && prodRes.success && Array.isArray(prodRes.products)
@@ -237,7 +240,9 @@
             // Count live products per category (normalized lowercase)
             var countByCat = {};
             liveProds.forEach(function (p) {
-                var c = String(p.category_name || p.category || '').trim().toLowerCase();
+                var c = String(p.category_name || p.category || '')
+                    .trim()
+                    .toLowerCase();
                 if (c) countByCat[c] = (countByCat[c] || 0) + 1;
             });
 
@@ -259,8 +264,18 @@
                     var seen = {};
                     // Prefer categories that actually have live products first
                     var merged = activeCats.slice().sort(function (a, b) {
-                        var ca = countByCat[String(a.name || '').trim().toLowerCase()] || 0;
-                        var cb = countByCat[String(b.name || '').trim().toLowerCase()] || 0;
+                        var ca =
+                            countByCat[
+                                String(a.name || '')
+                                    .trim()
+                                    .toLowerCase()
+                            ] || 0;
+                        var cb =
+                            countByCat[
+                                String(b.name || '')
+                                    .trim()
+                                    .toLowerCase()
+                            ] || 0;
                         return cb - ca || Number(a.display_order || 0) - Number(b.display_order || 0);
                     });
                     merged.forEach(function (c) {
@@ -276,7 +291,11 @@
                     Object.keys(countByCat).forEach(function (k) {
                         if (seen[k]) return;
                         var sample = liveProds.find(function (p) {
-                            return String(p.category_name || p.category || '').trim().toLowerCase() === k;
+                            return (
+                                String(p.category_name || p.category || '')
+                                    .trim()
+                                    .toLowerCase() === k
+                            );
                         });
                         var label = sample ? String(sample.category_name || sample.category).trim() : k;
                         if (label) {
@@ -441,7 +460,9 @@
         var renderReceiptHtml = function (receipt, info) {
             if (!receipt || !info) return;
             var total = Math.round(Number(info.total_amount || info.amount || 0));
-            var pay = String(info.payment_method || info.payment_mode || '').replace(/_/g, ' ').toUpperCase();
+            var pay = String(info.payment_method || info.payment_mode || '')
+                .replace(/_/g, ' ')
+                .toUpperCase();
             var st = String(info.status || info.fulfillment_status || 'CONFIRMED').toUpperCase();
             var itemsArr = Array.isArray(info.items) ? info.items : [];
             var pcs = itemsArr.reduce(function (s, it) {
@@ -449,10 +470,16 @@
             }, 0);
             if (!pay && !pcs && total <= 0) return;
             receipt.innerHTML =
-                '<div class="dt-suc-r-row"><span>Status</span><strong class="dt-suc-status">' + esc(st) + '</strong></div>' +
+                '<div class="dt-suc-r-row"><span>Status</span><strong class="dt-suc-status">' +
+                esc(st) +
+                '</strong></div>' +
                 (pay ? '<div class="dt-suc-r-row"><span>Payment</span><strong>' + esc(pay) + '</strong></div>' : '') +
                 (pcs > 0 ? '<div class="dt-suc-r-row"><span>Items</span><strong>' + pcs + ' pcs</strong></div>' : '') +
-                (total > 0 ? '<div class="dt-suc-r-row total"><span>Total Amount</span><strong>₹' + total.toLocaleString('en-IN') + '</strong></div>' : '');
+                (total > 0
+                    ? '<div class="dt-suc-r-row total"><span>Total Amount</span><strong>₹' +
+                      total.toLocaleString('en-IN') +
+                      '</strong></div>'
+                    : '');
             receipt.style.display = 'flex';
         };
 
@@ -479,7 +506,9 @@
 
             // Extract real Order Number (skip placeholder KLN-847291)
             var idEl = card.querySelector('#coSuccessOrderId');
-            var rawOrder = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+            var rawOrder = String((idEl && idEl.textContent) || '')
+                .replace(/^#/, '')
+                .trim();
             if (rawOrder === 'KLN-847291' && window.__dtLastPlacedOrder && window.__dtLastPlacedOrder.order_number) {
                 rawOrder = String(window.__dtLastPlacedOrder.order_number).replace(/^#/, '').trim();
             }
@@ -492,7 +521,9 @@
                 idEl.style.cursor = 'pointer';
                 idEl.title = 'Tap to copy Order ID';
                 idEl.addEventListener('click', function () {
-                    var txt = String(idEl.textContent || '').replace(/^#/, '').trim();
+                    var txt = String(idEl.textContent || '')
+                        .replace(/^#/, '')
+                        .trim();
                     if (txt && navigator.clipboard && navigator.clipboard.writeText) {
                         navigator.clipboard.writeText(txt).catch(function () {});
                     }
@@ -521,7 +552,9 @@
             if (detailsLink && detailsLink.dataset.dtNavBound !== '1') {
                 detailsLink.dataset.dtNavBound = '1';
                 detailsLink.addEventListener('click', function (ev) {
-                    var latestOrd = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+                    var latestOrd = String((idEl && idEl.textContent) || '')
+                        .replace(/^#/, '')
+                        .trim();
                     if (latestOrd === 'KLN-847291') latestOrd = '';
                     var roleNow = inferPortalRole();
                     var targetUrl = getRoleOrdersUrl(roleNow, latestOrd);
@@ -570,7 +603,9 @@
             // Refresh href once real /api/auth.php?action=session resolves (handles stale localStorage role)
             ensureAuthRoleLoaded(function (sess) {
                 if (detailsLink && sess && sess.role) {
-                    var ordTxt = String((idEl && idEl.textContent) || '').replace(/^#/, '').trim();
+                    var ordTxt = String((idEl && idEl.textContent) || '')
+                        .replace(/^#/, '')
+                        .trim();
                     if (ordTxt === 'KLN-847291') ordTxt = '';
                     detailsLink.href = getRoleOrdersUrl(sess.role, ordTxt);
                 }
@@ -689,7 +724,9 @@
         var cls = isWish ? 'wd' : 'cd';
         var pid = Number(p.id || 0);
         var title = String(p.name || p.title || 'Ethnic Attire').trim();
-        var img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg');
+        var img = String(
+            p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg'
+        );
         var price = Math.round(Number(p.effective_price ?? p.effective_customer_price ?? p.price ?? 0));
         var mrp = Math.round(Number(p.old_price || p.mrp || 0));
         var disc = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : Number(p.discount || 0);
@@ -710,24 +747,38 @@
         if (curRoleRec === 'wholesaler') curRoleRec = 'wholesale';
         var isFsRec = String(p.selling_type || '').toLowerCase() === 'full_set';
         var actVarsRec = Array.isArray(p.variants)
-            ? p.variants.filter(function (v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+            ? p.variants.filter(function (v) {
+                  return v && String(v.status || 'active').toLowerCase() === 'active';
+              })
             : [];
-        var fsPcsRec = isFsRec ? Math.max(1, parseInt(p.full_set_pieces || p.moq_full_set || actVarsRec.length || 1, 10) || 1) : 1;
+        var fsPcsRec = isFsRec
+            ? Math.max(1, parseInt(p.full_set_pieces || p.moq_full_set || actVarsRec.length || 1, 10) || 1)
+            : 1;
         var mcqRec = isFsRec ? 1 : Math.max(1, parseInt(p.wholesaler_mcq || p.moq_single || p.moq || 1, 10) || 1);
         var optCntRec = Math.max(
             actVarsRec.length,
-            (Array.isArray(p.colors) ? p.colors : []).filter(function (c) { return String(c || '').trim(); }).length,
-            (Array.isArray(p.sizes || p.size) ? p.sizes || p.size : []).filter(function (s) { return String(s || '').trim(); }).length,
+            (Array.isArray(p.colors) ? p.colors : []).filter(function (c) {
+                return String(c || '').trim();
+            }).length,
+            (Array.isArray(p.sizes || p.size) ? p.sizes || p.size : []).filter(function (s) {
+                return String(s || '').trim();
+            }).length,
             1
         );
         var addLbl = 'ADD';
         var metaNote = '';
         if (isFsRec) {
             addLbl = 'SET (' + fsPcsRec + ')';
-            metaNote = '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">Full Set • ' + fsPcsRec + ' pcs</div>';
+            metaNote =
+                '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">Full Set • ' +
+                fsPcsRec +
+                ' pcs</div>';
         } else if (curRoleRec === 'wholesale' && mcqRec > 1) {
             addLbl = 'LOT (' + mcqRec + ')';
-            metaNote = '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">MCQ: ' + mcqRec + ' pcs</div>';
+            metaNote =
+                '<div style="font-size:0.58rem;font-weight:800;color:#8a681f;margin-top:2px;">MCQ: ' +
+                mcqRec +
+                ' pcs</div>';
         } else if (!isWish && optCntRec > 1) {
             addLbl = 'OPTIONS';
         }
@@ -735,26 +786,56 @@
         var btnFn = isWish ? 'window.addRecToWishlist(' + pid + ')' : 'window.addRecToCart(' + pid + ')';
         var btnSvg = isWish
             ? '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span>SAVE</span>'
-            : '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>' + esc(addLbl) + '</span>';
+            : '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>' +
+              esc(addLbl) +
+              '</span>';
         var discBadge = disc > 0 ? '<span class="dt-dw-disc-badge">' + disc + '% OFF</span>' : '';
         var imgPricePill =
             price > 0
                 ? '<div class="dt-dw-img-price-pill">' +
-                  '<span class="dt-dw-img-sale">₹' + price.toLocaleString('en-IN') + '</span>' +
+                  '<span class="dt-dw-img-sale">₹' +
+                  price.toLocaleString('en-IN') +
+                  '</span>' +
                   (mrp > price ? '<span class="dt-dw-img-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '') +
                   '</div>'
                 : '<div class="dt-dw-img-price-pill"><span class="dt-dw-img-sale">Enquire</span></div>';
         return (
-            '<div class="' + cls + '-rec-card dt-dw-live-card" data-product-id="' + pid + '">' +
-            '<a href="/product.php?id=' + pid + '" class="' + cls + '-rec-img-wrap" style="text-decoration:none;display:block;position:relative;">' +
+            '<div class="' +
+            cls +
+            '-rec-card dt-dw-live-card" data-product-id="' +
+            pid +
+            '">' +
+            '<a href="/product.php?id=' +
+            pid +
+            '" class="' +
+            cls +
+            '-rec-img-wrap" style="text-decoration:none;display:block;position:relative;">' +
             discBadge +
-            '<img src="' + esc(img) + '" alt="' + esc(title) + '" class="' + cls + '-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
+            '<img src="' +
+            esc(img) +
+            '" alt="' +
+            esc(title) +
+            '" class="' +
+            cls +
+            '-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
             imgPricePill +
             '</a>' +
             '<div class="dt-dw-card-foot">' +
-            '<h5 class="' + cls + '-rec-title"><a href="/product.php?id=' + pid + '" style="color:inherit;text-decoration:none;">' + esc(title) + '</a></h5>' +
+            '<h5 class="' +
+            cls +
+            '-rec-title"><a href="/product.php?id=' +
+            pid +
+            '" style="color:inherit;text-decoration:none;">' +
+            esc(title) +
+            '</a></h5>' +
             metaNote +
-            '<button type="button" class="' + cls + '-rec-add-btn dt-dw-full-btn" onclick="' + btnFn + '">' + btnSvg + '</button>' +
+            '<button type="button" class="' +
+            cls +
+            '-rec-add-btn dt-dw-full-btn" onclick="' +
+            btnFn +
+            '">' +
+            btnSvg +
+            '</button>' +
             '</div></div>'
         );
     }
@@ -783,9 +864,15 @@
             if (!obj) return;
             var id = String(obj.id || obj.product_id || '');
             var live = id && liveById[id] ? liveById[id] : obj;
-            var c = String(live.category_name || live.category || obj.category || '').trim().toLowerCase();
-            var f = String(live.fabric || obj.fabric || '').trim().toLowerCase();
-            var o = String(live.occasion || obj.occasion || '').trim().toLowerCase();
+            var c = String(live.category_name || live.category || obj.category || '')
+                .trim()
+                .toLowerCase();
+            var f = String(live.fabric || obj.fabric || '')
+                .trim()
+                .toLowerCase();
+            var o = String(live.occasion || obj.occasion || '')
+                .trim()
+                .toLowerCase();
             if (c) prefCats[c] = (prefCats[c] || 0) + weight;
             if (f) prefFabs[f] = (prefFabs[f] || 0) + weight;
             if (o) prefOccs[o] = (prefOccs[o] || 0) + weight;
@@ -807,7 +894,10 @@
 
         try {
             var rv = JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || '[]');
-            if (Array.isArray(rv)) rv.slice(0, 8).forEach(function (x) { recordSignal(x, 2); });
+            if (Array.isArray(rv))
+                rv.slice(0, 8).forEach(function (x) {
+                    recordSignal(x, 2);
+                });
         } catch (_e) {}
 
         var candidates = (liveProds || []).filter(function (p) {
@@ -820,7 +910,7 @@
         });
 
         if (!window.dtDrawerRecSeed) {
-            window.dtDrawerRecSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+            window.dtDrawerRecSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
         }
         var dwJitter = function (id) {
             var x = (Number(window.dtDrawerRecSeed || 1) ^ (Number(id || 0) * 2654435761)) >>> 0;
@@ -832,9 +922,15 @@
 
         candidates.sort(function (a, b) {
             var score = function (p) {
-                var c = String(p.category_name || p.category || '').trim().toLowerCase();
-                var f = String(p.fabric || '').trim().toLowerCase();
-                var o = String(p.occasion || '').trim().toLowerCase();
+                var c = String(p.category_name || p.category || '')
+                    .trim()
+                    .toLowerCase();
+                var f = String(p.fabric || '')
+                    .trim()
+                    .toLowerCase();
+                var o = String(p.occasion || '')
+                    .trim()
+                    .toLowerCase();
                 var pr = Number(p.effective_price ?? p.price ?? 0);
                 var s = 0;
                 if (c && prefCats[c]) s += prefCats[c];
@@ -857,8 +953,18 @@
         var items = [];
         var seen = {};
         var sorted = activeCats.slice().sort(function (a, b) {
-            var ca = countByCat[String(a.name || '').trim().toLowerCase()] || 0;
-            var cb = countByCat[String(b.name || '').trim().toLowerCase()] || 0;
+            var ca =
+                countByCat[
+                    String(a.name || '')
+                        .trim()
+                        .toLowerCase()
+                ] || 0;
+            var cb =
+                countByCat[
+                    String(b.name || '')
+                        .trim()
+                        .toLowerCase()
+                ] || 0;
             return cb - ca || Number(a.display_order || 0) - Number(b.display_order || 0);
         });
         sorted.forEach(function (c) {
@@ -873,7 +979,11 @@
         Object.keys(countByCat).forEach(function (k) {
             if (seen[k]) return;
             var sample = liveProds.find(function (p) {
-                return String(p.category_name || p.category || '').trim().toLowerCase() === k;
+                return (
+                    String(p.category_name || p.category || '')
+                        .trim()
+                        .toLowerCase() === k
+                );
             });
             var label = sample ? String(sample.category_name || sample.category).trim() : k;
             if (label) {
@@ -922,9 +1032,24 @@
             var track = wrap.querySelector('#' + cls + 'RecTrack');
             if (track && state.length === 0) {
                 var recs = pickRelatedProducts(liveProds, []);
-                if (track.dataset.dtLiveRecSig !== recs.map(function (p) { return p.id + ':' + (p.effective_price ?? p.price); }).join(',')) {
-                    track.innerHTML = recs.map(function (p) { return buildLiveRecCard(p, mode); }).join('');
-                    track.dataset.dtLiveRecSig = recs.map(function (p) { return p.id + ':' + (p.effective_price ?? p.price); }).join(',');
+                if (
+                    track.dataset.dtLiveRecSig !==
+                    recs
+                        .map(function (p) {
+                            return p.id + ':' + (p.effective_price ?? p.price);
+                        })
+                        .join(',')
+                ) {
+                    track.innerHTML = recs
+                        .map(function (p) {
+                            return buildLiveRecCard(p, mode);
+                        })
+                        .join('');
+                    track.dataset.dtLiveRecSig = recs
+                        .map(function (p) {
+                            return p.id + ':' + (p.effective_price ?? p.price);
+                        })
+                        .join(',');
                 }
                 track.classList.toggle('dt-rec-pair', recs.length <= 2);
                 var head = track.parentElement && track.parentElement.querySelector('.' + cls + '-rec-head');
@@ -941,7 +1066,11 @@
                 var relBox = wrap.querySelector('.dt-drawer-related-box');
                 var related = pickRelatedProducts(liveProds, state);
                 if (related.length > 0) {
-                    var relSig = related.map(function (p) { return p.id; }).join(',');
+                    var relSig = related
+                        .map(function (p) {
+                            return p.id;
+                        })
+                        .join(',');
                     if (!relBox) {
                         relBox = document.createElement('div');
                         relBox.className = cls + '-recommend-section dt-drawer-related-box';
@@ -950,14 +1079,26 @@
                     if (relBox.dataset.relSig !== relSig) {
                         relBox.dataset.relSig = relSig;
                         relBox.innerHTML =
-                            '<div class="' + cls + '-rec-head">' +
+                            '<div class="' +
+                            cls +
+                            '-rec-head">' +
                             '<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' +
                             (isWish ? 'MORE TO LOVE' : 'RELATED &amp; PAIR IT WITH') +
                             '</span></span>' +
-                            (related.length > 2 ? '<span style="font-size:0.62rem;opacity:0.75;">SWIPE &rsaquo;</span>' : '') +
+                            (related.length > 2
+                                ? '<span style="font-size:0.62rem;opacity:0.75;">SWIPE &rsaquo;</span>'
+                                : '') +
                             '</div>' +
-                            '<div class="' + cls + '-rec-track' + (related.length <= 2 ? ' dt-rec-pair' : '') + '">' +
-                            related.map(function (p) { return buildLiveRecCard(p, mode); }).join('') +
+                            '<div class="' +
+                            cls +
+                            '-rec-track' +
+                            (related.length <= 2 ? ' dt-rec-pair' : '') +
+                            '">' +
+                            related
+                                .map(function (p) {
+                                    return buildLiveRecCard(p, mode);
+                                })
+                                .join('') +
                             '</div>';
                     }
                 } else if (relBox) {
@@ -1046,8 +1187,12 @@
             var subImgFallback = {};
             var catImgFallback = {};
             liveProds.forEach(function (p) {
-                var ck = String(p.category_name || p.category || '').trim().toLowerCase();
-                var sk = String(p.subcategory || p.subcategory_name || '').trim().toLowerCase();
+                var ck = String(p.category_name || p.category || '')
+                    .trim()
+                    .toLowerCase();
+                var sk = String(p.subcategory || p.subcategory_name || '')
+                    .trim()
+                    .toLowerCase();
                 var pImg = String(p.primary_image || p.image || '').trim();
                 if (ck && pImg && !catImgFallback[ck]) catImgFallback[ck] = pImg;
                 if (ck && sk) {
@@ -1060,8 +1205,18 @@
             var items = [];
             var seen = {};
             var sorted = taxCats.slice().sort(function (a, b) {
-                var ca = countByCat[String(a.name || '').trim().toLowerCase()] || Number(a.live_product_count || a.products_count || 0);
-                var cb = countByCat[String(b.name || '').trim().toLowerCase()] || Number(b.live_product_count || b.products_count || 0);
+                var ca =
+                    countByCat[
+                        String(a.name || '')
+                            .trim()
+                            .toLowerCase()
+                    ] || Number(a.live_product_count || a.products_count || 0);
+                var cb =
+                    countByCat[
+                        String(b.name || '')
+                            .trim()
+                            .toLowerCase()
+                    ] || Number(b.live_product_count || b.products_count || 0);
                 return cb - ca || Number(a.display_order || 0) - Number(b.display_order || 0);
             });
             sorted.forEach(function (c) {
@@ -1075,8 +1230,8 @@
                 var rawSubs = Array.isArray(c.subcategories)
                     ? c.subcategories
                     : Array.isArray(c.available_subcategories)
-                    ? c.available_subcategories
-                    : [];
+                      ? c.available_subcategories
+                      : [];
                 var subs = rawSubs
                     .filter(function (s) {
                         return s && s.name && String(s.status || 'active').toLowerCase() !== 'inactive';
@@ -1087,7 +1242,12 @@
                     .map(function (s) {
                         var snm = String(s.name || '').trim();
                         var sk = k + '::' + snm.toLowerCase();
-                        var sImg = String(s.image || s.banner_image || '').trim() || subImgFallback[sk] || String(c.image || '').trim() || catImgFallback[k] || '';
+                        var sImg =
+                            String(s.image || s.banner_image || '').trim() ||
+                            subImgFallback[sk] ||
+                            String(c.image || '').trim() ||
+                            catImgFallback[k] ||
+                            '';
                         var sCnt = subCountMap[sk] || Number(s.live_product_count || s.count || 0);
                         return { name: snm, image: sImg, count: sCnt };
                     });
@@ -1101,7 +1261,11 @@
             Object.keys(countByCat).forEach(function (k) {
                 if (seen[k]) return;
                 var sample = liveProds.find(function (p) {
-                    return String(p.category_name || p.category || '').trim().toLowerCase() === k;
+                    return (
+                        String(p.category_name || p.category || '')
+                            .trim()
+                            .toLowerCase() === k
+                    );
                 });
                 var label = sample ? String(sample.category_name || sample.category).trim() : k;
                 if (label) {
@@ -1122,10 +1286,18 @@
                         var catHref = '/shop.php?category=' + encodeURIComponent(it.name);
                         var initChar = esc((it.name || 'D').charAt(0).toUpperCase());
                         var catThumb = it.image
-                            ? '<img src="' + esc(it.image) + '" alt="' + safeNm + '" class="drawer-cat-photo" loading="lazy" onerror="this.style.display=\'none\';">'
+                            ? '<img src="' +
+                              esc(it.image) +
+                              '" alt="' +
+                              safeNm +
+                              '" class="drawer-cat-photo" loading="lazy" onerror="this.style.display=\'none\';">'
                             : '<span class="drawer-cat-photo-ph" aria-hidden="true">' + initChar + '</span>';
                         var searchTokens = [it.name.toLowerCase()]
-                            .concat(it.subs.map(function (s) { return s.name.toLowerCase(); }))
+                            .concat(
+                                it.subs.map(function (s) {
+                                    return s.name.toLowerCase();
+                                })
+                            )
                             .join(' ');
                         if (it.subs.length > 0) {
                             var isOpen = openFirst && idx === 0;
@@ -1139,9 +1311,18 @@
                                         encodeURIComponent(s.name);
                                     var sInit = esc((s.name || 'S').charAt(0).toUpperCase());
                                     var sImgHtml = s.image
-                                        ? '<img src="' + esc(s.image) + '" alt="' + sNm + '" class="dt-sub-round-img" loading="lazy" onerror="this.outerHTML=\'<span class=\\\'dt-sub-round-ph\\\'>' + sInit + '</span>\';">'
+                                        ? '<img src="' +
+                                          esc(s.image) +
+                                          '" alt="' +
+                                          sNm +
+                                          '" class="dt-sub-round-img" loading="lazy" onerror="this.outerHTML=\'<span class=\\\'dt-sub-round-ph\\\'>' +
+                                          sInit +
+                                          '</span>\';">'
                                         : '<span class="dt-sub-round-ph" aria-hidden="true">' + sInit + '</span>';
-                                    var sCntHtml = s.count > 0 ? '<span class="home-menu-link-badge subtle">' + s.count + '</span>' : '';
+                                    var sCntHtml =
+                                        s.count > 0
+                                            ? '<span class="home-menu-link-badge subtle">' + s.count + '</span>'
+                                            : '';
                                     return (
                                         '<li><a href="' +
                                         esc(sHref) +
@@ -1258,9 +1439,7 @@
 
         // D. Live Member Session Card & Strict Role-Based Menu Visibility
         var applyRoleMenu = function (user, isAdmin) {
-            var rawRole = isAdmin
-                ? 'admin'
-                : String((user && (user.type || user.role)) || 'guest').toLowerCase();
+            var rawRole = isAdmin ? 'admin' : String((user && (user.type || user.role)) || 'guest').toLowerCase();
             if (rawRole === 'wholesaler') rawRole = 'wholesale';
             window.DT_AUTH_USER = user || null;
             window.DT_AUTH_ROLE = rawRole;
@@ -1270,20 +1449,25 @@
                 rawRole === 'wholesale'
                     ? '/wholesale.php'
                     : rawRole === 'retailer'
-                    ? '/retailer.php'
-                    : rawRole === 'reseller'
-                    ? '/reseller.php'
-                    : rawRole === 'admin'
-                    ? '/admin/'
-                    : '/account.php';
+                      ? '/retailer.php'
+                      : rawRole === 'reseller'
+                        ? '/reseller.php'
+                        : rawRole === 'admin'
+                          ? '/admin/'
+                          : '/account.php';
             if (rawRole !== 'guest' && rawRole !== 'customer') {
-                document.querySelectorAll('a[href="/account.php"], a[href="/account"], #smartNavAccount, #homeMenuUserCard').forEach(function (el) {
-                    if (el.tagName === 'A') {
-                        el.setAttribute('href', roleHomeUrl);
-                    } else if (el.id === 'homeMenuUserCard') {
-                        el.setAttribute('onclick', "toggleHomeMobileMenu(false); window.location.href='" + roleHomeUrl + "';");
-                    }
-                });
+                document
+                    .querySelectorAll('a[href="/account.php"], a[href="/account"], #smartNavAccount, #homeMenuUserCard')
+                    .forEach(function (el) {
+                        if (el.tagName === 'A') {
+                            el.setAttribute('href', roleHomeUrl);
+                        } else if (el.id === 'homeMenuUserCard') {
+                            el.setAttribute(
+                                'onclick',
+                                "toggleHomeMobileMenu(false); window.location.href='" + roleHomeUrl + "';"
+                            );
+                        }
+                    });
             }
 
             var nameEl = document.getElementById('homeMenuUserName');
@@ -1296,12 +1480,12 @@
                     rawRole === 'admin'
                         ? 'Super Admin'
                         : rawRole === 'wholesale'
-                        ? 'Verified Wholesaler'
-                        : rawRole === 'retailer'
-                        ? 'Verified Retailer'
-                        : rawRole === 'reseller'
-                        ? 'Verified Reseller'
-                        : 'Verified Member';
+                          ? 'Verified Wholesaler'
+                          : rawRole === 'retailer'
+                            ? 'Verified Retailer'
+                            : rawRole === 'reseller'
+                              ? 'Verified Reseller'
+                              : 'Verified Member';
                 if (tierEl) tierEl.textContent = roleLabel;
                 if (badgeEl) badgeEl.textContent = rawRole === 'wholesale' ? 'WHOLESALE' : rawRole.toUpperCase();
             } else {
@@ -1318,9 +1502,19 @@
                 if (!li) return;
                 var hide = false;
                 if (rawRole === 'customer') {
-                    if (href.indexOf('wholesale.php') !== -1 || href.indexOf('retailer.php') !== -1 || href.indexOf('terms.php') !== -1) hide = true;
+                    if (
+                        href.indexOf('wholesale.php') !== -1 ||
+                        href.indexOf('retailer.php') !== -1 ||
+                        href.indexOf('terms.php') !== -1
+                    )
+                        hide = true;
                 } else if (rawRole === 'reseller') {
-                    if (href.indexOf('wholesale.php') !== -1 || href.indexOf('retailer.php') !== -1 || href.indexOf('terms.php') !== -1) hide = true;
+                    if (
+                        href.indexOf('wholesale.php') !== -1 ||
+                        href.indexOf('retailer.php') !== -1 ||
+                        href.indexOf('terms.php') !== -1
+                    )
+                        hide = true;
                 } else if (rawRole === 'retailer') {
                     if (href.indexOf('reseller.php') !== -1 || href.indexOf('wholesale.php') !== -1) hide = true;
                 } else if (rawRole === 'wholesale') {

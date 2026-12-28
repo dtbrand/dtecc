@@ -6,7 +6,13 @@
     'use strict';
     var C = window.__dtHydratorCore;
     if (!C) return;
-    var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    var esc = C.esc,
+        escJs = C.escJs,
+        inr = C.inr,
+        RUPEE_SVG = C.RUPEE_SVG,
+        qParam = C.qParam,
+        apiJson = C.apiJson,
+        path = C.path;
 
     /* ── 4. Orders List + Subpages + View + Invoice + Packing Slip + Shipping Label ── */
     function resolveOrderFilterKey() {
@@ -132,12 +138,16 @@
                 var deliveredPaidVal = 0;
                 var deliveredCodVal = 0;
                 allMapped.forEach(function (o) {
-                    if ((o.status === 'shipped' || o.status === 'out_for_delivery') && String(o.date || '').slice(0, 10) === todayStr) {
+                    if (
+                        (o.status === 'shipped' || o.status === 'out_for_delivery') &&
+                        String(o.date || '').slice(0, 10) === todayStr
+                    ) {
                         outToday++;
                     }
                     if (o.status === 'delivered') {
                         var ps = String(o.payment_status || '').toLowerCase();
-                        if (ps === 'paid' || ps === 'captured' || ps === 'completed') deliveredPaidVal += Number(o.amount || 0);
+                        if (ps === 'paid' || ps === 'captured' || ps === 'completed')
+                            deliveredPaidVal += Number(o.amount || 0);
                         else deliveredCodVal += Number(o.amount || 0);
                     }
                 });
@@ -286,11 +296,9 @@
                             esc(o.status) +
                             '"><span class="dt-status-dot"></span><span>' +
                             esc(
-                                o.status
-                                    .replace(/_/g, ' ')
-                                    .replace(/\b\w/g, function (ch) {
-                                        return ch.toUpperCase();
-                                    })
+                                o.status.replace(/_/g, ' ').replace(/\b\w/g, function (ch) {
+                                    return ch.toUpperCase();
+                                })
                             ) +
                             '</span></span></td>' +
                             '  <td class="col-source"><span class="dt-kpi-badge up" style="font-size:9px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; padding:2px 6px; border-radius:99px; ' +
@@ -364,7 +372,10 @@
                         var em = document.getElementById('dtOrderViewErrMsg');
                         if (sh) sh.style.display = 'none';
                         if (nf) nf.style.display = 'block';
-                        if (em) em.textContent = (data && data.message) || 'Order "' + idKey + '" was not found or was cancelled/removed.';
+                        if (em)
+                            em.textContent =
+                                (data && data.message) ||
+                                'Order "' + idKey + '" was not found or was cancelled/removed.';
                     }
                     return;
                 }
@@ -388,19 +399,30 @@
                 if (isView) {
                     var h1 = document.querySelector('.dt-orders-title span');
                     if (h1) h1.textContent = 'Order #' + ordNum;
-                    var badge = document.querySelector('.dt-orders-title .dt-status-badge') || document.getElementById('viewPageStatusBadge');
+                    var badge =
+                        document.querySelector('.dt-orders-title .dt-status-badge') ||
+                        document.getElementById('viewPageStatusBadge');
                     if (badge) {
                         badge.className = 'dt-status-badge ' + esc(st);
                         badge.setAttribute('data-order-id', ordNum);
                         badge.innerHTML =
                             '<span class="dt-status-dot"></span><span>' +
-                            esc(st.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); })) +
+                            esc(
+                                st.replace(/_/g, ' ').replace(/\b\w/g, function (c) {
+                                    return c.toUpperCase();
+                                })
+                            ) +
                             '</span>';
                     }
                     var stepper = document.getElementById('dtOrderViewStepper');
                     if (stepper) {
                         var orderSteps = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered'];
-                        var curStep = st === 'unfulfilled' ? 'pending' : st === 'dispatched' || st === 'out_for_delivery' ? 'shipped' : st;
+                        var curStep =
+                            st === 'unfulfilled'
+                                ? 'pending'
+                                : st === 'dispatched' || st === 'out_for_delivery'
+                                  ? 'shipped'
+                                  : st;
                         var curIdx = orderSteps.indexOf(curStep);
                         stepper.querySelectorAll('.dt-ov-step').forEach(function (stepEl, idx) {
                             stepEl.classList.remove('is-done', 'is-active');
@@ -492,13 +514,18 @@
                         var sCod = Number(o.cod_fee || 0);
                         var sOther = Number(o.other_charges || 0);
                         var sGstRate = Number(o.gst_rate != null ? o.gst_rate : 5);
-                        var sGstMode = String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+                        var sGstMode =
+                            String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
                         var sNet = Math.max(0, sSub - sDisc - sWal);
                         var sTax = Number(o.gst_amount || 0);
                         var sTaxable = Number(o.taxable_amount || 0);
                         if (sTax <= 0 && sGstRate > 0 && sNet > 0) {
-                            sTaxable = sGstMode === 'inclusive' ? Math.round((sNet / (1 + sGstRate / 100)) * 100) / 100 : sNet;
-                            sTax = sGstMode === 'inclusive' ? Math.round((sNet - sTaxable) * 100) / 100 : Math.round(sNet * (sGstRate / 100) * 100) / 100;
+                            sTaxable =
+                                sGstMode === 'inclusive' ? Math.round((sNet / (1 + sGstRate / 100)) * 100) / 100 : sNet;
+                            sTax =
+                                sGstMode === 'inclusive'
+                                    ? Math.round((sNet - sTaxable) * 100) / 100
+                                    : Math.round(sNet * (sGstRate / 100) * 100) / 100;
                         } else if (sTaxable <= 0 && sNet > 0) {
                             sTaxable = sGstMode === 'inclusive' ? Math.round((sNet - sTax) * 100) / 100 : sNet;
                         }
@@ -510,21 +537,86 @@
                         var sumRows = [
                             '<tr><td>Items Subtotal</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sSub) + '</td></tr>',
                         ];
-                        if (sDisc > 0) sumRows.push('<tr><td style="color:#15803D;">Coupon Discount</td><td class="dt-sum-val" style="color:#15803D;">-' + RUPEE_SVG + inr(sDisc) + '</td></tr>');
-                        if (sWal > 0) sumRows.push('<tr><td style="color:#15803D;">Wallet / Coins</td><td class="dt-sum-val" style="color:#15803D;">-' + RUPEE_SVG + inr(sWal) + '</td></tr>');
+                        if (sDisc > 0)
+                            sumRows.push(
+                                '<tr><td style="color:#15803D;">Coupon Discount</td><td class="dt-sum-val" style="color:#15803D;">-' +
+                                    RUPEE_SVG +
+                                    inr(sDisc) +
+                                    '</td></tr>'
+                            );
+                        if (sWal > 0)
+                            sumRows.push(
+                                '<tr><td style="color:#15803D;">Wallet / Coins</td><td class="dt-sum-val" style="color:#15803D;">-' +
+                                    RUPEE_SVG +
+                                    inr(sWal) +
+                                    '</td></tr>'
+                            );
                         if (sTax > 0) {
-                            sumRows.push('<tr><td>Taxable Value</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sTaxable) + '</td></tr>');
+                            sumRows.push(
+                                '<tr><td>Taxable Value</td><td class="dt-sum-val">' +
+                                    RUPEE_SVG +
+                                    inr(sTaxable) +
+                                    '</td></tr>'
+                            );
                             if (sIntra) {
-                                sumRows.push('<tr><td>CGST (' + (sGstRate / 2) + '%' + (sGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sCgst) + '</td></tr>');
-                                sumRows.push('<tr><td>SGST (' + (sGstRate / 2) + '%' + (sGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sSgst) + '</td></tr>');
+                                sumRows.push(
+                                    '<tr><td>CGST (' +
+                                        sGstRate / 2 +
+                                        '%' +
+                                        (sGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td class="dt-sum-val">' +
+                                        RUPEE_SVG +
+                                        inr(sCgst) +
+                                        '</td></tr>'
+                                );
+                                sumRows.push(
+                                    '<tr><td>SGST (' +
+                                        sGstRate / 2 +
+                                        '%' +
+                                        (sGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td class="dt-sum-val">' +
+                                        RUPEE_SVG +
+                                        inr(sSgst) +
+                                        '</td></tr>'
+                                );
                             } else {
-                                sumRows.push('<tr><td>IGST (' + sGstRate + '%' + (sGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sIgst) + '</td></tr>');
+                                sumRows.push(
+                                    '<tr><td>IGST (' +
+                                        sGstRate +
+                                        '%' +
+                                        (sGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td class="dt-sum-val">' +
+                                        RUPEE_SVG +
+                                        inr(sIgst) +
+                                        '</td></tr>'
+                                );
                             }
                         }
-                        sumRows.push('<tr><td>Shipping</td><td class="dt-sum-val">' + (sShip > 0 ? RUPEE_SVG + inr(sShip) : 'FREE (Surat Factory)') + '</td></tr>');
-                        if (sCod > 0) sumRows.push('<tr><td>COD Handling Fee</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sCod) + '</td></tr>');
-                        if (sOther > 0) sumRows.push('<tr><td>Other Charges</td><td class="dt-sum-val">' + RUPEE_SVG + inr(sOther) + '</td></tr>');
-                        sumRows.push('<tr class="total"><td><strong>Grand Total</strong></td><td class="dt-sum-val"><strong>' + RUPEE_SVG + inr(o.total_amount) + '</strong></td></tr>');
+                        sumRows.push(
+                            '<tr><td>Shipping</td><td class="dt-sum-val">' +
+                                (sShip > 0 ? RUPEE_SVG + inr(sShip) : 'FREE (Surat Factory)') +
+                                '</td></tr>'
+                        );
+                        if (sCod > 0)
+                            sumRows.push(
+                                '<tr><td>COD Handling Fee</td><td class="dt-sum-val">' +
+                                    RUPEE_SVG +
+                                    inr(sCod) +
+                                    '</td></tr>'
+                            );
+                        if (sOther > 0)
+                            sumRows.push(
+                                '<tr><td>Other Charges</td><td class="dt-sum-val">' +
+                                    RUPEE_SVG +
+                                    inr(sOther) +
+                                    '</td></tr>'
+                            );
+                        sumRows.push(
+                            '<tr class="total"><td><strong>Grand Total</strong></td><td class="dt-sum-val"><strong>' +
+                                RUPEE_SVG +
+                                inr(o.total_amount) +
+                                '</strong></td></tr>'
+                        );
                         sumTable.innerHTML = '<tbody>' + sumRows.join('') + '</tbody>';
                         var sumCard = sumTable.closest('.dt-detail-card');
                         var payPill = sumCard ? sumCard.querySelector('.dt-pay-badge') : null;
@@ -575,7 +667,11 @@
                                     '<div style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px;">Order Cancelled</div>' +
                                     '<div style="font-size:13px;"><strong>Reason:</strong> ' +
                                     esc(o.cancelled_reason) +
-                                    (o.cancelled_at ? ' &bull; <span style="opacity:0.8;">' + esc(String(o.cancelled_at).slice(0, 16)) + '</span>' : '') +
+                                    (o.cancelled_at
+                                        ? ' &bull; <span style="opacity:0.8;">' +
+                                          esc(String(o.cancelled_at).slice(0, 16)) +
+                                          '</span>'
+                                        : '') +
                                     '</div></div>'
                             );
                         }
@@ -944,39 +1040,106 @@
                             var dCod = Number(o.cod_fee || 0);
                             var dOther = Number(o.other_charges || 0);
                             var dGstRate = Number(o.gst_rate != null ? o.gst_rate : 5);
-                            var dGstMode = String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+                            var dGstMode =
+                                String(o.gst_mode || 'inclusive').toLowerCase() === 'exclusive'
+                                    ? 'exclusive'
+                                    : 'inclusive';
                             var dNet = Math.max(0, dSub - dDisc - dWal);
                             var dTax = Number(o.gst_amount || 0);
                             var dTaxable = Number(o.taxable_amount || 0);
                             if (dTax <= 0 && dGstRate > 0 && dNet > 0) {
-                                dTaxable = dGstMode === 'inclusive' ? Math.round((dNet / (1 + dGstRate / 100)) * 100) / 100 : dNet;
-                                dTax = dGstMode === 'inclusive' ? Math.round((dNet - dTaxable) * 100) / 100 : Math.round(dNet * (dGstRate / 100) * 100) / 100;
+                                dTaxable =
+                                    dGstMode === 'inclusive'
+                                        ? Math.round((dNet / (1 + dGstRate / 100)) * 100) / 100
+                                        : dNet;
+                                dTax =
+                                    dGstMode === 'inclusive'
+                                        ? Math.round((dNet - dTaxable) * 100) / 100
+                                        : Math.round(dNet * (dGstRate / 100) * 100) / 100;
                             } else if (dTaxable <= 0 && dNet > 0) {
                                 dTaxable = dGstMode === 'inclusive' ? Math.round((dNet - dTax) * 100) / 100 : dNet;
                             }
                             var dStLower = String(o.state || o.shipping_state || '').toLowerCase();
-                            var dIntra = !dStLower || dStLower.indexOf('gujarat') !== -1 || dStLower.indexOf('24') !== -1;
+                            var dIntra =
+                                !dStLower || dStLower.indexOf('gujarat') !== -1 || dStLower.indexOf('24') !== -1;
                             var dCgst = Number(o.cgst_amount || (dIntra ? Math.round((dTax / 2) * 100) / 100 : 0));
                             var dSgst = Number(o.sgst_amount || (dIntra ? Math.round((dTax - dCgst) * 100) / 100 : 0));
                             var dIgst = Number(o.igst_amount || (dIntra ? 0 : dTax));
                             var dHtml =
                                 '<tr><td style="padding:5px 8px; color:#64748B;">Items Subtotal</td><td style="padding:5px 8px; text-align:right; font-weight:700;">' +
-                                RUPEE_SVG + inr(dSub) + '</td></tr>';
-                            if (dDisc > 0) dHtml += '<tr><td style="padding:5px 8px; color:#15803D;">Discount Applied</td><td style="padding:5px 8px; text-align:right; color:#15803D;">-' + RUPEE_SVG + inr(dDisc) + '</td></tr>';
-                            if (dWal > 0) dHtml += '<tr><td style="padding:5px 8px; color:#15803D;">Wallet / Coins</td><td style="padding:5px 8px; text-align:right; color:#15803D;">-' + RUPEE_SVG + inr(dWal) + '</td></tr>';
+                                RUPEE_SVG +
+                                inr(dSub) +
+                                '</td></tr>';
+                            if (dDisc > 0)
+                                dHtml +=
+                                    '<tr><td style="padding:5px 8px; color:#15803D;">Discount Applied</td><td style="padding:5px 8px; text-align:right; color:#15803D;">-' +
+                                    RUPEE_SVG +
+                                    inr(dDisc) +
+                                    '</td></tr>';
+                            if (dWal > 0)
+                                dHtml +=
+                                    '<tr><td style="padding:5px 8px; color:#15803D;">Wallet / Coins</td><td style="padding:5px 8px; text-align:right; color:#15803D;">-' +
+                                    RUPEE_SVG +
+                                    inr(dWal) +
+                                    '</td></tr>';
                             if (dTax > 0) {
-                                dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">Taxable Value</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dTaxable) + '</td></tr>';
+                                dHtml +=
+                                    '<tr><td style="padding:5px 8px; color:#64748B;">Taxable Value</td><td style="padding:5px 8px; text-align:right;">' +
+                                    RUPEE_SVG +
+                                    inr(dTaxable) +
+                                    '</td></tr>';
                                 if (dIntra) {
-                                    dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">CGST (' + (dGstRate / 2) + '%' + (dGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dCgst) + '</td></tr>';
-                                    dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">SGST (' + (dGstRate / 2) + '%' + (dGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dSgst) + '</td></tr>';
+                                    dHtml +=
+                                        '<tr><td style="padding:5px 8px; color:#64748B;">CGST (' +
+                                        dGstRate / 2 +
+                                        '%' +
+                                        (dGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td style="padding:5px 8px; text-align:right;">' +
+                                        RUPEE_SVG +
+                                        inr(dCgst) +
+                                        '</td></tr>';
+                                    dHtml +=
+                                        '<tr><td style="padding:5px 8px; color:#64748B;">SGST (' +
+                                        dGstRate / 2 +
+                                        '%' +
+                                        (dGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td style="padding:5px 8px; text-align:right;">' +
+                                        RUPEE_SVG +
+                                        inr(dSgst) +
+                                        '</td></tr>';
                                 } else {
-                                    dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">IGST (' + dGstRate + '%' + (dGstMode === 'inclusive' ? ' incl.' : '') + ')</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dIgst) + '</td></tr>';
+                                    dHtml +=
+                                        '<tr><td style="padding:5px 8px; color:#64748B;">IGST (' +
+                                        dGstRate +
+                                        '%' +
+                                        (dGstMode === 'inclusive' ? ' incl.' : '') +
+                                        ')</td><td style="padding:5px 8px; text-align:right;">' +
+                                        RUPEE_SVG +
+                                        inr(dIgst) +
+                                        '</td></tr>';
                                 }
                             }
-                            dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">Shipping</td><td style="padding:5px 8px; text-align:right;">' + (dShip > 0 ? RUPEE_SVG + inr(dShip) : 'FREE') + '</td></tr>';
-                            if (dCod > 0) dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">COD Fee</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dCod) + '</td></tr>';
-                            if (dOther > 0) dHtml += '<tr><td style="padding:5px 8px; color:#64748B;">Other Charges</td><td style="padding:5px 8px; text-align:right;">' + RUPEE_SVG + inr(dOther) + '</td></tr>';
-                            dHtml += '<tr class="total-row" style="background:#FAF5E8; border-top:2px solid #8A681F; border-bottom:2px solid #8A681F;"><td style="padding:8px; font-weight:800;">Grand Total</td><td style="padding:8px; text-align:right; font-weight:900; color:#8A681F;">' + RUPEE_SVG + inr(o.total_amount) + '</td></tr>';
+                            dHtml +=
+                                '<tr><td style="padding:5px 8px; color:#64748B;">Shipping</td><td style="padding:5px 8px; text-align:right;">' +
+                                (dShip > 0 ? RUPEE_SVG + inr(dShip) : 'FREE') +
+                                '</td></tr>';
+                            if (dCod > 0)
+                                dHtml +=
+                                    '<tr><td style="padding:5px 8px; color:#64748B;">COD Fee</td><td style="padding:5px 8px; text-align:right;">' +
+                                    RUPEE_SVG +
+                                    inr(dCod) +
+                                    '</td></tr>';
+                            if (dOther > 0)
+                                dHtml +=
+                                    '<tr><td style="padding:5px 8px; color:#64748B;">Other Charges</td><td style="padding:5px 8px; text-align:right;">' +
+                                    RUPEE_SVG +
+                                    inr(dOther) +
+                                    '</td></tr>';
+                            dHtml +=
+                                '<tr class="total-row" style="background:#FAF5E8; border-top:2px solid #8A681F; border-bottom:2px solid #8A681F;"><td style="padding:8px; font-weight:800;">Grand Total</td><td style="padding:8px; text-align:right; font-weight:900; color:#8A681F;">' +
+                                RUPEE_SVG +
+                                inr(o.total_amount) +
+                                '</td></tr>';
                             totalsTable.innerHTML = dHtml;
                         }
                     }
@@ -1006,13 +1169,21 @@
                     var em = document.getElementById('dtOrderViewErrMsg');
                     if (sh) sh.style.display = 'none';
                     if (nf) nf.style.display = 'block';
-                    if (em) em.textContent = 'Order "' + idKey + '" could not be loaded (' + ((err && err.message) || 'not found') + ').';
+                    if (em)
+                        em.textContent =
+                            'Order "' +
+                            idKey +
+                            '" could not be loaded (' +
+                            ((err && err.message) || 'not found') +
+                            ').';
                 }
             });
     }
 
-
     window.__dtHydratorModules = window.__dtHydratorModules || {};
-    window.__dtHydratorModules.orders = function () { hydrateOrdersList(); hydrateOrderDetailAndDocs(); };
+    window.__dtHydratorModules.orders = function () {
+        hydrateOrdersList();
+        hydrateOrderDetailAndDocs();
+    };
     window.__dtHydratorModules.orders();
 })();

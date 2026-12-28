@@ -720,9 +720,21 @@
                         pB = parseInt(b.dataset.price) || 0;
                     var dA = parseInt(a.dataset.discount || '0'),
                         dB = parseInt(b.dataset.discount || '0');
-                    if (st.sortBy === 'price_asc') return pA - pB || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
-                    if (st.sortBy === 'price_desc') return pB - pA || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
-                    if (st.sortBy === 'discount') return dB - dA || (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
+                    if (st.sortBy === 'price_asc')
+                        return (
+                            pA - pB ||
+                            (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0)
+                        );
+                    if (st.sortBy === 'price_desc')
+                        return (
+                            pB - pA ||
+                            (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0)
+                        );
+                    if (st.sortBy === 'discount')
+                        return (
+                            dB - dA ||
+                            (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0)
+                        );
                     return (parseInt(b.dataset.productId, 10) || 0) - (parseInt(a.dataset.productId, 10) || 0);
                 });
                 sortedCards.forEach(function (c) {
@@ -1444,7 +1456,9 @@
                             old_price: lMrp,
                             discount: lDisc > 0 ? lDisc + '% OFF' : '',
                             image: live.primary_image || live.image || it.image || '/assets/images/no-image.svg',
-                            category: String(live.category_name || live.category || it.category || 'ETHNIC WEAR').toUpperCase(),
+                            category: String(
+                                live.category_name || live.category || it.category || 'ETHNIC WEAR'
+                            ).toUpperCase(),
                             fabric: live.fabric || it.fabric || '',
                             in_stock: live.in_stock !== false && Number(live.stock_qty ?? 1) > 0,
                         };
@@ -1620,7 +1634,10 @@
                 pill.style.display = '';
                 return;
             }
-            var rawLabel = (pill.textContent || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
+            var rawLabel = (pill.textContent || '')
+                .replace(/\(\d+\)/g, '')
+                .trim()
+                .toLowerCase();
             var matchCount = 0;
             Object.keys(catCounts).forEach(function (k) {
                 if (k === rawLabel) {
@@ -1751,11 +1768,12 @@
         var sec = document.getElementById('section-categories');
         if (!track) return;
 
-        var prods = Array.isArray(liveProducts) && liveProducts.length
-            ? liveProducts
-            : Array.isArray(window.allProducts)
-              ? window.allProducts
-              : [];
+        var prods =
+            Array.isArray(liveProducts) && liveProducts.length
+                ? liveProducts
+                : Array.isArray(window.allProducts)
+                  ? window.allProducts
+                  : [];
         var cats = Array.isArray(window.allCategories) ? window.allCategories : [];
         var subs = Array.isArray(window.allSubCategories) ? window.allSubCategories : [];
 
@@ -1886,9 +1904,7 @@
                     '<h3 class="home-cat-card-name">' +
                     safeName +
                     '</h3>' +
-                    (safeCat && it.isSub
-                        ? '<p class="home-cat-card-tagline">' + safeCat + '</p>'
-                        : '') +
+                    (safeCat && it.isSub ? '<p class="home-cat-card-tagline">' + safeCat + '</p>' : '') +
                     '<div class="home-cat-card-footer">' +
                     '<span class="home-cat-explore-btn">Explore &rsaquo;</span>' +
                     '</div>' +
@@ -2391,7 +2407,8 @@
                                 if (!curVid.muted) {
                                     curVid.muted = true;
                                     isMuted = true;
-                                    curVid.play()
+                                    curVid
+                                        .play()
                                         .then(function () {
                                             curSlide.classList.add('playing');
                                         })
@@ -2565,7 +2582,9 @@
                   dealDiscRounded +
                   '%</span>' +
                   (dealSavings > 0
-                      ? '<span class="deal-save-amt">Save ₹' + Math.round(dealSavings).toLocaleString('en-IN') + '</span>'
+                      ? '<span class="deal-save-amt">Save ₹' +
+                        Math.round(dealSavings).toLocaleString('en-IN') +
+                        '</span>'
                       : '') +
                   '</div>'
                 : '';
@@ -2792,7 +2811,8 @@
                 var discEl = card.querySelector('.card-price-discount');
                 if (discEl) discEl.style.display = 'none';
                 var colTxt = card.querySelector('.card-colors-text');
-                if (colTxt && cols.length) colTxt.textContent = cols.length + (cols.length === 1 ? ' Colour' : ' Colours');
+                if (colTxt && cols.length)
+                    colTxt.textContent = cols.length + (cols.length === 1 ? ' Colour' : ' Colours');
                 var szTxt = card.querySelector('.card-sizes-text');
                 if (szTxt && szs.length) szTxt.textContent = szs.join(', ');
             });
@@ -2891,14 +2911,22 @@
             // Per-refresh merchandising seed (Flipkart/Amazon-style fresh order every reload, stable during 20s live polls)
             if (!window.dtRefreshSeed) {
                 var prevSeed = 0;
-                try { prevSeed = parseInt(sessionStorage.getItem('dt_last_feed_seed') || '0', 10) || 0; } catch (_e) {}
-                var freshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+                try {
+                    prevSeed = parseInt(sessionStorage.getItem('dt_last_feed_seed') || '0', 10) || 0;
+                } catch (_e) {}
+                var freshSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
                 if (freshSeed === prevSeed) freshSeed = (freshSeed + 7919) >>> 0;
                 window.dtRefreshSeed = freshSeed;
-                try { sessionStorage.setItem('dt_last_feed_seed', String(freshSeed)); } catch (_e) {}
+                try {
+                    sessionStorage.setItem('dt_last_feed_seed', String(freshSeed));
+                } catch (_e) {}
             }
             var dtSeededJitter = function (id, salt) {
-                var x = (Number(window.dtRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 1597334677)) >>> 0;
+                var x =
+                    (Number(window.dtRefreshSeed || 1) ^
+                        (Number(id || 0) * 2654435761) ^
+                        (Number(salt || 0) * 1597334677)) >>>
+                    0;
                 x ^= x << 13;
                 x ^= x >>> 17;
                 x ^= x << 5;
@@ -2950,14 +2978,26 @@
             rawList.slice(0, 20).forEach(function (it, idx) {
                 if (!it) return;
                 var recency = Math.max(0.45, 1 - idx * 0.04);
-                var id = String(it.id || it.product_id || (typeof it === 'number' || typeof it === 'string' ? it : '') || '');
+                var id = String(
+                    it.id || it.product_id || (typeof it === 'number' || typeof it === 'string' ? it : '') || ''
+                );
                 if (id) affinityIds[id] = (affinityIds[id] || 0) + 1;
                 var live = (id && byId[id]) || (typeof it === 'object' ? it : {});
-                var c = String(live.category_name || live.category || (it && it.category) || '').trim().toLowerCase();
-                var sc = String(live.subcategory || live.sub_category || (it && it.subcategory) || '').trim().toLowerCase();
-                var f = String(live.fabric || (it && it.fabric) || '').trim().toLowerCase();
-                var wv = String(live.weave || '').trim().toLowerCase();
-                var oc = String(live.occasion || '').trim().toLowerCase();
+                var c = String(live.category_name || live.category || (it && it.category) || '')
+                    .trim()
+                    .toLowerCase();
+                var sc = String(live.subcategory || live.sub_category || (it && it.subcategory) || '')
+                    .trim()
+                    .toLowerCase();
+                var f = String(live.fabric || (it && it.fabric) || '')
+                    .trim()
+                    .toLowerCase();
+                var wv = String(live.weave || '')
+                    .trim()
+                    .toLowerCase();
+                var oc = String(live.occasion || '')
+                    .trim()
+                    .toLowerCase();
                 var pr = Number(live.effective_price ?? live.price ?? 0);
                 if (c) affinityCats[c] = (affinityCats[c] || 0) + wCat * recency;
                 if (sc) affinitySubs[sc] = (affinitySubs[sc] || 0) + wCat * 1.45 * recency;
@@ -2983,7 +3023,11 @@
             if (affinitySubs[sk] > topAffinityScore) {
                 topAffinityScore = affinitySubs[sk];
                 var sampSub = visibleList.find(function (vp) {
-                    return String(vp.subcategory || vp.sub_category || '').trim().toLowerCase() === sk;
+                    return (
+                        String(vp.subcategory || vp.sub_category || '')
+                            .trim()
+                            .toLowerCase() === sk
+                    );
                 });
                 if (sampSub) topAffinityCat = String(sampSub.subcategory || sampSub.sub_category || '').trim();
             }
@@ -2993,18 +3037,32 @@
                 if (affinityCats[ck] > topAffinityScore) {
                     topAffinityScore = affinityCats[ck];
                     var samp = visibleList.find(function (vp) {
-                        return String(vp.category_name || vp.category || '').trim().toLowerCase() === ck;
+                        return (
+                            String(vp.category_name || vp.category || '')
+                                .trim()
+                                .toLowerCase() === ck
+                        );
                     });
                     topAffinityCat = samp ? String(samp.category_name || samp.category || '').trim() : ck;
                 }
             });
         }
         var calcAffinity = function (p) {
-            var c = String(p.category_name || p.category || '').trim().toLowerCase();
-            var sub = String(p.subcategory || p.sub_category || '').trim().toLowerCase();
-            var f = String(p.fabric || '').trim().toLowerCase();
-            var wv = String(p.weave || '').trim().toLowerCase();
-            var oc = String(p.occasion || '').trim().toLowerCase();
+            var c = String(p.category_name || p.category || '')
+                .trim()
+                .toLowerCase();
+            var sub = String(p.subcategory || p.sub_category || '')
+                .trim()
+                .toLowerCase();
+            var f = String(p.fabric || '')
+                .trim()
+                .toLowerCase();
+            var wv = String(p.weave || '')
+                .trim()
+                .toLowerCase();
+            var oc = String(p.occasion || '')
+                .trim()
+                .toLowerCase();
             var pr = Number(p.effective_price ?? p.price ?? 0);
             var sc = 0;
             if (sub && affinitySubs[sub]) sc += affinitySubs[sub] * 2.2;
@@ -3026,10 +3084,14 @@
 
         // Per-refresh rotation helper (shared across Deals, Recommended, Reels)
         if (!window.dtRefreshSeed) {
-            window.dtRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+            window.dtRefreshSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
         }
         var dtFeedJitter = function (id, salt) {
-            var x = (Number(window.dtRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 2246822519)) >>> 0;
+            var x =
+                (Number(window.dtRefreshSeed || 1) ^
+                    (Number(id || 0) * 2654435761) ^
+                    (Number(salt || 0) * 2246822519)) >>>
+                0;
             x ^= x << 13;
             x ^= x >>> 17;
             x ^= x << 5;
@@ -3147,8 +3209,12 @@
             recGrid.innerHTML = recCandidates
                 .slice(0, 16)
                 .map(function (p) {
-                    var cLow = String(p.category_name || p.category || '').trim().toLowerCase();
-                    var sLow = String(p.subcategory || p.sub_category || '').trim().toLowerCase();
+                    var cLow = String(p.category_name || p.category || '')
+                        .trim()
+                        .toLowerCase();
+                    var sLow = String(p.subcategory || p.sub_category || '')
+                        .trim()
+                        .toLowerCase();
                     var lbl = 'Curated Pick';
                     var kind = 'curated';
                     if ((sLow && affinitySubs[sLow] >= 3) || (cLow && affinityCats[cLow] >= 3)) {
@@ -3203,9 +3269,8 @@
         var qOffersSub = document.getElementById('quickOffersSub');
         var totalLive = visibleList.length;
         if (qShopSub) {
-            qShopSub.textContent = totalLive > 0
-                ? totalLive + (totalLive === 1 ? ' Live Design' : ' Live Designs')
-                : 'Latest Ethnic Wear';
+            qShopSub.textContent =
+                totalLive > 0 ? totalLive + (totalLive === 1 ? ' Live Design' : ' Live Designs') : 'Latest Ethnic Wear';
         }
         var minPrice = Infinity;
         var maxDisc = 0;
@@ -3219,17 +3284,19 @@
             if (d > 0) liveDeals++;
         });
         if (qWholesaleSub) {
-            qWholesaleSub.textContent = minPrice < Infinity
-                ? 'From ₹' + Math.round(minPrice).toLocaleString('en-IN') + ' Direct'
-                : 'Bulk Lots & Slab Rates';
+            qWholesaleSub.textContent =
+                minPrice < Infinity
+                    ? 'From ₹' + Math.round(minPrice).toLocaleString('en-IN') + ' Direct'
+                    : 'Bulk Lots & Slab Rates';
         }
         if (qOffersBadge) {
             qOffersBadge.textContent = maxDisc > 0 ? 'Save Up to ' + maxDisc + '%' : 'Atelier Deals';
         }
         if (qOffersSub) {
-            qOffersSub.textContent = liveDeals > 0
-                ? liveDeals + (liveDeals === 1 ? ' Flash Deal Live' : ' Flash Deals Live')
-                : 'Explore Seasonal Picks';
+            qOffersSub.textContent =
+                liveDeals > 0
+                    ? liveDeals + (liveDeals === 1 ? ' Flash Deal Live' : ' Flash Deals Live')
+                    : 'Explore Seasonal Picks';
         }
 
         // Sync #homeReelsTrack (STRICTLY real playable videos/embeds only — photo-only products NEVER become reels!)
@@ -3238,9 +3305,10 @@
         if (rTrack) {
             var isRealReelSrc = function (item, allowRelative) {
                 if (!item) return '';
-                var s = typeof item === 'string'
-                    ? item.trim()
-                    : String(item.src || item.url || item.video || item.embed || item.link || '').trim();
+                var s =
+                    typeof item === 'string'
+                        ? item.trim()
+                        : String(item.src || item.url || item.video || item.embed || item.link || '').trim();
                 if (!s || /^(null|undefined|none|false|\[\]|\{\})$/i.test(s)) return '';
                 if (/no-image/i.test(s)) return '';
                 if (/\.(jpe?g|png|webp|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(s)) return '';
@@ -3289,64 +3357,103 @@
                 if (rSec) rSec.style.display = 'none';
             } else {
                 if (rSec) rSec.style.display = '';
-                rTrack.innerHTML = reelPool.map(function (rp) {
-                    var pid = Number(rp.id || 0);
-                    var rImg = rp.primary_image || rp.image || (Array.isArray(rp.images) && rp.images[0]) || '/assets/images/no-image.svg';
-                    var vidUrl = getFirstVideoUrl(rp);
-                    var useVideoCover = vidUrl !== '' && isDirectVideoFile(vidUrl);
-                    var rName = String(rp.name || rp.title || "DT Brand's Attire").trim();
-                    var rMeta = String(rp.fabric || rp.category_name || rp.category || '').trim();
-                    var rPrice = Number(rp.effective_price ?? rp.effective_customer_price ?? rp.price ?? 0);
-                    var rReviews = Number(rp.reviews_count || 0);
-                    var noImg = rImg === '/assets/images/no-image.svg';
-                    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                    var isLowNet = Boolean(conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || ''))));
-                    var coverHtml = useVideoCover
-                        ? '<video data-src="' + escHomeAttr(vidUrl) + '" class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="' + (isLowNet ? 'none' : 'metadata') + '" disablepictureinpicture style="background:#0f0d0a;"></video>'
-                        : '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />';
-                    return (
-                        '<div class="home-reel-card" data-product-id="' + escHomeAttr(pid) + '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' + pid + ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +
-                        '<div class="reel-media-box">' +
-                        coverHtml +
-                        '<div class="reel-top-bar">' +
-                        '<span class="reel-live-tag"><span class="reel-pulse-dot"></span>' + (useVideoCover ? 'VIDEO' : 'LIVE VIDEO') + '</span>' +
-                        (rReviews > 0 ? '<span class="reel-views-pill"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' + rReviews.toLocaleString('en-IN') + '</span>' : '') +
-                        '</div>' +
-                        '<div class="reel-center-play"><div class="reel-play-btn"><svg viewBox="0 0 24 24" class="reel-play-svg"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></div></div>' +
-                        '<div class="reel-info-overlay">' +
-                        '<h4 class="reel-title">' + escHomeAttr(rName) + '</h4>' +
-                        '<div class="reel-meta-row">' +
-                        (rMeta ? '<span class="reel-fabric">' + escHomeAttr(rMeta) + '</span>' : '') +
-                        '<span class="reel-price">' + (rPrice > 0 ? '₹' + Math.round(rPrice).toLocaleString('en-IN') : 'Price on request') + '</span>' +
-                        '</div></div></div></div>'
-                    );
-                }).join('');
+                rTrack.innerHTML = reelPool
+                    .map(function (rp) {
+                        var pid = Number(rp.id || 0);
+                        var rImg =
+                            rp.primary_image ||
+                            rp.image ||
+                            (Array.isArray(rp.images) && rp.images[0]) ||
+                            '/assets/images/no-image.svg';
+                        var vidUrl = getFirstVideoUrl(rp);
+                        var useVideoCover = vidUrl !== '' && isDirectVideoFile(vidUrl);
+                        var rName = String(rp.name || rp.title || "DT Brand's Attire").trim();
+                        var rMeta = String(rp.fabric || rp.category_name || rp.category || '').trim();
+                        var rPrice = Number(rp.effective_price ?? rp.effective_customer_price ?? rp.price ?? 0);
+                        var rReviews = Number(rp.reviews_count || 0);
+                        var noImg = rImg === '/assets/images/no-image.svg';
+                        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                        var isLowNet = Boolean(
+                            conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || '')))
+                        );
+                        var coverHtml = useVideoCover
+                            ? '<video data-src="' +
+                              escHomeAttr(vidUrl) +
+                              '" class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="' +
+                              (isLowNet ? 'none' : 'metadata') +
+                              '" disablepictureinpicture style="background:#0f0d0a;"></video>'
+                            : '<img src="' +
+                              escHomeAttr(rImg) +
+                              '" alt="' +
+                              escHomeAttr(rName) +
+                              '" class="reel-img" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' +
+                              (noImg ? ' style="opacity:.45;"' : '') +
+                              ' />';
+                        return (
+                            '<div class="home-reel-card" data-product-id="' +
+                            escHomeAttr(pid) +
+                            '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' +
+                            pid +
+                            ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +
+                            '<div class="reel-media-box">' +
+                            coverHtml +
+                            '<div class="reel-top-bar">' +
+                            '<span class="reel-live-tag"><span class="reel-pulse-dot"></span>' +
+                            (useVideoCover ? 'VIDEO' : 'LIVE VIDEO') +
+                            '</span>' +
+                            (rReviews > 0
+                                ? '<span class="reel-views-pill"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+                                  rReviews.toLocaleString('en-IN') +
+                                  '</span>'
+                                : '') +
+                            '</div>' +
+                            '<div class="reel-center-play"><div class="reel-play-btn"><svg viewBox="0 0 24 24" class="reel-play-svg"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></div></div>' +
+                            '<div class="reel-info-overlay">' +
+                            '<h4 class="reel-title">' +
+                            escHomeAttr(rName) +
+                            '</h4>' +
+                            '<div class="reel-meta-row">' +
+                            (rMeta ? '<span class="reel-fabric">' + escHomeAttr(rMeta) + '</span>' : '') +
+                            '<span class="reel-price">' +
+                            (rPrice > 0 ? '₹' + Math.round(rPrice).toLocaleString('en-IN') : 'Price on request') +
+                            '</span>' +
+                            '</div></div></div></div>'
+                        );
+                    })
+                    .join('');
 
                 // Adaptive Lazy-Stream + Auto-play: ONLY attach video src & play when actually visible (massive low-internet boost!)
                 if (typeof IntersectionObserver !== 'undefined') {
                     if (window._dtReelCoverObserver) {
-                        try { window._dtReelCoverObserver.disconnect(); } catch {}
+                        try {
+                            window._dtReelCoverObserver.disconnect();
+                        } catch {}
                     }
                     var _conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                    var _verySlowNet = Boolean(_conn && (_conn.saveData || /^(slow-2g|2g)$/i.test(String(_conn.effectiveType || ''))));
-                    window._dtReelCoverObserver = new IntersectionObserver(function (entries) {
-                        entries.forEach(function (ent) {
-                            var v = ent.target;
-                            if (ent.isIntersecting) {
-                                if (!v.getAttribute('src') && v.dataset.src) {
-                                    v.setAttribute('src', v.dataset.src);
-                                    v.setAttribute('preload', _verySlowNet ? 'metadata' : 'auto');
-                                    if (typeof v.load === 'function') v.load();
+                    var _verySlowNet = Boolean(
+                        _conn && (_conn.saveData || /^(slow-2g|2g)$/i.test(String(_conn.effectiveType || '')))
+                    );
+                    window._dtReelCoverObserver = new IntersectionObserver(
+                        function (entries) {
+                            entries.forEach(function (ent) {
+                                var v = ent.target;
+                                if (ent.isIntersecting) {
+                                    if (!v.getAttribute('src') && v.dataset.src) {
+                                        v.setAttribute('src', v.dataset.src);
+                                        v.setAttribute('preload', _verySlowNet ? 'metadata' : 'auto');
+                                        if (typeof v.load === 'function') v.load();
+                                    }
+                                    if (!_verySlowNet && ent.intersectionRatio >= 0.35) {
+                                        var p = v.play && v.play();
+                                        if (p && typeof p.catch === 'function') p.catch(function () {});
+                                    }
+                                } else if (v.pause) {
+                                    v.pause();
                                 }
-                                if (!_verySlowNet && ent.intersectionRatio >= 0.35) {
-                                    var p = v.play && v.play();
-                                    if (p && typeof p.catch === 'function') p.catch(function () {});
-                                }
-                            } else if (v.pause) {
-                                v.pause();
-                            }
-                        });
-                    }, { rootMargin: '160px 0px', threshold: [0, 0.35] });
+                            });
+                        },
+                        { rootMargin: '160px 0px', threshold: [0, 0.35] }
+                    );
                     rTrack.querySelectorAll('video.reel-cover-video').forEach(function (v) {
                         window._dtReelCoverObserver.observe(v);
                     });
@@ -3403,7 +3510,7 @@
                 btn.classList.remove('is-spinning');
             }, 650);
         }
-        window.dtRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        window.dtRefreshSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
         try {
             sessionStorage.setItem('dt_last_feed_seed', String(window.dtRefreshSeed));
         } catch (_e) {}

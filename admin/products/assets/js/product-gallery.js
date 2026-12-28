@@ -74,15 +74,18 @@
                 return validatedUploadResult(result.payload, (result.opt && result.opt.file) || file);
             }
             // The PHP origin exposes only a multipart POST, not the Edge chunk API.
-            var opt = typeof window.dtOptimizeMediaFile === 'function'
-                ? await window.dtOptimizeMediaFile(file, optimizeOpts)
-                : { file: file };
+            var opt =
+                typeof window.dtOptimizeMediaFile === 'function'
+                    ? await window.dtOptimizeMediaFile(file, optimizeOpts)
+                    : { file: file };
             var uploadFile = opt.file || file;
             var fd = new FormData();
             fd.append('file', uploadFile);
             progress({ phase: 'uploading', message: 'Uploading…' });
             var response = await fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' });
-            var payload = await response.json().catch(function () { return {}; });
+            var payload = await response.json().catch(function () {
+                return {};
+            });
             if (!response.ok) throw new Error(payload.message || 'Upload failed (HTTP ' + response.status + ').');
             return validatedUploadResult(payload, uploadFile);
         });
@@ -92,12 +95,16 @@
 
     // Preserve the existing public helper's URL-only return contract.
     window.dtUploadMedia = function (file) {
-        return dtUploadResult(file).then(function (result) { return result.url; });
+        return dtUploadResult(file).then(function (result) {
+            return result.url;
+        });
     };
 
     function progressText(progress) {
-        return (progress.message || 'Uploading…') +
-            (progress.phase === 'uploading' && Number.isFinite(progress.pct) ? ' ' + progress.pct + '%' : '');
+        return (
+            (progress.message || 'Uploading…') +
+            (progress.phase === 'uploading' && Number.isFinite(progress.pct) ? ' ' + progress.pct + '%' : '')
+        );
     }
 
     function releasePreview(card) {
@@ -269,7 +276,11 @@
         if (!mainImg) return;
         var generation = ++coverGeneration;
         var oldUrl = mainImg.getAttribute('data-server-url') || '';
-        var oldLabel = mainImg.hasAttribute('data-uploading') ? 'Cover photo on file' : (dimLabel ? dimLabel.textContent : '');
+        var oldLabel = mainImg.hasAttribute('data-uploading')
+            ? 'Cover photo on file'
+            : dimLabel
+              ? dimLabel.textContent
+              : '';
         releasePreview(mainImg);
         mainImg.setAttribute('data-uploading', '1');
         if (!oldUrl) {
@@ -280,10 +291,16 @@
         if (dropzone) dropzone.style.display = 'none';
         if (dimLabel) dimLabel.textContent = 'Cover (' + sizeStr + ') - queued';
 
-        function obsolete() { return generation !== coverGeneration; }
-        dtUploadResult(file, function (progress) {
-            if (!obsolete() && dimLabel) dimLabel.textContent = progressText(progress);
-        }, obsolete)
+        function obsolete() {
+            return generation !== coverGeneration;
+        }
+        dtUploadResult(
+            file,
+            function (progress) {
+                if (!obsolete() && dimLabel) dimLabel.textContent = progressText(progress);
+            },
+            obsolete
+        )
             .then(function (result) {
                 if (obsolete()) return;
                 releasePreview(mainImg);
@@ -392,11 +409,17 @@
             }
             updateMediaCounts();
 
-            function cancelled() { return !card.isConnected || card.hasAttribute('data-removing'); }
-            dtUploadResult(file, function (progress) {
-                var sub = card.querySelector('.dt-v-sub');
-                if (!cancelled() && sub) sub.textContent = progressText(progress);
-            }, cancelled)
+            function cancelled() {
+                return !card.isConnected || card.hasAttribute('data-removing');
+            }
+            dtUploadResult(
+                file,
+                function (progress) {
+                    var sub = card.querySelector('.dt-v-sub');
+                    if (!cancelled() && sub) sub.textContent = progressText(progress);
+                },
+                cancelled
+            )
                 .then(function (result) {
                     if (cancelled()) return;
                     card.removeAttribute('data-uploading');
@@ -541,13 +564,19 @@
             card._dtPreviewUrl = URL.createObjectURL(file);
             var preview = card.querySelector('img');
             if (preview) preview.src = card._dtPreviewUrl;
-            function cancelled() { return !card.isConnected || card.hasAttribute('data-removing'); }
+            function cancelled() {
+                return !card.isConnected || card.hasAttribute('data-removing');
+            }
 
             jobs.push(
-                dtUploadResult(file, function (progress) {
-                    var caption = card.querySelector('.dt-gallery-card-caption');
-                    if (!cancelled() && caption) caption.textContent = progressText(progress);
-                }, cancelled)
+                dtUploadResult(
+                    file,
+                    function (progress) {
+                        var caption = card.querySelector('.dt-gallery-card-caption');
+                        if (!cancelled() && caption) caption.textContent = progressText(progress);
+                    },
+                    cancelled
+                )
                     .then(function (result) {
                         releasePreview(card);
                         if (cancelled()) return false;
