@@ -1039,7 +1039,7 @@
                 }
             });
             if (items.length > 0) {
-                var openFirst = items.length === 1 && items[0].subs.length > 0;
+                var openFirst = false;
                 accGroup.innerHTML = items
                     .map(function (it, idx) {
                         var safeNm = esc(it.name);
