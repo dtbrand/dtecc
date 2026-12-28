@@ -383,7 +383,7 @@ async function handleAdminRoutes(request, url, env, session) {
         let html = getPreparedAdminHtml(`prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`, loginTpl.raw, url, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -609,7 +609,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     }
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf13"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf28"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf29"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1599,6 +1599,9 @@ ${pdpBootstrapLines}
         `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
     );
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
+    // Immutable JS assets need a new URL on every exported checkout surface.
+    html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-checkout-modal.js?v=upi3');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
     } else {
