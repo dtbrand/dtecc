@@ -12,7 +12,25 @@ import {
 
 export async function handleContentRoutes(request, url, env, session, path, deps) {
     const { requireAdmin } = deps;
-    if (path === '/api/content.php') {
+    if (path === '/api/banners.php' || path === '/api/banners') {
+        if (request.method === 'GET') {
+            const deny = requireAdmin(session, 'view all banners');
+            if (deny) return deny;
+            const filterPlacement = String(url.searchParams.get('placement') || '').trim().toLowerCase();
+            const rows = await env.DB.prepare('SELECT * FROM banners ORDER BY display_order ASC, id ASC').all();
+            let list = rows.results || [];
+            if (filterPlacement) {
+                list = list.filter((b) => {
+                    const bp = String(b.placement || 'hero').trim().toLowerCase();
+                    return filterPlacement === 'hero' || filterPlacement === 'slider'
+                        ? bp === 'hero' || bp === 'slider'
+                        : bp === filterPlacement;
+                });
+            }
+            return jsonResponse({ success: true, count: list.length, banners: list });
+        }
+    }
+    if (path === '/api/content.php' || path === '/api/banners.php' || path === '/api/banners') {
         if (request.method === 'POST') {
             const deny = requireAdmin(session, 'manage CMS & marketing content');
             if (deny) return deny;
@@ -22,78 +40,100 @@ export async function handleContentRoutes(request, url, env, session, path, deps
 
             if (action === 'create_banner' || action === 'create_slide' || (action === 'save_banner' && id <= 0)) {
                 const title = String(body.title || 'DT Brand Banner').trim();
-                const placement = action === 'create_slide' ? 'slider' : String(body.placement || body.slot || 'hero');
-                const imgDesk = String(body.image_url || body.image || '/assets/images/product1.png');
-                const imgMob = String(body.image_mobile_url || body.image_mobile || '');
+                const placement =
+                    action === 'create_slide'
+                        ? 'slider'
+                        : String(body.placement || body.slot || 'hero')
+                              .trim()
+                              .toLowerCase();
+                const imgDesk = String(body.image_url || body.image || '/assets/images/product1.png').trim();
+                const imgMob = String(body.image_mobile_url || body.image_mobile || '').trim();
+                const rawStat = String(body.status || 'active').trim().toLowerCase();
+                const safeStat = rawStat === 'inactive' || rawStat === 'draft' ? 'inactive' : 'active';
+                const safeOrd = Math.max(0, Number(body.display_order || 1) || 1);
                 const ins = await env.DB.prepare(
                     'INSERT INTO banners (title, subtitle, tagline, badge, cta_text, cta_link, image_url, image_mobile_url, placement, status, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 )
                     .bind(
                         title,
-                        String(body.subtitle || ''),
-                        String(body.tagline || ''),
-                        String(body.badge_text || body.badge || ''),
-                        String(body.button_text || body.cta_text || 'Explore Collection'),
-                        String(body.link_url || body.cta_link || body.cta_url || '/shop'),
+                        String(body.subtitle || '').trim(),
+                        String(body.tagline || '').trim(),
+                        String(body.badge_text || body.badge || '').trim(),
+                        String(body.button_text || body.cta_text || 'Explore Collection').trim(),
+                        String(body.link_url || body.cta_link || body.cta_url || '/shop').trim(),
                         imgDesk,
                         imgMob,
                         placement,
-                        String(body.status || 'active'),
-                        Number(body.display_order || 1)
+                        safeStat,
+                        safeOrd
                     )
                     .run();
+                const newId = Number(ins.meta?.last_row_id || 0);
+                const savedBanner = newId
+                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(newId).first().catch(() => null)
+                    : null;
                 return jsonResponse(
-                    { success: true, id: Number(ins.meta?.last_row_id || 0), message: 'Banner/slide saved in D1.' },
+                    { success: true, id: newId, banner: savedBanner, message: 'Banner saved live in D1.' },
                     201
                 );
             }
-            if ((action === 'update_banner' || action === 'save_banner') && id > 0) {
+            if (action === 'update_banner' || action === 'save_banner') {
+                if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const cur = await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
                 const nxtTitle = String(body.title !== undefined ? body.title : cur.title || '').trim();
-                const nxtSub = body.subtitle !== undefined ? String(body.subtitle) : String(cur.subtitle || '');
-                const nxtTag = body.tagline !== undefined ? String(body.tagline) : String(cur.tagline || '');
+                const nxtSub = body.subtitle !== undefined ? String(body.subtitle).trim() : String(cur.subtitle || '');
+                const nxtTag = body.tagline !== undefined ? String(body.tagline).trim() : String(cur.tagline || '');
                 const nxtBadge =
                     body.badge_text !== undefined
-                        ? String(body.badge_text)
+                        ? String(body.badge_text).trim()
                         : body.badge !== undefined
-                          ? String(body.badge)
+                          ? String(body.badge).trim()
                           : String(cur.badge || '');
                 const nxtCtaTxt =
                     body.button_text !== undefined
-                        ? String(body.button_text)
+                        ? String(body.button_text).trim()
                         : body.cta_text !== undefined
-                          ? String(body.cta_text)
+                          ? String(body.cta_text).trim()
                           : String(cur.cta_text || 'Explore');
                 const nxtCtaLink =
                     body.link_url !== undefined
-                        ? String(body.link_url)
+                        ? String(body.link_url).trim()
                         : body.cta_link !== undefined
-                          ? String(body.cta_link)
+                          ? String(body.cta_link).trim()
                           : body.cta_url !== undefined
-                            ? String(body.cta_url)
+                            ? String(body.cta_url).trim()
                             : String(cur.cta_link || '/shop');
                 const nxtImg =
                     body.image_url !== undefined
-                        ? String(body.image_url)
+                        ? String(body.image_url).trim()
                         : body.image !== undefined
-                          ? String(body.image)
+                          ? String(body.image).trim()
                           : String(cur.image_url || '/assets/images/product1.png');
                 const nxtMob =
                     body.image_mobile_url !== undefined
-                        ? String(body.image_mobile_url)
+                        ? String(body.image_mobile_url).trim()
                         : body.image_mobile !== undefined
-                          ? String(body.image_mobile)
+                          ? String(body.image_mobile).trim()
                           : String(cur.image_mobile_url || '');
-                const nxtPlace =
+                const nxtPlace = (
                     body.placement !== undefined
                         ? String(body.placement)
                         : body.slot !== undefined
                           ? String(body.slot)
-                          : String(cur.placement || 'hero');
-                const nxtStat = body.status !== undefined ? String(body.status) : String(cur.status || 'active');
+                          : String(cur.placement || 'hero')
+                )
+                    .trim()
+                    .toLowerCase();
+                const rawStat = body.status !== undefined ? String(body.status) : String(cur.status || 'active');
+                const nxtStat =
+                    rawStat.trim().toLowerCase() === 'inactive' || rawStat.trim().toLowerCase() === 'draft'
+                        ? 'inactive'
+                        : 'active';
                 const nxtOrd =
-                    body.display_order !== undefined ? Number(body.display_order) : Number(cur.display_order || 1);
+                    body.display_order !== undefined
+                        ? Math.max(0, Number(body.display_order || 0))
+                        : Number(cur.display_order || 1);
                 await env.DB.prepare(
                     'UPDATE banners SET title = ?, subtitle = ?, tagline = ?, badge = ?, cta_text = ?, cta_link = ?, image_url = ?, image_mobile_url = ?, placement = ?, status = ?, display_order = ? WHERE id = ?'
                 )
@@ -112,17 +152,63 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         id
                     )
                     .run();
-                return jsonResponse({ success: true, id, message: 'Banner updated in D1.' });
+                const updatedBanner = await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1')
+                    .bind(id)
+                    .first()
+                    .catch(() => null);
+                return jsonResponse({ success: true, id, banner: updatedBanner, message: 'Banner updated live in D1.' });
+            }
+            if (action === 'duplicate_banner') {
+                if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
+                const cur = await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(id).first();
+                if (!cur) return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
+                const maxRow = await env.DB.prepare(
+                    'SELECT COALESCE(MAX(display_order), 0) AS mx FROM banners WHERE LOWER(placement) = LOWER(?)'
+                )
+                    .bind(String(cur.placement || 'hero'))
+                    .first()
+                    .catch(() => null);
+                const nextOrd = Number(maxRow?.mx || cur.display_order || 1) + 1;
+                const copyTitle = `${String(cur.title || 'Banner').trim()} (Copy)`;
+                const ins = await env.DB.prepare(
+                    'INSERT INTO banners (title, subtitle, tagline, badge, cta_text, cta_link, image_url, image_mobile_url, placement, status, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                )
+                    .bind(
+                        copyTitle,
+                        String(cur.subtitle || ''),
+                        String(cur.tagline || ''),
+                        String(cur.badge || ''),
+                        String(cur.cta_text || 'Explore Collection'),
+                        String(cur.cta_link || '/shop'),
+                        String(cur.image_url || '/assets/images/product1.png'),
+                        String(cur.image_mobile_url || ''),
+                        String(cur.placement || 'hero'),
+                        'inactive',
+                        nextOrd
+                    )
+                    .run();
+                const newId = Number(ins.meta?.last_row_id || 0);
+                const cloned = newId
+                    ? await env.DB.prepare('SELECT * FROM banners WHERE id = ? LIMIT 1').bind(newId).first().catch(() => null)
+                    : null;
+                return jsonResponse(
+                    { success: true, id: newId, banner: cloned, message: 'Banner duplicated as Inactive draft.' },
+                    201
+                );
             }
             if (action === 'toggle_banner') {
                 if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const cur = await env.DB.prepare('SELECT status FROM banners WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
-                const next = String(body.status || (cur.status === 'active' ? 'inactive' : 'active')).toLowerCase();
+                const rawNext = String(body.status || (cur.status === 'active' ? 'inactive' : 'active'))
+                    .trim()
+                    .toLowerCase();
+                const next = rawNext === 'inactive' || rawNext === 'draft' ? 'inactive' : 'active';
                 await env.DB.prepare('UPDATE banners SET status = ? WHERE id = ?').bind(next, id).run();
                 return jsonResponse({ success: true, id, status: next, message: `Banner marked ${next}.` });
             }
-            if (action === 'reorder_slide' && id > 0) {
+            if (action === 'reorder_slide') {
+                if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const ord = Math.max(0, Number(body.display_order || 0));
                 await env.DB.prepare('UPDATE banners SET display_order = ? WHERE id = ?').bind(ord, id).run();
                 return jsonResponse({ success: true, id, display_order: ord, message: `Slide order set to ${ord}.` });
@@ -134,15 +220,19 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     const bid = Number(typeof it === 'object' ? it.id : it);
-                    const ord = Number(typeof it === 'object' ? (it.display_order ?? i + 1) : i + 1);
+                    const ord = Math.max(0, Number(typeof it === 'object' ? (it.display_order ?? i + 1) : i + 1));
                     if (bid > 0) {
                         await env.DB.prepare('UPDATE banners SET display_order = ? WHERE id = ?').bind(ord, bid).run();
                     }
                 }
-                return jsonResponse({ success: true, message: 'Banners reordered in D1.' });
+                return jsonResponse({ success: true, message: 'Banners reordered live in D1.' });
             }
-            if ((action === 'delete_banner' || action === 'delete_slide') && id > 0) {
+            if (action === 'delete_banner' || action === 'delete_slide') {
+                if (id <= 0) return jsonResponse({ success: false, message: 'Valid banner ID required.' }, 400);
                 const res = await env.DB.prepare('DELETE FROM banners WHERE id = ?').bind(id).run();
+                if (Number(res?.meta?.changes || 0) === 0) {
+                    return jsonResponse({ success: false, message: 'Banner not found.' }, 404);
+                }
                 return jsonResponse({
                     success: true,
                     id,
@@ -493,6 +583,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
         const filterWhere = showAllContent ? '' : " WHERE status = 'active'";
         const [
             banners,
+            allBannerPlacements,
             announcements,
             collections,
             categories,
@@ -505,6 +596,9 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             pubContactRows,
         ] = await Promise.all([
             env.DB.prepare(`SELECT * FROM banners${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
+            env.DB.prepare('SELECT LOWER(COALESCE(placement, \'hero\')) AS placement, LOWER(COALESCE(status, \'active\')) AS status, COUNT(*) AS cnt FROM banners GROUP BY 1, 2')
+                .all()
+                .catch(() => ({ results: [] })),
             env.DB.prepare(`SELECT * FROM announcements${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
             env.DB.prepare(`SELECT * FROM curated_collections${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
             env.DB.prepare(`SELECT * FROM categories${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
@@ -571,10 +665,44 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             bank_ifsc: pubMap.bank_ifsc || '',
             upi_vpa: pubMap.upi_vpa || pubMap.store_upi_id || '',
         };
+        const bannerRows = banners.results || [];
+        const heroOnlyBanners = bannerRows.filter((b) => {
+            const p = String(b.placement || 'hero').trim().toLowerCase();
+            return p === 'hero' || p === 'slider' || p === '';
+        });
+        const shopOnlyBanners = bannerRows.filter((b) => String(b.placement || '').trim().toLowerCase() === 'shop_banner');
+        const sigOnlyBanners = bannerRows.filter((b) => String(b.placement || '').trim().toLowerCase() === 'signature_collection');
+        const configuredPlacements = [];
+        const placementCounts = {
+            all: 0,
+            active: 0,
+            inactive: 0,
+            hero: 0,
+            promo_strip: 0,
+            sidebar: 0,
+            popup: 0,
+            signature_collection: 0,
+            shop_banner: 0,
+        };
+        for (const pr of allBannerPlacements.results || []) {
+            const pl = String(pr.placement || 'hero').trim().toLowerCase();
+            const st = String(pr.status || 'active').trim().toLowerCase();
+            const cnt = Number(pr.cnt || 0);
+            if (cnt > 0 && !configuredPlacements.includes(pl)) configuredPlacements.push(pl);
+            placementCounts.all += cnt;
+            if (st === 'active') placementCounts.active += cnt;
+            else placementCounts.inactive += cnt;
+            if (pl === 'hero' || pl === 'slider' || pl === '') placementCounts.hero += cnt;
+            else if (placementCounts[pl] !== undefined) placementCounts[pl] += cnt;
+        }
         return jsonResponse({
             success: true,
-            hero_banners: banners.results || [],
-            banners: banners.results || [],
+            hero_banners: heroOnlyBanners,
+            shop_banners: shopOnlyBanners,
+            signature_banners: sigOnlyBanners,
+            banners: bannerRows,
+            configured_placements: configuredPlacements,
+            placement_counts: placementCounts,
             announcements: announcements.results || [],
             collections: collections.results || [],
             categories: categories.results || [],

@@ -3521,14 +3521,15 @@ window.showToast = window.showToast || function(msg, type) {
                     </div>
                 </div>
 
-                <div id="dtBannerModalPreviewBox" style="grid-column: 1 / -1; display:none; border:1px solid #E2DFD7; border-radius:8px; overflow:hidden; background:#181512; max-height:140px; position:relative;"></div>
+                <div id="dtBannerModalPreviewBox" style="grid-column: 1 / -1; display:none; border:1px solid #C5A859; border-radius:10px; overflow:hidden; background:#181512; position:relative;"></div>
 
-                <div>
-                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Target Click URL</label>
-                    <input type="text" name="link_url" id="inpLinkUrl" placeholder="/shop?category=paithani" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                <div style="grid-column: 1 / -1;">
+                    <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Target Click URL <span style="font-weight:500;color:#64748B;">(Quick pick below or type custom)</span></label>
+                    <input type="text" name="link_url" id="inpLinkUrl" placeholder="/shop.php?category=Saree" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <div id="dtBannerQuickLinks" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;"></div>
                 </div>
 
-                <div>
+                <div style="grid-column: 1 / -1;">
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Button CTA Text</label>
                     <input type="text" name="button_text" id="inpBtnText" placeholder="Explore Collection" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
@@ -3719,16 +3720,114 @@ function dtMatchesBannerFilter(bannerPlacement, filterPlacement) {
     return bp === fp;
 }
 
-function dtUpdateBannerModalPreview() {
+function dtBroadcastContentSync() {
+    if (typeof BroadcastChannel !== 'undefined') {
+        try {
+            const ch = new BroadcastChannel('dt_content_live_sync');
+            ch.postMessage({ type: 'banners_updated', ts: Date.now() });
+            ch.close();
+        } catch {}
+    }
+}
+
+function dtCssUrlEsc(u) {
+    return String(u || '').replace(/['"\\()]/g, (c) => '\\' + c);
+}
+
+let DT_BANNER_CAT_LINKS = [
+    { label: 'All Shop', url: '/shop.php' },
+    { label: 'Special Offers', url: '/shop.php?sale=1' },
+    { label: 'Reseller Portal', url: '/reseller.php' },
+    { label: 'Wholesale Portal', url: '/wholesale.php' },
+];
+let DT_BANNER_PREVIEW_MODE = 'desktop';
+
+async function dtLoadBannerQuickLinks() {
+    const wrap = document.getElementById('dtBannerQuickLinks');
+    if (!wrap) return;
+    if (DT_BANNER_CAT_LINKS.length <= 4) {
+        try {
+            const r = await fetch('/api/categories.php', { credentials: 'same-origin' });
+            const d = await r.json().catch(() => ({}));
+            const cats = Array.isArray(d.categories) ? d.categories : Array.isArray(d.data) ? d.data : [];
+            cats.slice(0, 8).forEach((c) => {
+                const nm = String(c.name || '').trim();
+                if (!nm) return;
+                const url = '/shop.php?category=' + encodeURIComponent(nm);
+                if (!DT_BANNER_CAT_LINKS.some((x) => x.url === url)) {
+                    DT_BANNER_CAT_LINKS.push({ label: nm, url });
+                }
+                const subs = Array.isArray(c.subcategories) ? c.subcategories : [];
+                subs.slice(0, 6).forEach((sc) => {
+                    const sn = String((sc && sc.name) || sc || '').trim();
+                    if (!sn) return;
+                    const sUrl = '/shop.php?category=' + encodeURIComponent(nm) + '&subcategory=' + encodeURIComponent(sn);
+                    if (!DT_BANNER_CAT_LINKS.some((x) => x.url === sUrl)) {
+                        DT_BANNER_CAT_LINKS.push({ label: nm + ' › ' + sn, url: sUrl });
+                    }
+                });
+            });
+        } catch {}
+    }
+    wrap.innerHTML = DT_BANNER_CAT_LINKS.map((item) =>
+        '<button type="button" data-ql="' + dtBannerEsc(item.url) + '" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid #DFD4B8;background:#FFFDF7;color:#6F5218;cursor:pointer;">' + dtBannerEsc(item.label) + '</button>'
+    ).join('');
+    wrap.querySelectorAll('[data-ql]').forEach((b) => {
+        b.addEventListener('click', () => {
+            const inp = document.getElementById('inpLinkUrl');
+            if (inp) inp.value = b.getAttribute('data-ql') || '/shop.php';
+        });
+    });
+}
+
+function dtAskBannerConfirm(title, msg, confirmLabel) {
+    return new Promise((resolve) => {
+        let m = document.getElementById('dtBannerConfirmModal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'dtBannerConfirmModal';
+            m.style.cssText = 'position:fixed;inset:0;z-index:2800000;background:rgba(15,12,8,0.66);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:16px;';
+            m.innerHTML =
+                '<div style="background:#fff;border:1.5px solid #C5A859;border-radius:14px;max-width:380px;width:100%;overflow:hidden;box-shadow:0 22px 54px rgba(0,0,0,0.35);">' +
+                '<div style="padding:14px 18px;background:linear-gradient(135deg,#181512,#2B2217);border-bottom:1px solid rgba(212,175,55,0.45);color:#F8E7B0;font-weight:800;font-size:0.94rem;" id="dtBcmTitle">Confirm</div>' +
+                '<div style="padding:16px 18px;font-size:0.86rem;color:#334155;line-height:1.45;" id="dtBcmMsg"></div>' +
+                '<div style="padding:12px 18px;background:#FAF8F3;border-top:1px solid #EFEAE0;display:flex;justify-content:flex-end;gap:8px;">' +
+                '<button type="button" id="dtBcmCancel" class="dt-btn-pale" style="font-size:12px;padding:7px 14px;">Cancel</button>' +
+                '<button type="button" id="dtBcmOk" style="background:#DC2626;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-weight:800;font-size:12px;cursor:pointer;">Delete</button>' +
+                '</div></div>';
+            document.body.appendChild(m);
+        }
+        document.getElementById('dtBcmTitle').textContent = title || 'Confirm Action';
+        document.getElementById('dtBcmMsg').textContent = msg || 'Are you sure?';
+        document.getElementById('dtBcmOk').textContent = confirmLabel || 'Confirm';
+        m.style.display = 'flex';
+        const done = (ok) => { m.style.display = 'none'; resolve(ok); };
+        document.getElementById('dtBcmCancel').onclick = () => done(false);
+        document.getElementById('dtBcmOk').onclick = () => done(true);
+        m.onclick = (e) => { if (e.target === m) done(false); };
+    });
+}
+
+function dtUpdateBannerModalPreview(modeOverride) {
+    if (modeOverride) DT_BANNER_PREVIEW_MODE = modeOverride;
     const box = document.getElementById('dtBannerModalPreviewBox');
-    const url = (document.getElementById('inpImageUrl')?.value || '').trim();
+    const deskUrl = (document.getElementById('inpImageUrl')?.value || '').trim();
+    const mobUrl = (document.getElementById('inpMobImageUrl')?.value || '').trim();
+    const url = DT_BANNER_PREVIEW_MODE === 'mobile' && mobUrl ? mobUrl : deskUrl;
     if (!box) return;
-    if (!url) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if (!deskUrl && !mobUrl) { box.style.display = 'none'; box.innerHTML = ''; return; }
     const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(url);
+    const tabs =
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#221C14;border-bottom:1px solid rgba(212,175,55,0.35);font-size:10.5px;">' +
+        '<span style="color:#E7CC7D;font-weight:800;letter-spacing:0.05em;">LIVE PREVIEW (' + (DT_BANNER_PREVIEW_MODE === 'mobile' ? (mobUrl ? 'MOBILE' : 'MOBILE → FALLBACK DESKTOP') : 'DESKTOP') + ')</span>' +
+        '<div style="display:flex;gap:4px;">' +
+        '<button type="button" onclick="dtUpdateBannerModalPreview(\'desktop\')" style="padding:2px 8px;border-radius:999px;border:1px solid #C5A859;font-size:10px;font-weight:800;cursor:pointer;' + (DT_BANNER_PREVIEW_MODE === 'desktop' ? 'background:#D4AF37;color:#181512;' : 'background:transparent;color:#F8E7B0;') + '">Desktop</button>' +
+        '<button type="button" onclick="dtUpdateBannerModalPreview(\'mobile\')" style="padding:2px 8px;border-radius:999px;border:1px solid #C5A859;font-size:10px;font-weight:800;cursor:pointer;' + (DT_BANNER_PREVIEW_MODE === 'mobile' ? 'background:#D4AF37;color:#181512;' : 'background:transparent;color:#F8E7B0;') + '">Mobile' + (mobUrl ? ' ✓' : '') + '</button>' +
+        '</div></div>';
     box.style.display = 'block';
-    box.innerHTML = isVid
-        ? '<video src="' + dtBannerEsc(url) + '" autoplay muted loop playsinline controls style="width:100%;height:140px;object-fit:cover;display:block;"></video>'
-        : '<img src="' + dtBannerEsc(url) + '" onerror="this.style.display=\'none\'" style="width:100%;height:140px;object-fit:cover;display:block;">';
+    box.innerHTML = tabs + (isVid
+        ? '<video src="' + dtBannerEsc(url) + '" autoplay muted loop playsinline controls style="width:100%;height:' + (DT_BANNER_PREVIEW_MODE === 'mobile' ? '180px;object-fit:contain' : '145px;object-fit:cover') + ';display:block;background:#111;"></video>'
+        : '<img src="' + dtBannerEsc(url) + '" onerror="this.style.display=\'none\'" style="width:100%;height:' + (DT_BANNER_PREVIEW_MODE === 'mobile' ? '180px;object-fit:contain' : '145px;object-fit:cover') + ';display:block;background:#181512;">');
 }
 
 async function dtUploadBannerMedia(input, targetId) {
@@ -3917,50 +4016,71 @@ function dtRenderBanners(allBanners) {
         return;
     }
 
-    grid.innerHTML = visible.map(b => {
+    grid.innerHTML = visible.map((b, vIdx) => {
         const id = Number(b.id || 0);
         const title = b.title || '';
         const sub = b.subtitle || '';
         const img = b.image_url || b.image || '/assets/images/product1.png';
+        const mobImg = b.image_mobile_url || b.image_mobile || '';
         const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
-        const link = b.link_url || b.cta_link || b.cta_url || '/shop';
-        const placement = b.placement || 'hero';
+        const link = b.link_url || b.cta_link || b.cta_url || '/shop.php';
+        const placement = String(b.placement || 'hero').trim().toLowerCase();
         const badge = b.badge_text || b.badge || '';
         const bg = b.bg_color || '#181512';
-        const status = b.status || 'active';
+        const status = String(b.status || 'active').trim().toLowerCase();
         const ord = Number(b.display_order || 0);
         const isAct = status === 'active';
-        const vidLayer = isVid
-            ? '<video src="' + dtBannerEsc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;"></video>'
-            : '';
-        const previewStyle = isVid
-            ? 'position:relative;overflow:hidden;background-color:' + dtBannerEsc(bg) + ';'
-            : 'background-image:url(\'' + dtBannerEsc(img) + '\');background-color:' + dtBannerEsc(bg) + ';';
+        const isShopSlide = placement === 'shop_banner';
+        const safeImgUrl = dtCssUrlEsc(img);
+        const previewBlock = isShopSlide
+            ? '<div class="dt-banner-preview" style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:linear-gradient(135deg,#181512 0%,#302618 70%,#493818 100%);min-height:152px;">' +
+                '<div style="flex:1;min-width:0;position:relative;z-index:2;">' +
+                    (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
+                    '<h3 class="dt-banner-title" style="font-size:1rem;margin:6px 0 4px;">' + dtBannerEsc(title) + '</h3>' +
+                    (sub ? '<p class="dt-banner-sub" style="font-size:0.76rem;margin:0;">' + dtBannerEsc(sub) + '</p>' : '') +
+                    (mobImg ? '<span style="display:inline-block;margin-top:6px;font-size:9.5px;font-weight:800;color:#93C5FD;background:rgba(30,58,138,0.45);border:1px solid rgba(147,197,253,0.45);padding:1px 6px;border-radius:999px;">Mobile Ready</span>' : '') +
+                '</div>' +
+                '<div style="width:88px;height:114px;flex-shrink:0;border-radius:10px;overflow:hidden;border:1.5px solid rgba(212,175,55,0.65);background:#120F0B;box-shadow:0 8px 18px rgba(0,0,0,0.4);">' +
+                    (isVid
+                        ? '<video src="' + dtBannerEsc(img) + '" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>'
+                        : '<img src="' + dtBannerEsc(img) + '" alt="' + dtBannerEsc(title) + '" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;">') +
+                '</div>' +
+              '</div>'
+            : '<div class="dt-banner-preview" style="' + (isVid ? 'position:relative;overflow:hidden;background-color:' + dtBannerEsc(bg) + ';' : 'background-image:url(\'' + dtBannerEsc(safeImgUrl) + '\');background-color:' + dtBannerEsc(bg) + ';') + '">' +
+                (isVid ? '<video src="' + dtBannerEsc(img) + '" autoplay muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;"></video>' : '') +
+                (isVid ? '<span style="position:absolute;top:10px;right:10px;z-index:3;background:rgba(15,23,42,0.8);color:#FDE68A;border:1px solid rgba(212,175,55,0.6);font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:0.06em;">VIDEO</span>' : '') +
+                (mobImg ? '<span style="position:absolute;top:10px;left:10px;z-index:3;background:rgba(30,58,138,0.85);color:#DBEAFE;font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:0.04em;">DESKTOP + MOBILE</span>' : '') +
+                '<div class="dt-banner-preview-content" style="position:relative;z-index:2;">' +
+                    (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
+                    '<h3 class="dt-banner-title">' + dtBannerEsc(title) + '</h3>' +
+                    (sub ? '<p class="dt-banner-sub">' + dtBannerEsc(sub) + '</p>' : '') +
+                '</div>' +
+              '</div>';
+        const canUp = vIdx > 0 && activePlacement;
+        const canDown = vIdx < visible.length - 1 && activePlacement;
         return (
             '<div class="dt-banner-card" data-banner-id="' + id + '">' +
-                '<div class="dt-banner-preview" style="' + previewStyle + '">' +
-                    vidLayer +
-                    (isVid ? '<span style="position:absolute;top:10px;right:10px;z-index:3;background:rgba(15,23,42,0.8);color:#FDE68A;border:1px solid rgba(212,175,55,0.6);font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:0.06em;">VIDEO</span>' : '') +
-                    '<div class="dt-banner-preview-content" style="position:relative;z-index:2;">' +
-                        (badge ? '<span class="dt-banner-badge">' + dtBannerEsc(badge) + '</span>' : '') +
-                        '<h3 class="dt-banner-title">' + dtBannerEsc(title) + '</h3>' +
-                        (sub ? '<p class="dt-banner-sub">' + dtBannerEsc(sub) + '</p>' : '') +
-                    '</div>' +
-                '</div>' +
+                previewBlock +
                 '<div class="dt-banner-meta">' +
                     '<div class="dt-banner-props">' +
                         '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Placement:</span><span class="adm-badge gold" style="font-size:10.5px;text-transform:uppercase;">' + dtBannerEsc(placement) + '</span></div>' +
-                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Display Order:</span><span style="font-weight:800;color:#8A681F;">#' + ord + '</span></div>' +
-                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Target URL:</span><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">' + dtBannerEsc(link) + '</code></div>' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Display Order:</span><span style="display:inline-flex;align-items:center;gap:4px;"><strong style="color:#8A681F;">#' + ord + '</strong>' +
+                            (activePlacement
+                                ? '<button type="button" class="dt-btn-pale" style="padding:1px 6px;font-size:11px;line-height:1.2;" title="Move earlier" ' + (canUp ? '' : 'disabled style="opacity:.4;padding:1px 6px;font-size:11px;"') + ' onclick="dtMoveBanner(' + id + ',-1)">&#8593;</button>' +
+                                  '<button type="button" class="dt-btn-pale" style="padding:1px 6px;font-size:11px;line-height:1.2;" title="Move later" ' + (canDown ? '' : 'disabled style="opacity:.4;padding:1px 6px;font-size:11px;"') + ' onclick="dtMoveBanner(' + id + ',1)">&#8595;</button>'
+                                : '') +
+                        '</span></div>' +
+                        '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Target URL:</span><a href="' + dtBannerEsc(link) + '" target="_blank" rel="noopener" style="font-size:11px;background:#F8FAFC;border:1px solid #E2E8F0;padding:2px 6px;border-radius:4px;color:#1D4ED8;text-decoration:none;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="Open ' + dtBannerEsc(link) + '">' + dtBannerEsc(link) + ' &#8599;</a></div>' +
                         '<div class="dt-prop-row"><span style="font-weight:700;color:#1E293B;">Status:</span>' +
                             (isAct
                                 ? '<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#15803D;font-size:11.5px;"><span style="width:7px;height:7px;border-radius:50%;background:#15803D;"></span> Active</span>'
                                 : '<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#94A3B8;font-size:11.5px;"><span style="width:7px;height:7px;border-radius:50%;background:#94A3B8;"></span> Inactive</span>') +
                         '</div>' +
                     '</div>' +
-                    '<div class="dt-banner-actions">' +
+                    '<div class="dt-banner-actions" style="flex-wrap:wrap;gap:6px;">' +
                         '<button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick="dtToggleBanner(' + id + ',\'' + dtBannerEsc(status) + '\',this)">' + (isAct ? 'Deactivate' : 'Activate') + '</button>' +
                         '<button type="button" class="dt-btn-pale" style="font-size:11.5px;" onclick="dtEditBannerById(' + id + ')">Edit</button>' +
+                        '<button type="button" class="dt-btn-pale" style="font-size:11.5px;" title="Duplicate as draft" onclick="dtDuplicateBanner(' + id + ',this)">Copy</button>' +
                         '<button type="button" class="dt-btn-danger" style="font-size:11.5px;" title="Delete banner" onclick="dtDeleteBanner(' + id + ',this)">' +
                             '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>' +
                         '</button>' +
@@ -3972,14 +4092,25 @@ function dtRenderBanners(allBanners) {
 }
 
 async function dtLoadLiveBanners() {
+    const grid = document.getElementById('dtBannerGrid');
     try {
         const res = await fetch('/api/content.php?action=banners&all=1', { credentials: 'same-origin', cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json().catch(() => null);
         if (data && data.success && Array.isArray(data.banners)) {
             dtRenderBanners(data.banners);
+        } else {
+            throw new Error((data && data.message) || 'Invalid banner response.');
         }
-    } catch { /* keep current view if offline */ }
+    } catch (err) {
+        if (grid && DT_LIVE_BANNERS.length === 0) {
+            grid.innerHTML =
+                '<div style="grid-column:1/-1;background:#FFF7F7;border:1.5px solid #FECACA;border-radius:12px;padding:28px;text-align:center;color:#991B1B;">' +
+                '<div style="font-weight:800;margin-bottom:6px;">Could not load live banners (' + dtBannerEsc(err.message || 'error') + ')</div>' +
+                '<button type="button" class="dt-btn-gold" onclick="dtLoadLiveBanners()">Retry Loading</button>' +
+                '</div>';
+        }
+    }
     finally { if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady(); }
 }
 
@@ -3994,6 +4125,7 @@ async function dtToggleBanner(id, curStatus, btn) {
         const next = curStatus === 'active' ? 'inactive' : 'active';
         const data = await dtBannerApiPost({ action: 'toggle_banner', id: Number(id), status: next });
         dtBannerNotify(data.message || ('Banner marked ' + next + '.'), 'success');
+        dtBroadcastContentSync();
         await dtLoadLiveBanners();
     } catch (err) {
         dtBannerNotify(err.message || 'Could not update banner status.', 'error');
@@ -4001,12 +4133,54 @@ async function dtToggleBanner(id, curStatus, btn) {
     }
 }
 
+async function dtDuplicateBanner(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const data = await dtBannerApiPost({ action: 'duplicate_banner', id: Number(id) });
+        dtBannerNotify(data.message || 'Banner duplicated as draft.', 'success');
+        dtBroadcastContentSync();
+        await dtLoadLiveBanners();
+    } catch (err) {
+        dtBannerNotify(err.message || 'Could not duplicate banner.', 'error');
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function dtMoveBanner(id, dir) {
+    const activePlacement = String(new URLSearchParams(window.location.search).get('placement') || DT_BANNER_PLACEMENT || '').trim().toLowerCase();
+    const list = DT_LIVE_BANNERS
+        .filter(b => dtMatchesBannerFilter(b.placement, activePlacement))
+        .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0) || Number(a.id || 0) - Number(b.id || 0));
+    const idx = list.findIndex(b => Number(b.id) === Number(id));
+    const swapIdx = idx + dir;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= list.length) return;
+    const reordered = list.slice();
+    const tmp = reordered[idx];
+    reordered[idx] = reordered[swapIdx];
+    reordered[swapIdx] = tmp;
+    const items = reordered.map((b, i) => ({ id: Number(b.id), display_order: i + 1 }));
+    try {
+        await dtBannerApiPost({ action: 'reorder_banners', items });
+        dtBannerNotify('Display order updated live!', 'success');
+        dtBroadcastContentSync();
+        await dtLoadLiveBanners();
+    } catch (err) {
+        dtBannerNotify(err.message || 'Could not reorder banners.', 'error');
+    }
+}
+
 async function dtDeleteBanner(id, btn) {
-    if (!confirm('Are you sure you want to permanently delete banner #' + id + '?')) return;
+    const ok = await dtAskBannerConfirm(
+        'Delete Banner #' + id,
+        'Permanently delete banner #' + id + ' from Cloudflare D1? Storefront sliders will update immediately.',
+        'Delete Permanently'
+    );
+    if (!ok) return;
     if (btn) btn.disabled = true;
     try {
         const data = await dtBannerApiPost({ action: 'delete_banner', id: Number(id) });
         dtBannerNotify(data.message || 'Banner deleted from database.', 'success');
+        dtBroadcastContentSync();
         await dtLoadLiveBanners();
     } catch (err) {
         dtBannerNotify(err.message || 'Could not delete banner.', 'error');
@@ -4035,6 +4209,7 @@ async function dtSeedDefaultPlacement(placement, btn) {
             await dtBannerApiPost({ action: 'create_banner', placement, status: 'active', ...it });
         }
         dtBannerNotify('Loaded 3 editable items into D1!', 'success');
+        dtBroadcastContentSync();
         await dtLoadLiveBanners();
     } catch (err) {
         dtBannerNotify(err.message || 'Could not seed defaults.', 'error');
@@ -4061,7 +4236,8 @@ function openBannerModal() {
     document.getElementById('btnSubmitModal').textContent = 'Create Banner';
     document.getElementById('bannerModal').style.display = 'flex';
     dtUpdatePlacementSizeHints();
-    dtUpdateBannerModalPreview();
+    dtUpdateBannerModalPreview('desktop');
+    dtLoadBannerQuickLinks();
 }
 
 function openEditBannerModal(banner) {
@@ -4083,7 +4259,8 @@ function openEditBannerModal(banner) {
     document.getElementById('btnSubmitModal').textContent = 'Update Banner';
     document.getElementById('bannerModal').style.display = 'flex';
     dtUpdatePlacementSizeHints();
-    dtUpdateBannerModalPreview();
+    dtUpdateBannerModalPreview('desktop');
+    dtLoadBannerQuickLinks();
 }
 
 function closeBannerModal() {
@@ -4132,6 +4309,7 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 const data = await dtBannerApiPost(payload);
                 dtBannerNotify(data.message || 'Banner saved to database.', 'success');
+                dtBroadcastContentSync();
                 closeBannerModal();
                 await dtLoadLiveBanners();
             } catch (err) {
