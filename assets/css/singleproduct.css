@@ -1083,6 +1083,54 @@ button {
     gap: 8px;
 }
 
+/* Reviews Wave 52: minimal luxury empty review card + obsidian-gold CTA pill */
+#pdpReviewsSection .pdp-section-badge-pill,
+#pdpReviewsSection .pdp-section-subtitle,
+#pdpReviewsSection .pdp-rev-empty-heading,
+#pdpReviewsSection .pdp-rev-empty-text {
+    display: none !important;
+}
+#pdpReviewsSection .pdp-reviews-empty-hero {
+    padding: 22px 18px !important;
+    gap: 16px !important;
+    border-radius: 16px !important;
+    background: linear-gradient(180deg, #fffdf8 0%, #faf3e2 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    box-shadow: 0 8px 24px rgba(138, 104, 31, 0.08) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 9px !important;
+    padding: 13px 30px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 50%, #1b1610 100%) !important;
+    color: #f8e5a0 !important;
+    border: 1.5px solid #d4af37 !important;
+    font-size: 0.84rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    box-shadow: 0 8px 22px rgba(27, 22, 16, 0.28), inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+    cursor: pointer !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn svg {
+    stroke: #f8e5a0 !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 12px 26px rgba(138, 104, 31, 0.34) !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn:active {
+    transform: scale(0.97) !important;
+}
+
 .pdp-brand-tag {
     display: none !important;
     font-size: 0.64rem;
@@ -4724,7 +4772,55 @@ button {
         padding: 10px 10px 14px !important;
         gap: 8px !important;
     }
-    .pdp-brand-tag {
+    /* Reviews Wave 52: minimal luxury empty review card + obsidian-gold CTA pill */
+#pdpReviewsSection .pdp-section-badge-pill,
+#pdpReviewsSection .pdp-section-subtitle,
+#pdpReviewsSection .pdp-rev-empty-heading,
+#pdpReviewsSection .pdp-rev-empty-text {
+    display: none !important;
+}
+#pdpReviewsSection .pdp-reviews-empty-hero {
+    padding: 22px 18px !important;
+    gap: 16px !important;
+    border-radius: 16px !important;
+    background: linear-gradient(180deg, #fffdf8 0%, #faf3e2 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.36) !important;
+    box-shadow: 0 8px 24px rgba(138, 104, 31, 0.08) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 9px !important;
+    padding: 13px 30px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 50%, #1b1610 100%) !important;
+    color: #f8e5a0 !important;
+    border: 1.5px solid #d4af37 !important;
+    font-size: 0.84rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    box-shadow: 0 8px 22px rgba(27, 22, 16, 0.28), inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+    cursor: pointer !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn svg {
+    stroke: #f8e5a0 !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 12px 26px rgba(138, 104, 31, 0.34) !important;
+}
+#pdpReviewsSection .pdp-write-rev-gold-btn:active {
+    transform: scale(0.97) !important;
+}
+
+.pdp-brand-tag {
     display: none !important;
         font-size: 0.6rem !important;
         letter-spacing: 0.08em !important;
