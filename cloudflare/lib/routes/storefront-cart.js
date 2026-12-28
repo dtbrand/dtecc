@@ -384,6 +384,62 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                 warnings: [],
             });
         }
+        // Wave 66: Auto-normalize Guest cart items when synced/merged into a Wholesaler account (snaps qty to valid MCQ & converts to assorted lot).
+        // NOTE: orders.php remains strictly enforcing MCQ without auto-adjusting!
+        if (
+            (action === 'sync' || action === 'save' || action === 'merge') &&
+            session.userRole === 'wholesale' &&
+            items.length > 0
+        ) {
+            const pIds = [...new Set(items.map((x) => Number(x.product_id || x.id)).filter((n) => n > 0))];
+            if (pIds.length > 0) {
+                const ph = pIds.map(() => '?').join(',');
+                const [pRes, vRes] = await Promise.all([
+                    env.DB.prepare(`SELECT id, selling_type, moq_single FROM products WHERE id IN (${ph})`)
+                        .bind(...pIds)
+                        .all(),
+                    env.DB.prepare(`SELECT product_id, color_name, size_name, mcq_ratio, status FROM product_variants WHERE product_id IN (${ph})`)
+                        .bind(...pIds)
+                        .all()
+                        .catch(() => ({ results: [] })),
+                ]);
+                const pById = new Map((pRes.results || []).map((r) => [Number(r.id), r]));
+                const vByPid = new Map();
+                for (const vr of vRes.results || []) {
+                    if (String(vr.status || 'active').toLowerCase().trim() !== 'active') continue;
+                    const pid = Number(vr.product_id || 0);
+                    if (!vByPid.has(pid)) vByPid.set(pid, []);
+                    vByPid.get(pid).push(vr);
+                }
+                const normForWs = items.map((it) => {
+                    const pid = Number(it.product_id || it.id || 0);
+                    const pMeta = pById.get(pid);
+                    if (!pMeta || String(pMeta.selling_type || 'single_piece') === 'full_set') return it;
+                    const aVars = vByPid.get(pid) || [];
+                    const liveMcq =
+                        aVars.length > 0
+                            ? aVars.reduce((s, v) => s + Math.max(1, Number(v.mcq_ratio || 1)), 0)
+                            : Math.max(1, Number(pMeta.moq_single || 1));
+                    const curQty = Math.max(1, Number(it.qty || it.quantity || 1));
+                    const targetQty =
+                        curQty < liveMcq || curQty % liveMcq !== 0
+                            ? Math.max(liveMcq, Math.ceil(curQty / liveMcq) * liveMcq)
+                            : curQty;
+                    const uCols = [...new Set(aVars.map((v) => String(v.color_name || '').trim()).filter(Boolean))];
+                    const uSzs = [...new Set(aVars.map((v) => String(v.size_name || '').trim()).filter(Boolean))];
+                    const needsAssort = Boolean(it.variant_id) || !/^All (?:Configured )?Color/i.test(String(it.color || ''));
+                    return {
+                        ...it,
+                        variant_id: needsAssort ? null : it.variant_id,
+                        color: needsAssort ? (uCols.length ? `All Colors (${uCols.length})` : 'All Colors') : it.color,
+                        size: needsAssort ? (uSzs.length ? `All Sizes (${uSzs.length})` : '') : it.size,
+                        qty: targetQty,
+                        quantity: targetQty,
+                    };
+                });
+                items = await saveStoredCart(normForWs);
+            }
+        }
         const auditRes = await validateAndPriceCartOrOrderItems(env, items, session);
         if (auditRes.forbidden) {
             return jsonResponse(

@@ -311,6 +311,263 @@
         };
     }
 
+    var ROLE_SIG_KEY = 'dt_cart_role_sig';
+    var _reconcilingRole = false;
+
+    function getActiveCartRole() {
+        var authObj = window.DT_LOGGED_USER || window.DT_AUTH_USER || window.DT_CURRENT_USER || window.b2bUser || null;
+        if (!authObj) {
+            try {
+                var storedAuth = JSON.parse(localStorage.getItem('dtbrands_user') || 'null');
+                if (storedAuth && typeof storedAuth === 'object') authObj = storedAuth;
+            } catch (e) {}
+        }
+        var r = String(
+            window.DT_USER_ROLE ||
+                window.currentUserRole ||
+                (window.isWholesaleUser ? 'wholesale' : '') ||
+                (authObj && (authObj.type || authObj.role)) ||
+                ''
+        )
+            .toLowerCase()
+            .trim();
+        if (!r && window.location) {
+            if (/\/wholesale/i.test(window.location.pathname)) r = 'wholesale';
+            else if (/\/retailer/i.test(window.location.pathname)) r = 'retailer';
+            else if (/\/reseller/i.test(window.location.pathname)) r = 'reseller';
+        }
+        if (r === 'wholesaler') r = 'wholesale';
+        if (r === 'retail') r = 'customer';
+        if (!r) r = 'guest';
+        if (window.isWholesaleUser && r === 'guest') r = 'wholesale';
+        return r;
+    }
+
+    function computeLiveMcqForRole(prod, role) {
+        if (!prod || role !== 'wholesale') return 1;
+        var pVars = Array.isArray(prod.variants)
+            ? prod.variants.filter(function (v) {
+                  return v && String(v.status || 'active').toLowerCase().trim() === 'active';
+              })
+            : [];
+        if (pVars.length > 0) {
+            var sumRatio = pVars.reduce(function (s, v) {
+                return s + Math.max(1, parseInt(v.mcq_ratio || 1, 10) || 1);
+            }, 0);
+            if (sumRatio > 0) return sumRatio;
+        }
+        return Math.max(1, parseInt(prod.wholesaler_mcq || prod.moq_single || prod.moq || 1, 10) || 1);
+    }
+
+    function applyRoleRulesToCart(items, prodMap, role) {
+        var isTrade = role === 'admin' || role === 'wholesale' || role === 'retailer';
+        var changed = false;
+        var removedCount = 0;
+        var next = [];
+
+        (items || []).forEach(function (it) {
+            if (!it || typeof it !== 'object') return;
+            var pid = parseInt(it.product_id || it.id, 10);
+            if (!pid) return;
+            var prod = prodMap[pid];
+            if (!prod) {
+                next.push(it);
+                return;
+            }
+            var isFullSet = String(prod.selling_type || it.selling_type || 'single_piece') === 'full_set';
+            if (isFullSet && (!isTrade || prod.is_purchasable === false)) {
+                changed = true;
+                removedCount++;
+                return;
+            }
+            var activeVars = Array.isArray(prod.variants)
+                ? prod.variants.filter(function (v) {
+                      return v && String(v.status || 'active').toLowerCase().trim() === 'active';
+                  })
+                : [];
+            var unitPrice = Number(prod.effective_price ?? prod.price ?? 0);
+            if (unitPrice <= 0) unitPrice = parsePriceNum(it.per_piece_price || it.price || 0);
+
+            if (isFullSet) {
+                var fsPieces = Math.max(
+                    1,
+                    parseInt(prod.full_set_pieces || prod.moq_full_set || activeVars.length || it.full_set_pieces || 1, 10) || 1
+                );
+                var setPrice = Math.round(unitPrice * fsPieces * 100) / 100;
+                if (Math.abs(parsePriceNum(it.price) - setPrice) > 0.01 || it.full_set_pieces !== fsPieces) {
+                    it.price = setPrice;
+                    it.per_piece_price = unitPrice;
+                    it.full_set_pieces = fsPieces;
+                    it.selling_type = 'full_set';
+                    it.product_type = 'full_set';
+                    it.mcq = 1;
+                    it.variant_id = null;
+                    changed = true;
+                }
+                next.push(it);
+                return;
+            }
+
+            if (role === 'wholesale') {
+                var liveMcq = computeLiveMcqForRole(prod, role);
+                var curQty = Math.max(1, parseInt(it.qty || it.quantity || 1, 10) || 1);
+                var targetQty = curQty < liveMcq || curQty % liveMcq !== 0 ? Math.max(liveMcq, Math.ceil(curQty / liveMcq) * liveMcq) : curQty;
+                var uniqCols = [];
+                var uniqSzs = [];
+                activeVars.forEach(function (v) {
+                    var c = String(v.color_name || v.color || '').trim();
+                    var s = String(v.size_name || v.size || '').trim();
+                    if (c && uniqCols.indexOf(c) === -1) uniqCols.push(c);
+                    if (s && uniqSzs.indexOf(s) === -1) uniqSzs.push(s);
+                });
+                var cCount = uniqCols.length || (Array.isArray(prod.colors) ? prod.colors.length : 0);
+                var sCount = uniqSzs.length || (Array.isArray(prod.sizes) ? prod.sizes.length : 0);
+                var targetColor = cCount > 0 ? 'All Colors (' + cCount + ')' : 'All Colors';
+                var targetSize = sCount > 0 ? 'All Sizes (' + sCount + ')' : '';
+                if (
+                    Math.abs(parsePriceNum(it.price) - unitPrice) > 0.01 ||
+                    curQty !== targetQty ||
+                    Number(it.mcq || 1) !== liveMcq ||
+                    it.variant_id != null ||
+                    String(it.color || '') !== targetColor
+                ) {
+                    it.price = unitPrice;
+                    it.per_piece_price = unitPrice;
+                    it.qty = targetQty;
+                    it.quantity = targetQty;
+                    it.mcq = liveMcq;
+                    it.variant_id = null;
+                    it.color = targetColor;
+                    it.size = targetSize;
+                    it.is_wholesale_lot = true;
+                    it.selling_type = 'single_piece';
+                    it.product_type = 'single_piece';
+                    if (prod.primary_image || prod.image) it.image = prod.primary_image || prod.image;
+                    changed = true;
+                }
+                next.push(it);
+                return;
+            }
+
+            // Guest / Customer / Reseller / Retailer single-piece rules
+            var wasAssorted = /^All (?:Configured )?Color/i.test(String(it.color || '')) || it.is_wholesale_lot === true;
+            var oldMcq = Number(it.mcq || 1);
+            if (Math.abs(parsePriceNum(it.price) - unitPrice) > 0.01 || oldMcq !== 1 || wasAssorted) {
+                it.price = unitPrice;
+                it.per_piece_price = unitPrice;
+                it.mcq = 1;
+                delete it.is_wholesale_lot;
+                if (wasAssorted) {
+                    var pickV =
+                        activeVars.find(function (v) {
+                            return Number(v.stock_qty || 0) > 0;
+                        }) || activeVars[0];
+                    if (pickV) {
+                        it.variant_id = pickV.id || pickV.variant_id || null;
+                        it.color = String(pickV.color_name || pickV.color || '');
+                        it.size = String(pickV.size_name || pickV.size || '');
+                        if (pickV.image) it.image = pickV.image;
+                    } else {
+                        it.color = (Array.isArray(prod.colors) && prod.colors[0]) || '';
+                        it.size = '';
+                    }
+                    // When stepping down from wholesale MCQ lot to retail/customer, clamp qty to sane default 1 if it was auto-bumped
+                    if (oldMcq > 1 && Number(it.qty || 1) === oldMcq) it.qty = 1;
+                }
+                changed = true;
+            }
+            next.push(it);
+        });
+        return { items: next, changed: changed, removedCount: removedCount };
+    }
+
+    function reconcileCartForActiveRole(opts) {
+        opts = opts || {};
+        if (_reconcilingRole) return Promise.resolve(false);
+        var items = readJsonList(CART_KEY);
+        var role = getActiveCartRole();
+        var prevRole = '';
+        try {
+            prevRole = localStorage.getItem(ROLE_SIG_KEY) || '';
+        } catch (e) {}
+        if (items.length === 0) {
+            try {
+                localStorage.setItem(ROLE_SIG_KEY, role);
+            } catch (e) {}
+            return Promise.resolve(false);
+        }
+        _reconcilingRole = true;
+        var catalog = (window.allProducts || window.shopProductsData || window.catalogProducts || []);
+        var prodMap = {};
+        catalog.forEach(function (p) {
+            if (p && (p.id || p.product_id)) prodMap[parseInt(p.id || p.product_id, 10)] = p;
+        });
+        var missingIds = [];
+        items.forEach(function (it) {
+            var pid = parseInt(it.product_id || it.id, 10);
+            if (pid > 0 && (!prodMap[pid] || !Array.isArray(prodMap[pid].variants)) && missingIds.indexOf(pid) === -1) {
+                missingIds.push(pid);
+            }
+        });
+        var fetchP = missingIds.length
+            ? Promise.all(
+                  missingIds.map(function (pid) {
+                      return fetch('/api/products.php?id=' + encodeURIComponent(pid), {
+                          credentials: 'same-origin',
+                          cache: 'no-store',
+                      })
+                          .then(function (r) {
+                              return r.json().catch(function () {
+                                  return null;
+                              });
+                          })
+                          .then(function (res) {
+                              if (res && res.success && res.product) prodMap[pid] = res.product;
+                          })
+                          .catch(function () {});
+                  })
+              )
+            : Promise.resolve();
+
+        return fetchP
+            .then(function () {
+                var result = applyRoleRulesToCart(items, prodMap, role);
+                try {
+                    localStorage.setItem(ROLE_SIG_KEY, role);
+                } catch (e) {}
+                if (result.changed || opts.forceServerSync) {
+                    writeJsonList(CART_KEY, result.items);
+                    dtSyncBadges('role_reconcile');
+                    if (typeof window.renderCart === 'function') window.renderCart();
+                    if (typeof window.renderCartPage === 'function') window.renderCartPage();
+                    if (typeof window.renderCheckoutItems === 'function') window.renderCheckoutItems();
+                    if (result.changed) {
+                        var rLabel =
+                            role === 'wholesale'
+                                ? 'Wholesale MCQ & price'
+                                : role === 'retailer'
+                                  ? 'Retailer price'
+                                  : role === 'reseller'
+                                    ? 'Reseller price'
+                                    : role === 'customer'
+                                      ? 'Customer price'
+                                      : 'Guest price';
+                        dtToast('Cart updated: ' + rLabel + (result.removedCount ? ' (Full Set removed)' : ''), 'info');
+                        if (opts.skipServerSync !== true) {
+                            syncCartWithServer(result.items);
+                        }
+                    }
+                } else if (prevRole && prevRole !== role && opts.skipServerSync !== true) {
+                    syncCartWithServer(result.items);
+                }
+                return result.changed;
+            })
+            .finally(function () {
+                _reconcilingRole = false;
+            });
+    }
+    window.dtReconcileCartForActiveRole = reconcileCartForActiveRole;
+
     function syncCartWithServer(cartItems) {
         clearTimeout(_cartSyncTimer);
         _cartSyncTimer = setTimeout(function () {
@@ -375,6 +632,12 @@
                                     String(loc.color || '') === String(srv.color || '')
                                 );
                             });
+                            if (!match) {
+                                // Wave 66: Server may have converted a single guest color into a Wholesale assorted lot
+                                match = current.find(function (loc) {
+                                    return parseInt(loc.product_id || loc.id, 10) === srvPid;
+                                });
+                            }
                             if (!match) return;
                             var syncedPrice =
                                 isFullSetSrv && Number(srv.set_price) > 0
@@ -388,6 +651,24 @@
                                 match.per_piece_price = Number(srv.unit_price);
                                 changed = true;
                             }
+                            if (Number(srv.qty) > 0 && Number(match.qty || 1) !== Number(srv.qty)) {
+                                match.qty = Number(srv.qty);
+                                match.quantity = Number(srv.qty);
+                                changed = true;
+                            }
+                            if (srv.color !== undefined && String(match.color || '') !== String(srv.color || '')) {
+                                match.color = String(srv.color || '');
+                                changed = true;
+                            }
+                            if (srv.size !== undefined && String(match.size || '') !== String(srv.size || '')) {
+                                match.size = String(srv.size || '');
+                                changed = true;
+                            }
+                            var srvVid = srv.variant_id ? parseInt(srv.variant_id, 10) : null;
+                            if ((match.variant_id ? parseInt(match.variant_id, 10) : null) !== srvVid) {
+                                match.variant_id = srvVid;
+                                changed = true;
+                            }
                             if (isFullSetSrv && Number(srv.full_set_pieces) > 0) {
                                 var fsPieces = Number(srv.full_set_pieces);
                                 if (Number(match.full_set_pieces || 0) !== fsPieces) {
@@ -395,8 +676,8 @@
                                     changed = true;
                                 }
                             }
-                            if (!isFullSetSrv && Number(srv.mcq) > 1 && Number(match.mcq || 1) !== Number(srv.mcq)) {
-                                match.mcq = Number(srv.mcq);
+                            if (!isFullSetSrv && Number(srv.mcq || 1) >= 1 && Number(match.mcq || 1) !== Number(srv.mcq || 1)) {
+                                match.mcq = Number(srv.mcq || 1);
                                 changed = true;
                             }
                             if (Array.isArray(srv.assortment_components) && srv.assortment_components.length > 0) {
@@ -408,7 +689,12 @@
                             writeJsonList(CART_KEY, current);
                             dtSyncBadges();
                             if (typeof window.renderCart === 'function') window.renderCart();
+                            if (typeof window.renderCartPage === 'function') window.renderCartPage();
+                            if (typeof window.renderCheckoutItems === 'function') window.renderCheckoutItems();
                         }
+                    } else if (res.success === false) {
+                        // Server rejected un-reconciled Guest cart (e.g. Wholesale MCQ mismatch) -> auto-reconcile & re-sync
+                        reconcileCartForActiveRole({ skipServerSync: true });
                     }
                 })
                 .catch(function () {});
@@ -1057,9 +1343,11 @@
                     var mappedCart = res.items.map(mapServerCartItem);
                     writeJsonList(CART_KEY, mappedCart);
                     dtSyncBadges();
+                    if (typeof window.renderCart === 'function') window.renderCart();
+                    if (typeof window.renderCartPage === 'function') window.renderCartPage();
                 } else if (localItems.length > 0) {
-                    // First-time bridge: push pre-existing local bag into SQL cart_items for role pricing
-                    syncCartWithServer(localItems);
+                    // First-time bridge: reconcile role prices/MCQ locally first, then push into SQL cart_items
+                    reconcileCartForActiveRole({ forceServerSync: true });
                 }
             })
             .catch(function () {});
@@ -1177,6 +1465,7 @@
     function init() {
         dtSyncBadges();
         wireProductCards();
+        reconcileCartForActiveRole({ skipServerSync: true });
         hydrateFromServer();
 
         if (typeof MutationObserver !== 'undefined' && document.body) {
