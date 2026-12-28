@@ -20,7 +20,7 @@ import {
     slugify,
     verifyToken,
 } from '../utils.js';
-import { createCloudBackup, getStorageStatus } from '../storage.js';
+import { createCloudBackup, deleteCloudObject, getStorageStatus } from '../storage.js';
 import { buildAdminDashboardPayload } from '../admin-data.js';
 import {
     buildInvoicePdfBytes,
@@ -2262,6 +2262,22 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 const backup = await createCloudBackup(env, session.admin.email);
                 return jsonResponse({ success: true, backup, message: `Cloud backup stored: ${backup.file_key}` });
             }
+            if (action === 'backup_delete') {
+                const fileKey = String(body.file || body.file_key || '').trim();
+                if (!fileKey || !fileKey.startsWith('backups/') || fileKey.includes('..')) {
+                    return jsonResponse({ success: false, message: 'Invalid backup file key.' }, 400);
+                }
+                const existing = await env.DB.prepare('SELECT file_key FROM media_files WHERE file_key = ? LIMIT 1')
+                    .bind(fileKey)
+                    .first()
+                    .catch(() => null);
+                if (!existing) {
+                    return jsonResponse({ success: false, message: 'Backup snapshot not found.' }, 404);
+                }
+                await deleteCloudObject(env, fileKey);
+                await logAudit(env, session.admin.email, 'backup_delete', 'system', fileKey, 'Deleted cloud backup snapshot', request);
+                return jsonResponse({ success: true, deleted: fileKey, message: `Deleted snapshot: ${fileKey.split('/').pop()}` });
+            }
             if (action === 'db_optimize') {
                 const tblRows = await env.DB.prepare(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC"
@@ -2857,6 +2873,31 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     ['Orphan Auto-Cleanup', 'Enabled on Force Delete'],
                     ['Static Asset Caching', '1 Year Immutable CDN'],
                 ],
+            });
+        }
+        if (action === 'backups') {
+            const rowsRes = await env.DB.prepare(
+                "SELECT file_key, filename, size_bytes, content_type, uploaded_by, created_at FROM media_files WHERE file_key LIKE 'backups/%' ORDER BY id DESC LIMIT 100"
+            )
+                .all()
+                .catch(() => ({ results: [] }));
+            const backups = (rowsRes.results || []).map((r) => ({
+                file_key: String(r.file_key || ''),
+                filename: String(r.filename || String(r.file_key || '').split('/').pop()),
+                size_bytes: Number(r.size_bytes || 0),
+                content_type: String(r.content_type || 'application/json'),
+                created_by: String(r.uploaded_by || 'admin'),
+                created_at: String(r.created_at || ''),
+                download_url: '/media/' + encodeURIComponent(String(r.file_key || '')),
+                status: 'SUCCESS',
+            }));
+            const totalBytes = backups.reduce((sum, b) => sum + b.size_bytes, 0);
+            return jsonResponse({
+                success: true,
+                total_count: backups.length,
+                total_bytes: totalBytes,
+                last_backup: backups[0] || null,
+                backups,
             });
         }
         if (action === 'cache') {
