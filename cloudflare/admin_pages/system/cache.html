@@ -3008,9 +3008,9 @@ window.showToast = window.showToast || function(msg, type) {
                 <div>
                     <h1 class="adm-page-title" style="display:flex;align-items:center;gap:8px;margin:0;">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                        Cache & OPcache Manager
+                        Cloudflare Edge Cache Manager
                     </h1>
-                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Purge OPcache bytecode, application cache, and view live hit-rate statistics.</p>
+                    <p class="adm-page-subtitle" style="margin:4px 0 0;color:#64748B;font-size:.82rem;">Invalidate live catalog cache, brand/pricing config caches, and expired D1 admin sessions.</p>
                 </div>
                 <a href="/admin/system/" class="sys-btn-pale">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -3018,44 +3018,42 @@ window.showToast = window.showToast || function(msg, type) {
                 </a>
             </div>
 
-            <!-- OPcache Stats Grid -->
-            <div class="sys-health-grid" style="margin-bottom:20px;">
-                <div class="sys-health-card fail">
-                    <div class="sys-health-icon fail">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <!-- Live Edge Cache Stats Grid (hydrated from /api/system.php?action=cache) -->
+            <div class="sys-health-grid" id="sysCacheGrid" style="margin-bottom:20px;">
+                <div class="sys-health-card pass">
+                    <div class="sys-health-icon pass">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                     </div>
-                    <div class="sys-health-label">OPcache Status</div>
-                    <div class="sys-health-value">Disabled</div>
-                    <div class="sys-health-meta">PHP OPcache Bytecode</div>
-                </div>
-                <div class="sys-health-card unknown">
-                    <div class="sys-health-icon warn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                    </div>
-                    <div class="sys-health-label">Hit Rate</div>
-                    <div class="sys-health-value">0%</div>
-                    <div class="sys-health-meta">0 scripts cached</div>
+                    <div class="sys-health-label">Edge Runtime Cache</div>
+                    <div class="sys-health-value">Loading…</div>
+                    <div class="sys-health-meta">Cloudflare Workers isolate</div>
                 </div>
                 <div class="sys-health-card pass">
                     <div class="sys-health-icon pass">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/></svg>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                     </div>
-                    <div class="sys-health-label">OPcache Memory</div>
-                    <div class="sys-health-value">0 MB</div>
-                    <div class="sys-health-meta">0% of 0 MB used</div>
+                    <div class="sys-health-label">Indexed Products</div>
+                    <div class="sys-health-value">—</div>
+                    <div class="sys-health-meta">Auto-invalidates on save</div>
+                </div>
+                <div class="sys-health-card pass">
+                    <div class="sys-health-icon pass">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <div class="sys-health-label">Admin Sessions (D1)</div>
+                    <div class="sys-health-value">—</div>
+                    <div class="sys-health-meta">Checking expired sessions…</div>
                 </div>
                 <div class="sys-health-card pass">
                     <div class="sys-health-icon pass">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                     </div>
-                    <div class="sys-health-label">PHP Memory Usage</div>
-                    <div class="sys-health-value">4.00 MB</div>
-                    <div class="sys-health-meta">Peak: 4.00 MB</div>
+                    <div class="sys-health-label">Object / KV Bindings</div>
+                    <div class="sys-health-value">—</div>
+                    <div class="sys-health-meta">No local disk cache needed</div>
                 </div>
             </div>
 
-            <!-- OPcache Memory Bar -->
-            
             <!-- Purge Actions -->
             <div class="sys-card">
                 <div class="sys-card-head">
@@ -3067,11 +3065,11 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                         </div>
                         <div class="sys-list-body">
-                            <div class="sys-list-name">OPcache Bytecode Cache</div>
-                            <div class="sys-list-meta">Resets the PHP bytecode cache. PHP will recompile all scripts on next request.</div>
+                            <div class="sys-list-name">Catalog Edge Cache</div>
+                            <div class="sys-list-meta">Bumps the live catalog cache version so storefront lists refresh immediately.</div>
                         </div>
                         <div class="sys-list-actions">
-                            <button class="sys-btn-pale" onclick="sysPurgeCache('opcache')">
+                            <button class="sys-btn-pale" onclick="sysPurgeCache('edge', this)">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 Purge
                             </button>
@@ -3082,11 +3080,11 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                         </div>
                         <div class="sys-list-body">
-                            <div class="sys-list-name">Application Cache</div>
-                            <div class="sys-list-meta">Clears all cached product/order/customer data stored in the temp directory.</div>
+                            <div class="sys-list-name">Brand & Pricing Config Cache</div>
+                            <div class="sys-list-meta">Clears cached brand identity and pricing rule settings inside the running Worker.</div>
                         </div>
                         <div class="sys-list-actions">
-                            <button class="sys-btn-pale" onclick="sysPurgeCache('app')">
+                            <button class="sys-btn-pale" onclick="sysPurgeCache('app', this)">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 Purge
                             </button>
@@ -3097,11 +3095,11 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         </div>
                         <div class="sys-list-body">
-                            <div class="sys-list-name">Expired PHP Sessions</div>
-                            <div class="sys-list-meta">Removes all expired session files from the session storage directory.</div>
+                            <div class="sys-list-name">Expired Admin Sessions (D1)</div>
+                            <div class="sys-list-meta">Deletes expired rows from the <code>admin_sessions</code> D1 table.</div>
                         </div>
                         <div class="sys-list-actions">
-                            <button class="sys-btn-pale" onclick="sysPurgeCache('sessions')">
+                            <button class="sys-btn-pale" onclick="sysPurgeCache('sessions', this)">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 Purge
                             </button>
@@ -3113,10 +3111,10 @@ window.showToast = window.showToast || function(msg, type) {
                         </div>
                         <div class="sys-list-body">
                             <div class="sys-list-name">Full Cache Flush (All)</div>
-                            <div class="sys-list-meta">Clears OPcache + application cache + expired sessions simultaneously.</div>
+                            <div class="sys-list-meta">Invalidates catalog &amp; config caches and removes expired D1 admin sessions together.</div>
                         </div>
                         <div class="sys-list-actions">
-                            <button class="sys-btn-pale" onclick="sysPurgeCache('all')">
+                            <button class="sys-btn-pale" onclick="sysPurgeCache('all', this)">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 Purge
                             </button>
@@ -3128,25 +3126,25 @@ window.showToast = window.showToast || function(msg, type) {
             <!-- Cache Headers Info -->
             <div class="sys-card" style="margin-top:16px;">
                 <div class="sys-card-head">
-                    <h3 class="sys-card-title">HTTP Cache Configuration</h3>
+                    <h3 class="sys-card-title">Cloudflare HTTP Cache Configuration</h3>
                 </div>
                 <div class="sys-card-body">
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+                    <div id="sysCachePolicyGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
                                                 <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
                             <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Static Assets TTL</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;">30 days</div>
+                            <div style="font-size:13px;font-weight:800;color:#111827;">1 year (immutable)</div>
                         </div>
                                                 <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Gzip Compression</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;">Enabled</div>
+                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Admin &amp; API Responses</div>
+                            <div style="font-size:13px;font-weight:800;color:#111827;">private, no-store</div>
                         </div>
                                                 <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Brotli Compression</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;">Available</div>
+                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Edge Compression</div>
+                            <div style="font-size:13px;font-weight:800;color:#111827;">Brotli &amp; Gzip (auto)</div>
                         </div>
                                                 <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
-                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Browser Cache</div>
-                            <div style="font-size:13px;font-weight:800;color:#111827;">Active</div>
+                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">Last Cache Purge</div>
+                            <div style="font-size:13px;font-weight:800;color:#111827;">Checking…</div>
                         </div>
                                             </div>
                 </div>
@@ -3160,9 +3158,9 @@ window.showToast = window.showToast || function(msg, type) {
             <span style="width:7px; height:7px; border-radius:50%; background:#15803D; box-shadow:0 0 6px #15803D;"></span>
             Database: Connected        </span>
         <span style="color:#DCD7CD;">|</span>
-        <span>Engine: <strong>PDO SQLITE</strong></span>
+        <span>Engine: <strong>Cloudflare D1</strong></span>
         <span style="color:#DCD7CD;">|</span>
-        <span>PHP <strong>8.5</strong> &bull; Session CSRF Guard Active</span>
+        <span>Cloudflare <strong>Workers</strong> &bull; Session CSRF Guard Active</span>
     </div>
 
         <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
@@ -3210,7 +3208,7 @@ window.showToast = window.showToast || function(msg, type) {
     </div>
 </div>
 <script src="/admin/assets/js/admin.js?v=cf"></script>
-<script src="/admin/system/system.js?v=cf"></script>
+<script src="/admin/system/system.js?v=sys3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.sys-storage-bar[data-pct]').forEach(bar => {

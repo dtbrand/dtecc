@@ -86,20 +86,29 @@ document.head.appendChild(style);
    AJAX HELPER — POST JSON
 ══════════════════════════════════════════ */
 async function sysPost(url, payload) {
-    if (payload && !payload._csrf) {
-        const csrfInput =
-            document.querySelector('input[name="_csrf"]') || document.querySelector('meta[name="csrf-token"]');
-        if (csrfInput) {
-            payload._csrf = csrfInput.value || csrfInput.content || '';
-        }
-    }
+    const csrfToken =
+        (payload && (payload._csrf || payload.csrf_token)) ||
+        window.DT_ADMIN_CSRF_TOKEN ||
+        window.DT_CSRF_TOKEN ||
+        (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value) ||
+        (document.querySelector('meta[name="csrf-token"]') &&
+            document.querySelector('meta[name="csrf-token"]').content) ||
+        '';
+    const bodyObj = payload && typeof payload === 'object' ? { ...payload } : {};
+    if (csrfToken && !bodyObj._csrf) bodyObj._csrf = csrfToken;
+    const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
     const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify(payload),
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify(bodyObj),
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.json();
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        throw new Error((data && data.message) || 'HTTP ' + res.status);
+    }
+    return data || { success: true };
 }
 
 /* ══════════════════════════════════════════
@@ -169,18 +178,70 @@ async function sysCronRun(jobName) {
 /* ══════════════════════════════════════════
    CACHE PURGE — with loading state
 ══════════════════════════════════════════ */
-async function sysPurgeCache(type) {
-    const btn = event.currentTarget;
-    btn.disabled = true;
-    btn.textContent = 'Purging…';
+async function sysPurgeCache(type, btnEl) {
+    const btn = btnEl || (typeof event !== 'undefined' && event && event.currentTarget) || null;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Purging…';
+    }
     try {
         const data = await sysPost('/api/system.php', { action: 'cache_purge', type });
         sysToast(data.message || 'Cache purged.', data.success ? 'success' : 'error');
+        if (data.success && document.getElementById('sysCacheGrid')) {
+            sysRefreshCache();
+        }
     } catch (e) {
         sysToast('Purge failed: ' + e.message, 'error');
     } finally {
-        btn.disabled = false;
-        btn.textContent = 'Purge';
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Purge';
+        }
+    }
+}
+
+async function sysRefreshCache() {
+    const grid = document.getElementById('sysCacheGrid');
+    if (!grid) return;
+    try {
+        const res = await fetch('/api/system.php?action=cache', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.success) return;
+        if (Array.isArray(data.stats) && data.stats.length) {
+            grid.innerHTML = data.stats
+                .map((s) => {
+                    const cls = sysNormalizeHealthStatus(s.status);
+                    return `
+                        <div class="sys-health-card ${cls}">
+                            <div class="sys-health-icon ${cls}">
+                                ${sysPillarIconSvg(cls === 'warn' ? 'audit' : 'edge', cls)}
+                            </div>
+                            <div class="sys-health-label">${sysEscapeHtml(s.label)}</div>
+                            <div class="sys-health-value">${sysEscapeHtml(s.value)}</div>
+                            <div class="sys-health-meta">${sysEscapeHtml(s.meta || '')}</div>
+                        </div>
+                    `;
+                })
+                .join('');
+        }
+        const polWrap = document.getElementById('sysCachePolicyGrid');
+        if (polWrap && Array.isArray(data.policies)) {
+            polWrap.innerHTML = data.policies
+                .map(
+                    ([k, v]) => `
+                        <div style="padding:12px;background:#DCFCE7;border:1px solid #BBF7D0;border-radius:8px;">
+                            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#15803D;margin-bottom:4px;">${sysEscapeHtml(k)}</div>
+                            <div style="font-size:13px;font-weight:800;color:#111827;">${sysEscapeHtml(v)}</div>
+                        </div>
+                    `
+                )
+                .join('');
+        }
+    } catch {
+        /* ignore transient cache telemetry errors */
+    } finally {
+        if (typeof window.dtMarkLiveReady === 'function') window.dtMarkLiveReady();
     }
 }
 
@@ -460,6 +521,11 @@ document.addEventListener('DOMContentLoaded', function () {
         setInterval(sysRefreshHealth, 30000);
     }
 
+    // Hydrate live Cloudflare cache stats if cache grid is present
+    if (document.getElementById('sysCacheGrid')) {
+        sysRefreshCache();
+    }
+
     // Animate storage bars
     document.querySelectorAll('.sys-storage-bar[data-pct]').forEach((bar) => {
         const pct = parseFloat(bar.dataset.pct);
@@ -483,3 +549,4 @@ window.sysStopLogTail = sysStopLogTail;
 window.sysToggleMaintenance = sysToggleMaintenance;
 window.sysRunBackup = sysRunBackup;
 window.sysRefreshHealth = sysRefreshHealth;
+window.sysRefreshCache = sysRefreshCache;

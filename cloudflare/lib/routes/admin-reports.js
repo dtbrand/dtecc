@@ -5,8 +5,10 @@
  */
 
 import {
+    bumpCatalogCacheVersion,
     csvCell,
     getBrandIdentity,
+    getCatalogCacheVersion,
     hashPassword,
     invalidateBrandIdentityCache,
     invalidatePricingSettingsCache,
@@ -2374,6 +2376,54 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         message: `Executed "${target}" in ${durationMs} ms.`,
                     });
                 }
+                if (action === 'cache_purge') {
+                    const purgeType = target.toLowerCase();
+                    let nextVersion = getCatalogCacheVersion();
+                    let purgedSessions = 0;
+                    const cleared = [];
+                    if (purgeType === 'edge' || purgeType === 'app' || purgeType === 'opcache' || purgeType === 'all') {
+                        nextVersion = bumpCatalogCacheVersion();
+                        invalidateBrandIdentityCache();
+                        invalidatePricingSettingsCache();
+                        cleared.push(`Catalog & config cache (v${nextVersion})`);
+                    }
+                    if (purgeType === 'sessions' || purgeType === 'all') {
+                        const delRes = await env.DB.prepare(
+                            "DELETE FROM admin_sessions WHERE expires_at IS NOT NULL AND expires_at < datetime('now')"
+                        )
+                            .run()
+                            .catch(() => ({ meta: { changes: 0 } }));
+                        purgedSessions = Number(delRes?.meta?.changes || 0);
+                        cleared.push(`Expired admin sessions (${purgedSessions} removed)`);
+                    }
+                    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+                    const metaJson = JSON.stringify({ type: purgeType, at: nowIso, version: nextVersion, purged_sessions: purgedSessions });
+                    await env.DB.prepare(
+                        "INSERT INTO settings (key_name, value, value_text) VALUES ('system_cache_last_purge', ?, ?) ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                    )
+                        .bind(metaJson, metaJson)
+                        .run()
+                        .catch(() => null);
+                    await logAudit(
+                        env,
+                        session.admin.email,
+                        'cache_purge',
+                        'system',
+                        purgeType,
+                        cleared.join(', ') || 'Edge cache invalidated',
+                        request
+                    );
+                    return jsonResponse({
+                        success: true,
+                        type: purgeType,
+                        cache_version: nextVersion,
+                        purged_sessions: purgedSessions,
+                        last_purge: nowIso,
+                        message: cleared.length
+                            ? `Purged: ${cleared.join(' · ')}.`
+                            : 'Cache invalidated cleanly on Cloudflare Workers.',
+                    });
+                }
                 await logAudit(
                     env,
                     session.admin.email,
@@ -2803,6 +2853,68 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     ['Allowed Image Types', 'PNG · JPG · WebP · GIF · AVIF'],
                     ['Orphan Auto-Cleanup', 'Enabled on Force Delete'],
                     ['Static Asset Caching', '1 Year Immutable CDN'],
+                ],
+            });
+        }
+        if (action === 'cache') {
+            const [prodRow, activeSessRow, expSessRow, lastPurgeRow] = await Promise.all([
+                env.DB.prepare('SELECT COUNT(*) AS c FROM products').first().catch(() => ({ c: 0 })),
+                env.DB.prepare("SELECT COUNT(*) AS c FROM admin_sessions WHERE expires_at IS NULL OR expires_at >= datetime('now')")
+                    .first()
+                    .catch(() => ({ c: 0 })),
+                env.DB.prepare("SELECT COUNT(*) AS c FROM admin_sessions WHERE expires_at IS NOT NULL AND expires_at < datetime('now')")
+                    .first()
+                    .catch(() => ({ c: 0 })),
+                env.DB.prepare("SELECT value FROM settings WHERE key_name = 'system_cache_last_purge' LIMIT 1")
+                    .first()
+                    .catch(() => null),
+            ]);
+            let lastPurge = null;
+            try {
+                lastPurge = lastPurgeRow && lastPurgeRow.value ? JSON.parse(lastPurgeRow.value) : null;
+            } catch {
+                lastPurge = null;
+            }
+            const kvBound = Boolean(env.CACHE || env.MEDIA_KV || env.KV);
+            const r2Bound = Boolean(env.MEDIA_BUCKET);
+            const cacheVersion = getCatalogCacheVersion();
+            return jsonResponse({
+                success: true,
+                cache_version: cacheVersion,
+                last_purge: lastPurge,
+                kv_bound: kvBound,
+                r2_bound: r2Bound,
+                stats: [
+                    {
+                        label: 'Edge Runtime Cache',
+                        value: `v${cacheVersion}`,
+                        meta: 'Active on Cloudflare Workers isolate',
+                        status: 'pass',
+                    },
+                    {
+                        label: 'Indexed Products',
+                        value: String(Number(prodRow?.c || 0)),
+                        meta: 'Invalidated automatically on create/edit/delete',
+                        status: 'pass',
+                    },
+                    {
+                        label: 'Admin Sessions (D1)',
+                        value: String(Number(activeSessRow?.c || 0)),
+                        meta: `${Number(expSessRow?.c || 0)} expired ready to purge`,
+                        status: Number(expSessRow?.c || 0) > 25 ? 'warn' : 'pass',
+                    },
+                    {
+                        label: 'Object / KV Bindings',
+                        value: r2Bound ? 'R2 + KV' : kvBound ? 'KV Active' : 'D1 Only',
+                        meta: 'No local PHP OPcache or temp disk needed',
+                        status: kvBound || r2Bound ? 'pass' : 'warn',
+                    },
+                ],
+                policies: [
+                    ['Static Assets TTL', '1 year (immutable)'],
+                    ['Admin & API Responses', 'private, no-store'],
+                    ['Edge Compression', 'Brotli & Gzip (auto)'],
+                    ['Last Cache Purge', lastPurge && lastPurge.at ? lastPurge.at : 'Not purged yet'],
                 ],
             });
         }
