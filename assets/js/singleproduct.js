@@ -410,15 +410,20 @@
         var taxLine = document.querySelector('.pdp-price-card .pdp-tax-line');
         var hasVariants = Array.isArray(currentProduct.variants) && currentProduct.variants.length > 0;
         var stk = Number(sel.stock !== undefined ? sel.stock : currentProduct.stock_qty || 0);
-        var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
+        var needsChoice = hasVariants && (sel.needs_color || sel.needs_size);
+        var variantMissing = hasVariants && !needsChoice && !sel.variant_id && (sel.color !== '' || sel.size !== '');
         if (taxLine) {
-            var stockSpan = variantMissing
-                ? '<span style="color:#DC2626;font-weight:700;">Combination Unavailable</span>'
-                : stk > 0
-                  ? '<span class="green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>In Stock (' +
-                    stk +
-                    ' pcs)</span>'
-                  : '<span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
+            var stockSpan = needsChoice
+                ? '<span style="color:#8A681F;font-weight:700;">Select ' +
+                  (sel.needs_color && sel.needs_size ? 'color &amp; size' : sel.needs_color ? 'a color' : 'a size') +
+                  '</span>'
+                : variantMissing
+                  ? '<span style="color:#DC2626;font-weight:700;">Combination Unavailable</span>'
+                  : stk > 0
+                    ? '<span class="green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>In Stock (' +
+                      stk +
+                      ' pcs)</span>'
+                    : '<span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
             taxLine.innerHTML = '<span>Inclusive of all taxes</span> • ' + stockSpan;
         }
         var blocked = variantMissing || stk <= 0;
@@ -470,6 +475,7 @@
             }
         });
 
+        var inStockCount = 0;
         var sizeButtons = document.querySelectorAll('.pdp-size-btn');
         var firstInStockBtn = null;
         var firstValidBtn = null;
@@ -485,6 +491,7 @@
                 btn.style.display = '';
                 btn.style.opacity = mvStock > 0 ? '1' : '0.45';
                 if (mvStock > 0) {
+                    inStockCount++;
                     btn.removeAttribute('disabled');
                     btn.setAttribute('aria-disabled', 'false');
                     btn.removeAttribute('title');
@@ -505,28 +512,116 @@
             }
         });
 
-        if (!currentlyActiveValid) {
-            if (firstInStockBtn) firstInStockBtn.classList.add('active');
-            else if (firstValidBtn) firstValidBtn.classList.add('active');
+        // Only auto-select size when literally 1 in-stock size exists (Flipkart/Myntra rule)
+        if (!currentlyActiveValid && inStockCount === 1 && firstInStockBtn) {
+            firstInStockBtn.classList.add('active');
         }
         syncPdpVariantDisplay();
     }
 
+    function isPdpColorInStock(colorName, prod) {
+        var vars = prod && Array.isArray(prod.variants) ? prod.variants : [];
+        if (!vars.length) return prod ? prod.in_stock !== false && Number(prod.stock_qty || 0) > 0 : true;
+        var norm = String(colorName || '')
+            .toLowerCase()
+            .trim();
+        var matches = vars.filter(function (v) {
+            return (
+                String(v.status || 'active')
+                    .toLowerCase()
+                    .trim() === 'active' &&
+                String(v.color || v.color_name || '')
+                    .toLowerCase()
+                    .trim() === norm
+            );
+        });
+        if (!matches.length) return false;
+        return matches.some(function (v) {
+            return Number(v.stock_qty !== undefined ? v.stock_qty : prod.stock_qty || 0) > 0;
+        });
+    }
+
+    function getPdpEffectiveColorList(prod) {
+        var raw = [];
+        if (prod && Array.isArray(prod.colors)) {
+            prod.colors.forEach(function (c) {
+                var s = String(c || '').trim();
+                if (s && raw.indexOf(s) === -1) raw.push(s);
+            });
+        }
+        if (raw.length === 0 && prod && Array.isArray(prod.variants)) {
+            prod.variants.forEach(function (v) {
+                var s = String(v.color || v.color_name || '').trim();
+                if (s && raw.indexOf(s) === -1) raw.push(s);
+            });
+        }
+        return raw;
+    }
+
+    function getPdpEffectiveSizeList(prod) {
+        var raw = [];
+        var src = prod && Array.isArray(prod.sizes) ? prod.sizes : prod && Array.isArray(prod.size) ? prod.size : [];
+        src.forEach(function (s) {
+            var str = String(s || '').trim();
+            if (str && raw.indexOf(str) === -1) raw.push(str);
+        });
+        if (raw.length === 0 && prod && Array.isArray(prod.variants)) {
+            prod.variants.forEach(function (v) {
+                var str = String(v.size || v.size_name || '').trim();
+                if (str && raw.indexOf(str) === -1) raw.push(str);
+            });
+        }
+        return raw;
+    }
+
+    function shakePdpOptionGroup(el) {
+        if (!el) return;
+        el.classList.remove('dt-opt-shake');
+        void el.offsetWidth;
+        el.classList.add('dt-opt-shake');
+        try {
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (e) {}
+        clearTimeout(el._dtShakeTimer);
+        el._dtShakeTimer = setTimeout(function () {
+            el.classList.remove('dt-opt-shake');
+        }, 900);
+    }
+
     // Colour Selector
     window.selectPdpColor = function (btn) {
+        if (!btn) return;
+        if (btn.classList.contains('is-oos') || btn.disabled) {
+            var oosName = btn.dataset.color || 'This color';
+            var errEl = document.getElementById('pdpSheetError');
+            if (errEl) {
+                errEl.style.display = 'block';
+                errEl.textContent = oosName + ' is currently out of stock. Please pick an available color.';
+            } else if (typeof window.showToast === 'function') {
+                window.showToast(oosName + ' is currently out of stock.');
+            }
+            return;
+        }
         document.querySelectorAll('.pdp-color-btn').forEach(function (b) {
             b.classList.remove('active');
         });
         btn.classList.add('active');
         var colorVal = btn.dataset.color || '';
+        window._pdpManualColorPicked = colorVal;
         var nameEl = document.getElementById('pdpSelectedColorName');
-        if (nameEl) nameEl.textContent = colorVal;
+        if (nameEl) {
+            nameEl.textContent = colorVal;
+            nameEl.classList.remove('is-prompt');
+        }
+        var swWrap = document.getElementById('pdpColorSwatches');
+        if (swWrap) swWrap.classList.remove('dt-opt-shake');
         if (typeof btn.scrollIntoView === 'function') {
             try {
                 btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
             } catch (e) {}
         }
         syncAvailableSizesForColor(colorVal);
+        if (typeof window.syncPdpActionSheetState === 'function') window.syncPdpActionSheetState();
         var cImg = btn.getAttribute('data-color-img') || resolvePdpColorImage(colorVal, currentProduct);
         if (cImg) {
             var canonColorImg =
@@ -550,12 +645,21 @@
 
     // Size Selector
     window.selectPdpSize = function (btn) {
-        if (btn.disabled) return;
+        if (!btn || btn.disabled) return;
         document.querySelectorAll('.pdp-size-btn').forEach(function (b) {
             b.classList.remove('active');
         });
         btn.classList.add('active');
+        window._pdpManualSizePicked = btn.dataset.size || '';
+        var szNameEl = document.getElementById('pdpSelectedSizeName');
+        if (szNameEl) {
+            szNameEl.textContent = btn.dataset.size || '';
+            szNameEl.classList.remove('is-prompt');
+        }
+        var szWrap = document.getElementById('pdpSizeGrid');
+        if (szWrap) szWrap.classList.remove('dt-opt-shake');
         syncPdpVariantDisplay();
+        if (typeof window.syncPdpActionSheetState === 'function') window.syncPdpActionSheetState();
     };
 
     // Quantity Counter
@@ -684,33 +788,39 @@
         }
 
         var activeSizeBtn = document.querySelector('.pdp-size-btn.active');
-        var sizeList = Array.isArray(currentProduct.size) ? currentProduct.size : [];
+        var sizeList = getPdpEffectiveSizeList(currentProduct);
         var activeColorBtn = document.querySelector('.pdp-color-btn.active');
-        var colorList = Array.isArray(currentProduct.colors) ? currentProduct.colors : [];
-        var chosenColor = activeColorBtn ? activeColorBtn.dataset.color || '' : colorList[0] || '';
-        var chosenSize = activeSizeBtn ? activeSizeBtn.dataset.size || '' : sizeList[0] || '';
+        var colorList = getPdpEffectiveColorList(currentProduct);
+        // Flipkart / Amazon / Myntra rule: never auto-fallback when multiple options exist
+        var chosenColor = activeColorBtn ? activeColorBtn.dataset.color || '' : colorList.length === 1 ? colorList[0] : '';
+        var chosenSize = activeSizeBtn ? activeSizeBtn.dataset.size || '' : sizeList.length === 1 ? sizeList[0] : '';
+        var needsColor = colorList.length > 1 && !chosenColor;
+        var needsSize = sizeList.length > 1 && !chosenSize;
 
         var variants = Array.isArray(currentProduct.variants) ? currentProduct.variants : [];
-        var matched = variants.find(function (v) {
-            if (
-                String(v.status || 'active')
-                    .toLowerCase()
-                    .trim() !== 'active'
-            )
-                return false;
-            var vc = String(v.color || v.color_name || '')
-                .toLowerCase()
-                .trim();
-            var vs = String(v.size || v.size_name || '')
-                .toLowerCase()
-                .trim();
-            if (chosenColor && chosenSize)
-                return vc === chosenColor.toLowerCase().trim() && vs === chosenSize.toLowerCase().trim();
-            if (chosenColor) return vc === chosenColor.toLowerCase().trim();
-            if (chosenSize) return vs === chosenSize.toLowerCase().trim();
-            return true;
-        });
-        if (!matched && chosenColor) {
+        var matched =
+            needsColor || needsSize
+                ? null
+                : variants.find(function (v) {
+                      if (
+                          String(v.status || 'active')
+                              .toLowerCase()
+                              .trim() !== 'active'
+                      )
+                          return false;
+                      var vc = String(v.color || v.color_name || '')
+                          .toLowerCase()
+                          .trim();
+                      var vs = String(v.size || v.size_name || '')
+                          .toLowerCase()
+                          .trim();
+                      if (chosenColor && chosenSize)
+                          return vc === chosenColor.toLowerCase().trim() && vs === chosenSize.toLowerCase().trim();
+                      if (chosenColor) return vc === chosenColor.toLowerCase().trim();
+                      if (chosenSize) return vs === chosenSize.toLowerCase().trim();
+                      return true;
+                  });
+        if (!matched && !needsColor && !needsSize && chosenColor) {
             matched = variants.find(function (v) {
                 return (
                     String(v.status || 'active')
@@ -728,14 +838,18 @@
             sku: matched && matched.sku ? matched.sku : currentProduct.sku || '',
             color: chosenColor,
             size: chosenSize,
-            image: (matched && matched.image) || resolvePdpColorImage(chosenColor, currentProduct) || '',
+            needs_color: needsColor,
+            needs_size: needsSize,
+            image: (matched && matched.image) || (chosenColor ? resolvePdpColorImage(chosenColor, currentProduct) : '') || '',
             price: matched && Number(matched.price) > 0 ? Number(matched.price) : activeUnitPrice,
             stock:
-                matched && matched.stock_qty !== undefined
-                    ? Number(matched.stock_qty)
-                    : variants.length
-                      ? 0
-                      : currentProduct.stock_qty || 0,
+                needsColor || needsSize
+                    ? Number(currentProduct.stock_qty || 0)
+                    : matched && matched.stock_qty !== undefined
+                      ? Number(matched.stock_qty)
+                      : variants.length
+                        ? 0
+                        : currentProduct.stock_qty || 0,
             selling_type: currentProduct.selling_type || 'single_piece',
             mcq: 1,
         };
@@ -3829,28 +3943,30 @@
         var wMcq = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
         var pPrice = Number(prod.effective_price ?? prod.price ?? 0);
 
-        // Remember user's previous choice when reopening sheet
+        // Remember user's MANUAL choice when reopening sheet; NEVER auto-select when multiple options exist
         var prevColorBtn = bodyEl.querySelector('.pdp-color-btn.active');
         var prevSizeBtn = bodyEl.querySelector('.pdp-size-btn.active');
-        var initialColor = prevColorBtn ? prevColorBtn.dataset.color || '' : pColors[0] || '';
-        var initialSize = prevSizeBtn ? prevSizeBtn.dataset.size || '' : pSizes[0] || '';
-
-        // Default to first active in-stock variant combination if no prior choice
-        if (!prevColorBtn && pVariants.length > 0 && !isFullSet && !isWholesale) {
-            var firstAvail = pVariants.find(function (v) {
-                return (
-                    String(v.status || 'active')
-                        .toLowerCase()
-                        .trim() === 'active' && Number(v.stock_qty !== undefined ? v.stock_qty : prod.stock_qty || 0) > 0
-                );
-            });
-            if (firstAvail) {
-                if (firstAvail.color || firstAvail.color_name)
-                    initialColor = String(firstAvail.color || firstAvail.color_name);
-                if (firstAvail.size || firstAvail.size_name)
-                    initialSize = String(firstAvail.size || firstAvail.size_name);
-            }
-        }
+        var rememberedColor = prevColorBtn
+            ? prevColorBtn.dataset.color || ''
+            : window._pdpManualColorPicked &&
+                pColors.some(function (c) {
+                    return String(c).toLowerCase() === String(window._pdpManualColorPicked).toLowerCase();
+                }) &&
+                isPdpColorInStock(window._pdpManualColorPicked, prod)
+              ? window._pdpManualColorPicked
+              : '';
+        var rememberedSize = prevSizeBtn
+            ? prevSizeBtn.dataset.size || ''
+            : window._pdpManualSizePicked &&
+                pSizes.some(function (s) {
+                    return String(s).toLowerCase() === String(window._pdpManualSizePicked).toLowerCase();
+                })
+              ? window._pdpManualSizePicked
+              : '';
+        // Only auto-pick if there is literally 1 option
+        var initialColor =
+            rememberedColor || (pColors.length === 1 && isPdpColorInStock(pColors[0], prod) ? pColors[0] : '');
+        var initialSize = rememberedSize || (pSizes.length === 1 ? pSizes[0] : '');
 
         var html = '';
 
@@ -3938,28 +4054,37 @@
                 html +=
                     '<div>' +
                     '<div class="pdp-sheet-section-head">' +
-                    '<span class="pdp-sheet-label">Select Color: <strong id="pdpSelectedColorName">' +
-                    escPdpHtml(initialColor) +
+                    '<span class="pdp-sheet-label">Select Color: <strong id="pdpSelectedColorName"' +
+                    (initialColor ? '' : ' class="is-prompt"') +
+                    '>' +
+                    escPdpHtml(initialColor || 'Tap to choose') +
                     '</strong></span></div>' +
                     '<div class="pdp-sheet-swatches' +
                     (hasAnyColorPhoto ? ' pdp-sheet-swatches--photos' : '') +
                     '" id="pdpColorSwatches">' +
                     pColors
                         .map(function (c) {
-                            var isAct = String(c).toLowerCase() === String(initialColor).toLowerCase();
+                            var inStk = isPdpColorInStock(c, prod);
+                            var isAct =
+                                inStk && initialColor && String(c).toLowerCase() === String(initialColor).toLowerCase();
                             var cImg = resolvePdpColorImage(c, prod);
+                            var oosCls = inStk ? '' : ' is-oos';
+                            var oosTitle = inStk ? c : c + ' (Out of stock)';
                             if (cImg) {
                                 return (
-                                    '<button type="button" class="pdp-color-btn pdp-color-photo-btn ' +
-                                    (isAct ? 'active' : '') +
+                                    '<button type="button" class="pdp-color-btn pdp-color-photo-btn' +
+                                    (isAct ? ' active' : '') +
+                                    oosCls +
                                     '" data-color="' +
                                     escPdpHtml(c) +
                                     '" data-color-img="' +
                                     escPdpHtml(cImg) +
                                     '" title="' +
-                                    escPdpHtml(c) +
+                                    escPdpHtml(oosTitle) +
                                     '" aria-label="' +
-                                    escPdpHtml(c) +
+                                    escPdpHtml(oosTitle) +
+                                    '" aria-disabled="' +
+                                    (inStk ? 'false' : 'true') +
                                     '" onclick="selectPdpColor(this)">' +
                                     '<span class="pdp-color-photo-frame">' +
                                     '<img src="' +
@@ -3967,7 +4092,9 @@
                                     '" alt="' +
                                     escPdpHtml(c) +
                                     '" class="pdp-color-photo-img" loading="lazy" />' +
-                                    '<span class="pdp-color-photo-check" aria-hidden="true">&#10003;</span>' +
+                                    (inStk
+                                        ? '<span class="pdp-color-photo-check" aria-hidden="true">&#10003;</span>'
+                                        : '<span class="pdp-color-oos-tag" aria-hidden="true">OUT</span>') +
                                     '</span>' +
                                     '<span class="pdp-color-photo-name">' +
                                     escPdpHtml(c) +
@@ -3976,16 +4103,19 @@
                                 );
                             }
                             return (
-                                '<button type="button" class="pdp-color-btn ' +
-                                (isAct ? 'active' : '') +
+                                '<button type="button" class="pdp-color-btn' +
+                                (isAct ? ' active' : '') +
+                                oosCls +
                                 '" data-color="' +
                                 escPdpHtml(c) +
                                 '" style="background-color:' +
                                 escPdpHtml(resolvePdpColorHex(c, prod)) +
                                 ';" title="' +
-                                escPdpHtml(c) +
+                                escPdpHtml(oosTitle) +
                                 '" aria-label="' +
-                                escPdpHtml(c) +
+                                escPdpHtml(oosTitle) +
+                                '" aria-disabled="' +
+                                (inStk ? 'false' : 'true') +
                                 '" onclick="selectPdpColor(this)"><span class="pdp-color-inner-dot"></span></button>'
                             );
                         })
@@ -3996,14 +4126,22 @@
                 html +=
                     '<div>' +
                     '<div class="pdp-sheet-section-head">' +
-                    '<span class="pdp-sheet-label">Select Size</span>' +
+                    '<span class="pdp-sheet-label">Select Size' +
+                    (pSizes.length > 1
+                        ? ': <strong id="pdpSelectedSizeName"' +
+                          (initialSize ? '' : ' class="is-prompt"') +
+                          '>' +
+                          escPdpHtml(initialSize || 'Choose size') +
+                          '</strong>'
+                        : '') +
+                    '</span>' +
                     '<button type="button" class="pdp-sheet-size-chart-btn" onclick="openSizeGuideModal()">' +
                     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.3 8.7 8.7 21.3c-1 1-2.6 1-3.6 0l-2.4-2.4c-1-1-1-2.6 0-3.6L15.3 2.7c1-1 2.6-1 3.6 0l2.4 2.4c1 1 1 2.6 0 3.6Z"></path></svg>' +
                     '<span>Size Chart</span></button></div>' +
                     '<div class="pdp-sheet-sizes" id="pdpSizeGrid">' +
                     pSizes
                         .map(function (s) {
-                            var isAct = String(s).toLowerCase() === String(initialSize).toLowerCase();
+                            var isAct = initialSize && String(s).toLowerCase() === String(initialSize).toLowerCase();
                             return (
                                 '<button type="button" class="pdp-size-btn ' +
                                 (isAct ? 'active' : '') +
@@ -4047,7 +4185,7 @@
 
         bodyEl.innerHTML = html;
 
-        if (!isFullSet && !isWholesale && pColors.length > 0 && pVariants.length > 0) {
+        if (!isFullSet && !isWholesale && pColors.length > 0 && pVariants.length > 0 && initialColor) {
             syncAvailableSizesForColor(initialColor);
         }
     }
@@ -4062,9 +4200,14 @@
         var isFullSet = (prod.selling_type || '') === 'full_set';
         var wMcq = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
         var hasVariants = Array.isArray(prod.variants) && prod.variants.length > 0 && !isFullSet && !isWholesale;
-        var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
+        var needsChoice = !isFullSet && !isWholesale && (sel.needs_color || sel.needs_size);
+        var variantMissing = hasVariants && !needsChoice && !sel.variant_id && (sel.color !== '' || sel.size !== '');
         var stk = Number(sel.stock !== undefined ? sel.stock : prod.stock_qty || 0);
-        var inStockFlag = prod.in_stock !== false && stk > 0 && !variantMissing;
+        var inStockFlag = needsChoice ? prod.in_stock !== false : prod.in_stock !== false && stk > 0 && !variantMissing;
+        var pColors = getPdpEffectiveColorList(prod);
+        var availColorsCount = pColors.filter(function (c) {
+            return isPdpColorInStock(c, prod);
+        }).length;
 
         var thumbEl = document.getElementById('pdpSheetThumb');
         if (thumbEl) {
@@ -4110,15 +4253,22 @@
             }
         }
         if (skuEl) {
-            if (sel.sku || prod.sku) {
+            var dispSku = needsChoice ? prod.sku || '' : sel.sku || prod.sku || '';
+            if (dispSku) {
                 skuEl.style.display = '';
-                skuEl.textContent = 'SKU: ' + (sel.sku || prod.sku);
+                skuEl.textContent = 'SKU: ' + dispSku;
             } else {
                 skuEl.style.display = 'none';
             }
         }
         if (stockEl) {
-            if (variantMissing) {
+            if (needsChoice) {
+                stockEl.className = 'pdp-sheet-stock neutral';
+                stockEl.textContent =
+                    sel.needs_color && pColors.length > 0
+                        ? availColorsCount + ' of ' + pColors.length + ' Colors Available'
+                        : 'Select Size to Continue';
+            } else if (variantMissing) {
                 stockEl.className = 'pdp-sheet-stock bad';
                 stockEl.textContent = 'Unavailable Combination';
             } else if (!inStockFlag) {
@@ -4153,40 +4303,56 @@
         // Update hint inside qty row when non-trade single piece variant changes
         var hintEl = document.getElementById('pdpTotalPiecesBadge');
         if (hintEl && !isFullSet && !isWholesale) {
-            hintEl.textContent = variantMissing
-                ? 'Choose another size'
-                : stk > 0
-                  ? stk + ' in stock'
-                  : 'Out of stock';
+            hintEl.textContent = needsChoice
+                ? sel.needs_color
+                    ? 'Select a color first'
+                    : 'Select a size first'
+                : variantMissing
+                  ? 'Choose another size'
+                  : stk > 0
+                    ? stk + ' in stock'
+                    : 'Out of stock';
         }
 
         // Confirm CTA
         var confirmBtn = document.getElementById('pdpSheetConfirmBtn');
         var confirmLabel = document.getElementById('pdpSheetConfirmLabel');
-        var blocked = !inStockFlag || prod.is_purchasable === false;
+        var blocked = (!needsChoice && !inStockFlag) || prod.is_purchasable === false;
         if (confirmBtn) {
             confirmBtn.classList.toggle('mode-cart', pdpSheetMode !== 'buy');
             confirmBtn.classList.toggle('mode-buy', pdpSheetMode === 'buy');
+            confirmBtn.classList.toggle('is-needs-choice', needsChoice);
             confirmBtn.disabled = blocked;
         }
         if (confirmLabel) {
-            var baseCta =
-                pdpSheetMode === 'buy'
-                    ? isFullSet
-                        ? 'BUY FULL SET NOW'
-                        : isWholesale
-                          ? 'BUY MCQ (' + wMcq + ' PCS)'
-                          : 'BUY NOW'
-                    : isFullSet
-                      ? 'ADD FULL SET TO BAG'
+            var baseCta = needsChoice
+                ? sel.needs_color && sel.needs_size
+                    ? 'SELECT COLOR & SIZE'
+                    : sel.needs_color
+                      ? pdpSheetMode === 'buy'
+                          ? 'SELECT COLOR TO BUY'
+                          : 'SELECT COLOR TO ADD'
+                      : pdpSheetMode === 'buy'
+                        ? 'SELECT SIZE TO BUY'
+                        : 'SELECT SIZE TO ADD'
+                : pdpSheetMode === 'buy'
+                  ? isFullSet
+                      ? 'BUY FULL SET NOW'
                       : isWholesale
-                        ? 'ADD MCQ (' + wMcq + ' PCS)'
-                        : 'ADD TO BAG';
+                        ? 'BUY MCQ (' + wMcq + ' PCS)'
+                        : 'BUY NOW'
+                  : isFullSet
+                    ? 'ADD FULL SET TO BAG'
+                    : isWholesale
+                      ? 'ADD MCQ (' + wMcq + ' PCS)'
+                      : 'ADD TO BAG';
             confirmLabel.textContent = blocked
                 ? variantMissing
                     ? 'COMBINATION UNAVAILABLE'
                     : 'OUT OF STOCK'
-                : baseCta + (totalPrice > 0 ? ' • ₹' + totalPrice.toLocaleString('en-IN') : '');
+                : needsChoice
+                  ? baseCta
+                  : baseCta + (totalPrice > 0 ? ' • ₹' + totalPrice.toLocaleString('en-IN') : '');
         }
         if (errEl) {
             errEl.style.display = 'none';
@@ -4247,11 +4413,30 @@
         var isFullSet = (prod.selling_type || '') === 'full_set';
         var wMcq = Math.max(1, parseInt(prod.wholesaler_mcq || window.wholesalerMcq, 10) || 1);
         var hasVariants = Array.isArray(prod.variants) && prod.variants.length > 0 && !isFullSet && !isWholesale;
-        var variantMissing = hasVariants && !sel.variant_id && (sel.color !== '' || sel.size !== '');
+        var needsChoice = !isFullSet && !isWholesale && (sel.needs_color || sel.needs_size);
+        var variantMissing = hasVariants && !needsChoice && !sel.variant_id && (sel.color !== '' || sel.size !== '');
         var stk = Number(sel.stock !== undefined ? sel.stock : prod.stock_qty || 0);
         var errEl = document.getElementById('pdpSheetError');
 
-        if (variantMissing || (prod.in_stock === false || stk <= 0)) {
+        if (needsChoice) {
+            if (errEl) {
+                errEl.style.display = 'block';
+                errEl.textContent =
+                    sel.needs_color && sel.needs_size
+                        ? 'Please select an available color and size to continue.'
+                        : sel.needs_color
+                          ? 'Please select an available color to continue.'
+                          : 'Please select an available size to continue.';
+            }
+            shakePdpOptionGroup(
+                sel.needs_color
+                    ? document.getElementById('pdpColorSwatches')
+                    : document.getElementById('pdpSizeGrid')
+            );
+            return;
+        }
+
+        if (variantMissing || prod.in_stock === false || stk <= 0) {
             if (errEl) {
                 errEl.style.display = 'block';
                 errEl.textContent = variantMissing

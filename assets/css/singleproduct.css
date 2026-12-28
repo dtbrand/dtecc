@@ -5488,3 +5488,79 @@ button {
         font-size: 0.69rem !important;
     }
 }
+
+/* Wave 90: Flipkart / Amazon / Myntra Manual Variant Selection UX */
+.pdp-sheet-label strong.is-prompt {
+    color: #b45309 !important;
+    font-weight: 700 !important;
+    font-style: normal;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px dashed rgba(180, 83, 9, 0.45);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.66rem !important;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    margin-left: 4px;
+}
+.pdp-sheet-stock.neutral {
+    background: rgba(212, 175, 55, 0.14) !important;
+    color: #7c5c16 !important;
+    border: 1px solid rgba(197, 160, 73, 0.45) !important;
+}
+.pdp-color-btn.is-oos {
+    cursor: not-allowed !important;
+    opacity: 0.56 !important;
+}
+.pdp-color-btn.is-oos .pdp-color-photo-frame {
+    filter: grayscale(78%);
+    border: 1.5px dashed rgba(100, 116, 139, 0.6) !important;
+}
+.pdp-color-btn.is-oos .pdp-color-photo-name {
+    color: #94a3b8 !important;
+    text-decoration: line-through;
+}
+.pdp-color-btn.is-oos:not(.pdp-color-photo-btn)::after {
+    content: '';
+    position: absolute;
+    inset: 50% -2px auto -2px;
+    height: 2px;
+    background: #dc2626;
+    transform: rotate(-40deg);
+    border-radius: 2px;
+}
+.pdp-color-oos-tag {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(15, 23, 42, 0.84);
+    color: #fca5a5;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    pointer-events: none;
+}
+@keyframes dtOptShake {
+    0%, 100% { transform: translateX(0); }
+    18% { transform: translateX(-5px); }
+    36% { transform: translateX(5px); }
+    54% { transform: translateX(-3px); }
+    72% { transform: translateX(3px); }
+}
+.dt-opt-shake {
+    animation: dtOptShake 0.44s ease-in-out;
+    border-radius: 12px;
+    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.55), 0 0 18px rgba(217, 119, 6, 0.22);
+    background: rgba(254, 243, 199, 0.35);
+    padding: 5px;
+    transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+.pdp-sheet-confirm-btn.is-needs-choice {
+    background: linear-gradient(135deg, #272018 0%, #5c4314 100%) !important;
+    border: 1px solid #c5a049 !important;
+    color: #fffdf7 !important;
+}
