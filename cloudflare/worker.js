@@ -1235,7 +1235,12 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const isWholesaleUser = catalogRole === 'wholesale';
     const pdpMcq = pdpProduct ? Math.max(1, Number(pdpProduct.wholesaler_mcq || 1)) : 1;
 
+    let pdpTplOldTitle = '';
     if (pdpProduct) {
+        const oldTitleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+        if (oldTitleMatch) {
+            pdpTplOldTitle = oldTitleMatch[1].split('—')[0].trim();
+        }
         const pdpName = String(pdpProduct.name || pdpProduct.title || "DT Brand's Product");
         const pdpDescRaw = String(pdpProduct.description || '').trim();
         const pdpDesc = pdpDescRaw
@@ -1247,6 +1252,22 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
             ? rawPoster
             : `${url.origin}${rawPoster.startsWith('/') ? '' : '/'}${rawPoster}`;
         const pdpPriceStr = Number(pdpProduct.effective_price || pdpProduct.price || 0).toFixed(2);
+        const pdpJsonLd = safeJsonInline({
+            '@context': 'https://schema.org/',
+            '@type': 'Product',
+            name: pdpName,
+            image: [pdpPosterAbs],
+            description: pdpDesc,
+            sku: String(pdpProduct.sku || ''),
+            brand: { '@type': 'Brand', name: "DT Brand's" },
+            offers: {
+                '@type': 'Offer',
+                url: pdpCanonical,
+                priceCurrency: 'INR',
+                price: pdpPriceStr,
+                availability: pdpProduct.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+            },
+        });
 
         html = html
             .replace(
@@ -1280,6 +1301,10 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
             .replace(
                 /<meta\s+property=["']product:price:amount["'][^>]*>/i,
                 () => `<meta property="product:price:amount" content="${escapeHtml(pdpPriceStr)}" />`
+            )
+            .replace(
+                /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/i,
+                () => `<script type="application/ld+json">${pdpJsonLd}</script>`
             );
     }
 
@@ -1408,6 +1433,7 @@ ${pdpBootstrapLines}
             })
             .join('');
 
+        const pdpName = String(pdpProduct.name || pdpProduct.title || "DT Brand's Product");
         html = html
             .replace(
                 /window\.currentProductData\s*=\s*[\s\S]*?window\.currentPdpProduct\s*=\s*window\.currentProductData\s*;/,
@@ -1439,9 +1465,25 @@ ${pdpBootstrapLines}
                 (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
             )
             .replace(
-                /(<meta\s+property="og:image"\s+content=")[^"]*(")/i,
-                (_m, a, b) => `${a}${escapeHtml(pdpMainImg)}${b}`
+                /<h1\s+class="pdp-title">[\s\S]*?<\/h1>/i,
+                () => `<h1 class="pdp-title">${escapeHtml(pdpName)}</h1>`
+            )
+            .replace(
+                /<span\s+class="current">[\s\S]*?<\/span>/i,
+                () => `<span class="current">${escapeHtml(pdpName)}</span>`
+            )
+            .replace(
+                /<div\s+class="pdp-wa-modal-name">[\s\S]*?<\/div>/i,
+                () => `<div class="pdp-wa-modal-name">${escapeHtml(pdpName)}</div>`
+            )
+            .replace(
+                /<span\s+class="pdp-lightbox-title">[\s\S]*?<\/span>/i,
+                () => `<span class="pdp-lightbox-title">${escapeHtml(pdpName)}</span>`
             );
+        if (pdpTplOldTitle && pdpTplOldTitle.length >= 6 && pdpTplOldTitle !== pdpName) {
+            html = html.replaceAll(`name: "${pdpTplOldTitle}"`, () => `name: ${safeJsonInline(pdpName)}`);
+            html = html.replaceAll(pdpTplOldTitle, () => escapeHtml(pdpName));
+        }
 
         if (relatedProds.length === 0) {
             html = html.replace(
