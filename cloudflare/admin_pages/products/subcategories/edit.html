@@ -3176,15 +3176,31 @@ window.showToast = window.showToast || function(msg, type) {
 function submitEditSubcat(ev) {
     ev.preventDefault();
     const name = document.getElementById('subcatName').value.trim();
-    if (!name) { return false; }
-
-    const params = new URLSearchParams();
-    params.append('action', 'update_subcategory');
-    params.append('id', 1);
-    params.append('name', name);
-    params.append('category_id', document.getElementById('subcatParent').value);
-    params.append('status', document.getElementById('subcatStatus').value);
-    fetch('/api/categories.php', { method: 'POST', body: params, credentials: 'same-origin' })
+    const subId = parseInt(new URLSearchParams(window.location.search).get('id') || '0', 10) || 0;
+    if (!name || !subId) { return false; }
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || '';
+    const img = (document.getElementById('subcatImage') || {}).value || '';
+    const ban = (document.getElementById('subcatBannerImage') || {}).value || '';
+    fetch('/api/categories.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+        body: JSON.stringify({
+            action: 'update_subcategory',
+            id: subId,
+            name,
+            category_id: Number(document.getElementById('subcatParent').value || 0),
+            slug: ((document.getElementById('subcatSlug') || {}).value || '').trim(),
+            status: (document.getElementById('subcatStatus') || {}).value || 'active',
+            image: img.trim(),
+            banner_image: (ban || img).trim(),
+            display_order: parseInt((document.getElementById('subcatDisplayOrder') || {}).value || '1', 10) || 1,
+            display_style: (document.getElementById('subcatDisplayStyle') || {}).value || 'Grid',
+            is_featured: !!(document.getElementById('subcatFeatured') && document.getElementById('subcatFeatured').checked),
+            description: ((document.getElementById('subcatDesc') || {}).value || '').trim(),
+            _csrf: csrf
+        })
+    })
         .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
         .then(({ ok, data }) => {
             if (!ok || !data || data.success === false) {

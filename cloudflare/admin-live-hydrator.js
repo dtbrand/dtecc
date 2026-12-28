@@ -1361,7 +1361,7 @@
     };
     window.__dtHydratorModules = window.__dtHydratorModules || {};
 
-    var HYDRATOR_MOD_VER = 'mod2';
+    var HYDRATOR_MOD_VER = 'mod3';
     var _loadedModScripts = {};
     function loadHydratorModule(name) {
         if (window.__dtHydratorModules && typeof window.__dtHydratorModules[name] === 'function') {

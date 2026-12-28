@@ -3176,14 +3176,30 @@ window.showToast = window.showToast || function(msg, type) {
 function submitAddSubcat(ev) {
     ev.preventDefault();
     const name = document.getElementById('subcatName').value.trim();
-    const parentId = document.getElementById('subcatParent').value;
+    const parentId = Number(document.getElementById('subcatParent').value || 0);
     if (!name || !parentId) { return false; }
-
-    const params = new URLSearchParams();
-    params.append('action', 'create_subcategory');
-    params.append('name', name);
-    params.append('category_id', parentId);
-    fetch('/api/categories.php', { method: 'POST', body: params, credentials: 'same-origin' })
+    const csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || '';
+    const img = (document.getElementById('subcatImage') || {}).value || '';
+    const ban = (document.getElementById('subcatBannerImage') || {}).value || '';
+    fetch('/api/categories.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+        body: JSON.stringify({
+            action: 'create_subcategory',
+            name,
+            category_id: parentId,
+            slug: ((document.getElementById('subcatSlug') || {}).value || '').trim(),
+            status: (document.getElementById('subcatStatus') || {}).value || 'active',
+            image: img.trim(),
+            banner_image: (ban || img).trim(),
+            display_order: parseInt((document.getElementById('subcatDisplayOrder') || {}).value || '1', 10) || 1,
+            display_style: (document.getElementById('subcatDisplayStyle') || {}).value || 'Grid',
+            is_featured: !!(document.getElementById('subcatFeatured') && document.getElementById('subcatFeatured').checked),
+            description: ((document.getElementById('subcatDesc') || {}).value || '').trim(),
+            _csrf: csrf
+        })
+    })
         .then(async r => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
         .then(({ ok, data }) => {
             if (!ok || !data || data.success === false) {

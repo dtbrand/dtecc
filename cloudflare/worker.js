@@ -609,7 +609,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     }
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf29"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf30"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
