@@ -419,12 +419,7 @@
                     stk +
                     ' pcs)</span>'
                   : '<span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
-            var rolePart = currentProduct.price_label
-                ? ' • <span style="color:#8A681F;font-weight:700;">' +
-                  String(currentProduct.price_label).replace(/</g, '&lt;') +
-                  '</span>'
-                : '';
-            taxLine.innerHTML = '<span>Inclusive of all taxes</span>' + rolePart + ' • ' + stockSpan;
+            taxLine.innerHTML = '<span>Inclusive of all taxes</span> • ' + stockSpan;
         }
         var blocked = variantMissing || stk <= 0;
         document.querySelectorAll('.pdp-atc-btn, .pdp-buy-btn').forEach(function (b) {
@@ -2857,16 +2852,9 @@
             }
             var taxLine = priceCard.querySelector('.pdp-tax-line');
             if (taxLine) {
-                var roleNote = prod.price_label
-                    ? ' • <span style="color:#8A681F;font-weight:700;">' + escPdpHtml(prod.price_label) + '</span>'
-                    : '';
                 taxLine.innerHTML = inStock
-                    ? '<span>Inclusive of all taxes</span>' +
-                      roleNote +
-                      ' • <span class="green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>In Stock &amp; Ready to Ship</span>'
-                    : '<span>Inclusive of all taxes</span>' +
-                      roleNote +
-                      ' • <span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
+                    ? '<span>Inclusive of all taxes</span> • <span class="green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>In Stock &amp; Ready to Ship</span>'
+                    : '<span>Inclusive of all taxes</span> • <span style="color:#DC2626;font-weight:700;">Out of Stock</span>';
             }
             var trustSubs = priceCard.querySelectorAll('.pdp-trust-sub');
             if (trustSubs[0]) trustSubs[0].textContent = pFabric || 'Authentic Fabric';
