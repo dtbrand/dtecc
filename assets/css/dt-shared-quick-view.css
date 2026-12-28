@@ -865,3 +865,63 @@ body.qv-modal-open #dtMobileBottomNav {
 .pd-assurance-box { display: flex; flex-direction: column; gap: 9px; background: rgba(138,104,31,0.06); border: 1.5px solid rgba(138,104,31,0.25); border-radius: 12px; padding: 14px 16px; }
 .pd-assure-item { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--dark-text, #24211C); font-weight: 700; }
 .pd-assure-item svg { width: 15px; height: 15px; stroke: var(--dark-gold, #8A681F); fill: none; stroke-width: 2; flex-shrink: 0; }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 74: FLIPKART-APP COMPACT MOBILE DENSITY FOR QUICK VIEW & DETAILS
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .quick-view-content,
+    .qv-modal-sheet {
+        padding: 10px 10px 12px !important;
+        gap: 8px !important;
+    }
+    .qv-details-col,
+    .pdp-modal-info {
+        gap: 6px !important;
+    }
+    .pdp-btn-row,
+    .pdp-sub-btn-row {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+    }
+    .pdp-atc-btn,
+    .pdp-buy-btn,
+    .pdp-wishlist-btn,
+    .pdp-wa-order-btn {
+        height: 36px !important;
+        min-height: 36px !important;
+        font-size: 0.68rem !important;
+        border-radius: 8px !important;
+        padding: 0 8px !important;
+    }
+    .modal-perks {
+        gap: 4px !important;
+        padding-top: 6px !important;
+        margin-top: 2px !important;
+    }
+    .m-perk-item {
+        font-size: 0.65rem !important;
+        gap: 6px !important;
+    }
+    .pd-header {
+        padding: 10px 12px !important;
+    }
+    .pd-body {
+        padding: 10px 12px !important;
+        gap: 8px !important;
+    }
+    .pd-hero-box,
+    .pd-desc-box,
+    .pd-specs-section,
+    .pd-assurance-box {
+        padding: 10px 11px !important;
+        border-radius: 10px !important;
+    }
+    .pd-size-table th,
+    .pd-size-table td {
+        padding: 6px 7px !important;
+        font-size: 0.68rem !important;
+    }
+}

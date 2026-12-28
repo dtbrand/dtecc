@@ -322,3 +322,47 @@
     stroke-width: 2.2 !important;
     fill: none !important;
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 74: FLIPKART-APP COMPACT MOBILE DENSITY FOR CART DRAWER
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .cart-drawer-header,
+    .cd-header {
+        padding: 10px 12px !important;
+    }
+    .cart-drawer-body,
+    .cd-body {
+        padding: 8px 10px !important;
+        gap: 7px !important;
+    }
+    .cart-drawer-item,
+    .cd-item-card {
+        padding: 7px 8px !important;
+        gap: 8px !important;
+        border-radius: 10px !important;
+    }
+    .cd-qty-btn {
+        width: 24px !important;
+        height: 24px !important;
+        font-size: 0.78rem !important;
+    }
+    .cd-remove-btn {
+        padding: 3px 8px !important;
+        font-size: 0.62rem !important;
+    }
+    .cart-drawer-footer,
+    .cd-footer {
+        padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 6px !important;
+    }
+    .cart-drawer-checkout-btn,
+    .cd-checkout-btn {
+        height: 38px !important;
+        min-height: 38px !important;
+        font-size: 0.74rem !important;
+        border-radius: 9px !important;
+    }
+}
