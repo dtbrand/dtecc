@@ -36,46 +36,77 @@
         });
     }
 
-    /** POST one file (auto-optimizing images client-side first) to /api/upload.php. */
-    function dtUpload(file) {
-        var prep =
-            typeof window.dtOptimizeMediaFile === 'function'
-                ? window.dtOptimizeMediaFile(file)
-                : Promise.resolve({ file: file, optimized: false, savedPct: 0 });
-        return prep
-            .then(function (opt) {
-                var fd = new FormData();
-                fd.append('file', opt.file || file);
-                return fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-                    .then(function (r) {
-                        return r.json().catch(function () {
-                            throw new Error(
-                                r.status === 401 || r.status === 403
-                                    ? 'You are signed out of the admin — sign in again and retry.'
-                                    : 'The server did not return a valid response (HTTP ' + r.status + ').'
-                            );
-                        });
-                    })
-                    .then(function (res) {
-                        if (!res || !res.success || !res.url) {
-                            throw new Error(res && res.message ? res.message : 'The server rejected the file.');
-                        }
-                        if (opt.optimized && opt.savedPct > 0) {
-                            toast(
-                                'Optimized ' +
-                                    sizeLabel(opt.originalSize) +
-                                    ' -> ' +
-                                    sizeLabel(opt.optimizedSize) +
-                                    ' (-' +
-                                    opt.savedPct +
-                                    '%)'
-                            );
-                        }
-                        return res.url;
-                    });
-            });
+    // One active file at a time, with the smart uploader's bounded chunk pool.
+    // Avoid concurrent whole-video decodes/large image canvases on mobile.
+    var uploadTail = Promise.resolve();
+    var coverGeneration = 0;
+
+    function validatedUploadResult(payload, file) {
+        var url = payload && (payload.url || payload.public_url);
+        if (!payload || !payload.success || typeof url !== 'string' || !url.trim()) {
+            throw new Error((payload && payload.message) || 'The server did not confirm a stored file.');
+        }
+        var parsed = new URL(url, window.location.origin);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            throw new Error('The server returned an invalid media URL.');
+        }
+        return { url: url, size: Number(payload.size || payload.size_bytes || file.size), type: file.type };
     }
-    window.dtUploadMedia = dtUpload;
+
+    function dtUploadResult(file, onProgress, isCancelled) {
+        var progress = typeof onProgress === 'function' ? onProgress : function () {};
+        var job = uploadTail.then(async function () {
+            if (isCancelled && isCancelled()) throw new Error('Upload cancelled.');
+            var isVideo = VIDEO_TYPES.indexOf(file.type) !== -1;
+            // Preserve original video/audio until a verified transcoder is available.
+            // Keep high-resolution saree details on newly optimized images.
+            var optimizeOpts = { skipVideo: true, maxWidth: 3840, maxHeight: 3840, quality: 0.9, preserveDetail: true };
+            if (window.dtProductMediaUploadMode === 'edge') {
+                if (typeof window.dtSmartUploadMedia !== 'function') {
+                    throw new Error('Smart upload is unavailable. Reload the page before retrying.');
+                }
+                var result = await window.dtSmartUploadMedia(file, {
+                    onProgress: progress,
+                    skipOptimize: isVideo,
+                    skipDeepOptimize: true,
+                    optimizeOpts: optimizeOpts,
+                });
+                return validatedUploadResult(result.payload, (result.opt && result.opt.file) || file);
+            }
+            // The PHP origin exposes only a multipart POST, not the Edge chunk API.
+            var opt = typeof window.dtOptimizeMediaFile === 'function'
+                ? await window.dtOptimizeMediaFile(file, optimizeOpts)
+                : { file: file };
+            var uploadFile = opt.file || file;
+            var fd = new FormData();
+            fd.append('file', uploadFile);
+            progress({ phase: 'uploading', message: 'Uploading…' });
+            var response = await fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' });
+            var payload = await response.json().catch(function () { return {}; });
+            if (!response.ok) throw new Error(payload.message || 'Upload failed (HTTP ' + response.status + ').');
+            return validatedUploadResult(payload, uploadFile);
+        });
+        uploadTail = job.catch(function () {});
+        return job;
+    }
+
+    // Preserve the existing public helper's URL-only return contract.
+    window.dtUploadMedia = function (file) {
+        return dtUploadResult(file).then(function (result) { return result.url; });
+    };
+
+    function progressText(progress) {
+        return (progress.message || 'Uploading…') +
+            (progress.phase === 'uploading' && Number.isFinite(progress.pct) ? ' ' + progress.pct + '%' : '');
+    }
+
+    function releasePreview(card) {
+        if (card && card._dtPreviewUrl) {
+            URL.revokeObjectURL(card._dtPreviewUrl);
+            card._dtPreviewUrl = '';
+        }
+    }
+
     function rejectImage(file) {
         if (IMAGE_TYPES.indexOf(file.type) === -1) {
             return file.name + ': only JPG, PNG, WebP, AVIF, BMP or GIF can be stored.';
@@ -235,40 +266,47 @@
         var dimLabel = document.getElementById('mainPhotoDim');
         var sizeStr = sizeLabel(file.size);
 
-        var reader = new FileReader();
-        reader.onload = function (e) {
-            // Preview only. It is deliberately never written to data-server-url,
-            // so a failed upload cannot be posted as if it were a stored photo.
-            if (mainImg && !mainImg.getAttribute('data-server-url')) {
-                mainImg.src = e.target.result;
-            }
-            if (previewWrap) {
-                previewWrap.style.display = 'flex';
-            }
-            if (dropzone) {
-                dropzone.style.display = 'none';
-            }
-        };
-        reader.readAsDataURL(file);
-        if (dimLabel) {
-            dimLabel.textContent = 'Cover (' + sizeStr + ') - uploading...';
+        if (!mainImg) return;
+        var generation = ++coverGeneration;
+        var oldUrl = mainImg.getAttribute('data-server-url') || '';
+        var oldLabel = mainImg.hasAttribute('data-uploading') ? 'Cover photo on file' : (dimLabel ? dimLabel.textContent : '');
+        releasePreview(mainImg);
+        mainImg.setAttribute('data-uploading', '1');
+        if (!oldUrl) {
+            mainImg._dtPreviewUrl = URL.createObjectURL(file);
+            mainImg.src = mainImg._dtPreviewUrl;
         }
+        if (previewWrap) previewWrap.style.display = 'flex';
+        if (dropzone) dropzone.style.display = 'none';
+        if (dimLabel) dimLabel.textContent = 'Cover (' + sizeStr + ') - queued';
 
-        dtUpload(file)
-            .then(function (url) {
-                if (mainImg) {
-                    mainImg.src = url;
-                    mainImg.setAttribute('data-server-url', url);
-                }
-                if (dimLabel) {
-                    dimLabel.textContent = 'Cover (' + sizeStr + ') - saved on the server';
-                }
+        function obsolete() { return generation !== coverGeneration; }
+        dtUploadResult(file, function (progress) {
+            if (!obsolete() && dimLabel) dimLabel.textContent = progressText(progress);
+        }, obsolete)
+            .then(function (result) {
+                if (obsolete()) return;
+                releasePreview(mainImg);
+                mainImg.src = result.url;
+                mainImg.setAttribute('data-server-url', result.url);
+                mainImg.removeAttribute('data-uploading');
+                if (dimLabel) dimLabel.textContent = 'Cover (' + sizeLabel(result.size) + ') - uploaded';
                 toast('Cover photo uploaded.');
                 updateMediaCounts();
             })
             .catch(function (err) {
-                window.removeMainPhoto(true);
+                if (obsolete()) return;
+                releasePreview(mainImg);
+                mainImg.removeAttribute('data-uploading');
+                if (oldUrl) {
+                    mainImg.src = oldUrl;
+                    mainImg.setAttribute('data-server-url', oldUrl);
+                    if (dimLabel) dimLabel.textContent = oldLabel || 'Cover photo on file';
+                } else {
+                    window.removeMainPhoto(true);
+                }
                 toast('Cover photo was NOT saved. ' + err.message);
+                updateMediaCounts();
             });
         updateMediaCounts();
     };
@@ -280,7 +318,10 @@
         var mainImg = document.getElementById('mainPhotoImg');
         var dimLabel = document.getElementById('mainPhotoDim');
 
+        ++coverGeneration;
         if (mainImg) {
+            releasePreview(mainImg);
+            mainImg.removeAttribute('data-uploading');
             mainImg.removeAttribute('src');
             mainImg.removeAttribute('data-server-url');
         }
@@ -328,6 +369,7 @@
             return;
         }
         var container = document.getElementById('dtVideoItemsContainer');
+        if (!container) return;
 
         Array.prototype.forEach.call(files, function (file) {
             var why = rejectVideo(file);
@@ -350,28 +392,34 @@
             }
             updateMediaCounts();
 
-            dtUpload(file)
-                .then(function (url) {
+            function cancelled() { return !card.isConnected || card.hasAttribute('data-removing'); }
+            dtUploadResult(file, function (progress) {
+                var sub = card.querySelector('.dt-v-sub');
+                if (!cancelled() && sub) sub.textContent = progressText(progress);
+            }, cancelled)
+                .then(function (result) {
+                    if (cancelled()) return;
                     card.removeAttribute('data-uploading');
-                    card.setAttribute('data-video-url', url);
+                    card.setAttribute('data-video-url', result.url);
                     var thumb = card.querySelector('.dt-video-card-thumb');
                     if (thumb) {
                         thumb.innerHTML =
                             '<video controls playsinline preload="metadata" ' +
                             'style="width:100%;height:100%;object-fit:cover;background:#000;">' +
                             '<source src="' +
-                            esc(url) +
-                            '" type="video/mp4"></video>' +
+                            esc(result.url) +
+                            '"></video>' +
                             videoBadge('VIDEO');
                     }
                     var sub = card.querySelector('.dt-v-sub');
                     if (sub) {
-                        sub.textContent = sizeLabel(file.size) + ' - saved on the server';
+                        sub.textContent = sizeLabel(result.size) + ' - uploaded';
                     }
                     toast('Video uploaded. It is attached when you save the product.');
                     updateMediaCounts();
                 })
                 .catch(function (err) {
+                    if (cancelled()) return;
                     // No blob preview is left behind: the file is not on the server,
                     // so there is nothing to attach and nothing to show.
                     card.remove();
@@ -385,6 +433,11 @@
         if (!card) {
             return;
         }
+        card.setAttribute('data-removing', '1');
+        card.removeAttribute('data-uploading');
+        card.removeAttribute('data-video-url');
+        card.removeAttribute('data-embed-url');
+        updateMediaCounts();
         var player = card.querySelector('video');
         if (player) {
             player.pause();
@@ -466,7 +519,8 @@
             return;
         }
         var grid = document.getElementById('dtGalleryPreviewGrid');
-        var addSlot = grid ? grid.querySelector('.dt-gallery-add-slot') : null;
+        if (!grid) return;
+        var addSlot = grid.querySelector('.dt-gallery-add-slot');
         var jobs = [];
 
         Array.prototype.forEach.call(files, function (file) {
@@ -484,32 +538,33 @@
                 grid.appendChild(card);
             }
 
-            var reader = new FileReader();
-            reader.onload = function (e) {
-                var img = card.querySelector('img');
-                if (img && !card.getAttribute('data-server-url')) {
-                    img.src = e.target.result;
-                }
-            };
-            reader.readAsDataURL(file);
+            card._dtPreviewUrl = URL.createObjectURL(file);
+            var preview = card.querySelector('img');
+            if (preview) preview.src = card._dtPreviewUrl;
+            function cancelled() { return !card.isConnected || card.hasAttribute('data-removing'); }
 
             jobs.push(
-                dtUpload(file)
-                    .then(function (url) {
+                dtUploadResult(file, function (progress) {
+                    var caption = card.querySelector('.dt-gallery-card-caption');
+                    if (!cancelled() && caption) caption.textContent = progressText(progress);
+                }, cancelled)
+                    .then(function (result) {
+                        releasePreview(card);
+                        if (cancelled()) return false;
                         card.removeAttribute('data-uploading');
-                        card.setAttribute('data-server-url', url);
+                        card.setAttribute('data-server-url', result.url);
                         var img = card.querySelector('img');
-                        if (img) {
-                            img.src = url;
-                        }
+                        if (img) img.src = result.url;
                         renumberGallery();
+                        updateMediaCounts();
                         return true;
                     })
                     .catch(function (err) {
-                        // Removed rather than left showing a base64 preview: that string
-                        // is not a stored photo and does not fit primary_image anyway.
+                        releasePreview(card);
+                        if (cancelled()) return false;
                         card.remove();
                         toast(file.name + ' was NOT saved. ' + err.message);
+                        updateMediaCounts();
                         return false;
                     })
             );
@@ -518,6 +573,7 @@
         if (!jobs.length) {
             return;
         }
+        updateMediaCounts();
         // The old toast fired from a `loadedCount === files.length` test inside
         // the FileReader callback, so one non-image in the batch meant the
         // counter never reached the total and no confirmation ever appeared.
@@ -538,7 +594,8 @@
             if (!cap) {
                 return;
             }
-            cap.textContent = c.getAttribute('data-server-url') ? 'Angle ' + ++n : 'Uploading...';
+            if (c.hasAttribute('data-removing')) return;
+            if (c.getAttribute('data-server-url')) cap.textContent = 'Angle ' + ++n;
         });
     }
     window.setAsMainPhoto = function (btn) {
@@ -559,6 +616,10 @@
         var previewWrap = document.getElementById('mainPhotoPreviewWrap');
         var dropzone = document.getElementById('mainPhotoDropzone');
         var dimLabel = document.getElementById('mainPhotoDim');
+        if (mainImg.hasAttribute('data-uploading')) {
+            toast('Wait for the cover upload before changing the cover.');
+            return;
+        }
         var oldUrl = mainImg.getAttribute('data-server-url') || '';
 
         mainImg.src = newUrl;
@@ -593,6 +654,11 @@
         if (!card) {
             return;
         }
+        card.setAttribute('data-removing', '1');
+        card.removeAttribute('data-uploading');
+        card.removeAttribute('data-server-url');
+        releasePreview(card);
+        updateMediaCounts();
         card.style.transition = 'all 0.2s ease';
         card.style.opacity = '0';
         card.style.transform = 'scale(0.85)';
@@ -679,6 +745,7 @@
         var addSlot = grid ? grid.querySelector('.dt-gallery-add-slot') : null;
         if (grid) {
             Array.from(grid.querySelectorAll('.dt-gallery-card')).forEach(function (card) {
+                releasePreview(card);
                 card.remove();
             });
         }
@@ -686,12 +753,17 @@
         if (container) {
             container.innerHTML = '';
         }
+        ++coverGeneration;
         var primary = String(data.primary_image || '');
         var mainImg = document.getElementById('mainPhotoImg');
         var previewWrap = document.getElementById('mainPhotoPreviewWrap');
         var dropzone = document.getElementById('mainPhotoDropzone');
         var dimLabel = document.getElementById('mainPhotoDim');
 
+        if (mainImg) {
+            releasePreview(mainImg);
+            mainImg.removeAttribute('data-uploading');
+        }
         if (primary) {
             if (mainImg) {
                 mainImg.src = primary;

@@ -458,30 +458,54 @@
             return { status: 'skipped', reason: 'vector_or_animated', oldSize: item.size || 0, newSize: item.size || 0, savedBytes: 0, savedPct: 0 };
         }
 
+        var sCfg = window.dtGetDeepOptSettings().config;
+        function skippedVideo(reason, size) {
+            return {
+                status: 'skipped', reason: reason, url: item.url, file_key: item.file_key,
+                oldSize: size, newSize: size, savedBytes: 0, savedPct: 0,
+                message: reason === 'video_disabled' ? 'Video re-encoding disabled.' : 'Original retained; video exceeds browser encoder limit.',
+            };
+        }
+        var knownSize = Number(item.size || 0);
+        if (isVideo && cfg.allowVideoReencode === false) return skippedVideo('video_disabled', knownSize);
+        if (isVideo && knownSize > MAX_VIDEO_REENCODE_BYTES) return skippedVideo('too_large_for_browser_encode', knownSize);
         try {
             onProgress({ phase: 'fetching', pct: 10, message: 'Reading saved file…' });
             var fetchUrl = item.url + (item.url.indexOf('?') === -1 ? '?' : '&') + '_dopt=' + Date.now();
             var res = await fetch(fetchUrl, { credentials: 'same-origin', cache: 'no-store' });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            var origBlob = await res.blob();
-            var oldSize = origBlob.size || Number(item.size || 0);
-
-            var sCfg = window.dtGetDeepOptSettings().config;
+            if (!res.ok || res.status === 206) throw new Error('Full media response required (HTTP ' + res.status + ')');
+            var responseSize = Number(res.headers.get('Content-Length') || 0);
+            if (isVideo && responseSize > MAX_VIDEO_REENCODE_BYTES) {
+                if (res.body) await res.body.cancel().catch(function () {});
+                return skippedVideo('too_large_for_browser_encode', responseSize);
+            }
+            var origBlob;
+            if (isVideo && res.body && typeof res.body.getReader === 'function') {
+                var reader = res.body.getReader();
+                var parts = [];
+                var received = 0;
+                try {
+                    while (true) {
+                        var part = await reader.read();
+                        if (part.done) break;
+                        received += part.value.byteLength;
+                        if (received > MAX_VIDEO_REENCODE_BYTES) {
+                            await reader.cancel().catch(function () {});
+                            return skippedVideo('too_large_for_browser_encode', responseSize || knownSize || received);
+                        }
+                        parts.push(part.value);
+                    }
+                } finally {
+                    reader.releaseLock();
+                }
+                origBlob = new Blob(parts, { type: res.headers.get('Content-Type') || 'application/octet-stream' });
+            } else {
+                origBlob = await res.blob();
+            }
+            var oldSize = origBlob.size || knownSize;
             var optResult;
             if (isVideo) {
-                if (cfg.allowVideoReencode === false || origBlob.size > MAX_VIDEO_REENCODE_BYTES) {
-                    return {
-                        status: 'skipped',
-                        reason: 'stream_ready',
-                        url: item.url,
-                        file_key: item.file_key,
-                        oldSize: oldSize,
-                        newSize: oldSize,
-                        savedBytes: 0,
-                        savedPct: 0,
-                        message: 'Large video already Range-206 optimized.',
-                    };
-                }
+                if (origBlob.size > MAX_VIDEO_REENCODE_BYTES) return skippedVideo('too_large_for_browser_encode', oldSize);
                 onProgress({ phase: 'optimizing', pct: 20, message: cfg.force ? 'Force re-compressing video…' : 'Deep compressing video…' });
                 optResult = await window.dtDeepOptimizeVideo(origBlob, {
                     force: true,
@@ -514,7 +538,7 @@
                     newSize: oldSize,
                     savedBytes: 0,
                     savedPct: 0,
-                    message: 'Already lightweight (' + fmtBytes(oldSize) + ')',
+                    message: 'Original retained (' + fmtBytes(oldSize) + '): ' + ((optResult && optResult.reason) || 'no safe size reduction'),
                 };
                 window.dispatchEvent(new CustomEvent('dt:media-deep-optimized', { detail: outSkip }));
                 return outSkip;
@@ -584,7 +608,7 @@
         var st = window.dtGetDeepOptSettings();
         if (!st.auto && !(opts && opts.force)) return;
         queuedUrls[item.url] = true;
-        autoQueue.push({ item: item, opts: opts || {} });
+        autoQueue.push({ item: item, opts: Object.assign({ allowVideoReencode: st.includeVideos }, opts || {}) });
         if (autoRunning) return;
         autoRunning = true;
 

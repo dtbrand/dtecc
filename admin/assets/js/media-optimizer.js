@@ -792,7 +792,7 @@
             pct: 2,
             loaded: 0,
             total: rawFile.size || 0,
-            message: isVid ? 'Compressing video for ultra-fast mobile...' : 'Inspecting & optimizing...',
+            message: cfg.skipOptimize ? 'Inspecting original media...' : isVid ? 'Compressing video for ultra-fast mobile...' : 'Inspecting & optimizing...',
         });
 
         var inspectPromise = window.dtInspectMediaFile(rawFile);
@@ -816,6 +816,7 @@
         // Single-shot fast upload for <= 8 MB
         if (uploadFile.size <= CHUNK_THRESHOLD_BYTES) {
             var singlePayload = await xhrSingleUpload(uploadFile, csrf, onProgress);
+            if (!(singlePayload.url || singlePayload.public_url)) throw new Error('The server did not return a stored media URL.');
             var isSingleDup = Boolean(singlePayload && (singlePayload.duplicate || singlePayload.deduplicated));
             onProgress({
                 phase: 'done',
@@ -868,6 +869,7 @@
         });
         var initData = await initRes.json().catch(function () { return {}; });
         if (initRes.ok && initData && initData.success && (initData.duplicate || initData.deduplicated)) {
+            if (!(initData.url || initData.public_url)) throw new Error('Duplicate response did not include a stored media URL.');
             onProgress({
                 phase: 'done',
                 pct: 100,
@@ -915,10 +917,15 @@
                 var start = myIdx * realChunkSize;
                 var end = Math.min(uploadFile.size, start + realChunkSize);
                 var slice = uploadFile.slice(start, end);
-                await uploadChunkWithRetry(uploadId, myIdx, slice, csrf, function (loadedBytes) {
-                    chunkLoaded[myIdx] = Math.min(slice.size, loadedBytes);
-                    emitChunkProgress();
-                });
+                try {
+                    await uploadChunkWithRetry(uploadId, myIdx, slice, csrf, function (loadedBytes) {
+                        chunkLoaded[myIdx] = Math.min(slice.size, loadedBytes);
+                        emitChunkProgress();
+                    });
+                } catch (err) {
+                    aborted = true;
+                    throw err;
+                }
                 chunkLoaded[myIdx] = slice.size;
                 doneCount++;
                 emitChunkProgress();
@@ -927,11 +934,13 @@
 
         try {
             var poolSize = Math.min(Number(cfg.concurrency || DEFAULT_CONCURRENCY), totalChunks);
-            await Promise.all(
+            var workerResults = await Promise.allSettled(
                 Array.from({ length: poolSize }, function () {
                     return worker();
                 })
             );
+            var failedWorker = workerResults.find(function (result) { return result.status === 'rejected'; });
+            if (failedWorker) throw failedWorker.reason;
 
             onProgress({
                 phase: 'finalizing',

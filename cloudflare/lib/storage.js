@@ -45,7 +45,7 @@ function uploadSessionKeyFor(uploadId) {
 
 async function upsertMediaFileRow(env, { fileKey, filename, contentType, sizeBytes, backend, uploadedBy }) {
     const publicUrl = `/media/${encodeURIComponent(fileKey)}`;
-    await env.DB.prepare(
+    const saveResult = await env.DB.prepare(
         `INSERT INTO media_files (file_key, filename, content_type, size_bytes, storage_backend, public_url, uploaded_by)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(file_key) DO UPDATE SET
@@ -56,6 +56,7 @@ async function upsertMediaFileRow(env, { fileKey, filename, contentType, sizeByt
     )
         .bind(fileKey, filename, contentType, sizeBytes, backend, publicUrl, uploadedBy)
         .run();
+    if (saveResult && saveResult.success === false) throw new Error('Media metadata could not be saved.');
     return publicUrl;
 }
 
@@ -95,9 +96,12 @@ export function parseByteRange(rangeHeader, totalSize) {
  * and register searchable metadata in D1 `media_files`.
  */
 export async function storeCloudObject(env, { fileKey, filename, bytes, contentType, uploadedBy = 'admin' }) {
+    if (!env.DB || (!env.MEDIA_BUCKET && !env.KV)) {
+        throw new Error('Media storage and database bindings are required.');
+    }
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const sizeBytes = u8.byteLength;
-    let backend = 'd1_metadata';
+    let backend; // Never report metadata-only storage as a successful media upload.
     let chunked = false;
     let totalChunks = 1;
 
@@ -174,6 +178,16 @@ export async function initChunkedUpload(
     env,
     { fileKey, filename, contentType, totalSize, totalChunks, chunkSize, uploadedBy = 'admin' }
 ) {
+    // Session and part markers depend on KV, including when R2 holds the bytes.
+    if (!env.DB || !env.KV) throw new Error('Chunk upload requires database and KV session bindings.');
+    const size = Number(totalSize);
+    const partSize = Number(chunkSize);
+    const partCount = Number(totalChunks);
+    if (!Number.isSafeInteger(size) || size <= 0 || !Number.isSafeInteger(partSize) ||
+        partSize <= 0 || partSize > KV_CHUNK_BYTES || !Number.isSafeInteger(partCount) ||
+        partCount !== Math.ceil(size / partSize)) {
+        throw new Error('Invalid declared chunk layout.');
+    }
     const rand = new Uint8Array(8);
     crypto.getRandomValues(rand);
     const uploadId = `up_${Date.now()}_${toBase64Url(rand)}`;
@@ -181,6 +195,7 @@ export async function initChunkedUpload(
     let r2UploadId = null;
 
     if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.createMultipartUpload === 'function') {
+        if (partCount > 1 && partSize < 5 * 1024 * 1024) throw new Error('R2 multipart chunks must be at least 5 MiB.');
         const mpu = await env.MEDIA_BUCKET.createMultipartUpload(fileKey, {
             httpMetadata: { contentType },
             customMetadata: { filename, uploadedBy },
@@ -225,6 +240,11 @@ export async function getChunkedUploadSession(env, uploadId) {
     }
 }
 
+function expectedPartBytes(session, index) {
+    const start = index * Number(session.chunkSize);
+    return Math.min(Number(session.chunkSize), Number(session.totalSize) - start);
+}
+
 export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const idx = Number(chunkIndex);
@@ -238,6 +258,12 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
         throw new Error('Chunk exceeds maximum 20 MB per-chunk cap.');
     }
 
+    if (u8.byteLength !== expectedPartBytes(session, idx)) {
+        throw new Error('Chunk payload does not match the declared byte count.');
+    }
+    if (!env.KV || (session.backend === 'cloudflare_r2' && (!env.MEDIA_BUCKET || !session.r2UploadId))) {
+        throw new Error('Upload storage binding is unavailable.');
+    }
     let partMeta = { size: u8.byteLength };
     if (session.backend === 'cloudflare_r2' && env.MEDIA_BUCKET && session.r2UploadId) {
         const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(session.fileKey, session.r2UploadId);
@@ -269,7 +295,13 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
 
 export async function completeChunkedUpload(env, session) {
     const totalChunks = Number(session.totalChunks || 0);
-    if (totalChunks <= 0) throw new Error('Invalid upload session.');
+    if (!Number.isSafeInteger(totalChunks) || totalChunks <= 0 ||
+        totalChunks !== Math.ceil(Number(session.totalSize) / Number(session.chunkSize))) {
+        throw new Error('Invalid upload session.');
+    }
+    if (!env.DB || !env.KV || (session.backend === 'cloudflare_r2' && (!env.MEDIA_BUCKET || !session.r2UploadId))) {
+        throw new Error('Upload storage or database binding is unavailable.');
+    }
 
     const chunkSizes = [];
     const r2Parts = [];
@@ -282,12 +314,18 @@ export async function completeChunkedUpload(env, session) {
         }
         const marker = JSON.parse(markerRaw);
         const sz = Number(marker.size || 0);
+        if (!Number.isSafeInteger(sz) || sz !== expectedPartBytes(session, i) || marker.idx !== i) {
+            throw new Error('Invalid receipt for chunk ' + (i + 1) + '.');
+        }
         chunkSizes.push(sz);
         actualTotalSize += sz;
         if (session.backend === 'cloudflare_r2') {
+            if (!marker.etag) throw new Error('Missing R2 part receipt.');
             r2Parts.push({ partNumber: i + 1, etag: marker.etag });
         }
     }
+
+    if (actualTotalSize !== Number(session.totalSize)) throw new Error('Upload byte count does not match the declared file.');
 
     if (session.backend === 'cloudflare_r2' && env.MEDIA_BUCKET && session.r2UploadId) {
         const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(session.fileKey, session.r2UploadId);
@@ -298,8 +336,8 @@ export async function completeChunkedUpload(env, session) {
         // Note: rewriting each chunk once guarantees permanent retention in KV after completion.
         for (let i = 0; i < totalChunks; i++) {
             const buf = await env.KV.get(chunkKeyFor(session.fileKey, i), { type: 'arrayBuffer' });
-            if (!buf) {
-                throw new Error(`Chunk ${i + 1} expired or missing from KV storage.`);
+            if (!buf || buf.byteLength !== chunkSizes[i]) {
+                throw new Error(`Chunk ${i + 1} expired, incomplete or missing from KV storage.`);
             }
             await env.KV.put(chunkKeyFor(session.fileKey, i), buf, {
                 metadata: { finalized: true, chunkIndex: i, sizeBytes: buf.byteLength },
@@ -329,6 +367,15 @@ export async function completeChunkedUpload(env, session) {
         });
     }
 
+    const publicUrl = await upsertMediaFileRow(env, {
+        fileKey: session.fileKey,
+        filename: session.filename,
+        contentType: session.contentType,
+        sizeBytes: actualTotalSize,
+        backend: session.backend,
+        uploadedBy: session.uploadedBy,
+    });
+
     // Clean up temporary session & part markers
     if (env.KV) {
         await Promise.all([
@@ -338,15 +385,6 @@ export async function completeChunkedUpload(env, session) {
             ),
         ]);
     }
-
-    const publicUrl = await upsertMediaFileRow(env, {
-        fileKey: session.fileKey,
-        filename: session.filename,
-        contentType: session.contentType,
-        sizeBytes: actualTotalSize,
-        backend: session.backend,
-        uploadedBy: session.uploadedBy,
-    });
 
     return {
         file_key: session.fileKey,
@@ -477,28 +515,37 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 const reqLen = reqEnd - reqStart + 1;
                 const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
 
-                // Stream chunks sequentially to stay ultra-lightweight on Worker RAM
+                // Pull at most one chunk per demand signal; a slow client must
+                // not cause a 200 MiB video to queue in Worker memory.
                 const kv = env.KV;
+                let cursor = 0;
+                let cancelled = false;
                 const stream = new ReadableStream({
-                    async start(controller) {
-                        try {
-                            for (const c of needed) {
-                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
-                                if (!buf) {
-                                    controller.error(new Error(`Missing media chunk ${c.index}`));
-                                    return;
-                                }
-                                const u8 = new Uint8Array(buf);
-                                const sliceStart = Math.max(0, reqStart - c.start);
-                                const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
-                                controller.enqueue(
-                                    sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
-                                );
-                            }
+                    async pull(controller) {
+                        if (cancelled) return;
+                        if (cursor >= needed.length) {
                             controller.close();
-                        } catch (err) {
-                            controller.error(err);
+                            return;
                         }
+                        try {
+                            const c = needed[cursor++];
+                            const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
+                            if (cancelled) return;
+                            if (!buf || buf.byteLength !== c.end - c.start + 1) {
+                                controller.error(new Error(`Missing or incomplete media chunk ${c.index}`));
+                                return;
+                            }
+                            const u8 = new Uint8Array(buf);
+                            const sliceStart = Math.max(0, reqStart - c.start);
+                            const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
+                            controller.enqueue(sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd));
+                            if (cursor >= needed.length) controller.close();
+                        } catch (err) {
+                            if (!cancelled) controller.error(err);
+                        }
+                    },
+                    cancel() {
+                        cancelled = true;
                     },
                 });
 
