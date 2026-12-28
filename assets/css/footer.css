@@ -4373,3 +4373,157 @@ body.sort-open #dtBackToTopBtn {
     font-weight: 700 !important;
     opacity: 1 !important;
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 80: CLEAN COMPACT FOOTER, BRAND SOCIAL ICONS & AUTO-HIDE HELP
+═════════════════════════════════════════════════════════════════════ */
+/* Real brand-colored circular social icons in Master Footer */
+#dtMasterFooter .dt-footer-socials {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 6px 0 4px !important;
+}
+#dtMasterFooter .dt-social-link {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #ffffff !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+    box-shadow: 0 4px 10px rgba(24, 21, 18, 0.16), 0 0 0 1px rgba(197, 168, 89, 0.28) !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+}
+#dtMasterFooter .dt-social-link:hover {
+    transform: translateY(-2px) scale(1.06) !important;
+    box-shadow: 0 7px 16px rgba(24, 21, 18, 0.22), 0 0 0 1.5px rgba(212, 175, 55, 0.5) !important;
+}
+#dtMasterFooter .dt-social-link.wa {
+    background: linear-gradient(135deg, #25d366 0%, #15803d 100%) !important;
+}
+#dtMasterFooter .dt-social-link.ig {
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%) !important;
+}
+#dtMasterFooter .dt-social-link.fb {
+    background: #1877f2 !important;
+}
+#dtMasterFooter .dt-social-link.yt {
+    background: #ff0000 !important;
+}
+#dtMasterFooter .dt-social-link svg {
+    color: #ffffff !important;
+}
+#dtMasterFooter .dt-social-link.ig svg {
+    stroke: #ffffff !important;
+    fill: none !important;
+}
+#dtMasterFooter .dt-social-link.wa svg,
+#dtMasterFooter .dt-social-link.fb svg,
+#dtMasterFooter .dt-social-link.yt svg {
+    fill: #ffffff !important;
+}
+#dtMasterFooter .dt-social-link.yt svg polygon {
+    fill: #ff0000 !important;
+}
+
+/* Smooth auto-hide of floating Help launcher whenever footer is in view */
+.dt-ai-launcher {
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+    will-change: opacity, transform;
+}
+body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
+    opacity: 0 !important;
+    transform: translateY(18px) scale(0.84) !important;
+    pointer-events: none !important;
+}
+
+@media (max-width: 767px) {
+    #dtMasterFooter.dt-master-footer,
+    #dtMasterFooter {
+        padding: 12px 10px 64px !important;
+    }
+    #dtMasterFooter .dt-footer-col.brand-col {
+        gap: 6px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    #dtMasterFooter .dt-footer-brand-wrap,
+    #dtMasterFooter .dt-footer-desc {
+        margin: 0 !important;
+    }
+    #dtMasterFooter .dt-footer-desc {
+        font-size: 0.7rem !important;
+        line-height: 1.4 !important;
+        margin-top: 3px !important;
+    }
+    #dtMasterFooter .dt-footer-trust-badges {
+        margin: 4px 0 0 !important;
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+    }
+    #dtMasterFooter .dt-trust-tag {
+        padding: 3px 8px !important;
+        font-size: 0.62rem !important;
+        border-radius: 7px !important;
+    }
+    #dtMasterFooter .dt-footer-socials {
+        margin: 4px 0 2px !important;
+        gap: 10px !important;
+    }
+    #dtMasterFooter .dt-footer-grid {
+        gap: 5px !important;
+        margin-top: 6px !important;
+        margin-bottom: 6px !important;
+    }
+    #dtMasterFooter .dt-footer-accordion {
+        margin: 0 !important;
+        border-radius: 10px !important;
+    }
+    #dtMasterFooter .dt-footer-acc-head {
+        padding: 8px 11px !important;
+        min-height: 36px !important;
+    }
+    #dtMasterFooter .dt-footer-acc-body {
+        padding: 0 11px !important;
+    }
+    #dtMasterFooter .dt-footer-accordion.open .dt-footer-acc-body {
+        padding: 2px 11px 8px !important;
+    }
+    #dtMasterFooter .dt-footer-bottom-strip {
+        margin-top: 6px !important;
+        padding: 9px 10px !important;
+        border-radius: 11px !important;
+    }
+    #dtMasterFooter .dt-footer-bottom-flex {
+        gap: 5px !important;
+    }
+    #dtMasterFooter .dt-footer-copy {
+        font-size: 0.63rem !important;
+        line-height: 1.35 !important;
+        margin: 0 !important;
+    }
+    #dtMasterFooter .dt-footer-bottom-links {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 4px 10px !important;
+        font-size: 0.63rem !important;
+    }
+    #dtMasterFooter .dt-footer-bottom-links .dt-sep {
+        display: none !important;
+    }
+    #dtMasterFooter .dt-footer-pay-badges {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 5px !important;
+        margin-top: 2px !important;
+    }
+    #dtMasterFooter .dt-pay-pill {
+        font-size: 0.58rem !important;
+        padding: 2px 6px !important;
+    }
+}

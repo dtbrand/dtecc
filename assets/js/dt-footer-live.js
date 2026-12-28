@@ -117,6 +117,37 @@
         var footer = document.getElementById('dtMasterFooter');
         if (!footer) return;
 
+        // Auto-hide floating Help button whenever footer enters the viewport (clean zero-overlap UX)
+        if (!window.__dtFooterHelpObserverInit) {
+            window.__dtFooterHelpObserverInit = true;
+            var setFooterVis = function (visible) {
+                if (document.body) {
+                    document.body.classList.toggle('dt-in-footer', Boolean(visible));
+                }
+            };
+            if (typeof IntersectionObserver === 'function') {
+                try {
+                    var fObs = new IntersectionObserver(
+                        function (entries) {
+                            var inView = entries.some(function (en) {
+                                return en.isIntersecting;
+                            });
+                            setFooterVis(inView);
+                        },
+                        { root: null, threshold: 0.06, rootMargin: '0px 0px 24px 0px' }
+                    );
+                    fObs.observe(footer);
+                } catch {}
+            } else {
+                var checkFooterScroll = function () {
+                    var rect = footer.getBoundingClientRect();
+                    setFooterVis(rect.top < window.innerHeight - 20 && rect.bottom > 0);
+                };
+                window.addEventListener('scroll', checkFooterScroll, { passive: true });
+                checkFooterScroll();
+            }
+        }
+
         var contentP = fetch('/api/content.php', { cache: 'no-store', credentials: 'same-origin' })
             .then(function (r) {
                 return r.json().catch(function () {
