@@ -2774,15 +2774,23 @@
                         oldEl.style.display = 'none';
                     }
                 }
-                var discEl = card.querySelector('.card-price-discount');
-                if (discEl) {
+                var imgWrapEl = card.querySelector('.card-image-wrap');
+                if (imgWrapEl) {
+                    var offRib = imgWrapEl.querySelector('.dt-card-off-ribbon');
                     if (disc > 0) {
-                        discEl.textContent = disc + '% OFF';
-                        discEl.style.display = '';
-                    } else {
-                        discEl.style.display = 'none';
+                        if (!offRib) {
+                            offRib = document.createElement('span');
+                            offRib.className = 'dt-card-off-ribbon';
+                            imgWrapEl.appendChild(offRib);
+                        }
+                        offRib.textContent = disc + '% OFF';
+                        offRib.style.display = '';
+                    } else if (offRib) {
+                        offRib.style.display = 'none';
                     }
                 }
+                var discEl = card.querySelector('.card-price-discount');
+                if (discEl) discEl.style.display = 'none';
                 var colTxt = card.querySelector('.card-colors-text');
                 if (colTxt && cols.length) colTxt.textContent = cols.length + (cols.length === 1 ? ' Colour' : ' Colours');
                 var szTxt = card.querySelector('.card-sizes-text');
@@ -2826,6 +2834,7 @@
                 art.dataset.discount = String(disc);
                 art.innerHTML =
                     '<div class="card-image-wrap">' +
+                    (disc > 0 ? '<span class="dt-card-off-ribbon">' + disc + '% OFF</span>' : '') +
                     '<a href="/product.php?id=' +
                     escHomeAttr(pid) +
                     '" style="display:block;width:100%;height:100%;">' +
@@ -2872,7 +2881,6 @@
                     (oldP > price
                         ? '<span class="card-old-price">₹' + Math.round(oldP).toLocaleString('en-IN') + '</span>'
                         : '') +
-                    (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
                     '</div><span class="card-colors-text">' +
                     cols.length +
                     (cols.length === 1 ? ' Colour' : ' Colours') +

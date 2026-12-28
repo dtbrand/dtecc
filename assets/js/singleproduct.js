@@ -3704,6 +3704,7 @@
                             Number(rel.id) +
                             '">' +
                             '<div class="pdp-rel-img-wrap">' +
+                            (rDisc > 0 ? '<span class="dt-card-off-ribbon">' + rDisc + '% OFF</span>' : '') +
                             '<div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>' +
                             escPdpHtml(rAvailLbl) +
                             (rHasVid ? ' • Reel' : '') +
@@ -3714,9 +3715,6 @@
                             escPdpHtml(rName) +
                             '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" /></div>' +
                             '<div class="pdp-rel-body">' +
-                            (rDisc > 0
-                                ? '<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span></div>'
-                                : '') +
                             '<h3 class="pdp-rel-title">' +
                             escPdpHtml(rName) +
                             '</h3>' +

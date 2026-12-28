@@ -4290,3 +4290,86 @@ body.sort-open #dtBackToTopBtn {
         font-size: 0.82rem !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 79: GLOBAL TOP-LEFT % OFF PHOTO RIBBON & RED STRIKETHROUGH MRP
+   Applies uniformly across Home, Shop, PDP, Quick View, Cart & Wishlist.
+═════════════════════════════════════════════════════════════════════ */
+.dt-card-off-ribbon {
+    position: absolute !important;
+    top: 6px !important;
+    left: 6px !important;
+    z-index: 6 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 2.5px 7px !important;
+    border-radius: 6px !important;
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    font-family: var(--font-sans, 'Inter', sans-serif) !important;
+    font-size: 0.58rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.15 !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    box-shadow: 0 3px 10px rgba(185, 28, 28, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    pointer-events: none !important;
+}
+@media (max-width: 767px) {
+    .dt-card-off-ribbon {
+        top: 5px !important;
+        left: 5px !important;
+        padding: 2px 5.5px !important;
+        font-size: 0.52rem !important;
+        border-radius: 5px !important;
+    }
+}
+
+/* Hide legacy inline % OFF pills inside card body so zero duplicates appear */
+.card-price-discount,
+.pdp-rel-disc-pill {
+    display: none !important;
+}
+
+/* All crossed / strikethrough discount MRP prices in crisp styled RED */
+.card-old-price,
+.cd-item-old,
+.deal-mrp,
+.dt-dsr-old,
+.dt-dw-mrp,
+.dt-qv-old-price,
+.dt-reel-mrp,
+.dt-sugg-mrp,
+.home-ws-mrp-val,
+.mobile-sugg-mrp,
+.modal-mrp,
+.modal-old-price,
+.pd-old-price,
+.pdp-mrp-val,
+.pdp-rel-mrp,
+.pdp-sheet-mrp,
+.qv-mrp-val,
+.rec-card-mrp,
+.reel-old-price,
+.wd-item-old,
+.ws-rec-mrp-val {
+    color: #dc2626 !important;
+    text-decoration: line-through !important;
+    text-decoration-color: #dc2626 !important;
+    text-decoration-thickness: 1.4px !important;
+    font-weight: 600 !important;
+    opacity: 0.94 !important;
+}
+/* Dark-pill flash sale MRP stays luminous coral-red for crisp contrast */
+.deal-img-mrp-val {
+    color: #fca5a5 !important;
+    text-decoration: line-through !important;
+    text-decoration-color: #f87171 !important;
+    text-decoration-thickness: 1.4px !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
