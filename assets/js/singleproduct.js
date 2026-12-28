@@ -2980,6 +2980,45 @@
                         '<span class="pdp-empty-media-note">No photo has been uploaded for this product yet.</span>' +
                         '</div>';
                 } else {
+                    var buildKeyHighlightsHtml = function (p) {
+                        if (!p) return '';
+                        var cleanVal = function (v) {
+                            var s = String(v == null ? '' : v).trim();
+                            if (!s || /^(n\/a|na|none|null|undefined|-|—)$/i.test(s)) return '';
+                            return s;
+                        };
+                        var blouseRaw = cleanVal(p.blouse_piece);
+                        if (blouseRaw) {
+                            blouseRaw = blouseRaw.replace(/Blouse\s+Piece/i, '').replace(/\s+/g, ' ').trim() || blouseRaw;
+                        }
+                        var candidates = [
+                            { k: 'Type', v: cleanVal(p.subcategory || p.sub_category || p.category_name || p.category) },
+                            { k: 'Fabric', v: cleanVal(p.fabric) },
+                            { k: 'Weave', v: cleanVal(p.weave) },
+                            { k: 'Zari', v: cleanVal(p.zari_type) },
+                            { k: 'Pallu', v: cleanVal(p.pallu_style) },
+                            { k: 'Blouse', v: blouseRaw },
+                            { k: 'Occasion', v: cleanVal(p.occasion) },
+                        ].filter(function (item) { return Boolean(item.v); });
+                        if (candidates.length < 2) return '';
+                        var itemsHtml = candidates.slice(0, 5).map(function (it) {
+                            return (
+                                '<div class="pdp-khl-item">' +
+                                '<span class="pdp-khl-label">' + escPdpHtml(it.k) + '</span>' +
+                                '<span class="pdp-khl-val">' + escPdpHtml(it.v) + '</span>' +
+                                '</div>'
+                            );
+                        }).join('');
+                        return (
+                            '<aside class="pdp-key-hl-overlay" aria-label="Product Key Highlights">' +
+                            '<div class="pdp-khl-eyebrow"><svg viewBox="0 0 24 24" width="9" height="9" fill="#f3d474" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>CRAFT DETAILS</span></div>' +
+                            '<div class="pdp-khl-heading">Key Highlights</div>' +
+                            '<div class="pdp-khl-divider"></div>' +
+                            '<div class="pdp-khl-list">' + itemsHtml + '</div>' +
+                            '</aside>'
+                        );
+                    };
+                    var keyHlOverlayHtml = pImages.length >= 3 ? buildKeyHighlightsHtml(prod) : '';
                     track.innerHTML = pImages
                         .map(function (imgSrc, idx) {
                             return (
@@ -2994,7 +3033,9 @@
                                 (idx + 1) +
                                 '" decoding="async" ' +
                                 (idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"') +
-                                ' /></div>'
+                                ' />' +
+                                (idx === 2 && keyHlOverlayHtml ? keyHlOverlayHtml : '') +
+                                '</div>'
                             );
                         })
                         .join('');
