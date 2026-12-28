@@ -5228,6 +5228,33 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
+/* Reviews Wave 48: clean tab pills on mobile with zero clipping */
+#section-reviews .reviews-tab-nav {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 2px 2px 4px !important;
+}
+#section-reviews .reviews-tab-nav::-webkit-scrollbar {
+    display: none !important;
+}
+#section-reviews .rev-tab-pill {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+}
+@media (max-width: 767px) {
+    #section-reviews .rev-tab-pill {
+        padding: 6px 10px !important;
+        font-size: 0.68rem !important;
+    }
+    #section-reviews .rev-section-tag {
+        margin-bottom: 6px !important;
+    }
+}
+
 /* ── Section 14 & 15: Wholesale B2B Cards ── */
 .home-wholesale-grid {
     display: grid;
