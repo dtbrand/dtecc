@@ -795,29 +795,86 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             session.isAdmin && ['approved', 'pending', 'rejected'].includes(String(body.status || ''))
                 ? String(body.status)
                 : 'approved';
+        const verifiedFlag =
+            session.isAdmin && body.verified_buyer !== undefined
+                ? Number(body.verified_buyer) === 1 || String(body.verified_buyer) === 'true'
+                    ? 1
+                    : 0
+                : userId > 0 || session.isAdmin
+                  ? 1
+                  : 0;
         const ratingVal = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
-        const insRev = await env.DB.prepare(
-            'INSERT INTO reviews (product_id, user_id, customer_name, customer_email, customer_phone, city, rating, review_title, review_text, photos_json, videos_json, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        )
-            .bind(
-                productId,
-                userId,
-                resolvedName,
-                resolvedEmail,
-                resolvedPhone,
-                resolvedCity,
-                ratingVal,
-                String(body.review_title || '').trim().slice(0, 150),
-                text,
-                JSON.stringify(photosArr),
-                JSON.stringify(videosArr),
-                userId > 0 || session.isAdmin ? 1 : 0,
-                createStatus
+        const safeTitle = String(body.review_title || body.title || '').trim().slice(0, 150);
+        const runReviewInsert = async () =>
+            env.DB.prepare(
+                'INSERT INTO reviews (product_id, user_id, customer_name, customer_email, customer_phone, city, rating, review_title, review_text, photos_json, videos_json, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )
-            .run();
+                .bind(
+                    productId,
+                    userId,
+                    resolvedName,
+                    resolvedEmail,
+                    resolvedPhone,
+                    resolvedCity,
+                    ratingVal,
+                    safeTitle,
+                    text,
+                    JSON.stringify(photosArr),
+                    JSON.stringify(videosArr),
+                    verifiedFlag,
+                    createStatus
+                )
+                .run();
+        let insRev;
+        try {
+            insRev = await runReviewInsert();
+        } catch (err) {
+            const msg = String(err?.message || err || '');
+            if (/no column named|no such column|no such table/i.test(msg)) {
+                const heals = [
+                    "CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, user_id INTEGER DEFAULT 0, customer_name TEXT NOT NULL, customer_email TEXT DEFAULT '', customer_phone TEXT DEFAULT '', city TEXT DEFAULT '', rating INTEGER NOT NULL DEFAULT 5, review_title TEXT DEFAULT '', review_text TEXT NOT NULL, photos_json TEXT DEFAULT '[]', videos_json TEXT DEFAULT '[]', admin_reply TEXT DEFAULT '', rejection_reason TEXT DEFAULT '', verified_buyer INTEGER DEFAULT 0, status TEXT DEFAULT 'approved', created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+                    "ALTER TABLE reviews ADD COLUMN user_id INTEGER DEFAULT 0",
+                    "ALTER TABLE reviews ADD COLUMN customer_email TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN customer_phone TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN city TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN review_title TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN photos_json TEXT DEFAULT '[]'",
+                    "ALTER TABLE reviews ADD COLUMN videos_json TEXT DEFAULT '[]'",
+                    "ALTER TABLE reviews ADD COLUMN admin_reply TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN rejection_reason TEXT DEFAULT ''",
+                    "ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0",
+                ];
+                for (const ddl of heals) {
+                    try {
+                        await env.DB.prepare(ddl).run();
+                    } catch {}
+                }
+                try {
+                    insRev = await runReviewInsert();
+                } catch (err2) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            message: 'Unable to save review right now. Please try again.',
+                            detail: String(err2?.message || err2 || '').slice(0, 120),
+                        },
+                        500
+                    );
+                }
+            } else {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message: 'Unable to save review right now. Please try again.',
+                        detail: msg.slice(0, 120),
+                    },
+                    500
+                );
+            }
+        }
         await recalcProductRating(env, productId);
         bumpCatalogCacheVersion();
-        const newRevId = Number(insRev.meta?.last_row_id || 0);
+        const newRevId = Number(insRev?.meta?.last_row_id || 0);
         return jsonResponse({
             success: true,
             id: newRevId,
@@ -829,18 +886,18 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 customer_name: resolvedName,
                 city: resolvedCity || 'India',
                 rating: ratingVal,
-                review_title: String(body.review_title || '').trim().slice(0, 150),
+                review_title: safeTitle,
                 review_text: text,
                 photos: photosArr,
                 videos: videosArr,
                 has_media: photosArr.length > 0 || videosArr.length > 0,
-                verified_buyer: userId > 0 || session.isAdmin ? 1 : 0,
+                verified_buyer: verifiedFlag,
                 status: createStatus,
             },
             message:
                 createStatus === 'approved'
-                    ? 'Thank you! Your review is now live.'
-                    : 'Thank you! Your review is submitted for approval.',
+                    ? 'Thanks for sharing! Your review is live.'
+                    : 'Thanks for sharing! Submitted for approval.',
         });
     }
     return null;

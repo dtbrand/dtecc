@@ -1481,7 +1481,15 @@
         // --- I. REVIEWS & AUDIT ---
         if (path.indexOf('/admin/reviews') === 0) {
             var revStatus =
-                path.indexOf('/pending') !== -1 ? 'pending' : path.indexOf('/flagged') !== -1 ? 'flagged' : 'all';
+                path.indexOf('/pending') !== -1
+                    ? 'pending'
+                    : path.indexOf('/approved') !== -1
+                      ? 'approved'
+                      : path.indexOf('/rejected') !== -1
+                        ? 'rejected'
+                        : path.indexOf('/flagged') !== -1
+                          ? 'flagged'
+                          : 'all';
             apiJson('/api/reviews.php?status=' + revStatus).then(function (data) {
                 if (!data || !data.success) return;
                 var revs = Array.isArray(data.reviews) ? data.reviews : [];
@@ -1526,6 +1534,11 @@
                                                 .join('') +
                                             '</div>'
                                           : '';
+                                  var rReply = rev.admin_reply
+                                      ? '<div style="margin-top:6px;padding:5px 8px;background:#FAF5E8;border-left:2px solid #D4AF37;font-size:11px;color:#5A4210;"><strong>Reply:</strong> ' +
+                                        esc(rev.admin_reply) +
+                                        '</div>'
+                                      : '';
                                   return (
                                       '<tr><td><strong>' +
                                       esc(rev.customer_name || 'Buyer') +
@@ -1546,16 +1559,27 @@
                                       esc(rev.comment || rev.review_text || rev.title || '') +
                                       '</div>' +
                                       rMedia +
+                                      rReply +
                                       '</td><td>' +
                                       dtBadge(
                                           st.toUpperCase(),
                                           st === 'approved' ? 'success' : st === 'rejected' ? 'danger' : 'amber'
                                       ) +
-                                      '</td><td style="text-align:right;white-space:nowrap;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-rev-mod="approve" data-rev-id="' +
+                                      '</td><td style="text-align:right;white-space:nowrap;">' +
+                                      (st !== 'approved'
+                                          ? '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-rev-mod="approve" data-rev-id="' +
+                                            esc(rev.id) +
+                                            '">Approve</button> '
+                                          : '') +
+                                      '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-reply="' +
                                       esc(rev.id) +
-                                      '">Approve</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-mod="reject" data-rev-id="' +
-                                      esc(rev.id) +
-                                      '">Reject</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" style="color:#DC2626;" data-rev-mod="delete" data-rev-id="' +
+                                      '">Reply</button> ' +
+                                      (st !== 'rejected'
+                                          ? '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-mod="reject" data-rev-id="' +
+                                            esc(rev.id) +
+                                            '">Reject</button> '
+                                          : '') +
+                                      '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" style="color:#DC2626;" data-rev-mod="delete" data-rev-id="' +
                                       esc(rev.id) +
                                       '">Delete</button></td></tr>'
                                   );
@@ -1564,22 +1588,78 @@
                         : '<tr><td colspan="' +
                           colN +
                           '" style="text-align:center;padding:28px;color:#64748B;">No reviews found matching this queue.</td></tr>';
+                    var revCsrf =
+                        window.DT_ADMIN_CSRF_TOKEN ||
+                        window.DT_CSRF_TOKEN ||
+                        (document.querySelector('meta[name="csrf-token"]') &&
+                            document.querySelector('meta[name="csrf-token"]').getAttribute('content')) ||
+                        '';
                     rvBody.querySelectorAll('[data-rev-mod]').forEach(function (btn) {
                         btn.addEventListener('click', function () {
                             var act = btn.getAttribute('data-rev-mod');
-                            var csrf = window.DT_ADMIN_CSRF_TOKEN || '';
+                            var rid = Number(btn.getAttribute('data-rev-id'));
                             fetch('/api/reviews.php', {
                                 method: 'POST',
                                 credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
                                 body: JSON.stringify({
                                     action: act,
-                                    review_id: Number(btn.getAttribute('data-rev-id')),
-                                    _csrf: csrf,
+                                    review_id: rid,
+                                    csrf_token: revCsrf,
                                 }),
-                            }).then(function () {
-                                window.location.reload();
-                            });
+                            })
+                                .then(function (r) {
+                                    return r.json().then(function (d) {
+                                        return { ok: r.ok, d: d };
+                                    });
+                                })
+                                .then(function (res) {
+                                    if (!res.ok || !res.d || res.d.success === false) {
+                                        if (typeof window.showToast === 'function')
+                                            window.showToast((res.d && res.d.message) || 'Action failed', 'error');
+                                        return;
+                                    }
+                                    window.location.reload();
+                                })
+                                .catch(function () {
+                                    if (typeof window.showToast === 'function')
+                                        window.showToast('Network error updating review', 'error');
+                                });
+                        });
+                    });
+                    rvBody.querySelectorAll('[data-rev-reply]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var rid = Number(btn.getAttribute('data-rev-reply'));
+                            var txt = window.prompt('Write store reply to review #' + rid + ':');
+                            if (!txt || !txt.trim()) return;
+                            fetch('/api/reviews.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                body: JSON.stringify({
+                                    action: 'reply',
+                                    review_id: rid,
+                                    reply: txt.trim(),
+                                    csrf_token: revCsrf,
+                                }),
+                            })
+                                .then(function (r) {
+                                    return r.json().then(function (d) {
+                                        return { ok: r.ok, d: d };
+                                    });
+                                })
+                                .then(function (res) {
+                                    if (!res.ok || !res.d || res.d.success === false) {
+                                        if (typeof window.showToast === 'function')
+                                            window.showToast((res.d && res.d.message) || 'Could not save reply', 'error');
+                                        return;
+                                    }
+                                    window.location.reload();
+                                })
+                                .catch(function () {
+                                    if (typeof window.showToast === 'function')
+                                        window.showToast('Network error saving reply', 'error');
+                                });
                         });
                     });
                 }

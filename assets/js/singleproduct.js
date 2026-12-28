@@ -2080,6 +2080,48 @@
             .catch(function () {});
     };
 
+    window.showReviewSuccessPop = function (status) {
+        var existing = document.getElementById('dtRevSuccessPop');
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+        var isLive = String(status || 'approved').toLowerCase() === 'approved';
+        var wrap = document.createElement('div');
+        wrap.id = 'dtRevSuccessPop';
+        wrap.className = 'dt-rev-ok-overlay';
+        wrap.setAttribute('role', 'status');
+        wrap.setAttribute('aria-live', 'polite');
+        wrap.innerHTML =
+            '<div class="dt-rev-ok-card">' +
+            '<div class="dt-rev-ok-sparkles" aria-hidden="true">' +
+            '<span class="sp s1"></span><span class="sp s2"></span><span class="sp s3"></span>' +
+            '<span class="sp s4"></span><span class="sp s5"></span><span class="sp s6"></span>' +
+            '</div>' +
+            '<div class="dt-rev-ok-badge">' +
+            '<svg class="dt-rev-ok-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
+            '<circle class="dt-rev-ok-ring-bg" cx="32" cy="32" r="27" />' +
+            '<circle class="dt-rev-ok-ring" cx="32" cy="32" r="27" />' +
+            '<path class="dt-rev-ok-check" d="M20 33.5L28.5 42L45 23.5" />' +
+            '</svg>' +
+            '</div>' +
+            '<div class="dt-rev-ok-title">Thanks for Sharing!</div>' +
+            '<div class="dt-rev-ok-sub">' +
+            (isLive ? 'Your review is now live' : 'Submitted for approval') +
+            '</div>' +
+            '<div class="dt-rev-ok-bar"><span></span></div>' +
+            '</div>';
+        document.body.appendChild(wrap);
+        // Force reflow so entry animation triggers cleanly every time
+        void wrap.offsetWidth;
+        wrap.classList.add('is-open');
+        // Show for EXACTLY 1 second, then fade out gracefully
+        setTimeout(function () {
+            wrap.classList.remove('is-open');
+            wrap.classList.add('is-leaving');
+            setTimeout(function () {
+                if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+            }, 220);
+        }, 1000);
+    };
+
     window.submitCustomerReview = function (e) {
         e.preventDefault();
         if (isUploadingRevMedia) {
@@ -2106,7 +2148,12 @@
             return;
         }
 
-        var productId = Number(currentProduct.id) || 0;
+        var productId = Number((currentProduct && currentProduct.id) || (window.currentProductData && window.currentProductData.id) || 0);
+        if (!productId) {
+            try {
+                productId = Number(new URLSearchParams(window.location.search).get('id') || 0);
+            } catch (_e) {}
+        }
         if (!productId) {
             window.showToast('Could not identify product');
             return;
@@ -2145,8 +2192,11 @@
         fetch('/api/reviews.php', {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+            headers: revCsrf
+                ? { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf }
+                : { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                action: 'submit',
                 csrf_token: revCsrf,
                 product_id: productId,
                 name: name,
@@ -2159,17 +2209,23 @@
             }),
         })
             .then(function (res) {
-                return res.json().catch(function () {
-                    return {};
-                });
+                return res
+                    .json()
+                    .catch(function () {
+                        return {};
+                    })
+                    .then(function (payload) {
+                        return { ok: res.ok, status: res.status, payload: payload };
+                    });
             })
-            .then(function (payload) {
+            .then(function (resp) {
+                var payload = resp.payload || {};
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = btnOrigHtml;
                 }
-                if (!payload || payload.success !== true) {
-                    window.showToast((payload && payload.message) || 'Could not save review');
+                if (!resp.ok || payload.success !== true) {
+                    window.showToast(payload.message || 'Could not save review (HTTP ' + resp.status + ')');
                     return;
                 }
                 window.closeWriteReviewModal();
@@ -2178,10 +2234,9 @@
                 pendingReviewMedia = [];
                 renderReviewMediaPreviews();
                 window.setReviewRating(5);
-                window.showToast(
-                    payload.message ||
-                        (payload.status === 'approved' ? 'Review published!' : 'Review submitted for approval')
-                );
+                if (typeof window.showReviewSuccessPop === 'function') {
+                    window.showReviewSuccessPop(payload.status || 'approved');
+                }
                 if (typeof window.loadPdpLiveReviews === 'function') window.loadPdpLiveReviews();
             })
             .catch(function () {

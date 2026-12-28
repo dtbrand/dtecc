@@ -274,7 +274,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-28-v36';
+const RUNTIME_SCHEMA_VERSION = '2026-12-29-v37';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -323,6 +323,7 @@ export async function ensureRuntimeSchema(env) {
         "ALTER TABLE reviews ADD COLUMN city TEXT DEFAULT ''",
         "ALTER TABLE reviews ADD COLUMN photos_json TEXT DEFAULT '[]'",
         "ALTER TABLE reviews ADD COLUMN videos_json TEXT DEFAULT '[]'",
+        'ALTER TABLE reviews ADD COLUMN verified_buyer INTEGER DEFAULT 0',
         'ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0',
         'ALTER TABLE products ADD COLUMN is_bestseller INTEGER DEFAULT 0',
         'ALTER TABLE products ADD COLUMN is_new_arrival INTEGER DEFAULT 0',
