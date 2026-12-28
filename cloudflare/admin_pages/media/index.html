@@ -3374,13 +3374,17 @@ window.showToast = window.showToast || function(msg, type) {
                                 <input type="checkbox" id="mlDeepAutoToggle" checked style="accent-color:#8A681F;"> Auto after save
                             </label>
                             <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700;">
-                                <input type="checkbox" id="mlDeepVideoToggle" style="accent-color:#8A681F;"> Include videos (&le;25 MB)
+                                <input type="checkbox" id="mlDeepVideoToggle" checked style="accent-color:#8A681F;"> Include videos (&le;60 MB)
                             </label>
                             <select id="mlDeepPresetSelect" aria-label="Optimization preset" style="height:28px; border:1px solid #D4AF37; border-radius:6px; background:#fff; color:#181512; font-size:0.72rem; font-weight:700; padding:0 8px;">
-                                <option value="balanced">Balanced (1440px • q0.72)</option>
-                                <option value="ultra_light">Ultra Light (1200px • q0.62)</option>
-                                <option value="studio_crisp">Studio Crisp (1600px • q0.80)</option>
+                                <option value="balanced">Balanced (1440px • 720p 900kbps)</option>
+                                <option value="ultra_light">Ultra Light (1200px • 540p 600kbps)</option>
+                                <option value="studio_crisp">Studio Crisp (1600px • 720p 1.35Mbps)</option>
                             </select>
+                            <button type="button" id="mlDeepForceBtn" class="dt-btn dt-btn-pale" style="height:28px; padding:0 10px; font-size:0.7rem; font-weight:800; border-color:#8A681F; background:#1B1610; color:#F8E08E; white-space:nowrap;" title="Force deeper re-compression of ALL existing gallery photos &amp; videos again">
+                                &#9889; Force Re-Compress All
+                            </button>
+                            <span id="mlDeepStatusText" style="font-size:0.7rem; font-weight:700; color:#6F5218;"></span>
                         </div>
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <span id="mlDeepStatsText" style="font-weight:700; color:#15803D;">Saved this session: 0 KB</span>
@@ -3518,7 +3522,7 @@ window.showToast = window.showToast || function(msg, type) {
 </div>
 
 <script src="/admin/assets/js/media-optimizer.js?v=opt5"></script>
-<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt3"></script>
+<script src="/admin/assets/js/media-deep-optimizer.js?v=dopt4"></script>
 <script src="/admin/assets/js/media-dedupe.js?v=dd2"></script>
 <script>
 (function () {
@@ -4291,48 +4295,69 @@ window.showToast = window.showToast || function(msg, type) {
                 await runDedupeFlow({ autoDelete: true, silentIfClean: false });
             }
         });
-        if (deepAllBtn) {
-            deepAllBtn.addEventListener('click', async () => {
-                if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
-                const targets = ALL_ITEMS.filter(i => i.deletable && i.ext !== 'svg' && i.ext !== 'gif');
-                if (!targets.length) {
-                    notify('No uploaded gallery files to optimize yet.', 'info');
-                    return;
-                }
-                deepAllBtn.disabled = true;
-                if (deepCancelBtn) { deepCancelBtn.style.display = 'inline-flex'; deepCancelBtn.textContent = 'Stop'; }
-                if (deepProgWrap) deepProgWrap.style.display = 'block';
-                if (deepProgFill) deepProgFill.style.width = '4%';
-                const origTxt = deepAllBtn.innerHTML;
-                const summary = await window.dtDeepOptimizeGalleryBatch(targets, {
-                    allowVideoReencode: Boolean(deepVidChk && deepVidChk.checked),
-                    onStep: (st) => {
-                        deepAllBtn.textContent = 'Pass-2 ' + st.index + '/' + st.total + '…';
-                        if (deepProgFill) deepProgFill.style.width = Math.max(4, Math.round((st.index / Math.max(1, st.total)) * 100)) + '%';
-                        if (st.result && st.result.status === 'optimized') {
-                            st.item.size = st.result.newSize;
-                            st.item.saved_pct_p2 = st.result.savedPct;
-                            st.item.mtime = Math.floor(Date.now() / 1000);
-                            render();
-                        }
+        const runGalleryDeepBatch = async (forceMode) => {
+            if (typeof window.dtDeepOptimizeGalleryBatch !== 'function') return;
+            const targets = ALL_ITEMS.filter(i => i.deletable && i.ext !== 'svg' && i.ext !== 'gif');
+            if (!targets.length) {
+                notify('No uploaded gallery files to optimize yet.', 'info');
+                return;
+            }
+            const forceBtnEl = document.getElementById('mlDeepForceBtn');
+            const statusEl = document.getElementById('mlDeepStatusText');
+            if (deepAllBtn) deepAllBtn.disabled = true;
+            if (forceBtnEl) forceBtnEl.disabled = true;
+            if (deepCancelBtn) { deepCancelBtn.style.display = 'inline-flex'; deepCancelBtn.textContent = 'Stop'; }
+            if (deepProgWrap) deepProgWrap.style.display = 'block';
+            if (deepProgFill) deepProgFill.style.width = '4%';
+            const origTxt = deepAllBtn ? deepAllBtn.innerHTML : '';
+            const origForceTxt = forceBtnEl ? forceBtnEl.innerHTML : '';
+            const summary = await window.dtDeepOptimizeGalleryBatch(targets, {
+                force: Boolean(forceMode),
+                allowVideoReencode: deepVidChk ? Boolean(deepVidChk.checked) : true,
+                onStep: (st) => {
+                    const label = (forceMode ? 'Force ' : 'Pass-2 ') + st.index + '/' + st.total;
+                    if (deepAllBtn && !forceMode) deepAllBtn.textContent = label + '…';
+                    if (forceBtnEl && forceMode) forceBtnEl.textContent = label + '…';
+                    if (statusEl) {
+                        const nm = st.item && st.item.name ? String(st.item.name).slice(0, 26) : '';
+                        const subMsg = st.itemProgress && st.itemProgress.message ? ' • ' + st.itemProgress.message : '';
+                        const savedMsg = st.totalSavedBytes > 0 ? ' • Saved ' + fmtBytes(st.totalSavedBytes) : '';
+                        statusEl.textContent = label + ': ' + nm + subMsg + savedMsg;
                     }
-                });
-                deepAllBtn.disabled = false;
-                deepAllBtn.innerHTML = origTxt;
-                if (deepCancelBtn) deepCancelBtn.style.display = 'none';
-                setTimeout(() => { if (deepProgWrap) deepProgWrap.style.display = 'none'; }, 1200);
-                if (summary.cancelled) {
-                    notify('Pass-2 stopped — saved ' + fmtBytes(summary.totalSavedBytes) + ' across ' + summary.optimizedCount + ' file(s).', 'info');
-                } else if (summary.optimizedCount > 0) {
-                    notify('Pass-2 optimized ' + summary.optimizedCount + ' file(s), saved ' + fmtBytes(summary.totalSavedBytes) + '!', 'success');
-                    if (typeof window.dtRunMediaDedupeFlow === 'function') {
-                        window.dtRunMediaDedupeFlow({ autoDelete: Boolean(dedupeAutoChk && dedupeAutoChk.checked), silentIfClean: true });
+                    if (deepProgFill) {
+                        const itemPct = st.itemProgress && st.itemProgress.pct ? st.itemProgress.pct / 100 : 0;
+                        const overall = Math.round(((st.index - 1 + itemPct) / Math.max(1, st.total)) * 100);
+                        deepProgFill.style.width = Math.max(4, Math.min(100, overall)) + '%';
                     }
-                } else {
-                    notify('All ' + summary.total + ' gallery files are already optimal.', 'info');
+                    if (st.result && st.result.status === 'optimized') {
+                        st.item.size = st.result.newSize;
+                        st.item.saved_pct_p2 = st.result.savedPct;
+                        st.item.mtime = Math.floor(Date.now() / 1000);
+                        render();
+                    }
                 }
             });
-        }
+            if (deepAllBtn) { deepAllBtn.disabled = false; deepAllBtn.innerHTML = origTxt; }
+            if (forceBtnEl) { forceBtnEl.disabled = false; forceBtnEl.innerHTML = origForceTxt; }
+            if (deepCancelBtn) deepCancelBtn.style.display = 'none';
+            setTimeout(() => { if (deepProgWrap) deepProgWrap.style.display = 'none'; }, 1400);
+            if (summary.cancelled) {
+                if (statusEl) statusEl.textContent = 'Stopped — saved ' + fmtBytes(summary.totalSavedBytes);
+                notify((forceMode ? 'Force compress' : 'Pass-2') + ' stopped — saved ' + fmtBytes(summary.totalSavedBytes) + ' across ' + summary.optimizedCount + ' file(s).', 'info');
+            } else if (summary.optimizedCount > 0) {
+                if (statusEl) statusEl.textContent = 'Done: ' + summary.optimizedCount + ' compressed, saved ' + fmtBytes(summary.totalSavedBytes) + '!';
+                notify((forceMode ? 'Force re-compressed ' : 'Pass-2 optimized ') + summary.optimizedCount + ' file(s), saved ' + fmtBytes(summary.totalSavedBytes) + '!', 'success');
+                if (typeof window.dtRunMediaDedupeFlow === 'function') {
+                    window.dtRunMediaDedupeFlow({ autoDelete: Boolean(dedupeAutoChk && dedupeAutoChk.checked), silentIfClean: true });
+                }
+            } else {
+                if (statusEl) statusEl.textContent = 'All ' + summary.total + ' files already at minimum size.';
+                notify('All ' + summary.total + ' gallery files are already optimal.', 'info');
+            }
+        };
+        if (deepAllBtn) deepAllBtn.addEventListener('click', () => runGalleryDeepBatch(false));
+        const deepForceBtn = document.getElementById('mlDeepForceBtn');
+        if (deepForceBtn) deepForceBtn.addEventListener('click', () => runGalleryDeepBatch(true));
         document.querySelectorAll('.ml-pill').forEach(pill => {
             pill.addEventListener('click', () => {
                 ACTIVE_FILTER = pill.dataset.filter;

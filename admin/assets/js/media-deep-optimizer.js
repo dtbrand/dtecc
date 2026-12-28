@@ -72,6 +72,11 @@
         batchCancelRequested = true;
     };
 
+    window.dtClearDeepOptCache = function () {
+        completedUrls = {};
+        queuedUrls = {};
+    };
+
     function getCsrf() {
         return (
             window.DT_ADMIN_CSRF_TOKEN ||
@@ -190,8 +195,9 @@
                 var q2Blob = await canvasToBlob(canvas, 'image/webp', 0.64);
                 if (q2Blob && q2Blob.size < bestBlob.size) bestBlob = q2Blob;
             }
-            // For very large photos still > 1.2 MB, step down to 1200px max
-            if (bestBlob && bestBlob.size > 1200 * 1024 && Math.max(outW, outH) > 1200 && mime === 'image/webp') {
+            // For very large photos still > 1.2 MB (or > 420 KB on force), step down to 1200px max
+            var step1Threshold = cfg.force ? 420 * 1024 : 1200 * 1024;
+            if (bestBlob && bestBlob.size > step1Threshold && Math.max(outW, outH) > 1200 && mime === 'image/webp') {
                 var s2 = 1200 / Math.max(w, h);
                 var c2 = document.createElement('canvas');
                 c2.width = Math.max(1, Math.round(w * s2));
@@ -201,7 +207,7 @@
                     ctx2.imageSmoothingEnabled = true;
                     ctx2.imageSmoothingQuality = 'high';
                     ctx2.drawImage(decoded.source, 0, 0, c2.width, c2.height);
-                    var b3 = await canvasToBlob(c2, 'image/webp', 0.68);
+                    var b3 = await canvasToBlob(c2, 'image/webp', cfg.force ? 0.62 : 0.68);
                     if (b3 && b3.size < bestBlob.size) {
                         bestBlob = b3;
                         outW = c2.width;
@@ -209,8 +215,28 @@
                     }
                 }
             }
+            // Extra Pass-3 mobile squeeze for Force / Ultra Light when still > 240 KB
+            if (bestBlob && bestBlob.size > 240 * 1024 && (cfg.force || q1 <= 0.64) && mime === 'image/webp') {
+                var s3 = Math.min(1, 1080 / Math.max(w, h));
+                var c3 = document.createElement('canvas');
+                c3.width = Math.max(1, Math.round(w * s3));
+                c3.height = Math.max(1, Math.round(h * s3));
+                var ctx3 = c3.getContext('2d');
+                if (ctx3) {
+                    ctx3.imageSmoothingEnabled = true;
+                    ctx3.imageSmoothingQuality = 'high';
+                    ctx3.drawImage(decoded.source, 0, 0, c3.width, c3.height);
+                    var b4 = await canvasToBlob(c3, 'image/webp', cfg.force ? 0.56 : 0.6);
+                    if (b4 && b4.size < bestBlob.size) {
+                        bestBlob = b4;
+                        outW = c3.width;
+                        outH = c3.height;
+                    }
+                }
+            }
 
-            if (!bestBlob || bestBlob.size >= oldSize * MIN_PHOTO_SAVING_RATIO) {
+            var keepRatio = cfg.force ? 0.98 : MIN_PHOTO_SAVING_RATIO;
+            if (!bestBlob || bestBlob.size >= oldSize * keepRatio) {
                 return skipped;
             }
             var savedBytes = Math.max(0, oldSize - bestBlob.size);
@@ -456,19 +482,24 @@
                         message: 'Large video already Range-206 optimized.',
                     };
                 }
-                onProgress({ phase: 'optimizing', pct: 20, message: 'Deep compressing video…' });
+                onProgress({ phase: 'optimizing', pct: 20, message: cfg.force ? 'Force re-compressing video…' : 'Deep compressing video…' });
                 optResult = await window.dtDeepOptimizeVideo(origBlob, {
+                    force: true,
                     maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 720,
-                    videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000,
+                    videoBitsPerSecond: cfg.force
+                        ? Math.max(420000, Math.round((cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000) * 0.85))
+                        : (cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000),
+                    minRatio: cfg.force ? 0.96 : MIN_VIDEO_SAVING_RATIO,
                     onProgress: function (vp) {
                         onProgress({ phase: 'optimizing', pct: 20 + Math.round(vp * 0.6), message: 'Compressing video ' + vp + '%…' });
                     },
                 });
             } else {
-                onProgress({ phase: 'optimizing', pct: 35, message: 'Pass-2 WebP deep optimizing…' });
+                onProgress({ phase: 'optimizing', pct: 35, message: cfg.force ? 'Force Pass-3 WebP squeezing…' : 'Pass-2 WebP deep optimizing…' });
                 optResult = await window.dtDeepOptimizeImage(origBlob, {
+                    force: Boolean(cfg.force),
                     maxWidth: cfg.maxWidth || sCfg.maxWidth || 1440,
-                    quality: cfg.quality || sCfg.quality || 0.72,
+                    quality: cfg.force ? Math.min(0.68, cfg.quality || sCfg.quality || 0.72) : (cfg.quality || sCfg.quality || 0.72),
                 });
             }
 
@@ -586,6 +617,9 @@
         var onStep = typeof cfg.onStep === 'function' ? cfg.onStep : function () {};
         var sCfg = window.dtGetDeepOptSettings();
         batchCancelRequested = false;
+        if (cfg.force) {
+            window.dtClearDeepOptCache();
+        }
         var targets = (Array.isArray(items) ? items : []).filter(function (i) {
             return i && (i.deletable || i.source === 'upload') && i.ext !== 'svg' && i.ext !== 'gif';
         });
@@ -615,11 +649,25 @@
                 totalSavedBytes: totalSavedBytes,
             });
             var res = await window.dtReoptimizeGalleryItem(item, {
+                force: Boolean(cfg.force),
                 allowVideoReencode: cfg.allowVideoReencode !== undefined ? Boolean(cfg.allowVideoReencode) : sCfg.includeVideos,
                 maxWidth: cfg.maxWidth || sCfg.config.maxWidth,
                 quality: cfg.quality || sCfg.config.quality,
                 videoMaxWidth: cfg.videoMaxWidth || sCfg.config.videoMaxWidth,
                 videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.config.videoBitsPerSecond,
+                onProgress: function (pInfo) {
+                    onStep({
+                        index: i + 1,
+                        total: targets.length,
+                        item: item,
+                        phase: 'item_progress',
+                        itemProgress: pInfo,
+                        optimizedCount: optimizedCount,
+                        skippedCount: skippedCount,
+                        errorCount: errorCount,
+                        totalSavedBytes: totalSavedBytes,
+                    });
+                },
             });
             if (res.status === 'optimized') {
                 optimizedCount++;
@@ -652,9 +700,10 @@
     };
 
     window.DT_MEDIA_DEEP_OPT = {
-        version: '1.1.0',
+        version: '2.0.0',
         presets: PRESETS,
         completed: completedUrls,
+        clearCache: window.dtClearDeepOptCache,
         getSettings: window.dtGetDeepOptSettings,
         setSettings: window.dtSetDeepOptSettings,
         cancelBatch: window.dtCancelDeepOptBatch,
@@ -663,5 +712,8 @@
         reoptimizeItem: window.dtReoptimizeGalleryItem,
         queuePostSave: window.dtQueuePostSaveDeepOptimize,
         optimizeBatch: window.dtDeepOptimizeGalleryBatch,
+        forceOptimizeBatch: function (items, opts) {
+            return window.dtDeepOptimizeGalleryBatch(items, Object.assign({}, opts || {}, { force: true }));
+        },
     };
 })();
