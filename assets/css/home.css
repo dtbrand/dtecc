@@ -11681,6 +11681,7 @@ input[type='range'].sf-range::-moz-range-thumb {
     padding: 6px 0 4px 0 !important;
     cursor: default !important;
 }
+/* Wave 62: Next-Level Gold & Silver Metallic Spotlight Card for Single Flash Sale Product */
 .home-deals-grid[data-deal-count="1"] > .home-deal-card,
 .home-deals-grid > .home-deal-card:only-child {
     flex: 1 1 100% !important;
@@ -11689,14 +11690,21 @@ input[type='range'].sf-range::-moz-range-thumb {
     margin: 0 auto;
     flex-direction: row !important;
     align-items: stretch !important;
-    border-radius: 16px !important;
-    box-shadow: 0 10px 28px rgba(138, 104, 31, 0.12) !important;
+    border-radius: 18px !important;
+    border: 1.5px solid transparent !important;
+    background:
+        linear-gradient(#ffffff, #ffffff) padding-box,
+        linear-gradient(135deg, #b8860b 0%, #f5e6b3 28%, #c0c7d1 55%, #d4af37 82%, #94a3b8 100%) border-box !important;
+    box-shadow:
+        0 14px 34px rgba(138, 104, 31, 0.16),
+        0 2px 10px rgba(148, 163, 184, 0.18) !important;
+    overflow: hidden !important;
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-img-wrap,
 .home-deals-grid > .home-deal-card:only-child .deal-card-img-wrap {
-    flex: 0 0 42% !important;
-    width: 42% !important;
-    aspect-ratio: 4 / 5 !important;
+    flex: 0 0 43% !important;
+    width: 43% !important;
+    aspect-ratio: 3 / 4 !important;
     max-height: 360px;
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-img,
@@ -11705,18 +11713,131 @@ input[type='range'].sf-range::-moz-range-thumb {
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-body,
 .home-deals-grid > .home-deal-card:only-child .deal-card-body {
-    flex: 1 1 58% !important;
-    padding: clamp(14px, 3vw, 24px) !important;
+    flex: 1 1 57% !important;
+    position: relative !important;
+    overflow: hidden !important;
+    padding: clamp(14px, 3vw, 26px) clamp(13px, 2.8vw, 24px) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
-    gap: 6px;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 8px !important;
+    background:
+        radial-gradient(circle at 12% 14%, rgba(212, 175, 55, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 88% 86%, rgba(148, 163, 184, 0.24) 0%, transparent 50%),
+        linear-gradient(135deg, #fffdf7 0%, #f7edd2 34%, #eaedf2 66%, #f8f0d8 100%) !important;
+    border-left: 1px solid rgba(212, 175, 55, 0.42) !important;
+}
+/* Delicate gold & silver inner filigree border frame */
+.home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-body::before,
+.home-deals-grid > .home-deal-card:only-child .deal-card-body::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 11px;
+    border: 1px solid rgba(184, 134, 11, 0.26);
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.22);
+    pointer-events: none;
+    z-index: 0;
+}
+/* Subtle Saree • Kurti • Gown • Lehenga metallic watermark pattern */
+.home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-body::after,
+.home-deals-grid > .home-deal-card:only-child .deal-card-body::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.22;
+    background-repeat: repeat;
+    background-size: 96px 96px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' fill='none'%3E%3Cg stroke-width='1.15' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23B8860B' d='M16 14h10l2 6-14 22h16l-2-10-12-18z'/%3E%3Cpath stroke='%2364748B' d='M64 12l5 4 5-4 2 8-3 1-1 14H66l-1-14-3-1z'/%3E%3Cpath stroke='%2364748B' d='M20 56l4 2 4-2 2 6-1 8 8 14H11l8-14-1-8z'/%3E%3Cpath stroke='%23B8860B' d='M64 56h10l-1 6-8 1 6 19H57l7-19-1-7z'/%3E%3Ccircle cx='48' cy='48' r='2' stroke='%23B8860B'/%3E%3Cpath stroke='%2394A3B8' d='M48 40v4M48 52v4M40 48h4M52 48h4'/%3E%3C/g%3E%3C/svg%3E");
+}
+.home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-body > *,
+.home-deals-grid > .home-deal-card:only-child .deal-card-body > * {
+    position: relative;
+    z-index: 2;
+}
+.deal-single-motifs {
+    display: none;
+}
+.home-deals-grid[data-deal-count="1"] .deal-single-motifs,
+.home-deals-grid > .home-deal-card:only-child .deal-single-motifs {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
+    border: 1px solid rgba(184, 134, 11, 0.34);
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.1);
+}
+.deal-motif-ic {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    transition: transform 0.2s ease;
+}
+.deal-motif-ic svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+}
+.deal-motif-ic.is-active {
+    color: #f8e7b0;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 60%, #1b1610 100%);
+    border-color: #d4af37;
+    box-shadow: 0 2px 8px rgba(184, 134, 11, 0.35);
+    transform: scale(1.08);
+}
+.deal-single-meta-pill {
+    display: none;
+}
+.home-deals-grid[data-deal-count="1"] .deal-single-meta-pill,
+.home-deals-grid > .home-deal-card:only-child .deal-single-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #705114;
+}
+.deal-single-divider {
+    display: none;
+}
+.home-deals-grid[data-deal-count="1"] .deal-single-divider,
+.home-deals-grid > .home-deal-card:only-child .deal-single-divider {
+    display: block;
+    width: 52px;
+    height: 1.5px;
+    border-radius: 99px;
+    background: linear-gradient(90deg, transparent 0%, #d4af37 35%, #94a3b8 65%, transparent 100%);
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-title,
 .home-deals-grid > .home-deal-card:only-child .deal-card-title {
-    font-size: clamp(1rem, 2.2vw, 1.35rem) !important;
-    line-height: 1.28 !important;
-    margin-bottom: 2px !important;
+    font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif !important;
+    font-size: clamp(1.08rem, 2.5vw, 1.48rem) !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    color: #18130d !important;
+    margin: 0 !important;
+    text-align: center !important;
+}
+.home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-save-banner,
+.home-deals-grid > .home-deal-card:only-child .deal-save-banner {
+    width: 100%;
+    max-width: 240px;
+    justify-content: space-between;
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-sale-price,
 .home-deals-grid > .home-deal-card:only-child .deal-sale-price {
@@ -11728,21 +11849,34 @@ input[type='range'].sf-range::-moz-range-thumb {
 }
 .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-btn-claim,
 .home-deals-grid > .home-deal-card:only-child .deal-btn-claim {
-    padding: 11px 18px !important;
-    font-size: 0.86rem !important;
-    border-radius: 10px !important;
-    margin-top: 6px !important;
+    width: 100% !important;
+    max-width: 240px !important;
+    padding: 10px 18px !important;
+    font-size: 0.8rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    border-radius: 999px !important;
+    border: 1.5px solid #d4af37 !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 55%, #1b1610 100%) !important;
+    color: #f8e7b0 !important;
+    box-shadow: 0 8px 20px rgba(24, 19, 13, 0.28) !important;
+    margin-top: 2px !important;
 }
 @media (max-width: 420px) {
     .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-img-wrap,
     .home-deals-grid > .home-deal-card:only-child .deal-card-img-wrap {
-        flex: 0 0 44% !important;
-        width: 44% !important;
+        flex: 0 0 43% !important;
+        width: 43% !important;
         aspect-ratio: 3 / 4 !important;
     }
     .home-deals-grid[data-deal-count="1"] > .home-deal-card .deal-card-body,
     .home-deals-grid > .home-deal-card:only-child .deal-card-body {
-        padding: 12px 12px !important;
+        padding: 12px 10px !important;
+        gap: 6px !important;
+    }
+    .deal-motif-ic {
+        width: 20px;
+        height: 20px;
     }
 }
 

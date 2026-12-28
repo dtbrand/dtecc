@@ -2541,6 +2541,37 @@
                       : '') +
                   '</div>'
                 : '';
+        var catLow = String((prod.category_name || prod.category || '') + ' ' + title).toLowerCase();
+        var activeMotif = /lehenga|lenga|chaniya/.test(catLow)
+            ? 'lehenga'
+            : /gown|anarkali|dress/.test(catLow)
+              ? 'gown'
+              : /kurti|kurta|suit|tunic/.test(catLow)
+                ? 'kurti'
+                : 'saree';
+        var motifIconsHtml =
+            '<div class="deal-single-motifs" aria-label="Ethnic styles">' +
+            '<span class="deal-motif-ic' +
+            (activeMotif === 'saree' ? ' is-active' : '') +
+            '" title="Saree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l2 4-9 14h10l-1.5-7L7 3z"></path></svg></span>' +
+            '<span class="deal-motif-ic' +
+            (activeMotif === 'kurti' ? ' is-active' : '') +
+            '" title="Kurti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3l3 2.5L15 3l3.5 3.5-2 3L15 9v12H9V9l-1.5.5-2-3L9 3z"></path></svg></span>' +
+            '<span class="deal-motif-ic' +
+            (activeMotif === 'gown' ? ' is-active' : '') +
+            '" title="Gown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3l3 2 3-2 1.5 4.5-1.5 3 5 10.5H4l5-10.5-1.5-3L9 3z"></path></svg></span>' +
+            '<span class="deal-motif-ic' +
+            (activeMotif === 'lehenga' ? ' is-active' : '') +
+            '" title="Lehenga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l-1 4H9L8 3zM9 9h6l5 12H4L9 9z"></path></svg></span>' +
+            '</div>';
+        var metaText = [prod.subcategory || prod.category_name || prod.category || '', prod.fabric || '']
+            .map(function (s) {
+                return String(s || '').trim();
+            })
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(' • ');
+        var metaPillHtml = metaText ? '<span class="deal-single-meta-pill">' + escHomeAttr(metaText) + '</span>' : '';
         return (
             '<div class="deal-card-img-wrap">' +
             '<a href="/product.php?id=' +
@@ -2566,6 +2597,9 @@
             ');}" aria-label="Add to wishlist"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>' +
             '</div>' +
             '<div class="deal-card-body">' +
+            motifIconsHtml +
+            metaPillHtml +
+            '<span class="deal-single-divider" aria-hidden="true"></span>' +
             '<h4 class="deal-card-title"><a href="/product.php?id=' +
             pid +
             '">' +
