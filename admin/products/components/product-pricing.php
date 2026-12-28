@@ -98,7 +98,7 @@ $isFullSetMode = ($pfSellingType ?? 'single_piece') === 'full_set';
                         </label>
                         <input type="number" min="0" step="1" id="pFormRetailerSalePrice" class="adm-form-input" style="font-weight:700; color:#B45309; font-size:13px;"
                                placeholder="e.g. 450"
-                               value="<?php echo htmlspecialchars($fmt($prod['retailer_sale_price'] ?? ($prod['reseller_sale_price'] ?? ($prod['wholesale_sale_price'] ?? null)))); ?>"
+                               value="<?php echo htmlspecialchars($fmt(array_key_exists('retailer_sale_price', $prod ?? []) ? $prod['retailer_sale_price'] : ($prod['reseller_sale_price'] ?? ($prod['wholesale_sale_price'] ?? null)))); ?>"
                                oninput="if (window.calcPricePreview) window.calcPricePreview();">
                         <small style="font-size:10px; color:#64748B;">Promotional trade sale offer price for Wholesalers, Resellers &amp; Retailers.</small>
                     </div>
@@ -213,7 +213,7 @@ $isFullSetMode = ($pfSellingType ?? 'single_piece') === 'full_set';
                         </label>
                         <input type="number" min="0" step="1" id="pFormFullSetRetailerSalePrice" class="adm-form-input" style="font-weight:700; color:#B45309; font-size:13px;"
                                placeholder="e.g. 580"
-                               value="<?php echo htmlspecialchars($fmt($prod['full_set_retailer_sale_price'] ?? ($prod['full_set_wholesale_sale_price'] ?? null))); ?>"
+                               value="<?php echo htmlspecialchars($fmt(array_key_exists('full_set_retailer_sale_price', $prod ?? []) ? $prod['full_set_retailer_sale_price'] : ($prod['full_set_wholesale_sale_price'] ?? null))); ?>"
                                oninput="if (window.calcPricePreview) window.calcPricePreview();">
                         <small style="font-size:10px; color:#64748B;">Promotional per-piece full set offer rate for Retailers and Wholesalers.</small>
                     </div>

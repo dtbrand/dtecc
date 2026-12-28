@@ -183,11 +183,17 @@ test.describe("DT Brand's Master UI Regression Suite", () => {
         await expect(drawerBackdrop).toHaveClass(/active/);
 
         // Accordion interaction
-        const accordionHeader = page.locator('.home-menu-accordion-header').first();
+        // Leaf categories navigate directly instead of expanding. Exercise a category with a real panel.
+        const accordionItem = page
+            .locator('.home-menu-accordion-item')
+            .filter({
+                has: page.locator('.home-menu-accordion-panel'),
+            })
+            .first();
+        const accordionHeader = accordionItem.locator('.home-menu-accordion-header');
         await expect(accordionHeader).toBeVisible();
         await accordionHeader.click();
 
-        const accordionItem = page.locator('.home-menu-accordion-item').first();
         await expect(accordionItem).toHaveClass(/open/);
 
         // Sub-viewall link or sub-links are visible inside the opened panel

@@ -42,11 +42,21 @@ export async function handleMediaStorageRoutes(request, url, env, session, path,
                 return jsonResponse({ success: false, message: 'Product not found.' }, 404);
             }
 
+            // getSessionContext authorizes active customer accounts and exposes them as session.user.
+            const activeUser =
+                session?.user && String(session.user.status || 'active').toLowerCase() === 'active'
+                    ? session.user
+                    : null;
+            const rawRole = activeUser
+                ? String(activeUser.type || activeUser.role || 'customer').toLowerCase()
+                : 'guest';
             const custRole = session?.isAdmin
                 ? 'admin'
-                : session?.customer && String(session.customer.status || 'active').toLowerCase() === 'active'
-                  ? String(session.customer.type || session.customer.role || 'customer').toLowerCase()
-                  : 'guest';
+                : rawRole === 'wholesaler'
+                  ? 'wholesale'
+                  : rawRole === 'retail'
+                    ? 'customer'
+                    : rawRole;
             const sellingType = String(prod.selling_type || 'single_piece').toLowerCase();
             if (sellingType === 'full_set' && !['admin', 'retailer', 'wholesale', 'wholesaler'].includes(custRole)) {
                 return jsonResponse(
