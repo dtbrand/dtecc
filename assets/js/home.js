@@ -1385,7 +1385,7 @@
             });
             var pImg = p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg';
             var pPrice = Number(p.effective_price || p.price || p.effective_customer_price || p.customer_price) || 0;
-            var pOldPrice = Number(p.old_price || p.mrp) || 0;
+            var pOldPrice = p.show_sale === false ? 0 : Number(p.old_price) || 0;
             var pDiscount =
                 p.discount ||
                 (pOldPrice > pPrice && pPrice > 0
@@ -2505,7 +2505,7 @@
         var pid = Number(prod.id || 0);
         var title = prod.name || prod.title || 'Ethnic Attire';
         var dealPrice = Number(prod.effective_price ?? prod.price ?? 0);
-        var dealMrp = Number(prod.old_price || prod.mrp || 0);
+        var dealMrp = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
         var dealDisc =
             dealMrp > dealPrice && dealPrice > 0
                 ? Math.round(((dealMrp - dealPrice) / dealMrp) * 100)
@@ -2590,7 +2590,7 @@
         var title = prod.name || prod.title || 'Ethnic Attire';
         var cat = prod.category_name || prod.category || 'Sarees';
         var price = Number(prod.effective_price ?? prod.price ?? 0);
-        var oldP = Number(prod.old_price || prod.mrp || 0);
+        var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
         var disc = oldP > price && price > 0 ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
         var img = prod.primary_image || prod.image || '/assets/images/product1.png';
         var ratingVal = Number(prod.rating || 0);
@@ -2679,7 +2679,7 @@
                 seenIds[cid] = true;
                 var title = prod.name || prod.title || '';
                 var price = Number(prod.effective_price ?? prod.price ?? 0);
-                var oldP = Number(prod.old_price || prod.mrp || 0);
+                var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
                 var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
                 var img = prod.primary_image || prod.image || '/assets/images/product1.png';
                 var cols = Array.isArray(prod.colors) ? prod.colors : [];
@@ -2733,7 +2733,7 @@
                 var title = prod.name || prod.title || 'Ethnic Attire';
                 var cat = prod.category_name || prod.category || 'Sarees';
                 var price = Number(prod.effective_price ?? prod.price ?? 0);
-                var oldP = Number(prod.old_price || prod.mrp || 0);
+                var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
                 var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
                 var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
                 var cols = Array.isArray(prod.colors) && prod.colors.length ? prod.colors : ['Signature Gold'];
@@ -2978,8 +2978,9 @@
         var dealsSec = document.getElementById('section-deals');
         if (dealsGrid) {
             var getDiscPct = function (p) {
+                if (p.show_sale === false) return 0;
                 var pr = Number(p.effective_price ?? p.price ?? 0);
-                var op = Number(p.old_price || p.mrp || 0);
+                var op = Number(p.old_price || 0);
                 return op > pr && pr > 0 ? Math.round(((op - pr) / op) * 100) : Math.max(0, Number(p.discount || 0));
             };
             var discountedPool = visibleList
@@ -3141,7 +3142,7 @@
         var liveDeals = 0;
         visibleList.forEach(function (p) {
             var pr = Number(p.effective_price ?? p.effective_customer_price ?? p.price ?? 0);
-            var mrp = Number(p.old_price || p.mrp || 0);
+            var mrp = p.show_sale === false ? 0 : Number(p.old_price || 0);
             var d = mrp > pr && pr > 0 ? Math.round(((mrp - pr) / mrp) * 100) : Number(p.discount || 0);
             if (pr > 0 && pr < minPrice) minPrice = pr;
             if (d > maxDisc) maxDisc = d;

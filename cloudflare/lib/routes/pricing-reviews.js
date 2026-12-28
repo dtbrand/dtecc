@@ -181,8 +181,11 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         // Format clean UI-ready product cards with strict role pricing already masked by normalizeProduct()
         const uiProducts = products.slice(0, 18).map((p) => {
             const price = Math.round(Number(p.effective_price || p.price || 0));
-            const oldPrice = Math.round(Number(p.old_price || p.mrp || 0));
-            const discPct = oldPrice > price && price > 0 ? Math.round(((oldPrice - price) / oldPrice) * 100) : Number(p.discount || 0);
+            const oldPrice = p.show_sale === true ? Math.round(Number(p.old_price || 0)) : 0;
+            const discPct =
+                p.show_sale === true && oldPrice > price && price > 0
+                    ? Math.round(((oldPrice - price) / oldPrice) * 100)
+                    : Number(p.discount || 0);
             const img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg');
             return {
                 id: p.id,

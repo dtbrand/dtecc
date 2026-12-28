@@ -552,7 +552,7 @@
             if (dtHasProductVideo(p)) hasVideoCount++;
 
             var pr = Number(p.effective_price || p.price || 0);
-            var op = Number(p.old_price || p.mrp || 0);
+            var op = p.show_sale === false ? 0 : Number(p.old_price || 0);
             var dc = op > pr && pr > 0 ? Math.round(((op - pr) / op) * 100) : Number(p.discount || 0);
             discValues.push(dc);
         });
@@ -1320,7 +1320,7 @@
             seenIds[cid] = true;
             var title = prod.name || prod.title || '';
             var price = Number(prod.effective_price || prod.price || 0);
-            var oldP = Number(prod.old_price || prod.mrp || 0);
+            var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
             var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
             var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
             var cols = Array.isArray(prod.colors) ? prod.colors : [];
@@ -1417,7 +1417,7 @@
             var title = prod.name || prod.title || 'Ethnic Attire';
             var cat = prod.category_name || prod.category || 'Sarees';
             var price = Number(prod.effective_price || prod.price || 0);
-            var oldP = Number(prod.old_price || prod.mrp || 0);
+            var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
             var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
             var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
             var cols = Array.isArray(prod.colors) && prod.colors.length ? prod.colors : ['Signature Gold'];
