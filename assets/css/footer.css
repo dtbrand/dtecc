@@ -3192,12 +3192,20 @@ html.dt-slow-net .reel-media-box {
     color: #f6dc84 !important;
 }
 .dt-sugg-section-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 7px !important;
     font-size: 0.68rem !important;
     font-weight: 800 !important;
     letter-spacing: 0.08em !important;
     text-transform: uppercase !important;
     color: #8a681f !important;
     margin: 12px 0 8px !important;
+}
+.dt-sugg-section-header svg {
+    margin-right: 0 !important;
+    flex-shrink: 0 !important;
 }
 .dt-sugg-trending-wrap {
     display: flex !important;

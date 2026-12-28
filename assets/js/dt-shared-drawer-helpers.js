@@ -384,12 +384,11 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var pCatSafe = escHeaderHtml(p.category || '');
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
                             '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
-                            '<div class="mobile-sugg-details">' +
-                            '<div class="mobile-sugg-title">' + highlightedTitle + '</div>' +
-                            '<div style="display:flex;gap:4px;margin-top:3px;align-items:center;">' +
-                            '<span style="font-size:0.68rem;color:#8A681F;font-weight:700;background:#FAF5E8;padding:1px 5px;border-radius:3px;border:0.5px solid #D4AF37;">' + pCatSafe + '</span>' +
-                            (p.fabric ? '<span style="font-size:0.68rem;color:#6B7280;">• ' + p.fabric + '</span>' : '') +
-                            '</div>' +
+                            '<div class="mobile-sugg-details" style="min-width:0;flex:1;">' +
+                            '<div class="mobile-sugg-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + highlightedTitle + '</div>' +
+                            (p.fabric
+                                ? '<div style="margin-top:2px;font-size:0.68rem;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHeaderHtml(p.fabric) + '</div>'
+                                : '') +
                             '<div class="mobile-sugg-pricing">' +
                             '<span class="mobile-sugg-price">₹' + Number(p.price).toLocaleString('en-IN') + '</span>' +
                             (p.old_price > p.price ? '<span class="mobile-sugg-mrp">₹' + Number(p.old_price).toLocaleString('en-IN') + '</span>' : '') +
@@ -405,10 +404,9 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
                             '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
-                            '<div class="dt-sugg-info">' +
-                            '<div class="dt-sugg-title">' + highlightedTitle + '</div>' +
+                            '<div class="dt-sugg-info" style="min-width:0;flex:1;">' +
+                            '<div class="dt-sugg-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +
-                            '<span class="dt-sugg-badge">' + escHeaderHtml(p.category || '') + '</span>' +
                             (p.fabric ? '<span>' + escHeaderHtml(p.fabric) + '</span>' : '') +
                             (p.sku ? '<span style="font-family:monospace;font-size:0.68rem;color:#9CA3AF;">' + escHeaderHtml(p.sku) + '</span>' : '') +
                             '</div>' +
