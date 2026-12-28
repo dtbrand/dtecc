@@ -3968,6 +3968,7 @@
 
         var dtCustOrderPollTimer = null;
         var dtCustOrderSig = '';
+        var reviewFromTracking = new URLSearchParams(window.location.search).get('upi_review');
         var dtCustPollInFlight = false;
         function startCustomerLiveOrderPolling(phone) {
             if (dtCustOrderPollTimer) return;
@@ -3995,7 +3996,7 @@
                 listEl.innerHTML = '<div style="padding: 24px; text-align: center; color: #8A681F; font-weight: 700;"><div style="display:inline-block; width:20px; height:20px; border:2px solid #8A681F; border-top-color:transparent; border-radius:50%; animation:dtSpin 0.8s linear infinite; margin-bottom:8px;"></div><div>Loading your live orders...</div></div><style>@keyframes dtSpin{to{transform:rotate(360deg);}}</style>';
             }
 
-            var url = '/api/orders.php?action=my_orders&_t=' + Date.now() + (phone ? ('&phone=' + encodeURIComponent(phone)) : '');
+            var url = '/api/orders.php?action=my_orders&_t=' + Date.now();
 
             fetch(url, { credentials: 'same-origin', cache: 'no-store' })
                 .then(function(res) {
@@ -4010,6 +4011,12 @@
                     dtCustPollInFlight = false;
                     if (!data) return;
                     startCustomerLiveOrderPolling(phone);
+                    if (data.success && reviewFromTracking && /^DT-ORD-[A-Z0-9]{4,12}$/.test(reviewFromTracking) &&
+                        typeof window.reviewCustomerUpi === 'function') {
+                        var requestedOrder = reviewFromTracking;
+                        reviewFromTracking = null;
+                        window.reviewCustomerUpi(requestedOrder);
+                    }
                     if (!data.success || !Array.isArray(data.orders) || data.orders.length === 0) {
                         dtCustOrderSig = '0';
                         window.DT_CUSTOMER_ORDERS = [];
@@ -4031,6 +4038,12 @@
                         var st = (ord.fulfillment_status || ord.status || 'processing').toLowerCase();
                         var stClass = 'status-' + st.replace(/[^a-z0-9]+/g, '-');
                         var stLabel = st.replace(/_/g, ' ').toUpperCase();
+                        var directUpi = ['direct_upi','upi_direct','upi'].includes(String(ord.payment_method || '').toLowerCase());
+                        var pendingUpi = directUpi && ord.payment_status === 'pending';
+                        if (pendingUpi && !ord.tracking_number && ['pending','processing','unfulfilled','confirmed'].includes(st)) {
+                            stLabel = 'PAYMENT PENDING';
+                            stClass = 'status-pending';
+                        }
                         var ordNum = ord.order_number || ('DTB-' + ord.id);
                         var created = ord.created_at ? new Date(String(ord.created_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : (ord.date || 'Recent');
                         var amount = parseFloat(ord.total_amount || ord.total || ord.amount || 0).toLocaleString('en-IN');
@@ -4073,8 +4086,7 @@
                                     'Total: <span style="color:#8A681F; font-size:1.05rem; font-weight:800;">₹' + amount + '</span>' +
                                 '</div>' +
                                 '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-                                    (['direct_upi','upi_direct','upi'].includes(String(ord.payment_method || '').toLowerCase()) &&
-                                        ord.payment_status === 'pending' && /^DT-ORD-[A-Z0-9]{4,12}$/.test(ordNum) ?
+                                    (pendingUpi && /^DT-ORD-[A-Z0-9]{4,12}$/.test(ordNum) ?
                                         '<button type="button" class="dt-btn-gold" style="min-height:40px;padding:8px 12px;border-radius:8px" onclick="window.reviewCustomerUpi(' + idx + ')">Check UPI / Submit UTR</button>' : '') +
                                     '<button type="button" onclick="window.openCustomerOrderInvoice(' + idx + ', false)" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer;">' +
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>' +
@@ -4084,7 +4096,7 @@
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>' +
                                         '<span>PDF Bill</span>' +
                                     '</button>' +
-                                    '<a href="/track.php?order_number=' + encodeURIComponent(ordNum) + '&phone=' + encodeURIComponent(ord.customer_phone || phone || '') + '" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; text-decoration:none; border-radius:8px;">' +
+                                    '<a href="/track.php?order_number=' + encodeURIComponent(ordNum) + (directUpi ? '&amp;upi=1' : '&amp;phone=' + encodeURIComponent(ord.customer_phone || phone || '')) + '" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; text-decoration:none; border-radius:8px;">' +
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>' +
                                         '<span>Live Track</span>' +
                                     '</a>' +
@@ -4257,7 +4269,9 @@
                     showAccountNotice(data.message || 'Signed in successfully!', 'success');
 
                     var lType = userData.type;
-                    if (lType === 'wholesale') {
+                    if (reviewFromTracking && /^DT-ORD-[A-Z0-9]{4,12}$/.test(reviewFromTracking)) {
+                        checkUserAuth();
+                    } else if (lType === 'wholesale') {
                         window.location.href = '/wholesale.php';
                     } else if (lType === 'retailer') {
                         window.location.href = '/retailer.php';

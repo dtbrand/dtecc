@@ -91,6 +91,52 @@ function statusFor(row) {
     };
 }
 
+// The tracking link proves knowledge of an order and phone only. Return the
+// same review decision as checkout without the bank reference or buyer profile.
+export async function directUpiTracking(db, order) {
+    const row = await readOrder(db, order.order_number);
+    const consistent =
+        row &&
+        row.id === (order.db_id || order.id) &&
+        row.payment_status === order.payment_status &&
+        paise(row.total_amount) === paise(order.total_amount) &&
+        isDirectUpi(row.payment_method);
+    const review = consistent ? statusFor(row).review_status : 'hold';
+    return {
+        order_number: order.order_number,
+        created_at: order.created_at,
+        created_at_display: order.created_at_display,
+        payment_method: 'direct_upi',
+        payment_status: order.payment_status === 'paid' && review !== 'confirmed' ? 'unverified' : order.payment_status,
+        upi_review_status: review,
+        total_amount: order.total_amount,
+        fulfillment_status: order.fulfillment_status,
+        order_state: order.order_state,
+        courier_name: order.courier_name,
+        tracking_number: order.tracking_number,
+        tracking_url: /^https:\/\//i.test(order.tracking_url || '') ? order.tracking_url : '',
+        shipment_events: (order.shipment_events || [])
+            .filter((e) => e.awb_number)
+            .map((e) => ({
+                event_type: e.event_type,
+                created_at_display: e.created_at_display,
+                created_at: e.created_at,
+            })),
+        items: (order.items || []).map(
+            ({ image, product_title, sku, variant_color, variant_size, quantity, unit_price, total_price }) => ({
+                image,
+                product_title,
+                sku,
+                variant_color,
+                variant_size,
+                quantity,
+                unit_price,
+                total_price,
+            })
+        ),
+    };
+}
+
 export async function mayIssueUpiIntent(db, number) {
     const row = await readOrder(db, number);
     if (!row || statusFor(row).review_status !== 'awaiting_utr' || row.tx_status !== 'pending') return false;

@@ -1601,7 +1601,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported checkout surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi2');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi3');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
     } else {

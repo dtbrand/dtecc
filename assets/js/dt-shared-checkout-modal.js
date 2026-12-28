@@ -1279,7 +1279,7 @@
         el('coSubmitUtrBtn').textContent = 'Submit UTR';
         el('coUpiModalAmount').textContent = '₹' + order.amount.toLocaleString('en-IN', {minimumFractionDigits:2});
         el('coUpiModalOrderNum').textContent = 'Order #' + order.order_number;
-        el('dtUpiTrack').href = '/track.php?order=' + encodeURIComponent(order.order_number);
+        el('dtUpiTrack').href = '/track.php?upi=1&order_number=' + encodeURIComponent(order.order_number);
         modal.classList.add('active');
         renderReview(w, 'checking');
         if (upiData) showUpiLinks(w, upiData, true);
@@ -1289,8 +1289,8 @@
     // Older orders can submit a bank reference from My Orders without launching a new payment.
     window.reviewCustomerUpi = async function(index) {
         var row = (window.DT_CUSTOMER_ORDERS || [])[index];
-        if (!row || !/^DT-ORD-[A-Z0-9]{4,12}$/.test(row.order_number) || coIsPlacingOrder) return;
-        var number = row.order_number;
+        var number = typeof index === 'string' ? index : row && row.order_number;
+        if (!/^DT-ORD-[A-Z0-9]{4,12}$/.test(number || '') || coIsPlacingOrder) return;
         try {
             var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(number),
                 {credentials:'same-origin', cache:'no-store'});
@@ -1299,6 +1299,11 @@
                 !['direct_upi','upi_direct','upi'].includes(data.gateway) || !(data.amount > 0)) throw new Error();
             if (upiWatch || coIsPlacingOrder) {
                 showCoNotice('Finish the open checkout before reviewing another payment.',false);
+                return;
+            }
+            if (data.payment_status !== 'pending') {
+                showCoNotice(data.verified && data.review_status === 'confirmed' ? 'Payment already confirmed.' :
+                    'Check the order status with the store. Do not pay again.', data.verified === true);
                 return;
             }
             openReview({number:number, amount:data.amount, cartKey:'review-only', reviewOnly:true});
@@ -1318,6 +1323,7 @@
     function openReview(record) {
         var backdrop = el('checkoutBackdrop');
         if (!backdrop) return;
+        if (el('coSuccessOverlay')) el('coSuccessOverlay').classList.remove('active');
         currentOrderData = { order_number:record.number, amount:record.amount, placed:record.placed,
             cartKey:record.cartKey, restored:true, reviewOnly:!!record.reviewOnly, cart:[] };
         coActiveOrderNumber = window.coActiveOrderNumber = record.number;

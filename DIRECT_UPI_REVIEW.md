@@ -4,7 +4,7 @@ This change targets the Cloudflare Worker storefront and admin panel. It uses th
 
 ## Review a payment
 
-1. The buyer opens the order in **My Orders → Check UPI / Submit UTR** or returns to the checkout. After a debit, enter the 12-digit bank reference once. Keep any leading zeroes. Do not pay again.
+1. The buyer opens **Track Order → Check UPI / Submit UTR**, uses the same button in **My Orders**, or returns to the checkout. Sign in to the original buyer account to submit a reference. After a debit, enter the 12-digit bank reference once. Keep any leading zeroes. Do not pay again.
 2. The operator opens **Payments → Pending UTR Verification** at `/admin/payments/pending.php`. Search by order number or UTR. The queue includes older authorized submissions and open Direct UPI orders with a missing UTR. Viewing requires `payments.view`. Approval also requires `orders.approve`.
 3. Check the receiving bank or merchant statement. Match the settled INR credit, amount, payer, time and UTR to this specific order. If the buyer has not entered a UTR, independently establish the link with the order before entering the bank UTR. A screenshot, matching amount or app return alone is insufficient.
 4. Choose **Review credit**. Enter the exact amount and the 12 digits from the bank. Confirm the match and choose **Confirm payment**. If the submitted reference differs, use **Request correction** and keep the order unpaid. Escalate uncertain, reversed or conflicting credits to support.
@@ -17,6 +17,10 @@ UTR,Credit,Order
 012345678901,100.00,DT-ORD-880001
 012345678902,220.50,
 ```
+
+## Tracking a pending order
+
+The tracking page refreshes while visible and when the connection returns. For Direct UPI it shows a separate payment status, withholds the default shipping timeline while an unshipped order awaits credit, and offers a link to correct a missing or returned reference. The link contains the order number only and opens the existing review without starting a new payment. The public tracking response excludes the buyer profile, UTR, gateway identifiers and session ID. The original buyer session must pass a server check before the reference form opens.
 
 ## What the server checks
 

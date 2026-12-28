@@ -17,7 +17,7 @@ import {
     safeParseJsonArray,
     sha256Hex,
 } from '../utils.js';
-import { isDirectUpi, ownsPayment } from '../direct-upi.js';
+import { directUpiTracking, isDirectUpi, ownsPayment } from '../direct-upi.js';
 import { sendTransactionalEmail } from '../storage.js';
 
 export async function handleOrderRoutes(request, url, env, session, deps) {
@@ -99,10 +99,15 @@ async function handleOrders(request, url, env, session) {
                 );
             }
             const phone10 = normalizePhone10(session.user.phone);
+            // A telephone match must never expose another account's Direct UPI references.
             const ordersRes = await env.DB.prepare(
-                "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                `SELECT * FROM orders WHERE (customer_id = ? OR
+                    (coalesce(customer_id,0)=0 AND session_id=? AND session_id<>'' AND lower(payment_method) IN ('direct_upi','upi_direct','upi')) OR
+                    (lower(payment_method) NOT IN ('direct_upi','upi_direct','upi') AND customer_phone != '' AND customer_phone LIKE ?))
+                    AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled')
+                    AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50`
             )
-                .bind(session.user.id, `%${phone10 || '___'}`)
+                .bind(session.user.id, session.sid || '', phone10.length === 10 ? `%${phone10}` : null)
                 .all();
             const orders = await enrichB2bOrders(env, ordersRes.results || []);
             return jsonResponse({
@@ -129,8 +134,11 @@ async function handleOrders(request, url, env, session) {
             if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
             if (
                 !session.isAdmin &&
-                Number(ord.customer_id) !== session.user.id &&
-                normalizePhone10(ord.customer_phone) !== normalizePhone10(session.user.phone)
+                (isDirectUpi(ord.payment_method)
+                    ? !ownsPayment(session, ord)
+                    : Number(ord.customer_id) !== Number(session.user.id) &&
+                      (normalizePhone10(session.user.phone).length !== 10 ||
+                          normalizePhone10(ord.customer_phone) !== normalizePhone10(session.user.phone)))
             ) {
                 return jsonResponse({ success: false, message: 'Access denied.' }, 403);
             }
@@ -214,18 +222,28 @@ async function handleOrders(request, url, env, session) {
 
         const orderNumber = (url.searchParams.get('order_number') || '').trim().toUpperCase();
         const phone = normalizePhone10(url.searchParams.get('phone') || '');
-        if (orderNumber && phone && !session.isAdmin) {
+        const trackOwnUpi = action === 'track_upi';
+        if (trackOwnUpi && (!orderNumber || !session.user)) {
+            return jsonResponse({ success: false, message: 'Sign in to the buyer account or enter the delivery phone number.' }, 401);
+        }
+        if (trackOwnUpi || (orderNumber && phone && !session.isAdmin)) {
             const ord = await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = ? LIMIT 1')
                 .bind(orderNumber)
                 .first();
-            if (!ord || normalizePhone10(ord.customer_phone) !== phone) {
+            if (!ord || (trackOwnUpi
+                ? !isDirectUpi(ord.payment_method) || !ownsPayment(session, ord)
+                : phone.length !== 10 || normalizePhone10(ord.customer_phone) !== phone)) {
                 return jsonResponse(
                     { success: false, message: 'No order found for that order number and phone number.' },
                     404
                 );
             }
             const enrichedList = await enrichB2bOrders(env, [ord]);
-            return jsonResponse({ success: true, order: enrichedList[0] || ord });
+            const tracked = enrichedList[0] || ord;
+            return jsonResponse({
+                success: true,
+                order: isDirectUpi(ord.payment_method) ? await directUpiTracking(env.DB, tracked) : tracked,
+            });
         }
 
         if (action === 'returns_list') {

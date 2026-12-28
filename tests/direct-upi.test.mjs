@@ -178,3 +178,67 @@ test('No hard-coded receiving address if merchant settings are missing',async t=
     run("UPDATE settings SET value='' WHERE key_name='upi_id'");
     assert.equal((await api(init,customer,claim)).http,503);
 });
+
+const trackPath = '/api/orders.php?order_number='+order+'&phone=0000000000';
+const visitor = {sid:'tracking-visitor', isAdmin:false};
+test('Direct UPI tracking exposes only the review status and shipping fields, never bank or session credentials',async t=>{
+    const {api,seed,run}=setup(t);
+    seed();
+    run("UPDATE orders SET session_id='private-session', customer_email='private@example.invalid', shipping_address='Private Road'");
+    assert.equal((await api(trackPath.replace('0000000000','0000000001'),visitor)).http,404);
+    assert.equal((await api(trackPath,visitor)).order.upi_review_status,'awaiting_utr');
+    assert.equal((await api(verify,visitor,claim)).http,404);
+    assert.equal((await api(verify,customer,claim)).review_status,'under_review');
+    const pending=(await api(trackPath,visitor)).order;
+    assert.equal(pending.upi_review_status,'under_review');
+    assert.equal(pending.payment_status,'pending');
+    assert.equal((await api(ledger,admin,approval)).verified,true);
+    const confirmed=(await api(trackPath,visitor)).order;
+    assert.equal(confirmed.upi_review_status,'confirmed');
+    assert.equal(confirmed.payment_status,'paid');
+    for (const record of [pending,confirmed]){
+        for(const key of ['utr_reference','gateway_payment_id','session_id','customer_phone','customer_email','shipping_address','customer_id','customer_name']){
+            assert.equal(Object.hasOwn(record,key),false,key);
+        }
+        assert.ok(!JSON.stringify(record).includes(utr));
+    }
+});
+test('Tracking requires matching ledger entries before a Direct UPI payment can be presented as confirmed',async t=>{
+    const {api,seed,run}=setup(t);seed();
+    run("UPDATE orders SET payment_status='paid'");
+    const card=(await api(trackPath,visitor)).order;
+    assert.equal(card.upi_review_status,'hold');
+    assert.equal(card.payment_status,'unverified');
+    run("UPDATE orders SET payment_status='pending', order_state='cancelled'");
+    assert.equal((await api(trackPath,visitor)).order.upi_review_status,'hold');
+});
+test('Only the buyer may review an account-bound UPI order even if two accounts have the same phone',async t=>{
+    const {api,seed}=setup(t);seed();
+    const list='/api/orders.php?action=my_orders';
+    const details='/api/orders.php?action=details&order_number='+order;
+    const samePhone={...other,user:{...other.user,phone:'0000000000'}};
+    for (const nonOwner of [other,samePhone]) {
+        assert.equal((await api(list,nonOwner)).orders.length,0);
+        assert.equal((await api(details,nonOwner)).http,403);
+        assert.equal((await api(verify,nonOwner,claim)).http,404);
+    }
+    assert.equal((await api(list,customer)).orders[0].order_number,order);
+    assert.equal((await api(details,customer)).http,200);
+});
+test('COD remains a shipping lookup with no UPI review flow',async t=>{
+    const {api,seed,run}=setup(t);seed();
+    run("UPDATE orders SET payment_method='cod'");
+    const card=(await api(trackPath,visitor)).order;
+    assert.equal(card.payment_method,'cod');
+    assert.equal(card.upi_review_status,undefined);
+});
+
+test('The phone-free tracking route requires the original buyer and a Direct UPI order',async t=>{
+    const {api,seed,run}=setup(t);seed();
+    const target='/api/orders.php?action=track_upi&order_number='+order;
+    assert.equal((await api(target,visitor)).http,401);
+    assert.equal((await api(target+'&phone=0000000000',other)).http,404);
+    assert.equal((await api(target,customer)).order.upi_review_status,'awaiting_utr');
+    run("UPDATE orders SET payment_method='cod'");
+    assert.equal((await api(target,customer)).http,404);
+});
