@@ -4990,6 +4990,96 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
+/* Recommended For You Wave 46: minimal centered 1-line title + full-width bottom photo ribbon */
+.rec-card-meta,
+.rec-card-cat,
+.rec-card-price-row,
+.rec-card-add-btn,
+.rec-badges-top {
+    display: none !important;
+}
+.rec-badges-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    width: 100%;
+    padding: 6px 8px;
+    background: linear-gradient(180deg, rgba(18, 15, 11, 0.72) 0%, rgba(18, 15, 11, 0.88) 100%);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-top: 1px solid rgba(212, 175, 55, 0.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.rec-badges-bottom .rec-badge-ai {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: #f7e3a1 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.rec-card-body {
+    padding: 9px 10px 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    background: #ffffff !important;
+}
+.rec-card-title {
+    margin: 0 !important;
+    width: 100% !important;
+    font-family: var(--font-serif, 'Cinzel', serif) !important;
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.01em !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+}
+.rec-card-title a {
+    color: #1e1b18 !important;
+    text-decoration: none !important;
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+@media (max-width: 767px) {
+    .rec-badges-bottom {
+        padding: 5px 6px;
+    }
+    .rec-badges-bottom .rec-badge-ai {
+        font-size: 0.6rem !important;
+        letter-spacing: 0.03em !important;
+    }
+    .rec-card-body {
+        padding: 7px 7px 8px !important;
+    }
+    .rec-card-title {
+        font-size: 0.7rem !important;
+    }
+}
+
 /* ── Section 14 & 15: Wholesale B2B Cards ── */
 .home-wholesale-grid {
     display: grid;

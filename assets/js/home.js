@@ -1647,7 +1647,7 @@
             var rawLabel = (pill.textContent || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
             var matchCount = 0;
             Object.keys(catCounts).forEach(function (k) {
-                if (k === rawLabel || k.indexOf(rawLabel) !== -1 || rawLabel.indexOf(k) !== -1) {
+                if (k === rawLabel) {
                     matchCount += catCounts[k];
                 }
             });
@@ -2639,14 +2639,6 @@
             '" alt="' +
             escHomeAttr(title) +
             '" class="rec-card-img" loading="lazy" /></a>' +
-            '<div class="rec-badges-top">' +
-            '<span class="rec-badge-ai' +
-            (badgeKind ? ' is-' + escHomeAttr(badgeKind) : '') +
-            '"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
-            escHomeAttr(lbl) +
-            '</span>' +
-            (disc > 0 ? '<span class="rec-badge-disc">' + disc + '% OFF</span>' : '') +
-            '</div>' +
             '<div class="rec-overlay-actions">' +
             '<button type="button" class="rec-action-btn rec-wishlist-btn card-wishlist-btn" data-id="' +
             pid +
@@ -2660,34 +2652,20 @@
             ");}else{window.location.href='/product.php?id=" +
             pid +
             '\';} event.stopPropagation();" aria-label="Quick View" title="Quick View"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
+            '</div>' +
+            '<div class="rec-badges-bottom">' +
+            '<span class="rec-badge-ai' +
+            (badgeKind ? ' is-' + escHomeAttr(badgeKind) : '') +
+            '"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
+            escHomeAttr(lbl) +
+            '</span>' +
             '</div></div>' +
             '<div class="rec-card-body">' +
-            '<div class="rec-card-meta"><span class="rec-card-cat">' +
-            escHomeAttr(cat) +
-            '</span>' +
-            ratingHtml +
-            '</div>' +
             '<h3 class="rec-card-title"><a href="/product.php?id=' +
             pid +
             '">' +
             escHomeAttr(title) +
             '</a></h3>' +
-            '<div class="rec-card-price-row"><span class="rec-card-price">₹' +
-            Math.round(price).toLocaleString('en-IN') +
-            '</span>' +
-            (oldP > price
-                ? '<span class="rec-card-mrp">₹' + Math.round(oldP).toLocaleString('en-IN') + '</span>'
-                : '') +
-            '</div>' +
-            '<button type="button" class="rec-card-add-btn card-add-cart-btn" data-id="' +
-            pid +
-            '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtSmartAdd===\'function\'){window.dtSmartAdd(' +
-            pid +
-            ",this);}else if(typeof window.dtAddToCart==='function'){window.dtAddToCart(" +
-            pid +
-            ");}else if(typeof window.addToCart==='function'){window.addToCart(" +
-            pid +
-            ',1);}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button>' +
             '</div>'
         );
     }
@@ -2916,44 +2894,87 @@
         var affinityCats = {};
         var affinityFabs = {};
         var affinityIds = {};
+        var affinitySubs = {};
+        var affinityWeaves = {};
+        var affinityOccasions = {};
+        var affinityPriceSum = 0;
+        var affinityPriceCnt = 0;
         var addAffinity = function (rawList, wCat, wFab) {
             if (!Array.isArray(rawList)) return;
-            rawList.slice(0, 12).forEach(function (it) {
+            rawList.slice(0, 20).forEach(function (it, idx) {
                 if (!it) return;
-                var id = String(it.id || it.product_id || '');
-                if (id) affinityIds[id] = true;
-                var live = (id && byId[id]) || it;
-                var c = String(live.category_name || live.category || it.category || '').trim().toLowerCase();
-                var f = String(live.fabric || it.fabric || '').trim().toLowerCase();
-                if (c) affinityCats[c] = (affinityCats[c] || 0) + wCat;
-                if (f) affinityFabs[f] = (affinityFabs[f] || 0) + wFab;
+                var recency = Math.max(0.45, 1 - idx * 0.04);
+                var id = String(it.id || it.product_id || (typeof it === 'number' || typeof it === 'string' ? it : '') || '');
+                if (id) affinityIds[id] = (affinityIds[id] || 0) + 1;
+                var live = (id && byId[id]) || (typeof it === 'object' ? it : {});
+                var c = String(live.category_name || live.category || (it && it.category) || '').trim().toLowerCase();
+                var sc = String(live.subcategory || live.sub_category || (it && it.subcategory) || '').trim().toLowerCase();
+                var f = String(live.fabric || (it && it.fabric) || '').trim().toLowerCase();
+                var wv = String(live.weave || '').trim().toLowerCase();
+                var oc = String(live.occasion || '').trim().toLowerCase();
+                var pr = Number(live.effective_price ?? live.price ?? 0);
+                if (c) affinityCats[c] = (affinityCats[c] || 0) + wCat * recency;
+                if (sc) affinitySubs[sc] = (affinitySubs[sc] || 0) + wCat * 1.45 * recency;
+                if (f) affinityFabs[f] = (affinityFabs[f] || 0) + wFab * recency;
+                if (wv) affinityWeaves[wv] = (affinityWeaves[wv] || 0) + wFab * 0.9 * recency;
+                if (oc) affinityOccasions[oc] = (affinityOccasions[oc] || 0) + wFab * 0.75 * recency;
+                if (pr > 0) {
+                    affinityPriceSum += pr;
+                    affinityPriceCnt += 1;
+                }
             });
         };
         try {
+            addAffinity(JSON.parse(localStorage.getItem('dt_rec_clicks') || '[]'), 4, 2.5);
             addAffinity(JSON.parse(localStorage.getItem('dtbrands_recently_viewed') || '[]'), 3, 2);
-            addAffinity(JSON.parse(localStorage.getItem('dtbrands_wishlist') || '[]'), 4, 2);
+            addAffinity(JSON.parse(localStorage.getItem('dtbrands_wishlist') || '[]'), 4.5, 2.5);
             addAffinity(window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]'), 5, 3);
         } catch (_e) {}
+        var avgAffinityPrice = affinityPriceCnt > 0 ? affinityPriceSum / affinityPriceCnt : 0;
         var topAffinityCat = '';
         var topAffinityScore = 0;
-        Object.keys(affinityCats).forEach(function (ck) {
-            if (affinityCats[ck] > topAffinityScore) {
-                topAffinityScore = affinityCats[ck];
-                var samp = visibleList.find(function (vp) {
-                    return String(vp.category_name || vp.category || '').trim().toLowerCase() === ck;
+        Object.keys(affinitySubs).forEach(function (sk) {
+            if (affinitySubs[sk] > topAffinityScore) {
+                topAffinityScore = affinitySubs[sk];
+                var sampSub = visibleList.find(function (vp) {
+                    return String(vp.subcategory || vp.sub_category || '').trim().toLowerCase() === sk;
                 });
-                topAffinityCat = samp ? String(samp.category_name || samp.category || '').trim() : ck;
+                if (sampSub) topAffinityCat = String(sampSub.subcategory || sampSub.sub_category || '').trim();
             }
         });
+        if (!topAffinityCat) {
+            Object.keys(affinityCats).forEach(function (ck) {
+                if (affinityCats[ck] > topAffinityScore) {
+                    topAffinityScore = affinityCats[ck];
+                    var samp = visibleList.find(function (vp) {
+                        return String(vp.category_name || vp.category || '').trim().toLowerCase() === ck;
+                    });
+                    topAffinityCat = samp ? String(samp.category_name || samp.category || '').trim() : ck;
+                }
+            });
+        }
         var calcAffinity = function (p) {
             var c = String(p.category_name || p.category || '').trim().toLowerCase();
+            var sub = String(p.subcategory || p.sub_category || '').trim().toLowerCase();
             var f = String(p.fabric || '').trim().toLowerCase();
+            var wv = String(p.weave || '').trim().toLowerCase();
+            var oc = String(p.occasion || '').trim().toLowerCase();
+            var pr = Number(p.effective_price ?? p.price ?? 0);
             var sc = 0;
-            if (c && affinityCats[c]) sc += affinityCats[c];
-            if (f && affinityFabs[f]) sc += affinityFabs[f];
-            sc += (p.is_featured ? 4 : 0) + (p.is_bestseller ? 3 : 0) + (p.is_new_arrival ? 3 : 0);
-            sc += Number(p.sold_qty || 0) * 2 + (Number(p.discount || 0) > 0 ? 1 : 0);
+            if (sub && affinitySubs[sub]) sc += affinitySubs[sub] * 2.2;
+            if (c && affinityCats[c]) sc += affinityCats[c] * 1.4;
+            if (f && affinityFabs[f]) sc += affinityFabs[f] * 1.6;
+            if (wv && affinityWeaves[wv]) sc += affinityWeaves[wv] * 1.3;
+            if (oc && affinityOccasions[oc]) sc += affinityOccasions[oc] * 1.1;
+            if (avgAffinityPrice > 0 && pr > 0) {
+                var ratioDiff = Math.abs(pr - avgAffinityPrice) / avgAffinityPrice;
+                if (ratioDiff <= 0.25) sc += 6;
+                else if (ratioDiff <= 0.45) sc += 3;
+            }
+            sc += (p.is_featured ? 3 : 0) + (p.is_bestseller ? 2.5 : 0) + (p.is_new_arrival ? 2.5 : 0);
+            sc += Number(p.sold_qty || 0) * 1.5 + (Number(p.discount || 0) > 0 ? 1 : 0);
             if (p.has_video) sc += 2;
+            if (affinityIds[String(p.id)]) sc -= Math.min(8, affinityIds[String(p.id)] * 2.5);
             return sc;
         };
 
@@ -3027,6 +3048,28 @@
             if (typeof syncDealsScrollState === 'function') syncDealsScrollState();
         }
 
+        // Track every product open/tap globally so Recommended For You adapts immediately
+        if (!window.__dtRecClickTrackerBound) {
+            window.__dtRecClickTrackerBound = true;
+            document.addEventListener(
+                'click',
+                function (ev) {
+                    var link = ev.target && ev.target.closest ? ev.target.closest('a[href*="/product"]') : null;
+                    if (!link) return;
+                    var m = String(link.getAttribute('href') || '').match(/[?&]id=(\d+)/);
+                    if (!m) return;
+                    var pid = m[1];
+                    try {
+                        var arr = JSON.parse(localStorage.getItem('dt_rec_clicks') || '[]');
+                        if (!Array.isArray(arr)) arr = [];
+                        arr.unshift({ id: pid, ts: Date.now() });
+                        localStorage.setItem('dt_rec_clicks', JSON.stringify(arr.slice(0, 40)));
+                    } catch (_e) {}
+                },
+                { passive: true }
+            );
+        }
+
         // Sync #recommendedGrid (real affinity + per-refresh tiered rotation, zero fake match %)
         var recGrid = document.getElementById('recommendedGrid');
         if (recGrid) {
@@ -3050,17 +3093,18 @@
                     : recTitles[Number(window.dtRefreshSeed || 0) % recTitles.length];
             }
             var recCandidates = visibleList.slice().sort(function (a, b) {
-                var aAff = calcAffinity(a) - (affinityIds[String(a.id)] ? 1 : 0) + dtFeedJitter(a.id, 37) * 4.5;
-                var bAff = calcAffinity(b) - (affinityIds[String(b.id)] ? 1 : 0) + dtFeedJitter(b.id, 37) * 4.5;
+                var aAff = calcAffinity(a) + dtFeedJitter(a.id, 37) * 2.2;
+                var bAff = calcAffinity(b) + dtFeedJitter(b.id, 37) * 2.2;
                 return bAff - aAff || Number(b.id) - Number(a.id);
             });
             recGrid.innerHTML = recCandidates
                 .slice(0, 16)
                 .map(function (p) {
                     var cLow = String(p.category_name || p.category || '').trim().toLowerCase();
+                    var sLow = String(p.subcategory || p.sub_category || '').trim().toLowerCase();
                     var lbl = 'Curated Pick';
                     var kind = 'curated';
-                    if (cLow && affinityCats[cLow] >= 3) {
+                    if ((sLow && affinitySubs[sLow] >= 3) || (cLow && affinityCats[cLow] >= 3)) {
                         lbl = 'Picked For You';
                         kind = 'affinity';
                     } else if (p.is_new_arrival || /new/i.test(String(p.badge || ''))) {
