@@ -2968,16 +2968,7 @@
         var gallerySlider = document.getElementById('pdpGallerySlider');
         if (gallerySlider) {
             var badgeEl = gallerySlider.querySelector('.pdp-badge-tag');
-            if (prod.badge) {
-                if (!badgeEl) {
-                    badgeEl = document.createElement('span');
-                    badgeEl.className = 'pdp-badge-tag';
-                    gallerySlider.insertBefore(badgeEl, gallerySlider.firstChild);
-                }
-                badgeEl.textContent = String(prod.badge);
-            } else if (badgeEl) {
-                badgeEl.remove();
-            }
+            if (badgeEl) badgeEl.remove();
 
             if (track) {
                 if (pImages.length === 0) {

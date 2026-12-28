@@ -5373,3 +5373,9 @@ button {
         font-size: 0.66rem !important;
     }
 }
+
+
+/* Wave 81: Hide top-left badge tag (e.g. NEW ARRIVAL) on main PDP photo */
+.pdp-badge-tag {
+    display: none !important;
+}
