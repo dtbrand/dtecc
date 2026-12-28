@@ -5,7 +5,7 @@ declare(strict_types=1);
  * tests/test_v7_w6_gated_scope.php
  * Wave 6 V7 Master Audit Suite:
  * Confirms unapproved Extension/gated ERP, Procurement, Manufacturing, HR, Multi-Branch,
- * Marketplace, PWA/Apps & Extension Marketplace modules remain absent/gated without
+ * Marketplace & Extension Marketplace modules remain absent/gated without
  * half-wired routes, and verifies existing B2B wallet ledger balance-lock safety (ENT-19-S03).
  */
 
@@ -46,10 +46,31 @@ $forbiddenPaths = [
     'api/payroll.php',
     'api/marketplace.php',
     'manifest.webmanifest',
-    'sw.js',
 ];
 $exposedExt = array_values(array_filter($forbiddenPaths, static fn($p) => file_exists($root . '/' . $p)));
 w6_assert($exposedExt === [], 'Wave 6: Zero half-wired unapproved extension directories/routes exist');
+
+// The storefront now ships a service worker. Require its complete wiring and network-only exclusions.
+$manifest = json_decode((string)file_get_contents($root . '/manifest.json'), true);
+$sw = (string)file_get_contents($root . '/sw.js');
+$storefront = (string)file_get_contents($root . '/assets/js/dt-storefront-live.js');
+$worker = (string)file_get_contents($root . '/cloudflare/worker.js');
+$assets = (string)file_get_contents($root . '/cloudflare/prepare-assets.mjs');
+w6_assert(
+    ($manifest['scope'] ?? null) === '/' && ($manifest['start_url'] ?? null) === '/'
+    && str_contains($storefront, "serviceWorker.register('/sw.js', { scope: '/' })")
+    && str_contains($storefront, 'registerPwaServiceWorker();')
+    && str_contains($assets, "'sw.js'") && str_contains($assets, "'manifest.json'")
+    && str_contains($worker, "path === '/sw.js'") && str_contains($worker, "path === '/manifest.json'")
+    && str_contains($sw, "self.addEventListener('fetch'"),
+    'Storefront service worker has a manifest, registration, asset bundle and serving routes'
+);
+w6_assert(
+    str_contains($sw, "if (req.method !== 'GET') return;")
+    && str_contains($sw, 'if (url.origin !== self.location.origin) return;')
+    && preg_match("~if\s*\(url\.pathname\.startsWith\('/api/'\)\s*\|\|\s*url\.pathname\.startsWith\('/admin'\)[^{}]*\)\s*\{\s*return;~", $sw) === 1,
+    'Storefront service worker leaves non-GET, cross-origin, API and admin requests on the network'
+);
 
 // 2. Verify sidebar has zero unapproved ERP/HR/Procurement/Marketplace links
 $sidebar = (string)file_get_contents($root . '/admin/includes/adminsidebar.php');

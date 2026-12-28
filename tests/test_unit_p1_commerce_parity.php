@@ -401,9 +401,17 @@ p11_assert(
     && strpos($utilsSrc, 'is incomplete') !== false,
     'DT-012: Worker validateAndPriceCartOrOrderItems enforces Full Set & MCQ assortment integrity'
 );
+$cartRoutes = (string)file_get_contents(__DIR__ . '/../cloudflare/lib/routes/storefront-cart.js');
 p11_assert(
-    strpos($apiHandlersSrc, "action === 'merge'") !== false
-    && strpos($apiHandlersSrc, "INSERT INTO cart_items") !== false,
+    str_contains($apiHandlersSrc, "from './routes/storefront-cart.js'")
+    && str_contains($apiHandlersSrc, 'await handleStorefrontCartRoutes(')
+    && str_contains($cartRoutes, "path === '/api/cart.php'")
+    && str_contains($cartRoutes, "action === 'merge'")
+    && str_contains($cartRoutes, "action === 'update'")
+    && str_contains($cartRoutes, "action === 'remove'")
+    && str_contains($cartRoutes, 'FROM cart_items')
+    && str_contains($cartRoutes, 'DELETE FROM cart_items')
+    && str_contains($cartRoutes, 'INSERT INTO cart_items'),
     'DT-013: Worker /api/cart.php implements full cart_items CRUD persistence'
 );
 p11_assert(

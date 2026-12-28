@@ -144,6 +144,41 @@ function dt_admin_audit_duplicates(array $files, string $root): array
     return $duplicates;
 }
 
+/**
+ * Find explicit path checks in the running Worker router and its wired media module.
+ * A URL mentioned in UI markup or in a list of endpoint names is insufficient.
+ */
+function dt_admin_audit_worker_routes(string $root): array
+{
+    $worker = (string)@file_get_contents($root . '/cloudflare/worker.js');
+    $router = (string)@file_get_contents($root . '/cloudflare/lib/api-handlers.js');
+    if (!str_contains($worker, "from './lib/api-handlers.js'") ||
+        !str_contains($worker, 'return routeApiRequest(') ||
+        !str_contains($router, 'export async function routeApiRequest(')) {
+        return [];
+    }
+
+    $sources = ['cloudflare/lib/api-handlers.js' => $router];
+    if (str_contains($router, "from './routes/media-storage.js'") &&
+        str_contains($router, "path.startsWith('/api/media/')") &&
+        str_contains($router, 'return handleMediaStorageRoutes(')) {
+        $mediaFile = 'cloudflare/lib/routes/media-storage.js';
+        $media = (string)@file_get_contents($root . '/' . $mediaFile);
+        if (str_contains($media, 'export async function handleMediaStorageRoutes(')) {
+            $sources[$mediaFile] = $media;
+        }
+    }
+    $routes = [];
+    foreach ($sources as $file => $code) {
+        // Match only executable, literal path comparisons in the route conditions.
+        preg_match_all('~^\s*(?:if\s*\(\s*(?:request\.method\s*===\s*["\']GET["\']\s*&&\s*)?)?\(?path\s*===\s*["\'](/api/[\w./-]+)["\']~m', $code, $matches);
+        foreach ($matches[1] as $path) {
+            $routes[$path] = $file;
+        }
+    }
+    return $routes;
+}
+
 function dt_admin_master_audit(?string $root = null): array
 {
     $root = $root ? rtrim($root, "/\\") : dirname(__DIR__);
@@ -180,12 +215,18 @@ function dt_admin_master_audit(?string $root = null): array
     }
 
     $missingApiRefs = [];
+    $workerRoutes = dt_admin_audit_worker_routes($root);
+    $workerOnlyApiRefs = [];
     foreach ($apiUrls as $url => $sources) {
         $relTarget = dt_admin_audit_normalize_local_url($root, $url, 'api');
         if ($relTarget === null) {
             continue;
         }
         if (!is_file($root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relTarget))) {
+            if (isset($workerRoutes[$url])) {
+                $workerOnlyApiRefs[$url] = $workerRoutes[$url];
+                continue;
+            }
             $missingApiRefs[] = [
                 'url' => $url,
                 'target' => $relTarget,
@@ -279,6 +320,7 @@ function dt_admin_master_audit(?string $root = null): array
         'sidebar_options_seen' => count($sidebarItems),
         'missing_admin_links' => $missingAdminLinks,
         'missing_api_references' => $missingApiRefs,
+        'worker_only_api_references' => $workerOnlyApiRefs,
         'missing_expected_api_files' => $missingExpectedApi,
         'missing_responsive_css_signals' => $missingCssSignals,
         'duplicate_sidebar_options' => $duplicateSidebarOptions,
@@ -300,6 +342,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     echo "Sidebar options seen: " . $result['sidebar_options_seen'] . "\n";
     echo "Missing admin links: " . count($result['missing_admin_links']) . "\n";
     echo "Missing API references: " . count($result['missing_api_references']) . "\n";
+    foreach ($result['worker_only_api_references'] as $url => $module) {
+        echo "Worker-only API: {$url} ({$module})\n";
+    }
     echo "Missing expected API files: " . count($result['missing_expected_api_files']) . "\n";
     echo "Missing responsive CSS signals: " . count($result['missing_responsive_css_signals']) . "\n";
     echo "Duplicate sidebar options: " . count($result['duplicate_sidebar_options']) . "\n";
