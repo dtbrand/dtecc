@@ -169,6 +169,35 @@ async function callWorkerApi(
     return { status: res.status, text, json };
 }
 
+console.log('Verifying Worker product-media role and draft visibility...');
+const fullSetMediaGuest = await callWorkerApi('/api/download_product_media.php?id=902&role=wholesale');
+const fullSetMediaCustomer = await callWorkerApi('/api/download_product_media.php?id=902', { session: retailSession });
+const fullSetMediaWholesale = await callWorkerApi('/api/download_product_media.php?id=902', { session: wsSession });
+const fullSetMediaInactive = await callWorkerApi('/api/download_product_media.php?id=902', {
+    session: { ...wsSession, user: { ...wsSession.user, status: 'inactive' } },
+});
+assert(
+    fullSetMediaGuest.status === 403 &&
+        fullSetMediaCustomer.status === 403 &&
+        fullSetMediaInactive.status === 403 &&
+        fullSetMediaWholesale.status === 200 &&
+        fullSetMediaWholesale.json?.success === true &&
+        fullSetMediaWholesale.json?.product_id === 902,
+    'DT-036: Full Set media requires an active B2B session; query parameters cannot bypass authorization'
+);
+sqlite.prepare("UPDATE products SET status = 'draft' WHERE id = 902").run();
+try {
+    const draftMediaGuest = await callWorkerApi('/api/download_product_media.php?id=902');
+    const draftMediaWholesale = await callWorkerApi('/api/download_product_media.php?id=902', { session: wsSession });
+    const draftMediaAdmin = await callWorkerApi('/api/download_product_media.php?id=902', { session: adminSession });
+    assert(
+        draftMediaGuest.status === 404 && draftMediaWholesale.status === 404 && draftMediaAdmin.status === 200,
+        'DT-036: Draft media remains hidden for all storefront roles and available to authorized admin'
+    );
+} finally {
+    sqlite.prepare("UPDATE products SET status = 'in_stock' WHERE id = 902").run();
+}
+
 console.log('1. Verifying Worker /api/ai.php parity & role scoping...');
 const aiUnauth = await callWorkerApi('/api/ai.php?action=overview', { session: guestSession });
 assert(aiUnauth.status === 401, 'Worker /api/ai.php?action=overview denies unauthenticated callers (401)');

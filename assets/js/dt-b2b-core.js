@@ -144,7 +144,9 @@
                   : Math.floor(lifeSpend / 100);
         var coinsWorth = Math.round((totalCoins / coinsRate) * 100) / 100;
         var bal = Number(wallet.balance || 0);
-        var credLim = Number(wallet.credit_limit != null ? wallet.credit_limit : kpis.credit_limit || user.credit_limit || 0);
+        var credLim = Number(
+            wallet.credit_limit != null ? wallet.credit_limit : kpis.credit_limit || user.credit_limit || 0
+        );
         var outBal = Number(
             wallet.outstanding_balance != null
                 ? wallet.outstanding_balance
@@ -186,8 +188,7 @@
         if (modalEl) {
             var modalBox = modalEl.querySelector('.ws-modal-box');
             if (modalBox) {
-                modalBox.style.background =
-                    'linear-gradient(165deg, #fffdf9 0%, #faf3e4 55%, #f5e8cc 100%)';
+                modalBox.style.background = 'linear-gradient(165deg, #fffdf9 0%, #faf3e4 55%, #f5e8cc 100%)';
                 modalBox.style.border = '1.5px solid rgba(197, 168, 89, 0.55)';
                 modalBox.style.borderRadius = '20px';
             }
@@ -260,8 +261,10 @@
                     rBtn.id = 'dtWalletRefreshBtn';
                     rBtn.title = 'Refresh Live Balance & Ledger';
                     rBtn.setAttribute('aria-label', 'Refresh');
-                    rBtn.style.cssText = 'height:28px;padding:0 11px;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(197,168,89,0.6);background:linear-gradient(135deg,#FFFFFF,#FAF3E2);color:#6F5218;cursor:pointer;line-height:1;';
-                    rBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg><span>Sync</span>';
+                    rBtn.style.cssText =
+                        'height:28px;padding:0 11px;border-radius:999px;font-size:0.7rem;font-weight:800;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(197,168,89,0.6);background:linear-gradient(135deg,#FFFFFF,#FAF3E2);color:#6F5218;cursor:pointer;line-height:1;';
+                    rBtn.innerHTML =
+                        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg><span>Sync</span>';
                     rBtn.addEventListener('click', function () {
                         var sp = rBtn.querySelector('span');
                         if (sp) sp.textContent = 'Syncing...';
@@ -296,7 +299,9 @@
             container.innerHTML =
                 '<div style="padding:22px 16px;text-align:center;color:#6B5F4F;font-size:0.8rem;">' +
                 '<div style="font-weight:800;color:#181512;margin-bottom:4px;">No ' +
-                (activeWalletFilter === 'all' ? 'Passbook Transactions' : activeWalletFilter.toUpperCase() + ' Entries') +
+                (activeWalletFilter === 'all'
+                    ? 'Passbook Transactions'
+                    : activeWalletFilter.toUpperCase() + ' Entries') +
                 ' Yet</div>' +
                 '<div>Verified order deductions, Silk Coin rewards, top-ups, and payouts sync automatically from D1.</div>' +
                 '</div>';
@@ -312,13 +317,7 @@
                 var isCredit = isCoin || type === 'credit' || type === 'topup_credit' || type === 'refund';
                 var dt = formatPassbookDate(t.created_at);
                 var stText = String(t.status || 'completed').toUpperCase();
-                var badgeBg = isCoin
-                    ? '#FEF3C7'
-                    : isCredit
-                      ? '#DCFCE7'
-                      : stText === 'PENDING'
-                        ? '#FEF3C7'
-                        : '#F3EFE6';
+                var badgeBg = isCoin ? '#FEF3C7' : isCredit ? '#DCFCE7' : stText === 'PENDING' ? '#FEF3C7' : '#F3EFE6';
                 var badgeColor = isCoin
                     ? '#92400E'
                     : isCredit
@@ -339,7 +338,11 @@
                       '₹' +
                       Number(t.amount || 0).toLocaleString('en-IN') +
                       '</strong>';
-                var labelTxt = isCoin ? 'SILK COIN' : isOrder ? 'ORDER' : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
+                var labelTxt = isCoin
+                    ? 'SILK COIN'
+                    : isOrder
+                      ? 'ORDER'
+                      : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
                 var note = t.reference_note || t.description || t.reference || 'Ledger Entry';
                 var iconSvg = isCoin
                     ? '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#FEF3C7,#FDE68A);border:1px solid rgba(217,119,6,0.4);color:#92400E;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9h5M9.5 12h4M11 9v7"></path></svg></div>'
@@ -380,7 +383,13 @@
     }
 
     function refreshWalletLive(channel) {
-        var ch = channel || (window.location.pathname.indexOf('retailer') !== -1 ? 'retailer' : window.location.pathname.indexOf('reseller') !== -1 ? 'reseller' : 'wholesale');
+        var ch =
+            channel ||
+            (window.location.pathname.indexOf('retailer') !== -1
+                ? 'retailer'
+                : window.location.pathname.indexOf('reseller') !== -1
+                  ? 'reseller'
+                  : 'wholesale');
         return fetch(getEndpoint(ch) + '?action=get_wallet&_t=' + Date.now(), {
             cache: 'no-store',
             credentials: 'same-origin',
@@ -1970,12 +1979,18 @@
     function getSupportContactInfo() {
         var pub = window.DT_PUBLIC_CONTACT || window.DT_PUBLIC_SETTINGS || {};
         var phoneRaw = String(
-            pub.whatsapp_number || pub.support_phone || pub.whatsapp || pub.support_whatsapp || pub.phone || '917046363528'
+            pub.whatsapp_number ||
+                pub.support_phone ||
+                pub.whatsapp ||
+                pub.support_whatsapp ||
+                pub.phone ||
+                '917046363528'
         ).replace(/\D+/g, '');
         var waPhone = phoneRaw.length === 10 ? '91' + phoneRaw : phoneRaw || '917046363528';
         var brand =
-            String(pub.store_title || pub.store_name || window.DT_STORE_TITLE || pub.brand_name || "DT Brand's").trim() ||
-            "DT Brand's";
+            String(
+                pub.store_title || pub.store_name || window.DT_STORE_TITLE || pub.brand_name || "DT Brand's"
+            ).trim() || "DT Brand's";
         return { waPhone: waPhone, brand: brand };
     }
 
@@ -2005,7 +2020,9 @@
         var awaitCnt = 0;
         var resolvedCnt = 0;
         tickets.forEach(function (t) {
-            var st = String((t && t.status) || 'In Progress').trim().toLowerCase();
+            var st = String((t && t.status) || 'In Progress')
+                .trim()
+                .toLowerCase();
             if (st === 'resolved' || st === 'closed') resolvedCnt++;
             else if (st === 'awaiting customer') {
                 openCnt++;
@@ -2033,25 +2050,24 @@
         }
         var filterHost = document.getElementById('wsSupportFilterRow');
         if (filterHost) {
-            filterHost.innerHTML =
-                [
-                    { key: 'all', lbl: 'All (' + totalCnt + ')' },
-                    { key: 'open', lbl: 'Open (' + openCnt + ')' },
-                    { key: 'awaiting', lbl: 'Replied (' + awaitCnt + ')' },
-                    { key: 'resolved', lbl: 'Resolved (' + resolvedCnt + ')' },
-                ]
-                    .map(function (f) {
-                        return (
-                            '<button type="button" class="dt-sup-chip' +
-                            (b2bTicketFilter === f.key ? ' is-active' : '') +
-                            '" onclick="window.dtFilterTickets(\'' +
-                            f.key +
-                            '\')">' +
-                            esc(f.lbl) +
-                            '</button>'
-                        );
-                    })
-                    .join('');
+            filterHost.innerHTML = [
+                { key: 'all', lbl: 'All (' + totalCnt + ')' },
+                { key: 'open', lbl: 'Open (' + openCnt + ')' },
+                { key: 'awaiting', lbl: 'Replied (' + awaitCnt + ')' },
+                { key: 'resolved', lbl: 'Resolved (' + resolvedCnt + ')' },
+            ]
+                .map(function (f) {
+                    return (
+                        '<button type="button" class="dt-sup-chip' +
+                        (b2bTicketFilter === f.key ? ' is-active' : '') +
+                        '" onclick="window.dtFilterTickets(\'' +
+                        f.key +
+                        '\')">' +
+                        esc(f.lbl) +
+                        '</button>'
+                    );
+                })
+                .join('');
         }
 
         // Update header WhatsApp Concierge href with live brand & WhatsApp number
@@ -2069,7 +2085,9 @@
         }
 
         var filtered = tickets.filter(function (t) {
-            var st = String((t && t.status) || 'In Progress').trim().toLowerCase();
+            var st = String((t && t.status) || 'In Progress')
+                .trim()
+                .toLowerCase();
             if (b2bTicketFilter === 'open') return st !== 'resolved' && st !== 'closed';
             if (b2bTicketFilter === 'awaiting') return st === 'awaiting customer';
             if (b2bTicketFilter === 'resolved') return st === 'resolved' || st === 'closed';
@@ -2208,9 +2226,7 @@
                     '</div>' +
                     (!isExpanded
                         ? '<p class="dt-sup-preview">' +
-                          esc(
-                              (msgs.length ? msgs[msgs.length - 1].message : t.message || '').slice(0, 140)
-                          ) +
+                          esc((msgs.length ? msgs[msgs.length - 1].message : t.message || '').slice(0, 140)) +
                           '</p>'
                         : '') +
                     '<div class="dt-sup-thread' +
@@ -2223,7 +2239,7 @@
                     '</div>' +
                     '<form class="dt-sup-reply-form" onsubmit="window.dtReplyTicket(event, ' +
                     Number(t.db_id || 0) +
-                    ', \'' +
+                    ", '" +
                     esc(t.id || '') +
                     '\')">' +
                     '<textarea class="dt-sup-reply-input" rows="2" required placeholder="' +
@@ -2236,7 +2252,7 @@
                     (!isResolved
                         ? '<button type="button" class="dt-sup-btn-resolve" onclick="window.dtResolveTicket(' +
                           Number(t.db_id || 0) +
-                          ', \'' +
+                          ", '" +
                           esc(t.id || '') +
                           '\')">' +
                           checkIcon +
@@ -2565,7 +2581,12 @@
 
             var rawDt = String(o.created_at || o.date || '');
             var dtIso = rawDt.indexOf('T') !== -1 ? rawDt : rawDt.replace(' ', 'T');
-            if (rawDt && !rawDt.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(rawDt) && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:/.test(rawDt)) {
+            if (
+                rawDt &&
+                !rawDt.endsWith('Z') &&
+                !/[+-]\d{2}:?\d{2}$/.test(rawDt) &&
+                /^\d{4}-\d{2}-\d{2}[ T]\d{2}:/.test(rawDt)
+            ) {
                 dtIso += 'Z';
             }
             var dt = new Date(dtIso);
@@ -2964,10 +2985,7 @@
         var invContainer = document.querySelector('#wsBillInvoiceModal .ws-tax-invoice-container');
         if (invContainer && window.DT_PDF && typeof window.DT_PDF.buildInvoiceHtml === 'function') {
             var renderUnified = function (seller) {
-                invContainer.innerHTML = window.DT_PDF.buildInvoiceHtml(
-                    window.DT_PDF.normalizeOrder(o, user),
-                    seller
-                );
+                invContainer.innerHTML = window.DT_PDF.buildInvoiceHtml(window.DT_PDF.normalizeOrder(o, user), seller);
             };
             renderUnified(window.DT_PDF.getSeller());
             if (typeof window.DT_PDF.ensureSellerLoaded === 'function') {
@@ -3252,7 +3270,13 @@
                 String(ist.getDate()).padStart(2, '0')
             );
         } catch (_e) {
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            return (
+                d.getFullYear() +
+                '-' +
+                String(d.getMonth() + 1).padStart(2, '0') +
+                '-' +
+                String(d.getDate()).padStart(2, '0')
+            );
         }
     }
 
@@ -4013,9 +4037,7 @@
         var awb = String(o.awb || o.tracking_number || '').trim();
         var isCancelled = rawFul === 'cancelled' || rawFul === 'canceled' || rawFul === 'rejected';
         var isDelivered =
-            typeof o.is_delivered === 'boolean'
-                ? o.is_delivered
-                : rawFul === 'delivered' || rawFul === 'completed';
+            typeof o.is_delivered === 'boolean' ? o.is_delivered : rawFul === 'delivered' || rawFul === 'completed';
 
         if (isCancelled) {
             return {
@@ -4074,15 +4096,27 @@
         var isShipped =
             typeof o.is_shipped === 'boolean'
                 ? o.is_shipped
-                : ['shipped', 'dispatched', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery'].includes(
-                      rawFul
-                  ) || Boolean(awb);
+                : [
+                      'shipped',
+                      'dispatched',
+                      'in_transit',
+                      'in transit',
+                      'out_for_delivery',
+                      'out for delivery',
+                  ].includes(rawFul) || Boolean(awb);
         var preShipCancelable =
             !isShipped &&
             !awb &&
-            ['pending', 'confirmed', 'processing', 'packed', 'ready_to_dispatch', 'unfulfilled', 'placed', 'new'].includes(
-                rawFul
-            );
+            [
+                'pending',
+                'confirmed',
+                'processing',
+                'packed',
+                'ready_to_dispatch',
+                'unfulfilled',
+                'placed',
+                'new',
+            ].includes(rawFul);
         var cancelOpen = false;
         var cancelMinsLeft = 0;
         if (preShipCancelable) {
@@ -4278,7 +4312,9 @@
         });
         document.getElementById('dtLcConfirmCancel').addEventListener('click', function () {
             var btn = this;
-            var note = String((document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || '').trim();
+            var note = String(
+                (document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || ''
+            ).trim();
             btn.disabled = true;
             btn.textContent = 'Cancelling...';
             fetch('/api/orders.php', {
@@ -4342,7 +4378,12 @@
         var ordNo = String(orderObj.order_number || orderObj.id || '').trim();
         var act = getOrderLifecycleAction(orderObj);
         var reqType = 'Return';
-        var reasons = ['Damaged / Defective Piece', 'Wrong Color / Size Received', 'Incomplete Full Set', 'Quality Issue'];
+        var reasons = [
+            'Damaged / Defective Piece',
+            'Wrong Color / Size Received',
+            'Incomplete Full Set',
+            'Quality Issue',
+        ];
         var selectedReason = reasons[0];
         var bd = document.createElement('div');
         bd.id = 'dtLifecycleModalBd';
@@ -4404,7 +4445,9 @@
         });
         document.getElementById('dtLcConfirmRet').addEventListener('click', function () {
             var btn = this;
-            var note = String((document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || '').trim();
+            var note = String(
+                (document.getElementById('dtLcNote') && document.getElementById('dtLcNote').value) || ''
+            ).trim();
             btn.disabled = true;
             btn.textContent = 'Submitting...';
             fetch('/api/orders.php', {
@@ -4463,7 +4506,8 @@
         var cat = btnEl.getAttribute('data-category') || 'Other Query';
         var ord = getOrderByKey(key);
         if (!ord) {
-            if (typeof window.showWsToast === 'function') window.showWsToast('Order details not found. Please refresh.', 'error');
+            if (typeof window.showWsToast === 'function')
+                window.showWsToast('Order details not found. Please refresh.', 'error');
             return;
         }
         // Close Order Details modal if opened from inside it so modals never stack

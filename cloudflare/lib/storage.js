@@ -45,7 +45,7 @@ function uploadSessionKeyFor(uploadId) {
 
 async function upsertMediaFileRow(env, { fileKey, filename, contentType, sizeBytes, backend, uploadedBy }) {
     const publicUrl = `/media/${encodeURIComponent(fileKey)}`;
-    await env.DB.prepare(
+    const saveResult = await env.DB.prepare(
         `INSERT INTO media_files (file_key, filename, content_type, size_bytes, storage_backend, public_url, uploaded_by)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(file_key) DO UPDATE SET
@@ -56,6 +56,7 @@ async function upsertMediaFileRow(env, { fileKey, filename, contentType, sizeByt
     )
         .bind(fileKey, filename, contentType, sizeBytes, backend, publicUrl, uploadedBy)
         .run();
+    if (saveResult && saveResult.success === false) throw new Error('Media metadata could not be saved.');
     return publicUrl;
 }
 
@@ -95,9 +96,12 @@ export function parseByteRange(rangeHeader, totalSize) {
  * and register searchable metadata in D1 `media_files`.
  */
 export async function storeCloudObject(env, { fileKey, filename, bytes, contentType, uploadedBy = 'admin' }) {
+    if (!env.DB || (!env.MEDIA_BUCKET && !env.KV)) {
+        throw new Error('Media storage and database bindings are required.');
+    }
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const sizeBytes = u8.byteLength;
-    let backend = 'd1_metadata';
+    let backend; // Never report metadata-only storage as a successful media upload.
     let chunked = false;
     let totalChunks = 1;
 
@@ -174,6 +178,22 @@ export async function initChunkedUpload(
     env,
     { fileKey, filename, contentType, totalSize, totalChunks, chunkSize, uploadedBy = 'admin' }
 ) {
+    // Session and part markers depend on KV, including when R2 holds the bytes.
+    if (!env.DB || !env.KV) throw new Error('Chunk upload requires database and KV session bindings.');
+    const size = Number(totalSize);
+    const partSize = Number(chunkSize);
+    const partCount = Number(totalChunks);
+    if (
+        !Number.isSafeInteger(size) ||
+        size <= 0 ||
+        !Number.isSafeInteger(partSize) ||
+        partSize <= 0 ||
+        partSize > KV_CHUNK_BYTES ||
+        !Number.isSafeInteger(partCount) ||
+        partCount !== Math.ceil(size / partSize)
+    ) {
+        throw new Error('Invalid declared chunk layout.');
+    }
     const rand = new Uint8Array(8);
     crypto.getRandomValues(rand);
     const uploadId = `up_${Date.now()}_${toBase64Url(rand)}`;
@@ -181,6 +201,7 @@ export async function initChunkedUpload(
     let r2UploadId = null;
 
     if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.createMultipartUpload === 'function') {
+        if (partCount > 1 && partSize < 5 * 1024 * 1024) throw new Error('R2 multipart chunks must be at least 5 MiB.');
         const mpu = await env.MEDIA_BUCKET.createMultipartUpload(fileKey, {
             httpMetadata: { contentType },
             customMetadata: { filename, uploadedBy },
@@ -225,6 +246,11 @@ export async function getChunkedUploadSession(env, uploadId) {
     }
 }
 
+function expectedPartBytes(session, index) {
+    const start = index * Number(session.chunkSize);
+    return Math.min(Number(session.chunkSize), Number(session.totalSize) - start);
+}
+
 export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
     const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const idx = Number(chunkIndex);
@@ -238,6 +264,12 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
         throw new Error('Chunk exceeds maximum 20 MB per-chunk cap.');
     }
 
+    if (u8.byteLength !== expectedPartBytes(session, idx)) {
+        throw new Error('Chunk payload does not match the declared byte count.');
+    }
+    if (!env.KV || (session.backend === 'cloudflare_r2' && (!env.MEDIA_BUCKET || !session.r2UploadId))) {
+        throw new Error('Upload storage binding is unavailable.');
+    }
     let partMeta = { size: u8.byteLength };
     if (session.backend === 'cloudflare_r2' && env.MEDIA_BUCKET && session.r2UploadId) {
         const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(session.fileKey, session.r2UploadId);
@@ -253,11 +285,9 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
 
     // Track part receipts in a lightweight KV marker to stay safe under parallel chunk uploads
     if (env.KV) {
-        await env.KV.put(
-            `upload_part:${session.uploadId}:${idx}`,
-            JSON.stringify({ idx, ...partMeta }),
-            { expirationTtl: UPLOAD_SESSION_TTL_SEC }
-        );
+        await env.KV.put(`upload_part:${session.uploadId}:${idx}`, JSON.stringify({ idx, ...partMeta }), {
+            expirationTtl: UPLOAD_SESSION_TTL_SEC,
+        });
     }
 
     return {
@@ -269,7 +299,16 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
 
 export async function completeChunkedUpload(env, session) {
     const totalChunks = Number(session.totalChunks || 0);
-    if (totalChunks <= 0) throw new Error('Invalid upload session.');
+    if (
+        !Number.isSafeInteger(totalChunks) ||
+        totalChunks <= 0 ||
+        totalChunks !== Math.ceil(Number(session.totalSize) / Number(session.chunkSize))
+    ) {
+        throw new Error('Invalid upload session.');
+    }
+    if (!env.DB || !env.KV || (session.backend === 'cloudflare_r2' && (!env.MEDIA_BUCKET || !session.r2UploadId))) {
+        throw new Error('Upload storage or database binding is unavailable.');
+    }
 
     const chunkSizes = [];
     const r2Parts = [];
@@ -282,12 +321,19 @@ export async function completeChunkedUpload(env, session) {
         }
         const marker = JSON.parse(markerRaw);
         const sz = Number(marker.size || 0);
+        if (!Number.isSafeInteger(sz) || sz !== expectedPartBytes(session, i) || marker.idx !== i) {
+            throw new Error('Invalid receipt for chunk ' + (i + 1) + '.');
+        }
         chunkSizes.push(sz);
         actualTotalSize += sz;
         if (session.backend === 'cloudflare_r2') {
+            if (!marker.etag) throw new Error('Missing R2 part receipt.');
             r2Parts.push({ partNumber: i + 1, etag: marker.etag });
         }
     }
+
+    if (actualTotalSize !== Number(session.totalSize))
+        throw new Error('Upload byte count does not match the declared file.');
 
     if (session.backend === 'cloudflare_r2' && env.MEDIA_BUCKET && session.r2UploadId) {
         const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(session.fileKey, session.r2UploadId);
@@ -298,8 +344,8 @@ export async function completeChunkedUpload(env, session) {
         // Note: rewriting each chunk once guarantees permanent retention in KV after completion.
         for (let i = 0; i < totalChunks; i++) {
             const buf = await env.KV.get(chunkKeyFor(session.fileKey, i), { type: 'arrayBuffer' });
-            if (!buf) {
-                throw new Error(`Chunk ${i + 1} expired or missing from KV storage.`);
+            if (!buf || buf.byteLength !== chunkSizes[i]) {
+                throw new Error(`Chunk ${i + 1} expired, incomplete or missing from KV storage.`);
             }
             await env.KV.put(chunkKeyFor(session.fileKey, i), buf, {
                 metadata: { finalized: true, chunkIndex: i, sizeBytes: buf.byteLength },
@@ -329,6 +375,15 @@ export async function completeChunkedUpload(env, session) {
         });
     }
 
+    const publicUrl = await upsertMediaFileRow(env, {
+        fileKey: session.fileKey,
+        filename: session.filename,
+        contentType: session.contentType,
+        sizeBytes: actualTotalSize,
+        backend: session.backend,
+        uploadedBy: session.uploadedBy,
+    });
+
     // Clean up temporary session & part markers
     if (env.KV) {
         await Promise.all([
@@ -338,15 +393,6 @@ export async function completeChunkedUpload(env, session) {
             ),
         ]);
     }
-
-    const publicUrl = await upsertMediaFileRow(env, {
-        fileKey: session.fileKey,
-        filename: session.filename,
-        contentType: session.contentType,
-        sizeBytes: actualTotalSize,
-        backend: session.backend,
-        uploadedBy: session.uploadedBy,
-    });
 
     return {
         file_key: session.fileKey,
@@ -407,7 +453,10 @@ function buildChunkOffsets(manifest) {
  * For chunked KV videos, ONLY fetches the overlapping chunk(s) for ultra-fast Reels first-frame playback!
  */
 export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
-    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null);
+    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+        .bind(fileKey)
+        .first()
+        .catch(() => null);
 
     // 1. Cloudflare R2 native range streaming
     if (env.MEDIA_BUCKET) {
@@ -416,11 +465,25 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             const totalSize = Number(headObj.size || meta?.size_bytes || 0);
             const contentType = headObj.httpMetadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
-                return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 200,
+                    contentType,
+                    totalSize,
+                    contentLength: totalSize,
+                    acceptRanges: 'bytes',
+                };
             }
             const parsed = parseByteRange(rangeHeader, totalSize);
             if (parsed && parsed.invalid) {
-                return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 416,
+                    contentType,
+                    totalSize,
+                    contentRange: `bytes */${totalSize}`,
+                    acceptRanges: 'bytes',
+                };
             }
             if (parsed) {
                 const obj = await env.MEDIA_BUCKET.get(fileKey, {
@@ -464,12 +527,26 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
                 const { offsets, totalSize } = buildChunkOffsets(manifest);
                 if (headOnly) {
-                    return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                    return {
+                        body: null,
+                        status: 200,
+                        contentType,
+                        totalSize,
+                        contentLength: totalSize,
+                        acceptRanges: 'bytes',
+                    };
                 }
 
                 const parsed = parseByteRange(rangeHeader, totalSize);
                 if (parsed && parsed.invalid) {
-                    return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                    return {
+                        body: null,
+                        status: 416,
+                        contentType,
+                        totalSize,
+                        contentRange: `bytes */${totalSize}`,
+                        acceptRanges: 'bytes',
+                    };
                 }
 
                 const reqStart = parsed ? parsed.start : 0;
@@ -477,28 +554,39 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 const reqLen = reqEnd - reqStart + 1;
                 const needed = offsets.filter((c) => c.end >= reqStart && c.start <= reqEnd);
 
-                // Stream chunks sequentially to stay ultra-lightweight on Worker RAM
+                // Pull at most one chunk per demand signal; a slow client must
+                // not cause a 200 MiB video to queue in Worker memory.
                 const kv = env.KV;
+                let cursor = 0;
+                let cancelled = false;
                 const stream = new ReadableStream({
-                    async start(controller) {
-                        try {
-                            for (const c of needed) {
-                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
-                                if (!buf) {
-                                    controller.error(new Error(`Missing media chunk ${c.index}`));
-                                    return;
-                                }
-                                const u8 = new Uint8Array(buf);
-                                const sliceStart = Math.max(0, reqStart - c.start);
-                                const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
-                                controller.enqueue(
-                                    sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
-                                );
-                            }
+                    async pull(controller) {
+                        if (cancelled) return;
+                        if (cursor >= needed.length) {
                             controller.close();
-                        } catch (err) {
-                            controller.error(err);
+                            return;
                         }
+                        try {
+                            const c = needed[cursor++];
+                            const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
+                            if (cancelled) return;
+                            if (!buf || buf.byteLength !== c.end - c.start + 1) {
+                                controller.error(new Error(`Missing or incomplete media chunk ${c.index}`));
+                                return;
+                            }
+                            const u8 = new Uint8Array(buf);
+                            const sliceStart = Math.max(0, reqStart - c.start);
+                            const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
+                            controller.enqueue(
+                                sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
+                            );
+                            if (cursor >= needed.length) controller.close();
+                        } catch (err) {
+                            if (!cancelled) controller.error(err);
+                        }
+                    },
+                    cancel() {
+                        cancelled = true;
                     },
                 });
 
@@ -521,11 +609,25 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             const totalSize = u8.byteLength;
             const contentType = res.metadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
-                return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 200,
+                    contentType,
+                    totalSize,
+                    contentLength: totalSize,
+                    acceptRanges: 'bytes',
+                };
             }
             const parsed = parseByteRange(rangeHeader, totalSize);
             if (parsed && parsed.invalid) {
-                return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 416,
+                    contentType,
+                    totalSize,
+                    contentRange: `bytes */${totalSize}`,
+                    acceptRanges: 'bytes',
+                };
             }
             if (parsed) {
                 const sliced = u8.subarray(parsed.start, parsed.end + 1);
@@ -648,7 +750,15 @@ export async function resolveIntegrationConfig(env, keys = []) {
         return s;
     };
     const merged = {};
-    const list = Array.isArray(keys) ? keys.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean) : [];
+    const list = Array.isArray(keys)
+        ? keys
+              .map((k) =>
+                  String(k || '')
+                      .trim()
+                      .toLowerCase()
+              )
+              .filter(Boolean)
+        : [];
     if (!list.length || !env?.DB) return merged;
     try {
         const placeholders = list.map(() => '?').join(', ');
@@ -803,10 +913,7 @@ export async function sendTransactionalEmail(
  *   2. Fast2SMS (env.FAST2SMS_API_KEY)
  * Fails closed honestly with status='unconfigured' in D1 notifications_log when secrets are unset.
  */
-export async function sendSmsOtp(
-    env,
-    { phone, otp, purpose = 'verification', brandName = "DT Brand's" }
-) {
+export async function sendSmsOtp(env, { phone, otp, purpose = 'verification', brandName = "DT Brand's" }) {
     const digits = String(phone || '').replace(/\D+/g, '');
     const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
     if (!phone10) {
@@ -878,7 +985,9 @@ export async function sendSmsOtp(
                 messageId = String(data.request_id || '');
             } else {
                 status = 'failed';
-                errorMessage = String((Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`);
+                errorMessage = String(
+                    (Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`
+                );
             }
         } catch (err) {
             status = 'failed';
@@ -921,10 +1030,26 @@ export async function sendMarketingEmailCampaign(
         !env?.RESEND_API_KEY || !env?.EMAIL_FROM ? await resolveIntegrationConfig(env, ['resend_email', 'email']) : {};
     const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
     const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
-    const validEmails = [...new Set(recipients.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    const validEmails = [
+        ...new Set(
+            recipients
+                .map((e) =>
+                    String(e || '')
+                        .trim()
+                        .toLowerCase()
+                )
+                .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+        ),
+    ];
 
     if (validEmails.length === 0) {
-        return { success: false, status: 'empty_audience', sent: 0, failed: 0, message: 'No valid recipient emails found.' };
+        return {
+            success: false,
+            status: 'empty_audience',
+            sent: 0,
+            failed: 0,
+            message: 'No valid recipient emails found.',
+        };
     }
     if (!resendKey || !cleanFrom) {
         return {
@@ -945,7 +1070,13 @@ export async function sendMarketingEmailCampaign(
     const mktName = mktBrand.name || "DT Brand's";
     const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">${mktName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &bull; Surat &bull; To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
     const fullHtml = `${html}${footerHtml}`;
-    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
+    const fullText = `${
+        text ||
+        String(html || '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+    }\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
 
     for (const email of validEmails.slice(0, 100)) {
         let status = 'failed';

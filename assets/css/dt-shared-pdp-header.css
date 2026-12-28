@@ -9,24 +9,26 @@
     overflow: hidden;
     box-sizing: border-box;
     z-index: 1000;
-    background: #FFFFFF;
-    border-bottom: 1.5px solid var(--soft-platinum, #E5E3DE);
-    box-shadow: 0 2px 14px rgba(138,104,31,0.08);
+    background: #ffffff;
+    border-bottom: 1.5px solid var(--soft-platinum, #e5e3de);
+    box-shadow: 0 2px 14px rgba(138, 104, 31, 0.08);
     display: flex;
     flex-direction: column;
     padding: 0;
-    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.25s ease;
+    transition:
+        transform 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+        box-shadow 0.25s ease;
     will-change: transform;
 }
 .pdp-header.scrolled {
     transform: translateY(-30px);
-    box-shadow: 0 4px 20px rgba(138,104,31,0.14);
+    box-shadow: 0 4px 20px rgba(138, 104, 31, 0.14);
 }
 
 /* ── Top Announcement Slider Bar ── */
 .pdp-top-ticker {
-    background: linear-gradient(90deg, #705114 0%, #8E6B1F 50%, #705114 100%);
-    color: #FFF9EE;
+    background: linear-gradient(90deg, #705114 0%, #8e6b1f 50%, #705114 100%);
+    color: #fff9ee;
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -61,7 +63,9 @@
     gap: 7px;
     opacity: 0;
     transform: translateY(100%);
-    transition: transform 0.45s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.45s ease;
+    transition:
+        transform 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+        opacity 0.45s ease;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
@@ -88,7 +92,7 @@
 }
 .pdp-ticker-text strong {
     font-weight: 800;
-    color: #FFE699;
+    color: #ffe699;
 }
 .pdp-ticker-arrow {
     position: absolute;
@@ -109,11 +113,15 @@
     z-index: 2;
 }
 .pdp-ticker-arrow:hover {
-    color: #FFFFFF;
+    color: #ffffff;
     background: rgba(0, 0, 0, 0.15);
 }
-.pdp-ticker-arrow.prev { left: 4px; }
-.pdp-ticker-arrow.next { right: 4px; }
+.pdp-ticker-arrow.prev {
+    left: 4px;
+}
+.pdp-ticker-arrow.next {
+    right: 4px;
+}
 
 /* ── Main Nav Container ── */
 .pdp-header-main {
@@ -139,9 +147,9 @@
     gap: 6px;
     padding: 7px 14px;
     border-radius: 20px;
-    border: 1.5px solid var(--soft-platinum, #E5E3DE);
-    background: #FAF8F4;
-    color: var(--dark-text, #24211C);
+    border: 1.5px solid var(--soft-platinum, #e5e3de);
+    background: #faf8f4;
+    color: var(--dark-text, #24211c);
     font-family: var(--font-sans, 'Inter', sans-serif);
     font-size: 0.78rem;
     font-weight: 700;
@@ -149,11 +157,11 @@
     transition: all 0.2s ease;
 }
 .pdp-back-btn:hover {
-    border-color: var(--dark-gold, #8A681F);
-    background: #FFFFFF;
-    color: var(--dark-gold, #8A681F);
+    border-color: var(--dark-gold, #8a681f);
+    background: #ffffff;
+    color: var(--dark-gold, #8a681f);
     transform: translateX(-2px);
-    box-shadow: 0 2px 8px rgba(138,104,31,0.15);
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.15);
 }
 .pdp-back-btn svg {
     width: 14px;
@@ -173,12 +181,12 @@
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--dark-gold, #8A681F) 0%, var(--deep-gold, #6F5218) 100%);
+    background: linear-gradient(135deg, var(--dark-gold, #8a681f) 0%, var(--deep-gold, #6f5218) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #FFFFFF;
-    box-shadow: 0 2px 8px rgba(138,104,31,0.3);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.3);
     flex-shrink: 0;
 }
 .pdp-logo-badge svg {
@@ -192,7 +200,7 @@
     font-family: var(--font-serif, 'Cinzel', serif);
     font-size: 1.15rem;
     font-weight: 800;
-    color: var(--dark-gold, #8A681F);
+    color: var(--dark-gold, #8a681f);
     letter-spacing: 0.12em;
     line-height: 1.1;
     margin: 0;
@@ -200,7 +208,7 @@
 .pdp-brand-text span {
     font-size: 0.58rem;
     font-weight: 700;
-    color: var(--light-text, #9A9490);
+    color: var(--light-text, #9a9490);
     letter-spacing: 0.22em;
     text-transform: uppercase;
     display: block;
@@ -212,28 +220,28 @@
     align-items: center;
     gap: 6px;
     font-size: 0.78rem;
-    color: var(--mid-text, #5A5348);
+    color: var(--mid-text, #5a5348);
     font-weight: 500;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 .pdp-breadcrumbs a {
-    color: var(--mid-text, #5A5348);
+    color: var(--mid-text, #5a5348);
     text-decoration: none;
     transition: color 0.2s;
 }
 .pdp-breadcrumbs a:hover {
-    color: var(--dark-gold, #8A681F);
+    color: var(--dark-gold, #8a681f);
     text-decoration: underline;
 }
 .pdp-breadcrumbs .sep {
-    color: var(--light-text, #9A9490);
+    color: var(--light-text, #9a9490);
     font-size: 0.7rem;
 }
 .pdp-breadcrumbs .current {
     font-weight: 700;
-    color: var(--dark-gold, #8A681F);
+    color: var(--dark-gold, #8a681f);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -254,40 +262,44 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px; height: 40px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    border: 1.5px solid var(--soft-platinum, #E5E3DE);
-    background: #FAF8F4;
+    border: 1.5px solid var(--soft-platinum, #e5e3de);
+    background: #faf8f4;
     cursor: pointer;
     transition: all 0.2s ease;
     text-decoration: none;
-    color: var(--dark-gold, #8A681F);
+    color: var(--dark-gold, #8a681f);
 }
 .pdp-icon-btn:hover {
-    background: #FFFFFF;
-    border-color: var(--dark-gold, #8A681F);
+    background: #ffffff;
+    border-color: var(--dark-gold, #8a681f);
     transform: translateY(-1px);
 }
 .pdp-icon-btn svg {
-    width: 19px; height: 19px;
-    stroke: var(--dark-gold, #8A681F);
+    width: 19px;
+    height: 19px;
+    stroke: var(--dark-gold, #8a681f);
     stroke-width: 2;
     fill: none;
 }
 .pdp-badge-count {
     position: absolute;
-    top: -4px; right: -4px;
-    min-width: 18px; height: 18px;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
     padding: 0 4px;
-    background: var(--dark-gold, #8A681F);
-    color: #FFFFFF;
+    background: var(--dark-gold, #8a681f);
+    color: #ffffff;
     font-size: 0.62rem;
     font-weight: 700;
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
     transition: transform 0.2s;
 }
 
@@ -298,27 +310,27 @@
     gap: 7px;
     padding: 6px 14px;
     border-radius: 20px;
-    border: 1.5px solid var(--soft-platinum, #E5E3DE);
-    background: #FAF8F4;
+    border: 1.5px solid var(--soft-platinum, #e5e3de);
+    background: #faf8f4;
     cursor: pointer;
     font-family: var(--font-sans, 'Inter', sans-serif);
     font-size: 0.78rem;
     font-weight: 700;
-    color: var(--dark-text, #24211C);
+    color: var(--dark-text, #24211c);
     text-decoration: none;
     transition: all 0.2s ease;
 }
 .pdp-account-btn:hover {
-    border-color: var(--dark-gold, #8A681F);
-    background: #FFFFFF;
-    color: var(--dark-gold, #8A681F);
+    border-color: var(--dark-gold, #8a681f);
+    background: #ffffff;
+    color: var(--dark-gold, #8a681f);
 }
 .pdp-account-avatar {
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: var(--dark-gold, #8A681F);
-    color: #FFFFFF;
+    background: var(--dark-gold, #8a681f);
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -327,7 +339,9 @@
 }
 
 @media (max-width: 900px) {
-    .pdp-breadcrumbs { display: none; }
+    .pdp-breadcrumbs {
+        display: none;
+    }
 }
 @media (max-width: 767px) {
     .pdp-header.scrolled {
@@ -368,7 +382,7 @@
     /* Normal Small Back to Shop Button (Left) */
     .pdp-back-btn {
         padding: 4px 9px;
-        font-size: 0.70rem;
+        font-size: 0.7rem;
         gap: 4px;
         border-radius: 14px;
         z-index: 2;
@@ -413,18 +427,18 @@
         width: 30px;
         height: 30px;
         border-radius: 50%;
-        background: #FAF8F4;
-        border: 1.5px solid var(--soft-platinum, #E5E3DE);
-        color: var(--dark-gold, #8A681F);
+        background: #faf8f4;
+        border: 1.5px solid var(--soft-platinum, #e5e3de);
+        color: var(--dark-gold, #8a681f);
         cursor: pointer;
         transition: all 0.2s ease;
         flex-shrink: 0;
         z-index: 2;
     }
     .pdp-mobile-share-btn:hover {
-        background: #FFFFFF;
-        border-color: var(--dark-gold, #8A681F);
-        color: var(--dark-gold, #8A681F);
+        background: #ffffff;
+        border-color: var(--dark-gold, #8a681f);
+        color: var(--dark-gold, #8a681f);
     }
     .pdp-mobile-share-btn svg {
         width: 14px;

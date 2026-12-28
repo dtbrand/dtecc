@@ -440,7 +440,13 @@ p04_assert(
 $mediaSrc = (string)file_get_contents(__DIR__ . '/../api/download_product_media.php');
 p04_assert(strpos($mediaSrc, "'verify_peer' => true") !== false && strpos($mediaSrc, "'verify_peer' => false") === false, 'DT-035: download_product_media.php enforces TLS certificate verification');
 p04_assert(strpos($mediaSrc, 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE') !== false, 'DT-035: download_product_media.php blocks private/loopback/metadata IPs for remote media');
-p04_assert(strpos($jsHandlers, "trade_access_required") !== false && strpos($jsHandlers, "['draft', 'inactive', 'archived'].includes(st)") !== false, 'DT-036: Worker /api/download_product_media.php blocks draft and unauthorized Full Set access');
+$workerMediaRoutes = (string)file_get_contents(__DIR__ . '/../cloudflare/lib/routes/media-storage.js');
+p04_assert(
+    strpos($jsHandlers, 'handleMediaStorageRoutes(request, url, env, session, path') !== false
+    && strpos($workerMediaRoutes, 'trade_access_required') !== false
+    && strpos($workerMediaRoutes, "['draft', 'inactive', 'archived'].includes(st)") !== false,
+    'DT-036: Worker /api/download_product_media.php blocks draft and unauthorized Full Set access'
+);
 
 // Inspect validator directly in isolated PHP call without triggering API exit
 $ssrfProbe = shell_exec('php -r ' . escapeshellarg("require_once 'api/cors.php';") . ' 2>&1');

@@ -55,8 +55,7 @@
                 if (ok && data && data.success) {
                     const ms = Number(data.latency_ms ?? data.probe_ms ?? 0);
                     const httpCode = data.http_status || 200;
-                    const toastMsg =
-                        data.message || `${slug.toUpperCase()} Verified (${httpCode} · ${ms} ms)`;
+                    const toastMsg = data.message || `${slug.toUpperCase()} Verified (${httpCode} · ${ms} ms)`;
                     if (typeof window.showToast === 'function') {
                         window.showToast(toastMsg, 'success');
                     }
@@ -248,9 +247,7 @@
                         : Array.isArray(data.integration.allowed_keys) && data.integration.allowed_keys.length
                           ? data.integration.allowed_keys
                           : Object.keys(config);
-                    const allKeys = isDelhivery
-                        ? allowed
-                        : [...new Set([...allowed, ...Object.keys(config)])];
+                    const allKeys = isDelhivery ? allowed : [...new Set([...allowed, ...Object.keys(config)])];
                     const labels = {
                         api_token: 'DELHIVERY ONE API TOKEN',
                         pickup_location: 'PICKUP LOCATION (WAREHOUSE NAME)',
@@ -500,9 +497,7 @@
             } else if (lbl === 'status') {
                 if (item.last_event_status) {
                     valEl.textContent = item.last_event_status;
-                    valEl.style.color = /4\d\d|5\d\d|FAIL|ERR/i.test(item.last_event_status)
-                        ? '#DC2626'
-                        : '#15803D';
+                    valEl.style.color = /4\d\d|5\d\d|FAIL|ERR/i.test(item.last_event_status) ? '#DC2626' : '#15803D';
                 } else if (item.configured) {
                     valEl.textContent = enabled ? 'Live Ready' : 'Saved (Off)';
                     valEl.style.color = enabled ? '#15803D' : '#B45309';
@@ -684,17 +679,14 @@
                                 ? 'Saved (Off)'
                                 : 'Unconfigured';
                     badgeEl.className = `itg-status-badge ${cls}`;
-                    badgeEl.innerHTML =
-                        cls === 'active' ? `<span class="itg-pulse-dot"></span> ${lbl}` : lbl;
+                    badgeEl.innerHTML = cls === 'active' ? `<span class="itg-pulse-dot"></span> ${lbl}` : lbl;
                 }
                 const lastDiv = tr.querySelector('td div');
                 if (lastDiv && it.last_event_at) {
                     lastDiv.textContent = `Last activity: ${fmtTs(it.last_event_at)} (${it.last_event_status || 'OK'})`;
                 }
             });
-            const hdrCount = tables[0]
-                .closest('div')
-                ?.parentElement?.querySelector('span[style*="font-weight:700"]');
+            const hdrCount = tables[0].closest('div')?.parentElement?.querySelector('span[style*="font-weight:700"]');
             if (hdrCount && /Endpoints/i.test(hdrCount.textContent || '')) {
                 hdrCount.textContent = `${activeCount}/${trs.length} Active Endpoints`;
                 hdrCount.style.color = activeCount > 0 ? '#15803D' : '#B45309';

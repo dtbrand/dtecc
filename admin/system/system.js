@@ -371,7 +371,10 @@ function sysPillarIconSvg(name, cls) {
         media: `<svg ${attrs}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
         audit: `<svg ${attrs}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
     };
-    return map[String(name || '').toLowerCase()] || `<svg ${attrs}><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>`;
+    return (
+        map[String(name || '').toLowerCase()] ||
+        `<svg ${attrs}><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>`
+    );
 }
 
 function sysBannerIconSvg(overall) {
@@ -389,12 +392,9 @@ function sysRenderHealthPillarCard(p) {
     const hasLat = typeof p.latency === 'number' && Number.isFinite(p.latency);
     const latency = hasLat ? Math.round(p.latency) : null;
     const latPct = latency === null ? 0 : Math.min(100, Math.max(4, Math.round((latency / 500) * 100)));
-    const latColor =
-        latency === null ? '#64748B' : latency < 100 ? '#15803D' : latency < 300 ? '#B45309' : '#DC2626';
-    const bdColor =
-        cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
-    const bgColor =
-        cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
+    const latColor = latency === null ? '#64748B' : latency < 100 ? '#15803D' : latency < 300 ? '#B45309' : '#DC2626';
+    const bdColor = cls === 'pass' ? '#86EFAC' : cls === 'warn' ? '#FCD34D' : cls === 'fail' ? '#FCA5A5' : '#E2E8F0';
+    const bgColor = cls === 'pass' ? '#F0FDF4' : cls === 'warn' ? '#FFFBEB' : cls === 'fail' ? '#FFF5F5' : '#F8FAFC';
     const rawName = String(p.name || 'service');
     const title = p.label ? String(p.label) : rawName.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     const desc = p.description ? String(p.description) : 'Live runtime health check';

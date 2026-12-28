@@ -707,7 +707,8 @@
             payload.wholesale_sale_price = whsSale;
             payload.customer_price = val('pFormCustomerPrice') ? num('pFormCustomerPrice') : null;
             payload.customer_sale_price = val('pFormCustomerSalePrice') ? num('pFormCustomerSalePrice') : null;
-            var custBaseCheck = payload.customer_price && payload.customer_price > 0 ? payload.customer_price : tradePrice;
+            var custBaseCheck =
+                payload.customer_price && payload.customer_price > 0 ? payload.customer_price : tradePrice;
             if (payload.customer_sale_price !== null && payload.customer_sale_price >= custBaseCheck) {
                 toast('Customer Sale Price must be lower than Customer Price (₹' + custBaseCheck + ').', 'error');
                 var csEl = document.getElementById('pFormCustomerSalePrice');

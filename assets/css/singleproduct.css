@@ -1116,8 +1116,12 @@ button {
     font-weight: 800 !important;
     letter-spacing: 0.06em !important;
     text-transform: uppercase !important;
-    box-shadow: 0 8px 22px rgba(27, 22, 16, 0.28), inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
-    transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+    box-shadow:
+        0 8px 22px rgba(27, 22, 16, 0.28),
+        inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
+    transition:
+        transform 0.22s ease,
+        box-shadow 0.22s ease !important;
     cursor: pointer !important;
 }
 #pdpReviewsSection .pdp-write-rev-gold-btn svg {
@@ -1221,7 +1225,9 @@ button {
     border-radius: 12px !important;
     padding: 12px 14px !important;
     gap: 7px !important;
-    box-shadow: 0 6px 20px rgba(138, 104, 31, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    box-shadow:
+        0 6px 20px rgba(138, 104, 31, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 .pdp-price-val {
     font-family: var(--font-sans, 'Inter', sans-serif);
@@ -1538,7 +1544,10 @@ button {
     background: #f8f5ef;
     border: 2px solid rgba(212, 175, 55, 0.35);
     box-shadow: 0 2px 8px rgba(24, 21, 18, 0.08);
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
     box-sizing: border-box;
 }
 .pdp-color-photo-img {
@@ -4788,7 +4797,9 @@ button {
 }
 .pdp-rev-star-picker span {
     display: inline-flex;
-    transition: transform 0.14s ease, opacity 0.14s ease;
+    transition:
+        transform 0.14s ease,
+        opacity 0.14s ease;
 }
 .pdp-rev-star-picker span:hover {
     transform: scale(1.15);
@@ -5281,55 +5292,59 @@ button {
         gap: 8px !important;
     }
     /* Reviews Wave 52: minimal luxury empty review card + obsidian-gold CTA pill */
-#pdpReviewsSection .pdp-section-badge-pill,
-#pdpReviewsSection .pdp-section-subtitle,
-#pdpReviewsSection .pdp-rev-empty-heading,
-#pdpReviewsSection .pdp-rev-empty-text {
-    display: none !important;
-}
-#pdpReviewsSection .pdp-reviews-empty-hero {
-    padding: 22px 18px !important;
-    gap: 16px !important;
-    border-radius: 16px !important;
-    background: linear-gradient(180deg, #fffdf8 0%, #faf3e2 100%) !important;
-    border: 1px solid rgba(197, 168, 89, 0.36) !important;
-    box-shadow: 0 8px 24px rgba(138, 104, 31, 0.08) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-}
-#pdpReviewsSection .pdp-write-rev-gold-btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 9px !important;
-    padding: 13px 30px !important;
-    border-radius: 999px !important;
-    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 50%, #1b1610 100%) !important;
-    color: #f8e5a0 !important;
-    border: 1.5px solid #d4af37 !important;
-    font-size: 0.84rem !important;
-    font-weight: 800 !important;
-    letter-spacing: 0.06em !important;
-    text-transform: uppercase !important;
-    box-shadow: 0 8px 22px rgba(27, 22, 16, 0.28), inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
-    transition: transform 0.22s ease, box-shadow 0.22s ease !important;
-    cursor: pointer !important;
-}
-#pdpReviewsSection .pdp-write-rev-gold-btn svg {
-    stroke: #f8e5a0 !important;
-}
-#pdpReviewsSection .pdp-write-rev-gold-btn:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 12px 26px rgba(138, 104, 31, 0.34) !important;
-}
-#pdpReviewsSection .pdp-write-rev-gold-btn:active {
-    transform: scale(0.97) !important;
-}
+    #pdpReviewsSection .pdp-section-badge-pill,
+    #pdpReviewsSection .pdp-section-subtitle,
+    #pdpReviewsSection .pdp-rev-empty-heading,
+    #pdpReviewsSection .pdp-rev-empty-text {
+        display: none !important;
+    }
+    #pdpReviewsSection .pdp-reviews-empty-hero {
+        padding: 22px 18px !important;
+        gap: 16px !important;
+        border-radius: 16px !important;
+        background: linear-gradient(180deg, #fffdf8 0%, #faf3e2 100%) !important;
+        border: 1px solid rgba(197, 168, 89, 0.36) !important;
+        box-shadow: 0 8px 24px rgba(138, 104, 31, 0.08) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    #pdpReviewsSection .pdp-write-rev-gold-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        padding: 13px 30px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, #1b1610 0%, #3d2d14 50%, #1b1610 100%) !important;
+        color: #f8e5a0 !important;
+        border: 1.5px solid #d4af37 !important;
+        font-size: 0.84rem !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.06em !important;
+        text-transform: uppercase !important;
+        box-shadow:
+            0 8px 22px rgba(27, 22, 16, 0.28),
+            inset 0 1px 0 rgba(248, 229, 160, 0.25) !important;
+        transition:
+            transform 0.22s ease,
+            box-shadow 0.22s ease !important;
+        cursor: pointer !important;
+    }
+    #pdpReviewsSection .pdp-write-rev-gold-btn svg {
+        stroke: #f8e5a0 !important;
+    }
+    #pdpReviewsSection .pdp-write-rev-gold-btn:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 12px 26px rgba(138, 104, 31, 0.34) !important;
+    }
+    #pdpReviewsSection .pdp-write-rev-gold-btn:active {
+        transform: scale(0.97) !important;
+    }
 
-.pdp-brand-tag {
-    display: none !important;
+    .pdp-brand-tag {
+        display: none !important;
         font-size: 0.6rem !important;
         letter-spacing: 0.08em !important;
     }
@@ -5394,7 +5409,6 @@ button {
         padding: 0 10px !important;
     }
 }
-
 
 /* ═════════════════════════════════════════════════════════════════════
    WAVE 73: FLIPKART-APP COMPACT MOBILE DENSITY & ZERO EXTRA GAPS
@@ -5511,7 +5525,6 @@ button {
     }
 }
 
-
 /* ═════════════════════════════════════════════════════════════════════
    WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE
 ═════════════════════════════════════════════════════════════════════ */
@@ -5541,12 +5554,10 @@ button {
     }
 }
 
-
 /* Wave 81: Hide top-left badge tag (e.g. NEW ARRIVAL) on main PDP photo */
 .pdp-badge-tag {
     display: none !important;
 }
-
 
 /* ═════════════════════════════════════════════════════════════════════
    WAVE 83: EXACT MYNTRA-STYLE SLEEK TRANSLUCENT KEY HIGHLIGHTS (SLIDE #3)
@@ -5578,7 +5589,12 @@ button {
     flex-direction: column !important;
     justify-content: center !important;
     padding: 16px 12px 18px 14px !important;
-    background: linear-gradient(90deg, rgba(16, 10, 12, 0.82) 0%, rgba(22, 14, 16, 0.68) 76%, rgba(22, 14, 16, 0.48) 100%) !important;
+    background: linear-gradient(
+        90deg,
+        rgba(16, 10, 12, 0.82) 0%,
+        rgba(22, 14, 16, 0.68) 76%,
+        rgba(22, 14, 16, 0.48) 100%
+    ) !important;
     backdrop-filter: blur(7px) !important;
     -webkit-backdrop-filter: blur(7px) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.22) !important;
@@ -5588,7 +5604,11 @@ button {
     text-align: left !important;
 }
 .pdp-khl-heading {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-family:
+        'Inter',
+        -apple-system,
+        BlinkMacSystemFont,
+        sans-serif !important;
     font-size: 1.18rem !important;
     font-weight: 800 !important;
     line-height: 1.08 !important;
@@ -5613,7 +5633,10 @@ button {
     backdrop-filter: none !important;
 }
 .pdp-khl-label {
-    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-family:
+        'Inter',
+        -apple-system,
+        sans-serif !important;
     font-size: 0.56rem !important;
     font-weight: 500 !important;
     color: rgba(255, 255, 255, 0.74) !important;
@@ -5622,7 +5645,10 @@ button {
     text-transform: none !important;
 }
 .pdp-khl-val {
-    font-family: 'Inter', -apple-system, sans-serif !important;
+    font-family:
+        'Inter',
+        -apple-system,
+        sans-serif !important;
     font-size: 0.74rem !important;
     font-weight: 700 !important;
     color: #ffffff !important;
@@ -5712,19 +5738,34 @@ button {
     pointer-events: none;
 }
 @keyframes dtOptShake {
-    0%, 100% { transform: translateX(0); }
-    18% { transform: translateX(-5px); }
-    36% { transform: translateX(5px); }
-    54% { transform: translateX(-3px); }
-    72% { transform: translateX(3px); }
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    18% {
+        transform: translateX(-5px);
+    }
+    36% {
+        transform: translateX(5px);
+    }
+    54% {
+        transform: translateX(-3px);
+    }
+    72% {
+        transform: translateX(3px);
+    }
 }
 .dt-opt-shake {
     animation: dtOptShake 0.44s ease-in-out;
     border-radius: 12px;
-    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.55), 0 0 18px rgba(217, 119, 6, 0.22);
+    box-shadow:
+        0 0 0 2px rgba(217, 119, 6, 0.55),
+        0 0 18px rgba(217, 119, 6, 0.22);
     background: rgba(254, 243, 199, 0.35);
     padding: 5px;
-    transition: box-shadow 0.2s ease, background 0.2s ease;
+    transition:
+        box-shadow 0.2s ease,
+        background 0.2s ease;
 }
 .pdp-sheet-confirm-btn.is-needs-choice {
     background: linear-gradient(135deg, #272018 0%, #5c4314 100%) !important;
@@ -5868,26 +5909,107 @@ button {
     background: #fde68a;
     opacity: 0;
 }
-.dt-rev-ok-sparkles .s1 { animation: dtRevSp1 0.65s ease-out 0.18s forwards; }
-.dt-rev-ok-sparkles .s2 { animation: dtRevSp2 0.65s ease-out 0.2s forwards; background: #4ade80; }
-.dt-rev-ok-sparkles .s3 { animation: dtRevSp3 0.65s ease-out 0.22s forwards; }
-.dt-rev-ok-sparkles .s4 { animation: dtRevSp4 0.65s ease-out 0.18s forwards; background: #4ade80; }
-.dt-rev-ok-sparkles .s5 { animation: dtRevSp5 0.65s ease-out 0.24s forwards; }
-.dt-rev-ok-sparkles .s6 { animation: dtRevSp6 0.65s ease-out 0.2s forwards; background: #fbbf24; }
+.dt-rev-ok-sparkles .s1 {
+    animation: dtRevSp1 0.65s ease-out 0.18s forwards;
+}
+.dt-rev-ok-sparkles .s2 {
+    animation: dtRevSp2 0.65s ease-out 0.2s forwards;
+    background: #4ade80;
+}
+.dt-rev-ok-sparkles .s3 {
+    animation: dtRevSp3 0.65s ease-out 0.22s forwards;
+}
+.dt-rev-ok-sparkles .s4 {
+    animation: dtRevSp4 0.65s ease-out 0.18s forwards;
+    background: #4ade80;
+}
+.dt-rev-ok-sparkles .s5 {
+    animation: dtRevSp5 0.65s ease-out 0.24s forwards;
+}
+.dt-rev-ok-sparkles .s6 {
+    animation: dtRevSp6 0.65s ease-out 0.2s forwards;
+    background: #fbbf24;
+}
 @keyframes dtRevDraw {
-    to { stroke-dashoffset: 0; }
+    to {
+        stroke-dashoffset: 0;
+    }
 }
 @keyframes dtRevPulse {
-    0% { transform: scale(0.85); opacity: 0.9; }
-    100% { transform: scale(1.48); opacity: 0; }
+    0% {
+        transform: scale(0.85);
+        opacity: 0.9;
+    }
+    100% {
+        transform: scale(1.48);
+        opacity: 0;
+    }
 }
 @keyframes dtRevBar {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
 }
-@keyframes dtRevSp1 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-44px, -26px) scale(0.2); } }
-@keyframes dtRevSp2 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(46px, -22px) scale(0.2); } }
-@keyframes dtRevSp3 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-38px, 24px) scale(0.2); } }
-@keyframes dtRevSp4 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(40px, 22px) scale(0.2); } }
-@keyframes dtRevSp5 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-12px, -42px) scale(0.2); } }
-@keyframes dtRevSp6 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(16px, -38px) scale(0.2); } }
+@keyframes dtRevSp1 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-44px, -26px) scale(0.2);
+    }
+}
+@keyframes dtRevSp2 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(46px, -22px) scale(0.2);
+    }
+}
+@keyframes dtRevSp3 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-38px, 24px) scale(0.2);
+    }
+}
+@keyframes dtRevSp4 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(40px, 22px) scale(0.2);
+    }
+}
+@keyframes dtRevSp5 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-12px, -42px) scale(0.2);
+    }
+}
+@keyframes dtRevSp6 {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(16px, -38px) scale(0.2);
+    }
+}

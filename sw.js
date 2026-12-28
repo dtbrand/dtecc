@@ -87,7 +87,9 @@ self.addEventListener('activate', (event) => {
         Promise.all([
             caches
                 .keys()
-                .then((keys) => Promise.all(keys.filter((k) => !VALID_CACHES.includes(k)).map((k) => caches.delete(k)))),
+                .then((keys) =>
+                    Promise.all(keys.filter((k) => !VALID_CACHES.includes(k)).map((k) => caches.delete(k)))
+                ),
             self.registration && self.registration.navigationPreload
                 ? self.registration.navigationPreload.enable().catch(() => null)
                 : Promise.resolve(),
@@ -112,7 +114,9 @@ self.addEventListener('fetch', (event) => {
     //    - /, /shop, /product.php, cart, checkout, account, B2B portals embed live role-specific prices & sessions
     //      so they MUST be strictly network-first (prevents stale Wholesale/Guest/Reseller price bleed on login/logout!).
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-        const isStaticPublicInfo = /^\/(about-us|contact|privacy|shipping|terms)(\.php|\.html|\/)?$/i.test(url.pathname);
+        const isStaticPublicInfo = /^\/(about-us|contact|privacy|shipping|terms)(\.php|\.html|\/)?$/i.test(
+            url.pathname
+        );
         const saveData = req.headers.get('save-data') === 'on';
         const timeoutMs = saveData ? NAV_TIMEOUT_SAVE_DATA_MS : NAV_TIMEOUT_MS;
         event.respondWith(
@@ -149,8 +153,7 @@ self.addEventListener('fetch', (event) => {
                 const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
                 try {
                     const preloaded = event.preloadResponse ? await event.preloadResponse.catch(() => null) : null;
-                    const res =
-                        preloaded || (await fetch(req, controller ? { signal: controller.signal } : undefined));
+                    const res = preloaded || (await fetch(req, controller ? { signal: controller.signal } : undefined));
                     if (timer) clearTimeout(timer);
                     return res;
                 } catch {
@@ -191,9 +194,12 @@ self.addEventListener('fetch', (event) => {
                 if (cached) return cached;
                 try {
                     const res = await fetch(req);
-                    const cType = String(res && res.headers && res.headers.get('content-type') || '');
+                    const cType = String((res && res.headers && res.headers.get('content-type')) || '');
                     if (res && res.ok && res.status === 200 && !cType.startsWith('video/')) {
-                        cache.put(req, res.clone()).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES)).catch(() => null);
+                        cache
+                            .put(req, res.clone())
+                            .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES))
+                            .catch(() => null);
                     }
                     return res;
                 } catch {

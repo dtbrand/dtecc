@@ -3,13 +3,7 @@
  * Owns: /api/coupons.php, /api/cart.php, /api/wishlist.php, /api/stock_alerts.php
  */
 
-import {
-    computeOrderPricing,
-    jsonResponse,
-    logAudit,
-    normalizeProduct,
-    readRequestBody,
-} from '../utils.js';
+import { computeOrderPricing, jsonResponse, logAudit, normalizeProduct, readRequestBody } from '../utils.js';
 
 export async function handleStorefrontCartRoutes(request, url, env, session, path, deps) {
     const {
@@ -398,7 +392,9 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                     env.DB.prepare(`SELECT id, selling_type, moq_single FROM products WHERE id IN (${ph})`)
                         .bind(...pIds)
                         .all(),
-                    env.DB.prepare(`SELECT product_id, color_name, size_name, mcq_ratio, status FROM product_variants WHERE product_id IN (${ph})`)
+                    env.DB.prepare(
+                        `SELECT product_id, color_name, size_name, mcq_ratio, status FROM product_variants WHERE product_id IN (${ph})`
+                    )
                         .bind(...pIds)
                         .all()
                         .catch(() => ({ results: [] })),
@@ -406,7 +402,12 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                 const pById = new Map((pRes.results || []).map((r) => [Number(r.id), r]));
                 const vByPid = new Map();
                 for (const vr of vRes.results || []) {
-                    if (String(vr.status || 'active').toLowerCase().trim() !== 'active') continue;
+                    if (
+                        String(vr.status || 'active')
+                            .toLowerCase()
+                            .trim() !== 'active'
+                    )
+                        continue;
                     const pid = Number(vr.product_id || 0);
                     if (!vByPid.has(pid)) vByPid.set(pid, []);
                     vByPid.get(pid).push(vr);
@@ -427,7 +428,8 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                             : curQty;
                     const uCols = [...new Set(aVars.map((v) => String(v.color_name || '').trim()).filter(Boolean))];
                     const uSzs = [...new Set(aVars.map((v) => String(v.size_name || '').trim()).filter(Boolean))];
-                    const needsAssort = Boolean(it.variant_id) || !/^All (?:Configured )?Color/i.test(String(it.color || ''));
+                    const needsAssort =
+                        Boolean(it.variant_id) || !/^All (?:Configured )?Color/i.test(String(it.color || ''));
                     return {
                         ...it,
                         variant_id: needsAssort ? null : it.variant_id,

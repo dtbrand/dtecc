@@ -29,10 +29,18 @@
     var _faqCache = null;
     var _vvBound = false;
     var _selectedLang = (function () {
-        try { return localStorage.getItem('dt_ai_lang') || 'hi-Latn'; } catch { return 'hi-Latn'; }
+        try {
+            return localStorage.getItem('dt_ai_lang') || 'hi-Latn';
+        } catch {
+            return 'hi-Latn';
+        }
     })();
     var _autoSpeak = (function () {
-        try { return localStorage.getItem('dt_ai_voice_auto') === '1'; } catch { return false; }
+        try {
+            return localStorage.getItem('dt_ai_voice_auto') === '1';
+        } catch {
+            return false;
+        }
     })();
     var _recognition = null;
     var _isRecording = false;
@@ -72,7 +80,9 @@
                 var v = window.speechSynthesis.getVoices() || [];
                 if (v.length > 0) _cachedVoices = v;
             }
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
         return _cachedVoices;
     }
     try {
@@ -80,7 +90,9 @@
             refreshVoices();
             window.speechSynthesis.onvoiceschanged = refreshVoices;
         }
-    } catch { /* ignore */ }
+    } catch {
+        /* ignore */
+    }
 
     function pickBestVoice(langCode) {
         if (!window.speechSynthesis) return null;
@@ -92,27 +104,38 @@
         var isIndic = indicBases.indexOf(base) !== -1;
         var scored = voices
             .map(function (v) {
-                var vl = String(v.lang || '').toLowerCase().replace('_', '-');
+                var vl = String(v.lang || '')
+                    .toLowerCase()
+                    .replace('_', '-');
                 var vn = String(v.name || '').toLowerCase();
                 var s = 0;
                 if (vl === target) s += 120;
                 else if (vl.startsWith(base + '-') || vl === base) s += 80;
                 else if (isIndic && vl === 'hi-in') s += 45;
                 else if (vl === 'en-in') s += 30;
-                if (/(swara|neerja|aarohi|dhwani|aditi|lekha|kalpana|heera|pallavi|shruti|ananya|kaveri|meera|sapna|kavya|female|woman|girl|sangeeta|veena)/i.test(vn)) s += 45;
+                if (
+                    /(swara|neerja|aarohi|dhwani|aditi|lekha|kalpana|heera|pallavi|shruti|ananya|kaveri|meera|sapna|kavya|female|woman|girl|sangeeta|veena)/i.test(
+                        vn
+                    )
+                )
+                    s += 45;
                 if (/(male|man\b|madhur|prabhat|rishi|manohar|niranjan)/i.test(vn) && !/female/i.test(vn)) s -= 20;
                 if (/(natural|neural|google|wavenet|microsoft)/i.test(vn)) s += 25;
                 if (v.localService === false) s += 10;
                 return { v: v, s: s };
             })
-            .sort(function (a, b) { return b.s - a.s; });
+            .sort(function (a, b) {
+                return b.s - a.s;
+            });
         return scored[0] && scored[0].s > 0 ? scored[0].v : null;
     }
 
     function stopSpeaking() {
         try {
             if (window.speechSynthesis) window.speechSynthesis.cancel();
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
     }
 
     function speakText(rawText, isRetry) {
@@ -122,7 +145,9 @@
         if (!text) return;
         var voices = refreshVoices();
         if (voices.length === 0 && !isRetry) {
-            setTimeout(function () { speakText(rawText, true); }, 250);
+            setTimeout(function () {
+                speakText(rawText, true);
+            }, 250);
             return;
         }
         try {
@@ -138,7 +163,9 @@
             utt.rate = 0.94;
             utt.pitch = 1.07;
             window.speechSynthesis.speak(utt);
-        } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
     }
 
     function toggleVoiceInput() {
@@ -155,7 +182,11 @@
             return;
         }
         if (_isRecording && _recognition) {
-            try { _recognition.stop(); } catch { /* ignore */ }
+            try {
+                _recognition.stop();
+            } catch {
+                /* ignore */
+            }
             return;
         }
         stopSpeaking();
@@ -168,7 +199,10 @@
             _isRecording = true;
             if (micBtn) micBtn.classList.add('is-recording');
             var sub = document.getElementById('dtccStatusSub');
-            if (sub) { sub.textContent = 'Listening (' + rec.lang + ')...'; sub.classList.add('is-typing'); }
+            if (sub) {
+                sub.textContent = 'Listening (' + rec.lang + ')...';
+                sub.classList.add('is-typing');
+            }
         };
         rec.onresult = function (ev) {
             var tr = '';
@@ -188,12 +222,19 @@
             _isRecording = false;
             if (micBtn) micBtn.classList.remove('is-recording');
             var sub = document.getElementById('dtccStatusSub');
-            if (sub) { sub.textContent = 'online • DT Brand\'s Surat'; sub.classList.remove('is-typing'); }
+            if (sub) {
+                sub.textContent = "online • DT Brand's Surat";
+                sub.classList.remove('is-typing');
+            }
             if (inp && inp.value.trim()) {
                 window.DT_AI_HELP.send();
             }
         };
-        try { rec.start(); } catch { _isRecording = false; }
+        try {
+            rec.start();
+        } catch {
+            _isRecording = false;
+        }
     }
 
     function esc(s) {
@@ -560,7 +601,9 @@
         var sub = document.getElementById('dtccStatusSub');
         var existing = document.getElementById('dtccTypingRow');
         if (sub) {
-            sub.textContent = active ? 'typing...' : 'AI Concierge • ' + ((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's");
+            sub.textContent = active
+                ? 'typing...'
+                : 'AI Concierge • ' + ((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's");
             sub.classList.toggle('is-typing', active);
         }
         var box = document.getElementById('dtAiHelpMessages');
@@ -593,10 +636,14 @@
         if (!box) return;
         box.innerHTML =
             '<div class="dtcc-date-pill">Today</div>' +
-            '<div class="dtcc-enc-note">Official ' + String((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's").replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' Concierge • Live catalogue prices, verified policies &amp; order tracking.</div>';
+            '<div class="dtcc-enc-note">Official ' +
+            String((window.DT_BRAND && window.DT_BRAND.name) || "DT Brand's")
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;') +
+            ' Concierge • Live catalogue prices, verified policies &amp; order tracking.</div>';
         appendMessageRow(
             '<div class="dt-ai-msg is-bot">' +
-                '<div><strong>Namaste!</strong> Welcome to <strong>DT Brand\'s</strong> ✨</div>' +
+                "<div><strong>Namaste!</strong> Welcome to <strong>DT Brand's</strong> ✨</div>" +
                 '<div style="margin-top:4px;">Ask me anything or switch tabs above for <strong>Catalog</strong>, <strong>FAQ</strong> &amp; <strong>Order Tracking</strong>:</div>' +
                 '<ul class="dtcc-list">' +
                 '<li>"Silk saree under ₹5000"</li>' +
@@ -736,9 +783,7 @@
                 ? '<button type="button" class="dtcc-prod-view" data-ask-prod="' +
                   esc('Tell me about ' + title + (sku ? ' (' + sku + ')' : '')) +
                   '">Ask AI</button>'
-                : '<a href="' +
-                  esc(url) +
-                  '" class="dtcc-prod-view">View Item</a>') +
+                : '<a href="' + esc(url) + '" class="dtcc-prod-view">View Item</a>') +
             '<a href="' +
             esc(waUrl) +
             '" target="_blank" rel="noopener noreferrer" class="dtcc-prod-wa" title="WhatsApp" aria-label="Enquire on WhatsApp">' +
@@ -770,7 +815,11 @@
             '<div class="dtcc-carousel" id="' +
             cid +
             '">' +
-            products.map(function (p) { return renderProductCardHtml(p, false); }).join('') +
+            products
+                .map(function (p) {
+                    return renderProductCardHtml(p, false);
+                })
+                .join('') +
             '</div>' +
             '</div>'
         );
@@ -782,7 +831,9 @@
         try {
             var res = await fetch('/api/ai.php?action=chat_history', { credentials: 'same-origin', cache: 'no-store' });
             if (!res.ok) return;
-            var data = await res.json().catch(function () { return null; });
+            var data = await res.json().catch(function () {
+                return null;
+            });
             if (!data || !data.success || !Array.isArray(data.messages) || data.messages.length === 0) return;
             var box = document.getElementById('dtAiHelpMessages');
             if (!box) return;
@@ -828,26 +879,36 @@
         var grid = document.getElementById('dtccCatGrid');
         if (!grid) return;
         if (!_catalogCache) {
-            grid.innerHTML = '<div class="dtcc-empty" style="grid-column:1/-1;">Loading live DT Brand\'s catalogue...</div>';
+            grid.innerHTML =
+                '<div class="dtcc-empty" style="grid-column:1/-1;">Loading live DT Brand\'s catalogue...</div>';
             try {
                 var res = await fetch('/api/products.php?limit=24', { credentials: 'same-origin', cache: 'no-store' });
-                var data = await res.json().catch(function () { return null; });
-                _catalogCache = (data && Array.isArray(data.products)) ? data.products : [];
+                var data = await res.json().catch(function () {
+                    return null;
+                });
+                _catalogCache = data && Array.isArray(data.products) ? data.products : [];
             } catch {
                 _catalogCache = [];
             }
         }
-        var q = String(filterText || '').trim().toLowerCase();
+        var q = String(filterText || '')
+            .trim()
+            .toLowerCase();
         var list = _catalogCache.filter(function (p) {
             if (!q) return true;
             var hay = [p.title, p.name, p.sku, p.category, p.category_name, p.fabric, p.weave].join(' ').toLowerCase();
             return hay.indexOf(q) !== -1;
         });
         if (list.length === 0) {
-            grid.innerHTML = '<div class="dtcc-empty" style="grid-column:1/-1;">No matching products found. Try another fabric or keyword.</div>';
+            grid.innerHTML =
+                '<div class="dtcc-empty" style="grid-column:1/-1;">No matching products found. Try another fabric or keyword.</div>';
             return;
         }
-        grid.innerHTML = list.map(function (p) { return renderProductCardHtml(p, true); }).join('');
+        grid.innerHTML = list
+            .map(function (p) {
+                return renderProductCardHtml(p, true);
+            })
+            .join('');
     }
 
     async function loadFaqTab() {
@@ -856,9 +917,14 @@
         if (!_faqCache) {
             wrap.innerHTML = '<div class="dtcc-empty">Loading verified DT Brand\'s policies &amp; FAQs...</div>';
             try {
-                var res = await fetch('/api/ai.php?action=knowledge_public', { credentials: 'same-origin', cache: 'no-store' });
-                var data = await res.json().catch(function () { return null; });
-                _faqCache = (data && Array.isArray(data.docs)) ? data.docs : [];
+                var res = await fetch('/api/ai.php?action=knowledge_public', {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                });
+                var data = await res.json().catch(function () {
+                    return null;
+                });
+                _faqCache = data && Array.isArray(data.docs) ? data.docs : [];
             } catch {
                 _faqCache = [];
             }
@@ -898,10 +964,15 @@
         try {
             var url =
                 orderNo && phone
-                    ? '/api/orders.php?order_number=' + encodeURIComponent(orderNo) + '&phone=' + encodeURIComponent(phone)
+                    ? '/api/orders.php?order_number=' +
+                      encodeURIComponent(orderNo) +
+                      '&phone=' +
+                      encodeURIComponent(phone)
                     : '/api/orders.php?action=my_orders';
             var res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
-            var data = await res.json().catch(function () { return null; });
+            var data = await res.json().catch(function () {
+                return null;
+            });
             if (res.status === 401) {
                 box.innerHTML =
                     '<div class="dtcc-order-card"><div style="font-weight:800;color:#181512;margin-bottom:4px;">Sign in or use Order # + Phone</div><div style="font-size:12.5px;color:#6E624D;margin-bottom:10px;">Enter your Order Number and registered 10-digit WhatsApp number above, or sign in to see all your orders automatically.</div><a href="/account.php" class="dtcc-btn-gold">Sign In to Account</a></div>';
@@ -911,7 +982,9 @@
             if (!res.ok || orders.length === 0) {
                 box.innerHTML =
                     '<div class="dtcc-empty">' +
-                    esc((data && data.message) || 'No matching order found. Please check your Order Number and Phone.') +
+                    esc(
+                        (data && data.message) || 'No matching order found. Please check your Order Number and Phone.'
+                    ) +
                     '</div>';
                 return;
             }
@@ -994,13 +1067,14 @@
         if (!file) return;
         var mime = String(file.type || '').toLowerCase();
         var name = String(file.name || 'attachment');
-        var kind = mime.indexOf('image/') === 0
-            ? 'image'
-            : mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|m4v|3gp)$/i.test(name)
-              ? 'video'
-              : mime === 'application/pdf' || /\.pdf$/i.test(name)
-                ? 'pdf'
-                : 'doc';
+        var kind =
+            mime.indexOf('image/') === 0
+                ? 'image'
+                : mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|m4v|3gp)$/i.test(name)
+                  ? 'video'
+                  : mime === 'application/pdf' || /\.pdf$/i.test(name)
+                    ? 'pdf'
+                    : 'doc';
         var objectUrl = URL.createObjectURL(file);
         _pendingFile = {
             file: file,
@@ -1055,7 +1129,7 @@
         drawer.innerHTML =
             '<div class="dtcc-drop-overlay">' +
             '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>' +
-            '<span>Drop Photo or PDF to share with DT Brand\'s</span>' +
+            "<span>Drop Photo or PDF to share with DT Brand's</span>" +
             '</div>' +
             /* Branded DT Brand's Obsidian & Gold Header */
             '<div class="dtcc-head">' +
@@ -1110,11 +1184,23 @@
             '<span style="font-size:10.5px;font-weight:700;color:#C8BCA4;white-space:nowrap;">Language:</span>' +
             '<select id="dtccLangSelect" class="dtcc-lang-select" aria-label="Select Indian Language">' +
             INDIAN_LANGS.map(function (pair) {
-                return '<option value="' + esc(pair[0]) + '"' + (pair[0] === _selectedLang ? ' selected' : '') + '>' + esc(pair[1]) + '</option>';
+                return (
+                    '<option value="' +
+                    esc(pair[0]) +
+                    '"' +
+                    (pair[0] === _selectedLang ? ' selected' : '') +
+                    '>' +
+                    esc(pair[1]) +
+                    '</option>'
+                );
             }).join('') +
             '</select>' +
-            '<button type="button" id="dtccAutoSpeakBtn" class="dtcc-voice-toggle' + (_autoSpeak ? ' is-on' : '') + '" aria-label="Toggle Natural Voice Reply">' +
-            '<span>' + (_autoSpeak ? 'Voice: ON' : 'Voice: OFF') + '</span>' +
+            '<button type="button" id="dtccAutoSpeakBtn" class="dtcc-voice-toggle' +
+            (_autoSpeak ? ' is-on' : '') +
+            '" aria-label="Toggle Natural Voice Reply">' +
+            '<span>' +
+            (_autoSpeak ? 'Voice: ON' : 'Voice: OFF') +
+            '</span>' +
             '</button>' +
             '</div>' +
             /* Panel 1: Chat */
@@ -1172,8 +1258,12 @@
             '</div>' +
             '</div>';
 
-        drawer.querySelector('#dtccBackBtn').addEventListener('click', function () { window.DT_AI_HELP.toggle(false); });
-        drawer.querySelector('#dtccCloseBtn').addEventListener('click', function () { window.DT_AI_HELP.toggle(false); });
+        drawer.querySelector('#dtccBackBtn').addEventListener('click', function () {
+            window.DT_AI_HELP.toggle(false);
+        });
+        drawer.querySelector('#dtccCloseBtn').addEventListener('click', function () {
+            window.DT_AI_HELP.toggle(false);
+        });
         drawer.querySelector('#dtccExpandBtn').addEventListener('click', function () {
             _isExpanded = !_isExpanded;
             drawer.classList.toggle('is-fullscreen', _isExpanded);
@@ -1187,7 +1277,9 @@
                     headers: apiHeaders(),
                     body: JSON.stringify({ action: 'clear_chat' }),
                 });
-            } catch { /* clear locally too */ }
+            } catch {
+                /* clear locally too */
+            }
             appendWelcome();
             switchTab('chat');
         });
@@ -1198,32 +1290,48 @@
             });
         });
 
-        drawer.querySelector('#dtccAttachBtn').addEventListener('click', function () { drawer.querySelector('#dtccFileInput').click(); });
+        drawer.querySelector('#dtccAttachBtn').addEventListener('click', function () {
+            drawer.querySelector('#dtccFileInput').click();
+        });
         drawer.querySelector('#dtccMicBtn').addEventListener('click', toggleVoiceInput);
         drawer.querySelector('#dtccLangSelect').addEventListener('change', function (ev) {
             _selectedLang = ev.target.value || 'hi-Latn';
-            try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+            try {
+                localStorage.setItem('dt_ai_lang', _selectedLang);
+            } catch {
+                /* ignore */
+            }
             stopSpeaking();
         });
         drawer.querySelector('#dtccAutoSpeakBtn').addEventListener('click', function (ev) {
             _autoSpeak = !_autoSpeak;
-            try { localStorage.setItem('dt_ai_voice_auto', _autoSpeak ? '1' : '0'); } catch { /* ignore */ }
+            try {
+                localStorage.setItem('dt_ai_voice_auto', _autoSpeak ? '1' : '0');
+            } catch {
+                /* ignore */
+            }
             var b = ev.currentTarget;
             b.classList.toggle('is-on', _autoSpeak);
             b.innerHTML = '<span>' + (_autoSpeak ? 'Voice: ON' : 'Voice: OFF') + '</span>';
             if (!_autoSpeak) stopSpeaking();
         });
-        drawer.querySelector('#dtccCamBtn').addEventListener('click', function () { drawer.querySelector('#dtccCameraInput').click(); });
+        drawer.querySelector('#dtccCamBtn').addEventListener('click', function () {
+            drawer.querySelector('#dtccCameraInput').click();
+        });
         drawer.querySelector('#dtccFileInput').addEventListener('change', function (ev) {
             if (ev.target.files && ev.target.files[0]) stageFile(ev.target.files[0]);
         });
         drawer.querySelector('#dtccCameraInput').addEventListener('change', function (ev) {
             if (ev.target.files && ev.target.files[0]) stageFile(ev.target.files[0]);
         });
-        drawer.querySelector('#dtccForm').addEventListener('submit', function (ev) { window.DT_AI_HELP.send(ev); });
+        drawer.querySelector('#dtccForm').addEventListener('submit', function (ev) {
+            window.DT_AI_HELP.send(ev);
+        });
 
         var inp = drawer.querySelector('#dtAiHelpInput');
-        inp.addEventListener('input', function () { autoGrowTextarea(inp); });
+        inp.addEventListener('input', function () {
+            autoGrowTextarea(inp);
+        });
         inp.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter' && !ev.shiftKey) {
                 ev.preventDefault();
@@ -1232,7 +1340,9 @@
         });
 
         drawer.querySelectorAll('.dt-ai-quick button[data-q]').forEach(function (b) {
-            b.addEventListener('click', function () { window.DT_AI_HELP.askQuick(b.getAttribute('data-q')); });
+            b.addEventListener('click', function () {
+                window.DT_AI_HELP.askQuick(b.getAttribute('data-q'));
+            });
         });
 
         drawer.querySelector('#dtccCatSearch').addEventListener('input', function (ev) {
@@ -1299,8 +1409,13 @@
             }
         });
 
-        drawer.addEventListener('dragover', function (ev) { ev.preventDefault(); drawer.classList.add('is-dragover'); });
-        drawer.addEventListener('dragleave', function (ev) { if (ev.target === drawer) drawer.classList.remove('is-dragover'); });
+        drawer.addEventListener('dragover', function (ev) {
+            ev.preventDefault();
+            drawer.classList.add('is-dragover');
+        });
+        drawer.addEventListener('dragleave', function (ev) {
+            if (ev.target === drawer) drawer.classList.remove('is-dragover');
+        });
         drawer.addEventListener('drop', function (ev) {
             ev.preventDefault();
             drawer.classList.remove('is-dragover');
@@ -1374,7 +1489,10 @@
                 syncViewport();
                 loadPersistedHistory();
                 var inp = document.getElementById('dtAiHelpInput');
-                if (inp && _activeTab === 'chat') setTimeout(function () { inp.focus(); }, 180);
+                if (inp && _activeTab === 'chat')
+                    setTimeout(function () {
+                        inp.focus();
+                    }, 180);
             }
         },
 
@@ -1432,7 +1550,11 @@
             for (var li = 0; li < langTriggers.length; li++) {
                 if (langTriggers[li][0].test(text)) {
                     _selectedLang = langTriggers[li][1];
-                    try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+                    try {
+                        localStorage.setItem('dt_ai_lang', _selectedLang);
+                    } catch {
+                        /* ignore */
+                    }
                     var selEl = document.getElementById('dtccLangSelect');
                     if (selEl) selEl.value = _selectedLang;
                     break;
@@ -1470,7 +1592,9 @@
                         channel: 'storefront',
                     }),
                 });
-                var data = await res.json().catch(function () { return {}; });
+                var data = await res.json().catch(function () {
+                    return {};
+                });
                 setTyping(false);
                 _isSending = false;
                 if (btn) btn.disabled = false;
@@ -1490,7 +1614,11 @@
 
                 if (data.detected_language) {
                     _selectedLang = String(data.detected_language);
-                    try { localStorage.setItem('dt_ai_lang', _selectedLang); } catch { /* ignore */ }
+                    try {
+                        localStorage.setItem('dt_ai_lang', _selectedLang);
+                    } catch {
+                        /* ignore */
+                    }
                     var selSync = document.getElementById('dtccLangSelect');
                     if (selSync) selSync.value = _selectedLang;
                 }
@@ -1530,7 +1658,12 @@
                         '">Log Support Ticket</button>' +
                         '</div>';
                 }
-                botHtml += '<div class="dtcc-meta"><button type="button" class="dtcc-speak-btn" data-speak-text="' + esc(data.reply || '') + '">Listen</button><span>' + esc(replyTime) + '</span></div></div>';
+                botHtml +=
+                    '<div class="dtcc-meta"><button type="button" class="dtcc-speak-btn" data-speak-text="' +
+                    esc(data.reply || '') +
+                    '">Listen</button><span>' +
+                    esc(replyTime) +
+                    '</span></div></div>';
 
                 var hasProds = Array.isArray(data.products) && data.products.length > 0;
                 if (hasProds) botHtml += renderProductCarousel(data.products);
@@ -1540,7 +1673,13 @@
                         data.quick_replies
                             .slice(0, 5)
                             .map(function (qr) {
-                                return '<button type="button" class="dtcc-inline-chip" data-qr-text="' + esc(qr) + '">' + esc(qr) + '</button>';
+                                return (
+                                    '<button type="button" class="dtcc-inline-chip" data-qr-text="' +
+                                    esc(qr) +
+                                    '">' +
+                                    esc(qr) +
+                                    '</button>'
+                                );
                             })
                             .join('') +
                         '<a class="dtcc-inline-chip" href="/checkout.php" style="text-decoration:none;background:#181512;color:#F5D061;border-color:#D4AF37;">Checkout</a>' +
@@ -1574,7 +1713,9 @@
                         message: topic || 'Need human support assistance',
                     }),
                 });
-                var data = await res.json().catch(function () { return {}; });
+                var data = await res.json().catch(function () {
+                    return {};
+                });
                 appendMessageRow(
                     '<div class="dt-ai-msg is-bot"><div>' +
                         formatRichText(data.message || 'Support ticket prepared.') +

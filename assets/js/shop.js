@@ -287,7 +287,9 @@
     }
 
     function dtOrderSize(sz) {
-        var s = String(sz || '').trim().toLowerCase();
+        var s = String(sz || '')
+            .trim()
+            .toLowerCase();
         var order = { xs: 1, s: 2, m: 3, l: 4, xl: 5, xxl: 6, '2xl': 6, '3xl': 7, xxxl: 7, '4xl': 8, '5xl': 9 };
         if (order[s]) return order[s];
         if (s.indexOf('free') !== -1) return 20;
@@ -298,7 +300,9 @@
     window.populateLiveMobileFilters = function () {
         var liveList = Array.isArray(window.allProducts) ? window.allProducts : [];
         var st = window.masterFilterState || {};
-        var curCatLower = String(st.category || 'All').toLowerCase().trim();
+        var curCatLower = String(st.category || 'All')
+            .toLowerCase()
+            .trim();
 
         var totalLive = liveList.length;
         var livePill = document.getElementById('mfLiveCatalogPill');
@@ -474,7 +478,9 @@
             var vars = Array.isArray(p.variants) ? p.variants : [];
             vars.forEach(function (v) {
                 if (!v) return;
-                var vst = String(v.status || 'active').toLowerCase().trim();
+                var vst = String(v.status || 'active')
+                    .toLowerCase()
+                    .trim();
                 if (['inactive', 'disabled', 'draft', 'archived', 'deleted'].indexOf(vst) !== -1) return;
                 if (v.stock_qty !== undefined && v.stock_qty !== null && Number(v.stock_qty) <= 0) return;
                 var vc = String(v.color || v.color_name || '').trim();
@@ -601,7 +607,10 @@
         var sizeWrap = document.getElementById('mfSizeOptions');
         if (sizeWrap) {
             var sizeKeys = Object.keys(sizeCounts).sort(function (a, b) {
-                return dtOrderSize(sizeLabels[a]) - dtOrderSize(sizeLabels[b]) || sizeLabels[a].localeCompare(sizeLabels[b]);
+                return (
+                    dtOrderSize(sizeLabels[a]) - dtOrderSize(sizeLabels[b]) ||
+                    sizeLabels[a].localeCompare(sizeLabels[b])
+                );
             });
             if (sizeKeys.length > 0) {
                 sizeWrap.innerHTML = sizeKeys
@@ -1359,7 +1368,11 @@
             if (oldSkuEl) oldSkuEl.remove();
             var badgeVal = String(prod.badge || '').trim();
             var badgeCls = badgeVal
-                ? 'badge-' + badgeVal.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+                ? 'badge-' +
+                  badgeVal
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, '')
                 : '';
             if (imgWrap) {
                 if (badgeVal) {
@@ -1477,7 +1490,7 @@
                 escShopAttr(pid) +
                 '" aria-label="Wishlist" aria-pressed="false" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtToggleWishlist===\'function\'){window.dtToggleWishlist(' +
                 Number(pid) +
-                ');}else if(typeof window.toggleWishlistProduct===\'function\'){window.toggleWishlistProduct(' +
+                ");}else if(typeof window.toggleWishlistProduct==='function'){window.toggleWishlistProduct(" +
                 Number(pid) +
                 ');}">' +
                 '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>' +
@@ -1485,7 +1498,7 @@
                 escShopAttr(pid) +
                 '" aria-label="Quick View" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV===\'function\'){window.openQV(' +
                 Number(pid) +
-                ');}else if(typeof window.openQuickViewModal===\'function\'){window.openQuickViewModal(' +
+                ");}else if(typeof window.openQuickViewModal==='function'){window.openQuickViewModal(" +
                 Number(pid) +
                 ');}">' +
                 '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>' +
@@ -1493,7 +1506,7 @@
                 escShopAttr(pid) +
                 '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV===\'function\'){window.openQV(' +
                 Number(pid) +
-                ');}else if(typeof window.openQuickViewModal===\'function\'){window.openQuickViewModal(' +
+                ");}else if(typeof window.openQuickViewModal==='function'){window.openQuickViewModal(" +
                 Number(pid) +
                 ');}">Quick View</button></div>' +
                 '<button type="button" class="card-share-btn" data-id="' +
@@ -1772,7 +1785,7 @@
             try {
                 prevShopSeed = parseInt(sessionStorage.getItem('dt_shop_last_seed') || '0', 10) || 0;
             } catch (_e) {}
-            var freshShopSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+            var freshShopSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
             if (freshShopSeed === prevShopSeed) freshShopSeed = (freshShopSeed + 7919) >>> 0;
             window.dtShopRefreshSeed = freshShopSeed;
             try {
@@ -1780,7 +1793,11 @@
             } catch (_e) {}
         }
         var dtShopJitter = function (id, salt) {
-            var x = (Number(window.dtShopRefreshSeed || 1) ^ (Number(id || 0) * 2654435761) ^ (Number(salt || 0) * 1597334677)) >>> 0;
+            var x =
+                (Number(window.dtShopRefreshSeed || 1) ^
+                    (Number(id || 0) * 2654435761) ^
+                    (Number(salt || 0) * 1597334677)) >>>
+                0;
             x ^= x << 13;
             x ^= x >>> 17;
             x ^= x << 5;
@@ -1919,7 +1936,7 @@
                 btn.classList.remove('is-spinning');
             }, 620);
         }
-        window.dtShopRefreshSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+        window.dtShopRefreshSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
         try {
             sessionStorage.setItem('dt_shop_last_seed', String(window.dtShopRefreshSeed));
         } catch (_e) {}
@@ -2005,7 +2022,11 @@
         var b = window.dtGetPriceBounds();
         if (st.minPrice > b.min || st.maxPrice < b.max) {
             tags.push({
-                label: '₹' + Math.round(st.minPrice).toLocaleString('en-IN') + ' - ₹' + Math.round(st.maxPrice).toLocaleString('en-IN'),
+                label:
+                    '₹' +
+                    Math.round(st.minPrice).toLocaleString('en-IN') +
+                    ' - ₹' +
+                    Math.round(st.maxPrice).toLocaleString('en-IN'),
                 type: 'price',
             });
         }
