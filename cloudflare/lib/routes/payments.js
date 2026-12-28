@@ -12,6 +12,7 @@ import {
     verifyHmacHex,
     verifyToken,
 } from '../utils.js';
+import { changeUpi, isDirectUpi, mayIssueUpiIntent, ownsPayment, paymentStatus, upiQueue } from '../direct-upi.js';
 import { resolveIntegrationConfig } from '../storage.js';
 import {
     handleWhatsAppWebhookEvents,
@@ -148,9 +149,10 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 )
                     .bind(orderRef)
                     .first();
-                if (ord && (paidRupees <= 0 || Math.abs(paidRupees - Number(ord.total_amount || 0)) <= 1.0)) {
+                if (ord && paidRupees > 0 && payEntity.currency === 'INR' && payEntity.status === 'captured'
+                    && Number(payEntity.amount) === Math.round(Number(ord.total_amount) * 100)) {
                     await env.DB.prepare(
-                        "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE id = ? AND LOWER(COALESCE(payment_status, 'pending')) NOT IN ('paid', 'refunded')"
+                        "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE id = ? AND payment_method='razorpay' AND payment_status='pending'"
                     )
                         .bind(String(payEntity.id || ''), ord.id)
                         .run();
@@ -209,7 +211,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             if (cfOrderId && ['SUCCESS', 'PAYMENT_SUCCESS_WEBHOOK', 'ORDER_PAID'].includes(cfPayStatus)) {
                 const orderRef = cfOrderId.replace(/_\d{10,}$/, '').toUpperCase();
                 await env.DB.prepare(
-                    "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE UPPER(order_number) = ? AND LOWER(COALESCE(payment_status, 'pending')) NOT IN ('paid', 'refunded')"
+                    "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE UPPER(order_number) = ? AND payment_method='cashfree' AND payment_status='pending'"
                 )
                     .bind(cfPaymentId, orderRef)
                     .run();
@@ -298,104 +300,10 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     const body = await readRequestBody(request);
     const action = String(body.action || url.searchParams.get('action') || '').trim();
 
-    if (path === '/api/payments/upi_status.php') {
-        const orderNumber = (url.searchParams.get('order_number') || '').trim().toUpperCase();
-        if (!orderNumber) return jsonResponse({ success: false, message: 'order_number is required.' }, 400);
-        const ord = await env.DB.prepare(
-            'SELECT id, order_number, customer_id, customer_phone, payment_status, payment_gateway, gateway_payment_id, fulfillment_status, total_amount, utr_reference, updated_at FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
-        )
-            .bind(orderNumber)
-            .first();
-        if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
-
-        let isAuthorizedDetail = Boolean(session.isAdmin);
-        if (!isAuthorizedDetail && session.user?.id && Number(ord.customer_id) === Number(session.user.id)) {
-            isAuthorizedDetail = true;
-        }
-        const reqPhoneDigits = String(url.searchParams.get('phone') || '').replace(/\D+/g, '');
-        const ordPhoneDigits = String(ord.customer_phone || '').replace(/\D+/g, '');
-        if (
-            !isAuthorizedDetail &&
-            reqPhoneDigits.length >= 10 &&
-            ordPhoneDigits.length >= 10 &&
-            reqPhoneDigits.slice(-10) === ordPhoneDigits.slice(-10)
-        ) {
-            isAuthorizedDetail = true;
-        }
-
-        const resp = {
-            success: true,
-            order_number: ord.order_number,
-            payment_status: String(ord.payment_status || 'pending').toLowerCase(),
-            fulfillment_status: ord.fulfillment_status || 'unfulfilled',
-            gateway: ord.payment_gateway || 'direct_upi',
-            updated_at: ord.updated_at || '',
-        };
-        if (isAuthorizedDetail) {
-            resp.amount = Number(ord.total_amount || 0);
-            resp.utr_reference = ord.utr_reference || '';
-            resp.reference = ord.gateway_payment_id || ord.utr_reference || '';
-        }
-        return jsonResponse(resp);
-    }
-
-    if (path === '/api/payments/upi_verify.php') {
-        const deny = requireAdmin(session, 'verify UPI payment');
-        if (deny) return deny;
-        const orderNumber = String(body.order_number || '')
-            .trim()
-            .toUpperCase();
-        const utr = String(body.utr_reference || body.utr || '').trim();
-        if (!orderNumber || !/^\d{12}$/.test(utr)) {
-            return jsonResponse(
-                { success: false, message: 'Valid order_number and 12-digit numeric UTR required.' },
-                400
-            );
-        }
-        const ord = await env.DB.prepare(
-            'SELECT id, total_amount, payment_status FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
-        )
-            .bind(orderNumber)
-            .first();
-        if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
-        if (String(ord.payment_status || '').toLowerCase() === 'paid') {
-            return jsonResponse({ success: true, already_paid: true, message: 'Order already marked as paid.' });
-        }
-        const dupUtr = await env.DB.prepare(
-            "SELECT id FROM payment_transactions WHERE utr_reference = ? AND UPPER(order_number) != ? AND status IN ('captured', 'paid') LIMIT 1"
-        )
-            .bind(utr, orderNumber)
-            .first();
-        if (dupUtr) {
-            return jsonResponse({ success: false, message: 'UTR already verified for another order.' }, 409);
-        }
-        await env.DB.prepare(
-            "UPDATE orders SET utr_reference = ?, payment_status = 'paid', payment_gateway = 'direct_upi', gateway_payment_id = ? WHERE id = ? AND LOWER(COALESCE(payment_status, 'pending')) NOT IN ('paid', 'refunded')"
-        )
-            .bind(utr, utr, ord.id)
-            .run();
-        await env.DB.prepare(
-            'INSERT INTO payment_transactions (order_id, order_number, gateway, payment_method, amount, status, utr_reference, gateway_payment_id, ip_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        )
-            .bind(
-                ord.id,
-                orderNumber,
-                'direct_upi',
-                'upi',
-                ord.total_amount,
-                'captured',
-                utr,
-                utr,
-                request.headers.get('cf-connecting-ip') || ''
-            )
-            .run();
-        return jsonResponse({
-            success: true,
-            order_number: orderNumber,
-            utr_reference: utr,
-            status: 'paid',
-            message: 'UPI UTR verified and order marked paid.',
-        });
+    if (path === '/api/payments/upi_status.php') return paymentStatus(request, url, env, session);
+    if (path === '/api/payments/upi_verify.php') return changeUpi(request, env, session, body, 'approve');
+    if (path === '/api/payments.php' && action === 'upi_queue' && request.method === 'GET') {
+        return upiQueue(url, env, session);
     }
 
     const maskGwSecrets = (cfg) => {
@@ -458,27 +366,30 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         const gateway = String(body.gateway || 'direct_upi')
             .trim()
             .toLowerCase();
-        const dbGwKey = gateway === 'direct_upi' ? 'upi_direct' : gateway;
+        if (!isDirectUpi(gateway) && gateway !== 'razorpay') {
+            return jsonResponse({ success: false, message: 'Unsupported online payment method.' }, 400);
+        }
+        const dbGwKey = isDirectUpi(gateway) ? 'upi_direct' : gateway;
         if (['razorpay', 'upi_direct', 'cod', 'whatsapp'].includes(dbGwKey)) {
             const gwActiveRow = await env.DB.prepare(
                 'SELECT is_active FROM payment_gateways WHERE gateway_key IN (?, ?) ORDER BY is_active DESC LIMIT 1'
             )
-                .bind(dbGwKey, gateway)
+                .bind(dbGwKey, dbGwKey === 'upi_direct' ? 'direct_upi' : gateway)
                 .first()
                 .catch(() => null);
-            if (gwActiveRow && Number(gwActiveRow.is_active || 0) !== 1) {
+            if (Number(gwActiveRow?.is_active || 0) !== 1) {
                 return jsonResponse(
                     { success: false, message: 'Selected payment method is currently disabled. Please choose an active option.' },
                     403
                 );
             }
         }
-        const orderNumber = String(body.order_number || '').trim();
+        const orderNumber = String(body.order_number || '').trim().toUpperCase();
         if (!orderNumber) {
             return jsonResponse({ success: false, message: 'order_number is required.' }, 400);
         }
         const existingOrder = await env.DB.prepare(
-            'SELECT id, order_number, customer_id, total_amount, payment_status, customer_name, customer_phone FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
+            'SELECT id, order_number, customer_id, session_id, total_amount, payment_status, customer_name, customer_phone, payment_method, utr_reference, order_state, cancelled_at, fulfillment_status, expires_at, refunded_amount FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
         )
             .bind(orderNumber)
             .first()
@@ -486,12 +397,15 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         if (!existingOrder) {
             return jsonResponse({ success: false, message: 'Order not found.' }, 404);
         }
-        if (String(existingOrder.payment_status || '').toLowerCase() === 'paid') {
-            return jsonResponse({ success: false, message: 'Order is already paid.' }, 409);
+        if (!session.isAdmin && !ownsPayment(session,existingOrder)) {
+            return jsonResponse({ success: false, message: 'Order unavailable for this account.' }, 403);
         }
-        const ordCustId = Number(existingOrder.customer_id || 0);
-        if (ordCustId > 0 && !session.isAdmin && Number(session.user?.id || 0) !== ordCustId) {
-            return jsonResponse({ success: false, message: 'Forbidden: You do not own this order.' }, 403);
+        if (existingOrder.payment_status !== 'pending' || existingOrder.cancelled_at || existingOrder.refunded_amount > 0 ||
+            [existingOrder.order_state, existingOrder.fulfillment_status].some(s => ['cancelled','canceled','expired','returned'].includes(s)) ||
+            (existingOrder.expires_at && Date.parse(existingOrder.expires_at) <= Date.now()) ||
+            existingOrder.utr_reference || (isDirectUpi(gateway) ? !isDirectUpi(existingOrder.payment_method)
+                : existingOrder.payment_method !== 'razorpay')) {
+            return jsonResponse({ success: false, message: 'Check this order before making a payment. Do not pay again.' }, 409);
         }
         const amount = Number(existingOrder.total_amount || 0);
         if (amount <= 0) return jsonResponse({ success: false, message: 'Valid order amount required.' }, 400);
@@ -572,6 +486,9 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             });
         }
 
+        if (!(await mayIssueUpiIntent(env.DB, orderNumber))) {
+            return jsonResponse({ success: false, message: 'Check the existing payment with support. Do not pay again.' }, 409);
+        }
         const [upiGateRow, upiSetting] = await Promise.all([
             env.DB.prepare(
                 "SELECT config_json FROM payment_gateways WHERE gateway_key IN ('direct_upi', 'upi_direct') LIMIT 1"
@@ -588,12 +505,14 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         } catch {
             upiCfg = {};
         }
-        const upiVpa = String(upiCfg.upi_vpa || upiSetting?.value || '917046363528@okaxis').trim();
+        const upiVpa = String(upiCfg.upi_vpa || upiSetting?.value || '').trim();
+        if (!/^[\w.-]+@[\w.-]+$/.test(upiVpa)) {
+            return jsonResponse({ success: false, message: 'UPI payee is not configured. Contact the store.' }, 503);
+        }
         const payeeBrand = await getBrandIdentity(env);
         const payeeName = String(upiCfg.upi_name || payeeBrand.name).trim();
         const mcc = String(upiCfg.mcc || '5691').trim();
-        const custName = String(body.customer_name || existingOrder?.customer_name || '').trim();
-        const note = `Order ${orderNumber}${custName ? ` - ${custName.slice(0, 15)}` : ''}`;
+        const note = `Order ${orderNumber}`;
         const qs = new URLSearchParams({
             pa: upiVpa,
             pn: payeeName,
@@ -602,7 +521,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             tn: note,
             am: amount.toFixed(2),
             cu: 'INR',
-        }).toString();
+        }).toString().replaceAll('+', '%20');
         const upiUri = `upi://pay?${qs}`;
         const appLinks = {
             generic: upiUri,
@@ -620,6 +539,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             amount,
             currency: 'INR',
             upi_url: upiUri,
+            verification: 'merchant_review',
             data: {
                 order_number: orderNumber,
                 amount,
@@ -641,82 +561,15 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             .trim()
             .toUpperCase();
 
-        if (gateway === 'direct_upi' || gateway === 'upi_direct') {
-            const utr = String(body.utr_reference || body.utr || '')
-                .trim()
-                .toUpperCase();
-            if (!orderNumber || !/^[A-Z0-9]{6,24}$/.test(utr)) {
-                return jsonResponse(
-                    {
-                        success: false,
-                        message:
-                            'Please provide a valid UPI UTR / Transaction Reference Number (6-24 alphanumeric characters).',
-                    },
-                    400
-                );
-            }
-            const ord = await env.DB.prepare(
-                'SELECT id, total_amount, payment_status, customer_name, customer_phone FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
-            )
-                .bind(orderNumber)
-                .first();
-            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
-            if (String(ord.payment_status || '').toLowerCase() === 'paid') {
-                return jsonResponse({ success: false, message: 'Order is already marked paid.' }, 409);
-            }
-            const dupUtr = await env.DB.prepare(
-                "SELECT order_number FROM payment_transactions WHERE UPPER(utr_reference) = ? AND UPPER(order_number) != ? AND status IN ('captured', 'paid', 'authorized') LIMIT 1"
-            )
-                .bind(utr, orderNumber)
-                .first();
-            if (dupUtr) {
-                return jsonResponse(
-                    { success: false, message: 'This UTR reference is already used for another order.' },
-                    409
-                );
-            }
-            await env.DB.prepare(
-                "UPDATE orders SET utr_reference = ?, payment_method = 'direct_upi', payment_status = 'pending' WHERE id = ? AND LOWER(COALESCE(payment_status, 'pending')) != 'paid'"
-            )
-                .bind(utr, ord.id)
-                .run();
-            const existingTx = await env.DB.prepare(
-                'SELECT id FROM payment_transactions WHERE UPPER(order_number) = ? ORDER BY id DESC LIMIT 1'
-            )
-                .bind(orderNumber)
-                .first()
-                .catch(() => null);
-            if (existingTx?.id) {
-                await env.DB.prepare(
-                    "UPDATE payment_transactions SET gateway = 'direct_upi', payment_method = 'upi', utr_reference = ?, status = 'authorized' WHERE id = ?"
-                )
-                    .bind(utr, existingTx.id)
-                    .run();
-            } else {
-                await env.DB.prepare(
-                    'INSERT INTO payment_transactions (order_id, order_number, customer_name, customer_phone, gateway, payment_method, amount, status, utr_reference, ip_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-                )
-                    .bind(
-                        ord.id,
-                        orderNumber,
-                        ord.customer_name || '',
-                        ord.customer_phone || '',
-                        'direct_upi',
-                        'upi',
-                        ord.total_amount,
-                        'authorized',
-                        utr,
-                        request.headers.get('cf-connecting-ip') || ''
-                    )
-                    .run();
-            }
-            return jsonResponse({
-                success: true,
-                verified: true,
-                order_number: orderNumber,
-                utr,
-                message: 'UPI UTR reference recorded successfully. Order awaiting admin verification.',
-            });
+        if (isDirectUpi(gateway)) {
+            const result = await changeUpi(request, env, session, body, 'submit');
+            if (body.review_version === 2 || !result.ok) return result;
+            // The legacy JS clears the cart on any response except success:false.
+            // Record the reference even for an already-open tab, while withholding payment success.
+            const legacy = await result.json();
+            if (legacy.verified) return jsonResponse(legacy);
+            return jsonResponse({ ...legacy, success: false, accepted: true,
+                message: 'UTR saved for review. Track this order in My Orders. Do not pay again.' }, 202);
         }
 
         const rzpOrder = String(body.razorpay_order_id || '').trim();
@@ -737,7 +590,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             return jsonResponse({ success: false, message: 'Incomplete Razorpay verification payload.' }, 400);
         }
         const ordRow = await env.DB.prepare(
-            'SELECT id, total_amount, payment_status FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+            "SELECT id, total_amount, payment_status FROM orders WHERE UPPER(order_number) = ? AND payment_method='razorpay' LIMIT 1"
         )
             .bind(orderNumber)
             .first();
@@ -747,7 +600,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         )
             .bind(orderNumber, rzpOrder)
             .first();
-        if (!txBind || Math.abs(Number(txBind.amount || 0) - Number(ordRow.total_amount || 0)) > 1.0) {
+        if (!txBind || Math.round(Number(txBind.amount) * 100) !== Math.round(Number(ordRow.total_amount) * 100)) {
             return jsonResponse(
                 { success: false, message: 'Razorpay order ID or amount does not match this order.' },
                 400
@@ -756,10 +609,13 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         const ok = await verifyHmacHex(`${rzpOrder}|${rzpPayment}`, rzpSecret, rzpSig);
         if (!ok) return jsonResponse({ success: false, message: 'Invalid payment signature.' }, 400);
         await env.DB.prepare(
-            "UPDATE orders SET payment_status = 'paid', gateway_payment_id = ? WHERE id = ? AND LOWER(COALESCE(payment_status, 'pending')) NOT IN ('paid', 'refunded')"
+            "UPDATE orders SET payment_status = 'paid', gateway_payment_id = ? WHERE id = ? AND payment_method='razorpay' AND payment_status='pending' AND total_amount=?"
         )
-            .bind(rzpPayment, ordRow.id)
+            .bind(rzpPayment, ordRow.id, ordRow.total_amount)
             .run();
+        const paidOrder = await env.DB.prepare("SELECT id FROM orders WHERE id=? AND payment_method='razorpay' AND payment_status='paid' AND gateway_payment_id=?")
+            .bind(ordRow.id, rzpPayment).first();
+        if (!paidOrder) return jsonResponse({ success: false, verified: false, message: 'Check the payment status before proceeding.' }, 409);
         await env.DB.prepare("UPDATE payment_transactions SET status = 'captured', gateway_payment_id = ? WHERE id = ?")
             .bind(rzpPayment, txBind.id)
             .run()
@@ -770,7 +626,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             .bind(ordRow.id)
             .run()
             .catch(() => null);
-        return jsonResponse({ success: true, verified: true, order_number: orderNumber });
+        return jsonResponse({ success: true, verified: true, order_number: orderNumber, payment_status: 'paid' });
     }
 
     if (path === '/api/payment/admin_save.php' || path === '/api/payment/test_webhook.php') {
@@ -875,71 +731,15 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     const deny = requireAdmin(session, 'view payment ledger');
     if (deny) return deny;
 
-    if (request.method === 'POST' && action === 'approve_utr') {
-        const txId = Number(body.tx_id || body.transaction_id || body.id || 0);
-        const orderNumber = String(body.order_number || '')
-            .trim()
-            .toUpperCase();
-        const utrRef = String(body.utr_ref || body.utr_reference || '').trim();
-        if (txId > 0) {
-            await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE id = ?").bind(txId).run();
-        }
-        if (orderNumber) {
-            await env.DB.prepare(
-                "UPDATE orders SET payment_status = 'paid', utr_reference = COALESCE(NULLIF(?, ''), utr_reference) WHERE UPPER(order_number) = ?"
-            )
-                .bind(utrRef, orderNumber)
-                .run();
-            await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?")
-                .bind(orderNumber)
-                .run();
-            await env.DB.prepare(
-                "UPDATE stock_reservations SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP WHERE UPPER(order_number) = ? AND status = 'held'"
-            )
-                .bind(orderNumber)
-                .run()
-                .catch(() => null);
-        }
-        await logAudit(
-            env,
-            session.admin.email,
-            'payment_approve_utr',
-            'order',
-            orderNumber || txId,
-            `Approved UTR ${utrRef}`,
-            request
-        );
-        return jsonResponse({
-            success: true,
-            order_number: orderNumber,
-            message: 'Payment verified & marked Paid in D1.',
-        });
+    if (request.method === 'POST' && ['approve_utr','reject_utr','reject'].includes(action)) {
+        return changeUpi(request, env, session, body, action === 'approve_utr' ? 'approve' : 'reject');
     }
 
-    if (request.method === 'POST' && (action === 'reject_utr' || action === 'reject')) {
-        const txId = Number(body.tx_id || body.transaction_id || body.id || 0);
-        const orderNumber = String(body.order_number || '')
-            .trim()
-            .toUpperCase();
-        const reason = String(body.reason || 'UTR verification rejected by admin').trim();
-        if (txId > 0) {
-            await env.DB.prepare("UPDATE payment_transactions SET status = 'failed' WHERE id = ?").bind(txId).run();
-        }
-        if (orderNumber) {
-            await env.DB.prepare("UPDATE orders SET payment_status = 'pending' WHERE UPPER(order_number) = ?")
-                .bind(orderNumber)
-                .run();
-            await env.DB.prepare("UPDATE payment_transactions SET status = 'failed' WHERE UPPER(order_number) = ?")
-                .bind(orderNumber)
-                .run();
-        }
-        await logAudit(env, session.admin.email, 'payment_reject_utr', 'order', orderNumber || txId, reason, request);
-        return jsonResponse({
-            success: true,
-            order_number: orderNumber,
-            status: 'failed',
-            message: 'UTR marked rejected/unverified in D1.',
-        });
+    if (request.method === 'POST' && action === 'reconcile') {
+        const direct = await env.DB.prepare(
+            "SELECT id FROM payment_transactions WHERE (order_number=? OR id=?) AND lower(gateway) IN ('direct_upi','upi_direct','upi') LIMIT 1"
+        ).bind(String(body.order_number || '').trim().toUpperCase(), Number(body.tx_id || body.id || 0)).first();
+        if (direct) return jsonResponse({ success:false, message:'Use Pending UTR Verification to match the bank credit.' },409);
     }
 
     if (request.method === 'POST' && (action === 'refund' || action === 'issue_refund' || action === 'reconcile')) {

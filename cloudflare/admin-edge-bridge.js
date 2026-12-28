@@ -2166,9 +2166,8 @@
         const isSeo = path.includes('/admin/marketing/seo');
         const isCur = path.includes('/admin/marketing/curation');
         const isCoupons = path.endsWith('/admin/marketing/') || path.endsWith('/admin/marketing/index.php');
-        const isPendingPay = path.includes('/admin/payments/pending');
 
-        if (!isAnn && !isCol && !isSoc && !isTpl && !isHp && !isSeo && !isCur && !isCoupons && !isPendingPay) {
+        if (!isAnn && !isCol && !isSoc && !isTpl && !isHp && !isSeo && !isCur && !isCoupons) {
             return false;
         }
 
@@ -2269,33 +2268,6 @@
                         }
                     });
                 });
-                return true;
-            }
-
-            if (isPendingPay) {
-                const tbody = document.querySelector('table tbody');
-                if (!tbody) return false;
-                const r = await fetch('/api/payments.php?status=pending', {
-                    credentials: 'same-origin',
-                    cache: 'no-store',
-                });
-                if (!r.ok) return false;
-                const d = await r.json().catch(() => null);
-                const txs = (d && (d.transactions || d.payments || d.data)) || [];
-                if (!Array.isArray(txs)) return false;
-                const pendingOnly = txs.filter(
-                    (t) =>
-                        String(t.status || '')
-                            .toLowerCase()
-                            .includes('pending') ||
-                        String(t.status || '')
-                            .toLowerCase()
-                            .includes('await')
-                );
-                if (pendingOnly.length === 0) {
-                    tbody.innerHTML =
-                        '<tr><td colspan="8" style="text-align:center;padding:35px;color:#64748B;">All payments verified! Zero pending items in queue.</td></tr>';
-                }
                 return true;
             }
 

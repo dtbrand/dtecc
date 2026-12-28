@@ -1407,13 +1407,8 @@ async function verifyAdminCsrf(request, url, env, session) {
     }
 
     if (!session.isAdmin && !session.user) return null;
-    if (
-        p === '/api/payments/upi_verify.php' ||
-        p === '/api/payment/create_order.php' ||
-        p === '/api/payment/verify.php'
-    ) {
-        return null;
-    }
+    // Use the same signed CSRF validation for UPI claims and staff approvals as other mutations.
+    if (p === '/api/payment/create_order.php') return null;
 
     let parsedBody = null;
     const readParsed = async () => {

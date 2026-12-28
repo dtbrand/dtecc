@@ -651,6 +651,29 @@
         if (alertEl) alertEl.style.display = 'none';
 
         var curStage = stageFromStatus(order.fulfillment_status || order.status);
+        var direct = ['direct_upi', 'upi_direct', 'upi'].includes(String(order.payment_method || '').toLowerCase());
+        var paid = direct && order.payment_status === 'paid' && order.upi_review_status === 'confirmed';
+        var review = direct && order.payment_status === 'pending' ? order.upi_review_status : 'hold';
+        var orderClosed = ['cancelled','canceled','expired','returned','refunded'].includes(order.order_state);
+        if (orderClosed) curStage = 0;
+        var showShipment = !direct || paid || curStage >= 4 || !!order.tracking_number;
+        var paymentCard = '';
+        if (direct) {
+            var allowReview = !orderClosed && ['awaiting_utr','rejected'].includes(review) &&
+                /^DT-ORD-[A-Z0-9]{4,12}$/.test(order.order_number);
+            var notice = 'We could not confirm this payment. Contact support before paying again.';
+            if (paid) notice = 'Payment confirmed. No further payment is needed.';
+            else if (order.payment_status === 'refunded') notice = 'Payment refunded.';
+            else if (order.payment_status === 'partially_refunded') notice = 'Part of your payment has been refunded.';
+            else if (orderClosed) notice = 'This order is closed. If debited, contact support. Do not pay again.';
+            else if (review === 'under_review') notice = 'UTR received. The store is checking the bank credit. Do not pay again.';
+            else if (review === 'rejected') notice = 'Please check your UTR and correct it in My Orders. Do not pay again.';
+            else if (review === 'awaiting_utr') notice = 'Payment confirmation pending. If debited, submit your UTR. Do not pay again.';
+            paymentCard = '<div id="dtTrackPayment" role="status" style="padding:14px;margin:0 0 16px;border-radius:12px;line-height:1.5;font-weight:650;background:' +
+                (paid ? '#ecfdf5;color:#166534' : '#fff8e6;color:#694c11') + '">' + notice +
+                (allowReview ? '<a id="dtTrackUpiReview" style="display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:4px 12px;border-radius:10px;background:linear-gradient(135deg,#231c11,#75540f);color:#fff8df;text-decoration:none" href="/account.php?tab=orders&amp;stay=1&amp;upi_review=' +
+                    encodeURIComponent(order.order_number) + '">Check UPI / Submit UTR</a>' : '') + '</div>';
+        }
         var checkSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>';
         var steps = [
             { n: 1, label: 'Order Confirmed', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>' },
@@ -668,6 +691,10 @@
         var ordNo = order.order_number || ('#' + (order.id || ''));
         var totalAmt = Number(order.total_amount || order.total || 0);
         var payLabel = String(order.payment_method || 'Prepaid').replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+        if (direct) {
+            var paymentLabel = {pending:'Pending',refunded:'Refunded',partially_refunded:'Partially refunded'};
+            payLabel = 'Direct UPI · ' + (paid ? 'Paid' : paymentLabel[order.payment_status] || 'Check status');
+        }
         var dateLabel = order.created_at_display || (order.created_at ? new Date(String(order.created_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
         var courierName = order.courier_name || order.courier || '';
         var awb = order.tracking_number || order.awb_number || order.awb || '';
@@ -698,7 +725,7 @@
                 '<td style="text-align:center;font-weight:700;">' + qty + '</td>' +
                 '<td style="text-align:right;font-weight:800;color:#8A681F;">₹' + lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
                 '</tr>';
-        }).join('') : '<tr><td colspan="5" style="text-align:center;color:#6B7280;padding:20px;">Order items verified and packed in mill dispatch.</td></tr>';
+        }).join('') : '<tr><td colspan="5" style="text-align:center;color:#6B7280;padding:20px;">Item details are currently unavailable.</td></tr>';
 
         var customerLine = order.customer_name ? (' &bull; Buyer: <strong>' + esc(order.customer_name) + '</strong>' + (order.city ? ' (' + esc(order.city) + ')' : '')) : '';
         var courierHeading = courierName ? (esc(courierName) + (awb ? (' — AWB: ' + esc(awb)) : ' — Waybill Queued')) : (awb ? ('Express Carrier — AWB: ' + esc(awb)) : 'Surat Atelier Dispatch Queue — Awaiting Courier AWB');
@@ -710,9 +737,11 @@
             '    <div class="order-meta-item"><div class="label">Total Amount</div><div class="value"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg><span>' + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span></div></div>' +
             '    <div class="order-meta-item"><div class="label">Payment</div><div class="value">' + esc(payLabel) + '</div></div>' +
             '  </div>' +
-            '  <h3 style="margin:0 0 6px;font-size:1.05rem;font-weight:800;color:#181512;">Shipment Status Pipeline — ' + esc(String(order.fulfillment_status || 'Processing').toUpperCase()) + '</h3>' +
-            '  <div style="font-size:0.84rem;color:#64748B;margin-bottom:14px;">Customer verified' + customerLine + ' &bull; Auto-synced with SQL database</div>' +
-            (curStage === 0 ? '<div class="track-alert-error dt-track-halt-alert" style="margin-bottom:14px;">Order Status: ' + esc(String(order.fulfillment_status || order.status || 'Halted')) + ' — Shipment is halted. Please contact DT Concierge for support.</div>' : '') +
+            paymentCard +
+            (showShipment ? (
+            '  <h3 style="margin:0 0 6px;font-size:1.05rem;font-weight:800;color:#181512;">Shipment status — ' + esc(String(order.fulfillment_status || 'Processing').toUpperCase()) + '</h3>' +
+            (customerLine ? '<div style="font-size:0.84rem;color:#64748B;margin-bottom:14px;">Order details' + customerLine + '</div>' : '') +
+            (curStage === 0 ? '<div class="track-alert-error dt-track-halt-alert" style="margin-bottom:14px;">Shipment is on hold. Please contact the store for support.</div>' : '') +
             '  <div class="track-timeline">' + timelineHtml + '</div>' +
             '  <div class="courier-box">' +
             '    <div class="courier-left">' +
@@ -721,7 +750,7 @@
             '    </div>' +
             (trackingUrl ? ('<a href="' + esc(trackingUrl) + '" target="_blank" rel="noopener noreferrer" class="courier-btn"><span>Direct Courier Tracking</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>') : '') +
             '  </div>' +
-            eventsHtml +
+            eventsHtml) : '') +
             '  <h4 style="margin:24px 0 10px;font-size:0.95rem;font-weight:800;color:#181512;">Items in this Package</h4>' +
             '  <div style="overflow-x:auto;"><table class="track-items-table"><thead><tr><th style="width:60px;">Image</th><th>Product Details</th><th>Color / Size</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Price</th></tr></thead><tbody>' + itemsRows + '</tbody></table></div>' +
             '  <div class="wa-concierge-card">' +
@@ -734,32 +763,46 @@
     var activeLookupOrd = '';
     var activeLookupPhone = '';
     var trackPollTimer = null;
+    var lookupVersion = 0;
 
     async function lookupOrder(ordNo, phone, quiet) {
         var alertEl = document.getElementById('dtTrackDynamicAlert');
         var cardWrap = document.getElementById('dtTrackDynamicCard');
         if (!quiet && cardWrap) cardWrap.innerHTML = '';
         if (!quiet && alertEl) alertEl.style.display = 'none';
-        if (!ordNo || !phone) return;
+        if (!ordNo || (!phone && phone !== null)) return;
+        var version = ++lookupVersion;
         activeLookupOrd = ordNo;
         activeLookupPhone = phone;
         try {
-            var res = await fetch('/api/orders.php?order_number=' + encodeURIComponent(ordNo) + '&phone=' + encodeURIComponent(phone) + '&_t=' + Date.now(), { cache: 'no-store' });
+            var identity = phone === null ? '&action=track_upi' : '&phone=' + encodeURIComponent(phone);
+            var res = await fetch('/api/orders.php?order_number=' + encodeURIComponent(ordNo) + identity + '&_t=' + Date.now(),
+                { cache: 'no-store', credentials: 'same-origin' });
             var data = await res.json();
-            if (data && data.success && data.order) {
+            if (version !== lookupVersion) return;
+            if (res.ok && data && data.success && data.order && String(data.order.order_number).toUpperCase() === ordNo.toUpperCase()) {
                 renderDynamicOrder(data.order);
                 if (!trackPollTimer) {
                     trackPollTimer = setInterval(function () {
-                        if (document.visibilityState === 'visible' && activeLookupOrd && activeLookupPhone) {
+                        if (document.visibilityState === 'visible' && activeLookupOrd) {
                             lookupOrder(activeLookupOrd, activeLookupPhone, true);
                         }
                     }, 15000);
+                }
+            } else if (phone === null && [401,403,404].includes(res.status)) {
+                activeLookupOrd = '';
+                if (cardWrap) cardWrap.innerHTML = '';
+                if (alertEl) {
+                    alertEl.innerHTML = '<span>Enter the delivery phone number above or <a href="/account.php?tab=orders&amp;stay=1&amp;upi_review=' +
+                        encodeURIComponent(ordNo) + '">sign in to the buyer account</a> to check this order. Do not pay again.</span>';
+                    alertEl.style.display = 'flex';
                 }
             } else if (!quiet && alertEl) {
                 alertEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><span>' + esc((data && data.message) || 'No order found matching that Order Number and Mobile Number.') + '</span>';
                 alertEl.style.display = 'flex';
             }
         } catch (err) {
+            if (version !== lookupVersion) return;
             if (!quiet && alertEl) {
                 alertEl.textContent = 'Unable to connect to tracking server. Please try again.';
                 alertEl.style.display = 'flex';
@@ -768,6 +811,13 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        function refreshTracking() {
+            if (!document.hidden && activeLookupOrd) {
+                lookupOrder(activeLookupOrd, activeLookupPhone, true);
+            }
+        }
+        document.addEventListener('visibilitychange', refreshTracking);
+        window.addEventListener('online', refreshTracking);
         var form = document.getElementById('trackOrderForm');
         var ordInp = document.getElementById('orderNoInput');
         var phInp = document.getElementById('phoneInput');
@@ -778,7 +828,7 @@
                 var p = phInp ? phInp.value.trim() : '';
                 if (!o || !p) return;
                 if (window.history && window.history.replaceState) {
-                    window.history.replaceState(null, '', '/track?order_number=' + encodeURIComponent(o) + '&phone=' + encodeURIComponent(p));
+                    window.history.replaceState(null, '', '/track?order_number=' + encodeURIComponent(o));
                 }
                 lookupOrder(o, p);
             });
@@ -786,9 +836,14 @@
         var qs = new URLSearchParams(window.location.search);
         var qOrd = (qs.get('order_number') || qs.get('order') || '').trim();
         var qPh = (qs.get('phone') || '').trim();
+        if (qPh && qOrd && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', '/track?order_number=' + encodeURIComponent(qOrd));
+        }
         if (qOrd && ordInp && !ordInp.value.trim()) ordInp.value = qOrd;
         if (qPh && phInp && !phInp.value.trim()) phInp.value = qPh;
-        if (qOrd && qPh && !document.querySelector('.order-meta-ribbon')) {
+        if (qOrd && !qPh && qs.get('upi') === '1' && /^DT-ORD-[A-Z0-9]{4,12}$/.test(qOrd)) {
+            lookupOrder(qOrd, null);
+        } else if (qOrd && qPh && !document.querySelector('.order-meta-ribbon')) {
             lookupOrder(qOrd, qPh);
         } else {
             // Auto-fill signed-in user's phone, auto-track their order, and show direct link to their CRM Orders tab

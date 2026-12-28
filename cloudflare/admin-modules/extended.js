@@ -55,7 +55,7 @@
                         var st = String(t.status || '').toLowerCase();
                         var amt = Number(t.amount || 0);
                         if (st === 'captured' || st === 'paid') captured += amt;
-                        else if (st === 'pending' || st === 'awaiting_verification') pendingAmt += amt;
+                        else if (['pending','authorized','awaiting_verification','rejected'].includes(st)) pendingAmt += amt;
                         else if (st === 'refunded') refundedAmt += amt;
                         else if (st === 'failed') failedCnt++;
                     });
@@ -110,7 +110,7 @@
                                           inr(t.amount || 0) +
                                           '</strong></td>' +
                                           '<td><code style="font-size:11px;">' +
-                                          esc(t.utr_number || t.gateway_payment_id || t.gateway_order_id || '—') +
+                                          esc(t.utr_reference || t.utr_number || t.gateway_payment_id || t.gateway_order_id || '—') +
                                           '</code></td>' +
                                           '<td>' +
                                           esc((t.created_at || '').slice(0, 16)) +
@@ -123,89 +123,6 @@
                                   })
                                   .join('')
                             : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#64748B;">No payment transactions recorded yet in D1.</td></tr>';
-                    }
-                } else if (path.indexOf('/admin/payments/pending') === 0) {
-                    var pendTxs = txs.filter(function (t) {
-                        var st = String(t.status || '').toLowerCase();
-                        return st === 'pending' || st === 'awaiting_verification';
-                    });
-                    var pBadge = document.querySelector('.adm-page-title .adm-badge');
-                    if (pBadge) pBadge.textContent = pendTxs.length + ' Pending';
-                    var pBody = document.querySelector('.adm-table tbody');
-                    if (pBody) {
-                        pBody.innerHTML = pendTxs.length
-                            ? pendTxs
-                                  .map(function (t) {
-                                      return (
-                                          '<tr>' +
-                                          '<td>#' +
-                                          esc(t.id) +
-                                          '</td>' +
-                                          '<td><strong>' +
-                                          esc(t.order_number || '—') +
-                                          '</strong></td>' +
-                                          '<td>' +
-                                          esc(t.customer_name || 'Buyer') +
-                                          '</td>' +
-                                          '<td>' +
-                                          dtBadge(String(t.gateway || 'direct_upi').toUpperCase(), 'amber') +
-                                          '</td>' +
-                                          '<td><strong>' +
-                                          inr(t.amount || 0) +
-                                          '</strong></td>' +
-                                          '<td><code>' +
-                                          esc(t.utr_number || t.gateway_payment_id || 'Awaiting UTR') +
-                                          '</code></td>' +
-                                          '<td>' +
-                                          esc((t.created_at || '').slice(0, 16)) +
-                                          '</td>' +
-                                          '<td style="text-align:right;white-space:nowrap;">' +
-                                          '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-approve-utr="' +
-                                          esc(t.id) +
-                                          '" data-order-num="' +
-                                          esc(t.order_number || '') +
-                                          '">Approve UTR</button> ' +
-                                          '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-reject-utr="' +
-                                          esc(t.id) +
-                                          '" data-order-num="' +
-                                          esc(t.order_number || '') +
-                                          '">Reject</button>' +
-                                          '</td></tr>'
-                                      );
-                                  })
-                                  .join('')
-                            : '<tr><td colspan="8" style="text-align:center;padding:28px;color:#15803D;font-weight:700;">Zero pending UPI / UTR verifications! All settlements clear.</td></tr>';
-                        pBody.querySelectorAll('[data-approve-utr]').forEach(function (btn) {
-                            btn.addEventListener('click', function () {
-                                fetch('/api/payments.php', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        action: 'approve_utr',
-                                        transaction_id: Number(btn.getAttribute('data-approve-utr')),
-                                        order_number: btn.getAttribute('data-order-num'),
-                                    }),
-                                }).then(function () {
-                                    window.location.reload();
-                                });
-                            });
-                        });
-                        pBody.querySelectorAll('[data-reject-utr]').forEach(function (btn) {
-                            btn.addEventListener('click', function () {
-                                fetch('/api/payments.php', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        action: 'reject_utr',
-                                        transaction_id: Number(btn.getAttribute('data-reject-utr')),
-                                        order_number: btn.getAttribute('data-order-num'),
-                                        reason: 'UTR mismatch rejected by admin',
-                                    }),
-                                }).then(function () {
-                                    window.location.reload();
-                                });
-                            });
-                        });
                     }
                 } else if (path.indexOf('/admin/payments/successful') === 0) {
                     var cap = txs.filter(function (t) {
@@ -233,7 +150,7 @@
                                           '</td><td><strong>' +
                                           inr(t.amount || 0) +
                                           '</strong></td><td><code>' +
-                                          esc(t.utr_number || t.gateway_payment_id || '—') +
+                                          esc(t.utr_reference || t.utr_number || t.gateway_payment_id || '—') +
                                           '</code></td><td>' +
                                           esc((t.created_at || '').slice(0, 16)) +
                                           '</td><td>' +
@@ -265,7 +182,7 @@
                                           '</td><td><strong>' +
                                           inr(t.amount || 0) +
                                           '</strong></td><td><code>' +
-                                          esc(t.gateway_payment_id || t.utr_number || '—') +
+                                          esc(t.gateway_payment_id || t.utr_reference || t.utr_number || '—') +
                                           '</code></td><td>' +
                                           esc((t.created_at || '').slice(0, 16)) +
                                           '</td><td>' +
@@ -447,7 +364,7 @@
                                           '</td><td>' +
                                           dtBadge(String(t.status || '').toUpperCase(), 'gold') +
                                           '</td><td><code>' +
-                                          esc(t.gateway_payment_id || t.utr_number || '—') +
+                                          esc(t.gateway_payment_id || t.utr_reference || t.utr_number || '—') +
                                           '</code></td><td>' +
                                           esc((t.created_at || '').slice(0, 16)) +
                                           '</td></tr>'
