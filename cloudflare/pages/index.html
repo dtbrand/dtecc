@@ -49,7 +49,7 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#8A681F">
     <meta name="csrf-token" content="01bcdb284202354958b4d10b6a1fe2da97c32afdacbd0522ed276059be572df5">
-    <link rel="stylesheet" href="/assets/css/home.css?v=mob15">
+    <link rel="stylesheet" href="/assets/css/home.css?v=mob16">
     <style>
         body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
     </style>
@@ -3908,7 +3908,7 @@ body.sort-open .home-smart-bottom-footer {
                 <img src="/assets/images/logo.webp" onerror="this.onerror=null; this.src='/assets/images/logo.png';" alt="DT Brand's" class="home-menu-logo" decoding="async">
             </a>
             <button class="dt-btn dt-btn-pale home-menu-close-btn" onclick="toggleHomeMobileMenu(false)" aria-label="Close Menu">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
         </div>
 
@@ -3932,7 +3932,7 @@ body.sort-open .home-smart-bottom-footer {
             <div class="home-menu-search-box" id="homeMenuSearchBox">
                 <form class="home-menu-search-wrap" onsubmit="event.preventDefault(); var q=document.getElementById('homeDrawerSearchInput').value.trim(); if(q){ toggleHomeMobileMenu(false); window.location.href='/shop.php?search=' + encodeURIComponent(q); }">
                     <div class="home-menu-search-field-wrap">
-                        <input type="search" id="homeDrawerSearchInput" class="home-menu-search-input" placeholder="Search sarees, silk, SKU, fabric..." oninput="window.handleHomeDrawerSearchInput(this.value)" onfocus="if(this.value.trim().length>=1){window.handleHomeDrawerSearchInput(this.value);}" autocomplete="off" />
+                        <input type="text" inputmode="search" enterkeyhint="search" id="homeDrawerSearchInput" class="home-menu-search-input" placeholder="Search sarees, silk, SKU, fabric..." oninput="window.handleHomeDrawerSearchInput(this.value)" onfocus="if(this.value.trim().length>=1){window.handleHomeDrawerSearchInput(this.value);}" autocomplete="off" />
                         <button type="button" id="homeDrawerSearchClear" class="home-menu-search-clear" onclick="window.clearHomeDrawerSearch()" aria-label="Clear search" style="display:none;">
                             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                         </button>
