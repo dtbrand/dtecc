@@ -1521,20 +1521,19 @@
                 '">' +
                 escShopAttr(title) +
                 '</a></h3>' +
-                '<div class="card-info-text-row"><span class="card-colors-text">' +
-                cols.length +
-                (cols.length === 1 ? ' Colour' : ' Colours') +
-                '</span><span class="card-sizes-text">' +
-                escShopAttr(szs.join(', ')) +
-                '</span></div>' +
-                '<div class="card-price-row"><span class="card-price">₹' +
+                '<div class="card-price-row">' +
+                '<div class="card-price-left"><span class="card-price">₹' +
                 Math.round(price).toLocaleString('en-IN') +
                 '</span>' +
                 (oldP > price
                     ? '<span class="card-old-price">₹' + Math.round(oldP).toLocaleString('en-IN') + '</span>'
                     : '') +
                 (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
-                '</div></div>';
+                '</div>' +
+                '<span class="card-colors-text">' +
+                cols.length +
+                (cols.length === 1 ? ' Colour' : ' Colours') +
+                '</span></div></div>';
             if (pGrid.firstChild) pGrid.insertBefore(art, pGrid.firstChild);
             else pGrid.appendChild(art);
         });

@@ -2885,3 +2885,104 @@ input[type='range'].sf-range::-moz-range-thumb {
         height: 18px !important;
     }
 }
+
+/* Shop Cards Wave 56: bottom-left luxury photo badge, Flipkart-style price LEFT & Colours RIGHT, no Free Size */
+.products-grid .card-badge {
+    top: auto !important;
+    bottom: 8px !important;
+    left: 8px !important;
+    right: auto !important;
+    background: linear-gradient(135deg, rgba(18, 15, 11, 0.8) 0%, rgba(44, 34, 18, 0.82) 100%) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    color: #f8e5a0 !important;
+    border: 1px solid rgba(212, 175, 55, 0.58) !important;
+    border-radius: 6px !important;
+    padding: 3px 8px !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24) !important;
+    max-width: calc(100% - 46px) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.products-grid .card-sizes-text,
+.products-grid .card-info-text-row {
+    display: none !important;
+}
+.products-grid .card-price-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    margin-top: 3px !important;
+}
+.products-grid .card-price-left {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+    flex-wrap: wrap !important;
+}
+.products-grid .card-price {
+    font-family: var(--font-sans, 'Inter', sans-serif) !important;
+    font-size: 1.02rem !important;
+    font-weight: 900 !important;
+    color: #111827 !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.1 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+.products-grid .card-old-price {
+    font-size: 0.72rem !important;
+    color: #878787 !important;
+    text-decoration: line-through !important;
+    font-weight: 500 !important;
+}
+.products-grid .card-price-discount {
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    color: #15803d !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+.products-grid .card-colors-text {
+    font-size: 0.64rem !important;
+    font-weight: 700 !important;
+    color: #7c5812 !important;
+    background: #faf4e4 !important;
+    border: 1px solid rgba(138, 104, 31, 0.26) !important;
+    border-radius: 999px !important;
+    padding: 2px 7px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+}
+@media (max-width: 767px) {
+    .products-grid .card-badge {
+        bottom: 6px !important;
+        left: 6px !important;
+        padding: 2px 6px !important;
+        font-size: 0.54rem !important;
+        border-radius: 5px !important;
+    }
+    .products-grid .card-price {
+        font-size: 0.94rem !important;
+    }
+    .products-grid .card-old-price {
+        font-size: 0.64rem !important;
+    }
+    .products-grid .card-price-discount {
+        font-size: 0.6rem !important;
+    }
+    .products-grid .card-colors-text {
+        font-size: 0.58rem !important;
+        padding: 1.5px 6px !important;
+    }
+}
