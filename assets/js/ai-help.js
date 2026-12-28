@@ -1321,7 +1321,14 @@
     }
 
     function normalizeLauncher() {
+        var p = (typeof location !== 'undefined' && location.pathname) || '/';
+        var isHome = p === '/' || p === '/index.php' || p === '/index.html';
         document.querySelectorAll('.dt-ai-launcher').forEach(function (btn) {
+            if (!isHome) {
+                btn.style.display = 'none';
+                btn.remove();
+                return;
+            }
             btn.setAttribute('aria-label', 'Help');
             var sp = btn.querySelector('span');
             if (sp) sp.textContent = 'Help';

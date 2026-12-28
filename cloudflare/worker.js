@@ -1631,6 +1631,14 @@ ${pdpBootstrapLines}
     const instantSplashBody =
         `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
+    if (templateName !== 'index.html') {
+        html = html
+            .replace(/<footer\b[^>]*id=["']dtMasterFooter["'][^>]*>[\s\S]*?<\/footer>/i, '')
+            .replace(/<button\b[^>]*class=["'][^"']*\bdt-ai-launcher\b[^"']*["'][^>]*>[\s\S]*?<\/button>/gi, '')
+            .replace(/<script\b[^>]*src=["']\/assets\/js\/ai-help\.js[^"']*["'][^>]*><\/script>/gi, '')
+            .replace(/<link\b[^>]*href=["']\/assets\/css\/dt-shared-ai-launcher\.css[^"']*["'][^>]*>/gi, '');
+    }
+
     html = applyBrandHtml(html, storeBrand);
     if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
         html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
