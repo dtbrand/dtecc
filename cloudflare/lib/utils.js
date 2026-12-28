@@ -979,6 +979,10 @@ export function normalizeProduct(row, userRole = 'guest') {
         isPurchasable && strikePrice > effectivePrice && strikePrice > 0
             ? Math.round(((strikePrice - effectivePrice) / strikePrice) * 100)
             : 0;
+    const saveAmount =
+        isPurchasable && strikePrice > effectivePrice && strikePrice > 0
+            ? Math.round(strikePrice - effectivePrice)
+            : 0;
 
     const cleanPrimary = String(row.primary_image || '').trim();
     const rawGallery = safeParseJsonArray(row.gallery_json, cleanPrimary ? [cleanPrimary] : []);
@@ -1097,6 +1101,8 @@ export function normalizeProduct(row, userRole = 'guest') {
         is_single_piece: sellingType === 'single_piece',
         wholesaler_mcq: wholesalerMcq,
         discount,
+        discount_percent: discount,
+        save_amount: saveAmount,
         moq: sellingType === 'full_set' ? Math.max(1, Number(row.moq_full_set || 1)) : Number(row.moq_single || 1),
         moq_single: Number(row.moq_single || 1),
         moq_half_set: Number(row.moq_half_set || 0),
@@ -1143,6 +1149,8 @@ export function normalizeProduct(row, userRole = 'guest') {
     };
 
     if (role === 'guest' || role === 'customer') {
+        // Never leak a lower wholesale/trade price to guests or retail customers via mrp.
+        out.mrp = isPurchasable ? (strikePrice > effectivePrice ? strikePrice : effectivePrice) : 0;
         delete out.wholesale_price;
         delete out.wholesale_sale_price;
         delete out.effective_wholesale_price;
@@ -1169,6 +1177,7 @@ export function normalizeProduct(row, userRole = 'guest') {
             delete out.effective_customer_price;
         }
     } else if (role === 'reseller') {
+        out.mrp = isPurchasable ? Math.max(mrp, strikePrice, effectivePrice) : 0;
         delete out.wholesale_price;
         delete out.wholesale_sale_price;
         delete out.effective_wholesale_price;
@@ -1197,6 +1206,7 @@ export function normalizeProduct(row, userRole = 'guest') {
             out.reseller_price = reseller > 0 ? reseller : retail;
         }
     } else if (role === 'retailer') {
+        out.mrp = isPurchasable ? Math.max(mrp, strikePrice, effectivePrice) : 0;
         delete out.wholesale_price;
         delete out.wholesale_sale_price;
         delete out.effective_wholesale_price;
@@ -1213,6 +1223,7 @@ export function normalizeProduct(row, userRole = 'guest') {
         delete out.boutique_margin;
         delete out.reseller_margin;
     } else if (role === 'wholesale') {
+        out.mrp = isPurchasable ? Math.max(mrp, strikePrice, effectivePrice) : 0;
         delete out.reseller_price;
         delete out.reseller_sale_price;
         delete out.effective_reseller_price;

@@ -288,20 +288,18 @@ async function handleProducts(request, url, env, session, path) {
             }
 
             const slug = await ensureUniqueProductSlug(env, body.slug || `${title}-${sku}` || title);
-            const mrp = Number(body.mrp || 0) > 0 ? Number(body.mrp) : retail;
-
             const isFullSet = sellingType === 'full_set';
             const wholesaleRaw = Number(body.wholesale_price || 0);
             const resellerRaw = Number(body.reseller_price || 0);
             const wholesale = isFullSet ? wholesaleRaw : wholesaleRaw > 0 ? wholesaleRaw : retail;
             const reseller = isFullSet ? 0 : resellerRaw > 0 ? resellerRaw : retail;
-            const customerPrice = isFullSet ? 0 : Number(body.customer_price || 0);
-            const customerSalePrice = isFullSet ? 0 : Number(body.customer_sale_price || 0);
-            const retailerSalePrice = isFullSet ? 0 : Number(body.retailer_sale_price || 0);
-            const resellerSalePrice = isFullSet ? 0 : Number(body.reseller_sale_price || 0);
-            const wholesaleSalePrice = isFullSet ? 0 : Number(body.wholesale_sale_price || 0);
+            const customerPrice = isFullSet ? 0 : Math.max(0, Number(body.customer_price || 0));
+            const rawCustomerSale = isFullSet ? 0 : Math.max(0, Number(body.customer_sale_price || 0));
+            const rawRetailerSale = isFullSet ? 0 : Math.max(0, Number(body.retailer_sale_price || 0));
+            const rawResellerSale = isFullSet ? 0 : Math.max(0, Number(body.reseller_sale_price || 0));
+            const rawWholesaleSale = isFullSet ? 0 : Math.max(0, Number(body.wholesale_sale_price || 0));
             const fsRetailer = isFullSet ? (fsRetailerInput > 0 ? fsRetailerInput : retail) : 0;
-            const fsRetailerSale = isFullSet ? Number(body.full_set_retailer_sale_price || 0) : 0;
+            const rawFsRetailerSale = isFullSet ? Math.max(0, Number(body.full_set_retailer_sale_price || 0)) : 0;
             const fsWholesale = isFullSet
                 ? Number(body.full_set_wholesale_price || 0) > 0
                     ? Number(body.full_set_wholesale_price)
@@ -309,7 +307,35 @@ async function handleProducts(request, url, env, session, path) {
                       ? wholesale
                       : fsRetailer
                 : 0;
-            const fsWholesaleSale = isFullSet ? Number(body.full_set_wholesale_sale_price || 0) : 0;
+            const rawFsWholesaleSale = isFullSet ? Math.max(0, Number(body.full_set_wholesale_sale_price || 0)) : 0;
+            const priceWarnings = [];
+            const custBase = customerPrice > 0 ? customerPrice : retail;
+            const customerSalePrice =
+                rawCustomerSale > 0 && rawCustomerSale >= custBase
+                    ? (priceWarnings.push('Customer sale price ignored because it was not lower than the regular price.'), 0)
+                    : rawCustomerSale;
+            const retailerSalePrice =
+                rawRetailerSale > 0 && rawRetailerSale >= retail
+                    ? (priceWarnings.push('Trade sale price ignored because it was not lower than the regular price.'), 0)
+                    : rawRetailerSale;
+            const resellerSalePrice =
+                rawResellerSale > 0 && rawResellerSale >= reseller
+                    ? (priceWarnings.push('Reseller sale price ignored because it was not lower than the reseller price.'), 0)
+                    : rawResellerSale;
+            const wholesaleSalePrice =
+                rawWholesaleSale > 0 && rawWholesaleSale >= wholesale
+                    ? (priceWarnings.push('Wholesale sale price ignored because it was not lower than the wholesale price.'), 0)
+                    : rawWholesaleSale;
+            const fsRetailerSale =
+                rawFsRetailerSale > 0 && rawFsRetailerSale >= fsRetailer
+                    ? (priceWarnings.push('Full set sale price ignored because it was not lower than the full set price.'), 0)
+                    : rawFsRetailerSale;
+            const fsWholesaleSale =
+                rawFsWholesaleSale > 0 && rawFsWholesaleSale >= fsWholesale
+                    ? (priceWarnings.push('Full set wholesale sale price ignored because it was not lower than the full set wholesale price.'), 0)
+                    : rawFsWholesaleSale;
+            const defaultMrp = isFullSet ? Math.max(fsRetailer, retail) : Math.max(customerPrice, retail);
+            const mrp = Number(body.mrp || 0) > 0 ? Math.max(Number(body.mrp), defaultMrp) : defaultMrp;
 
             const subCatName = String(body.subcategory || body.sub_category || '').trim();
             let subCatId = Number(body.subcategory_id || 0);
@@ -394,8 +420,41 @@ async function handleProducts(request, url, env, session, path) {
                 .run();
             const newId = Number(res.meta?.last_row_id || 0);
             await syncProductMediaAndVariants(env, newId, sku, { mrp, retail, wholesale, reseller }, body);
+            bumpCatalogCacheVersion();
             await logAudit(env, session.admin.email, 'product_create', 'product', newId, `Created ${sku}`, request);
-            return jsonResponse({ success: true, id: newId, sku, slug, message: 'Product created in D1.' }, 201);
+            const savedSaleDisc = Math.max(0, Number(body.sale_price || 0));
+            const effCustSaved = isFullSet
+                ? 0
+                : customerSalePrice > 0
+                  ? customerSalePrice
+                  : Math.max(0, custBase - savedSaleDisc);
+            const strikeSaved = mrp > effCustSaved ? mrp : custBase > effCustSaved ? custBase : 0;
+            const saveAmtSaved = !isFullSet && strikeSaved > effCustSaved ? Math.round(strikeSaved - effCustSaved) : 0;
+            const discPctSaved =
+                !isFullSet && strikeSaved > effCustSaved && strikeSaved > 0
+                    ? Math.round(((strikeSaved - effCustSaved) / strikeSaved) * 100)
+                    : 0;
+            return jsonResponse(
+                {
+                    success: true,
+                    id: newId,
+                    sku,
+                    slug,
+                    version: 1,
+                    pricing_summary: {
+                        mrp,
+                        customer_price: custBase,
+                        customer_sale_price: customerSalePrice,
+                        effective_customer_price: effCustSaved,
+                        old_price: strikeSaved,
+                        save_amount: saveAmtSaved,
+                        discount_percent: discPctSaved,
+                    },
+                    warnings: priceWarnings,
+                    message: 'Product created in D1.',
+                },
+                201
+            );
         }
 
         if (action === 'update' || action === 'edit' || action === 'quick_edit' || action === 'toggle_featured') {
@@ -498,14 +557,6 @@ async function handleProducts(request, url, env, session, path) {
                     : String(cur.selling_type || 'single_piece');
             const isFullSet = nextSellingType === 'full_set';
             const nextRetail = Number(body.retail_price ?? body.price ?? cur.retail_price);
-            const nextMrp =
-                body.mrp === null || body.mrp === ''
-                    ? nextRetail
-                    : body.mrp !== undefined
-                      ? Number(body.mrp) > 0
-                          ? Number(body.mrp)
-                          : nextRetail
-                      : Number(cur.mrp || nextRetail);
             const nextWhl =
                 body.wholesale_price !== undefined
                     ? Math.max(0, Number(body.wholesale_price || 0))
@@ -519,7 +570,7 @@ async function handleProducts(request, url, env, session, path) {
                 : body.reseller_price !== undefined
                   ? Math.max(0, Number(body.reseller_price || 0))
                   : Number(cur.reseller_price ?? nextRetail);
-            const nextRetailerSale = isFullSet
+            const rawNextRetailerSale = isFullSet
                 ? 0
                 : body.retailer_sale_price !== undefined
                   ? Math.max(0, Number(body.retailer_sale_price || 0))
@@ -529,7 +580,7 @@ async function handleProducts(request, url, env, session, path) {
                 : body.customer_price !== undefined
                   ? Math.max(0, Number(body.customer_price || 0))
                   : Math.max(0, Number(cur.customer_price || 0));
-            const nextCustomerSalePrice = isFullSet
+            const rawNextCustomerSale = isFullSet
                 ? 0
                 : body.customer_sale_price !== undefined
                   ? Math.max(0, Number(body.customer_sale_price || 0))
@@ -544,12 +595,12 @@ async function handleProducts(request, url, env, session, path) {
                     : body.sale_discount !== undefined
                       ? Math.max(0, Number(body.sale_discount || 0))
                       : Math.max(0, Number(cur.sale_price || 0));
-            const nextResellerSale = isFullSet
+            const rawNextResellerSale = isFullSet
                 ? 0
                 : body.reseller_sale_price !== undefined
                   ? Math.max(0, Number(body.reseller_sale_price || 0))
                   : Math.max(0, Number(cur.reseller_sale_price || 0));
-            const nextWholesaleSale = isFullSet
+            const rawNextWholesaleSale = isFullSet
                 ? 0
                 : body.wholesale_sale_price !== undefined
                   ? Math.max(0, Number(body.wholesale_sale_price || 0))
@@ -559,7 +610,7 @@ async function handleProducts(request, url, env, session, path) {
                     ? Math.max(0, Number(body.full_set_retailer_price || 0))
                     : Number(cur.full_set_retailer_price || nextRetail)
                 : 0;
-            const nextFsRetailerSale = isFullSet
+            const rawNextFsRetailerSale = isFullSet
                 ? body.full_set_retailer_sale_price !== undefined
                     ? Math.max(0, Number(body.full_set_retailer_sale_price || 0))
                     : Math.max(0, Number(cur.full_set_retailer_sale_price || 0))
@@ -569,11 +620,46 @@ async function handleProducts(request, url, env, session, path) {
                     ? Math.max(0, Number(body.full_set_wholesale_price || 0))
                     : Number(cur.full_set_wholesale_price || nextWhl)
                 : 0;
-            const nextFsWholesaleSale = isFullSet
+            const rawNextFsWholesaleSale = isFullSet
                 ? body.full_set_wholesale_sale_price !== undefined
                     ? Math.max(0, Number(body.full_set_wholesale_sale_price || 0))
                     : Math.max(0, Number(cur.full_set_wholesale_sale_price || 0))
                 : 0;
+            const updateWarnings = [];
+            const nextCustBase = nextCustomerPrice > 0 ? nextCustomerPrice : nextRetail;
+            const nextCustomerSalePrice =
+                rawNextCustomerSale > 0 && rawNextCustomerSale >= nextCustBase
+                    ? (updateWarnings.push('Customer sale price ignored because it was not lower than the regular price.'), 0)
+                    : rawNextCustomerSale;
+            const nextRetailerSale =
+                rawNextRetailerSale > 0 && rawNextRetailerSale >= nextRetail
+                    ? (updateWarnings.push('Trade sale price ignored because it was not lower than the regular price.'), 0)
+                    : rawNextRetailerSale;
+            const nextResellerSale =
+                rawNextResellerSale > 0 && rawNextResellerSale >= nextRes
+                    ? (updateWarnings.push('Reseller sale price ignored because it was not lower than the reseller price.'), 0)
+                    : rawNextResellerSale;
+            const nextWholesaleSale =
+                rawNextWholesaleSale > 0 && rawNextWholesaleSale >= nextWhl
+                    ? (updateWarnings.push('Wholesale sale price ignored because it was not lower than the wholesale price.'), 0)
+                    : rawNextWholesaleSale;
+            const nextFsRetailerSale =
+                rawNextFsRetailerSale > 0 && rawNextFsRetailerSale >= nextFsRetailer
+                    ? (updateWarnings.push('Full set sale price ignored because it was not lower than the full set price.'), 0)
+                    : rawNextFsRetailerSale;
+            const nextFsWholesaleSale =
+                rawNextFsWholesaleSale > 0 && rawNextFsWholesaleSale >= nextFsWholesale
+                    ? (updateWarnings.push('Full set wholesale sale price ignored because it was not lower than the full set wholesale price.'), 0)
+                    : rawNextFsWholesaleSale;
+            const defaultNextMrp = isFullSet ? Math.max(nextFsRetailer, nextRetail) : Math.max(nextCustomerPrice, nextRetail);
+            const nextMrp =
+                body.mrp === null || body.mrp === ''
+                    ? defaultNextMrp
+                    : body.mrp !== undefined
+                      ? Number(body.mrp) > 0
+                          ? Math.max(Number(body.mrp), defaultNextMrp)
+                          : defaultNextMrp
+                      : Math.max(Number(cur.mrp || 0), defaultNextMrp);
             const nextPrimaryImg =
                 body.primary_image !== undefined || body.image !== undefined
                     ? String(body.primary_image ?? body.image ?? '').trim()
@@ -645,6 +731,17 @@ async function handleProducts(request, url, env, session, path) {
                 `Updated #${targetId}`,
                 request
             );
+            const effCustUpd = isFullSet
+                ? 0
+                : nextCustomerSalePrice > 0
+                  ? nextCustomerSalePrice
+                  : Math.max(0, nextCustBase - nextSaleDiscount);
+            const strikeUpd = nextMrp > effCustUpd ? nextMrp : nextCustBase > effCustUpd ? nextCustBase : 0;
+            const saveAmtUpd = !isFullSet && strikeUpd > effCustUpd ? Math.round(strikeUpd - effCustUpd) : 0;
+            const discPctUpd =
+                !isFullSet && strikeUpd > effCustUpd && strikeUpd > 0
+                    ? Math.round(((strikeUpd - effCustUpd) / strikeUpd) * 100)
+                    : 0;
             return jsonResponse({
                 success: true,
                 id: targetId,
@@ -653,6 +750,16 @@ async function handleProducts(request, url, env, session, path) {
                 version: Number(cur.version || 1) + 1,
                 is_featured: nextFeatured === 1,
                 is_bestseller: nextBestseller === 1,
+                pricing_summary: {
+                    mrp: nextMrp,
+                    customer_price: nextCustBase,
+                    customer_sale_price: nextCustomerSalePrice,
+                    effective_customer_price: effCustUpd,
+                    old_price: strikeUpd,
+                    save_amount: saveAmtUpd,
+                    discount_percent: discPctUpd,
+                },
+                warnings: updateWarnings,
                 message: 'Product updated in D1.',
             });
         }

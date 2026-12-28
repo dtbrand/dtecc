@@ -626,15 +626,35 @@
             payload.wholesale_sale_price = whsSale;
             payload.customer_price = val('pFormCustomerPrice') ? num('pFormCustomerPrice') : null;
             payload.customer_sale_price = val('pFormCustomerSalePrice') ? num('pFormCustomerSalePrice') : null;
+            var custBaseCheck = payload.customer_price && payload.customer_price > 0 ? payload.customer_price : tradePrice;
+            if (payload.customer_sale_price !== null && payload.customer_sale_price >= custBaseCheck) {
+                toast('Customer Sale Price must be lower than Customer Price (₹' + custBaseCheck + ').', 'error');
+                var csEl = document.getElementById('pFormCustomerSalePrice');
+                if (csEl) csEl.focus();
+                return;
+            }
+            if (tradeSale !== null && tradeSale >= tradePrice) {
+                toast('Trade Sale Price must be lower than Trade Price (₹' + tradePrice + ').', 'error');
+                var tsEl = document.getElementById('pFormRetailerSalePrice');
+                if (tsEl) tsEl.focus();
+                return;
+            }
             payload.full_set_retailer_price = null;
             payload.full_set_retailer_sale_price = null;
             payload.full_set_wholesale_price = null;
             payload.full_set_wholesale_sale_price = null;
+            payload.mrp = Math.max(custBaseCheck, tradePrice);
         } else {
             var fsPrice = num('pFormFullSetRetailerPrice') || retail;
             var fsSale = val('pFormFullSetRetailerSalePrice') ? num('pFormFullSetRetailerSalePrice') : null;
             var fsWhsPrice = val('pFormFullSetWholesalePrice') ? num('pFormFullSetWholesalePrice') : fsPrice;
             var fsWhsSaleVal = val('pFormFullSetWholesaleSalePrice') ? num('pFormFullSetWholesaleSalePrice') : fsSale;
+            if (fsSale !== null && fsSale >= fsPrice) {
+                toast('Full Set Sale Price must be lower than Full Set Price (₹' + fsPrice + ').', 'error');
+                var fssEl = document.getElementById('pFormFullSetRetailerSalePrice');
+                if (fssEl) fssEl.focus();
+                return;
+            }
             payload.retail_price = fsPrice;
             payload.price = fsPrice;
             payload.full_set_retailer_price = fsPrice;
@@ -648,9 +668,9 @@
             payload.reseller_sale_price = null;
             payload.wholesale_price = null;
             payload.wholesale_sale_price = null;
+            payload.mrp = Math.max(fsPrice, fsWhsPrice);
         }
         payload.sale_price = val('pFormSalePrice') ? num('pFormSalePrice') : 0;
-        payload.mrp = null;
 
         addIf(payload, 'sku', 'pFormSku');
         addIf(payload, 'category', 'pFormCat');
@@ -700,7 +720,19 @@
                     var verField = document.getElementById('pFormVersion');
                     if (verField) verField.value = String(res.version);
                 }
-                toast(res.message || (isUpdate ? 'Product updated.' : 'Product created.'));
+                var savedMsg = res.message || (isUpdate ? 'Product updated.' : 'Product created.');
+                var ps = res.pricing_summary;
+                if (ps && ps.save_amount > 0 && ps.discount_percent > 0) {
+                    savedMsg +=
+                        ' Customer ₹' +
+                        Number(ps.effective_customer_price || 0).toLocaleString('en-IN') +
+                        ' (Save ₹' +
+                        Number(ps.save_amount).toLocaleString('en-IN') +
+                        ' / ' +
+                        ps.discount_percent +
+                        '% OFF)';
+                }
+                toast(savedMsg, 'success');
                 var goId = isUpdate ? productId : res.id || res.product_id || 0;
                 if (!isUpdate && goId > 0) {
                     setTimeout(function () {
@@ -724,7 +756,11 @@
             headers: {
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-Token': window.DT_CSRF_TOKEN || '',
+                'X-CSRF-Token':
+                    window.DT_ADMIN_CSRF_TOKEN ||
+                    window.DT_CSRF_TOKEN ||
+                    (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                    '',
             },
             body: JSON.stringify(payload),
         })
