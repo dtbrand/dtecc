@@ -1146,6 +1146,49 @@ async function getEdgeLiveBanners(env) {
     return _edgeBannerCache;
 }
 
+function stripElementById(html, id, tagName = 'div') {
+    const escapedId = String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const openIdRe = new RegExp(
+        `<${tagName}\\b(?:"[^"]*"|'[^']*'|[^'">])*\\bid=["']${escapedId}["'](?:"[^"]*"|'[^']*'|[^'">])*>`,
+        'gi'
+    );
+    const tokenRe = new RegExp(
+        `<(/?)${tagName}\\b(?:"[^"]*"|'[^']*'|[^'">])*>`,
+        'gi'
+    );
+    let out = html;
+    let safety = 0;
+    while (safety++ < 10) {
+        openIdRe.lastIndex = 0;
+        const m = openIdRe.exec(out);
+        if (!m) break;
+        const start = m.index;
+        let depth = 0;
+        let end = -1;
+        tokenRe.lastIndex = start;
+        let t;
+        while ((t = tokenRe.exec(out)) !== null) {
+            const isClose = t[1] === '/';
+            const isSelfClose = !isClose && /\/\s*>$/.test(t[0]);
+            if (isClose) {
+                depth--;
+                if (depth === 0) {
+                    end = tokenRe.lastIndex;
+                    break;
+                }
+            } else if (!isSelfClose) {
+                depth++;
+            } else if (depth === 0) {
+                end = tokenRe.lastIndex;
+                break;
+            }
+        }
+        if (end === -1) break;
+        out = out.slice(0, start) + out.slice(end);
+    }
+    return out;
+}
+
 async function servePageTemplate(url, env, session, templateName, extraOptions = {}) {
     const isPortalAuthorized =
         templateName === 'wholesale.html'
@@ -1632,8 +1675,11 @@ ${pdpBootstrapLines}
         `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
     if (templateName !== 'index.html') {
+        html = stripElementById(html, 'dtMasterFooter', 'footer');
+        html = stripElementById(html, 'dtAiHelpDrawer', 'div');
+        html = stripElementById(html, 'dtWaAiBackdrop', 'div');
+        html = stripElementById(html, 'dtWaAiLightbox', 'div');
         html = html
-            .replace(/<footer\b[^>]*id=["']dtMasterFooter["'][^>]*>[\s\S]*?<\/footer>/i, '')
             .replace(/<button\b[^>]*class=["'][^"']*\bdt-ai-launcher\b[^"']*["'][^>]*>[\s\S]*?<\/button>/gi, '')
             .replace(/<script\b[^>]*src=["']\/assets\/js\/ai-help\.js[^"']*["'][^>]*><\/script>/gi, '')
             .replace(/<link\b[^>]*href=["']\/assets\/css\/dt-shared-ai-launcher\.css[^"']*["'][^>]*>/gi, '');
