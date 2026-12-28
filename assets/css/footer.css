@@ -4048,6 +4048,111 @@ html.dt-slow-net .dt-scroll-sec {
         height: 17px;
     }
 }
+/* ══ Wave 57: Global Sleek 1-Line Left-Side Deduplicated Toast Pill (ALL Pages) ══ */
+#toastContainer,
+.toast-container,
+#dtToastContainer,
+.dt-toast-container,
+#wsToastContainer,
+.ws-toast-container {
+    position: fixed !important;
+    left: 12px !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: 84px !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0 !important;
+    max-width: min(86vw, 310px) !important;
+    width: auto !important;
+    z-index: 99999 !important;
+    pointer-events: none !important;
+}
+#toastContainer > *:not(:last-child),
+.toast-container > *:not(:last-child),
+#dtToastContainer > *:not(:last-child),
+.dt-toast-container > *:not(:last-child),
+#wsToastContainer > *:not(:last-child),
+.ws-toast-container > *:not(:last-child) {
+    display: none !important;
+}
+#toastContainer > *,
+.toast-container > *,
+#dtToastContainer > *,
+.dt-toast-container > *,
+#wsToastContainer > *,
+.ws-toast-container > *,
+.dt-toast,
+.ws-toast,
+.toast {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: min(84vw, 300px) !important;
+    padding: 7px 12px !important;
+    border-radius: 999px !important;
+    background: rgba(18, 16, 13, 0.92) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    color: #f8f3e6 !important;
+    border: 1px solid rgba(212, 175, 55, 0.48) !important;
+    border-left: 3px solid #d4af37 !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24) !important;
+    font-family: 'Inter', system-ui, sans-serif !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+#toastContainer > * span,
+#dtToastContainer > * span,
+#wsToastContainer > * span,
+.dt-toast span,
+.ws-toast span,
+.toast span {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    color: #f8f3e6 !important;
+    font-size: 0.72rem !important;
+    line-height: 1.2 !important;
+}
+#toastContainer > * button,
+#dtToastContainer > * button,
+#wsToastContainer > * button,
+.dt-toast-close,
+.toast-close {
+    display: none !important;
+}
+#toastContainer > * svg,
+#dtToastContainer > * svg,
+#wsToastContainer > * svg,
+.dt-toast svg,
+.ws-toast svg,
+.toast svg {
+    width: 13px !important;
+    height: 13px !important;
+    flex-shrink: 0 !important;
+}
+@media (min-width: 1024px) {
+    #toastContainer,
+    .toast-container,
+    #dtToastContainer,
+    .dt-toast-container,
+    #wsToastContainer,
+    .ws-toast-container {
+        left: 20px !important;
+        bottom: 24px !important;
+    }
+}
+
 body:has(#mfOverlay.open) #dtBackToTopBtn,
 body:has(#sortSheet.open) #dtBackToTopBtn,
 body:has(#reelsModalOverlay.open) #dtBackToTopBtn,

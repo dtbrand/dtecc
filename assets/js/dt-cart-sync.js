@@ -63,35 +63,56 @@
         }
     }
 
-    // ── Toast Notification ──────────────────────────────────────────────────
+    // ── Toast Notification (Wave 57: single 1-line left-side pill, strict dedup) ──
+    var _lastToastText = '';
+    var _lastToastTs = 0;
+    function _clearAllToastContainers() {
+        ['toastContainer', 'dtToastContainer', 'wsToastContainer'].forEach(function (cid) {
+            var el = document.getElementById(cid);
+            if (el) el.innerHTML = '';
+        });
+    }
     function dtToast(msg, type) {
+        var plain = String(msg || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+        if (!plain) return;
+        var now = Date.now();
+        if (plain.toLowerCase() === _lastToastText && now - _lastToastTs < 2500) return;
+        _lastToastText = plain.toLowerCase();
+        _lastToastTs = now;
+        _clearAllToastContainers();
+
         var tc = document.getElementById('toastContainer');
         if (!tc) {
             tc = document.createElement('div');
             tc.id = 'toastContainer';
-            tc.style.cssText =
-                'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;gap:8px;pointer-events:none;';
+            tc.className = 'toast-container';
             document.body.appendChild(tc);
         }
         var t = document.createElement('div');
-        var color = type === 'wish' ? '#15803D' : type === 'remove' ? '#DC2626' : '#B8860B';
-        t.style.cssText =
-            'background:#111827;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,0.35);border-left:3px solid ' +
-            color +
-            ';opacity:0;transform:translateY(10px);transition:all 0.25s ease;min-width:200px;pointer-events:none;';
-        t.innerHTML = msg;
+        t.className = 'dt-toast';
+        var dotColor = type === 'wish' || type === 'success' ? '#22C55E' : type === 'remove' || type === 'error' ? '#EF4444' : '#D4AF37';
+        t.style.borderLeftColor = dotColor;
+        var dot = document.createElement('span');
+        dot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:' + dotColor + ';flex-shrink:0;display:inline-block;';
+        var txt = document.createElement('span');
+        txt.textContent = plain;
+        t.appendChild(dot);
+        t.appendChild(txt);
         tc.appendChild(t);
+        t.style.opacity = '0';
+        t.style.transform = 'translateX(-12px)';
+        t.style.transition = 'all 0.2s ease';
         requestAnimationFrame(function () {
             t.style.opacity = '1';
-            t.style.transform = 'translateY(0)';
+            t.style.transform = 'translateX(0)';
         });
         setTimeout(function () {
             t.style.opacity = '0';
-            t.style.transform = 'translateY(10px)';
+            t.style.transform = 'translateX(-12px)';
             setTimeout(function () {
-                t.remove();
-            }, 300);
-        }, 2800);
+                if (t.parentNode) t.remove();
+            }, 220);
+        }, 2400);
     }
 
     // ── Helper: find product by id across all loaded catalogs ───────────────
@@ -1329,4 +1350,12 @@
     window.dtSyncBadges = dtSyncBadges;
     window.syncBadges = dtSyncBadges;
     window.dtToast = dtToast;
+    window.showToast = dtToast;
+    document.addEventListener('DOMContentLoaded', function () {
+        // Ensure page-level scripts (home.js/shop.js/singleproduct.js) also route through unified dedup pill toast
+        window.showToast = dtToast;
+    });
+    window.addEventListener('load', function () {
+        window.showToast = dtToast;
+    });
 })();

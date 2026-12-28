@@ -273,7 +273,7 @@
 
         if (allReelEntries.length === 0) {
             if (typeof window.showToast === 'function') {
-                window.showToast('No product videos have been uploaded yet.');
+                window.showToast('No videos uploaded yet');
             }
             return false;
         }
