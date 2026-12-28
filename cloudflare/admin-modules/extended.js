@@ -6,7 +6,13 @@
     'use strict';
     var C = window.__dtHydratorCore;
     if (!C) return;
-    var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    var esc = C.esc,
+        escJs = C.escJs,
+        inr = C.inr,
+        RUPEE_SVG = C.RUPEE_SVG,
+        qParam = C.qParam,
+        apiJson = C.apiJson,
+        path = C.path;
 
     // 12. EXTENDED MODULES HYDRATOR (Payments, Returns/Refunds, Reports,
     //     Pricing, Shipping, Customers Analytics/Segments, Marketing,
@@ -55,7 +61,8 @@
                         var st = String(t.status || '').toLowerCase();
                         var amt = Number(t.amount || 0);
                         if (st === 'captured' || st === 'paid') captured += amt;
-                        else if (['pending','authorized','awaiting_verification','rejected'].includes(st)) pendingAmt += amt;
+                        else if (['pending', 'authorized', 'awaiting_verification', 'rejected'].includes(st))
+                            pendingAmt += amt;
                         else if (st === 'refunded') refundedAmt += amt;
                         else if (st === 'failed') failedCnt++;
                     });
@@ -110,7 +117,13 @@
                                           inr(t.amount || 0) +
                                           '</strong></td>' +
                                           '<td><code style="font-size:11px;">' +
-                                          esc(t.utr_reference || t.utr_number || t.gateway_payment_id || t.gateway_order_id || '—') +
+                                          esc(
+                                              t.utr_reference ||
+                                                  t.utr_number ||
+                                                  t.gateway_payment_id ||
+                                                  t.gateway_order_id ||
+                                                  '—'
+                                          ) +
                                           '</code></td>' +
                                           '<td>' +
                                           esc((t.created_at || '').slice(0, 16)) +
@@ -1612,8 +1625,9 @@
         });
     }
 
-
     window.__dtHydratorModules = window.__dtHydratorModules || {};
-    window.__dtHydratorModules.extended = function () { hydrateExtendedModules(); };
+    window.__dtHydratorModules.extended = function () {
+        hydrateExtendedModules();
+    };
     window.__dtHydratorModules.extended();
 })();

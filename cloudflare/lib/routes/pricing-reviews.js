@@ -16,10 +16,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
     const { requireAdmin } = deps;
     if (path === '/api/search.php' || path === '/api/search') {
         const rawQ = String(
-            url.searchParams.get('q') ||
-                url.searchParams.get('query') ||
-                url.searchParams.get('search') ||
-                ''
+            url.searchParams.get('q') || url.searchParams.get('query') || url.searchParams.get('search') || ''
         )
             .replace(/[\u0000-\u001f\u007f<>]/g, '')
             .trim()
@@ -34,7 +31,10 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             "SELECT id, name, slug, image, products_count FROM categories WHERE status = 'active' ORDER BY display_order ASC"
         ).all();
         let categories = catRows.results || [];
-        const trendingCats = categories.slice(0, 6).map((c) => String(c.name || '').trim()).filter(Boolean);
+        const trendingCats = categories
+            .slice(0, 6)
+            .map((c) => String(c.name || '').trim())
+            .filter(Boolean);
         if (lowerQ.length >= 2)
             categories = categories.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(lowerQ)).slice(0, 5);
         else categories = categories.slice(0, 6);
@@ -43,7 +43,11 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         let products = (prodRows.results || []).map((r) => normalizeProduct(r, session.userRole));
         if (cat && cat.toLowerCase() !== 'all') {
             const normCat = cat.toLowerCase().replace(/(sarees|lehengas|kurtis)$/g, (m) => m.slice(0, -1));
-            products = products.filter((p) => String(p.category_name || '').toLowerCase().includes(normCat));
+            products = products.filter((p) =>
+                String(p.category_name || '')
+                    .toLowerCase()
+                    .includes(normCat)
+            );
         }
         if (lowerQ.length >= 3) {
             const tokens = lowerQ
@@ -65,8 +69,13 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         const uiProducts = products.slice(0, 18).map((p) => {
             const price = Math.round(Number(p.effective_price || p.price || 0));
             const oldPrice = Math.round(Number(p.old_price || p.mrp || 0));
-            const discPct = oldPrice > price && price > 0 ? Math.round(((oldPrice - price) / oldPrice) * 100) : Number(p.discount || 0);
-            const img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg');
+            const discPct =
+                oldPrice > price && price > 0
+                    ? Math.round(((oldPrice - price) / oldPrice) * 100)
+                    : Number(p.discount || 0);
+            const img = String(
+                p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg'
+            );
             return {
                 id: p.id,
                 title: p.title || p.name || 'Ethnic Attire',
@@ -87,7 +96,13 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
         // Only return matching categories that actually have live products when searching
         const activeCatSet = new Set(liveCatNames.map((n) => n.toLowerCase()));
         if (liveCatNames.length > 0 && !lowerQ) {
-            categories = categories.filter((c) => activeCatSet.has(String(c.name || '').trim().toLowerCase()));
+            categories = categories.filter((c) =>
+                activeCatSet.has(
+                    String(c.name || '')
+                        .trim()
+                        .toLowerCase()
+                )
+            );
         }
         const dataPayload = {
             total: products.length,

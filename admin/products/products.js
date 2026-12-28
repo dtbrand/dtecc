@@ -207,9 +207,11 @@
                 else if (t.indexOf('new arrivals') !== -1) sp.textContent = '(' + newArrCount + ')';
             });
 
-            document.querySelectorAll('#admNavProductsBadge, #admNavAllProductsBadge, .adm-nav-prod-count').forEach((el) => {
-                el.textContent = String(total);
-            });
+            document
+                .querySelectorAll('#admNavProductsBadge, #admNavAllProductsBadge, .adm-nav-prod-count')
+                .forEach((el) => {
+                    el.textContent = String(total);
+                });
             if (typeof window.syncAllProductsBadges === 'function') {
                 window.syncAllProductsBadges(total);
             }
@@ -267,7 +269,9 @@
 
         // ── Smoothly Remove Product Nodes Live Without Reload ──
         removeProductNodes: function (prodId) {
-            const idStr = String(prodId || '').replace('row-prod-', '').replace('card-prod-', '');
+            const idStr = String(prodId || '')
+                .replace('row-prod-', '')
+                .replace('card-prod-', '');
             const row = document.getElementById('row-prod-' + idStr);
             const card = document.getElementById('card-prod-' + idStr);
             if (row) {
@@ -302,7 +306,9 @@
 
         // ── Archive (Hide from Storefront safely as Draft — ZERO Reload) ──
         archiveProduct: function (rowId, productName) {
-            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            const prodId = String(rowId || '')
+                .replace('row-prod-', '')
+                .replace('card-prod-', '');
             if (!prodId) return;
             DTProducts.showToast(`Archiving "${productName || '#' + prodId}"...`, 'info');
             DTProducts.adminFetch('/api/products.php', {
@@ -329,7 +335,9 @@
 
         // ── Restore / Publish Draft Product Live — ZERO Reload ──
         restoreProduct: function (rowId, productName) {
-            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            const prodId = String(rowId || '')
+                .replace('row-prod-', '')
+                .replace('card-prod-', '');
             if (!prodId) return;
             DTProducts.showToast(`Publishing "${productName || '#' + prodId}"...`, 'info');
             DTProducts.adminFetch('/api/products.php', {
@@ -341,7 +349,10 @@
                     if (ok && data && data.success) {
                         DTProducts.setRowDraftState(prodId, false);
                         DTProducts.recomputeHubMetrics();
-                        DTProducts.showToast(`"${productName || 'Product #' + prodId}" is now live on storefront!`, 'success');
+                        DTProducts.showToast(
+                            `"${productName || 'Product #' + prodId}" is now live on storefront!`,
+                            'success'
+                        );
                     } else {
                         DTProducts.showToast((data && data.message) || 'Could not publish product.', 'error');
                     }
@@ -353,7 +364,9 @@
 
         // ── Trash / Direct Permanent Delete (ZERO Reload, NO Archive Popup) ──
         trashProduct: function (rowId, productName) {
-            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            const prodId = String(rowId || '')
+                .replace('row-prod-', '')
+                .replace('card-prod-', '');
             if (!prodId) return;
             DTProducts.confirmModal(
                 'Delete Product Permanently',
@@ -374,7 +387,10 @@
                             }
                         })
                         .catch(() => {
-                            DTProducts.showToast('Network error while deleting product. No changes were saved.', 'error');
+                            DTProducts.showToast(
+                                'Network error while deleting product. No changes were saved.',
+                                'error'
+                            );
                         });
                 },
                 'Delete Permanently',
@@ -384,7 +400,9 @@
 
         // ── Duplicate Product Row — ZERO Reload when hydrator supports it ──
         duplicateProduct: function (rowId) {
-            const prodId = String(rowId || '').replace('row-prod-', '').replace('card-prod-', '');
+            const prodId = String(rowId || '')
+                .replace('row-prod-', '')
+                .replace('card-prod-', '');
             DTProducts.showToast('Duplicating product in catalog...', 'info');
 
             DTProducts.adminFetch('/api/products.php', {
@@ -401,7 +419,10 @@
                             setTimeout(() => window.location.reload(), 300);
                         }
                     } else {
-                        DTProducts.showToast('Error duplicating: ' + ((data && data.message) || 'Unknown error'), 'error');
+                        DTProducts.showToast(
+                            'Error duplicating: ' + ((data && data.message) || 'Unknown error'),
+                            'error'
+                        );
                     }
                 })
                 .catch(() => {
@@ -461,9 +482,8 @@
                         .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
                         .then(({ ok, data }) => {
                             if (ok && data && data.success) {
-                                const delIds = Array.isArray(data.deleted_ids) && data.deleted_ids.length
-                                    ? data.deleted_ids
-                                    : ids;
+                                const delIds =
+                                    Array.isArray(data.deleted_ids) && data.deleted_ids.length ? data.deleted_ids : ids;
                                 delIds.forEach((id) => DTProducts.removeProductNodes(id));
                                 DTProducts.resetSelectionControls();
                                 DTProducts.showToast(

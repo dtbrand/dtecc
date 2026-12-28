@@ -11,7 +11,9 @@
     justify-content: center;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+    transition:
+        opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0.28s ease;
 }
 .reels-overlay.open {
     opacity: 1;
@@ -60,7 +62,9 @@ body.reels-open .dt-ai-launcher {
     flex-direction: column;
     transform: translateY(18px) scale(0.98);
     opacity: 0;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    transition:
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease;
 }
 .reels-overlay.open .reels-wrapper {
     transform: translateY(0) scale(1);
@@ -74,7 +78,9 @@ body.reels-open .dt-ai-launcher {
         max-height: min(92vh, 840px);
         border-radius: 24px;
         border: 1.5px solid rgba(212, 175, 55, 0.48);
-        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 244, 200, 0.12);
+        box-shadow:
+            0 28px 80px rgba(0, 0, 0, 0.72),
+            0 0 0 1px rgba(255, 244, 200, 0.12);
     }
 }
 
@@ -105,7 +111,9 @@ body.reels-open .dt-ai-launcher {
         justify-content: center;
         cursor: pointer;
         backdrop-filter: blur(10px);
-        transition: transform 0.16s ease, background 0.2s ease;
+        transition:
+            transform 0.16s ease,
+            background 0.2s ease;
     }
     .reels-dnav-btn:hover {
         background: linear-gradient(135deg, #c5a028, #8a681f);
@@ -168,8 +176,15 @@ body.reels-open .dt-ai-launcher {
     flex-shrink: 0;
 }
 @keyframes liveDotBlink {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.8); }
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.8);
+    }
 }
 .reels-counter-pill {
     display: inline-flex;
@@ -204,9 +219,14 @@ body.reels-open .dt-ai-launcher {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+    transition:
+        transform 0.16s ease,
+        background 0.2s ease,
+        border-color 0.2s ease;
 }
-.reels-icon-btn:active { transform: scale(0.92); }
+.reels-icon-btn:active {
+    transform: scale(0.92);
+}
 .reels-icon-btn:hover {
     background: rgba(197, 160, 40, 0.85);
     border-color: #f8de88;
@@ -231,7 +251,9 @@ body.reels-open .dt-ai-launcher {
     -ms-overflow-style: none;
     background: #0f0d0a;
 }
-.reels-track::-webkit-scrollbar { display: none; }
+.reels-track::-webkit-scrollbar {
+    display: none;
+}
 
 /* Single Reel Slide */
 .reel-slide {
@@ -276,7 +298,9 @@ body.reels-open .dt-ai-launcher {
     pointer-events: none;
     z-index: 28;
     opacity: 0;
-    transition: transform 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.28s ease;
+    transition:
+        transform 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+        opacity 0.28s ease;
 }
 .reel-heart-pop.active {
     transform: translate(-50%, -50%) scale(1.18) rotate(0deg);
@@ -301,7 +325,9 @@ body.reels-open .dt-ai-launcher {
     justify-content: center;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+        opacity 0.2s ease,
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 26;
 }
 .reel-play-state.show {
@@ -353,7 +379,9 @@ body.reels-open .dt-ai-launcher {
     justify-content: center;
     color: #ffffff;
     box-shadow: 0 5px 16px rgba(0, 0, 0, 0.42);
-    transition: background 0.18s ease, border-color 0.18s ease;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
 }
 .reel-action-btn-circle.liked {
     background: linear-gradient(135deg, #e11d48, #ff2a54);
@@ -517,10 +545,14 @@ body.reels-open .dt-ai-launcher {
     justify-content: center;
     gap: 7px;
     box-shadow: 0 8px 22px rgba(212, 175, 55, 0.34);
-    transition: transform 0.16s ease, filter 0.18s ease;
+    transition:
+        transform 0.16s ease,
+        filter 0.18s ease;
     white-space: nowrap;
 }
-.reel-atc-cta-btn:active { transform: scale(0.97); }
+.reel-atc-cta-btn:active {
+    transform: scale(0.97);
+}
 .reel-atc-cta-btn:disabled {
     background: rgba(255, 255, 255, 0.16);
     border-color: rgba(255, 255, 255, 0.28);
@@ -555,7 +587,9 @@ body.reels-open .dt-ai-launcher {
     backdrop-filter: blur(10px);
     white-space: nowrap;
 }
-.reel-view-cta-btn:active { transform: scale(0.96); }
+.reel-view-cta-btn:active {
+    transform: scale(0.96);
+}
 
 /* Thin Live Gold Progress Bar */
 .reel-progress-wrap {

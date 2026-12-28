@@ -539,12 +539,20 @@
             var thumbEl = document.getElementById('pdpSheetThumb');
             if (thumbEl) thumbEl.src = canonColorImg;
             if (typeof window.goToSlide === 'function') {
-                var imgs = document.querySelectorAll('#pdpSliderTrack .pdp-slide img, .pdp-gallery-track img, .pdp-gallery-slide img');
+                var imgs = document.querySelectorAll(
+                    '#pdpSliderTrack .pdp-slide img, .pdp-gallery-track img, .pdp-gallery-slide img'
+                );
                 var cKey = pdpNormMediaKey(canonColorImg);
                 for (var gi = 0; gi < imgs.length; gi++) {
                     var s = String(imgs[gi].getAttribute('src') || '');
                     var sKey = pdpNormMediaKey(s);
-                    if (s && (sKey === cKey || s === canonColorImg || s.indexOf(canonColorImg) !== -1 || canonColorImg.indexOf(s) !== -1)) {
+                    if (
+                        s &&
+                        (sKey === cKey ||
+                            s === canonColorImg ||
+                            s.indexOf(canonColorImg) !== -1 ||
+                            canonColorImg.indexOf(s) !== -1)
+                    ) {
                         window.goToSlide(gi);
                         break;
                     }
@@ -594,7 +602,9 @@
             if (currentProduct && currentProduct.selling_type === 'full_set') {
                 var pieces = Math.max(
                     1,
-                    Number(currentProduct.full_set_pieces || (currentProduct.variants ? currentProduct.variants.length : 1))
+                    Number(
+                        currentProduct.full_set_pieces || (currentProduct.variants ? currentProduct.variants.length : 1)
+                    )
                 );
                 fullSetBadge.textContent = currentQty * pieces + ' physical pieces';
             } else if (
@@ -1023,13 +1033,7 @@
             document.querySelectorAll('#pdpSliderTrack .pdp-slide img').forEach(function (img) {
                 var s = img.getAttribute('src') || img.src;
                 var k = pdpNormMediaKey(s);
-                if (
-                    s &&
-                    k &&
-                    s.indexOf('no-image.svg') === -1 &&
-                    s.indexOf('data:') !== 0 &&
-                    !seenLbKeys[k]
-                ) {
+                if (s && k && s.indexOf('no-image.svg') === -1 && s.indexOf('data:') !== 0 && !seenLbKeys[k]) {
                     seenLbKeys[k] = true;
                     lbMediaList.push({ kind: 'image', src: s, title: p.name || 'Photo' });
                 }
@@ -2304,7 +2308,9 @@
     }
 
     function resolvePdpColorImage(name, prod) {
-        var clean = String(name || '').trim().toLowerCase();
+        var clean = String(name || '')
+            .trim()
+            .toLowerCase();
         if (!clean || !prod || !Array.isArray(prod.variants)) return '';
         var hit = prod.variants.find(function (v) {
             return (
@@ -2411,10 +2417,14 @@
             ctx.drawImage(imgEl, 0, 0, 9, 8);
             var px = ctx.getImageData(0, 0, 9, 8).data;
             var lum = [];
-            var rS = 0, gS = 0, bS = 0;
+            var rS = 0,
+                gS = 0,
+                bS = 0;
             for (var i = 0; i < 72; i++) {
                 var o = i * 4;
-                rS += px[o]; gS += px[o + 1]; bS += px[o + 2];
+                rS += px[o];
+                gS += px[o + 1];
+                bS += px[o + 2];
                 lum.push(0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2]);
             }
             var bits = '';
@@ -2432,7 +2442,9 @@
     function pdpSignaturesMatch(a, b) {
         if (!a || !b) return false;
         if (Math.abs(a.ar - b.ar) > 0.08) return false;
-        var dr = a.rgb[0] - b.rgb[0], dg = a.rgb[1] - b.rgb[1], db = a.rgb[2] - b.rgb[2];
+        var dr = a.rgb[0] - b.rgb[0],
+            dg = a.rgb[1] - b.rgb[1],
+            db = a.rgb[2] - b.rgb[2];
         if (Math.sqrt(dr * dr + dg * dg + db * db) > 22) return false;
         var dist = 0;
         for (var i = 0; i < 64; i++) {
@@ -2470,7 +2482,11 @@
                     return;
                 }
                 var sig = pdpImgDHash(imgEl);
-                var rawSrc = String((sl.querySelector('img') && sl.querySelector('img').getAttribute('src')) || imgEl.getAttribute('src') || '');
+                var rawSrc = String(
+                    (sl.querySelector('img') && sl.querySelector('img').getAttribute('src')) ||
+                        imgEl.getAttribute('src') ||
+                        ''
+                );
                 var rawKey = pdpNormMediaKey(rawSrc);
                 if (!sig) return;
                 var match = null;
@@ -2491,17 +2507,23 @@
             if (dupSlideIdxs.length > 0) {
                 for (var d = dupSlideIdxs.length - 1; d >= 0; d--) {
                     var remIdx = dupSlideIdxs[d];
-                    if (slides[remIdx] && slides[remIdx].parentNode) slides[remIdx].parentNode.removeChild(slides[remIdx]);
-                    if (thumbs[remIdx] && thumbs[remIdx].parentNode) thumbs[remIdx].parentNode.removeChild(thumbs[remIdx]);
+                    if (slides[remIdx] && slides[remIdx].parentNode)
+                        slides[remIdx].parentNode.removeChild(slides[remIdx]);
+                    if (thumbs[remIdx] && thumbs[remIdx].parentNode)
+                        thumbs[remIdx].parentNode.removeChild(thumbs[remIdx]);
                 }
-                var remSlides = Array.prototype.slice.call(curTrack.querySelectorAll('.pdp-slide:not(.pdp-slide-empty)'));
+                var remSlides = Array.prototype.slice.call(
+                    curTrack.querySelectorAll('.pdp-slide:not(.pdp-slide-empty)')
+                );
                 remSlides.forEach(function (sEl, ni) {
                     sEl.setAttribute('data-idx', String(ni));
                     var im = sEl.querySelector('img');
                     if (im && im.alt) im.alt = im.alt.replace(/View \d+$/, 'View ' + (ni + 1));
                 });
                 if (curStrip) {
-                    var remThumbs = Array.prototype.slice.call(curStrip.querySelectorAll('.pdp-thumb-item:not(.pdp-thumb-video)'));
+                    var remThumbs = Array.prototype.slice.call(
+                        curStrip.querySelectorAll('.pdp-thumb-item:not(.pdp-thumb-video)')
+                    );
                     remThumbs.forEach(function (tEl, ni) {
                         tEl.setAttribute('data-idx', String(ni));
                         tEl.setAttribute('onclick', 'goToSlide(' + ni + ')');
@@ -2512,13 +2534,15 @@
                 totalSlides = Math.max(1, remSlides.length);
                 window.totalSlidesCount = totalSlides;
                 if (currentSlideIdx >= totalSlides) currentSlideIdx = 0;
-                if (counter) counter.textContent = (currentSlideIdx + 1) + ' / ' + totalSlides;
+                if (counter) counter.textContent = currentSlideIdx + 1 + ' / ' + totalSlides;
                 buildGalleryDots();
                 if (currentProduct && (!prodId || Number(currentProduct.id) === Number(prodId))) {
-                    var uniqueUrls = remSlides.map(function (sEl) {
-                        var im = sEl.querySelector('img');
-                        return String((im && im.getAttribute('src')) || '');
-                    }).filter(Boolean);
+                    var uniqueUrls = remSlides
+                        .map(function (sEl) {
+                            var im = sEl.querySelector('img');
+                            return String((im && im.getAttribute('src')) || '');
+                        })
+                        .filter(Boolean);
                     if (uniqueUrls.length > 0) {
                         currentProduct.images = uniqueUrls;
                         currentProduct.gallery = uniqueUrls;
@@ -2526,10 +2550,14 @@
                 }
             }
             if (pending > 0 && attempt < 18) {
-                setTimeout(function () { check(attempt + 1); }, 350);
+                setTimeout(function () {
+                    check(attempt + 1);
+                }, 350);
             }
         };
-        setTimeout(function () { check(0); }, 250);
+        setTimeout(function () {
+            check(0);
+        }, 250);
     }
 
     function hydratePdpDomFromProduct(prod) {
@@ -3074,14 +3102,23 @@
                     var targetImg = String(btnEl.getAttribute('data-mcq-img') || '').trim();
                     if (targetImg && typeof window.goToSlide === 'function') {
                         var canonTarget =
-                            (window._pdpImgCanonicalMap && window._pdpImgCanonicalMap[pdpNormMediaKey(targetImg)]) || targetImg;
+                            (window._pdpImgCanonicalMap && window._pdpImgCanonicalMap[pdpNormMediaKey(targetImg)]) ||
+                            targetImg;
                         var tKey = pdpNormMediaKey(canonTarget);
-                        var imgs = document.querySelectorAll('#pdpSliderTrack .pdp-slide img, .pdp-gallery-track img, .pdp-gallery-slide img');
+                        var imgs = document.querySelectorAll(
+                            '#pdpSliderTrack .pdp-slide img, .pdp-gallery-track img, .pdp-gallery-slide img'
+                        );
                         var foundIdx = -1;
                         for (var gi = 0; gi < imgs.length; gi++) {
                             var s = String(imgs[gi].getAttribute('src') || '');
                             var sKey = pdpNormMediaKey(s);
-                            if (s && (sKey === tKey || s === canonTarget || s.indexOf(canonTarget) !== -1 || canonTarget.indexOf(s) !== -1)) {
+                            if (
+                                s &&
+                                (sKey === tKey ||
+                                    s === canonTarget ||
+                                    s.indexOf(canonTarget) !== -1 ||
+                                    canonTarget.indexOf(s) !== -1)
+                            ) {
                                 foundIdx = gi;
                                 break;
                             }
@@ -3114,7 +3151,11 @@
                 mobBar.classList.toggle('is-hidden-for-gate', !isPurchasable);
             }
             if (mobAtcBtn && mobBuyBtn) {
-                var atcText = isFullSet ? 'Add Full Set To Bag' : isWholesale ? 'Add MCQ (' + wMcq + ' Pcs)' : 'Add To Bag';
+                var atcText = isFullSet
+                    ? 'Add Full Set To Bag'
+                    : isWholesale
+                      ? 'Add MCQ (' + wMcq + ' Pcs)'
+                      : 'Add To Bag';
                 var buyText = isFullSet ? 'Buy Full Set Now' : isWholesale ? 'Buy MCQ (' + wMcq + ' Pcs)' : 'Buy Now';
                 if (!inStock) {
                     mobAtcBtn.disabled = true;
@@ -3189,7 +3230,10 @@
             var matLines = pFabric ? ['Fabric: ' + pFabric] : [];
 
             var formatPdpRichLine = function (raw) {
-                var text = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+                var text = String(raw || '')
+                    .replace(/\r\n/g, '\n')
+                    .replace(/\r/g, '\n')
+                    .trim();
                 var safe = escPdpHtml(text);
                 safe = safe.replace(
                     /\s+(?=(?:FABRIC|SAREE\s+LENGTH|BLOUSE\s+PIECE|BLOUSE|LENGTH|WIDTH|WEIGHT|WORK|WEAVE|ZARI|PALLU|BORDER|SIZE|COLOU?RS?|OCCASION|WASH\s+CARE|CARE|RATE|PRICE|NOTE|QUALITY)\s*[:\-])/gi,
@@ -3217,7 +3261,11 @@
                         .map(function (ln, li) {
                             var isDescBody = sec[0] === 'Design Details' && li === 0 && ln === pDesc;
                             if (isDescBody) {
-                                return '<div class="pdp-myntra-list-item pdp-desc-formatted">' + formatPdpRichLine(ln) + '</div>';
+                                return (
+                                    '<div class="pdp-myntra-list-item pdp-desc-formatted">' +
+                                    formatPdpRichLine(ln) +
+                                    '</div>'
+                                );
                             }
                             return '<div class="pdp-myntra-list-item">' + formatPdpRichLine(ln) + '</div>';
                         })
@@ -3293,14 +3341,22 @@
                 pdpRoleLow === 'retailer' ||
                 pdpRoleLow === 'admin' ||
                 Boolean(window.isWholesaleUser);
-            var curCat = String(prod.category_name || prod.category || '').trim().toLowerCase();
-            var curSub = String(prod.subcategory || '').trim().toLowerCase();
-            var curFab = String(prod.fabric || '').trim().toLowerCase();
-            var curOcc = String(prod.occasion || '').trim().toLowerCase();
+            var curCat = String(prod.category_name || prod.category || '')
+                .trim()
+                .toLowerCase();
+            var curSub = String(prod.subcategory || '')
+                .trim()
+                .toLowerCase();
+            var curFab = String(prod.fabric || '')
+                .trim()
+                .toLowerCase();
+            var curOcc = String(prod.occasion || '')
+                .trim()
+                .toLowerCase();
             var curPrice = Number(prod.effective_price ?? prod.price ?? 0);
 
             if (!window.dtPdpRelSeed) {
-                window.dtPdpRelSeed = (((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1;
+                window.dtPdpRelSeed = ((Date.now() & 0xfffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
             }
             var pdpRelJitter = function (id) {
                 var x = (Number(window.dtPdpRelSeed || 1) ^ (Number(id || 0) * 2654435761)) >>> 0;
@@ -3315,33 +3371,59 @@
                           .filter(function (it) {
                               if (!it || Number(it.id) === Number(prod.id)) return false;
                               if (String(it.status || '').toLowerCase() === 'draft') return false;
-                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
+                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set')
+                                  return false;
                               return true;
                           })
                           .slice()
                           .sort(function (a, b) {
-                              var cA = curCat && String(a.category_name || a.category || '').trim().toLowerCase() === curCat ? 10 : 0;
-                              var cB = curCat && String(b.category_name || b.category || '').trim().toLowerCase() === curCat ? 10 : 0;
-                              return (cB + pdpRelJitter(b.id) * 2.5) - (cA + pdpRelJitter(a.id) * 2.5);
+                              var cA =
+                                  curCat &&
+                                  String(a.category_name || a.category || '')
+                                      .trim()
+                                      .toLowerCase() === curCat
+                                      ? 10
+                                      : 0;
+                              var cB =
+                                  curCat &&
+                                  String(b.category_name || b.category || '')
+                                      .trim()
+                                      .toLowerCase() === curCat
+                                      ? 10
+                                      : 0;
+                              return cB + pdpRelJitter(b.id) * 2.5 - (cA + pdpRelJitter(a.id) * 2.5);
                           })
                     : (Array.isArray(window.allProducts) ? window.allProducts : [])
                           .filter(function (it) {
                               if (!it || Number(it.id) === Number(prod.id)) return false;
                               if (String(it.status || '').toLowerCase() === 'draft') return false;
-                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set') return false;
+                              if (!pdpTradeOk && String(it.selling_type || '').toLowerCase() === 'full_set')
+                                  return false;
                               return true;
                           })
                           .map(function (it) {
                               var sc = 0;
-                              var rc = String(it.category_name || it.category || '').trim().toLowerCase();
-                              var rs = String(it.subcategory || '').trim().toLowerCase();
-                              var rf = String(it.fabric || '').trim().toLowerCase();
-                              var ro = String(it.occasion || '').trim().toLowerCase();
+                              var rc = String(it.category_name || it.category || '')
+                                  .trim()
+                                  .toLowerCase();
+                              var rs = String(it.subcategory || '')
+                                  .trim()
+                                  .toLowerCase();
+                              var rf = String(it.fabric || '')
+                                  .trim()
+                                  .toLowerCase();
+                              var ro = String(it.occasion || '')
+                                  .trim()
+                                  .toLowerCase();
                               var rp = Number(it.effective_price ?? it.price ?? 0);
                               if (curCat && rc && rc === curCat) sc += 10;
                               if (curSub && rs && rs === curSub) sc += 6;
                               if (curOcc && ro && ro === curOcc) sc += 5;
-                              if (curFab && rf && (rf === curFab || rf.indexOf(curFab) !== -1 || curFab.indexOf(rf) !== -1))
+                              if (
+                                  curFab &&
+                                  rf &&
+                                  (rf === curFab || rf.indexOf(curFab) !== -1 || curFab.indexOf(rf) !== -1)
+                              )
                                   sc += 4;
                               if (curPrice > 0 && rp > 0 && Math.abs(rp - curPrice) / curPrice <= 0.4) sc += 3;
                               if (it.has_video || (Array.isArray(it.videos) && it.videos.length > 0)) sc += 2;
@@ -3377,8 +3459,16 @@
                             Number(rel.is_new_arrival || 0) === 1 ||
                             rel.is_new_arrival === true ||
                             /new/i.test(String(rel.badge || ''));
-                        var rLow = rel.stock_qty !== undefined && Number(rel.stock_qty) > 0 && Number(rel.stock_qty) <= 5;
-                        var rAvailLbl = rel.in_stock === false ? 'Pre-Order' : rNew ? 'New Arrival' : rLow ? 'Low Stock' : 'In Stock';
+                        var rLow =
+                            rel.stock_qty !== undefined && Number(rel.stock_qty) > 0 && Number(rel.stock_qty) <= 5;
+                        var rAvailLbl =
+                            rel.in_stock === false
+                                ? 'Pre-Order'
+                                : rNew
+                                  ? 'New Arrival'
+                                  : rLow
+                                    ? 'Low Stock'
+                                    : 'In Stock';
                         var rHasVid = Boolean(rel.has_video || (Array.isArray(rel.videos) && rel.videos.length > 0));
                         return (
                             '<a href="/product.php?id=' +
@@ -3400,9 +3490,7 @@
                             '<div class="pdp-rel-cat-row"><span class="pdp-rel-cat">' +
                             escPdpHtml(rCat) +
                             '</span>' +
-                            (rDisc > 0
-                                ? '<span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span>'
-                                : '') +
+                            (rDisc > 0 ? '<span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span>' : '') +
                             '</div>' +
                             '<h3 class="pdp-rel-title">' +
                             escPdpHtml(rName) +
@@ -3477,7 +3565,8 @@
                 return (
                     String(v.status || 'active')
                         .toLowerCase()
-                        .trim() === 'active' && Number(v.stock_qty !== undefined ? v.stock_qty : prod.stock_qty || 0) > 0
+                        .trim() === 'active' &&
+                    Number(v.stock_qty !== undefined ? v.stock_qty : prod.stock_qty || 0) > 0
                 );
             });
             if (firstAvail) {
@@ -3491,7 +3580,10 @@
         var html = '';
 
         if (isFullSet) {
-            var fsList = Array.isArray(prod.full_set_variants) && prod.full_set_variants.length > 0 ? prod.full_set_variants : pVariants;
+            var fsList =
+                Array.isArray(prod.full_set_variants) && prod.full_set_variants.length > 0
+                    ? prod.full_set_variants
+                    : pVariants;
             html +=
                 '<div class="pdp-sheet-set-box">' +
                 '<div class="pdp-sheet-set-title">B2B Trade Full Set (' +
@@ -3548,7 +3640,9 @@
                         var sNm = wsv.size || wsv.size_name || 'Standard';
                         var cImg = String(wsv.image || '').trim();
                         var dot = cImg
-                            ? '<img src="' + escPdpHtml(cImg) + '" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
+                            ? '<img src="' +
+                              escPdpHtml(cImg) +
+                              '" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover;border:1px solid #D4AF37;flex-shrink:0;" />'
                             : '<span style="width:9px;height:9px;border-radius:50%;background:' +
                               escPdpHtml(resolvePdpColorHex(cNm, prod)) +
                               ';border:1px solid #fff;flex-shrink:0;"></span>';
@@ -3727,7 +3821,9 @@
 
         if (priceEl) {
             priceEl.textContent =
-                unitPrice > 0 ? '₹' + Math.round(unitPrice).toLocaleString('en-IN') + (isFullSet || isWholesale ? ' / pc' : '') : 'Price on request';
+                unitPrice > 0
+                    ? '₹' + Math.round(unitPrice).toLocaleString('en-IN') + (isFullSet || isWholesale ? ' / pc' : '')
+                    : 'Price on request';
         }
         if (mrpEl) {
             if (mrp > unitPrice && unitPrice > 0) {
@@ -3774,7 +3870,8 @@
         var totalValEl = document.getElementById('pdpSheetTotalVal');
         if (totalLabelEl) {
             if (isFullSet) {
-                totalLabelEl.textContent = 'Total (' + currentQty + (currentQty === 1 ? ' Set' : ' Sets') + ' • ' + totalUnits + ' pcs)';
+                totalLabelEl.textContent =
+                    'Total (' + currentQty + (currentQty === 1 ? ' Set' : ' Sets') + ' • ' + totalUnits + ' pcs)';
             } else if (isWholesale) {
                 var lots = Math.max(1, Math.floor(currentQty / wMcq));
                 totalLabelEl.textContent = 'Total (' + currentQty + ' pcs • ' + lots + ' MCQ)';
@@ -3789,11 +3886,7 @@
         // Update hint inside qty row when non-trade single piece variant changes
         var hintEl = document.getElementById('pdpTotalPiecesBadge');
         if (hintEl && !isFullSet && !isWholesale) {
-            hintEl.textContent = variantMissing
-                ? 'Choose another size'
-                : stk > 0
-                  ? stk + ' in stock'
-                  : 'Out of stock';
+            hintEl.textContent = variantMissing ? 'Choose another size' : stk > 0 ? stk + ' in stock' : 'Out of stock';
         }
 
         // Confirm CTA
@@ -3887,7 +3980,7 @@
         var stk = Number(sel.stock !== undefined ? sel.stock : prod.stock_qty || 0);
         var errEl = document.getElementById('pdpSheetError');
 
-        if (variantMissing || (prod.in_stock === false || stk <= 0)) {
+        if (variantMissing || prod.in_stock === false || stk <= 0) {
             if (errEl) {
                 errEl.style.display = 'block';
                 errEl.textContent = variantMissing

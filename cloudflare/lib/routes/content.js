@@ -3,12 +3,7 @@
  * Owns: /api/content.php (banners, collections, announcements, SEO, navigation, merchandising)
  */
 
-import {
-    jsonResponse,
-    readRequestBody,
-    safeParseJsonArray,
-    slugify,
-} from '../utils.js';
+import { jsonResponse, readRequestBody, safeParseJsonArray, slugify } from '../utils.js';
 
 export async function handleContentRoutes(request, url, env, session, path, deps) {
     const { requireAdmin } = deps;
@@ -535,15 +530,19 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             if (v) pubMap[String(pr.key_name || '')] = v;
         }
         const rawPubEmail = pubMap.contact_support_email || pubMap.support_email || '';
-        const cleanPubEmail =
-            rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
+        const cleanPubEmail = rawPubEmail && !/arniya\.in|yourdomain\.com/i.test(rawPubEmail) ? rawPubEmail : '';
         const rawPubState = pubMap.company_state || '24-Gujarat';
         const cleanPubState = rawPubState === 'Gujarat' ? '24-Gujarat' : rawPubState;
         const livePubBrand = pubMap.store_title || pubMap.store_name || pubMap.site_name || "DT Brand's";
         const publicContact = {
             brand_name: livePubBrand,
             store_title: livePubBrand,
-            company_legal_name: pubMap.store_title || pubMap.company_legal_name || pubMap.store_name || pubMap.site_name || livePubBrand,
+            company_legal_name:
+                pubMap.store_title ||
+                pubMap.company_legal_name ||
+                pubMap.store_name ||
+                pubMap.site_name ||
+                livePubBrand,
             logo_url: pubMap.logo_url || pubMap.site_logo || pubMap.brand_logo || '/assets/images/logo.png',
             tagline: pubMap.store_tagline || '',
             address:
@@ -560,8 +559,12 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 pubMap.whatsapp_number ||
                 '+91 70463 63528',
             whatsapp:
-                (pubMap.contact_whatsapp_hotline || pubMap.whatsapp_number || pubMap.support_phone || '917046363528')
-                    .replace(/\D+/g, '') || '917046363528',
+                (
+                    pubMap.contact_whatsapp_hotline ||
+                    pubMap.whatsapp_number ||
+                    pubMap.support_phone ||
+                    '917046363528'
+                ).replace(/\D+/g, '') || '917046363528',
             email: cleanPubEmail,
             invoice_terms:
                 pubMap.invoice_terms ||

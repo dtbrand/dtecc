@@ -253,11 +253,9 @@ export async function putChunkedUploadPart(env, session, chunkIndex, bytes) {
 
     // Track part receipts in a lightweight KV marker to stay safe under parallel chunk uploads
     if (env.KV) {
-        await env.KV.put(
-            `upload_part:${session.uploadId}:${idx}`,
-            JSON.stringify({ idx, ...partMeta }),
-            { expirationTtl: UPLOAD_SESSION_TTL_SEC }
-        );
+        await env.KV.put(`upload_part:${session.uploadId}:${idx}`, JSON.stringify({ idx, ...partMeta }), {
+            expirationTtl: UPLOAD_SESSION_TTL_SEC,
+        });
     }
 
     return {
@@ -407,7 +405,10 @@ function buildChunkOffsets(manifest) {
  * For chunked KV videos, ONLY fetches the overlapping chunk(s) for ultra-fast Reels first-frame playback!
  */
 export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
-    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null);
+    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1')
+        .bind(fileKey)
+        .first()
+        .catch(() => null);
 
     // 1. Cloudflare R2 native range streaming
     if (env.MEDIA_BUCKET) {
@@ -416,11 +417,25 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             const totalSize = Number(headObj.size || meta?.size_bytes || 0);
             const contentType = headObj.httpMetadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
-                return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 200,
+                    contentType,
+                    totalSize,
+                    contentLength: totalSize,
+                    acceptRanges: 'bytes',
+                };
             }
             const parsed = parseByteRange(rangeHeader, totalSize);
             if (parsed && parsed.invalid) {
-                return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 416,
+                    contentType,
+                    totalSize,
+                    contentRange: `bytes */${totalSize}`,
+                    acceptRanges: 'bytes',
+                };
             }
             if (parsed) {
                 const obj = await env.MEDIA_BUCKET.get(fileKey, {
@@ -464,12 +479,26 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
                 const { offsets, totalSize } = buildChunkOffsets(manifest);
                 if (headOnly) {
-                    return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                    return {
+                        body: null,
+                        status: 200,
+                        contentType,
+                        totalSize,
+                        contentLength: totalSize,
+                        acceptRanges: 'bytes',
+                    };
                 }
 
                 const parsed = parseByteRange(rangeHeader, totalSize);
                 if (parsed && parsed.invalid) {
-                    return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                    return {
+                        body: null,
+                        status: 416,
+                        contentType,
+                        totalSize,
+                        contentRange: `bytes */${totalSize}`,
+                        acceptRanges: 'bytes',
+                    };
                 }
 
                 const reqStart = parsed ? parsed.start : 0;
@@ -492,7 +521,9 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                                 const sliceStart = Math.max(0, reqStart - c.start);
                                 const sliceEnd = Math.min(u8.byteLength, reqEnd - c.start + 1);
                                 controller.enqueue(
-                                    sliceStart === 0 && sliceEnd === u8.byteLength ? u8 : u8.subarray(sliceStart, sliceEnd)
+                                    sliceStart === 0 && sliceEnd === u8.byteLength
+                                        ? u8
+                                        : u8.subarray(sliceStart, sliceEnd)
                                 );
                             }
                             controller.close();
@@ -521,11 +552,25 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
             const totalSize = u8.byteLength;
             const contentType = res.metadata?.contentType || meta?.content_type || 'application/octet-stream';
             if (headOnly) {
-                return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 200,
+                    contentType,
+                    totalSize,
+                    contentLength: totalSize,
+                    acceptRanges: 'bytes',
+                };
             }
             const parsed = parseByteRange(rangeHeader, totalSize);
             if (parsed && parsed.invalid) {
-                return { body: null, status: 416, contentType, totalSize, contentRange: `bytes */${totalSize}`, acceptRanges: 'bytes' };
+                return {
+                    body: null,
+                    status: 416,
+                    contentType,
+                    totalSize,
+                    contentRange: `bytes */${totalSize}`,
+                    acceptRanges: 'bytes',
+                };
             }
             if (parsed) {
                 const sliced = u8.subarray(parsed.start, parsed.end + 1);
@@ -648,7 +693,15 @@ export async function resolveIntegrationConfig(env, keys = []) {
         return s;
     };
     const merged = {};
-    const list = Array.isArray(keys) ? keys.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean) : [];
+    const list = Array.isArray(keys)
+        ? keys
+              .map((k) =>
+                  String(k || '')
+                      .trim()
+                      .toLowerCase()
+              )
+              .filter(Boolean)
+        : [];
     if (!list.length || !env?.DB) return merged;
     try {
         const placeholders = list.map(() => '?').join(', ');
@@ -803,10 +856,7 @@ export async function sendTransactionalEmail(
  *   2. Fast2SMS (env.FAST2SMS_API_KEY)
  * Fails closed honestly with status='unconfigured' in D1 notifications_log when secrets are unset.
  */
-export async function sendSmsOtp(
-    env,
-    { phone, otp, purpose = 'verification', brandName = "DT Brand's" }
-) {
+export async function sendSmsOtp(env, { phone, otp, purpose = 'verification', brandName = "DT Brand's" }) {
     const digits = String(phone || '').replace(/\D+/g, '');
     const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
     if (!phone10) {
@@ -878,7 +928,9 @@ export async function sendSmsOtp(
                 messageId = String(data.request_id || '');
             } else {
                 status = 'failed';
-                errorMessage = String((Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`);
+                errorMessage = String(
+                    (Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`
+                );
             }
         } catch (err) {
             status = 'failed';
@@ -921,10 +973,26 @@ export async function sendMarketingEmailCampaign(
         !env?.RESEND_API_KEY || !env?.EMAIL_FROM ? await resolveIntegrationConfig(env, ['resend_email', 'email']) : {};
     const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
     const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
-    const validEmails = [...new Set(recipients.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    const validEmails = [
+        ...new Set(
+            recipients
+                .map((e) =>
+                    String(e || '')
+                        .trim()
+                        .toLowerCase()
+                )
+                .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+        ),
+    ];
 
     if (validEmails.length === 0) {
-        return { success: false, status: 'empty_audience', sent: 0, failed: 0, message: 'No valid recipient emails found.' };
+        return {
+            success: false,
+            status: 'empty_audience',
+            sent: 0,
+            failed: 0,
+            message: 'No valid recipient emails found.',
+        };
     }
     if (!resendKey || !cleanFrom) {
         return {
@@ -945,7 +1013,13 @@ export async function sendMarketingEmailCampaign(
     const mktName = mktBrand.name || "DT Brand's";
     const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">${mktName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &bull; Surat &bull; To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
     const fullHtml = `${html}${footerHtml}`;
-    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
+    const fullText = `${
+        text ||
+        String(html || '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+    }\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
 
     for (const email of validEmails.slice(0, 100)) {
         let status = 'failed';

@@ -140,9 +140,13 @@
                 var w = vid.videoWidth || 0;
                 var h = vid.videoHeight || 0;
                 var dur = Number.isFinite(vid.duration) ? vid.duration : 0;
-                var mbps = dur > 0 ? ((file.size * 8) / (dur * 1000000)) : 0;
-                var resTag = Math.max(w, h) >= 2160 ? '4K' : Math.max(w, h) >= 1080 ? '1080p HD' : w > 0 ? h + 'p' : 'HD';
-                var label = resTag + (dur > 0 ? ' • ' + Math.round(dur) + 's' : '') + (mbps > 0 ? ' • ' + mbps.toFixed(1) + ' Mbps' : '');
+                var mbps = dur > 0 ? (file.size * 8) / (dur * 1000000) : 0;
+                var resTag =
+                    Math.max(w, h) >= 2160 ? '4K' : Math.max(w, h) >= 1080 ? '1080p HD' : w > 0 ? h + 'p' : 'HD';
+                var label =
+                    resTag +
+                    (dur > 0 ? ' • ' + Math.round(dur) + 's' : '') +
+                    (mbps > 0 ? ' • ' + mbps.toFixed(1) + ' Mbps' : '');
                 finish({
                     kind: 'video',
                     width: w,
@@ -212,7 +216,9 @@
                     canvasToBlob(canvas, 'image/webp', 0.78).then(function (blob) {
                         if (!blob) return finish(null);
                         var base = String(file.name || 'video').replace(/\.[^.]+$/, '');
-                        finish(new File([blob], base + '-poster.webp', { type: 'image/webp', lastModified: Date.now() }));
+                        finish(
+                            new File([blob], base + '-poster.webp', { type: 'image/webp', lastModified: Date.now() })
+                        );
                     });
                 } catch {
                     finish(null);
@@ -408,7 +414,10 @@
                 } catch {}
                 if (xhr.status < 200 || xhr.status >= 300 || !payload || !payload.success) {
                     return reject(
-                        new Error((payload && payload.message) || 'Chunk ' + (chunkIndex + 1) + ' failed (HTTP ' + xhr.status + ')')
+                        new Error(
+                            (payload && payload.message) ||
+                                'Chunk ' + (chunkIndex + 1) + ' failed (HTTP ' + xhr.status + ')'
+                        )
                     );
                 }
                 resolve(payload);
@@ -470,10 +479,18 @@
         var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
         var csrf = cfg.csrfToken || getCsrfToken();
 
-        onProgress({ phase: 'optimizing', pct: 2, loaded: 0, total: rawFile.size || 0, message: 'Inspecting & optimizing...' });
+        onProgress({
+            phase: 'optimizing',
+            pct: 2,
+            loaded: 0,
+            total: rawFile.size || 0,
+            message: 'Inspecting & optimizing...',
+        });
 
         var inspectPromise = window.dtInspectMediaFile(rawFile);
-        var opt = cfg.skipOptimize ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false } : await window.dtOptimizeMediaFile(rawFile, cfg.optimizeOpts);
+        var opt = cfg.skipOptimize
+            ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false }
+            : await window.dtOptimizeMediaFile(rawFile, cfg.optimizeOpts);
         var meta = await inspectPromise;
         var uploadFile = opt.file || rawFile;
         var contentType = inferMimeType(uploadFile);
@@ -490,14 +507,22 @@
                 message: isSingleDup ? 'Duplicate skipped — reused existing!' : 'Uploaded!',
             });
             var sUrl = singlePayload && (singlePayload.url || singlePayload.public_url);
-            if (!isSingleDup && !cfg.skipDeepOptimize && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+            if (
+                !isSingleDup &&
+                !cfg.skipDeepOptimize &&
+                sUrl &&
+                typeof window.dtQueuePostSaveDeepOptimize === 'function'
+            ) {
                 window.dtQueuePostSaveDeepOptimize({
                     file_key: singlePayload.file_key || '',
                     name: singlePayload.filename || uploadFile.name,
                     url: sUrl,
                     size: singlePayload.size || singlePayload.size_bytes || uploadFile.size,
                     kind: contentType.indexOf('video/') === 0 ? 'video' : 'image',
-                    ext: String(uploadFile.name || '').split('.').pop().toLowerCase(),
+                    ext: String(uploadFile.name || '')
+                        .split('.')
+                        .pop()
+                        .toLowerCase(),
                     source: 'upload',
                     deletable: true,
                 });
@@ -531,7 +556,9 @@
                 content_hash: contentHash || undefined,
             }),
         });
-        var initData = await initRes.json().catch(function () { return {}; });
+        var initData = await initRes.json().catch(function () {
+            return {};
+        });
         if (initRes.ok && initData && initData.success && (initData.duplicate || initData.deduplicated)) {
             onProgress({
                 phase: 'done',
@@ -556,7 +583,9 @@
         var aborted = false;
 
         function emitChunkProgress() {
-            var totalLoaded = chunkLoaded.reduce(function (a, b) { return a + b; }, 0);
+            var totalLoaded = chunkLoaded.reduce(function (a, b) {
+                return a + b;
+            }, 0);
             var elapsed = Math.max(0.15, (Date.now() - startedAt) / 1000);
             var speedBps = totalLoaded / elapsed;
             var remaining = Math.max(0, uploadFile.size - totalLoaded);
@@ -614,8 +643,15 @@
                 headers: headers,
                 body: JSON.stringify({ upload_id: uploadId, content_hash: contentHash || undefined }),
             });
-            var completeData = await completeRes.json().catch(function () { return {}; });
-            if (!completeRes.ok || !completeData || !completeData.success || !(completeData.url || completeData.public_url)) {
+            var completeData = await completeRes.json().catch(function () {
+                return {};
+            });
+            if (
+                !completeRes.ok ||
+                !completeData ||
+                !completeData.success ||
+                !(completeData.url || completeData.public_url)
+            ) {
                 throw new Error((completeData && completeData.message) || 'Could not finalize chunked upload.');
             }
             onProgress({
@@ -635,7 +671,10 @@
                     url: cUrl,
                     size: completeData.size || completeData.size_bytes || uploadFile.size,
                     kind: contentType.indexOf('video/') === 0 ? 'video' : 'image',
-                    ext: String(uploadFile.name || '').split('.').pop().toLowerCase(),
+                    ext: String(uploadFile.name || '')
+                        .split('.')
+                        .pop()
+                        .toLowerCase(),
                     source: 'upload',
                     deletable: true,
                 });

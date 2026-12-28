@@ -42,38 +42,37 @@
             typeof window.dtOptimizeMediaFile === 'function'
                 ? window.dtOptimizeMediaFile(file)
                 : Promise.resolve({ file: file, optimized: false, savedPct: 0 });
-        return prep
-            .then(function (opt) {
-                var fd = new FormData();
-                fd.append('file', opt.file || file);
-                return fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-                    .then(function (r) {
-                        return r.json().catch(function () {
-                            throw new Error(
-                                r.status === 401 || r.status === 403
-                                    ? 'You are signed out of the admin — sign in again and retry.'
-                                    : 'The server did not return a valid response (HTTP ' + r.status + ').'
-                            );
-                        });
-                    })
-                    .then(function (res) {
-                        if (!res || !res.success || !res.url) {
-                            throw new Error(res && res.message ? res.message : 'The server rejected the file.');
-                        }
-                        if (opt.optimized && opt.savedPct > 0) {
-                            toast(
-                                'Optimized ' +
-                                    sizeLabel(opt.originalSize) +
-                                    ' -> ' +
-                                    sizeLabel(opt.optimizedSize) +
-                                    ' (-' +
-                                    opt.savedPct +
-                                    '%)'
-                            );
-                        }
-                        return res.url;
+        return prep.then(function (opt) {
+            var fd = new FormData();
+            fd.append('file', opt.file || file);
+            return fetch('/api/upload.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) {
+                    return r.json().catch(function () {
+                        throw new Error(
+                            r.status === 401 || r.status === 403
+                                ? 'You are signed out of the admin — sign in again and retry.'
+                                : 'The server did not return a valid response (HTTP ' + r.status + ').'
+                        );
                     });
-            });
+                })
+                .then(function (res) {
+                    if (!res || !res.success || !res.url) {
+                        throw new Error(res && res.message ? res.message : 'The server rejected the file.');
+                    }
+                    if (opt.optimized && opt.savedPct > 0) {
+                        toast(
+                            'Optimized ' +
+                                sizeLabel(opt.originalSize) +
+                                ' -> ' +
+                                sizeLabel(opt.optimizedSize) +
+                                ' (-' +
+                                opt.savedPct +
+                                '%)'
+                        );
+                    }
+                    return res.url;
+                });
+        });
     }
     window.dtUploadMedia = dtUpload;
     function rejectImage(file) {

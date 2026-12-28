@@ -3,7 +3,11 @@
  * Real Enterprise Admin Panel (230+ pages), D1 SQL API Gateway, KV/R2 Cloud Storage & Email Service.
  */
 
-import { buildAdminDashboardPayload, buildAdminSidebarCounts, invalidateAdminDashboardCache } from './lib/admin-data.js';
+import {
+    buildAdminDashboardPayload,
+    buildAdminSidebarCounts,
+    invalidateAdminDashboardCache,
+} from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
@@ -181,12 +185,13 @@ function injectBeforeLastTag(html, tag, snippet) {
 
 function rewriteOriginUrls(text, url) {
     const s = String(text || '');
-    if (!s || (s.indexOf('yourdomain.com') === -1 && s.indexOf('YOURDOMAIN.COM') === -1 && !/yourdomain\.com/i.test(s))) {
+    if (
+        !s ||
+        (s.indexOf('yourdomain.com') === -1 && s.indexOf('YOURDOMAIN.COM') === -1 && !/yourdomain\.com/i.test(s))
+    ) {
         return s;
     }
-    return s
-        .replace(/https?:\/\/yourdomain\.com/gi, () => url.origin)
-        .replace(/yourdomain\.com/gi, () => url.host);
+    return s.replace(/https?:\/\/yourdomain\.com/gi, () => url.origin).replace(/yourdomain\.com/gi, () => url.host);
 }
 
 function replaceSingleLineAssignment(html, marker, replacement) {
@@ -380,7 +385,12 @@ async function handleAdminRoutes(request, url, env, session) {
             return new Response('Admin login template not found.', { status: 404 });
         }
         const loginBrand = await getBrandIdentity(env);
-        let html = getPreparedAdminHtml(`prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`, loginTpl.raw, url, loginBrand);
+        let html = getPreparedAdminHtml(
+            `prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`,
+            loginTpl.raw,
+            url,
+            loginBrand
+        );
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
         const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>`;
@@ -457,42 +467,82 @@ async function handleAdminRoutes(request, url, env, session) {
     const dashJson = safeJsonInline(needsFullDash ? dash : slimDash);
     const csrfJson = safeJsonInline(adminCsrf);
 
-    html = replaceSingleLineAssignment(html, 'window.DT_ADMIN_CSRF_TOKEN =', `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`);
+    html = replaceSingleLineAssignment(
+        html,
+        'window.DT_ADMIN_CSRF_TOKEN =',
+        `window.DT_ADMIN_CSRF_TOKEN = ${csrfJson};`
+    );
     if (needsFullDash) {
         if (html.indexOf('window.DT_DASH') !== -1) {
             html = replaceSingleLineAssignment(html, 'window.DT_DASH =', `window.DT_DASH = ${dashJson};`);
         }
         if (html.indexOf('window.DT_GLOBAL_PRODS') !== -1) {
             const prodsJson = safeJsonInline(dash.products || []);
-            html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_PRODS =', `window.DT_GLOBAL_PRODS = ${prodsJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.DT_GLOBAL_PRODS =',
+                `window.DT_GLOBAL_PRODS = ${prodsJson};`
+            );
         }
-        if (html.indexOf('window.DT_GLOBAL_ORDERS') !== -1 || html.indexOf('window.SERVER_ORDERS') !== -1 || html.indexOf('window.DT_SHIPPING_ORDERS') !== -1) {
+        if (
+            html.indexOf('window.DT_GLOBAL_ORDERS') !== -1 ||
+            html.indexOf('window.SERVER_ORDERS') !== -1 ||
+            html.indexOf('window.DT_SHIPPING_ORDERS') !== -1
+        ) {
             const ordersJson = safeJsonInline(dash.orders || []);
             if (html.indexOf('window.DT_GLOBAL_ORDERS') !== -1) {
-                html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_ORDERS =', `window.DT_GLOBAL_ORDERS = ${ordersJson};`);
+                html = replaceSingleLineAssignment(
+                    html,
+                    'window.DT_GLOBAL_ORDERS =',
+                    `window.DT_GLOBAL_ORDERS = ${ordersJson};`
+                );
             }
             if (html.indexOf('window.SERVER_ORDERS') !== -1) {
-                html = replaceSingleLineAssignment(html, 'window.SERVER_ORDERS =', `window.SERVER_ORDERS = ${ordersJson};`);
+                html = replaceSingleLineAssignment(
+                    html,
+                    'window.SERVER_ORDERS =',
+                    `window.SERVER_ORDERS = ${ordersJson};`
+                );
             }
             if (html.indexOf('window.DT_SHIPPING_ORDERS') !== -1) {
-                html = replaceSingleLineAssignment(html, 'window.DT_SHIPPING_ORDERS =', `window.DT_SHIPPING_ORDERS = ${ordersJson};`);
+                html = replaceSingleLineAssignment(
+                    html,
+                    'window.DT_SHIPPING_ORDERS =',
+                    `window.DT_SHIPPING_ORDERS = ${ordersJson};`
+                );
             }
         }
         if (html.indexOf('window.DT_ORDER_PRODUCTS') !== -1) {
             const prodsJson = safeJsonInline(dash.products || []);
-            html = replaceSingleLineAssignment(html, 'window.DT_ORDER_PRODUCTS =', `window.DT_ORDER_PRODUCTS = ${prodsJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.DT_ORDER_PRODUCTS =',
+                `window.DT_ORDER_PRODUCTS = ${prodsJson};`
+            );
         }
         if (html.indexOf('window.DT_GLOBAL_PARTNERS') !== -1) {
             const partnersJson = safeJsonInline(dash.partners || []);
-            html = replaceSingleLineAssignment(html, 'window.DT_GLOBAL_PARTNERS =', `window.DT_GLOBAL_PARTNERS = ${partnersJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.DT_GLOBAL_PARTNERS =',
+                `window.DT_GLOBAL_PARTNERS = ${partnersJson};`
+            );
         }
         if (html.indexOf('window.DT_AVAILABLE_CATEGORIES') !== -1) {
             const catsJson = safeJsonInline(dash.categories_list || []);
-            html = replaceSingleLineAssignment(html, 'window.DT_AVAILABLE_CATEGORIES =', `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.DT_AVAILABLE_CATEGORIES =',
+                `window.DT_AVAILABLE_CATEGORIES = ${catsJson};`
+            );
         }
         if (html.indexOf('window.dbCustomersData') !== -1) {
             const customersRawJson = safeJsonInline(dash.customers_raw || []);
-            html = replaceSingleLineAssignment(html, 'window.dbCustomersData =', `window.dbCustomersData = ${customersRawJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.dbCustomersData =',
+                `window.dbCustomersData = ${customersRawJson};`
+            );
         }
         if (html.indexOf('window.dtSegmentRows') !== -1 || html.indexOf('const exportRows =') !== -1) {
             const mappedRows = (dash.customers_raw || []).map((c) => {
@@ -517,7 +567,11 @@ async function handleAdminRoutes(request, url, env, session) {
                 };
             });
             const customersRowsJson = safeJsonInline(mappedRows);
-            html = replaceSingleLineAssignment(html, 'window.dtSegmentRows =', `window.dtSegmentRows = ${customersRowsJson};`);
+            html = replaceSingleLineAssignment(
+                html,
+                'window.dtSegmentRows =',
+                `window.dtSegmentRows = ${customersRowsJson};`
+            );
             html = replaceSingleLineAssignment(html, 'const exportRows =', `const exportRows = ${customersRowsJson};`);
         }
     }
@@ -1394,7 +1448,10 @@ ${pdpBootstrapLines}
 
         // Build LIVE "You May Also Admire" cards strictly from active D1 products (zero deleted products!)
         const relatedProds = products
-            .filter((p) => Number(p.id) !== Number(pdpProduct.id) && String(p.status || 'in_stock').toLowerCase() !== 'draft')
+            .filter(
+                (p) =>
+                    Number(p.id) !== Number(pdpProduct.id) && String(p.status || 'in_stock').toLowerCase() !== 'draft'
+            )
             .slice(0, 8);
         const relCardsHtml = relatedProds
             .map((rp) => {
@@ -1549,7 +1606,10 @@ ${pdpBootstrapLines}
     // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v4 manifest (icons + shortcuts)
     html = html
         .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=4"')
-        .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
+        .replace(
+            /<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi,
+            '<meta name="theme-color" content="#14110E">'
+        );
 
     const lcpPreloadUrl =
         (pdpProduct && (pdpProduct.primary_image || (Array.isArray(pdpProduct.images) && pdpProduct.images[0]))) ||
@@ -1568,9 +1628,7 @@ ${pdpBootstrapLines}
         !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
             ? '<link rel="manifest" href="/manifest.json?v=4">'
             : '',
-        !html.includes('name="theme-color"')
-            ? '<meta name="theme-color" content="#14110E">'
-            : '',
+        !html.includes('name="theme-color"') ? '<meta name="theme-color" content="#14110E">' : '',
         !html.includes('apple-touch-icon')
             ? '<link rel="apple-touch-icon" href="/assets/images/icon-192.png?v=3">'
             : '',
@@ -1586,8 +1644,7 @@ ${pdpBootstrapLines}
     const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
     const storeBrandUpper = escapeHtml(storeBrand.name.toUpperCase());
     const storeBrandJsAttr = storeBrand.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    const instantSplashBody =
-        `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
+    const instantSplashBody = `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
 
     html = applyBrandHtml(html, storeBrand);
     if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
@@ -1600,12 +1657,21 @@ ${pdpBootstrapLines}
     );
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported checkout surface.
-    html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi3');
+    html = html.replace(
+        /\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-checkout-modal.js?v=upi3'
+    );
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
+        html = injectBeforeLastTag(
+            html,
+            '</body>',
+            '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>'
+        );
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd9');
+        html = html.replace(
+            /\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g,
+            '/assets/js/dt-storefront-live.js?v=spd9'
+        );
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
@@ -1787,7 +1853,9 @@ export default {
             }
             if (path.startsWith('/assets/')) {
                 const acceptHeader = String(request.headers.get('accept') || '');
-                const webpCandidate = path.match(/^\/assets\/images\/(logo|brand-logo|product[1-8]|hero-banner|hero-banner-mobile|banner-wholesale)\.png$/i);
+                const webpCandidate = path.match(
+                    /^\/assets\/images\/(logo|brand-logo|product[1-8]|hero-banner|hero-banner-mobile|banner-wholesale)\.png$/i
+                );
                 let assetReq = request;
                 let servedWebp = false;
                 if (webpCandidate && acceptHeader.includes('image/webp')) {
@@ -2090,15 +2158,17 @@ export default {
                 url.searchParams.get('stay') !== '1' &&
                 url.searchParams.get('view') !== 'profile'
             ) {
-                const uRole = String(session.user.type || session.user.role || '').trim().toLowerCase();
+                const uRole = String(session.user.type || session.user.role || '')
+                    .trim()
+                    .toLowerCase();
                 const b2bDest =
                     uRole === 'wholesale' || uRole === 'wholesaler'
                         ? '/wholesale.php'
                         : uRole === 'retailer'
-                        ? '/retailer.php'
-                        : uRole === 'reseller'
-                        ? '/reseller.php'
-                        : '';
+                          ? '/retailer.php'
+                          : uRole === 'reseller'
+                            ? '/reseller.php'
+                            : '';
                 if (b2bDest) {
                     return new Response(null, {
                         status: 302,
