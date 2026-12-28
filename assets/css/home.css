@@ -12924,15 +12924,42 @@ input[type='range'].sf-range::-moz-range-thumb {
 .home-trending-section .card-img {
     object-position: top center !important;
 }
-.home-trending-section .card-add-cart-btn {
-    border-radius: 10px !important;
-    background: linear-gradient(135deg, #6e5214 0%, #9b7726 55%, #b58d2e 100%) !important;
-    border: 1px solid rgba(245, 222, 150, 0.35) !important;
-    box-shadow: 0 4px 12px rgba(138, 104, 31, 0.22) !important;
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+.home-trending-section .card-add-cart-btn,
+.home-trending-section .card-btn-row,
+.home-trending-section .card-badge,
+.home-trending-section .card-sku-rating-row,
+.home-trending-section .card-sku-text,
+.home-trending-section .card-sizes-text,
+.home-trending-section .card-info-text-row {
+    display: none !important;
 }
-.home-trending-section .card-add-cart-btn:active {
-    transform: scale(0.96) !important;
+.home-trending-section .card-body {
+    padding: 8px 10px 10px !important;
+    gap: 4px !important;
+}
+.home-trending-section .card-price-row {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    margin-top: 2px !important;
+}
+.home-trending-section .card-price-left {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+    flex-wrap: wrap !important;
+}
+.home-trending-section .card-price-row .card-colors-text {
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    color: #8a681f !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
 }
 
 @media (max-width: 600px) {
@@ -13125,22 +13152,18 @@ input[type='range'].sf-range::-moz-range-thumb {
         border-radius: 11px !important;
     }
     .home-trending-section .card-body {
-        padding: 6px 7px 7px !important;
-        gap: 2px !important;
-    }
-    .home-trending-section .card-sku-text {
-        font-size: 0.56rem !important;
+        padding: 7px 8px 8px !important;
+        gap: 3px !important;
     }
     .home-trending-section .card-name {
-        font-size: 0.68rem !important;
-        line-height: 1.22 !important;
+        font-size: 0.7rem !important;
+        line-height: 1.24 !important;
     }
-    .home-trending-section .card-colors-text,
-    .home-trending-section .card-sizes-text {
-        font-size: 0.58rem !important;
+    .home-trending-section .card-price-row .card-colors-text {
+        font-size: 0.59rem !important;
     }
     .home-trending-section .card-price {
-        font-size: 0.84rem !important;
+        font-size: 0.86rem !important;
     }
     .home-trending-section .card-old-price {
         font-size: 0.62rem !important;
@@ -13148,30 +13171,6 @@ input[type='range'].sf-range::-moz-range-thumb {
     .home-trending-section .card-price-discount {
         font-size: 0.56rem !important;
         padding: 1px 4px !important;
-    }
-    .home-trending-section .card-add-cart-btn {
-        height: 29px !important;
-        min-height: 29px !important;
-        padding: 0 8px !important;
-        font-size: 0.66rem !important;
-        border-radius: 7px !important;
-        margin-top: 4px !important;
-    }
-    .home-trending-section .card-badge {
-        font-size: 7.5px !important;
-        padding: 2px 6px !important;
-        top: 6px !important;
-        left: 6px !important;
-        bottom: auto !important;
-        height: auto !important;
-        max-height: 20px !important;
-        width: auto !important;
-        max-width: calc(100% - 40px) !important;
-        line-height: 1.2 !important;
-        border-radius: 10px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
     }
     .home-trending-section .card-wishlist-btn,
     .home-trending-section .card-mobile-qv-btn,

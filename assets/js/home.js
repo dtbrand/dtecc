@@ -2833,7 +2833,6 @@
                     escHomeAttr(title) +
                     '" class="card-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
                     '</a>' +
-                    (prod.badge ? '<span class="card-badge">' + escHomeAttr(prod.badge) + '</span>' : '') +
                     '<button type="button" class="card-wishlist-btn" data-id="' +
                     escHomeAttr(pid) +
                     '" aria-label="Wishlist ' +
@@ -2859,43 +2858,23 @@
                     Number(pid) +
                     ');}">' +
                     '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></div>' +
-                    '<div class="card-body"><div class="card-sku-rating-row"><span class="card-sku-text">' +
-                    escHomeAttr(prod.sku || '') +
-                    '</span>' +
-                    (Number(prod.rating || 0) > 0
-                        ? '<span class="card-rating-badge" style="display:inline-flex;align-items:center;gap:4px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="#D4AF37" stroke="#8A681F" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' +
-                          Number(prod.rating).toFixed(1) +
-                          ' (' +
-                          Number(prod.reviews_count || 0) +
-                          ')</span></span>'
-                        : '') +
-                    '</div>' +
+                    '<div class="card-body">' +
                     '<h3 class="card-name"><a href="/product.php?id=' +
                     escHomeAttr(pid) +
                     '">' +
                     escHomeAttr(title) +
                     '</a></h3>' +
-                    '<div class="card-info-text-row"><span class="card-colors-text">' +
-                    cols.length +
-                    (cols.length === 1 ? ' Colour' : ' Colours') + '</span><span class="card-sizes-text">' +
-                    escHomeAttr(szs.join(', ')) +
-                    '</span></div>' +
-                    '<div class="card-price-row"><span class="card-price">₹' +
+                    '<div class="card-price-row"><div class="card-price-left"><span class="card-price">₹' +
                     Math.round(price).toLocaleString('en-IN') +
                     '</span>' +
                     (oldP > price
                         ? '<span class="card-old-price">₹' + Math.round(oldP).toLocaleString('en-IN') + '</span>'
                         : '') +
                     (disc > 0 ? '<span class="card-price-discount">' + disc + '% OFF</span>' : '') +
-                    '</div>' +
-                    '<div class="card-btn-row"><button type="button" class="card-add-cart-btn" data-id="' +
-                    escHomeAttr(pid) +
-                    '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtSmartAdd===\'function\'){window.dtSmartAdd(' +
-                    Number(pid) +
-                    ",this);}else if(typeof window.dtAddToCart==='function'){window.dtAddToCart(" +
-                    Number(pid) +
-                    ');}">' +
-                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Add to Cart</span></button></div></div>';
+                    '</div><span class="card-colors-text">' +
+                    cols.length +
+                    (cols.length === 1 ? ' Colour' : ' Colours') +
+                    '</span></div></div>';
                 pGrid.appendChild(art);
             });
 
