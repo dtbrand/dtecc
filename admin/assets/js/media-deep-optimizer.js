@@ -21,10 +21,10 @@
     'use strict';
 
     var IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp'];
-    var VIDEO_EXTS = ['mp4', 'webm', 'mov'];
-    var MAX_VIDEO_REENCODE_BYTES = 25 * 1024 * 1024;
+    var VIDEO_EXTS = ['mp4', 'webm', 'mov', 'm4v'];
+    var MAX_VIDEO_REENCODE_BYTES = 60 * 1024 * 1024;
     var MIN_PHOTO_SAVING_RATIO = 0.96; // Require >= 4% smaller
-    var MIN_VIDEO_SAVING_RATIO = 0.9; // Require >= 10% smaller
+    var MIN_VIDEO_SAVING_RATIO = 0.92; // Require >= 8% smaller
 
     var autoQueue = [];
     var autoRunning = false;
@@ -33,22 +33,23 @@
     var queuedUrls = {};
 
     var PRESETS = {
-        ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 950000 },
-        balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
-        studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1850000 },
+        ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 600000 },
+        balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 900000 },
+        studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
     };
 
     window.dtGetDeepOptSettings = function () {
         var auto = true;
         var preset = 'balanced';
-        var includeVideos = false;
+        var includeVideos = true;
         try {
             var a = localStorage.getItem('dt_deep_opt_auto');
             if (a === '0' || a === 'false') auto = false;
             var p = localStorage.getItem('dt_deep_opt_preset');
             if (p && PRESETS[p]) preset = p;
             var v = localStorage.getItem('dt_deep_opt_videos');
-            if (v === '1' || v === 'true') includeVideos = true;
+            if (v === '0' || v === 'false') includeVideos = false;
+            else if (v === '1' || v === 'true') includeVideos = true;
         } catch (_e) {}
         return {
             auto: auto,
@@ -239,6 +240,16 @@
      */
     window.dtDeepOptimizeVideo = function (blobOrFile, opts) {
         var cfg = opts || {};
+        // Delegate to unified next-level MP4/VP9 compressor when loaded (zero duplicated code)
+        if (typeof window.dtCompressVideoFile === 'function') {
+            return window.dtCompressVideoFile(blobOrFile, {
+                force: true,
+                maxWidth: cfg.maxWidth || cfg.videoMaxWidth || 720,
+                videoBitsPerSecond: cfg.videoBitsPerSecond || 900000,
+                minRatio: MIN_VIDEO_SAVING_RATIO,
+                onProgress: cfg.onProgress,
+            });
+        }
         var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
         var oldSize = (blobOrFile && blobOrFile.size) || 0;
         var skip = function (reason) {
@@ -432,7 +443,7 @@
             var sCfg = window.dtGetDeepOptSettings().config;
             var optResult;
             if (isVideo) {
-                if (!cfg.allowVideoReencode && origBlob.size > 15 * 1024 * 1024) {
+                if (cfg.allowVideoReencode === false || origBlob.size > MAX_VIDEO_REENCODE_BYTES) {
                     return {
                         status: 'skipped',
                         reason: 'stream_ready',
@@ -448,7 +459,7 @@
                 onProgress({ phase: 'optimizing', pct: 20, message: 'Deep compressing video…' });
                 optResult = await window.dtDeepOptimizeVideo(origBlob, {
                     maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 720,
-                    videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 1350000,
+                    videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 900000,
                     onProgress: function (vp) {
                         onProgress({ phase: 'optimizing', pct: 20 + Math.round(vp * 0.6), message: 'Compressing video ' + vp + '%…' });
                     },

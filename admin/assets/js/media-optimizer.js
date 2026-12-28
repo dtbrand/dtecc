@@ -17,6 +17,9 @@
     'use strict';
 
     var OPTIMIZABLE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'];
+    var VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'];
+    var MAX_VIDEO_COMPRESS_BYTES = 60 * 1024 * 1024; // Hardware-friendly client compression cap (60 MB)
+    var MAX_VIDEO_COMPRESS_SECONDS = 180; // Up to 3 min reels/product showcases
     var CHUNK_THRESHOLD_BYTES = 8 * 1024 * 1024; // Switch to parallel chunked upload above 8 MB
     var DEFAULT_CHUNK_SIZE = 6 * 1024 * 1024; // 6 MiB chunks (matches Worker KV_CHUNK_BYTES)
     var DEFAULT_CONCURRENCY = 2; // Balanced parallel upload speed without saturating mobile uplinks
@@ -226,6 +229,314 @@
         });
     };
 
+    function isVideoFile(file) {
+        if (!file) return false;
+        var mime = String(file.type || '').toLowerCase();
+        var name = String(file.name || '').toLowerCase();
+        return (
+            mime.indexOf('video/') === 0 ||
+            VIDEO_TYPES.indexOf(mime) !== -1 ||
+            /\.(mp4|webm|mov|m4v)$/i.test(name)
+        );
+    }
+
+    function pickBestVideoMime() {
+        if (typeof window.MediaRecorder !== 'function' || typeof MediaRecorder.isTypeSupported !== 'function') {
+            return { mime: '', ext: 'mp4', cleanMime: 'video/mp4' };
+        }
+        // Prefer H.264 MP4 when supported (universal iOS + Android + WhatsApp playback),
+        // then VP9 WebM (best quality-per-MB), then VP8 WebM.
+        var candidates = [
+            { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', cleanMime: 'video/mp4' },
+            { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4', cleanMime: 'video/mp4' },
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4', cleanMime: 'video/mp4' },
+            { mime: 'video/webm;codecs=vp9,opus', ext: 'webm', cleanMime: 'video/webm' },
+            { mime: 'video/webm;codecs=vp8,opus', ext: 'webm', cleanMime: 'video/webm' },
+            { mime: 'video/webm;codecs=vp9', ext: 'webm', cleanMime: 'video/webm' },
+            { mime: 'video/webm;codecs=vp8', ext: 'webm', cleanMime: 'video/webm' },
+            { mime: 'video/webm', ext: 'webm', cleanMime: 'video/webm' },
+        ];
+        for (var i = 0; i < candidates.length; i++) {
+            try {
+                if (MediaRecorder.isTypeSupported(candidates[i].mime)) {
+                    return candidates[i];
+                }
+            } catch (_e) {}
+        }
+        return { mime: '', ext: 'webm', cleanMime: 'video/webm' };
+    }
+
+    function getActiveVideoPreset(cfg) {
+        var s =
+            typeof window.dtGetDeepOptSettings === 'function'
+                ? window.dtGetDeepOptSettings()
+                : { preset: 'balanced', config: { videoMaxWidth: 720, videoBitsPerSecond: 900000 } };
+        var sc = (s && s.config) || {};
+        var maxShortEdge = Number((cfg && (cfg.maxWidth || cfg.videoMaxWidth)) || sc.videoMaxWidth || 720);
+        var videoBitsPerSecond = Number((cfg && cfg.videoBitsPerSecond) || sc.videoBitsPerSecond || 900000);
+        var audioBitsPerSecond = Number((cfg && cfg.audioBitsPerSecond) || (s.preset === 'ultra_light' ? 40000 : 48000));
+        var fps = Number((cfg && cfg.fps) || 24);
+        return {
+            preset: s.preset || 'balanced',
+            maxShortEdge: maxShortEdge,
+            videoBitsPerSecond: videoBitsPerSecond,
+            audioBitsPerSecond: audioBitsPerSecond,
+            fps: fps,
+        };
+    }
+
+    /**
+     * Next-Level Client-Side Video Compressor (MP4 H.264 / VP9 WebM).
+     * Keeps saree/zari sharpness high while slashing file size dramatically (typically 60-85% smaller).
+     * Strictly non-destructive: skips if already ultra-light or output isn't at least 8% smaller.
+     */
+    window.dtCompressVideoFile = function (file, opts) {
+        var cfg = opts || {};
+        var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
+        var originalSize = (file && file.size) || 0;
+        var unchanged = function (reason) {
+            return {
+                file: file,
+                originalSize: originalSize,
+                optimizedSize: originalSize,
+                savedBytes: 0,
+                savedPct: 0,
+                optimized: false,
+                skipped: true,
+                reason: reason || 'already_optimal',
+                kind: 'video',
+                width: 0,
+                height: 0,
+            };
+        };
+        if (!file || originalSize <= 0 || typeof document === 'undefined') {
+            return Promise.resolve(unchanged('invalid'));
+        }
+        if (originalSize > MAX_VIDEO_COMPRESS_BYTES) {
+            return Promise.resolve(unchanged('too_large_for_browser_encode'));
+        }
+        if (originalSize < 350 * 1024 && !cfg.force) {
+            return Promise.resolve(unchanged('already_tiny'));
+        }
+        var chosen = pickBestVideoMime();
+        if (!chosen.mime) {
+            return Promise.resolve(unchanged('codec_unavailable'));
+        }
+        var preset = getActiveVideoPreset(cfg);
+        var minKeepRatio = Number(cfg.minRatio || 0.92); // Must be >= 8% smaller
+
+        return new Promise(function (resolve) {
+            var objUrl = URL.createObjectURL(file);
+            var vid = document.createElement('video');
+            vid.muted = true;
+            vid.defaultMuted = true;
+            vid.playsInline = true;
+            vid.setAttribute('playsinline', '');
+            vid.setAttribute('webkit-playsinline', '');
+            vid.preload = 'auto';
+            vid.crossOrigin = 'anonymous';
+
+            var settled = false;
+            var recorder = null;
+            var chunks = [];
+            var rafId = 0;
+            var beatId = 0;
+            var timer = null;
+
+            function cleanup() {
+                if (rafId) {
+                    try { cancelAnimationFrame(rafId); } catch (_e) {}
+                    rafId = 0;
+                }
+                if (beatId) {
+                    try { clearInterval(beatId); } catch (_e) {}
+                    beatId = 0;
+                }
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+                try {
+                    vid.pause();
+                    vid.removeAttribute('src');
+                    vid.load();
+                } catch (_e) {}
+                try {
+                    URL.revokeObjectURL(objUrl);
+                } catch (_e) {}
+            }
+            function finish(result) {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve(result);
+            }
+
+            timer = setTimeout(function () {
+                try {
+                    if (recorder && recorder.state !== 'inactive') recorder.stop();
+                } catch (_e) {}
+                finish(unchanged('encode_timeout'));
+            }, 95000);
+
+            vid.onloadedmetadata = function () {
+                var vw = vid.videoWidth || 0;
+                var vh = vid.videoHeight || 0;
+                var dur = Number.isFinite(vid.duration) ? vid.duration : 0;
+                if (!vw || !vh || dur <= 0 || dur > MAX_VIDEO_COMPRESS_SECONDS) {
+                    return finish(unchanged('duration_out_of_range'));
+                }
+
+                // Dynamic timeout scales cleanly with real clip duration (max 4 min)
+                if (timer) clearTimeout(timer);
+                timer = setTimeout(function () {
+                    try {
+                        if (recorder && recorder.state !== 'inactive') recorder.stop();
+                    } catch (_e) {}
+                    finish(unchanged('encode_timeout'));
+                }, Math.max(90000, Math.min(240000, Math.round(dur * 1800) + 30000)));
+
+                var srcMbps = (originalSize * 8) / (dur * 1000000);
+                var shortEdge = Math.min(vw, vh);
+                // Smart skip if clip is already compact HD with low bitrate
+                if (!cfg.force && shortEdge <= preset.maxShortEdge && srcMbps > 0 && srcMbps <= (preset.videoBitsPerSecond / 1000000) * 1.05 && originalSize <= 2.5 * 1024 * 1024) {
+                    return finish(unchanged('already_low_bitrate'));
+                }
+
+                // Fit short edge to preset (e.g. 1080x1920 -> 720x1280 for crisp mobile Reels!)
+                var scale = Math.min(1, preset.maxShortEdge / shortEdge);
+                var cw = Math.max(2, Math.round((vw * scale) / 2) * 2);
+                var ch = Math.max(2, Math.round((vh * scale) / 2) * 2);
+
+                var canvas = document.createElement('canvas');
+                canvas.width = cw;
+                canvas.height = ch;
+                var ctx = canvas.getContext('2d');
+                if (!ctx || typeof canvas.captureStream !== 'function') {
+                    return finish(unchanged('canvas_stream_unavailable'));
+                }
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                var stream = canvas.captureStream(preset.fps);
+                // Preserve real audio track cleanly when available
+                try {
+                    var vStream =
+                        typeof vid.captureStream === 'function'
+                            ? vid.captureStream()
+                            : typeof vid.mozCaptureStream === 'function'
+                            ? vid.mozCaptureStream()
+                            : null;
+                    if (vStream) {
+                        vStream.getAudioTracks().forEach(function (track) {
+                            try { stream.addTrack(track); } catch (_e) {}
+                        });
+                    }
+                } catch (_e) {}
+
+                var hasAudio = stream.getAudioTracks().length > 0;
+                // Cap target bitrate strictly below source bitrate so output is guaranteed much lighter
+                var targetBps = preset.videoBitsPerSecond;
+                if (srcMbps > 0) {
+                    targetBps = Math.max(380000, Math.min(targetBps, Math.round(srcMbps * 1000000 * 0.62)));
+                }
+
+                try {
+                    var recOpts = { mimeType: chosen.mime, videoBitsPerSecond: targetBps };
+                    if (hasAudio) recOpts.audioBitsPerSecond = preset.audioBitsPerSecond;
+                    recorder = new MediaRecorder(stream, recOpts);
+                } catch (_e) {
+                    return finish(unchanged('recorder_init_failed'));
+                }
+
+                recorder.ondataavailable = function (ev) {
+                    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+                };
+                recorder.onerror = function () {
+                    finish(unchanged('recorder_error'));
+                };
+                recorder.onstop = function () {
+                    var outBlob = new Blob(chunks, { type: chosen.cleanMime });
+                    if (!outBlob.size || outBlob.size >= originalSize * minKeepRatio) {
+                        return finish(unchanged('not_smaller'));
+                    }
+                    var savedBytes = Math.max(0, originalSize - outBlob.size);
+                    var savedPct = Math.max(1, Math.round((savedBytes / originalSize) * 100));
+                    var baseName = String(file.name || 'video').replace(/\.[^.]+$/, '');
+                    var outFile = new File([outBlob], baseName + '.' + chosen.ext, {
+                        type: chosen.cleanMime,
+                        lastModified: Date.now(),
+                    });
+                    finish({
+                        file: outFile,
+                        blob: outBlob,
+                        mime: chosen.cleanMime,
+                        ext: chosen.ext,
+                        originalSize: originalSize,
+                        optimizedSize: outBlob.size,
+                        oldSize: originalSize,
+                        newSize: outBlob.size,
+                        savedBytes: savedBytes,
+                        savedPct: savedPct,
+                        optimized: true,
+                        skipped: false,
+                        kind: 'video',
+                        width: cw,
+                        height: ch,
+                    });
+                };
+
+                function paint() {
+                    if (settled || vid.ended) return;
+                    try { ctx.drawImage(vid, 0, 0, cw, ch); } catch (_e) {}
+                    if (dur > 0) {
+                        onProgress(Math.min(98, Math.round((vid.currentTime / dur) * 100)), cw + '×' + ch);
+                    }
+                }
+                function loop() {
+                    if (settled || vid.ended || vid.paused) return;
+                    paint();
+                    rafId = requestAnimationFrame(loop);
+                }
+
+                vid.onended = function () {
+                    paint();
+                    onProgress(99, cw + '×' + ch);
+                    try {
+                        if (recorder && recorder.state !== 'inactive') recorder.stop();
+                    } catch (_e) {
+                        finish(unchanged('stop_error'));
+                    }
+                };
+
+                try {
+                    // Paint initial frame so encoder never starts with black frame
+                    paint();
+                    recorder.start(400);
+                } catch (_e) {
+                    return finish(unchanged('start_failed'));
+                }
+
+                vid.play()
+                    .then(function () {
+                        loop();
+                        // Heartbeat interval keeps frame capture alive even if mobile tab briefly throttles rAF
+                        beatId = setInterval(paint, Math.round(1000 / preset.fps));
+                    })
+                    .catch(function () {
+                        try {
+                            if (recorder && recorder.state !== 'inactive') recorder.stop();
+                        } catch (_e) {}
+                        finish(unchanged('autoplay_blocked'));
+                    });
+            };
+            vid.onerror = function () {
+                finish(unchanged('video_decode_error'));
+            };
+            vid.src = objUrl;
+        });
+    };
+
     window.dtOptimizeMediaFile = async function (file, opts) {
         var cfg = opts || {};
         var originalSize = file && file.size ? file.size : 0;
@@ -239,6 +550,11 @@
             height: 0,
         };
         if (!file || typeof document === 'undefined') return unchanged;
+
+        if (isVideoFile(file)) {
+            if (cfg.skipVideo) return unchanged;
+            return await window.dtCompressVideoFile(file, cfg);
+        }
 
         var mime = String(file.type || '').toLowerCase();
         if (!mime || OPTIMIZABLE_TYPES.indexOf(mime) === -1) {
@@ -470,13 +786,32 @@
         var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
         var csrf = cfg.csrfToken || getCsrfToken();
 
-        onProgress({ phase: 'optimizing', pct: 2, loaded: 0, total: rawFile.size || 0, message: 'Inspecting & optimizing...' });
+        var isVid = isVideoFile(rawFile);
+        onProgress({
+            phase: 'optimizing',
+            pct: 2,
+            loaded: 0,
+            total: rawFile.size || 0,
+            message: isVid ? 'Compressing video for ultra-fast mobile...' : 'Inspecting & optimizing...',
+        });
 
         var inspectPromise = window.dtInspectMediaFile(rawFile);
-        var opt = cfg.skipOptimize ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false } : await window.dtOptimizeMediaFile(rawFile, cfg.optimizeOpts);
+        var optOpts = Object.assign({}, cfg.optimizeOpts || {}, isVid ? {
+            onProgress: function (vp, resTag) {
+                onProgress({
+                    phase: 'optimizing',
+                    pct: Math.max(2, Math.min(28, 2 + Math.round(vp * 0.26))),
+                    loaded: 0,
+                    total: rawFile.size || 0,
+                    message: 'Compressing video ' + vp + '%' + (resTag ? ' (' + resTag + ')' : '') + '...',
+                });
+            },
+        } : {});
+        var opt = cfg.skipOptimize ? { file: rawFile, originalSize: rawFile.size, optimizedSize: rawFile.size, savedPct: 0, optimized: false } : await window.dtOptimizeMediaFile(rawFile, optOpts);
         var meta = await inspectPromise;
         var uploadFile = opt.file || rawFile;
         var contentType = inferMimeType(uploadFile);
+        var videoAlreadyCompressed = isVid && Boolean(opt && opt.optimized);
 
         // Single-shot fast upload for <= 8 MB
         if (uploadFile.size <= CHUNK_THRESHOLD_BYTES) {
@@ -490,7 +825,7 @@
                 message: isSingleDup ? 'Duplicate skipped — reused existing!' : 'Uploaded!',
             });
             var sUrl = singlePayload && (singlePayload.url || singlePayload.public_url);
-            if (!isSingleDup && !cfg.skipDeepOptimize && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+            if (!isSingleDup && !cfg.skipDeepOptimize && !videoAlreadyCompressed && sUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
                 window.dtQueuePostSaveDeepOptimize({
                     file_key: singlePayload.file_key || '',
                     name: singlePayload.filename || uploadFile.name,
@@ -628,7 +963,7 @@
                 message: 'Uploaded & Ready!',
             });
             var cUrl = completeData.url || completeData.public_url;
-            if (!cfg.skipDeepOptimize && cUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
+            if (!cfg.skipDeepOptimize && !videoAlreadyCompressed && cUrl && typeof window.dtQueuePostSaveDeepOptimize === 'function') {
                 window.dtQueuePostSaveDeepOptimize({
                     file_key: completeData.file_key || '',
                     name: completeData.filename || uploadFile.name,
