@@ -575,7 +575,8 @@
                 const csrf =
                     (typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '') ||
                     window.DT_CSRF_TOKEN ||
-                    (document.querySelector('meta[name="csrf-token"]')?.content || '');
+                    document.querySelector('meta[name="csrf-token"]')?.content ||
+                    '';
                 await fetch('/api/notifications.php', {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -690,7 +691,9 @@
                     })
                     .catch(() => {
                         const host = document.getElementById(feedHostId);
-                        if (host) host.innerHTML = '<div style="text-align:center;padding:12px;color:#DC2626;font-size:0.8rem;">Could not load live notifications.</div>';
+                        if (host)
+                            host.innerHTML =
+                                '<div style="text-align:center;padding:12px;color:#DC2626;font-size:0.8rem;">Could not load live notifications.</div>';
                     });
             } else {
                 notify(`${openOrdersCnt} open order(s) • ${pendTradeCnt} KYC • ${pendRevCnt} review(s)`);
@@ -2529,15 +2532,17 @@
             HTMLScriptElement.supports('speculationrules');
 
         function isSafeAdminNavUrl(href) {
-            if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) return null;
+            const raw = String(href || '').trim();
+            if (!raw || raw.startsWith('#')) return null;
             let u;
             try {
-                u = new URL(href, window.location.origin);
+                u = new URL(raw, document.baseURI || window.location.href);
             } catch {
                 return null;
             }
-            if (u.origin !== window.location.origin) return null;
-            if (!u.pathname.startsWith('/admin')) return null;
+            if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+            if (u.username || u.password || u.origin !== window.location.origin) return null;
+            if (u.pathname !== '/admin' && !u.pathname.startsWith('/admin/')) return null;
             if (/^\/admin\/(logout|login)/i.test(u.pathname)) return null;
             if (/(delete|remove|download|export|backup)/i.test(u.search)) return null;
             if (u.pathname === window.location.pathname && u.search === window.location.search) return null;
@@ -2620,7 +2625,12 @@
         hydrateSidebarAndStatus();
         hydrateDetailPage();
         Promise.resolve(hydrateMarketingLive()).finally(function () {
-            if (typeof window.dtMarkLiveReady === 'function' && /^\/admin\/marketing\/(announcements|collections|social|share-templates|homepage|seo|curation|coupons)/i.test(window.location.pathname || '')) {
+            if (
+                typeof window.dtMarkLiveReady === 'function' &&
+                /^\/admin\/marketing\/(announcements|collections|social|share-templates|homepage|seo|curation|coupons)/i.test(
+                    window.location.pathname || ''
+                )
+            ) {
                 window.dtMarkLiveReady();
             }
         });

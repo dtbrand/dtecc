@@ -456,7 +456,14 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
 
     if (path === '/api/brands.php') {
         const ALLOWED_LOGO_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif']);
-        const ALLOWED_LOGO_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif']);
+        const ALLOWED_LOGO_MIMES = new Set([
+            'image/png',
+            'image/jpeg',
+            'image/jpg',
+            'image/webp',
+            'image/gif',
+            'image/avif',
+        ]);
         if (request.method === 'POST') {
             const deny = requireAdmin(session, 'manage brands');
             if (deny) return deny;
@@ -469,10 +476,20 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     if (typeof v === 'string') {
                         body[k] = v;
                     } else if (v && typeof v.arrayBuffer === 'function' && v.size > 0) {
-                        const rawExt = String(v.name || 'logo.png').split('.').pop().toLowerCase().replace(/[^a-z0-9]/gi, '');
-                        const cleanMime = String(v.type || '').split(';')[0].trim().toLowerCase();
+                        const rawExt = String(v.name || 'logo.png')
+                            .split('.')
+                            .pop()
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]/gi, '');
+                        const cleanMime = String(v.type || '')
+                            .split(';')[0]
+                            .trim()
+                            .toLowerCase();
                         if (!ALLOWED_LOGO_EXTS.has(rawExt) || (cleanMime && !ALLOWED_LOGO_MIMES.has(cleanMime))) {
-                            return jsonResponse({ success: false, message: 'Logo must be PNG, JPG, WebP, GIF, or AVIF image.' }, 400);
+                            return jsonResponse(
+                                { success: false, message: 'Logo must be PNG, JPG, WebP, GIF, or AVIF image.' },
+                                400
+                            );
                         }
                         if (v.size > 5 * 1024 * 1024) {
                             return jsonResponse({ success: false, message: 'Logo image must be under 5 MB.' }, 400);
@@ -493,17 +510,29 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
             } else {
                 body = await readRequestBody(request);
             }
-            const action = String(body.action || 'create').trim().toLowerCase();
+            const action = String(body.action || 'create')
+                .trim()
+                .toLowerCase();
             const id = Number(body.id || 0);
             if (action === 'upload_logo') {
                 if (!uploadedLogoUrl)
                     return jsonResponse({ success: false, message: 'Valid logo image required.' }, 400);
                 if (id > 0) {
-                    const cur = await env.DB.prepare('SELECT id, name FROM brands WHERE id = ? LIMIT 1').bind(id).first();
+                    const cur = await env.DB.prepare('SELECT id, name FROM brands WHERE id = ? LIMIT 1')
+                        .bind(id)
+                        .first();
                     if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
                     await env.DB.prepare('UPDATE brands SET logo_url = ? WHERE id = ?').bind(uploadedLogoUrl, id).run();
                     bumpCatalogCacheVersion();
-                    await logAudit(env, session.admin.email, 'brand_logo_upload', 'brand', id, `Updated logo for "${cur.name}"`, request);
+                    await logAudit(
+                        env,
+                        session.admin.email,
+                        'brand_logo_upload',
+                        'brand',
+                        id,
+                        `Updated logo for "${cur.name}"`,
+                        request
+                    );
                 }
                 return jsonResponse({
                     success: true,
@@ -513,9 +542,13 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 });
             }
             if (action === 'toggle_status' && id > 0) {
-                const cur = await env.DB.prepare('SELECT id, name, status FROM brands WHERE id = ? LIMIT 1').bind(id).first();
+                const cur = await env.DB.prepare('SELECT id, name, status FROM brands WHERE id = ? LIMIT 1')
+                    .bind(id)
+                    .first();
                 if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
-                const reqStatus = String(body.status || '').trim().toLowerCase();
+                const reqStatus = String(body.status || '')
+                    .trim()
+                    .toLowerCase();
                 const nextStatus =
                     reqStatus === 'active' || reqStatus === 'inactive'
                         ? reqStatus
@@ -524,7 +557,15 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                           : 'active';
                 await env.DB.prepare('UPDATE brands SET status = ? WHERE id = ?').bind(nextStatus, id).run();
                 bumpCatalogCacheVersion();
-                await logAudit(env, session.admin.email, 'brand_status', 'brand', id, `Brand "${cur.name}" -> ${nextStatus}`, request);
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'brand_status',
+                    'brand',
+                    id,
+                    `Brand "${cur.name}" -> ${nextStatus}`,
+                    request
+                );
                 return jsonResponse({
                     success: true,
                     id,
@@ -541,14 +582,27 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     )
                 );
                 if (ids.length === 0) return jsonResponse({ success: false, message: 'No brands selected.' }, 400);
-                const nextStatus = String(body.status || '').trim().toLowerCase() === 'inactive' ? 'inactive' : 'active';
+                const nextStatus =
+                    String(body.status || '')
+                        .trim()
+                        .toLowerCase() === 'inactive'
+                        ? 'inactive'
+                        : 'active';
                 const ph = ids.map(() => '?').join(',');
                 const upd = await env.DB.prepare(`UPDATE brands SET status = ? WHERE id IN (${ph})`)
                     .bind(nextStatus, ...ids)
                     .run();
                 const updatedCount = Number(upd.meta?.changes || 0);
                 bumpCatalogCacheVersion();
-                await logAudit(env, session.admin.email, 'brand_bulk_status', 'brand', ids.join(','), `Set ${updatedCount} brand(s) to ${nextStatus}`, request);
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'brand_bulk_status',
+                    'brand',
+                    ids.join(','),
+                    `Set ${updatedCount} brand(s) to ${nextStatus}`,
+                    request
+                );
                 return jsonResponse({
                     success: true,
                     updated_count: updatedCount,
@@ -559,20 +613,32 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
             if (action === 'delete' && id > 0) {
                 const cur = await env.DB.prepare('SELECT id, name FROM brands WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Brand not found.' }, 404);
-                const cntRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM products WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                const cntRow = await env.DB.prepare(
+                    "SELECT COUNT(*) AS c FROM products WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))"
+                )
                     .bind(String(cur.name || ''))
                     .first()
                     .catch(() => ({ c: 0 }));
                 const del = await env.DB.prepare('DELETE FROM brands WHERE id = ?').bind(id).run();
                 const reassignTo = String(body.reassign_to || '').trim();
                 if (reassignTo && Number(cntRow?.c || 0) > 0) {
-                    await env.DB.prepare("UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                    await env.DB.prepare(
+                        "UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))"
+                    )
                         .bind(reassignTo, String(cur.name || ''))
                         .run()
                         .catch(() => null);
                 }
                 bumpCatalogCacheVersion();
-                await logAudit(env, session.admin.email, 'brand_delete', 'brand', id, `Deleted brand "${cur.name}"`, request);
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'brand_delete',
+                    'brand',
+                    id,
+                    `Deleted brand "${cur.name}"`,
+                    request
+                );
                 return jsonResponse({
                     success: Number(del.meta?.changes || 0) > 0,
                     id,
@@ -596,7 +662,15 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     deletedCount += Number(del.meta?.changes || 0);
                 }
                 if (deletedCount > 0) bumpCatalogCacheVersion();
-                await logAudit(env, session.admin.email, 'brand_bulk_delete', 'brand', ids.join(','), `Deleted ${deletedCount} brand(s)`, request);
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'brand_bulk_delete',
+                    'brand',
+                    ids.join(','),
+                    `Deleted ${deletedCount} brand(s)`,
+                    request
+                );
                 return jsonResponse({
                     success: true,
                     deleted_count: deletedCount,
@@ -609,7 +683,9 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 const nextName = String(body.name || cur.name).trim();
                 const nextLogo = uploadedLogoUrl || String(body.logo_url || cur.logo_url || '');
                 const nextStatus =
-                    String(body.status || cur.status || 'active').trim().toLowerCase() === 'inactive'
+                    String(body.status || cur.status || 'active')
+                        .trim()
+                        .toLowerCase() === 'inactive'
                         ? 'inactive'
                         : 'active';
                 await env.DB.prepare(
@@ -631,21 +707,43 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     .run();
                 // Keep products.brand synced when a brand label is renamed
                 if (cur.name && nextName && String(cur.name).trim().toLowerCase() !== nextName.toLowerCase()) {
-                    await env.DB.prepare("UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))")
+                    await env.DB.prepare(
+                        "UPDATE products SET brand = ? WHERE LOWER(TRIM(COALESCE(brand, ''))) = LOWER(TRIM(?))"
+                    )
                         .bind(nextName, String(cur.name))
                         .run()
                         .catch(() => null);
                 }
                 bumpCatalogCacheVersion();
-                await logAudit(env, session.admin.email, 'brand_update', 'brand', id, `Updated brand "${nextName}"`, request);
-                return jsonResponse({ success: true, id, name: nextName, status: nextStatus, logo_url: nextLogo, message: 'Brand updated in D1.' });
+                await logAudit(
+                    env,
+                    session.admin.email,
+                    'brand_update',
+                    'brand',
+                    id,
+                    `Updated brand "${nextName}"`,
+                    request
+                );
+                return jsonResponse({
+                    success: true,
+                    id,
+                    name: nextName,
+                    status: nextStatus,
+                    logo_url: nextLogo,
+                    message: 'Brand updated in D1.',
+                });
             }
             const name = String(body.name || '').trim();
             if (!name) return jsonResponse({ success: false, message: 'Brand name is required.' }, 400);
             const slug = slugify(body.slug || name);
             const providedLogoUrl = uploadedLogoUrl || String(body.logo_url || '').trim();
             const insertLogoUrl = providedLogoUrl || '/assets/images/logo.png';
-            const status = String(body.status || 'active').trim().toLowerCase() === 'inactive' ? 'inactive' : 'active';
+            const status =
+                String(body.status || 'active')
+                    .trim()
+                    .toLowerCase() === 'inactive'
+                    ? 'inactive'
+                    : 'active';
             const metaTitle = String(body.meta_title || '').trim();
             const metaDesc = String(body.meta_description || '').trim();
             const tagline = String(body.tagline || body.description || '').trim();
@@ -678,7 +776,15 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 .catch(() => null);
             if (savedRow && Number(savedRow.id || 0) > 0) savedId = Number(savedRow.id);
             const finalLogoUrl = (savedRow && savedRow.logo_url) || insertLogoUrl;
-            await logAudit(env, session.admin.email, 'brand_create', 'brand', savedId, `Created brand "${name}"`, request);
+            await logAudit(
+                env,
+                session.admin.email,
+                'brand_create',
+                'brand',
+                savedId,
+                `Created brand "${name}"`,
+                request
+            );
             return jsonResponse(
                 {
                     success: true,
@@ -694,7 +800,9 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
         }
         const [brandRes, prodRes] = await Promise.all([
             env.DB.prepare('SELECT * FROM brands ORDER BY id ASC').all(),
-            env.DB.prepare("SELECT brand, stock_qty, wholesale_price, retail_price, status FROM products WHERE status != 'draft'")
+            env.DB.prepare(
+                "SELECT brand, stock_qty, wholesale_price, retail_price, status FROM products WHERE status != 'draft'"
+            )
                 .all()
                 .catch(() => ({ results: [] })),
         ]);
@@ -703,7 +811,9 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
         let totalStock = 0;
         let totalValuation = 0;
         for (const p of prodRes.results || []) {
-            const bKey = String(p.brand || '').trim().toLowerCase();
+            const bKey = String(p.brand || '')
+                .trim()
+                .toLowerCase();
             const qty = Math.max(0, Number(p.stock_qty || 0));
             const unit = Number(p.wholesale_price || 0) > 0 ? Number(p.wholesale_price) : Number(p.retail_price || 0);
             const val = qty * unit;
@@ -718,7 +828,11 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
             statsByBrand.set(bKey, cur);
         }
         const rawList = (brandRes.results || []).map((b) => {
-            const st = statsByBrand.get(String(b.name || '').trim().toLowerCase()) || {
+            const st = statsByBrand.get(
+                String(b.name || '')
+                    .trim()
+                    .toLowerCase()
+            ) || {
                 products_count: 0,
                 stock_qty: 0,
                 valuation: 0,
@@ -824,11 +938,13 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 return jsonResponse({ success: true, id, deleted_count: 1, message: 'Attribute deleted.' });
             }
             if (action === 'bulk_delete') {
-                const ids = [...new Set(
-                    (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
-                        .map((x) => Number(String(x).trim()))
-                        .filter((n) => Number.isInteger(n) && n > 0)
-                )];
+                const ids = [
+                    ...new Set(
+                        (Array.isArray(body.ids) ? body.ids : String(body.ids || '').split(','))
+                            .map((x) => Number(String(x).trim()))
+                            .filter((n) => Number.isInteger(n) && n > 0)
+                    ),
+                ];
                 if (!ids.length) {
                     return jsonResponse({ success: false, message: 'No valid attribute IDs provided.' }, 400);
                 }
@@ -897,16 +1013,38 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     .run()
                     .catch(() => ({ meta: { changes: 0 } }));
                 await Promise.all([
-                    env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_brands WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                    env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM product_brands WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare(
+                        'DELETE FROM curated_product_lists WHERE product_id NOT IN (SELECT id FROM products)'
+                    )
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
+                    env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)')
+                        .run()
+                        .catch(() => null),
                 ]);
                 const prunedCount = Number(prunedRes.meta?.changes || 0);
                 if (prunedCount > 0) bumpCatalogCacheVersion();
@@ -926,7 +1064,9 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     return jsonResponse({ success: false, message: 'No valid variant IDs provided.' }, 400);
                 }
                 const ph = ids.map(() => '?').join(',');
-                const affectedRes = await env.DB.prepare(`SELECT DISTINCT product_id FROM product_variants WHERE id IN (${ph})`)
+                const affectedRes = await env.DB.prepare(
+                    `SELECT DISTINCT product_id FROM product_variants WHERE id IN (${ph})`
+                )
                     .bind(...ids)
                     .all()
                     .catch(() => ({ results: [] }));
@@ -969,7 +1109,12 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                         .catch(() => null);
                 }
                 if (Number(delRes.meta?.changes || 0) > 0) bumpCatalogCacheVersion();
-                return jsonResponse({ success: true, id: vid, deleted_count: Number(delRes.meta?.changes || 0), message: 'Variant deleted.' });
+                return jsonResponse({
+                    success: true,
+                    id: vid,
+                    deleted_count: Number(delRes.meta?.changes || 0),
+                    message: 'Variant deleted.',
+                });
             }
             if ((action === 'update' || action === 'adjust_stock') && vid > 0) {
                 const cur = await env.DB.prepare('SELECT * FROM product_variants WHERE id = ? LIMIT 1')
@@ -1093,13 +1238,27 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
         const prunedOrphans = Number(orphanPrune.meta?.changes || 0);
         if (prunedOrphans > 0) {
             await Promise.all([
-                env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
+                env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
+                env.DB.prepare('DELETE FROM stock_reservations WHERE product_id NOT IN (SELECT id FROM products)')
+                    .run()
+                    .catch(() => null),
             ]);
             bumpCatalogCacheVersion();
         }

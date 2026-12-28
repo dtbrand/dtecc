@@ -1473,7 +1473,7 @@ function getDynamicAnalyticsData(mode, range) {
             target: '₹2.50L',
             rev: '₹' + totalSpend.toLocaleString('en-IN'),
             today: '₹' + (real ? (real.dailyVelocity || real.todaySpend || 0).toLocaleString('en-IN') : '0') + '/d',
-                todayTitle: 'Today (IST): ₹' + (real ? (real.todaySpend || 0).toLocaleString('en-IN') : '0'),
+            todayTitle: 'Today (IST): ₹' + (real ? (real.todaySpend || 0).toLocaleString('en-IN') : '0'),
         },
         catTitle: WS_ICONS.dress + ' Category Resale Breakdown',
         cats: cats,
@@ -1501,8 +1501,9 @@ function getDynamicAnalyticsData(mode, range) {
         ],
         milestoneBadge: tierName + ' (Active)',
         milestoneVal: tierName + ' Member',
-            milestoneOrders: (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
-            milestonePct: real ? real.tierPct : Math.min(100, Math.round((totalOrders / 50) * 100)),
+        milestoneOrders:
+            (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
+        milestonePct: real ? real.tierPct : Math.min(100, Math.round((totalOrders / 50) * 100)),
         milestoneDesc:
             'Complete <strong>' +
             tierRem +
@@ -1586,22 +1587,22 @@ function updateDashboardAnalytics() {
     if (gTarget) gTarget.textContent = data.gauge.target;
     if (gRev) gRev.textContent = data.gauge.rev;
     if (gToday) {
-            gToday.textContent = data.gauge.today;
-            if (data.gauge.todayTitle) gToday.title = data.gauge.todayTitle;
-        }
-        var gQuotaPill = document.getElementById('targetQuotaPill');
-        if (gQuotaPill) gQuotaPill.textContent = data.gauge.pct + ' Quota';
-        var pctNum = Math.max(0, Math.min(100, parseFloat(String(data.gauge.pct || '0')) || 0));
-        var angRad = Math.PI - (pctNum / 100) * Math.PI;
-        var tipCx = (100 + 80 * Math.cos(angRad)).toFixed(2);
-        var tipCy = (100 - 80 * Math.sin(angRad)).toFixed(2);
-        ['targetGaugeIndicatorGlow', 'targetGaugeIndicatorDot'].forEach(function (gid) {
-            var cEl = document.getElementById(gid);
-            if (!cEl) return;
-            cEl.setAttribute('cx', tipCx);
-            cEl.setAttribute('cy', tipCy);
-            cEl.style.opacity = pctNum > 0 ? '1' : '0';
-        });
+        gToday.textContent = data.gauge.today;
+        if (data.gauge.todayTitle) gToday.title = data.gauge.todayTitle;
+    }
+    var gQuotaPill = document.getElementById('targetQuotaPill');
+    if (gQuotaPill) gQuotaPill.textContent = data.gauge.pct + ' Quota';
+    var pctNum = Math.max(0, Math.min(100, parseFloat(String(data.gauge.pct || '0')) || 0));
+    var angRad = Math.PI - (pctNum / 100) * Math.PI;
+    var tipCx = (100 + 80 * Math.cos(angRad)).toFixed(2);
+    var tipCy = (100 - 80 * Math.sin(angRad)).toFixed(2);
+    ['targetGaugeIndicatorGlow', 'targetGaugeIndicatorDot'].forEach(function (gid) {
+        var cEl = document.getElementById(gid);
+        if (!cEl) return;
+        cEl.setAttribute('cx', tipCx);
+        cEl.setAttribute('cy', tipCy);
+        cEl.style.opacity = pctNum > 0 ? '1' : '0';
+    });
 
     // 5. Update Category Breakdown List
     var catTitleEl = document.getElementById('catBreakdownTitle');
@@ -1649,12 +1650,12 @@ function updateDashboardAnalytics() {
     if (mBadge) mBadge.innerHTML = data.milestoneBadge;
     if (mVal) mVal.innerHTML = data.milestoneVal;
     if (mDesc) mDesc.innerHTML = data.milestoneDesc;
-        var mOrders = document.getElementById('statsMilestoneOrders');
-        var mBar = document.getElementById('statsMilestoneBar');
-        var mVipBadge = document.getElementById('vipTierOrdersBadge');
-        if (mOrders && data.milestoneOrders) mOrders.textContent = data.milestoneOrders;
-        if (mBar && typeof data.milestonePct === 'number') mBar.style.width = data.milestonePct + '%';
-        if (mVipBadge && data.milestoneOrders) mVipBadge.textContent = data.milestoneOrders + ' Completed';
+    var mOrders = document.getElementById('statsMilestoneOrders');
+    var mBar = document.getElementById('statsMilestoneBar');
+    var mVipBadge = document.getElementById('vipTierOrdersBadge');
+    if (mOrders && data.milestoneOrders) mOrders.textContent = data.milestoneOrders;
+    if (mBar && typeof data.milestonePct === 'number') mBar.style.width = data.milestonePct + '%';
+    if (mVipBadge && data.milestoneOrders) mVipBadge.textContent = data.milestoneOrders + ' Completed';
 }
 
 function setOverviewFilter(mode, btn) {
@@ -2931,13 +2932,22 @@ function directAddWholesaleToCart(prodOrId, btn) {
         } else {
             var addQty = Math.max(1, Number((prod.moq_lots && prod.moq_lots.single) || prod.moq_single || 1));
             var actVars = Array.isArray(prod.variants)
-                ? prod.variants.filter(function (v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+                ? prod.variants.filter(function (v) {
+                      return v && String(v.status || 'active').toLowerCase() === 'active';
+                  })
                 : [];
-            var cLen = (Array.isArray(prod.colors) ? prod.colors : prod.color ? [prod.color] : []).filter(Boolean).length;
-            var sLen = (Array.isArray(prod.sizes || prod.size) ? (prod.sizes || prod.size) : prod.size ? [prod.size] : []).filter(Boolean).length;
+            var cLen = (Array.isArray(prod.colors) ? prod.colors : prod.color ? [prod.color] : []).filter(
+                Boolean
+            ).length;
+            var sLen = (
+                Array.isArray(prod.sizes || prod.size) ? prod.sizes || prod.size : prod.size ? [prod.size] : []
+            ).filter(Boolean).length;
             if (actVars.length > 1 || cLen > 1 || sLen > 1) {
                 var qvFn = window.openQuickViewModal || window.openQuickView || window.openQV;
-                if (typeof qvFn === 'function') { qvFn(prod.id); return; }
+                if (typeof qvFn === 'function') {
+                    qvFn(prod.id);
+                    return;
+                }
                 window.location.href = '/product.php?id=' + encodeURIComponent(prod.id);
                 return;
             }
@@ -2946,8 +2956,12 @@ function directAddWholesaleToCart(prodOrId, btn) {
             } else {
                 var raw = localStorage.getItem('dtbrands_cart');
                 var cart = raw ? JSON.parse(raw) : [];
-                var exists = cart.find(function (item) { return Number(item.id) === Number(prod.id); });
-                var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.reseller_price ?? prod.wholesale_price ?? 0);
+                var exists = cart.find(function (item) {
+                    return Number(item.id) === Number(prod.id);
+                });
+                var unitPrice = Number(
+                    prod.effective_price ?? prod.price ?? prod.reseller_price ?? prod.wholesale_price ?? 0
+                );
                 if (exists) {
                     exists.qty = (Number(exists.qty) || 0) + addQty;
                 } else {
@@ -3207,7 +3221,7 @@ window.renderRealSalesChart = function (styleType) {
 
     var formatYTick = function (v) {
         if (v <= 0) return '₹0';
-        if (v >= 100000) return '₹' + (Math.round((v / 100000) * 10) / 10) + 'L';
+        if (v >= 100000) return '₹' + Math.round((v / 100000) * 10) / 10 + 'L';
         if (v >= 1000) return '₹' + Math.round(v / 1000) + 'k';
         return '₹' + Math.round(v);
     };
@@ -3238,8 +3252,12 @@ window.renderRealSalesChart = function (styleType) {
             kpiStrip.className = 'ws-sales-kpi-strip';
             chartWrap.parentNode.insertBefore(kpiStrip, chartWrap);
         }
-        var cycleTotal = rawValues.reduce(function (s, v) { return s + v; }, 0);
-        var activeMonths = rawValues.filter(function (v) { return v > 0; }).length;
+        var cycleTotal = rawValues.reduce(function (s, v) {
+            return s + v;
+        }, 0);
+        var activeMonths = rawValues.filter(function (v) {
+            return v > 0;
+        }).length;
         var peakIdx = 0;
         for (var pi = 1; pi < rawValues.length; pi++) {
             if (rawValues[pi] >= rawValues[peakIdx]) peakIdx = pi;
@@ -3247,9 +3265,15 @@ window.renderRealSalesChart = function (styleType) {
         var avgActive = activeMonths > 0 ? Math.round(cycleTotal / activeMonths) : 0;
         var peakLabel = maxVal > 0 ? data[peakIdx].m + ' • ₹' + Math.round(maxVal).toLocaleString('en-IN') : '—';
         kpiStrip.innerHTML =
-            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' + Math.round(cycleTotal).toLocaleString('en-IN') + '</span></div>' +
-            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' + peakLabel + '</span></div>' +
-            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' + avgActive.toLocaleString('en-IN') + '</span></div>';
+            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' +
+            Math.round(cycleTotal).toLocaleString('en-IN') +
+            '</span></div>' +
+            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' +
+            peakLabel +
+            '</span></div>' +
+            '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' +
+            avgActive.toLocaleString('en-IN') +
+            '</span></div>';
     }
 
     // Auto-select real peak/active month & replace stale "No consignments" pill
@@ -4176,8 +4200,24 @@ document.addEventListener('DOMContentLoaded', function () {
     updateWholesaleWishlistBadge();
     try {
         var qs = new URLSearchParams(window.location.search);
-        var urlTab = String(qs.get('tab') || '').trim().toLowerCase();
-        var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'customers', 'profit', 'followups', 'recommendations', 'details', 'gst', 'address', 'trending'];
+        var urlTab = String(qs.get('tab') || '')
+            .trim()
+            .toLowerCase();
+        var allowedTabs = [
+            'overview',
+            'orders',
+            'reports',
+            'tracking',
+            'support',
+            'customers',
+            'profit',
+            'followups',
+            'recommendations',
+            'details',
+            'gst',
+            'address',
+            'trending',
+        ];
         if (urlTab && allowedTabs.indexOf(urlTab) !== -1 && typeof window.switchWsTab === 'function') {
             window.switchWsTab(urlTab);
         }

@@ -3,13 +3,7 @@
  * Owns: /api/coupons.php, /api/cart.php, /api/wishlist.php, /api/stock_alerts.php
  */
 
-import {
-    computeOrderPricing,
-    jsonResponse,
-    logAudit,
-    normalizeProduct,
-    readRequestBody,
-} from '../utils.js';
+import { computeOrderPricing, jsonResponse, logAudit, normalizeProduct, readRequestBody } from '../utils.js';
 
 export async function handleStorefrontCartRoutes(request, url, env, session, path, deps) {
     const {

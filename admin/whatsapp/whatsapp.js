@@ -344,7 +344,13 @@
                           .map((cp) => {
                               const st = String(cp.status || 'queued').toLowerCase();
                               const badgeCls =
-                                  st === 'sent' ? 'success' : st === 'failed' ? 'danger' : st === 'partial' ? 'warning' : 'gold';
+                                  st === 'sent'
+                                      ? 'success'
+                                      : st === 'failed'
+                                        ? 'danger'
+                                        : st === 'partial'
+                                          ? 'warning'
+                                          : 'gold';
                               return `<tr>
                                   <td><code>WA-${Number(cp.id)}</code></td>
                                   <td><strong>${esc(cp.title || 'WhatsApp Broadcast')}</strong></td>
@@ -632,7 +638,8 @@
                         const failed = Number(data.failed_count || 0);
                         const queued = Number(data.queued_count || 0);
                         DTWhatsApp.showToast(
-                            data.message || `Campaign ${data.campaign_id}: ${sent} sent, ${failed} failed, ${queued} queued.`,
+                            data.message ||
+                                `Campaign ${data.campaign_id}: ${sent} sent, ${failed} failed, ${queued} queued.`,
                             failed > 0 && sent === 0 ? 'error' : 'success'
                         );
                         const statusElem = document.getElementById('broadcastStatusBadge');
@@ -805,7 +812,10 @@
                         btnElem.innerHTML = btnElem.getAttribute('data-orig-html') || '<span>Sync from Meta</span>';
                     }
                     if (ok && d && d.success) {
-                        DTWhatsApp.showToast(d.message || `Synced ${d.synced_count || 0} templates from Meta.`, 'success');
+                        DTWhatsApp.showToast(
+                            d.message || `Synced ${d.synced_count || 0} templates from Meta.`,
+                            'success'
+                        );
                         DTWhatsApp.syncStudioData({ quiet: true });
                     } else {
                         DTWhatsApp.showToast(

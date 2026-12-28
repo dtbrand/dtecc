@@ -1540,7 +1540,8 @@
             ],
             milestoneBadge: tierName + ' (Active)',
             milestoneVal: tierName + ' Member',
-            milestoneOrders: (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
+            milestoneOrders:
+                (real ? real.totalOrders : totalOrders) + ' / ' + (real ? real.nextTierTarget : 50) + ' Orders',
             milestonePct: real ? real.tierPct : Math.min(100, Math.round((totalOrders / 50) * 100)),
             milestoneDesc:
                 'Complete <strong>' +
@@ -1715,7 +1716,13 @@
         try {
             var nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
             var fmt = function (d) {
-                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                return (
+                    d.getFullYear() +
+                    '-' +
+                    String(d.getMonth() + 1).padStart(2, '0') +
+                    '-' +
+                    String(d.getDate()).padStart(2, '0')
+                );
             };
             var d30 = new Date(nowIst.getFullYear(), nowIst.getMonth(), nowIst.getDate() - 29);
             if (eEl && (!eEl.value || currentSelectedDateRange !== 'custom')) eEl.value = fmt(nowIst);
@@ -3130,7 +3137,7 @@
 
         var formatYTick = function (v) {
             if (v <= 0) return '₹0';
-            if (v >= 100000) return '₹' + (Math.round((v / 100000) * 10) / 10) + 'L';
+            if (v >= 100000) return '₹' + Math.round((v / 100000) * 10) / 10 + 'L';
             if (v >= 1000) return '₹' + Math.round(v / 1000) + 'k';
             return '₹' + Math.round(v);
         };
@@ -3161,8 +3168,12 @@
                 kpiStrip.className = 'ws-sales-kpi-strip';
                 chartWrap.parentNode.insertBefore(kpiStrip, chartWrap);
             }
-            var cycleTotal = rawValues.reduce(function (s, v) { return s + v; }, 0);
-            var activeMonths = rawValues.filter(function (v) { return v > 0; }).length;
+            var cycleTotal = rawValues.reduce(function (s, v) {
+                return s + v;
+            }, 0);
+            var activeMonths = rawValues.filter(function (v) {
+                return v > 0;
+            }).length;
             var peakIdx = 0;
             for (var pi = 1; pi < rawValues.length; pi++) {
                 if (rawValues[pi] >= rawValues[peakIdx]) peakIdx = pi;
@@ -3170,9 +3181,15 @@
             var avgActive = activeMonths > 0 ? Math.round(cycleTotal / activeMonths) : 0;
             var peakLabel = maxVal > 0 ? data[peakIdx].m + ' • ₹' + Math.round(maxVal).toLocaleString('en-IN') : '—';
             kpiStrip.innerHTML =
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' + Math.round(cycleTotal).toLocaleString('en-IN') + '</span></div>' +
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' + peakLabel + '</span></div>' +
-                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' + avgActive.toLocaleString('en-IN') + '</span></div>';
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Cycle Total</span><span class="ws-sales-kpi-val gold">₹' +
+                Math.round(cycleTotal).toLocaleString('en-IN') +
+                '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Peak Month</span><span class="ws-sales-kpi-val">' +
+                peakLabel +
+                '</span></div>' +
+                '<div class="ws-sales-kpi-chip"><span class="ws-sales-kpi-lbl">Active Avg</span><span class="ws-sales-kpi-val">₹' +
+                avgActive.toLocaleString('en-IN') +
+                '</span></div>';
         }
 
         // Auto-select real peak/active month & replace stale "No consignments" pill
@@ -3186,7 +3203,8 @@
         var tooltipEl = document.getElementById('chartTooltipText');
         if (tooltipEl) {
             if (maxVal > 0 && data[activeIdx]) {
-                tooltipEl.textContent = data[activeIdx].m + ' (Peak): ' + data[activeIdx].val + ' • ' + data[activeIdx].qty;
+                tooltipEl.textContent =
+                    data[activeIdx].m + ' (Peak): ' + data[activeIdx].val + ' • ' + data[activeIdx].qty;
             } else {
                 tooltipEl.textContent = 'No consignments placed in this cycle';
             }
@@ -4262,8 +4280,20 @@
         window.updateWholesaleWishlistBadge();
         try {
             var qs = new URLSearchParams(window.location.search);
-            var urlTab = String(qs.get('tab') || '').trim().toLowerCase();
-            var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'details', 'gst', 'address', 'trending'];
+            var urlTab = String(qs.get('tab') || '')
+                .trim()
+                .toLowerCase();
+            var allowedTabs = [
+                'overview',
+                'orders',
+                'reports',
+                'tracking',
+                'support',
+                'details',
+                'gst',
+                'address',
+                'trending',
+            ];
             if (urlTab && allowedTabs.indexOf(urlTab) !== -1 && typeof window.switchWsTab === 'function') {
                 window.switchWsTab(urlTab);
             }
@@ -4331,7 +4361,9 @@ function directAddWholesaleToCart(prodOrId, btn) {
             );
             if (!added) return;
         } else {
-            var unitPrice = Number(prod.effective_price ?? prod.price ?? prod.retail_price ?? prod.wholesale_price ?? 0);
+            var unitPrice = Number(
+                prod.effective_price ?? prod.price ?? prod.retail_price ?? prod.wholesale_price ?? 0
+            );
             var setPrice = isFullSet ? Math.round(unitPrice * fullSetPcs * 100) / 100 : unitPrice;
             var raw = localStorage.getItem('dtbrands_cart');
             var cart = raw ? JSON.parse(raw) : [];
@@ -4386,7 +4418,11 @@ function directAddWholesaleToCart(prodOrId, btn) {
         }
         if (typeof window.showWsToast === 'function') {
             window.showWsToast(
-                'Added ' + (isFullSet ? 'Full Set (' + fullSetPcs + ' pcs)' : '1 pc') + ' of ' + (prod.name || prod.title) + ' to Cart!'
+                'Added ' +
+                    (isFullSet ? 'Full Set (' + fullSetPcs + ' pcs)' : '1 pc') +
+                    ' of ' +
+                    (prod.name || prod.title) +
+                    ' to Cart!'
             );
         }
     } catch (e) {
@@ -4403,7 +4439,10 @@ window.openRetailerVariantPicker = function (prod) {
 
     var escH = function (v) {
         return String(v == null ? '' : v)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
     };
     var img = prod.primary_image || prod.image || '/assets/images/no-image.svg';
     var name = String(prod.name || prod.title || 'Product');
@@ -4419,10 +4458,24 @@ window.openRetailerVariantPicker = function (prod) {
         var s = String(val || '').trim();
         if (s && arr.indexOf(s) === -1) arr.push(s);
     };
-    if (Array.isArray(prod.colors)) prod.colors.forEach(function (c) { pushUniq(colorsSet, c); });
-    else if (prod.color) String(prod.color).split(',').forEach(function (c) { pushUniq(colorsSet, c); });
-    if (Array.isArray(prod.sizes || prod.size)) (prod.sizes || prod.size).forEach(function (s) { pushUniq(sizesSet, s); });
-    else if (typeof prod.size === 'string') prod.size.split(',').forEach(function (s) { pushUniq(sizesSet, s); });
+    if (Array.isArray(prod.colors))
+        prod.colors.forEach(function (c) {
+            pushUniq(colorsSet, c);
+        });
+    else if (prod.color)
+        String(prod.color)
+            .split(',')
+            .forEach(function (c) {
+                pushUniq(colorsSet, c);
+            });
+    if (Array.isArray(prod.sizes || prod.size))
+        (prod.sizes || prod.size).forEach(function (s) {
+            pushUniq(sizesSet, s);
+        });
+    else if (typeof prod.size === 'string')
+        prod.size.split(',').forEach(function (s) {
+            pushUniq(sizesSet, s);
+        });
     if (Array.isArray(prod.variants)) {
         prod.variants.forEach(function (v) {
             if (!v || String(v.status || 'active').toLowerCase() !== 'active') return;
@@ -4437,15 +4490,37 @@ window.openRetailerVariantPicker = function (prod) {
 
     var colorHtml = colorsSet.length
         ? '<div class="dt-rv-group"><label class="dt-rv-lbl">Select Color</label><div class="dt-rv-pills" id="dtRvColors">' +
-          colorsSet.map(function (c, i) {
-              return '<button type="button" class="dt-rv-pill' + (i === 0 ? ' active' : '') + '" data-val="' + escH(c) + '">' + escH(c) + '</button>';
-          }).join('') + '</div></div>'
+          colorsSet
+              .map(function (c, i) {
+                  return (
+                      '<button type="button" class="dt-rv-pill' +
+                      (i === 0 ? ' active' : '') +
+                      '" data-val="' +
+                      escH(c) +
+                      '">' +
+                      escH(c) +
+                      '</button>'
+                  );
+              })
+              .join('') +
+          '</div></div>'
         : '';
     var sizeHtml = sizesSet.length
         ? '<div class="dt-rv-group"><label class="dt-rv-lbl">Select Size</label><div class="dt-rv-pills" id="dtRvSizes">' +
-          sizesSet.map(function (s, i) {
-              return '<button type="button" class="dt-rv-pill' + (i === 0 ? ' active' : '') + '" data-val="' + escH(s) + '">' + escH(s) + '</button>';
-          }).join('') + '</div></div>'
+          sizesSet
+              .map(function (s, i) {
+                  return (
+                      '<button type="button" class="dt-rv-pill' +
+                      (i === 0 ? ' active' : '') +
+                      '" data-val="' +
+                      escH(s) +
+                      '">' +
+                      escH(s) +
+                      '</button>'
+                  );
+              })
+              .join('') +
+          '</div></div>'
         : '';
 
     var styleId = 'dtRvSheetStyles';
@@ -4485,10 +4560,18 @@ window.openRetailerVariantPicker = function (prod) {
     bd.innerHTML =
         '<div class="dt-rv-sheet" role="dialog" aria-modal="true" aria-label="Choose Size & Color">' +
         '<div class="dt-rv-head">' +
-        '<img src="' + escH(img) + '" alt="' + escH(name) + '" class="dt-rv-img" onerror="this.src=\'/assets/images/no-image.svg\'" />' +
-        '<div><h4 class="dt-rv-title">' + escH(name) + '</h4>' +
+        '<img src="' +
+        escH(img) +
+        '" alt="' +
+        escH(name) +
+        '" class="dt-rv-img" onerror="this.src=\'/assets/images/no-image.svg\'" />' +
+        '<div><h4 class="dt-rv-title">' +
+        escH(name) +
+        '</h4>' +
         (sku ? '<div class="dt-rv-sku">SKU: ' + escH(sku) + '</div>' : '') +
-        '<div><span class="dt-rv-price">₹' + price.toLocaleString('en-IN') + '</span>' +
+        '<div><span class="dt-rv-price">₹' +
+        price.toLocaleString('en-IN') +
+        '</span>' +
         (mrp > price ? '<span class="dt-rv-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '') +
         (disc > 0 ? '<span class="dt-rv-disc">' + disc + '% OFF</span>' : '') +
         '</div></div>' +
@@ -4498,18 +4581,27 @@ window.openRetailerVariantPicker = function (prod) {
         sizeHtml +
         '<div class="dt-rv-qty-row">' +
         '<div><div style="font-size:.7rem;font-weight:800;color:#7c5c19;text-transform:uppercase;">Quantity</div>' +
-        (minQty > 1 ? '<div style="font-size:.6rem;color:#6e6357;">Min ' + minQty + ' pcs</div>' : '') + '</div>' +
+        (minQty > 1 ? '<div style="font-size:.6rem;color:#6e6357;">Min ' + minQty + ' pcs</div>' : '') +
+        '</div>' +
         '<div class="dt-rv-stepper">' +
         '<button type="button" class="dt-rv-qbtn" id="dtRvDec">−</button>' +
-        '<span class="dt-rv-qval" id="dtRvQty">' + qty + '</span>' +
+        '<span class="dt-rv-qval" id="dtRvQty">' +
+        qty +
+        '</span>' +
         '<button type="button" class="dt-rv-qbtn" id="dtRvInc">+</button>' +
         '</div></div>' +
-        '<button type="button" class="dt-rv-confirm" id="dtRvAddBtn">Add to Cart • ₹' + (price * qty).toLocaleString('en-IN') + '</button>' +
+        '<button type="button" class="dt-rv-confirm" id="dtRvAddBtn">Add to Cart • ₹' +
+        (price * qty).toLocaleString('en-IN') +
+        '</button>' +
         '</div>';
     document.body.appendChild(bd);
 
-    var closeSheet = function () { bd.remove(); };
-    bd.addEventListener('click', function (e) { if (e.target === bd) closeSheet(); });
+    var closeSheet = function () {
+        bd.remove();
+    };
+    bd.addEventListener('click', function (e) {
+        if (e.target === bd) closeSheet();
+    });
     bd.querySelector('.dt-rv-close').addEventListener('click', closeSheet);
 
     var updateTotal = function () {
@@ -4520,35 +4612,54 @@ window.openRetailerVariantPicker = function (prod) {
     };
     bd.querySelectorAll('#dtRvColors .dt-rv-pill').forEach(function (el) {
         el.addEventListener('click', function () {
-            bd.querySelectorAll('#dtRvColors .dt-rv-pill').forEach(function (p) { p.classList.remove('active'); });
+            bd.querySelectorAll('#dtRvColors .dt-rv-pill').forEach(function (p) {
+                p.classList.remove('active');
+            });
             el.classList.add('active');
             selColor = el.dataset.val || '';
         });
     });
     bd.querySelectorAll('#dtRvSizes .dt-rv-pill').forEach(function (el) {
         el.addEventListener('click', function () {
-            bd.querySelectorAll('#dtRvSizes .dt-rv-pill').forEach(function (p) { p.classList.remove('active'); });
+            bd.querySelectorAll('#dtRvSizes .dt-rv-pill').forEach(function (p) {
+                p.classList.remove('active');
+            });
             el.classList.add('active');
             selSize = el.dataset.val || '';
         });
     });
     document.getElementById('dtRvDec').addEventListener('click', function () {
-        if (qty > minQty) { qty--; updateTotal(); }
+        if (qty > minQty) {
+            qty--;
+            updateTotal();
+        }
     });
     document.getElementById('dtRvInc').addEventListener('click', function () {
-        qty++; updateTotal();
+        qty++;
+        updateTotal();
     });
     document.getElementById('dtRvAddBtn').addEventListener('click', function () {
         var matchedVar = null;
         if (Array.isArray(prod.variants) && prod.variants.length) {
-            matchedVar = prod.variants.find(function (v) {
-                return (
-                    v &&
-                    String(v.status || 'active').toLowerCase() === 'active' &&
-                    String(v.color_name || v.color || '').trim().toLowerCase() === String(selColor || '').trim().toLowerCase() &&
-                    String(v.size_name || v.size || '').trim().toLowerCase() === String(selSize || '').trim().toLowerCase()
-                );
-            }) || null;
+            matchedVar =
+                prod.variants.find(function (v) {
+                    return (
+                        v &&
+                        String(v.status || 'active').toLowerCase() === 'active' &&
+                        String(v.color_name || v.color || '')
+                            .trim()
+                            .toLowerCase() ===
+                            String(selColor || '')
+                                .trim()
+                                .toLowerCase() &&
+                        String(v.size_name || v.size || '')
+                            .trim()
+                            .toLowerCase() ===
+                            String(selSize || '')
+                                .trim()
+                                .toLowerCase()
+                    );
+                }) || null;
         }
         var varId = matchedVar ? Number(matchedVar.id || matchedVar.variant_id || 0) || null : null;
         closeSheet();
@@ -4605,7 +4716,17 @@ window.openRetailerVariantPicker = function (prod) {
             if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
         }
         if (typeof window.showWsToast === 'function') {
-            window.showWsToast('Added ' + qty + ' pc' + (qty > 1 ? 's' : '') + ' of ' + name + (selColor ? ' • ' + selColor : '') + (selSize ? ' • ' + selSize : '') + ' to Cart!');
+            window.showWsToast(
+                'Added ' +
+                    qty +
+                    ' pc' +
+                    (qty > 1 ? 's' : '') +
+                    ' of ' +
+                    name +
+                    (selColor ? ' • ' + selColor : '') +
+                    (selSize ? ' • ' + selSize : '') +
+                    ' to Cart!'
+            );
         }
     });
 };

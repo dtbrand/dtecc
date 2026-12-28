@@ -33,9 +33,21 @@
     var queuedUrls = {};
 
     var PRESETS = {
-        ultra_light: { label: 'Ultra Light', maxWidth: 1200, quality: 0.62, videoMaxWidth: 540, videoBitsPerSecond: 950000 },
+        ultra_light: {
+            label: 'Ultra Light',
+            maxWidth: 1200,
+            quality: 0.62,
+            videoMaxWidth: 540,
+            videoBitsPerSecond: 950000,
+        },
         balanced: { label: 'Balanced', maxWidth: 1440, quality: 0.72, videoMaxWidth: 720, videoBitsPerSecond: 1350000 },
-        studio_crisp: { label: 'Studio Crisp', maxWidth: 1600, quality: 0.8, videoMaxWidth: 720, videoBitsPerSecond: 1850000 },
+        studio_crisp: {
+            label: 'Studio Crisp',
+            maxWidth: 1600,
+            quality: 0.8,
+            videoMaxWidth: 720,
+            videoBitsPerSecond: 1850000,
+        },
     };
 
     window.dtGetDeepOptSettings = function () {
@@ -60,9 +72,12 @@
 
     window.dtSetDeepOptSettings = function (patch) {
         try {
-            if (patch && typeof patch.auto === 'boolean') localStorage.setItem('dt_deep_opt_auto', patch.auto ? '1' : '0');
-            if (patch && patch.preset && PRESETS[patch.preset]) localStorage.setItem('dt_deep_opt_preset', patch.preset);
-            if (patch && typeof patch.includeVideos === 'boolean') localStorage.setItem('dt_deep_opt_videos', patch.includeVideos ? '1' : '0');
+            if (patch && typeof patch.auto === 'boolean')
+                localStorage.setItem('dt_deep_opt_auto', patch.auto ? '1' : '0');
+            if (patch && patch.preset && PRESETS[patch.preset])
+                localStorage.setItem('dt_deep_opt_preset', patch.preset);
+            if (patch && typeof patch.includeVideos === 'boolean')
+                localStorage.setItem('dt_deep_opt_videos', patch.includeVideos ? '1' : '0');
         } catch (_e) {}
         return window.dtGetDeepOptSettings();
     };
@@ -90,7 +105,9 @@
     }
 
     function extFrom(nameOrUrl) {
-        var clean = String(nameOrUrl || '').split('?')[0].split('#')[0];
+        var clean = String(nameOrUrl || '')
+            .split('?')[0]
+            .split('#')[0];
         var dot = clean.lastIndexOf('.');
         return dot >= 0 ? clean.slice(dot + 1).toLowerCase() : '';
     }
@@ -150,7 +167,16 @@
     window.dtDeepOptimizeImage = async function (blobOrFile, opts) {
         var cfg = opts || {};
         var oldSize = (blobOrFile && blobOrFile.size) || 0;
-        var skipped = { optimized: false, skipped: true, reason: 'already_optimal', oldSize: oldSize, newSize: oldSize, savedBytes: 0, savedPct: 0, blob: null };
+        var skipped = {
+            optimized: false,
+            skipped: true,
+            reason: 'already_optimal',
+            oldSize: oldSize,
+            newSize: oldSize,
+            savedBytes: 0,
+            savedPct: 0,
+            blob: null,
+        };
         if (!blobOrFile || oldSize < 24 * 1024) return skipped;
 
         var decoded = null;
@@ -242,7 +268,16 @@
         var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
         var oldSize = (blobOrFile && blobOrFile.size) || 0;
         var skip = function (reason) {
-            return { optimized: false, skipped: true, reason: reason, oldSize: oldSize, newSize: oldSize, savedBytes: 0, savedPct: 0, blob: null };
+            return {
+                optimized: false,
+                skipped: true,
+                reason: reason,
+                oldSize: oldSize,
+                newSize: oldSize,
+                savedBytes: 0,
+                savedPct: 0,
+                blob: null,
+            };
         };
         if (!blobOrFile || oldSize === 0) return Promise.resolve(skip('empty'));
         if (oldSize > MAX_VIDEO_REENCODE_BYTES) return Promise.resolve(skip('too_large_for_browser_reencode'));
@@ -250,10 +285,19 @@
             return Promise.resolve(skip('mediarecorder_unavailable'));
         }
         var mime = '';
-        var candidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        var candidates = [
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm',
+        ];
         for (var i = 0; i < candidates.length; i++) {
             try {
-                if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(candidates[i])) {
+                if (
+                    typeof MediaRecorder.isTypeSupported === 'function' &&
+                    MediaRecorder.isTypeSupported(candidates[i])
+                ) {
                     mime = candidates[i];
                     break;
                 }
@@ -409,16 +453,37 @@
         var cfg = opts || {};
         var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : function () {};
         if (!item || !item.url || (!item.deletable && item.source !== 'upload')) {
-            return { status: 'skipped', reason: 'read_only_asset', oldSize: item ? item.size || 0 : 0, newSize: item ? item.size || 0 : 0, savedBytes: 0, savedPct: 0 };
+            return {
+                status: 'skipped',
+                reason: 'read_only_asset',
+                oldSize: item ? item.size || 0 : 0,
+                newSize: item ? item.size || 0 : 0,
+                savedBytes: 0,
+                savedPct: 0,
+            };
         }
         var ext = String(item.ext || extFrom(item.url) || '').toLowerCase();
         var isVideo = item.kind === 'video' || VIDEO_EXTS.indexOf(ext) !== -1;
         var isImage = item.kind === 'image' || IMAGE_EXTS.indexOf(ext) !== -1;
         if (!isImage && !isVideo) {
-            return { status: 'skipped', reason: 'unsupported_type', oldSize: item.size || 0, newSize: item.size || 0, savedBytes: 0, savedPct: 0 };
+            return {
+                status: 'skipped',
+                reason: 'unsupported_type',
+                oldSize: item.size || 0,
+                newSize: item.size || 0,
+                savedBytes: 0,
+                savedPct: 0,
+            };
         }
         if (ext === 'svg' || ext === 'gif') {
-            return { status: 'skipped', reason: 'vector_or_animated', oldSize: item.size || 0, newSize: item.size || 0, savedBytes: 0, savedPct: 0 };
+            return {
+                status: 'skipped',
+                reason: 'vector_or_animated',
+                oldSize: item.size || 0,
+                newSize: item.size || 0,
+                savedBytes: 0,
+                savedPct: 0,
+            };
         }
 
         try {
@@ -450,7 +515,11 @@
                     maxWidth: cfg.videoMaxWidth || sCfg.videoMaxWidth || 720,
                     videoBitsPerSecond: cfg.videoBitsPerSecond || sCfg.videoBitsPerSecond || 1350000,
                     onProgress: function (vp) {
-                        onProgress({ phase: 'optimizing', pct: 20 + Math.round(vp * 0.6), message: 'Compressing video ' + vp + '%…' });
+                        onProgress({
+                            phase: 'optimizing',
+                            pct: 20 + Math.round(vp * 0.6),
+                            message: 'Compressing video ' + vp + '%…',
+                        });
                     },
                 });
             } else {
@@ -493,7 +562,9 @@
             var saveRes = await fetch('/api/media/optimize.php', {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: csrf ? { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' } : { 'X-Requested-With': 'XMLHttpRequest' },
+                headers: csrf
+                    ? { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' }
+                    : { 'X-Requested-With': 'XMLHttpRequest' },
                 body: fd,
             });
             var saveData = await saveRes.json().catch(function () {
@@ -514,7 +585,13 @@
                 contentType: saveData.content_type || optResult.mime,
                 message: saveData.skipped
                     ? 'Already optimal'
-                    : 'Saved ' + saveData.saved_pct + '% (' + fmtBytes(saveData.old_size) + ' → ' + fmtBytes(saveData.new_size) + ')',
+                    : 'Saved ' +
+                      saveData.saved_pct +
+                      '% (' +
+                      fmtBytes(saveData.old_size) +
+                      ' → ' +
+                      fmtBytes(saveData.new_size) +
+                      ')',
             };
             completedUrls[item.url] = finalResult;
             onProgress({ phase: 'done', pct: 100, message: finalResult.message });
@@ -604,7 +681,8 @@
                 totalSavedBytes: totalSavedBytes,
             });
             var res = await window.dtReoptimizeGalleryItem(item, {
-                allowVideoReencode: cfg.allowVideoReencode !== undefined ? Boolean(cfg.allowVideoReencode) : sCfg.includeVideos,
+                allowVideoReencode:
+                    cfg.allowVideoReencode !== undefined ? Boolean(cfg.allowVideoReencode) : sCfg.includeVideos,
                 maxWidth: cfg.maxWidth || sCfg.config.maxWidth,
                 quality: cfg.quality || sCfg.config.quality,
                 videoMaxWidth: cfg.videoMaxWidth || sCfg.config.videoMaxWidth,

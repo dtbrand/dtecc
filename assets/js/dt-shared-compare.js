@@ -16,7 +16,13 @@
     function readIds() {
         try {
             var raw = JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]');
-            return Array.isArray(raw) ? raw.map(function (x) { return Number(x); }).filter(Boolean) : [];
+            return Array.isArray(raw)
+                ? raw
+                      .map(function (x) {
+                          return Number(x);
+                      })
+                      .filter(Boolean)
+                : [];
         } catch (e) {
             return [];
         }
@@ -27,13 +33,21 @@
         var ids = readIds();
         if (catalog.length > 0) {
             ids = ids.filter(function (id) {
-                return catalog.some(function (p) { return p && Number(p.id) === id; });
+                return catalog.some(function (p) {
+                    return p && Number(p.id) === id;
+                });
             });
-            try { localStorage.setItem(COMPARE_KEY, JSON.stringify(ids)); } catch (e) {}
+            try {
+                localStorage.setItem(COMPARE_KEY, JSON.stringify(ids));
+            } catch (e) {}
         }
-        return ids.map(function (id) {
-            return catalog.find(function (p) { return p && Number(p.id) === id; });
-        }).filter(Boolean);
+        return ids
+            .map(function (id) {
+                return catalog.find(function (p) {
+                    return p && Number(p.id) === id;
+                });
+            })
+            .filter(Boolean);
     }
 
     window.dtSyncCompareUI = function () {
@@ -72,12 +86,16 @@
             }
             ids.push(pid);
         }
-        try { localStorage.setItem(COMPARE_KEY, JSON.stringify(ids)); } catch (e) {}
+        try {
+            localStorage.setItem(COMPARE_KEY, JSON.stringify(ids));
+        } catch (e) {}
         window.dtSyncCompareUI();
     };
 
     window.dtClearCompare = function () {
-        try { localStorage.removeItem(COMPARE_KEY); } catch (e) {}
+        try {
+            localStorage.removeItem(COMPARE_KEY);
+        } catch (e) {}
         window.dtSyncCompareUI();
         window.dtCloseCompareModal();
     };
@@ -88,39 +106,80 @@
         if (!modal || !body) return;
         var items = resolveAuthorizedProducts();
         if (!items.length) {
-            body.innerHTML = '<p style="margin:0;color:#64748B;">Select 2–3 products from the catalog to compare their specifications and pricing.</p>';
+            body.innerHTML =
+                '<p style="margin:0;color:#64748B;">Select 2–3 products from the catalog to compare their specifications and pricing.</p>';
         } else {
             var rows = [
-                ['SKU', function (p) { return escCmp(p.sku || '—'); }],
-                ['Category', function (p) { return escCmp(p.category || p.category_name || '—'); }],
-                ['Fabric', function (p) { return escCmp(p.fabric || '—'); }],
-                ['Rate', function (p) {
-                    var pr = Number(p.effective_price || p.price || 0);
-                    return pr > 0 ? '₹' + Math.round(pr).toLocaleString('en-IN') : 'Price on request';
-                }],
-                ['Selling Mode', function (p) {
-                    return p.selling_type === 'full_set'
-                        ? 'Full Set (' + (p.full_set_pieces || 1) + ' pcs)'
-                        : Number(p.wholesaler_mcq || 1) > 1
-                          ? 'Single Piece (MCQ ' + p.wholesaler_mcq + ')'
-                          : 'Single Piece';
-                }],
-                ['Colours / Sizes', function (p) {
-                    var c = Array.isArray(p.colors) && p.colors.length ? p.colors.join(', ') : (p.color || '—');
-                    var s = Array.isArray(p.size) && p.size.length ? p.size.join(', ') : 'Free Size';
-                    return escCmp(c + ' | ' + s);
-                }],
-                ['Availability', function (p) { return p.in_stock !== false ? '<span style="color:#15803D;font-weight:700;">In Stock</span>' : '<span style="color:#991B1B;font-weight:700;">Out of Stock</span>'; }]
+                [
+                    'SKU',
+                    function (p) {
+                        return escCmp(p.sku || '—');
+                    },
+                ],
+                [
+                    'Category',
+                    function (p) {
+                        return escCmp(p.category || p.category_name || '—');
+                    },
+                ],
+                [
+                    'Fabric',
+                    function (p) {
+                        return escCmp(p.fabric || '—');
+                    },
+                ],
+                [
+                    'Rate',
+                    function (p) {
+                        var pr = Number(p.effective_price || p.price || 0);
+                        return pr > 0 ? '₹' + Math.round(pr).toLocaleString('en-IN') : 'Price on request';
+                    },
+                ],
+                [
+                    'Selling Mode',
+                    function (p) {
+                        return p.selling_type === 'full_set'
+                            ? 'Full Set (' + (p.full_set_pieces || 1) + ' pcs)'
+                            : Number(p.wholesaler_mcq || 1) > 1
+                              ? 'Single Piece (MCQ ' + p.wholesaler_mcq + ')'
+                              : 'Single Piece';
+                    },
+                ],
+                [
+                    'Colours / Sizes',
+                    function (p) {
+                        var c = Array.isArray(p.colors) && p.colors.length ? p.colors.join(', ') : p.color || '—';
+                        var s = Array.isArray(p.size) && p.size.length ? p.size.join(', ') : 'Free Size';
+                        return escCmp(c + ' | ' + s);
+                    },
+                ],
+                [
+                    'Availability',
+                    function (p) {
+                        return p.in_stock !== false
+                            ? '<span style="color:#15803D;font-weight:700;">In Stock</span>'
+                            : '<span style="color:#991B1B;font-weight:700;">Out of Stock</span>';
+                    },
+                ],
             ];
-            var html = '<table style="width:100%;border-collapse:collapse;font-size:0.84rem;"><thead><tr><th style="text-align:left;padding:10px;border-bottom:1.5px solid #EAE5D9;color:#64748B;">Feature</th>';
+            var html =
+                '<table style="width:100%;border-collapse:collapse;font-size:0.84rem;"><thead><tr><th style="text-align:left;padding:10px;border-bottom:1.5px solid #EAE5D9;color:#64748B;">Feature</th>';
             items.forEach(function (p) {
-                html += '<th style="text-align:left;padding:10px;border-bottom:1.5px solid #EAE5D9;min-width:170px;">' +
-                    '<a href="/product.php?id=' + Number(p.id) + '" style="color:#181512;text-decoration:none;font-weight:800;">' + escCmp(p.name || p.title || '') + '</a>' +
+                html +=
+                    '<th style="text-align:left;padding:10px;border-bottom:1.5px solid #EAE5D9;min-width:170px;">' +
+                    '<a href="/product.php?id=' +
+                    Number(p.id) +
+                    '" style="color:#181512;text-decoration:none;font-weight:800;">' +
+                    escCmp(p.name || p.title || '') +
+                    '</a>' +
                     '</th>';
             });
             html += '</tr></thead><tbody>';
             rows.forEach(function (r) {
-                html += '<tr><td style="padding:10px;border-bottom:1px solid #F1ECE1;font-weight:700;color:#5A4210;">' + r[0] + '</td>';
+                html +=
+                    '<tr><td style="padding:10px;border-bottom:1px solid #F1ECE1;font-weight:700;color:#5A4210;">' +
+                    r[0] +
+                    '</td>';
                 items.forEach(function (p) {
                     html += '<td style="padding:10px;border-bottom:1px solid #F1ECE1;">' + r[1](p) + '</td>';
                 });

@@ -100,7 +100,10 @@
                     if (ok && data && data.success && data.waybill) {
                         if (trackingEl) trackingEl.value = data.waybill;
                         if (carrierEl) carrierEl.value = 'Delhivery Express';
-                        if (statusEl && (!statusEl.value || ['pending', 'confirmed', 'processing'].includes(statusEl.value))) {
+                        if (
+                            statusEl &&
+                            (!statusEl.value || ['pending', 'confirmed', 'processing'].includes(statusEl.value))
+                        ) {
                             statusEl.value = 'packed';
                         }
                         if (window.DT_ORDERS && Array.isArray(window.DT_ORDERS.orders)) {
@@ -113,7 +116,8 @@
                         }
                         if (window.DT_ORDERS) {
                             window.DT_ORDERS.showToast(
-                                data.message || `Real Delhivery AWB ${data.waybill} created & synced to one.delhivery.com!`,
+                                data.message ||
+                                    `Real Delhivery AWB ${data.waybill} created & synced to one.delhivery.com!`,
                                 'success'
                             );
                         }

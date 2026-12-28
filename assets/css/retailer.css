@@ -7035,7 +7035,9 @@ body {
     gap: 6px;
     cursor: pointer;
 }
-.dt-sup-refresh-btn:hover { background: #faf4e6; }
+.dt-sup-refresh-btn:hover {
+    background: #faf4e6;
+}
 .dt-sup-wa-pill {
     height: 36px;
     padding: 0 14px;
@@ -7079,9 +7081,15 @@ body {
     letter-spacing: 0.04em;
     color: #7c6d56;
 }
-.dt-sup-kpi.is-open .dt-sup-kpi-val { color: #b45309; }
-.dt-sup-kpi.is-await .dt-sup-kpi-val { color: #1d4ed8; }
-.dt-sup-kpi.is-done .dt-sup-kpi-val { color: #15803d; }
+.dt-sup-kpi.is-open .dt-sup-kpi-val {
+    color: #b45309;
+}
+.dt-sup-kpi.is-await .dt-sup-kpi-val {
+    color: #1d4ed8;
+}
+.dt-sup-kpi.is-done .dt-sup-kpi-val {
+    color: #15803d;
+}
 
 .dt-sup-grid {
     display: grid;
@@ -7130,7 +7138,9 @@ body {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
 }
-.dt-sup-filters::-webkit-scrollbar { display: none; }
+.dt-sup-filters::-webkit-scrollbar {
+    display: none;
+}
 .dt-sup-chip {
     flex: 0 0 auto;
     height: 32px;
@@ -7210,9 +7220,21 @@ body {
     font-weight: 800;
     white-space: nowrap;
 }
-.dt-sup-status.is-open { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-.dt-sup-status.is-awaiting { background: #dbeafe; color: #1e40af; border: 1px solid #3b82f6; }
-.dt-sup-status.is-resolved { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+.dt-sup-status.is-open {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+}
+.dt-sup-status.is-awaiting {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #3b82f6;
+}
+.dt-sup-status.is-resolved {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #22c55e;
+}
 .dt-sup-meta-row {
     display: flex;
     flex-wrap: wrap;
@@ -7222,8 +7244,12 @@ body {
     font-size: 0.72rem;
     color: #6b5e4b;
 }
-.dt-sup-ref { word-break: break-word; }
-.dt-sup-dot { opacity: 0.5; }
+.dt-sup-ref {
+    word-break: break-word;
+}
+.dt-sup-dot {
+    opacity: 0.5;
+}
 .dt-sup-preview {
     margin: 8px 0 0;
     padding: 9px 11px;
@@ -7241,7 +7267,9 @@ body {
     padding-top: 10px;
     border-top: 1px dashed rgba(197, 168, 89, 0.35);
 }
-.dt-sup-thread.is-open { display: block; }
+.dt-sup-thread.is-open {
+    display: block;
+}
 .dt-sup-messages {
     display: flex;
     flex-direction: column;
@@ -7389,14 +7417,28 @@ body {
     line-height: 1.45;
 }
 @media (max-width: 640px) {
-    .dt-sup-shell { padding: 13px; border-radius: 14px; }
-    .dt-sup-head-actions { width: 100%; }
-    .dt-sup-wa-pill { flex: 1; justify-content: center; }
-    .dt-sup-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dt-sup-shell {
+        padding: 13px;
+        border-radius: 14px;
+    }
+    .dt-sup-head-actions {
+        width: 100%;
+    }
+    .dt-sup-wa-pill {
+        flex: 1;
+        justify-content: center;
+    }
+    .dt-sup-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     #tabPaneSupport .ws-select,
     #tabPaneSupport .ws-textarea,
-    .dt-sup-reply-input { font-size: 16px; }
-    .dt-sup-bubble { max-width: 96%; }
+    .dt-sup-reply-input {
+        font-size: 16px;
+    }
+    .dt-sup-bubble {
+        max-width: 96%;
+    }
 }
 
 /* ═══ Order Lifecycle Action Buttons & Modals (Cancel / Return & Exchange / Support) ═══ */
@@ -7417,10 +7459,14 @@ body {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    transition: transform 0.14s ease, box-shadow 0.14s ease;
+    transition:
+        transform 0.14s ease,
+        box-shadow 0.14s ease;
     white-space: nowrap;
 }
-.dt-ord-act-btn:active { transform: scale(0.98); }
+.dt-ord-act-btn:active {
+    transform: scale(0.98);
+}
 .dt-ord-act-btn.is-compact {
     width: auto;
     height: 31px;
@@ -7433,19 +7479,25 @@ body {
     color: #b91c1c;
     border: 1.5px solid #fca5a5;
 }
-.dt-ord-act-btn.is-cancel:hover { background: #fee2e2; }
+.dt-ord-act-btn.is-cancel:hover {
+    background: #fee2e2;
+}
 .dt-ord-act-btn.is-return {
     background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
     color: #065f46;
     border: 1.5px solid #34d399;
 }
-.dt-ord-act-btn.is-return:hover { background: #a7f3d0; }
+.dt-ord-act-btn.is-return:hover {
+    background: #a7f3d0;
+}
 .dt-ord-act-btn.is-support {
     background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
     color: #92400e;
     border: 1.5px solid #d4af37;
 }
-.dt-ord-act-btn.is-support:hover { background: #fde68a; }
+.dt-ord-act-btn.is-support:hover {
+    background: #fde68a;
+}
 .dt-ord-act-hint {
     font-style: normal;
     font-size: 0.65rem;

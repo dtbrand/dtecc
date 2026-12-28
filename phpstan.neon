@@ -6,6 +6,7 @@ parameters:
         - admin
         - database
         - config
+        - includes/seller_identity.php
     excludePaths:
         - node_modules
         - vendor

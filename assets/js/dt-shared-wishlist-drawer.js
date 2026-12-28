@@ -1,17 +1,17 @@
 /* ── Wishlist Controller with Smooth Auto-Slide & Touch/Mouse Drag ── */
-(function() {
+(function () {
     function loadWishlist() {
         try {
             var raw = localStorage.getItem('dtbrands_wishlist');
             if (raw !== null) return JSON.parse(raw);
-        } catch(e) {}
+        } catch (e) {}
         return []; // Always start with empty wishlist for new visitors
     }
 
     function saveWishlist(list) {
         try {
             localStorage.setItem('dtbrands_wishlist', JSON.stringify(list));
-        } catch(e) {}
+        } catch (e) {}
         window.wishlistState = list;
         if (typeof window.updateGlobalBadges === 'function') window.updateGlobalBadges();
         if (typeof window.dtSyncBadges === 'function') window.dtSyncBadges('wish_render');
@@ -20,7 +20,7 @@
     window.wishlistState = loadWishlist();
 
     var _wishRecRaf = 0;
-    window.attachWishlistAutoSlider = function(track) {
+    window.attachWishlistAutoSlider = function (track) {
         if (!track || track._wishlistAutoAttached) return;
         track._wishlistAutoAttached = true;
 
@@ -44,7 +44,7 @@
             }
             _wishRecRaf = requestAnimationFrame(autoStep);
         }
-        track._startAuto = function() {
+        track._startAuto = function () {
             if (_wishRecRaf) cancelAnimationFrame(_wishRecRaf);
             var modal = document.getElementById('wishlistDrawerModal');
             if (modal && modal.classList.contains('active')) {
@@ -54,14 +54,16 @@
         track._startAuto();
 
         /* Desktop Mouse Drag */
-        track.addEventListener('mouseenter', function() { isPaused = true; });
-        track.addEventListener('mouseleave', function() {
+        track.addEventListener('mouseenter', function () {
+            isPaused = true;
+        });
+        track.addEventListener('mouseleave', function () {
             if (!isDown) isPaused = false;
             isDown = false;
             track.classList.remove('active-drag');
         });
 
-        track.addEventListener('mousedown', function(e) {
+        track.addEventListener('mousedown', function (e) {
             isDown = true;
             isPaused = true;
             track.classList.add('active-drag');
@@ -69,15 +71,17 @@
             startScrollLeft = track.scrollLeft;
         });
 
-        window.addEventListener('mouseup', function() {
+        window.addEventListener('mouseup', function () {
             if (isDown) {
                 isDown = false;
                 track.classList.remove('active-drag');
-                setTimeout(function() { isPaused = false; }, 1800);
+                setTimeout(function () {
+                    isPaused = false;
+                }, 1800);
             }
         });
 
-        track.addEventListener('mousemove', function(e) {
+        track.addEventListener('mousemove', function (e) {
             if (!isDown) return;
             e.preventDefault();
             var x = e.pageX - track.offsetLeft;
@@ -86,16 +90,26 @@
         });
 
         /* Mobile Touch Swipe */
-        track.addEventListener('touchstart', function() {
-            isPaused = true;
-        }, { passive: true });
+        track.addEventListener(
+            'touchstart',
+            function () {
+                isPaused = true;
+            },
+            { passive: true }
+        );
 
-        track.addEventListener('touchend', function() {
-            setTimeout(function() { isPaused = false; }, 2000);
-        }, { passive: true });
+        track.addEventListener(
+            'touchend',
+            function () {
+                setTimeout(function () {
+                    isPaused = false;
+                }, 2000);
+            },
+            { passive: true }
+        );
     };
 
-    window.renderWishlist = function() {
+    window.renderWishlist = function () {
         var wrap = document.getElementById('wishlistItemsWrap');
 
         if (!wrap) return;
@@ -114,89 +128,135 @@
 
             var fullList = products.slice(0, 6);
 
-            var sliderCardsHtml = fullList.map(function(p) {
-                var imgSrc = p.image || p.img || '/assets/images/no-image.svg';
-                return '<div class="wd-rec-card">' +
-                    '<a href="/product.php?id=' + p.id + '" class="wd-rec-img-wrap" style="text-decoration:none;">' +
-                        '<img src="' + imgSrc + '" alt="' + (p.name || 'Ethnic Saree') + '" class="wd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
-                    '</a>' +
-                    '<h5 class="wd-rec-title"><a href="/product.php?id=' + p.id + '" style="color:inherit;text-decoration:none;">' + (p.name || 'Ethnic Wear') + '</a></h5>' +
-                    '<div class="wd-rec-price-row">' +
-                        '<span class="wd-rec-price">₹' + Number(p.price || 2999).toLocaleString('en-IN') + '</span>' +
-                        '<button class="wd-rec-add-btn" onclick="window.addRecToWishlist(' + p.id + ')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> <span>SAVE</span></button>' +
-                    '</div>' +
-                '</div>';
-            }).join('');
+            var sliderCardsHtml = fullList
+                .map(function (p) {
+                    var imgSrc = p.image || p.img || '/assets/images/no-image.svg';
+                    return (
+                        '<div class="wd-rec-card">' +
+                        '<a href="/product.php?id=' +
+                        p.id +
+                        '" class="wd-rec-img-wrap" style="text-decoration:none;">' +
+                        '<img src="' +
+                        imgSrc +
+                        '" alt="' +
+                        (p.name || 'Ethnic Saree') +
+                        '" class="wd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                        '</a>' +
+                        '<h5 class="wd-rec-title"><a href="/product.php?id=' +
+                        p.id +
+                        '" style="color:inherit;text-decoration:none;">' +
+                        (p.name || 'Ethnic Wear') +
+                        '</a></h5>' +
+                        '<div class="wd-rec-price-row">' +
+                        '<span class="wd-rec-price">₹' +
+                        Number(p.price || 2999).toLocaleString('en-IN') +
+                        '</span>' +
+                        '<button class="wd-rec-add-btn" onclick="window.addRecToWishlist(' +
+                        p.id +
+                        ')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> <span>SAVE</span></button>' +
+                        '</div>' +
+                        '</div>'
+                    );
+                })
+                .join('');
 
             wrap.innerHTML =
                 '<div class="wd-empty-container">' +
-                    '<div class="wd-empty-icon-wrap">' +
-                        '<div class="wd-empty-glow-ring"></div>' +
-                        '<svg class="wd-empty-svg" viewBox="0 0 24 24">' +
-                            '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>' +
-                        '</svg>' +
-                    '</div>' +
-                    '<h4 class="wd-empty-title">YOUR WISHLIST IS EMPTY</h4>' +
-                    '<p class="wd-empty-desc">Save your favorite ethnic luxury sarees, kurtis & lehengas to shop anytime.</p>' +
-                    '<button class="wd-explore-btn" onclick="window.closeWishlistDrawer(); window.location.href=\'/shop.php\';">' +
-                        '<span>EXPLORE CATALOGUE</span> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>' +
-                    '</button>' +
-                    '<div class="wd-quick-cats">' +
-                        '<a href="/shop.php?category=Saree" class="wd-quick-chip">Banarasi Sarees</a>' +
-                        '<a href="/shop.php?category=Lehenga" class="wd-quick-chip">Bridal Lehengas</a>' +
-                        '<a href="/shop.php?category=Kurti" class="wd-quick-chip">Kurti Sets</a>' +
-                        '<a href="/shop.php?category=Gown" class="wd-quick-chip">Ethnic Gowns</a>' +
-                    '</div>' +
-
-                    '<div class="wd-recommend-section">' +
-                        '<div class="wd-rec-head">' +
-                            '<span style="display:inline-flex; align-items:center; gap:5px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>RECOMMENDED FOR YOU</span>' +
-                            '<span style="font-size:0.65rem; opacity:0.8;">SWIPE &rsaquo;</span>' +
-                        '</div>' +
-                        '<div class="wd-rec-track" id="wdRecTrack">' +
-                            sliderCardsHtml +
-                        '</div>' +
-                    '</div>' +
-
-                    '<div class="wd-atelier-foot">' +
-                        '<div class="wd-atelier-pill"><strong>Silk Mark</strong><span>100% Certified</span></div>' +
-                        '<div class="wd-atelier-pill"><strong>Surat Mill</strong><span>Direct Pricing</span></div>' +
-                        '<div class="wd-atelier-pill"><strong>Pan-India</strong><span>Fast Dispatch</span></div>' +
-                    '</div>' +
+                '<div class="wd-empty-icon-wrap">' +
+                '<div class="wd-empty-glow-ring"></div>' +
+                '<svg class="wd-empty-svg" viewBox="0 0 24 24">' +
+                '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>' +
+                '</svg>' +
+                '</div>' +
+                '<h4 class="wd-empty-title">YOUR WISHLIST IS EMPTY</h4>' +
+                '<p class="wd-empty-desc">Save your favorite ethnic luxury sarees, kurtis & lehengas to shop anytime.</p>' +
+                '<button class="wd-explore-btn" onclick="window.closeWishlistDrawer(); window.location.href=\'/shop.php\';">' +
+                '<span>EXPLORE CATALOGUE</span> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>' +
+                '</button>' +
+                '<div class="wd-quick-cats">' +
+                '<a href="/shop.php?category=Saree" class="wd-quick-chip">Banarasi Sarees</a>' +
+                '<a href="/shop.php?category=Lehenga" class="wd-quick-chip">Bridal Lehengas</a>' +
+                '<a href="/shop.php?category=Kurti" class="wd-quick-chip">Kurti Sets</a>' +
+                '<a href="/shop.php?category=Gown" class="wd-quick-chip">Ethnic Gowns</a>' +
+                '</div>' +
+                '<div class="wd-recommend-section">' +
+                '<div class="wd-rec-head">' +
+                '<span style="display:inline-flex; align-items:center; gap:5px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>RECOMMENDED FOR YOU</span>' +
+                '<span style="font-size:0.65rem; opacity:0.8;">SWIPE &rsaquo;</span>' +
+                '</div>' +
+                '<div class="wd-rec-track" id="wdRecTrack">' +
+                sliderCardsHtml +
+                '</div>' +
+                '</div>' +
+                '<div class="wd-atelier-foot">' +
+                '<div class="wd-atelier-pill"><strong>Silk Mark</strong><span>100% Certified</span></div>' +
+                '<div class="wd-atelier-pill"><strong>Surat Mill</strong><span>Direct Pricing</span></div>' +
+                '<div class="wd-atelier-pill"><strong>Pan-India</strong><span>Fast Dispatch</span></div>' +
+                '</div>' +
                 '</div>';
 
-            setTimeout(function() {
+            setTimeout(function () {
                 var track = document.getElementById('wdRecTrack');
                 if (track) {
                     track.scrollLeft = 0;
                     window.attachWishlistAutoSlider(track);
                 }
             }, 60);
-
         } else {
             wrap.dataset.emptyRendered = '0';
-            var html = '<div class="wd-toolbar">' +
-                '<span class="wd-toolbar-count">' + items.length + ' Saved Item' + (items.length === 1 ? '' : 's') + '</span>' +
+            var html =
+                '<div class="wd-toolbar">' +
+                '<span class="wd-toolbar-count">' +
+                items.length +
+                ' Saved Item' +
+                (items.length === 1 ? '' : 's') +
+                '</span>' +
                 '<div class="wd-toolbar-actions">' +
-                    '<button type="button" class="wd-move-all-btn" onclick="window.moveAllWishlistToBag()">Move All to Bag</button>' +
-                    '<button type="button" class="wd-clear-btn" onclick="window.clearAllWishlist()">Clear</button>' +
+                '<button type="button" class="wd-move-all-btn" onclick="window.moveAllWishlistToBag()">Move All to Bag</button>' +
+                '<button type="button" class="wd-clear-btn" onclick="window.clearAllWishlist()">Clear</button>' +
                 '</div>' +
-            '</div>';
-            items.forEach(function(item, idx) {
+                '</div>';
+            items.forEach(function (item, idx) {
                 var imgUrl = item.image || '/assets/images/no-image.svg';
 
-                html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
+                html +=
+                    '<div class="wd-item" data-index="' +
+                    idx +
+                    '">' +
+                    '<a href="/product.php?id=' +
+                    item.id +
+                    '"><img src="' +
+                    imgUrl +
+                    '" alt="' +
+                    item.name +
+                    '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
-                        '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
-                        '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
-                        '<span class="wd-item-price">₹' + Number(item.price || 0).toLocaleString('en-IN') + (item.old_price && item.old_price > item.price ? ' <span class="wd-item-old">₹' + Number(item.old_price).toLocaleString('en-IN') + '</span>' : '') + '</span>' +
-                        '<div class="wd-actions">' +
-                            '<button class="wd-move-bag-btn" onclick="window.moveToBag(' + idx + ')"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg> <span>MOVE TO BAG</span></button>' +
-                            '<button class="wd-remove-btn" onclick="window.removeFromWishlist(' + idx + ')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> <span>Remove</span></button>' +
-                        '</div>' +
+                    '<h4 class="wd-item-title"><a href="/product.php?id=' +
+                    item.id +
+                    '" style="color:inherit;text-decoration:none;">' +
+                    item.name +
+                    '</a></h4>' +
+                    '<span class="wd-item-meta">' +
+                    (item.category || 'Ethnic Wear') +
+                    (item.fabric ? ' &bull; ' + item.fabric : '') +
+                    (item.color ? ' &bull; ' + item.color : '') +
+                    '</span>' +
+                    '<span class="wd-item-price">₹' +
+                    Number(item.price || 0).toLocaleString('en-IN') +
+                    (item.old_price && item.old_price > item.price
+                        ? ' <span class="wd-item-old">₹' + Number(item.old_price).toLocaleString('en-IN') + '</span>'
+                        : '') +
+                    '</span>' +
+                    '<div class="wd-actions">' +
+                    '<button class="wd-move-bag-btn" onclick="window.moveToBag(' +
+                    idx +
+                    ')"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg> <span>MOVE TO BAG</span></button>' +
+                    '<button class="wd-remove-btn" onclick="window.removeFromWishlist(' +
+                    idx +
+                    ')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> <span>Remove</span></button>' +
                     '</div>' +
-                '</div>';
+                    '</div>' +
+                    '</div>';
             });
             wrap.innerHTML = html;
         }
@@ -206,19 +266,21 @@
         }
     };
 
-    window.addRecToWishlist = function(productId) {
+    window.addRecToWishlist = function (productId) {
         var products = window.allProducts || [];
-        var p = products.find(function(x) { return x.id == productId; });
+        var p = products.find(function (x) {
+            return x.id == productId;
+        });
         if (p && typeof window.toggleWishlistProduct === 'function') {
             window.toggleWishlistProduct(p);
             if (typeof window.showToast === 'function') window.showToast('Saved ' + p.name + ' to wishlist');
         }
     };
 
-    window.moveAllWishlistToBag = function() {
+    window.moveAllWishlistToBag = function () {
         var items = loadWishlist();
         if (!items.length) return;
-        items.forEach(function(item) {
+        items.forEach(function (item) {
             if (typeof window.dtAddToCart === 'function') {
                 window.dtAddToCart(item, { qty: 1, openDrawer: false });
             }
@@ -227,27 +289,31 @@
         window.renderWishlist();
         window.closeWishlistDrawer();
         if (typeof window.openCartDrawer === 'function') window.openCartDrawer();
-        var csrfTok = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || '';
+        var csrfTok =
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || window.DT_CSRF_TOKEN || '';
         fetch('/api/wishlist.php', {
-            method: 'POST', credentials: 'same-origin',
+            method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
-            body: JSON.stringify({ action: 'clear', csrf_token: csrfTok })
-        }).catch(function(){});
+            body: JSON.stringify({ action: 'clear', csrf_token: csrfTok }),
+        }).catch(function () {});
     };
 
-    window.clearAllWishlist = function() {
+    window.clearAllWishlist = function () {
         saveWishlist([]);
         window.renderWishlist();
-        var csrfTok = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || '';
+        var csrfTok =
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || window.DT_CSRF_TOKEN || '';
         fetch('/api/wishlist.php', {
-            method: 'POST', credentials: 'same-origin',
+            method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
-            body: JSON.stringify({ action: 'clear', csrf_token: csrfTok })
-        }).catch(function(){});
+            body: JSON.stringify({ action: 'clear', csrf_token: csrfTok }),
+        }).catch(function () {});
         if (typeof window.showToast === 'function') window.showToast('Wishlist cleared');
     };
 
-    window.removeFromWishlist = function(idx) {
+    window.removeFromWishlist = function (idx) {
         window.wishlistState = loadWishlist();
         if (!window.wishlistState[idx]) return;
         var removed = window.wishlistState.splice(idx, 1)[0];
@@ -259,7 +325,7 @@
         if (typeof window.showToast === 'function') window.showToast('Item removed from wishlist');
     };
 
-    window.moveToBag = function(idx) {
+    window.moveToBag = function (idx) {
         window.wishlistState = loadWishlist();
         if (!window.wishlistState[idx]) return;
         var item = window.wishlistState.splice(idx, 1)[0];
@@ -279,16 +345,22 @@
         window.closeWishlistDrawer();
     };
 
-        window.toggleWishlistProduct = function(productOrId) {
+    window.toggleWishlistProduct = function (productOrId) {
         if (!productOrId) return false;
         if (typeof window.dtToggleWishlist === 'function') {
             return window.dtToggleWishlist(productOrId);
         }
         window.wishlistState = loadWishlist();
-        var p = (typeof productOrId === 'object' && productOrId !== null) ? productOrId :
-            ((window.allProducts || window.catalogProducts || window.products || []).find(function(x) { return x.id == productOrId || String(x.id) === String(productOrId); }) || { id: productOrId, name: 'Saved Item', price: 2999, image: '/assets/images/no-image.svg' });
+        var p =
+            typeof productOrId === 'object' && productOrId !== null
+                ? productOrId
+                : (window.allProducts || window.catalogProducts || window.products || []).find(function (x) {
+                      return x.id == productOrId || String(x.id) === String(productOrId);
+                  }) || { id: productOrId, name: 'Saved Item', price: 2999, image: '/assets/images/no-image.svg' };
 
-        var idx = (window.wishlistState || []).findIndex(function(item) { return item && (item.id == p.id || String(item.id) === String(p.id)); });
+        var idx = (window.wishlistState || []).findIndex(function (item) {
+            return item && (item.id == p.id || String(item.id) === String(p.id));
+        });
         var added = false;
         if (!Array.isArray(window.wishlistState)) window.wishlistState = [];
 
@@ -304,7 +376,7 @@
         return added;
     };
 
-    window.openWishlistDrawer = function() {
+    window.openWishlistDrawer = function () {
         var modal = document.getElementById('wishlistDrawerModal');
         if (modal) {
             window.wishlistState = loadWishlist();
@@ -321,7 +393,7 @@
             } else {
                 document.body.style.overflow = 'hidden';
             }
-            setTimeout(function() {
+            setTimeout(function () {
                 var t = document.getElementById('wdRecTrack');
                 if (t) {
                     t.scrollLeft = 0;
@@ -331,7 +403,7 @@
         }
     };
 
-    window.closeWishlistDrawer = function() {
+    window.closeWishlistDrawer = function () {
         var modal = document.getElementById('wishlistDrawerModal');
         if (modal) {
             if (document.activeElement && modal.contains(document.activeElement)) {
@@ -356,7 +428,7 @@
     window.closeWishlist = window.closeWishlistDrawer;
 
     /* Bind events on DOM Load */
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         window.renderWishlist();
 
         var closeBtn = document.getElementById('closeWishlistDrawerBtn');
@@ -364,14 +436,14 @@
 
         var modal = document.getElementById('wishlistDrawerModal');
         if (modal) {
-            modal.addEventListener('click', function(e) {
+            modal.addEventListener('click', function (e) {
                 if (e.target === modal) window.closeWishlistDrawer();
             });
         }
     });
 
     /* Initial sync call */
-    setTimeout(function() {
+    setTimeout(function () {
         window.renderWishlist();
     }, 50);
 })();
