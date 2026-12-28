@@ -4904,8 +4904,9 @@ input[type='range'].sf-range::-moz-range-thumb {
         border-radius: 5px;
     }
     .deal-img-rating-pill {
-        bottom: 6px;
-        left: 6px;
+        bottom: 8px;
+        right: 8px;
+        left: auto;
         font-size: 0.58rem;
         padding: 2px 6px;
     }
@@ -13203,36 +13204,126 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
+/* Flash Sale Wave 45: Hide top SAVE badge & stock bar; frosted bottom-left price pill; styled save banner */
+.deal-card-badge-top,
+.deal-stock-bar-wrap,
+.deal-sku-row,
+.deal-card-prices {
+    display: none !important;
+}
+.deal-img-price-pill {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(18, 16, 13, 0.58);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+    max-width: calc(100% - 16px);
+    white-space: nowrap;
+}
+.deal-img-sale-val {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+    line-height: 1;
+}
+.deal-img-mrp-val {
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+    text-decoration: line-through;
+    line-height: 1;
+}
+.deal-img-rating-pill {
+    left: auto;
+    right: 8px;
+    bottom: 8px;
+}
+.deal-save-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+    margin: 2px 0 3px;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #ecfdf5 0%, #fef3c7 100%);
+    border: 1px solid rgba(16, 185, 129, 0.36);
+    line-height: 1.2;
+}
+.deal-save-pct {
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #065f46;
+    white-space: nowrap;
+}
+.deal-save-amt {
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: #92400e;
+    white-space: nowrap;
+}
+
 @media (max-width: 767px) {
+    .home-deals-grid,
+    .home-deals-scroll {
+        display: grid !important;
+        grid-template-rows: repeat(2, auto) !important;
+        grid-auto-flow: column !important;
+        grid-auto-columns: calc((100% - 10px) / 2.15) !important;
+        gap: 10px !important;
+        align-items: stretch !important;
+    }
     .home-deal-card {
-        flex: 0 0 156px !important;
-        min-width: 156px !important;
-        max-width: 168px !important;
-        border-radius: 11px !important;
+        flex: initial !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        border-radius: 12px !important;
+    }
+    .deal-img-price-pill {
+        left: 6px;
+        bottom: 6px;
+        padding: 3px 8px;
+        gap: 4px;
+    }
+    .deal-img-sale-val {
+        font-size: 0.78rem;
+    }
+    .deal-img-mrp-val {
+        font-size: 0.58rem;
+    }
+    .deal-save-banner {
+        padding: 3px 7px;
+        gap: 4px;
+    }
+    .deal-save-pct,
+    .deal-save-amt {
+        font-size: 0.58rem;
     }
     .deal-card-body {
-        padding: 6px 7px 7px !important;
-        gap: 3px !important;
+        padding: 7px 8px 8px !important;
+        gap: 4px !important;
     }
     .deal-card-title {
-        font-size: 0.68rem !important;
-        line-height: 1.2 !important;
-    }
-    .deal-sale-price {
-        font-size: 0.84rem !important;
-    }
-    .deal-mrp {
-        font-size: 0.62rem !important;
-    }
-    .deal-save-chip {
-        font-size: 0.56rem !important;
-        padding: 1px 5px !important;
+        font-size: 0.7rem !important;
+        line-height: 1.24 !important;
     }
     .deal-btn-claim {
-        height: 29px !important;
+        height: 30px !important;
         padding: 0 8px !important;
-        font-size: 0.66rem !important;
-        border-radius: 7px !important;
+        font-size: 0.68rem !important;
+        border-radius: 8px !important;
     }
 
     /* Compact Recently Viewed & Recommended cards */
@@ -13263,10 +13354,14 @@ input[type='range'].sf-range::-moz-range-thumb {
         flex: 0 0 96px !important;
         min-width: 96px !important;
     }
-    .home-trending-section .products-grid .product-card,
-    .home-deal-card {
+    .home-trending-section .products-grid .product-card {
         flex: 0 0 148px !important;
         min-width: 148px !important;
+    }
+    .home-deals-grid,
+    .home-deals-scroll {
+        grid-auto-columns: calc((100% - 8px) / 2.12) !important;
+        gap: 8px !important;
     }
     .quick-card-title {
         font-size: 0.7rem !important;

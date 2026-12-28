@@ -2537,20 +2537,6 @@
         var dealSavings = Math.max(0, dealMrp - dealPrice);
         var dealDiscRounded = Math.max(0, Math.round(dealDisc));
         var img = prod.primary_image || prod.image || '/assets/images/product1.png';
-        var stkQty = Number(prod.stock_qty ?? 12);
-        if (stkQty <= 0 && prod.in_stock !== false) stkQty = 8;
-        var stkTier = stkQty <= 10 ? 'is-low' : stkQty <= 30 ? 'is-mid' : 'is-high';
-        var fillPct = stkQty <= 5 ? 86 : stkQty <= 15 ? 68 : stkQty <= 40 ? 48 : 80;
-        var leftLabel =
-            stkQty <= 10
-                ? 'Only ' + stkQty + ' left'
-                : stkQty <= 30
-                  ? 'Fast moving · ' + stkQty + ' left'
-                  : stkQty + ' in stock';
-        var badgeTopHtml =
-            dealDiscRounded > 0
-                ? '<span class="deal-card-badge-top">SAVE ' + dealDiscRounded + '%</span>'
-                : '';
         var ratingHtml =
             Number(prod.rating || 0) > 0
                 ? '<span class="deal-img-rating-pill" aria-label="Rating ' +
@@ -2559,9 +2545,28 @@
                   escHomeAttr(Number(prod.rating).toFixed(1)) +
                   '</span></span>'
                 : '';
+        var priceOverlayHtml =
+            '<span class="deal-img-price-pill">' +
+            '<span class="deal-img-sale-val">₹' +
+            Math.round(dealPrice).toLocaleString('en-IN') +
+            '</span>' +
+            (dealMrp > dealPrice
+                ? '<span class="deal-img-mrp-val">₹' + Math.round(dealMrp).toLocaleString('en-IN') + '</span>'
+                : '') +
+            '</span>';
+        var saveBannerHtml =
+            dealDiscRounded > 0
+                ? '<div class="deal-save-banner">' +
+                  '<span class="deal-save-pct">SAVE ' +
+                  dealDiscRounded +
+                  '%</span>' +
+                  (dealSavings > 0
+                      ? '<span class="deal-save-amt">Save ₹' + Math.round(dealSavings).toLocaleString('en-IN') + '</span>'
+                      : '') +
+                  '</div>'
+                : '';
         return (
             '<div class="deal-card-img-wrap">' +
-            badgeTopHtml +
             '<a href="/product.php?id=' +
             pid +
             '" class="deal-card-img-link"><img src="' +
@@ -2569,6 +2574,7 @@
             '" alt="' +
             escHomeAttr(title) +
             '" class="deal-card-img" loading="lazy" /></a>' +
+            priceOverlayHtml +
             ratingHtml +
             '<button type="button" class="deal-card-qv-btn" onclick="event.preventDefault();event.stopPropagation();if(typeof window.openQV===\'function\'){window.openQV(' +
             pid +
@@ -2584,32 +2590,12 @@
             ');}" aria-label="Add to wishlist"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>' +
             '</div>' +
             '<div class="deal-card-body">' +
-            '<div class="deal-sku-row"><span class="deal-sku-text">' +
-            escHomeAttr(prod.sku || '') +
-            '</span>' +
-            (dealSavings > 0
-                ? '<span class="deal-save-chip">Save ₹' + Math.round(dealSavings).toLocaleString('en-IN') + '</span>'
-                : '') +
-            '</div>' +
             '<h4 class="deal-card-title"><a href="/product.php?id=' +
             pid +
             '">' +
             escHomeAttr(title) +
             '</a></h4>' +
-            '<div class="deal-card-prices"><span class="deal-sale-price">₹' +
-            Math.round(dealPrice).toLocaleString('en-IN') +
-            '</span>' +
-            (dealMrp > dealPrice
-                ? '<span class="deal-mrp">₹' + Math.round(dealMrp).toLocaleString('en-IN') + '</span>'
-                : '') +
-            '</div>' +
-            '<div class="deal-stock-bar-wrap ' +
-            stkTier +
-            '"><div class="deal-stock-track"><div class="deal-stock-bar" style="width:' +
-            fillPct +
-            '%;"></div></div><span class="deal-stock-text"><span class="deal-stock-dot"></span>' +
-            escHomeAttr(leftLabel) +
-            '</span></div>' +
+            saveBannerHtml +
             '<button type="button" class="deal-btn-claim card-add-cart-btn" data-id="' +
             pid +
             '" onclick="event.preventDefault();event.stopPropagation();if(typeof window.dtSmartAdd===\'function\'){window.dtSmartAdd(' +
@@ -3018,20 +3004,13 @@
                         ? 'Deal of the Day — Up to ' + realMaxDisc + '% OFF'
                         : 'Curated Atelier Picks — Direct Factory Rates';
             }
-            var dealPool =
-                discountedPool.length > 0
-                    ? discountedPool.slice(0, 12)
-                    : visibleList
-                          .slice()
-                          .sort(function (a, b) {
-                              return dtFeedJitter(b.id, 29) - dtFeedJitter(a.id, 29);
-                          })
-                          .slice(0, 12);
+            var dealPool = discountedPool.slice(0, 12);
             if (dealPool.length === 0) {
                 dealsGrid.innerHTML = '';
                 if (dealsSec) dealsSec.style.display = 'none';
             } else {
                 if (dealsSec) dealsSec.style.display = '';
+                dealsGrid.dataset.dealCount = String(dealPool.length);
                 dealsGrid.innerHTML = dealPool
                     .map(function (dp) {
                         return (
