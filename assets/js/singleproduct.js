@@ -913,7 +913,13 @@
             }, 60);
         } else {
             window.location.href =
-                'checkout.php?buy_id=' + encodeURIComponent(currentProduct.id) + '&qty=' + currentQty;
+                '/checkout.php?buy_id=' +
+                encodeURIComponent(currentProduct.id) +
+                '&qty=' +
+                encodeURIComponent(currentQty) +
+                (sel.color ? '&color=' + encodeURIComponent(sel.color) : '') +
+                (sel.size ? '&size=' + encodeURIComponent(sel.size) : '') +
+                (sel.variant_id ? '&variant_id=' + encodeURIComponent(sel.variant_id) : '');
         }
     };
 
@@ -4024,7 +4030,7 @@
         if (titleEl) titleEl.textContent = prod.name || 'Select Options';
 
         var unitPrice = Number(sel.price || prod.effective_price || prod.price || 0);
-        var mrp = Number(prod.base_price || prod.old_price || 0);
+        var mrp = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
         var priceEl = document.getElementById('pdpSheetPrice');
         var mrpEl = document.getElementById('pdpSheetMrp');
         var discEl = document.getElementById('pdpSheetDisc');

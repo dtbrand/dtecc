@@ -3901,10 +3901,15 @@
                 if (cEl) cEl.textContent = cart.reduce(function(s, i){ return s + (i.qty||1); }, 0);
                 if (wEl) wEl.textContent = wish.length;
 
-                // Portal redirect: /account.php is strictly for Customer role — B2B roles go directly to their CRM
+                // Portal redirect: honor safe same-origin ?redirect=/... first, otherwise send B2B roles directly to their CRM
                 var heroBtn = document.getElementById('dashHeroPortalBtn');
                 var roleLower = (user.role || user.type || '').toLowerCase();
                 var stayParam = new URLSearchParams(window.location.search);
+                var reqRedir = stayParam.get('redirect') || '';
+                if (reqRedir && /^\/(?!\/|\\)/.test(reqRedir) && !/login|logout/i.test(reqRedir)) {
+                    window.location.replace(reqRedir);
+                    return;
+                }
                 if (stayParam.get('stay') !== '1' && stayParam.get('view') !== 'profile') {
                     if (roleLower.includes('wholesale')) {
                         window.location.replace('/wholesale.php');

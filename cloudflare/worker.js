@@ -2164,21 +2164,7 @@ export default {
             if (path === '/login' || path === '/login.php') {
                 return Response.redirect(new URL('/account.php?tab=login', url.origin).toString(), 302);
             }
-            if (
-                (path === '/checkout' || path === '/checkout.php') &&
-                request.method === 'GET' &&
-                !session?.user &&
-                !session?.isAdmin
-            ) {
-                const redir = encodeURIComponent(path + (url.search || ''));
-                return new Response(null, {
-                    status: 302,
-                    headers: {
-                        location: new URL(`/account.php?tab=login&redirect=${redir}`, url.origin).toString(),
-                        'cache-control': 'no-store',
-                    },
-                });
-            }
+            // Wave 64: Allow Guests to open /checkout.php & /checkout.php?buy_id=... directly (POST /api/orders.php supports guest checkout).
             if (
                 (path === '/account' || path === '/account.php') &&
                 request.method === 'GET' &&
