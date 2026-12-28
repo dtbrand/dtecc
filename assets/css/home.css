@@ -12762,7 +12762,18 @@ input[type='range'].sf-range::-moz-range-thumb {
     background: #8a681f;
     color: #ffffff;
 }
+.home-menu-search-clear svg {
+    position: static !important;
+    transform: none !important;
+    width: 11px !important;
+    height: 11px !important;
+    stroke: currentColor !important;
+    fill: none !important;
+    stroke-width: 2.6 !important;
+    display: block !important;
+}
 .home-menu-search-submit {
+    position: relative !important;
     width: 46px;
     flex-shrink: 0;
     border: none;
@@ -12774,6 +12785,18 @@ input[type='range'].sf-range::-moz-range-thumb {
     justify-content: center;
     cursor: pointer;
     transition: filter 0.18s ease;
+    padding: 0;
+}
+.home-menu-search-submit svg {
+    position: static !important;
+    transform: none !important;
+    width: 18px !important;
+    height: 18px !important;
+    stroke: #ffffff !important;
+    fill: none !important;
+    stroke-width: 2.4 !important;
+    display: block !important;
+    pointer-events: none;
 }
 .home-menu-search-submit:hover,
 .home-menu-search-submit:active {
