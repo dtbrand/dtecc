@@ -5255,6 +5255,82 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
+/* WhatsApp Concierge Wave 49: sleek minimal horizontal icon + CTA pill */
+.home-wa-concierge-section .home-wa-card {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 16px !important;
+    padding: 16px 22px !important;
+    border-radius: 18px !important;
+    background: linear-gradient(125deg, #063d2c 0%, #0b5d40 52%, #1d2b16 100%) !important;
+    border: 1px solid rgba(212, 175, 55, 0.38) !important;
+    box-shadow: 0 10px 26px rgba(6, 61, 44, 0.24) !important;
+    flex-wrap: nowrap !important;
+}
+.home-wa-concierge-section .home-wa-left {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    flex: 0 0 auto !important;
+}
+.home-wa-concierge-section .home-wa-icon-large {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    border-radius: 50% !important;
+    background: rgba(37, 211, 102, 0.22) !important;
+    border: 1.5px solid rgba(37, 211, 102, 0.65) !important;
+    box-shadow: 0 0 0 6px rgba(37, 211, 102, 0.1), 0 4px 12px rgba(0, 0, 0, 0.22) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.home-wa-concierge-section .home-wa-title,
+.home-wa-concierge-section .home-wa-sub {
+    display: none !important;
+}
+.home-wa-concierge-section .home-wa-right {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 1 auto !important;
+}
+.home-wa-concierge-section .home-wa-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    padding: 12px 24px !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #25d366 0%, #1da851 100%) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    font-size: 0.9rem !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    box-shadow: 0 6px 18px rgba(37, 211, 102, 0.34) !important;
+}
+@media (max-width: 767px) {
+    .home-wa-concierge-section .home-wa-card {
+        padding: 14px 16px !important;
+        gap: 14px !important;
+        border-radius: 16px !important;
+    }
+    .home-wa-concierge-section .home-wa-icon-large {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+    }
+    .home-wa-concierge-section .home-wa-btn {
+        padding: 11px 20px !important;
+        font-size: 0.84rem !important;
+    }
+}
+
 /* ── Section 14 & 15: Wholesale B2B Cards ── */
 .home-wholesale-grid {
     display: grid;
