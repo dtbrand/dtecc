@@ -15074,3 +15074,73 @@ input[type='range'].sf-range::-moz-range-thumb {
         margin-bottom: 5px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 84: RECOMMENDED CARD — SLIM GOLD & SILVER NAMEPLATE FOOTER
+   Eliminates extra bottom white gap with normal-height woven zari design.
+═════════════════════════════════════════════════════════════════════ */
+.rec-card {
+    height: auto !important;
+    align-self: start !important;
+    background: linear-gradient(180deg, #fffdf9 0%, #f5eedb 100%) !important;
+    border: 1px solid rgba(197, 168, 89, 0.46) !important;
+    box-shadow:
+        0 6px 18px rgba(120, 92, 34, 0.1),
+        0 1px 4px rgba(100, 116, 139, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+.rec-card-body {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 7px 8px 6px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    text-align: center !important;
+    border-top: 1px solid rgba(197, 168, 89, 0.48) !important;
+    background-color: #f6f2e8 !important;
+    background-image:
+        radial-gradient(ellipse 70% 90% at 10% 50%, rgba(212, 175, 55, 0.18) 0%, transparent 65%),
+        radial-gradient(ellipse 70% 90% at 90% 50%, rgba(148, 163, 184, 0.24) 0%, transparent 65%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2 L22 12 L12 22 L2 12 Z' stroke='%23C5A028' stroke-opacity='0.14' stroke-width='0.7'/%3E%3Ccircle cx='12' cy='12' r='1.1' fill='%2394A3B8' fill-opacity='0.28'/%3E%3C/svg%3E"),
+        linear-gradient(135deg, #fffdf9 0%, #eff2f6 46%, #f8edd1 100%) !important;
+    background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+    background-size: auto, auto, 20px 20px, cover !important;
+    overflow: hidden !important;
+}
+.rec-card-body::after {
+    content: '';
+    display: block;
+    width: 38%;
+    height: 1.5px;
+    border-radius: 999px;
+    margin-top: 1px;
+    background: linear-gradient(90deg, transparent 0%, #c5a028 28%, #cbd5e1 50%, #c5a028 72%, transparent 100%);
+    opacity: 0.9;
+}
+.rec-card-title {
+    margin: 0 !important;
+    width: 100% !important;
+    color: #1f1912 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.02em !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    line-height: 1.2 !important;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+@media (max-width: 767px) {
+    .rec-card-body {
+        padding: 6px 6px 5px !important;
+        gap: 2px !important;
+    }
+    .rec-card-title {
+        font-size: 0.62rem !important;
+    }
+}
