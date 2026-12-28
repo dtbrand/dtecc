@@ -294,3 +294,84 @@
     stroke-width: 2.2 !important;
     fill: none !important;
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 75: FLIPKART-APP COMPACT MOBILE DENSITY FOR WISHLIST DRAWER
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .wd-header {
+        padding: 8px 12px !important;
+        height: 48px !important;
+    }
+    .wd-title {
+        font-size: 0.9rem !important;
+    }
+    .wd-close-btn {
+        width: 28px !important;
+        height: 28px !important;
+        font-size: 1.05rem !important;
+    }
+    .wd-body {
+        padding: 9px 10px 14px !important;
+        gap: 8px !important;
+    }
+    .wd-toolbar {
+        padding: 6px 9px !important;
+    }
+    .wd-item {
+        padding: 8px !important;
+        gap: 10px !important;
+        border-radius: 10px !important;
+    }
+    .wd-item-img {
+        width: 64px !important;
+        height: 86px !important;
+        border-radius: 6px !important;
+    }
+    .wd-item-title {
+        font-size: 0.78rem !important;
+    }
+    .wd-item-price {
+        font-size: 0.86rem !important;
+    }
+    .wd-move-bag-btn {
+        padding: 5px 10px !important;
+        font-size: 0.62rem !important;
+    }
+    .wd-remove-btn {
+        padding: 3px 8px !important;
+        font-size: 0.62rem !important;
+    }
+    .wd-empty-container {
+        padding: 10px 2px 2px !important;
+    }
+    .wd-empty-icon-wrap {
+        width: 72px !important;
+        height: 72px !important;
+        margin-bottom: 8px !important;
+    }
+    .wd-empty-svg {
+        width: 50px !important;
+        height: 50px !important;
+    }
+    .wd-empty-title {
+        font-size: 1rem !important;
+    }
+    .wd-empty-desc {
+        font-size: 0.7rem !important;
+        margin-bottom: 10px !important;
+    }
+    .wd-recommend-section {
+        margin-top: 10px !important;
+        padding-top: 10px !important;
+    }
+    .wd-rec-card {
+        flex: 0 0 132px !important;
+        width: 132px !important;
+        min-width: 132px !important;
+        max-width: 132px !important;
+        padding: 6px !important;
+    }
+}
