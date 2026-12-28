@@ -109,9 +109,48 @@
         });
     }
 
+    function getRoleDashboardUrl(rawRole) {
+        var r = normalizePortalRole(rawRole);
+        if (r === 'wholesale') return '/wholesale.php';
+        if (r === 'retailer') return '/retailer.php';
+        if (r === 'reseller') return '/reseller.php';
+        if (r === 'admin') return '/admin/';
+        if (r === 'customer') return '/account.php';
+        return '';
+    }
+
+    function syncPartnerCtaLinks(role) {
+        var dash = getRoleDashboardUrl(role);
+        document.querySelectorAll('[data-partner-cta]').forEach(function (el) {
+            var target = String(el.getAttribute('data-partner-cta') || '').toLowerCase();
+            var fallbackRedir = target === 'wholesale' ? '/wholesale.php' : '/reseller.php';
+            el.setAttribute('href', dash || '/account.php?tab=login&redirect=' + encodeURIComponent(fallbackRedir));
+        });
+    }
+
+    window.dtGoPartnerPortal = function (e, target) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        var t = String(target || 'reseller').toLowerCase();
+        var fallbackRedir = t === 'wholesale' ? '/wholesale.php' : '/reseller.php';
+        var loginUrl = '/account.php?tab=login&redirect=' + encodeURIComponent(fallbackRedir);
+        var routeWith = function (res) {
+            var r = res && res.role ? res.role : window.DT_AUTH_ROLE || 'guest';
+            var dash = getRoleDashboardUrl(r);
+            window.location.href = dash || loginUrl;
+        };
+        if (window.__dtAuthSessionPromise) {
+            window.__dtAuthSessionPromise.then(routeWith);
+        } else {
+            ensureAuthRoleLoaded().then(routeWith);
+        }
+        return false;
+    };
+
     function hydrateFooter() {
         // Always wire Checkout security, active payment gateways & animated Order Success overlay even on B2B portals
-        ensureAuthRoleLoaded();
+        ensureAuthRoleLoaded(function (authRes) {
+            syncPartnerCtaLinks(authRes && authRes.role ? authRes.role : 'guest');
+        });
         initCheckoutSecurityAndPayments();
         initOrderSuccessEnhancer();
         var footer = document.getElementById('dtMasterFooter');

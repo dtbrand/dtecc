@@ -1959,6 +1959,28 @@
                 window.masterFilterState.availability.push('New Arrival');
             }
         }
+        // Special Offers auto-filter (?sale=1, ?offers=1, ?offer=1, ?deals=1, ?discount=1)
+        var isOfferParam =
+            qs.get('sale') === '1' ||
+            qs.get('offers') === '1' ||
+            qs.get('offer') === '1' ||
+            qs.get('deals') === '1' ||
+            qs.get('discount') === '1' ||
+            String(qs.get('filter') || '').toLowerCase() === 'offers' ||
+            String(qs.get('filter') || '').toLowerCase() === 'sale';
+        if (isOfferParam) {
+            window.masterFilterState.minDiscount = Math.max(1, Number(window.masterFilterState.minDiscount || 0));
+            if (!qSort) {
+                window.masterFilterState.sortBy = 'discount';
+                var offerSortEl = document.getElementById('ptbSortSelect');
+                if (offerSortEl) offerSortEl.value = 'discount';
+                document.querySelectorAll('.sort-option').forEach(function (o) {
+                    var act = o.dataset.sort === 'discount';
+                    o.classList.toggle('active', act);
+                    o.setAttribute('aria-checked', act ? 'true' : 'false');
+                });
+            }
+        }
     } catch (_e) {}
 
     syncShopCatalogDom(window.shopProductsData || products);
@@ -2008,7 +2030,10 @@
             });
         }
         if (st.minDiscount > 0) {
-            tags.push({ label: st.minDiscount + '%+ Off', type: 'discount' });
+            tags.push({
+                label: st.minDiscount === 1 ? 'Special Offers Only' : st.minDiscount + '%+ Off',
+                type: 'discount',
+            });
         }
         st.availability.forEach(function (a) {
             tags.push({ label: a, type: 'availability', val: a });

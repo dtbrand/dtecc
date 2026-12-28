@@ -329,7 +329,7 @@
                             <h2 class="coyu-slide-slogan">Surat Factory Rates. Zero Middlemen.</h2>
                             <p class="coyu-slide-sub">Wholesale Single Saree & Bulk Booking • Resell with 40%+ Profit Margins</p>
                             <div class="coyu-slide-cta-row">
-                                <a href="/reseller" class="coyu-slide-cta-primary">
+                                <a href="/account.php?tab=login&redirect=/reseller.php" class="coyu-slide-cta-primary" data-partner-cta="reseller" onclick="return window.dtGoPartnerPortal ? window.dtGoPartnerPortal(event, 'reseller') : true;">
                                     <span>Start Reselling</span>
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                 </a>
@@ -369,7 +369,7 @@
     <section class="home-quick-access-section" aria-label="Quick Access">
         <div class="home-section-container">
             <div class="quick-access-grid">
-                <a href="#section-trending" class="quick-card card-shop" onclick="var t=document.getElementById('section-trending');if(t){t.scrollIntoView({behavior:'smooth'});return false;}window.location.href='/shop';return false;">
+                <a href="/shop.php" class="quick-card card-shop">
                     <div class="quick-card-icon-wrap icon-shop">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                     </div>
@@ -383,7 +383,7 @@
                     </span>
                 </a>
 
-                <a href="/reseller" class="quick-card card-reseller">
+                <a href="/account.php?tab=login&redirect=/reseller.php" class="quick-card card-reseller" data-partner-cta="reseller" onclick="return window.dtGoPartnerPortal ? window.dtGoPartnerPortal(event, 'reseller') : true;">
                     <div class="quick-card-icon-wrap icon-reseller">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                     </div>
@@ -397,7 +397,7 @@
                     </span>
                 </a>
 
-                <a href="/wholesale" class="quick-card card-wholesale">
+                <a href="/account.php?tab=login&redirect=/wholesale.php" class="quick-card card-wholesale" data-partner-cta="wholesale" onclick="return window.dtGoPartnerPortal ? window.dtGoPartnerPortal(event, 'wholesale') : true;">
                     <div class="quick-card-icon-wrap icon-wholesale">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                     </div>
@@ -411,7 +411,7 @@
                     </span>
                 </a>
 
-                <a href="#section-deals" class="quick-card card-offers" onclick="var d=document.getElementById('section-deals');if(d&&d.style.display!=='none'){d.scrollIntoView({behavior:'smooth'});return false;}window.location.href='/shop.php?sort=discount';return false;">
+                <a href="/shop.php?sale=1" class="quick-card card-offers">
                     <div class="quick-card-icon-wrap icon-offers">
                         <svg viewBox="0 0 24 24" class="quick-card-svg"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                     </div>
@@ -3047,7 +3047,7 @@
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
-    <script src="/assets/js/dt-footer-live.js?v=suc16" defer></script>
+    <script src="/assets/js/dt-footer-live.js?v=suc17" defer></script>
 </footer>
 </div>
 <link rel="stylesheet" href="/assets/css/dt-shared-ai-launcher.css?v=ex1">
