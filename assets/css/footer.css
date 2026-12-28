@@ -1174,8 +1174,44 @@
 }
 
 @media (max-width: 767px) {
+    .dt-master-footer {
+        padding: 18px 14px 86px !important;
+    }
+    .dt-footer-col.brand-col {
+        gap: 10px !important;
+    }
+    .dt-footer-trust-badges,
+    .dt-footer-socials {
+        margin: 8px 0 8px !important;
+        gap: 8px !important;
+    }
+    .dt-footer-grid {
+        gap: 8px !important;
+        margin-bottom: 12px !important;
+    }
+    .dt-footer-accordion {
+        margin-bottom: 6px !important;
+    }
     .dt-footer-bottom-strip {
-        padding-bottom: 86px !important;
+        margin-top: 8px !important;
+        padding: 12px 12px !important;
+        border-radius: 14px !important;
+    }
+    .dt-footer-bottom-flex {
+        gap: 8px !important;
+    }
+    .dt-footer-bottom-links {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 6px 12px !important;
+    }
+    .dt-footer-bottom-links .dt-sep {
+        display: none !important;
+    }
+    .dt-footer-pay-badges {
+        gap: 6px !important;
+        margin-top: 2px !important;
     }
 }
 
