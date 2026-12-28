@@ -3385,13 +3385,9 @@
                             escPdpHtml(rName) +
                             '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" /></div>' +
                             '<div class="pdp-rel-body">' +
-                            '<div class="pdp-rel-cat-row"><span class="pdp-rel-cat">' +
-                            escPdpHtml(rCat) +
-                            '</span>' +
                             (rDisc > 0
-                                ? '<span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span>'
+                                ? '<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">' + rDisc + '% OFF</span></div>'
                                 : '') +
-                            '</div>' +
                             '<h3 class="pdp-rel-title">' +
                             escPdpHtml(rName) +
                             '</h3>' +
