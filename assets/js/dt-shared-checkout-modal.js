@@ -78,6 +78,7 @@
             label = 'Confirm & Order via WhatsApp';
         }
         if (iconEl) iconEl.innerHTML = iconSvg;
+        if (upiWatch) label = 'Check UPI payment';
         if (txtEl) txtEl.textContent = label;
     }
 
@@ -447,6 +448,12 @@
     window.openCheckoutModal = window.openCheckout;
 
     window.closeCheckout = function() {
+        if (upiWatch && upiWatch.order.reviewOnly) {
+            forgetUpi();
+            currentOrderData = null;
+            coActiveOrderNumber = window.coActiveOrderNumber = null;
+        }
+        pauseUpi();
         var modal = document.getElementById('checkoutBackdrop');
         if (modal) {
             modal.classList.remove('active');
@@ -459,13 +466,18 @@
             document.body.style.overflow = '';
         }
         if (upiTimerInterval) clearInterval(upiTimerInterval);
-        coIsPlacingOrder = false;
-        setPlaceOrderButtonState(false, activePaymentMethod);
+        if (!coIsPlacingOrder) setPlaceOrderButtonState(false, activePaymentMethod);
     };
 
     window.closeCheckoutModal = window.closeCheckout;
 
     window.closeUpiStudio = function() {
+        if (upiWatch && upiWatch.order.reviewOnly) {
+            window.closeCheckout();
+            el('coUpiModalOverlay').classList.remove('active');
+            return;
+        }
+        pauseUpi();
         var modal = document.getElementById('coUpiModalOverlay');
         if (modal) modal.classList.remove('active');
         if (upiTimerInterval) clearInterval(upiTimerInterval);
@@ -474,6 +486,11 @@
     };
 
     window.selectPaymentMethod = function(method) {
+        if (coIsPlacingOrder) return;
+        if (upiWatch) {
+            launchUpiStudio(null, upiWatch.order);
+            return;
+        }
         activePaymentMethod = method;
         document.querySelectorAll('.co-pay-option').forEach(function(opt) {
             opt.classList.toggle('selected', opt.dataset.method === method);
@@ -750,6 +767,10 @@
             return;
         }
 
+        if (upiWatch) {
+            launchUpiStudio(null, upiWatch.order);
+            return;
+        }
         var fullName = document.getElementById('coFullName').value.trim();
         var whatsApp = document.getElementById('coWhatsApp').value.trim();
         var email = document.getElementById('coEmail').value.trim();
@@ -781,7 +802,7 @@
 
         // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
         if (!coActiveOrderNumber) {
-            var randomHex = Math.floor(100000 + Math.random() * 900000);
+            var randomHex = 100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
             coActiveOrderNumber = 'DT-ORD-' + randomHex;
         }
         if (!coActiveIdempotencyKey) {
@@ -906,7 +927,7 @@
         })
         .then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(res) {
-                if (r.status === 409) {
+                if (r.status === 409 && res.conflict) {
                     coActiveIdempotencyKey = null;
                     coActiveOrderNumber = null;
                 }
@@ -959,16 +980,18 @@
                 customer_email: email,
                 address: `${address}, ${city}, ${state} - ${pincode}`,
                 note: note,
-                cart: cart
+                cart: cart.slice(), cartKey: cartKey(cart)
             };
 
-            if (activePaymentMethod === 'direct_upi' && data.success && data.data) {
+            if (activePaymentMethod === 'direct_upi' && data.gateway === 'direct_upi' && data.success && data.data &&
+                data.order_number === orderNum && data.amount === grandTotal && data.currency === 'INR') {
                 launchUpiStudio(data.data, currentOrderData);
-            } else if (activePaymentMethod === 'razorpay' && data.success) {
+            } else if (activePaymentMethod === 'razorpay' && data.gateway === 'razorpay' && data.success && data.gateway_order_id) {
                 launchRazorpayCheckout(data, currentOrderData);
-            } else {
-                // COD / WhatsApp Order Finalization
+            } else if (data.order_created && ['cod','whatsapp'].includes(activePaymentMethod)) {
                 completeOrderSuccess(orderNum, currentOrderData);
+            } else {
+                throw new Error('Unable to validate the payment session. Check your existing order before proceeding.');
             }
         })
         .catch(function(err) {
@@ -978,49 +1001,325 @@
         });
     }
 
-    /* ── Instant UPI Studio Modal Controller ── */
-    function launchUpiStudio(upiData, order) {
-        var modal = document.getElementById('coUpiModalOverlay');
-        if (!modal) return;
+    /* Direct UPI. A return from an app is a reason to check the server, never a receipt. */
+    var upiWatch = null;
+    var pendingKey = 'dt.upi.review.v2';
+    function el(id) { return document.getElementById(id); }
+    function cartKey(items) {
+        return JSON.stringify((items || []).map(function(it) {
+            return [it.product_id || it.id, it.variant_id, it.color, it.size, it.lot_type,
+                it.qty || it.quantity || 1, it.price, it.sku];
+        }));
+    }
+    function rememberUpi(w) {
+        if (w.order.reviewOnly) return;
+        try {
+            // No buyer details, UTR, app link or credentials in tab storage.
+            sessionStorage.setItem(pendingKey, JSON.stringify({
+                number: w.order.order_number, amount: w.order.amount, placed: w.placed, path: location.pathname + location.search,
+                cartKey: w.order.cartKey, owner: String((window.DT_LOGGED_USER || {}).id || '')
+            }));
+        } catch (e) { /* Private browsing may disable storage. */ }
+    }
+    function pauseUpi() {
+        if (!upiWatch) return;
+        var w = upiWatch;
+        w.open = false;
+        clearTimeout(w.poll);
+        clearTimeout(w.intent);
+        clearInterval(upiTimerInterval);
+        if (w.read) w.read.abort();
+        w.read = null;
+    }
+    function forgetUpi() {
+        pauseUpi();
+        var previous = upiWatch;
+        upiWatch = null;
+        try {
+            var item = JSON.parse(sessionStorage.getItem(pendingKey));
+            if (item && previous && item.number === previous.order.order_number) sessionStorage.removeItem(pendingKey);
+        } catch (e) {}
+    }
+    function paymentTools(visible) {
+        [el('coUpiQrSection'), el('coDirectUpiIntentBtn').parentElement,
+            el('coUpiVpaText').parentElement.parentElement, el('coUpiCountdown').parentElement.parentElement]
+            .forEach(function(node) { node.style.display = visible ? (node.dataset.display || '') : 'none'; });
+    }
+    function showClaim(visible) {
+        el('coUpiUtrInput').parentElement.parentElement.style.display = visible ? '' : 'none';
+    }
+    function setReviewMessage(message) {
+        var field = el('dtUpiState');
+        if (field && field.textContent !== message) field.textContent = message;
+    }
+    function renderReview(w, state) {
+        if (w !== upiWatch || !w.open) return;
+        w.state = state;
+        var claim = state === 'awaiting_utr' || state === 'rejected';
+        if (state !== 'awaiting_utr') {
+            w.showPayment = false;
+            clearTimeout(w.intent);
+        }
+        paymentTools(w.showPayment);
+        showClaim(claim);
+        var allowReopen = !w.order.reviewOnly && state === 'awaiting_utr' && !w.showPayment;
+        el('dtUpiReopen').hidden = !allowReopen;
+        el('dtUpiReopen').style.display = allowReopen ? 'inline-flex' : 'none';
+        var text = {
+            awaiting_utr: 'After paying, enter your 12-digit UTR for merchant review. If debited, do not pay again.',
+            under_review: 'Reference received. This screen updates automatically when the store verifies the bank credit. Do not pay again.',
+            rejected: 'We could not match that reference. Check your UTR or contact support. Do not pay again.',
+            hold: 'This order needs attention. Track the order or contact support. Do not pay again.',
+            checking: 'Checking your payment status…'
+        };
+        setReviewMessage(text[state] || text.hold);
+    }
+    function applyReview(w, data) {
+        if (upiWatch !== w || !w.open) return;
+        if (!data || data.success !== true || data.order_number !== w.order.order_number ||
+            data.currency !== 'INR' || data.amount !== w.order.amount ||
+            !['direct_upi','upi_direct','upi'].includes(data.gateway)) {
+            renderReview(w, 'hold');
+            return;
+        }
+        if (data.payment_status === 'paid' && data.verified === true && data.review_status === 'confirmed') {
+            var order = w.order;
+            forgetUpi();
+            el('coUpiModalOverlay').classList.remove('active');
+            completeOrderSuccess(order.order_number, order, data.reference);
+            return;
+        }
+        renderReview(w, data.payment_status === 'pending' &&
+            ['awaiting_utr','under_review','rejected'].includes(data.review_status) ? data.review_status : 'hold');
+    }
+    async function checkUpi() {
+        var w = upiWatch;
+        if (!w || !w.open || w.read || w.saving || document.hidden) return;
+        clearTimeout(w.poll);
+        var controller = w.read = new AbortController();
+        var timeout = setTimeout(function() { controller.abort(); }, 10000);
+        try {
+            var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(w.order.order_number),
+                { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+            var data = await response.json();
+            if (w.read !== controller || w !== upiWatch || !w.open) return;
+            if ([401,403,404].includes(response.status)) {
+                renderReview(w, 'hold');
+                setReviewMessage('Sign in to the original account and check this order. Do not pay again.');
+                return;
+            }
+            if (!response.ok || !data.success) throw new Error('Unavailable');
+            w.errors = 0;
+            applyReview(w, data);
+        } catch (e) {
+            if (w === upiWatch && w.open && w.read === controller) {
+                w.errors++;
+                setReviewMessage('Unable to check right now. Reconnect and check status. Do not pay again.');
+            }
+        } finally {
+            clearTimeout(timeout);
+            if (w.read === controller) {
+                w.read = null;
+                if (w === upiWatch && w.open && !document.hidden && w.state !== 'hold') {
+                    var elapsed = Date.now() - w.opened;
+                    var delay = w.errors ? Math.min(60000, 5000 * Math.pow(2, w.errors)) :
+                        elapsed < 60000 ? 5000 : elapsed < 300000 ? 12000 : 30000;
+                    if (elapsed < 1800000) w.poll = setTimeout(checkUpi, delay);
+                    else setReviewMessage('Automatic checks paused. Use Check status to resume. Do not pay again.');
+                }
+            }
+        }
+    }
+    function resumeUpi() {
+        var w = upiWatch;
+        if (!w || !w.open || document.hidden) return;
+        if (w.left) {
+            w.showPayment = false;
+            w.left = false;
+            paymentTools(false);
+        }
+        w.opened = Date.now();
+        checkUpi();
+    }
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden && upiWatch) {
+            upiWatch.left = true;
+            clearTimeout(upiWatch.intent);
+            clearTimeout(upiWatch.poll);
+        } else resumeUpi();
+    });
+    ['pageshow','online','focus'].forEach(function(name) { window.addEventListener(name, resumeUpi); });
 
-        document.getElementById('coUpiModalAmount').textContent = '₹' + order.amount.toLocaleString('en-IN');
-        document.getElementById('coUpiModalOrderNum').textContent = 'Order #' + order.order_number;
-        document.getElementById('coUpiVpaText').textContent = upiData.upi_vpa;
+    function setupUpiPanel() {
+        if (el('dtUpiState')) return;
+        var card = el('coUpiModalOverlay').querySelector('.co-upi-modal-card');
+        card.style.maxHeight = 'min(90dvh,100%)';
+        card.style.overflowY = 'auto';
+        var input = el('coUpiUtrInput');
+        input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.setAttribute('aria-label','12-digit bank UTR');
+        input.style.minWidth = '0';
+        input.parentElement.style.flexWrap = 'wrap';
+        input.style.flex = '1 1 138px';
+        input.addEventListener('input', function() { this.value = this.value.replace(/\D/g,'').slice(0,12); });
+        el('coSubmitUtrBtn').textContent = 'Submit UTR';
+        [el('coUpiVpaText').parentElement.parentElement, el('coUpiCountdown').parentElement.parentElement]
+            .forEach(function(node) { node.dataset.display = node.style.display; });
+        var panel = document.createElement('div');
+        panel.style.cssText = 'font:600 13px/1.45 Inter,sans-serif;color:#513708;background:#fff8df;padding:10px 12px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere';
+        panel.innerHTML = '<div role="status" aria-live="polite" id="dtUpiState"></div>' +
+            '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center">' +
+            '<button id="dtUpiCheck" class="co-coupon-btn dt-btn dt-btn-pale" style="min-height:40px" type="button">Check status</button>' +
+            '<a id="dtUpiTrack" class="co-coupon-btn dt-btn dt-btn-pale" style="display:inline-flex;align-items:center;min-height:40px">Track order</a></div>' +
+            '<button type="button" id="dtUpiReopen" class="co-coupon-btn dt-btn dt-btn-gold" style="margin-top:6px;min-height:40px" hidden>Unpaid? Show QR</button>';
+        card.insertBefore(panel, el('coUpiQrSection'));
+        el('dtUpiCheck').onclick = resumeUpi;
+        el('dtUpiTrack').onclick = function() {
+            if (upiWatch) {
+                forgetUpi();
+                coActiveIdempotencyKey = coActiveOrderNumber = window.coActiveOrderNumber = null;
+            }
+        };
+        el('dtUpiReopen').onclick = async function() {
+            var w = upiWatch;
+            if (!w || w.order.reviewOnly || w.saving || w.state !== 'awaiting_utr' || !w.open) return;
+            if (!window.confirm('Show the QR only if the previous attempt was not debited. Continue?')) return;
+            this.disabled = true;
+            try {
+                var res = await fetch('/api/payment/create_order.php', {
+                    method: 'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' },
+                    body: JSON.stringify({ order_number:w.order.order_number, gateway:'direct_upi' })
+                });
+                var result = await res.json();
+                if (w !== upiWatch || !w.open || w.state !== 'awaiting_utr') return;
+                if (!res.ok || result.success !== true || result.order_number !== w.order.order_number ||
+                    result.amount !== w.order.amount || result.gateway !== 'direct_upi') throw new Error();
+                showUpiLinks(w, result.data, false);
+            } catch (err) {
+                if (w === upiWatch) setReviewMessage('Unable to show the QR. Check the existing order or contact support.');
+            } finally { this.disabled = false; }
+        };
+    }
 
-        // Dynamic QR image
-        var qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiData.upi_uri)}`;
-        document.getElementById('coUpiDynamicQrImg').src = qrUrl;
-
-        // Mobile Deep Links
-        document.getElementById('coDirectUpiIntentBtn').href = upiData.upi_uri;
-        document.getElementById('coGpayLink').href = upiData.app_links.gpay;
-        document.getElementById('coPhonepeLink').href = upiData.app_links.phonepe;
-        document.getElementById('coPaytmLink').href = upiData.app_links.paytm;
-        document.getElementById('coCredLink').href = upiData.app_links.cred;
-
-        modal.classList.add('active');
-
-        // On physical mobile devices, automatically trigger native UPI intent
-        if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-            setTimeout(function() {
-                window.location.href = upiData.upi_uri;
+    function showUpiLinks(w, data, autoOpen) {
+        if (!data || data.order_number !== w.order.order_number || data.amount !== w.order.amount || !data.app_links) {
+            renderReview(w,'hold');
+            return;
+        }
+        var uri = new URL(data.upi_uri);
+        if (uri.protocol !== 'upi:' || uri.host !== 'pay' || uri.searchParams.get('tr') !== w.order.order_number ||
+            uri.searchParams.get('cu') !== 'INR' || Number(uri.searchParams.get('am')) !== w.order.amount ||
+            uri.searchParams.get('pa') !== data.upi_vpa) {
+            renderReview(w,'hold');
+            return;
+        }
+        w.showPayment = true;
+        renderReview(w, 'awaiting_utr');
+        el('coUpiVpaText').textContent = data.upi_vpa;
+        el('coDirectUpiIntentBtn').href = data.upi_uri;
+        el('coGpayLink').href = data.app_links.gpay;
+        el('coPhonepeLink').href = data.app_links.phonepe;
+        el('coPaytmLink').href = data.app_links.paytm;
+        el('coCredLink').href = data.app_links.cred;
+        var image = el('coUpiDynamicQrImg');
+        image.removeAttribute('src');
+        image.alt = 'Preparing QR…';
+        import('/assets/vendor/upi-qr/qrcode-2.0.4.mjs').then(function(qrModule) {
+            if (w !== upiWatch || !w.open || !w.showPayment) return;
+            var qr = qrModule.default(0, 'M');
+            qr.addData(data.upi_uri);
+            qr.make();
+            image.src = qr.createDataURL(6,24);
+            image.alt = 'Scan to pay for ' + w.order.order_number;
+        }).catch(function() {
+            if (w === upiWatch) image.alt = 'QR unavailable. Use a payment app below.';
+        });
+        if (autoOpen && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            w.intent = setTimeout(function() {
+                if (w === upiWatch && w.open && w.showPayment && !document.hidden) window.location.href = data.upi_uri;
             }, 300);
         }
-
-        // Start 5:00 countdown timer
-        var secondsLeft = 300;
-        var timerEl = document.getElementById('coUpiCountdown');
-        if (upiTimerInterval) clearInterval(upiTimerInterval);
-        upiTimerInterval = setInterval(function() {
-            secondsLeft--;
-            var mins = Math.floor(secondsLeft / 60);
-            var secs = secondsLeft % 60;
-            if (timerEl) timerEl.textContent = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
-            if (secondsLeft <= 0) {
+        var expires = Date.now() + 300000;
+        function tick() {
+            var left = Math.max(0, Math.ceil((expires-Date.now())/1000));
+            el('coUpiCountdown').textContent = String(Math.floor(left/60)).padStart(2,'0') + ':' + String(left%60).padStart(2,'0');
+            if (!left || !w.showPayment) {
                 clearInterval(upiTimerInterval);
-                if (timerEl) timerEl.textContent = 'Expired';
+                if (!left && w.showPayment) {
+                    w.showPayment = false;
+                    renderReview(w, w.state);
+                    checkUpi();
+                }
             }
-        }, 1000);
+        }
+        clearInterval(upiTimerInterval);
+        tick();
+        upiTimerInterval = setInterval(tick, 1000);
+    }
+
+    function launchUpiStudio(upiData, order) {
+        var modal = el('coUpiModalOverlay');
+        if (!modal) throw new Error('Open your order to check the payment.');
+        pauseUpi();
+        setupUpiPanel();
+        var w = upiWatch = { order:order, open:true, opened:Date.now(), placed:order.placed || Date.now(), errors:0 };
+        setPlaceOrderButtonState(false, activePaymentMethod);
+        order.cartKey = order.cartKey || cartKey(order.cart);
+        order.placed = w.placed;
+        rememberUpi(w);
+        el('coUpiUtrInput').value = '';
+        el('coSubmitUtrBtn').disabled = false;
+        el('coSubmitUtrBtn').textContent = 'Submit UTR';
+        el('coUpiModalAmount').textContent = '₹' + order.amount.toLocaleString('en-IN', {minimumFractionDigits:2});
+        el('coUpiModalOrderNum').textContent = 'Order #' + order.order_number;
+        el('dtUpiTrack').href = '/track.php?order=' + encodeURIComponent(order.order_number);
+        modal.classList.add('active');
+        renderReview(w, 'checking');
+        if (upiData) showUpiLinks(w, upiData, true);
+        checkUpi();
+    }
+
+    // Older orders can submit a bank reference from My Orders without launching a new payment.
+    window.reviewCustomerUpi = async function(index) {
+        var row = (window.DT_CUSTOMER_ORDERS || [])[index];
+        if (!row || !/^DT-ORD-[A-Z0-9]{4,12}$/.test(row.order_number) || coIsPlacingOrder) return;
+        var number = row.order_number;
+        try {
+            var response = await fetch('/api/payments/upi_status.php?order_number=' + encodeURIComponent(number),
+                {credentials:'same-origin', cache:'no-store'});
+            var data = await response.json();
+            if (!response.ok || !data.success || data.order_number !== number || data.currency !== 'INR' ||
+                !['direct_upi','upi_direct','upi'].includes(data.gateway) || !(data.amount > 0)) throw new Error();
+            if (upiWatch || coIsPlacingOrder) {
+                showCoNotice('Finish the open checkout before reviewing another payment.',false);
+                return;
+            }
+            openReview({number:number, amount:data.amount, cartKey:'review-only', reviewOnly:true});
+        } catch (e) {
+            showCoNotice('Unable to check that order. Sign in to the original account. Do not pay again.',false);
+        }
+    };
+
+    function recoverUpi() {
+        var record;
+        try { record = JSON.parse(sessionStorage.getItem(pendingKey)); } catch (e) { return; }
+        if (!record || record.path !== location.pathname + location.search || !/^DT-ORD-[A-Z0-9]{4,12}$/.test(record.number) || !(record.amount > 0) ||
+            record.owner !== String((window.DT_LOGGED_USER || {}).id || '') ||
+            Date.now()-record.placed > 86400000 || !el('coUpiModalOverlay')) return;
+        openReview(record);
+    }
+    function openReview(record) {
+        var backdrop = el('checkoutBackdrop');
+        if (!backdrop) return;
+        currentOrderData = { order_number:record.number, amount:record.amount, placed:record.placed,
+            cartKey:record.cartKey, restored:true, reviewOnly:!!record.reviewOnly, cart:[] };
+        coActiveOrderNumber = window.coActiveOrderNumber = record.number;
+        backdrop.removeAttribute('inert');
+        backdrop.setAttribute('aria-hidden','false');
+        backdrop.classList.add('active');
+        if (typeof window.dtSyncBodyScrollLock === 'function') window.dtSyncBodyScrollLock();
+        launchUpiStudio(null, currentOrderData);
     }
 
     function showCoNotice(msg, isSuccess) {
@@ -1052,49 +1351,58 @@
         });
     };
 
-    /* Submit 12-Digit UTR */
-    window.submitUpiUtr = function() {
-        var utrInput = document.getElementById('coUpiUtrInput');
-        var utr = utrInput ? utrInput.value.trim() : '';
-        if (!utr || utr.length < 6) {
-            showCoNotice('Please enter your 12-digit UPI Transaction Reference / UTR Number.', false);
-            if (utrInput) utrInput.focus();
+    /* Sending a 12-digit reference only starts review. */
+    window.submitUpiUtr = async function() {
+        var w = upiWatch;
+        if (!w || !w.open || w.saving || !['awaiting_utr','rejected'].includes(w.state)) return;
+        var input = el('coUpiUtrInput');
+        var utr = input.value.trim();
+        if (!/^\d{12}$/.test(utr)) {
+            setReviewMessage('Enter the 12-digit UPI reference from the transaction details.');
+            input.focus();
             return;
         }
-
-        var btn = document.getElementById('coSubmitUtrBtn');
-        btn.innerText = 'Verifying...';
-        btn.disabled = true;
-
-        var coVerifyCsrf = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
-        fetch('/api/payment/verify.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': coVerifyCsrf },
-            body: JSON.stringify({
-                gateway: 'direct_upi',
-                csrf_token: coVerifyCsrf,
-                order_number: currentOrderData.order_number,
-                utr_reference: utr
-            })
-        })
-        .then(function(r) {
-            return r.json().catch(function() { return {}; }).then(function(data) {
-                btn.innerText = 'Submit & Confirm';
-                btn.disabled = false;
-                if (!r.ok || !data || data.success === false) {
-                    showCoNotice((data && (data.message || data.error)) || 'UTR verification failed. Please double-check your 12-digit UTR number.', false);
-                    return;
-                }
-                document.getElementById('coUpiModalOverlay').classList.remove('active');
-                completeOrderSuccess(currentOrderData.order_number, currentOrderData, utr);
+        w.saving = true;
+        w.showPayment = false;
+        clearTimeout(w.intent);
+        clearTimeout(w.poll);
+        if (w.read) w.read.abort();
+        w.read = null;
+        paymentTools(false);
+        el('dtUpiReopen').hidden = true;
+        el('dtUpiReopen').style.display = 'none';
+        var button = el('coSubmitUtrBtn');
+        button.textContent = 'Submitting…';
+        button.disabled = true;
+        var csrf = window.DT_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.content || '';
+        var controller = new AbortController();
+        var timeout = setTimeout(function() { controller.abort(); }, 12000);
+        try {
+            var res = await fetch('/api/payment/verify.php', {
+                method:'POST', credentials:'same-origin', signal:controller.signal,
+                headers:{ 'Content-Type':'application/json', 'X-CSRF-Token':csrf },
+                body:JSON.stringify({ gateway:'direct_upi', review_version:2, csrf_token:csrf,
+                    order_number:w.order.order_number, utr_reference:utr })
             });
-        })
-        .catch(function() {
-            btn.innerText = 'Submit & Confirm';
-            btn.disabled = false;
-            showCoNotice('Network error while verifying UTR. Please try again.', false);
-        });
+            var data = await res.json();
+            if (w !== upiWatch || !w.open) return;
+            if (!res.ok || data.success !== true) {
+                showCoNotice(data.message || 'Check the UTR and order. Do not pay again.', false);
+                return;
+            }
+            input.value = '';
+            applyReview(w, data);
+        } catch (err) {
+            if (w === upiWatch && w.open) setReviewMessage('Checking whether your reference was saved. Do not pay again.');
+        } finally {
+            clearTimeout(timeout);
+            w.saving = false;
+            if (w === upiWatch && w.open) {
+                button.textContent = 'Submit UTR';
+                button.disabled = false;
+                checkUpi();
+            }
+        }
     };
 
     /* ── Razorpay Checkout Launcher ── */
@@ -1134,9 +1442,15 @@
                             razorpay_signature: response.razorpay_signature
                         })
                     })
-                    .then(r => r.json())
-                    .then(() => completeOrderSuccess(order.order_number, order, response.razorpay_payment_id))
-                    .catch(() => completeOrderSuccess(order.order_number, order, response.razorpay_payment_id));
+                    .then(async function(r) {
+                        var result = await r.json();
+                        if (!r.ok || result.success !== true || result.verified !== true ||
+                            result.payment_status !== 'paid' || result.order_number !== order.order_number) throw new Error();
+                        completeOrderSuccess(order.order_number, order, response.razorpay_payment_id);
+                    })
+                    .catch(function() {
+                        showCoNotice('Payment not confirmed. Check order ' + order.order_number + ' before paying again.', false);
+                    });
                 }
             };
             var rzp = new Razorpay(options);
@@ -1156,6 +1470,10 @@
     /* Complete Order Success Screen & WhatsApp Sync */
     function completeOrderSuccess(orderNum, order, refId) {
         coIsPlacingOrder = false;
+        if (order.completed) return;
+        order.completed = true;
+        setPlaceOrderButtonState(false, activePaymentMethod);
+        coActiveIdempotencyKey = null;
         coActiveOrderNumber = null;
         window.coActiveOrderNumber = null;
         var successOverlay = document.getElementById('coSuccessOverlay');
@@ -1163,6 +1481,8 @@
         var successWaLink = document.getElementById('coSuccessWhatsAppLink');
 
         if (successOrderId) successOrderId.textContent = '#' + orderNum;
+        if (el('coSuccessDesc')) el('coSuccessDesc').textContent = refId
+            ? 'Payment confirmed. Your order is ready for processing.' : 'Thank you. Your order has been received.';
 
         // Build luxury WhatsApp invoice text
         var itemsTxt = '';
@@ -1172,7 +1492,6 @@
             itemsTxt += `${i + 1}. *${it.name || 'Ethnic Attire'}* (Size: ${it.size || 'Free Size'}, Qty: ${q}) — ₹${(p * q).toLocaleString('en-IN')}\n`;
         });
 
-        var upiDeep = `upi://pay?pa=917046363528@okaxis&pn=DT%20Brands&am=${order.amount}&cu=INR&tr=${orderNum}`;
 
         var msg = `👑 *DT BRAND'S ETHNIC LUXURY — ORDER CONFIRMATION*\n\n` +
                   `🔖 *Order Number:* #${orderNum}\n` +
@@ -1185,12 +1504,13 @@
                   `───────────────\n` +
                   `✨ *GRAND TOTAL:* ₹${order.amount.toLocaleString('en-IN')}\n` +
                   `💳 *Payment Method:* ${activePaymentMethod.toUpperCase()}` + (refId ? ` (Ref/UTR: ${refId})` : '') + `\n` +
-                  `⚡ *Instant UPI Link:* ${upiDeep}\n\n` +
                   `Please confirm order booking and dispatch tracking. Thank you! 🙏`;
 
         var waUrl = `https://api.whatsapp.com/send?phone=${BRAND_WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`;
 
-        if (successWaLink) successWaLink.href = waUrl;
+        if (successWaLink) successWaLink.href = order.restored
+            ? 'https://api.whatsapp.com/send?phone=' + BRAND_WHATSAPP_NUMBER + '&text=' + encodeURIComponent('Track order ' + orderNum)
+            : waUrl;
         if (successOverlay) successOverlay.classList.add('active');
 
         appliedDiscountAmount = 0;
@@ -1220,11 +1540,23 @@
                 }
             });
             window.dispatchEvent(new CustomEvent('dt:order-completed', {
-                detail: { order_number: orderNum, amount: order.amount, items: order.cart || [] }
+                detail: { order_number: orderNum, amount: order.amount, items: order.cart || [],
+                    payment_method: order.reviewOnly ? 'direct_upi' : activePaymentMethod, payment_status: refId ? 'paid' : 'pending' }
             }));
         } catch (e) {}
 
         // Clear cart and sync all storefront widgets + SQL backend immediately without reload
+        var freshCart;
+        try { freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || []; }
+        catch (e) { freshCart = window.cartState || []; }
+        if (order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
+            (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))) {
+            if (typeof window.loadCustomerLiveOrders === 'function') {
+                var account = window.DT_LOGGED_USER || window.DT_CURRENT_USER || {};
+                window.loadCustomerLiveOrders(account.phone || account.rawPhone || '');
+            }
+            return;
+        }
         localStorage.removeItem('dtbrands_cart');
         window.cartState = [];
         try {
@@ -1264,6 +1596,7 @@
     /* Event Listeners */
     document.addEventListener('DOMContentLoaded', function() {
         syncCheckoutAuthUser(false);
+        recoverUpi();
 
         ['coFullName', 'coWhatsApp', 'coEmail', 'coAddress', 'coPincode', 'coCity', 'coState', 'coLandmark'].forEach(function(fid) {
             var el = document.getElementById(fid);
@@ -1327,7 +1660,7 @@
             if (a) {
                 a.addEventListener('click', function(e) {
                     var href = a.getAttribute('href') || '#';
-                    if (href === '#') e.preventDefault();
+                    if (href === '#' || !upiWatch || !upiWatch.showPayment) e.preventDefault();
                 });
             }
         });

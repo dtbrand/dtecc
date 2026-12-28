@@ -4073,6 +4073,9 @@
                                     'Total: <span style="color:#8A681F; font-size:1.05rem; font-weight:800;">₹' + amount + '</span>' +
                                 '</div>' +
                                 '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                                    (['direct_upi','upi_direct','upi'].includes(String(ord.payment_method || '').toLowerCase()) &&
+                                        ord.payment_status === 'pending' && /^DT-ORD-[A-Z0-9]{4,12}$/.test(ordNum) ?
+                                        '<button type="button" class="dt-btn-gold" style="min-height:40px;padding:8px 12px;border-radius:8px" onclick="window.reviewCustomerUpi(' + idx + ')">Check UPI / Submit UTR</button>' : '') +
                                     '<button type="button" onclick="window.openCustomerOrderInvoice(' + idx + ', false)" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer;">' +
                                         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>' +
                                         '<span>Invoice Details</span>' +

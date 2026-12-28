@@ -17,6 +17,7 @@ import {
     safeParseJsonArray,
     sha256Hex,
 } from '../utils.js';
+import { isDirectUpi, ownsPayment } from '../direct-upi.js';
 import { sendTransactionalEmail } from '../storage.js';
 
 export async function handleOrderRoutes(request, url, env, session, deps) {
@@ -290,6 +291,9 @@ async function handleOrders(request, url, env, session) {
                 .bind(Number(key) || -1, key)
                 .first();
             if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (isDirectUpi(ord.payment_method) && payStatus && payStatus !== ord.payment_status) {
+                return jsonResponse({ success: false, message: 'Match the bank credit in Pending UTR Verification.' }, 409);
+            }
             const effCourier = courier || String(ord.courier_name || '').trim();
             const cleanTracking = ['—', '-'].includes(tracking) ? '' : tracking;
             const effAwb = cleanTracking || String(ord.tracking_number || '').trim();
@@ -361,7 +365,7 @@ async function handleOrders(request, url, env, session) {
             await env.DB.prepare(
                 "UPDATE orders SET fulfillment_status = ?, tracking_number = COALESCE(NULLIF(?, ''), tracking_number), courier_name = COALESCE(NULLIF(?, ''), courier_name), payment_status = COALESCE(?, payment_status) WHERE id = ?"
             )
-                .bind(status, cleanTracking, courier, payStatus, ord.id)
+                .bind(status, cleanTracking, courier, isDirectUpi(ord.payment_method) ? null : payStatus, ord.id)
                 .run();
             if (
                 effAwb ||
@@ -1043,13 +1047,21 @@ async function handleOrders(request, url, env, session) {
             const existingOrd = await env.DB.prepare('SELECT * FROM orders WHERE UPPER(order_number) = ? LIMIT 1')
                 .bind(requestedOrderNum)
                 .first();
-            if (
-                existingOrd &&
-                existingOrd.payment_status === 'pending' &&
-                ((session.user?.id && Number(existingOrd.customer_id) === Number(session.user.id)) ||
-                    (session.sid && String(existingOrd.session_id || '') === String(session.sid)) ||
-                    normalizePhone10(existingOrd.customer_phone) === normalizePhone10(customerPhone))
-            ) {
+            if (existingOrd && ownsPayment(session, existingOrd)) {
+                if (existingOrd.payment_status !== 'pending' || existingOrd.utr_reference || existingOrd.cancelled_at ||
+                    ['cancelled','canceled','returned','expired'].includes(existingOrd.order_state)) {
+                    return jsonResponse({ success: false, message: 'Check your existing order before paying again.' }, 409);
+                }
+                if (isDirectUpi(existingOrd.payment_method) || isDirectUpi(paymentMethod)) {
+                    // Preserve the original order amount, UPI reference and stock on a retry.
+                    if (!(isDirectUpi(existingOrd.payment_method) && isDirectUpi(paymentMethod))) {
+                        return jsonResponse({ success: false, message: 'Payment method changed. Review the existing order first.' }, 409);
+                    }
+                    return jsonResponse({ success: true, order_number: existingOrd.order_number,
+                        order: { id: existingOrd.id, order_number: existingOrd.order_number,
+                            total_amount: existingOrd.total_amount, payment_status: 'pending',
+                            payment_method: existingOrd.payment_method, reused: true } });
+                }
                 const reusePricing = await computeOrderPricing(env, {
                     subtotal: Number(existingOrd.subtotal || 0),
                     couponDiscount: Number(existingOrd.discount || 0),
@@ -1277,7 +1289,7 @@ async function handleOrders(request, url, env, session) {
                 pricing.total_amount,
                 couponCode,
                 paymentMethod,
-                String(body.utr_reference || ''),
+                isDirectUpi(paymentMethod) ? '' : String(body.utr_reference || ''),
                 orderNotes
             )
             .run();
@@ -1468,6 +1480,7 @@ async function handleOrders(request, url, env, session) {
                 .catch(() => null);
         }
 
+        const upiPending = isDirectUpi(paymentMethod);
         await env.DB.prepare(
             'INSERT INTO shipping_audit_logs (event_type, carrier, awb_number, order_number, admin_user, details, status_code) VALUES (?, ?, ?, ?, ?, ?, 200)'
         )
@@ -1477,7 +1490,7 @@ async function handleOrders(request, url, env, session) {
                 '',
                 orderNumber,
                 customerName,
-                `Order confirmed (${channel}) — awaiting mill QC & dispatch`
+                upiPending ? 'Order received. Awaiting UPI confirmation.' : `Order confirmed (${channel}) — awaiting mill QC & dispatch`
             )
             .run()
             .catch(() => null);
@@ -1518,7 +1531,8 @@ async function handleOrders(request, url, env, session) {
             ? `CGST (${pricing.gst_rate / 2}%): ${fmtInr(pricing.cgst_amount)} | SGST (${pricing.gst_rate / 2}%): ${fmtInr(pricing.sgst_amount)}`
             : `IGST (${pricing.gst_rate}%): ${fmtInr(pricing.igst_amount)}`;
         const waBreakdown = [
-            `Namaste ${customerName}! Your *${ordBrand.name}* order *#${orderNumber}* is confirmed.`,
+            upiPending ? `Order *#${orderNumber}* received. UPI payment confirmation is pending. If debited, do not pay again.`
+                : `Namaste ${customerName}! Your *${ordBrand.name}* order *#${orderNumber}* is confirmed.`,
             '',
             itemLinesText,
             '',
@@ -1545,17 +1559,17 @@ async function handleOrders(request, url, env, session) {
                 .join('');
             await sendTransactionalEmail(env, {
                 to: customerEmail,
-                subject: `Order Confirmed: ${orderNumber} — ${ordBrand.name}`,
-                html: `<div style="font-family:Inter,sans-serif;max-width:580px;margin:0 auto;border:1px solid #e5dec9;border-radius:12px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:16px 20px;font-weight:800;font-size:17px;">${escapeHtml(ordBrand.name)}</div><div style="padding:20px;color:#181512;"><p>Namaste <strong>${escapeHtml(customerName)}</strong>,</p><p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> (${escapeHtml(String(paymentMethod || 'COD').toUpperCase())}).</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;"><thead><tr style="background:#faf5e8;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Amount</th></tr></thead><tbody>${emailRows}</tbody></table><div style="font-size:13px;line-height:1.7;border-top:1px solid #e5dec9;padding-top:10px;"><div>Items Subtotal: <strong>${fmtInr(pricing.subtotal)}</strong></div>${pricing.coupon_discount > 0 ? `<div style="color:#15803d;">Discount: <strong>-${fmtInr(pricing.coupon_discount)}</strong></div>` : ''}<div>Shipping: <strong>${pricing.shipping_fee > 0 ? fmtInr(pricing.shipping_fee) : 'FREE'}</strong></div>${pricing.cod_fee > 0 ? `<div>COD Fee: <strong>${fmtInr(pricing.cod_fee)}</strong></div>` : ''}${pricing.other_charges > 0 ? `<div>Other Charges: <strong>${fmtInr(pricing.other_charges)}</strong></div>` : ''}${pricing.gst_amount > 0 ? `<div style="color:#475569;">${escapeHtml(gstLineText)} (${pricing.gst_mode === 'inclusive' ? 'Included' : 'Added'})</div>` : ''}<div style="font-size:16px;margin-top:6px;">Grand Total: <strong>${fmtInr(pricing.total_amount)}</strong></div></div><p style="margin:16px 0 0;"><a href="${escapeHtml(url.origin)}/track.php?order=${encodeURIComponent(orderNumber)}" style="display:inline-block;background:#181512;color:#f8d67a;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Track Order</a></p></div></div>`,
-                eventType: 'order_confirmation',
+                subject: upiPending ? `Payment confirmation pending — ${orderNumber}` : `Order Confirmed: ${orderNumber} — ${ordBrand.name}`,
+                html: `<div style="font-family:Inter,sans-serif;max-width:580px;margin:0 auto;border:1px solid #e5dec9;border-radius:12px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:16px 20px;font-weight:800;font-size:17px;">${escapeHtml(ordBrand.name)}</div><div style="padding:20px;color:#181512;"><p>Namaste <strong>${escapeHtml(customerName)}</strong>,</p>${upiPending ? '<p>UPI payment confirmation is pending. If debited, do not pay again.</p>' : ''}<p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> (${escapeHtml(String(paymentMethod || 'COD').toUpperCase())}).</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;"><thead><tr style="background:#faf5e8;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Amount</th></tr></thead><tbody>${emailRows}</tbody></table><div style="font-size:13px;line-height:1.7;border-top:1px solid #e5dec9;padding-top:10px;"><div>Items Subtotal: <strong>${fmtInr(pricing.subtotal)}</strong></div>${pricing.coupon_discount > 0 ? `<div style="color:#15803d;">Discount: <strong>-${fmtInr(pricing.coupon_discount)}</strong></div>` : ''}<div>Shipping: <strong>${pricing.shipping_fee > 0 ? fmtInr(pricing.shipping_fee) : 'FREE'}</strong></div>${pricing.cod_fee > 0 ? `<div>COD Fee: <strong>${fmtInr(pricing.cod_fee)}</strong></div>` : ''}${pricing.other_charges > 0 ? `<div>Other Charges: <strong>${fmtInr(pricing.other_charges)}</strong></div>` : ''}${pricing.gst_amount > 0 ? `<div style="color:#475569;">${escapeHtml(gstLineText)} (${pricing.gst_mode === 'inclusive' ? 'Included' : 'Added'})</div>` : ''}<div style="font-size:16px;margin-top:6px;">Grand Total: <strong>${fmtInr(pricing.total_amount)}</strong></div></div><p style="margin:16px 0 0;"><a href="${escapeHtml(url.origin)}/track.php?order=${encodeURIComponent(orderNumber)}" style="display:inline-block;background:#181512;color:#f8d67a;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Track Order</a></p></div></div>`,
+                eventType: upiPending ? 'payment_pending' : 'order_confirmation',
                 orderNumber,
             });
         }
         if (customerPhone) {
             await sendAutoWhatsAppEvent(env, {
                 to: customerPhone,
-                subject: `Order Confirmed — ${orderNumber}`,
-                templateKey: 'order_confirmation',
+                subject: upiPending ? `UPI pending — ${orderNumber}` : `Order Confirmed — ${orderNumber}`,
+                templateKey: upiPending ? 'payment_pending' : 'order_confirmation',
                 text: waBreakdown,
             });
         }

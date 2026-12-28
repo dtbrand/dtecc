@@ -1361,7 +1361,7 @@
     };
     window.__dtHydratorModules = window.__dtHydratorModules || {};
 
-    var HYDRATOR_MOD_VER = 'mod1';
+    var HYDRATOR_MOD_VER = 'mod2';
     var _loadedModScripts = {};
     function loadHydratorModule(name) {
         if (window.__dtHydratorModules && typeof window.__dtHydratorModules[name] === 'function') {
@@ -1387,6 +1387,7 @@
     function neededModulesForPath(p) {
         var lp = String(p || '').toLowerCase();
         var mods = [];
+        if (lp.indexOf('/admin/payments/pending') === 0) return ['upi-review'];
         if (lp.indexOf('/admin/orders') === 0) mods.push('orders');
         if (lp.indexOf('/admin/products') === 0) mods.push('products');
         if (lp.indexOf('/admin/catalogue') === 0) mods.push('catalogue');
