@@ -49,7 +49,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
-<link rel="stylesheet" href="/assets/css/singleproduct.css?v=mob5">
+<link rel="stylesheet" href="/assets/css/singleproduct.css?v=mob6">
 <style>
     :root { --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
@@ -664,7 +664,8 @@
                 <span>Write a Review</span>
             </button>
         </div>
-            </section>
+                    <div id="pdpLiveReviewsList" class="pdp-live-reviews-list" style="display:none;"></div>
+    </section>
 
     <!-- ════ RELATED PRODUCTS (Auto-rendered only when related items exist) ════ -->
         <section class="pdp-bottom-section" id="pdpRelatedSection">
@@ -911,58 +912,83 @@
 
 <!-- ════ WRITE A REVIEW MODAL ════ -->
 <div class="pdp-modal-overlay" id="pdpWriteReviewModal" role="dialog" aria-modal="true" aria-label="Write a Review">
-    <div class="pdp-modal-box" style="max-width: 520px;">
-        <div class="pdp-modal-header">
+    <div class="pdp-modal-box pdp-rev-modal-box">
+        <div class="pdp-modal-header pdp-rev-modal-head">
             <div class="pdp-modal-header-left" style="display:flex; align-items:center; gap:10px;">
                 <div class="pdp-modal-icon-badge gold">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 20h9"></path>
                         <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                     </svg>
                 </div>
-                <div>
-                    <h3 class="pdp-modal-title">Write a Review</h3>
-                    <p class="pdp-modal-subtitle">Your genuine review helps other shoppers choose the perfect piece</p>
-                </div>
+                <h3 class="pdp-modal-title pdp-rev-modal-title">Write a Review</h3>
             </div>
-            <button type="button" class="pdp-modal-close-btn dt-btn dt-btn-pale" onclick="closeWriteReviewModal()" aria-label="Close write review modal">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <button type="button" class="pdp-rev-close-btn" onclick="closeWriteReviewModal()" aria-label="Close review modal">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
         </div>
-        <div class="pdp-modal-body">
-            <form id="pdpReviewForm" onsubmit="submitCustomerReview(event)" style="display:flex; flex-direction:column; gap:12px;">
-                <div>
-                    <label style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--dark-text); display:block; margin-bottom:4px;">Your Overall Rating *</label>
-                    <div id="pdpStarRatingSelector" style="display:flex; gap:6px; font-size:1.5rem; color:#F59E0B; cursor:pointer;">
-                        <span data-val="1" onclick="setReviewRating(1)" aria-label="1 star"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
-                        <span data-val="2" onclick="setReviewRating(2)" aria-label="2 stars"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
-                        <span data-val="3" onclick="setReviewRating(3)" aria-label="3 stars"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
-                        <span data-val="4" onclick="setReviewRating(4)" aria-label="4 stars"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
-                        <span data-val="5" onclick="setReviewRating(5)" aria-label="5 stars"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+        <div class="pdp-modal-body pdp-rev-modal-body">
+            <form id="pdpReviewForm" onsubmit="submitCustomerReview(event)" class="pdp-rev-form">
+                <div class="pdp-rev-rating-row">
+                    <label class="pdp-rev-label">Rating *</label>
+                    <div class="pdp-rev-stars-bar">
+                        <div id="pdpStarRatingSelector" class="pdp-rev-star-picker">
+                            <span data-val="1" onclick="setReviewRating(1)" aria-label="1 star"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+                            <span data-val="2" onclick="setReviewRating(2)" aria-label="2 stars"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+                            <span data-val="3" onclick="setReviewRating(3)" aria-label="3 stars"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+                            <span data-val="4" onclick="setReviewRating(4)" aria-label="4 stars"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+                            <span data-val="5" onclick="setReviewRating(5)" aria-label="5 stars"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+                        </div>
+                        <span id="pdpStarMoodLabel" class="pdp-rev-mood-pill">Loved It!</span>
+                    </div>
+                </div>
+
+                <div id="revIdentityBanner" class="pdp-rev-identity-pill" style="display:none;">
+                    <span class="pdp-rev-id-dot"></span>
+                    <span id="revIdentityText">Posting as Customer</span>
+                </div>
+
+                <div class="pdp-rev-two-col" id="revIdentityFields">
+                    <div id="revNameWrap">
+                        <label class="pdp-rev-label" for="revName">Full Name *</label>
+                        <input type="text" id="revName" required maxlength="100" placeholder="e.g. Radhika Sharma" class="pdp-review-input" autocomplete="name" />
+                    </div>
+                    <div id="revCityWrap">
+                        <label class="pdp-rev-label" for="revCity">City *</label>
+                        <input type="text" id="revCity" maxlength="80" placeholder="e.g. Surat" class="pdp-review-input" autocomplete="address-level2" />
                     </div>
                 </div>
 
                 <div>
-                    <label style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--dark-text); display:block; margin-bottom:4px;" for="revName">Full Name *</label>
-                    <input type="text" id="revName" required placeholder="e.g. Radhika Sharma" class="pdp-review-input" />
+                    <label class="pdp-rev-label" for="revTitle">Headline</label>
+                    <input type="text" id="revTitle" maxlength="150" placeholder="e.g. Beautiful zari work &amp; rich silk" class="pdp-review-input" />
                 </div>
 
                 <div>
-                    <label style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--dark-text); display:block; margin-bottom:4px;" for="revTitle">Review Headline</label>
-                    <input type="text" id="revTitle" maxlength="150" placeholder="e.g. Beautiful zari work, true to the photos" class="pdp-review-input" />
+                    <label class="pdp-rev-label" for="revText">Your Review *</label>
+                    <textarea id="revText" required rows="3" maxlength="2000" placeholder="Share fabric quality, color &amp; fit..." class="pdp-review-textarea"></textarea>
                 </div>
 
                 <div>
-                    <label style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--dark-text); display:block; margin-bottom:4px;" for="revText">Your Review Comments *</label>
-                    <textarea id="revText" required rows="3" placeholder="Describe the fabric quality, sizing fit and overall satisfaction..." class="pdp-review-textarea"></textarea>
+                    <div class="pdp-rev-media-head">
+                        <label class="pdp-rev-label" style="margin:0;">Photos &amp; Videos</label>
+                        <span class="pdp-rev-media-hint">Optional • Up to 5 photos, 2 videos</span>
+                    </div>
+                    <label class="pdp-rev-dropzone" for="revMediaInput">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                        <span>Add Photos or Videos</span>
+                        <input type="file" id="revMediaInput" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" style="display:none;" onchange="handleReviewMediaSelect(this)" />
+                    </label>
+                    <div id="revMediaPreviewGrid" class="pdp-rev-preview-grid" style="display:none;"></div>
+                    <div id="revMediaUploadStatus" class="pdp-rev-upload-status" style="display:none;"></div>
                 </div>
 
-                <button type="submit" id="revSubmitBtn" class="pdp-submit-rev-btn dt-btn dt-btn-gold">
+                <button type="submit" id="revSubmitBtn" class="pdp-submit-rev-btn">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="22" y1="2" x2="11" y2="13"></line>
                         <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
                     </svg>
-                    <span>Submit Verified Review</span>
+                    <span>Submit Review</span>
                 </button>
             </form>
         </div>
@@ -1902,7 +1928,7 @@ window.DT_SAVED_ADDRESSES = [];
         window.pdpVideosData = [];
         window.pdpWhatsAppNumber = "917046363528";
     </script>
-    <script src="/assets/js/singleproduct.js?v=pdp15" defer></script>
+    <script src="/assets/js/singleproduct.js?v=pdp16" defer></script>
 
 <!-- ════════════ SMART WHATSAPP SHARE MODAL (Meesho-Grade Flow) ════════════ -->
 <!-- Include JSZip for optional Archive Packaging -->

@@ -1609,11 +1609,212 @@
         }
     };
 
-    // Write Review Modal
+    // Write Review Modal (Wave 60: auto-fill & hide name for logged-in user, city field, real photo/video upload, live D1 list)
     var currentSelectedRating = 5;
+    var pendingReviewMedia = []; // [{ url, key, mediaType }]
+    var isUploadingRevMedia = false;
+    var REVIEW_MOODS = ['', 'Poor', 'Fair', 'Good', 'Very Good', 'Loved It!'];
+
+    function escRevHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getLoggedInReviewUser() {
+        var u = window.DT_CURRENT_USER || window.DT_LOGGED_USER || window.DT_CUSTOMER_PROFILE || null;
+        if (!u || typeof u !== 'object') return null;
+        if (!u.id && !u.name && !u.full_name && !u.email) return null;
+        var city = String(u.city || '').trim();
+        if (!city && Array.isArray(window.DT_SAVED_ADDRESSES) && window.DT_SAVED_ADDRESSES.length) {
+            var defAddr =
+                window.DT_SAVED_ADDRESSES.find(function (a) {
+                    return a && (Number(a.is_default) === 1 || a.is_default === true);
+                }) || window.DT_SAVED_ADDRESSES[0];
+            city = String((defAddr && defAddr.city) || '').trim();
+        }
+        return {
+            id: Number(u.id || 0),
+            name: String(u.name || u.full_name || 'Customer').trim(),
+            city: city,
+        };
+    }
+
+    function syncReviewIdentityUI() {
+        var user = getLoggedInReviewUser();
+        var nameWrap = document.getElementById('revNameWrap');
+        var nameEl = document.getElementById('revName');
+        var cityEl = document.getElementById('revCity');
+        var idFields = document.getElementById('revIdentityFields');
+        var idBanner = document.getElementById('revIdentityBanner');
+        var idText = document.getElementById('revIdentityText');
+
+        if (user) {
+            if (nameWrap) nameWrap.style.display = 'none';
+            if (nameEl) {
+                nameEl.value = user.name;
+                nameEl.required = false;
+            }
+            if (cityEl) {
+                if (!cityEl.value && user.city) cityEl.value = user.city;
+                cityEl.required = !cityEl.value;
+            }
+            if (idFields) idFields.classList.add('single-col');
+            if (idBanner) idBanner.style.display = 'flex';
+            if (idText) {
+                var cTxt = (cityEl && cityEl.value.trim()) || user.city;
+                idText.textContent = 'Posting as ' + user.name + (cTxt ? ' • ' + cTxt : '');
+            }
+        } else {
+            if (nameWrap) nameWrap.style.display = '';
+            if (nameEl) nameEl.required = true;
+            if (cityEl) cityEl.required = true;
+            if (idFields) idFields.classList.remove('single-col');
+            if (idBanner) idBanner.style.display = 'none';
+        }
+    }
+
+    function renderReviewMediaPreviews() {
+        var grid = document.getElementById('revMediaPreviewGrid');
+        if (!grid) return;
+        if (!pendingReviewMedia.length) {
+            grid.innerHTML = '';
+            grid.style.display = 'none';
+            return;
+        }
+        grid.style.display = 'grid';
+        grid.innerHTML = pendingReviewMedia
+            .map(function (m, idx) {
+                var body =
+                    m.mediaType === 'video'
+                        ? '<video src="' +
+                          escRevHtml(m.url) +
+                          '" muted playsinline preload="metadata"></video><span class="pdp-rev-thumb-badge">VIDEO</span>'
+                        : '<img src="' + escRevHtml(m.url) + '" alt="Review media ' + (idx + 1) + '" />';
+                return (
+                    '<div class="pdp-rev-thumb">' +
+                    body +
+                    '<button type="button" class="pdp-rev-thumb-rm" onclick="removeReviewMedia(' +
+                    idx +
+                    ')" aria-label="Remove">&times;</button></div>'
+                );
+            })
+            .join('');
+    }
+
+    window.removeReviewMedia = function (idx) {
+        pendingReviewMedia.splice(idx, 1);
+        renderReviewMediaPreviews();
+    };
+
+    window.handleReviewMediaSelect = function (input) {
+        var files = Array.prototype.slice.call((input && input.files) || []);
+        if (input) input.value = '';
+        if (!files.length) return;
+        var statusEl = document.getElementById('revMediaUploadStatus');
+        var revCsrf =
+            (document.querySelector('meta[name="csrf-token"]') &&
+                document.querySelector('meta[name="csrf-token"]').getAttribute('content')) ||
+            window.DT_CSRF_TOKEN ||
+            '';
+
+        var photosCount = pendingReviewMedia.filter(function (m) {
+            return m.mediaType === 'image';
+        }).length;
+        var videosCount = pendingReviewMedia.filter(function (m) {
+            return m.mediaType === 'video';
+        }).length;
+
+        var queue = files.filter(function (f) {
+            var isVid = /^video\//i.test(f.type || '') || /\.(mp4|webm|mov)$/i.test(f.name || '');
+            if (isVid) {
+                if (videosCount >= 2) {
+                    window.showToast('Max 2 videos allowed');
+                    return false;
+                }
+                if (f.size > 25 * 1024 * 1024) {
+                    window.showToast('Video must be under 25 MB');
+                    return false;
+                }
+                videosCount++;
+                return true;
+            }
+            if (photosCount >= 5) {
+                window.showToast('Max 5 photos allowed');
+                return false;
+            }
+            if (f.size > 5 * 1024 * 1024) {
+                window.showToast('Photo must be under 5 MB');
+                return false;
+            }
+            photosCount++;
+            return true;
+        });
+        if (!queue.length) return;
+
+        isUploadingRevMedia = true;
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#8a681f';
+            statusEl.textContent = 'Uploading 0/' + queue.length + '...';
+        }
+        var done = 0;
+        var chain = Promise.resolve();
+        queue.forEach(function (file) {
+            chain = chain.then(function () {
+                var fd = new FormData();
+                fd.append('action', 'upload_media');
+                fd.append('file', file);
+                return fetch('/api/reviews.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: revCsrf ? { 'X-CSRF-Token': revCsrf } : {},
+                    body: fd,
+                })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            return {};
+                        });
+                    })
+                    .then(function (res) {
+                        if (res && res.success && res.url) {
+                            pendingReviewMedia.push({
+                                url: res.url,
+                                key: res.key || '',
+                                mediaType: res.media_type === 'video' ? 'video' : 'image',
+                            });
+                            renderReviewMediaPreviews();
+                        } else {
+                            window.showToast((res && res.message) || 'Upload failed');
+                        }
+                    })
+                    .catch(function () {
+                        window.showToast('Upload failed — try again');
+                    })
+                    .finally(function () {
+                        done++;
+                        if (statusEl) statusEl.textContent = 'Uploaded ' + done + '/' + queue.length;
+                    });
+            });
+        });
+        chain.finally(function () {
+            isUploadingRevMedia = false;
+            if (statusEl) {
+                setTimeout(function () {
+                    statusEl.style.display = 'none';
+                }, 1200);
+            }
+        });
+    };
+
     window.openWriteReviewModal = function () {
         var modal = document.getElementById('pdpWriteReviewModal');
         if (modal) {
+            syncReviewIdentityUI();
+            window.setReviewRating(currentSelectedRating || 5);
             modal.classList.add('open');
             if (typeof window.syncPdpModalState === 'function') window.syncPdpModalState();
         }
@@ -1645,39 +1846,149 @@
         });
     }
     window.setReviewRating = function (val) {
-        currentSelectedRating = val;
+        currentSelectedRating = Math.min(5, Math.max(1, Number(val) || 5));
         var stars = document.querySelectorAll('#pdpStarRatingSelector span');
         stars.forEach(function (s, idx) {
-            s.style.opacity = idx < val ? '1' : '0.3';
+            s.style.opacity = idx < currentSelectedRating ? '1' : '0.28';
         });
+        var mood = document.getElementById('pdpStarMoodLabel');
+        if (mood) mood.textContent = REVIEW_MOODS[currentSelectedRating] || 'Loved It!';
     };
 
-    // Submit a review to api/reviews.php.
-    //
-    // This function used to store nothing at all: it built a review card in the
-    // DOM -- stamped "Verified", dated "Just now", with an invented city, an
-    // invented occasion ("Festive Celebration") and a helpful count of 1 -- then
-    // toasted "Thank you! Your review is now live." The review was never sent
-    // anywhere, so it vanished on reload, never reached admin/reviews/pending.php,
-    // and the shopper was told their review was published when it was not.
+    window.loadPdpLiveReviews = function () {
+        var listEl = document.getElementById('pdpLiveReviewsList');
+        var productId = Number((currentProduct && currentProduct.id) || 0);
+        if (!listEl || !productId) return;
+        fetch('/api/reviews.php?product_id=' + encodeURIComponent(productId), { cache: 'no-store' })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (data) {
+                if (!data || !data.success || !Array.isArray(data.reviews)) return;
+                var revs = data.reviews;
+                var ratingEl = document.querySelector('.pdp-rating-text, #pdpRatingText');
+                if (ratingEl && data.stats) {
+                    if (revs.length > 0) {
+                        ratingEl.textContent =
+                            Number(data.stats.avg_rating || 5).toFixed(1) +
+                            ' (' +
+                            revs.length +
+                            (revs.length === 1 ? ' review)' : ' reviews)');
+                    }
+                }
+                if (!revs.length) {
+                    listEl.innerHTML = '';
+                    listEl.style.display = 'none';
+                    return;
+                }
+                listEl.style.display = 'grid';
+                listEl.innerHTML = revs
+                    .map(function (r) {
+                        var nm = String(r.customer_name || 'Buyer');
+                        var ini = nm.slice(0, 2).toUpperCase();
+                        var rt = Math.min(5, Math.max(1, Number(r.rating || 5)));
+                        var starsTxt = '★★★★★'.slice(0, rt) + '☆☆☆☆☆'.slice(0, 5 - rt);
+                        var city = String(r.city || '').trim();
+                        var photos = Array.isArray(r.photos) ? r.photos : [];
+                        var videos = Array.isArray(r.videos) ? r.videos : [];
+                        var mediaHtml = '';
+                        if (photos.length || videos.length) {
+                            mediaHtml =
+                                '<div class="pdp-live-rev-media">' +
+                                photos
+                                    .map(function (u) {
+                                        return (
+                                            '<a href="' +
+                                            escRevHtml(u) +
+                                            '" target="_blank" rel="noopener"><img src="' +
+                                            escRevHtml(u) +
+                                            '" alt="Customer photo" loading="lazy" /></a>'
+                                        );
+                                    })
+                                    .join('') +
+                                videos
+                                    .map(function (u) {
+                                        return (
+                                            '<video src="' +
+                                            escRevHtml(u) +
+                                            '" controls playsinline preload="metadata"></video>'
+                                        );
+                                    })
+                                    .join('') +
+                                '</div>';
+                        }
+                        var replyHtml = r.store_reply
+                            ? '<div class="pdp-live-rev-reply"><strong>DT Brand\'s Reply:</strong> ' +
+                              escRevHtml(r.store_reply) +
+                              '</div>'
+                            : '';
+                        return (
+                            '<article class="pdp-live-rev-card">' +
+                            '<div class="pdp-live-rev-top">' +
+                            '<div class="pdp-live-rev-user"><div class="pdp-live-rev-avatar">' +
+                            escRevHtml(ini) +
+                            '</div><div style="min-width:0;"><strong style="font-size:0.8rem;color:#18130d;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                            escRevHtml(nm) +
+                            '</strong><div class="pdp-live-rev-meta">' +
+                            (city && city !== 'India'
+                                ? '<span class="pdp-live-rev-city">' + escRevHtml(city) + '</span>'
+                                : '') +
+                            (Number(r.verified_buyer) === 1
+                                ? '<span class="pdp-live-rev-ver">✓ Verified</span>'
+                                : '') +
+                            '</div></div></div>' +
+                            '<span class="pdp-live-rev-stars" aria-label="' +
+                            rt +
+                            ' out of 5">' +
+                            starsTxt +
+                            '</span></div>' +
+                            (r.review_title
+                                ? '<div class="pdp-live-rev-title">' + escRevHtml(r.review_title) + '</div>'
+                                : '') +
+                            '<p class="pdp-live-rev-body">' +
+                            escRevHtml(r.review_text || '') +
+                            '</p>' +
+                            mediaHtml +
+                            replyHtml +
+                            '</article>'
+                        );
+                    })
+                    .join('');
+            })
+            .catch(function () {});
+    };
+
     window.submitCustomerReview = function (e) {
         e.preventDefault();
-
+        if (isUploadingRevMedia) {
+            window.showToast('Please wait for photo/video upload to finish');
+            return;
+        }
+        var user = getLoggedInReviewUser();
         var nameEl = document.getElementById('revName');
+        var cityEl = document.getElementById('revCity');
         var titleEl = document.getElementById('revTitle');
         var textEl = document.getElementById('revText');
-        var name = nameEl ? nameEl.value.trim() : '';
+        var name = user ? user.name : nameEl ? nameEl.value.trim() : '';
+        var city = cityEl ? cityEl.value.trim() : (user && user.city) || '';
         var title = titleEl ? titleEl.value.trim() : '';
         var text = textEl ? textEl.value.trim() : '';
 
         if (!name || !text) {
-            window.showToast('Please add your name and your review.');
+            window.showToast('Please fill name and review');
+            return;
+        }
+        if (!city && !user) {
+            window.showToast('Please enter your city');
+            if (cityEl) cityEl.focus();
             return;
         }
 
         var productId = Number(currentProduct.id) || 0;
         if (!productId) {
-            window.showToast('Could not tell which product this review is for.');
+            window.showToast('Could not identify product');
             return;
         }
 
@@ -1689,6 +2000,21 @@
             if (btnLabel) btnLabel.textContent = 'Submitting...';
             else btn.textContent = 'Submitting...';
         }
+
+        var photos = pendingReviewMedia
+            .filter(function (m) {
+                return m.mediaType === 'image';
+            })
+            .map(function (m) {
+                return m.url;
+            });
+        var videos = pendingReviewMedia
+            .filter(function (m) {
+                return m.mediaType === 'video';
+            })
+            .map(function (m) {
+                return m.url;
+            });
 
         var revCsrf =
             (document.querySelector('meta[name="csrf-token"]') &&
@@ -1704,9 +2030,12 @@
                 csrf_token: revCsrf,
                 product_id: productId,
                 name: name,
+                city: city,
                 rating: currentSelectedRating,
                 review_title: title,
                 review_text: text,
+                photos: photos,
+                videos: videos,
             }),
         })
             .then(function (res) {
@@ -1720,33 +2049,27 @@
                     btn.innerHTML = btnOrigHtml;
                 }
                 if (!payload || payload.success !== true) {
-                    window.showToast((payload && payload.message) || 'Could not save your review. Please try again.');
+                    window.showToast((payload && payload.message) || 'Could not save review');
                     return;
                 }
                 window.closeWriteReviewModal();
                 var form = document.getElementById('pdpReviewForm');
                 if (form) form.reset();
+                pendingReviewMedia = [];
+                renderReviewMediaPreviews();
                 window.setReviewRating(5);
-                // The server decides whether the review is published or queued; report
-                // whichever actually happened rather than claiming it is live.
                 window.showToast(
                     payload.message ||
-                        (payload.status === 'approved'
-                            ? 'Thank you! Your review is now published.'
-                            : 'Thank you! Your review will appear once our team has checked it.')
+                        (payload.status === 'approved' ? 'Review published!' : 'Review submitted for approval')
                 );
-                if (payload.status === 'approved') {
-                    setTimeout(function () {
-                        window.location.reload();
-                    }, 1200);
-                }
+                if (typeof window.loadPdpLiveReviews === 'function') window.loadPdpLiveReviews();
             })
             .catch(function () {
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = btnOrigHtml;
                 }
-                window.showToast('Network problem — your review was not saved. Please try again.');
+                window.showToast('Network error — please try again');
             });
     };
 
@@ -3979,6 +4302,9 @@
     };
 
     window.addEventListener('dt:order-completed', refreshLivePdpProduct);
+    setTimeout(function () {
+        if (typeof window.loadPdpLiveReviews === 'function') window.loadPdpLiveReviews();
+    }, 120);
     if (typeof BroadcastChannel !== 'undefined') {
         try {
             var pdpSyncCh = new BroadcastChannel('dt_catalog_live_sync');

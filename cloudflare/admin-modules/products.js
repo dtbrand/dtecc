@@ -2091,6 +2091,11 @@
                                           '</div><div><strong style="font-size:13px;color:#181512;display:block;">' +
                                           esc(r.customer_name || 'Customer') +
                                           '</strong>' +
+                                          (r.city && r.city !== 'India'
+                                              ? '<span style="font-size:10.5px;color:#705114;background:#FAF3DE;border:1px solid #E5D4A0;padding:1px 6px;border-radius:999px;font-weight:700;display:inline-block;margin:2px 4px 0 0;">' +
+                                                esc(r.city) +
+                                                '</span>'
+                                              : '') +
                                           (r.verified_buyer
                                               ? '<span style="font-size:10.5px;color:#15803D;font-weight:700;">Verified Buyer</span>'
                                               : '') +
@@ -2105,6 +2110,31 @@
                                           '<span style="font-size:12px;color:#334155;">' +
                                           esc(r.review_text || '') +
                                           '</span>' +
+                                          ((Array.isArray(r.photos) && r.photos.length) ||
+                                          (Array.isArray(r.videos) && r.videos.length)
+                                              ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">' +
+                                                (r.photos || [])
+                                                    .map(function (u) {
+                                                        return (
+                                                            '<a href="' +
+                                                            esc(u) +
+                                                            '" target="_blank" rel="noopener" style="width:42px;height:42px;border-radius:6px;overflow:hidden;border:1px solid #D4AF37;display:block;"><img src="' +
+                                                            esc(u) +
+                                                            '" style="width:100%;height:100%;object-fit:cover;display:block;" alt="Photo"></a>'
+                                                        );
+                                                    })
+                                                    .join('') +
+                                                (r.videos || [])
+                                                    .map(function (u) {
+                                                        return (
+                                                            '<video src="' +
+                                                            esc(u) +
+                                                            '" controls playsinline preload="metadata" style="width:62px;height:42px;border-radius:6px;background:#111;border:1px solid #D4AF37;object-fit:cover;"></video>'
+                                                        );
+                                                    })
+                                                    .join('') +
+                                                '</div>'
+                                              : '') +
                                           (r.admin_reply
                                               ? '<div style="margin-top:6px;padding:6px 8px;background:#FAF5E8;border-left:2px solid #D4AF37;font-size:11px;color:#5A4210;"><strong>Reply:</strong> ' +
                                                 esc(r.admin_reply) +

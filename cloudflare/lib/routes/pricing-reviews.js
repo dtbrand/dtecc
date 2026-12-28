@@ -10,7 +10,124 @@ import {
     normalizeProduct,
     readRequestBody,
     requireAdminPermission,
+    toBase64Url,
 } from '../utils.js';
+import { deleteCloudObject, storeCloudObject } from '../storage.js';
+
+const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const REVIEW_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
+
+function parseSafeMediaList(raw) {
+    let arr = [];
+    if (Array.isArray(raw)) arr = raw;
+    else if (typeof raw === 'string' && raw.trim()) {
+        try {
+            const p = JSON.parse(raw);
+            if (Array.isArray(p)) arr = p;
+        } catch {
+            arr = [];
+        }
+    }
+    return arr
+        .map((u) => String(u || '').trim())
+        .filter((u) => /^\/media\/(?:reviews%2F|reviews\/)[A-Za-z0-9._%-]+$/i.test(u) && !u.includes('..'))
+        .slice(0, 6);
+}
+
+function sniffReviewMedia(bytes, declaredMime = '', filename = '') {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 12) return null;
+    const hex4 = Array.from(bytes.slice(0, 4))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    // JPEG: FF D8 FF
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+        return { mediaType: 'image', contentType: 'image/jpeg', ext: 'jpg', maxBytes: REVIEW_PHOTO_MAX_BYTES };
+    }
+    // PNG: 89 50 4E 47
+    if (hex4 === '89504e47') {
+        return { mediaType: 'image', contentType: 'image/png', ext: 'png', maxBytes: REVIEW_PHOTO_MAX_BYTES };
+    }
+    // WebP: RIFF....WEBP
+    if (
+        bytes[0] === 0x52 &&
+        bytes[1] === 0x49 &&
+        bytes[2] === 0x46 &&
+        bytes[3] === 0x46 &&
+        bytes[8] === 0x57 &&
+        bytes[9] === 0x45 &&
+        bytes[10] === 0x42 &&
+        bytes[11] === 0x50
+    ) {
+        return { mediaType: 'image', contentType: 'image/webp', ext: 'webp', maxBytes: REVIEW_PHOTO_MAX_BYTES };
+    }
+    // WebM: 1A 45 DF A3
+    if (hex4 === '1a45dfa3') {
+        return { mediaType: 'video', contentType: 'video/webm', ext: 'webm', maxBytes: REVIEW_VIDEO_MAX_BYTES };
+    }
+    // MP4 / MOV (ISO BMFF): "ftyp" at offset 4..8
+    if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+        const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+        const isMov = brand === 'qt  ' || /\.mov$/i.test(filename) || declaredMime === 'video/quicktime';
+        return {
+            mediaType: 'video',
+            contentType: isMov ? 'video/quicktime' : 'video/mp4',
+            ext: isMov ? 'mov' : 'mp4',
+            maxBytes: REVIEW_VIDEO_MAX_BYTES,
+        };
+    }
+    return null;
+}
+
+function decodeBase64Bytes(b64Str) {
+    const clean = String(b64Str || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+    if (!clean) return new Uint8Array(0);
+    const bin = atob(clean);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+}
+
+function mediaUrlToKey(urlStr) {
+    const s = String(urlStr || '').trim();
+    if (!s.startsWith('/media/')) return '';
+    try {
+        const k = decodeURIComponent(s.slice('/media/'.length));
+        return k.startsWith('reviews/') && !k.includes('..') ? k : '';
+    } catch {
+        return '';
+    }
+}
+
+async function recalcProductRating(env, productId) {
+    const pid = Number(productId || 0);
+    if (pid <= 0) return;
+    const agg = await env.DB.prepare(
+        "SELECT COUNT(*) AS cnt, AVG(rating) AS avg_r FROM reviews WHERE product_id = ? AND LOWER(COALESCE(status, 'approved')) = 'approved'"
+    )
+        .bind(pid)
+        .first()
+        .catch(() => null);
+    const cnt = Number(agg?.cnt || 0);
+    const avg = cnt > 0 && agg?.avg_r != null ? Math.round(Number(agg.avg_r) * 10) / 10 : 0;
+    await env.DB.prepare('UPDATE products SET reviews_count = ?, rating = ? WHERE id = ?')
+        .bind(cnt, avg, pid)
+        .run()
+        .catch(() => {});
+}
+
+function enrichReviewRow(r) {
+    const photos = parseSafeMediaList(r.photos_json);
+    const videos = parseSafeMediaList(r.videos_json);
+    return {
+        ...r,
+        user_id: Number(r.user_id || 0),
+        city: String(r.city || '').trim() || 'India',
+        photos,
+        videos,
+        has_media: photos.length > 0 || videos.length > 0,
+        store_reply: r.admin_reply || '',
+    };
+}
 
 export async function handlePricingReviewsRoutes(request, url, env, session, path, deps) {
     const { requireAdmin } = deps;
@@ -407,9 +524,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 return jsonResponse({
                     success: true,
                     review: {
-                        ...rev,
-                        city: rev.city || 'India',
-                        store_reply: rev.admin_reply || '',
+                        ...enrichReviewRow(rev),
                         product_title: prod?.title || '',
                         product_sku: prod?.sku || '',
                     },
@@ -443,11 +558,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     "SELECT * FROM reviews WHERE status = 'approved' ORDER BY id DESC LIMIT 50"
                 ).all();
             }
-            const enriched = (rows.results || []).map((r) => ({
-                ...r,
-                city: r.city || 'India',
-                store_reply: r.admin_reply || '',
-            }));
+            const enriched = (rows.results || []).map(enrichReviewRow);
             let stats = null;
             if (isAdminReq) {
                 const stRow = await env.DB.prepare(
@@ -455,8 +566,10 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 )
                     .first()
                     .catch(() => null);
+                const totalCnt = Number(stRow?.total || enriched.length || 0);
                 stats = {
-                    total: Number(stRow?.total || enriched.length || 0),
+                    all: totalCnt,
+                    total: totalCnt,
                     pending: Number(stRow?.pending || 0),
                     approved: Number(stRow?.approved || 0),
                     rejected: Number(stRow?.rejected || 0),
@@ -464,11 +577,124 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     five_star: Number(stRow?.five_star || 0),
                     avg_rating: stRow?.avg_rating ? Math.round(Number(stRow.avg_rating) * 10) / 10 : 5.0,
                 };
+            } else if (pid > 0) {
+                const avgVal = enriched.length
+                    ? Math.round(
+                          (enriched.reduce((s, x) => s + Number(x.rating || 5), 0) / enriched.length) * 10
+                      ) / 10
+                    : 0;
+                stats = {
+                    total: enriched.length,
+                    avg_rating: avgVal,
+                };
             }
             return jsonResponse({ success: true, count: enriched.length, stats, reviews: enriched });
         }
+
+        const ct = String(request.headers.get('content-type') || '').toLowerCase();
+        // Public customer photo/video upload for reviews (strict magic-byte + size guard, isolated reviews/ prefix)
+        if (ct.includes('multipart/form-data')) {
+            const fd = await request.formData();
+            const fdAct = String(fd.get('action') || 'upload_media').trim().toLowerCase();
+            if (fdAct === 'upload_media') {
+                const file = fd.get('file');
+                if (!file || typeof file.arrayBuffer !== 'function') {
+                    return jsonResponse({ success: false, message: 'No photo or video file received.' }, 400);
+                }
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                if (bytes.length === 0) {
+                    return jsonResponse({ success: false, message: 'Uploaded file is empty.' }, 400);
+                }
+                const sniffed = sniffReviewMedia(bytes, String(file.type || '').toLowerCase(), String(file.name || ''));
+                if (!sniffed) {
+                    return jsonResponse(
+                        { success: false, message: 'Only JPG, PNG, WebP photos and MP4, WebM, MOV videos are allowed.' },
+                        400
+                    );
+                }
+                if (bytes.length > sniffed.maxBytes) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            message: `${sniffed.mediaType === 'video' ? 'Video' : 'Photo'} exceeds ${Math.round(sniffed.maxBytes / 1048576)}MB limit.`,
+                        },
+                        413
+                    );
+                }
+                const rand = new Uint8Array(6);
+                crypto.getRandomValues(rand);
+                const fileKey = `reviews/rev_${Date.now()}_${toBase64Url(rand)}.${sniffed.ext}`;
+                const actor = session.user?.email || session.admin?.email || 'customer_review';
+                const stored = await storeCloudObject(env, {
+                    fileKey,
+                    filename: String(file.name || `review.${sniffed.ext}`).slice(0, 120),
+                    bytes,
+                    contentType: sniffed.contentType,
+                    uploadedBy: actor,
+                });
+                return jsonResponse({
+                    success: true,
+                    url: stored.publicUrl || `/media/${encodeURIComponent(fileKey)}`,
+                    key: fileKey,
+                    media_type: sniffed.mediaType,
+                    content_type: sniffed.contentType,
+                    size_bytes: bytes.length,
+                });
+            }
+        }
+
         const body = await readRequestBody(request);
-        const revAct = String(body.action || '').trim();
+        const revAct = String(body.action || '').trim().toLowerCase();
+        if (revAct === 'upload_media') {
+            let bytes;
+            try {
+                bytes = decodeBase64Bytes(body.data_url || body.base64 || '');
+            } catch {
+                return jsonResponse({ success: false, message: 'Invalid base64 upload data.' }, 400);
+            }
+            if (bytes.length === 0) {
+                return jsonResponse({ success: false, message: 'Uploaded file is empty.' }, 400);
+            }
+            const sniffed = sniffReviewMedia(
+                bytes,
+                String(body.content_type || '').toLowerCase(),
+                String(body.filename || '')
+            );
+            if (!sniffed) {
+                return jsonResponse(
+                    { success: false, message: 'Only JPG, PNG, WebP photos and MP4, WebM, MOV videos are allowed.' },
+                    400
+                );
+            }
+            if (bytes.length > sniffed.maxBytes) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message: `${sniffed.mediaType === 'video' ? 'Video' : 'Photo'} exceeds ${Math.round(sniffed.maxBytes / 1048576)}MB limit.`,
+                    },
+                    413
+                );
+            }
+            const rand = new Uint8Array(6);
+            crypto.getRandomValues(rand);
+            const fileKey = `reviews/rev_${Date.now()}_${toBase64Url(rand)}.${sniffed.ext}`;
+            const actor = session.user?.email || session.admin?.email || 'customer_review';
+            const stored = await storeCloudObject(env, {
+                fileKey,
+                filename: String(body.filename || `review.${sniffed.ext}`).slice(0, 120),
+                bytes,
+                contentType: sniffed.contentType,
+                uploadedBy: actor,
+            });
+            return jsonResponse({
+                success: true,
+                url: stored.publicUrl || `/media/${encodeURIComponent(fileKey)}`,
+                key: fileKey,
+                media_type: sniffed.mediaType,
+                content_type: sniffed.contentType,
+                size_bytes: bytes.length,
+            });
+        }
         if (
             ['approve', 'unpublish', 'reject', 'flag', 'reply', 'update_status', 'moderate', 'delete'].includes(revAct)
         ) {
@@ -476,8 +702,24 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             if (deny) return deny;
             const rid = Number(body.id || body.review_id || 0);
             if (rid <= 0) return jsonResponse({ success: false, message: 'Review ID required.' }, 400);
+            const existingRev = await env.DB.prepare('SELECT id, product_id, photos_json, videos_json FROM reviews WHERE id = ? LIMIT 1')
+                .bind(rid)
+                .first()
+                .catch(() => null);
+            if (!existingRev) return jsonResponse({ success: false, message: 'Review not found.' }, 404);
             if (revAct === 'delete') {
                 await env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(rid).run();
+                // Clean up uploaded review photos & videos from cloud storage (reviews/ prefix only)
+                const allMedia = [
+                    ...parseSafeMediaList(existingRev.photos_json),
+                    ...parseSafeMediaList(existingRev.videos_json),
+                ];
+                for (const mUrl of allMedia) {
+                    const key = mediaUrlToKey(mUrl);
+                    if (key) await deleteCloudObject(env, key).catch(() => {});
+                }
+                await recalcProductRating(env, existingRev.product_id);
+                bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, id: rid, message: 'Review deleted.' });
             }
             if (revAct === 'reply') {
@@ -494,13 +736,15 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                         ? 'rejected'
                         : revAct === 'flag'
                           ? 'flagged'
-                          : String(body.status || 'approved');
+                          : String(body.status || 'approved').toLowerCase();
             const reason = String(body.reason || '').trim();
             await env.DB.prepare(
                 "UPDATE reviews SET status = ?, rejection_reason = COALESCE(NULLIF(?, ''), rejection_reason) WHERE id = ?"
             )
                 .bind(nextStatus, reason, rid)
                 .run();
+            await recalcProductRating(env, existingRev.product_id);
+            bumpCatalogCacheVersion();
             return jsonResponse({
                 success: true,
                 id: rid,
@@ -509,33 +753,91 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             });
         }
         const productId = Number(body.product_id || 0);
-        const text = String(body.review_text || body.comment || '').trim();
+        const text = String(body.review_text || body.comment || '').trim().slice(0, 2000);
         if (productId <= 0 || !text)
             return jsonResponse({ success: false, message: 'Product ID and review text required.' }, 400);
+
+        const sessUser = session.user || null;
+        const userId = sessUser ? Number(sessUser.id || 0) : 0;
+        const resolvedName = (
+            (sessUser && String(sessUser.name || sessUser.full_name || '').trim()) ||
+            String(body.customer_name || body.name || '').trim() ||
+            'Verified Buyer'
+        ).slice(0, 100);
+        const resolvedEmail = (
+            (sessUser && String(sessUser.email || '').trim()) ||
+            String(body.customer_email || '').trim()
+        ).slice(0, 120);
+        const resolvedPhone = (
+            (sessUser && String(sessUser.phone || '').trim()) ||
+            String(body.customer_phone || '').trim()
+        ).slice(0, 30);
+        let resolvedCity = String(body.city || '').trim().slice(0, 80);
+        if (!resolvedCity && sessUser) {
+            resolvedCity = String(sessUser.city || '').trim();
+            if (!resolvedCity && userId > 0) {
+                const addrRow = await env.DB.prepare(
+                    'SELECT city FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC LIMIT 1'
+                )
+                    .bind(userId)
+                    .first()
+                    .catch(() => null);
+                resolvedCity = String(addrRow?.city || '').trim();
+            }
+        }
+        const photosArr = parseSafeMediaList(body.photos || body.photos_json).slice(0, 5);
+        const videosArr = parseSafeMediaList(body.videos || body.videos_json).slice(0, 2);
+
         const createStatus =
             session.isAdmin && ['approved', 'pending', 'rejected'].includes(String(body.status || ''))
                 ? String(body.status)
                 : 'approved';
+        const ratingVal = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
         const insRev = await env.DB.prepare(
-            'INSERT INTO reviews (product_id, customer_name, rating, review_title, review_text, verified_buyer, status) VALUES (?, ?, ?, ?, ?, 1, ?)'
+            'INSERT INTO reviews (product_id, user_id, customer_name, customer_email, customer_phone, city, rating, review_title, review_text, photos_json, videos_json, verified_buyer, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
             .bind(
                 productId,
-                String(body.customer_name || body.name || 'Verified Buyer'),
-                Math.min(5, Math.max(1, Number(body.rating || 5))),
-                String(body.review_title || ''),
+                userId,
+                resolvedName,
+                resolvedEmail,
+                resolvedPhone,
+                resolvedCity,
+                ratingVal,
+                String(body.review_title || '').trim().slice(0, 150),
                 text,
+                JSON.stringify(photosArr),
+                JSON.stringify(videosArr),
+                userId > 0 || session.isAdmin ? 1 : 0,
                 createStatus
             )
             .run();
-        await env.DB.prepare('UPDATE products SET reviews_count = reviews_count + 1 WHERE id = ?')
-            .bind(productId)
-            .run();
+        await recalcProductRating(env, productId);
+        bumpCatalogCacheVersion();
+        const newRevId = Number(insRev.meta?.last_row_id || 0);
         return jsonResponse({
             success: true,
-            id: Number(insRev.meta?.last_row_id || 0),
+            id: newRevId,
             status: createStatus,
-            message: 'Thank you! Review saved in D1.',
+            review: {
+                id: newRevId,
+                product_id: productId,
+                user_id: userId,
+                customer_name: resolvedName,
+                city: resolvedCity || 'India',
+                rating: ratingVal,
+                review_title: String(body.review_title || '').trim().slice(0, 150),
+                review_text: text,
+                photos: photosArr,
+                videos: videosArr,
+                has_media: photosArr.length > 0 || videosArr.length > 0,
+                verified_buyer: userId > 0 || session.isAdmin ? 1 : 0,
+                status: createStatus,
+            },
+            message:
+                createStatus === 'approved'
+                    ? 'Thank you! Your review is now live.'
+                    : 'Thank you! Your review is submitted for approval.',
         });
     }
     return null;

@@ -1499,27 +1499,65 @@
                         ? revs
                               .map(function (rev) {
                                   var st = String(rev.status || 'pending').toLowerCase();
+                                  var rPhotos = Array.isArray(rev.photos) ? rev.photos : [];
+                                  var rVideos = Array.isArray(rev.videos) ? rev.videos : [];
+                                  var rMedia =
+                                      rPhotos.length || rVideos.length
+                                          ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">' +
+                                            rPhotos
+                                                .map(function (u) {
+                                                    return (
+                                                        '<a href="' +
+                                                        esc(u) +
+                                                        '" target="_blank" rel="noopener" style="width:40px;height:40px;border-radius:6px;overflow:hidden;border:1px solid #D4AF37;display:block;"><img src="' +
+                                                        esc(u) +
+                                                        '" style="width:100%;height:100%;object-fit:cover;display:block;" alt="Photo"></a>'
+                                                    );
+                                                })
+                                                .join('') +
+                                            rVideos
+                                                .map(function (u) {
+                                                    return (
+                                                        '<video src="' +
+                                                        esc(u) +
+                                                        '" controls playsinline preload="metadata" style="width:58px;height:40px;border-radius:6px;background:#111;border:1px solid #D4AF37;object-fit:cover;"></video>'
+                                                    );
+                                                })
+                                                .join('') +
+                                            '</div>'
+                                          : '';
                                   return (
                                       '<tr><td><strong>' +
                                       esc(rev.customer_name || 'Buyer') +
                                       '</strong><div style="font-size:11px;color:#64748B;">' +
                                       esc(rev.city || 'India') +
+                                      (Number(rev.verified_buyer) === 1 ? ' • Verified' : '') +
                                       '</div></td><td>' +
                                       esc(rev.product_title || 'Product #' + rev.product_id) +
                                       '</td><td><strong>' +
                                       esc(rev.rating || 5) +
-                                      ' / 5</strong></td><td><div>' +
+                                      ' / 5</strong></td><td>' +
+                                      (rev.review_title
+                                          ? '<strong style="display:block;font-size:12px;">' +
+                                            esc(rev.review_title) +
+                                            '</strong>'
+                                          : '') +
+                                      '<div>' +
                                       esc(rev.comment || rev.review_text || rev.title || '') +
-                                      '</div></td><td>' +
+                                      '</div>' +
+                                      rMedia +
+                                      '</td><td>' +
                                       dtBadge(
                                           st.toUpperCase(),
                                           st === 'approved' ? 'success' : st === 'rejected' ? 'danger' : 'amber'
                                       ) +
-                                      '</td><td style="text-align:right;white-space:nowrap;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-rev-mod="approved" data-rev-id="' +
+                                      '</td><td style="text-align:right;white-space:nowrap;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-rev-mod="approve" data-rev-id="' +
                                       esc(rev.id) +
-                                      '">Approve</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-mod="rejected" data-rev-id="' +
+                                      '">Approve</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rev-mod="reject" data-rev-id="' +
                                       esc(rev.id) +
-                                      '">Reject</button></td></tr>'
+                                      '">Reject</button> <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" style="color:#DC2626;" data-rev-mod="delete" data-rev-id="' +
+                                      esc(rev.id) +
+                                      '">Delete</button></td></tr>'
                                   );
                               })
                               .join('')
@@ -1528,13 +1566,16 @@
                           '" style="text-align:center;padding:28px;color:#64748B;">No reviews found matching this queue.</td></tr>';
                     rvBody.querySelectorAll('[data-rev-mod]').forEach(function (btn) {
                         btn.addEventListener('click', function () {
+                            var act = btn.getAttribute('data-rev-mod');
+                            var csrf = window.DT_ADMIN_CSRF_TOKEN || '';
                             fetch('/api/reviews.php', {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
                                 body: JSON.stringify({
-                                    action: 'moderate',
+                                    action: act,
                                     review_id: Number(btn.getAttribute('data-rev-id')),
-                                    status: btn.getAttribute('data-rev-mod'),
+                                    _csrf: csrf,
                                 }),
                             }).then(function () {
                                 window.location.reload();

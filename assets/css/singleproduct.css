@@ -4698,12 +4698,238 @@ button {
         0 6px 20px rgba(184, 134, 11, 0.55) !important;
 }
 
+/* Wave 60: Next-Level Write a Review Modal + Media Upload + Live Reviews List */
+.pdp-rev-modal-box {
+    max-width: 480px !important;
+    width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 18px !important;
+    border: 1.5px solid rgba(212, 175, 55, 0.55) !important;
+    box-shadow: 0 24px 60px rgba(15, 12, 9, 0.35) !important;
+    overflow: hidden !important;
+    background: #fffdf8 !important;
+}
+.pdp-rev-modal-head {
+    padding: 13px 16px !important;
+    background: linear-gradient(135deg, #1b1610 0%, #2c2317 65%, #19140e 100%) !important;
+    border-bottom: 1.5px solid rgba(212, 175, 55, 0.45) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    flex-shrink: 0 !important;
+}
+.pdp-rev-modal-title {
+    margin: 0 !important;
+    color: #f8e7b0 !important;
+    font-size: 0.96rem !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    font-weight: 800 !important;
+}
+.pdp-rev-close-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    border-radius: 999px !important;
+    border: 1.5px solid rgba(212, 175, 55, 0.55) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #f8e7b0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    padding: 0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+    transition: all 0.18s ease !important;
+}
+.pdp-rev-close-btn:hover,
+.pdp-rev-close-btn:active {
+    background: #d4af37 !important;
+    color: #18130d !important;
+    transform: scale(1.06) rotate(90deg) !important;
+}
+.pdp-rev-modal-body {
+    padding: 15px 16px 18px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+}
+.pdp-rev-form {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+.pdp-rev-label {
+    font-size: 0.69rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #3f3626;
+    display: block;
+    margin-bottom: 4px;
+}
+.pdp-rev-stars-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #f9f3e2;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 12px;
+    padding: 8px 12px;
+}
+.pdp-rev-star-picker {
+    display: flex;
+    gap: 5px;
+    color: #d97706;
+    cursor: pointer;
+}
+.pdp-rev-star-picker span {
+    display: inline-flex;
+    transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.pdp-rev-star-picker span:hover {
+    transform: scale(1.15);
+}
+.pdp-rev-mood-pill {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #705114;
+    background: #fff;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    border-radius: 999px;
+    padding: 3px 10px;
+    white-space: nowrap;
+}
+.pdp-rev-identity-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, #f3faf5 0%, #eaf6ee 100%);
+    border: 1px solid #86efac;
+    color: #166534;
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+.pdp-rev-id-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16a34a;
+    flex-shrink: 0;
+}
+.pdp-rev-two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.pdp-rev-two-col.single-col {
+    grid-template-columns: 1fr;
+}
+@media (max-width: 420px) {
+    .pdp-rev-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+.pdp-rev-media-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.pdp-rev-media-hint {
+    font-size: 0.64rem;
+    font-weight: 600;
+    color: #8a7f6b;
+}
+.pdp-rev-dropzone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    border: 1.5px dashed rgba(138, 104, 31, 0.55);
+    border-radius: 10px;
+    background: #faf5e8;
+    color: #705114;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+.pdp-rev-dropzone:hover,
+.pdp-rev-dropzone:active {
+    background: #f4ead0;
+    border-color: #8a681f;
+}
+.pdp-rev-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 7px;
+    margin-top: 8px;
+}
+.pdp-rev-thumb {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1.5px solid rgba(212, 175, 55, 0.45);
+    background: #18130d;
+}
+.pdp-rev-thumb img,
+.pdp-rev-thumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.pdp-rev-thumb-badge {
+    position: absolute;
+    left: 3px;
+    bottom: 3px;
+    font-size: 8px;
+    font-weight: 800;
+    color: #f8e7b0;
+    background: rgba(20, 16, 12, 0.78);
+    padding: 1px 4px;
+    border-radius: 4px;
+}
+.pdp-rev-thumb-rm {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: rgba(18, 15, 11, 0.85);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+.pdp-rev-upload-status {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #8a681f;
+    margin-top: 5px;
+}
+
 /* Modal Form Elements */
 .pdp-review-input,
 .pdp-review-textarea {
     width: 100% !important;
-    border: 1.5px solid #e2e8f0 !important;
-    border-radius: 8px !important;
+    border: 1.5px solid #e2ddd0 !important;
+    border-radius: 10px !important;
     padding: 9px 12px !important;
     font-family: var(--font-sans, 'Inter', sans-serif) !important;
     font-size: 0.8rem !important;
@@ -4719,37 +4945,151 @@ button {
 .pdp-review-input:focus,
 .pdp-review-textarea:focus {
     border-color: var(--dark-gold, #8a681f) !important;
-    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18) !important;
 }
 .pdp-submit-rev-btn {
     width: 100% !important;
-    height: 38px !important;
-    border-radius: 8px !important;
-    border: 1px solid #8a681f !important;
-    background: linear-gradient(135deg, #b8860b 0%, #d4af37 50%, #e6ca65 100%) !important;
-    color: #111827 !important;
+    height: 42px !important;
+    border-radius: 999px !important;
+    border: 1.5px solid #d4af37 !important;
+    background: linear-gradient(135deg, #1b1610 0%, #3d2d14 55%, #1b1610 100%) !important;
+    color: #f8e7b0 !important;
     font-family: var(--font-sans, 'Inter', sans-serif) !important;
     font-size: 0.76rem !important;
-    font-weight: 900 !important;
-    letter-spacing: 0.06em !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
     text-transform: uppercase !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 6px !important;
+    gap: 7px !important;
     cursor: pointer !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.4),
-        0 3px 10px rgba(184, 134, 11, 0.3) !important;
-    margin-top: 4px !important;
+    box-shadow: 0 8px 20px rgba(20, 16, 11, 0.28) !important;
+    margin-top: 2px !important;
     transition: all 0.2s ease !important;
 }
 .pdp-submit-rev-btn:hover {
-    background: linear-gradient(135deg, #c59312 0%, #dfc04e 50%, #f0d77b 100%) !important;
     transform: translateY(-1px) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.5),
-        0 5px 14px rgba(184, 134, 11, 0.42) !important;
+    box-shadow: 0 10px 24px rgba(20, 16, 11, 0.36) !important;
+}
+.pdp-submit-rev-btn:disabled {
+    opacity: 0.65 !important;
+    cursor: wait !important;
+}
+
+/* Live Approved Reviews Cards on PDP */
+.pdp-live-reviews-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+    width: 100%;
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
+}
+.pdp-live-rev-card {
+    background: linear-gradient(180deg, #ffffff 0%, #fcf9f0 100%);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 14px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 4px 14px rgba(24, 19, 13, 0.05);
+}
+.pdp-live-rev-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.pdp-live-rev-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.pdp-live-rev-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1b1610 0%, #4b3919 100%);
+    color: #f8e7b0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.pdp-live-rev-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.68rem;
+    color: #6b7280;
+}
+.pdp-live-rev-city {
+    background: #faf3de;
+    color: #705114;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+.pdp-live-rev-ver {
+    color: #15803d;
+    font-weight: 700;
+}
+.pdp-live-rev-stars {
+    color: #d97706;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+.pdp-live-rev-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #18130d;
+}
+.pdp-live-rev-body {
+    font-size: 0.78rem;
+    color: #374151;
+    line-height: 1.48;
+    margin: 0;
+}
+.pdp-live-rev-media {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+.pdp-live-rev-media a,
+.pdp-live-rev-media video {
+    width: 62px;
+    height: 62px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    display: block;
+    background: #14100b;
+    object-fit: cover;
+}
+.pdp-live-rev-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.pdp-live-rev-reply {
+    background: #faf5e8;
+    border-left: 3px solid #d4af37;
+    padding: 7px 10px;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.72rem;
+    color: #4a3710;
 }
 
 /* Core Web Vitals: defer style/layout/paint for below-the-fold PDP sections */
