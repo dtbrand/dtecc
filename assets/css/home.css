@@ -5080,6 +5080,154 @@ input[type='range'].sf-range::-moz-range-thumb {
     }
 }
 
+/* Recently Viewed Wave 47: minimal luxury portrait cards, right-aligned Clear History pill */
+#section-recently-viewed .rv-card-cat,
+#section-recently-viewed .rv-price-wrap,
+#section-recently-viewed .rv-add-btn,
+#section-recently-viewed .rv-discount-badge {
+    display: none !important;
+}
+#section-recently-viewed .home-section-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    flex-wrap: nowrap !important;
+    margin-bottom: 12px !important;
+}
+#section-recently-viewed .home-section-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+    margin-top: 0 !important;
+}
+#section-recently-viewed .home-section-sub-link {
+    background: linear-gradient(180deg, #fffdf7 0%, #f8efd6 100%) !important;
+    border: 1px solid rgba(138, 104, 31, 0.34) !important;
+    border-radius: 999px !important;
+    padding: 5px 11px !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    color: #7c5812 !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+    box-shadow: 0 1px 4px rgba(138, 104, 31, 0.12) !important;
+}
+#section-recently-viewed .recently-viewed-track {
+    display: flex !important;
+    gap: 10px !important;
+    padding: 2px 2px 8px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+#section-recently-viewed .recently-viewed-card {
+    flex: 0 0 148px !important;
+    min-width: 148px !important;
+    max-width: 160px !important;
+    border-radius: 13px !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(138, 104, 31, 0.22) !important;
+    box-shadow: 0 5px 16px rgba(24, 21, 18, 0.06) !important;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
+}
+#section-recently-viewed .recently-viewed-card:hover {
+    transform: translateY(-3px) !important;
+    border-color: rgba(212, 175, 55, 0.65) !important;
+    box-shadow: 0 10px 22px rgba(138, 104, 31, 0.14) !important;
+}
+#section-recently-viewed .rv-img-box {
+    position: relative !important;
+    aspect-ratio: 3 / 4 !important;
+    overflow: hidden !important;
+    background: #faf6ee !important;
+}
+#section-recently-viewed .rv-wish-btn,
+#section-recently-viewed .rv-quick-view-btn {
+    position: absolute !important;
+    right: 6px !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    border: 1px solid rgba(138, 104, 31, 0.18) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    z-index: 3 !important;
+    cursor: pointer !important;
+}
+#section-recently-viewed .rv-wish-btn {
+    top: 6px !important;
+}
+#section-recently-viewed .rv-quick-view-btn {
+    top: 37px !important;
+    bottom: auto !important;
+}
+#section-recently-viewed .rv-quick-view-btn svg {
+    width: 13px !important;
+    height: 13px !important;
+}
+#section-recently-viewed .rv-card-body {
+    padding: 8px 8px 9px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    background: #ffffff !important;
+}
+#section-recently-viewed .rv-card-title {
+    margin: 0 !important;
+    width: 100% !important;
+    font-family: var(--font-serif, 'Cinzel', serif) !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+#section-recently-viewed .rv-card-title a {
+    color: #1e1b18 !important;
+    text-decoration: none !important;
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+@media (max-width: 767px) {
+    #section-recently-viewed .home-section-title {
+        font-size: 1.02rem !important;
+    }
+    #section-recently-viewed .rv-scroll-nav-btns {
+        display: none !important;
+    }
+    #section-recently-viewed .home-section-sub-link {
+        padding: 4px 10px !important;
+        font-size: 0.62rem !important;
+    }
+    #section-recently-viewed .recently-viewed-card {
+        flex: 0 0 116px !important;
+        min-width: 116px !important;
+        max-width: 126px !important;
+        border-radius: 11px !important;
+    }
+    #section-recently-viewed .rv-card-body {
+        padding: 6px 6px 7px !important;
+    }
+    #section-recently-viewed .rv-card-title {
+        font-size: 0.65rem !important;
+    }
+}
+
 /* ── Section 14 & 15: Wholesale B2B Cards ── */
 .home-wholesale-grid {
     display: grid;
