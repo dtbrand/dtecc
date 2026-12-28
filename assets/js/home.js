@@ -1753,7 +1753,158 @@
             var progress = (scrollLeft / maxScroll) * 100;
             catThumb.style.transform = 'translateX(' + progress * 3 + '%)';
         }
+        var arrowsGrp = document.querySelector('.home-cat-arrows-group');
+        var scrollTrackWrap = document.getElementById('homeCatScrollbarTrack');
+        var hasOverflow = maxScroll > 8;
+        if (arrowsGrp) arrowsGrp.style.display = hasOverflow ? '' : 'none';
+        if (scrollTrackWrap) scrollTrackWrap.style.display = hasOverflow ? '' : 'none';
     }
+
+    function escapeCatAttr(val) {
+        return String(val == null ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    /* Live Hydrate "Shop By Category" Rail strictly from real D1 Subcategories */
+    window.hydrateHomeSubcategoryRail = function (liveProducts) {
+        var track = document.getElementById('homeCatScrollTrack');
+        var sec = document.getElementById('section-categories');
+        if (!track) return;
+
+        var prods = Array.isArray(liveProducts) && liveProducts.length
+            ? liveProducts
+            : Array.isArray(window.allProducts)
+              ? window.allProducts
+              : [];
+        var cats = Array.isArray(window.allCategories) ? window.allCategories : [];
+        var subs = Array.isArray(window.allSubCategories) ? window.allSubCategories : [];
+
+        var catImgMap = {};
+        var catNameById = {};
+        cats.forEach(function (c) {
+            if (!c) return;
+            var cname = String(c.name || c.category_name || '').trim();
+            var cimg = String(c.image || c.banner_image || '').trim();
+            if (c.id != null && cname) catNameById[String(c.id)] = cname;
+            if (cname && cimg && !/no-image/i.test(cimg)) catImgMap[cname.toLowerCase()] = cimg;
+        });
+
+        var prodImgBySub = {};
+        var prodSubSeen = {};
+        var derivedSubs = [];
+        prods.forEach(function (p) {
+            if (!p) return;
+            var sName = String(p.subcategory || p.sub_category || '').trim();
+            var cName = String(p.category_name || p.category || '').trim();
+            var pImg = String(p.primary_image || p.image || '').trim();
+            if (sName) {
+                var sk = sName.toLowerCase();
+                if (!prodImgBySub[sk] && pImg && !/no-image/i.test(pImg)) prodImgBySub[sk] = pImg;
+                if (!prodSubSeen[sk]) {
+                    prodSubSeen[sk] = true;
+                    derivedSubs.push({ name: sName, category_name: cName, image: pImg });
+                }
+            }
+        });
+
+        var items = [];
+        var seen = {};
+        subs.forEach(function (s) {
+            if (!s) return;
+            var status = String(s.status || 'active').toLowerCase();
+            if (status === 'inactive' || status === 'draft' || status === 'archived') return;
+            var sName = String(s.name || s.subcategory || '').trim();
+            if (!sName) return;
+            var key = sName.toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            var cName = String(s.category_name || catNameById[String(s.category_id || '')] || '').trim();
+            var img =
+                (s.image && !/no-image/i.test(String(s.image)) ? String(s.image).trim() : '') ||
+                prodImgBySub[key] ||
+                (cName ? catImgMap[cName.toLowerCase()] : '') ||
+                '/assets/images/no-image.svg';
+            items.push({ name: sName, category: cName, img: img, isSub: true });
+        });
+
+        // Also include live subcategories present on active products
+        derivedSubs.forEach(function (d) {
+            var key = d.name.toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            var img =
+                prodImgBySub[key] ||
+                (d.category_name ? catImgMap[d.category_name.toLowerCase()] : '') ||
+                '/assets/images/no-image.svg';
+            items.push({ name: d.name, category: d.category_name, img: img, isSub: true });
+        });
+
+        // Fallback to live top-level categories only if zero subcategories exist in D1
+        if (items.length === 0) {
+            cats.forEach(function (c) {
+                if (!c) return;
+                var cname = String(c.name || '').trim();
+                if (!cname) return;
+                var key = cname.toLowerCase();
+                if (seen[key]) return;
+                seen[key] = true;
+                var img = String(c.image || c.banner_image || '/assets/images/no-image.svg').trim();
+                items.push({ name: cname, category: cname, img: img, isSub: false });
+            });
+        }
+
+        if (items.length === 0) {
+            track.innerHTML = '';
+            if (sec) sec.style.display = 'none';
+            return;
+        }
+        if (sec) sec.style.display = '';
+
+        track.innerHTML = items
+            .map(function (it) {
+                var href = it.isSub
+                    ? '/shop.php?' +
+                      (it.category ? 'category=' + encodeURIComponent(it.category) + '&' : '') +
+                      'subcategory=' +
+                      encodeURIComponent(it.name)
+                    : '/shop.php?category=' + encodeURIComponent(it.name);
+                var safeHref = escapeCatAttr(href);
+                var safeName = escapeCatAttr(it.name);
+                var safeImg = escapeCatAttr(it.img || '/assets/images/no-image.svg');
+                var safeCat = escapeCatAttr(it.category || '');
+                return (
+                    '<article class="home-cat-card" onclick="window.location.href=\'' +
+                    safeHref +
+                    '\';" role="button" tabindex="0">' +
+                    '<div class="home-cat-card-img-wrap">' +
+                    '<img src="' +
+                    safeImg +
+                    '" alt="' +
+                    safeName +
+                    '" loading="lazy" class="home-cat-card-img" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
+                    '</div>' +
+                    '<div class="home-cat-card-body">' +
+                    '<h3 class="home-cat-card-name">' +
+                    safeName +
+                    '</h3>' +
+                    (safeCat && it.isSub
+                        ? '<p class="home-cat-card-tagline">' + safeCat + '</p>'
+                        : '') +
+                    '<div class="home-cat-card-footer">' +
+                    '<span class="home-cat-explore-btn">Explore &rsaquo;</span>' +
+                    '</div>' +
+                    '</div>' +
+                    '</article>'
+                );
+            })
+            .join('');
+
+        setTimeout(syncCatScrollState, 60);
+    };
 
     window.scrollCatRail = function (direction) {
         if (!catTrack) return;
@@ -2102,6 +2253,9 @@
                     }
                     var activeCat = (window.masterFilterState && window.masterFilterState.category) || 'All';
                     window.renderSubCategories(activeCat);
+                    if (typeof window.hydrateHomeSubcategoryRail === 'function') {
+                        window.hydrateHomeSubcategoryRail(window.allProducts);
+                    }
                     window.applyMasterFilters();
                 }
             } catch {
@@ -2987,6 +3141,11 @@
 
         // Keep Recently Viewed synced with live D1 prices/photos/titles/stock
         if (typeof renderRecentlyViewed === 'function') renderRecentlyViewed();
+
+        // Live hydrate "Shop By Category" rail strictly from real D1 Subcategories
+        if (typeof window.hydrateHomeSubcategoryRail === 'function') {
+            window.hydrateHomeSubcategoryRail(visibleList);
+        }
 
         // Live hydrate the 4 hero Quick Access Bento cards from real D1 /api/products.php data
         var qShopSub = document.getElementById('quickShopSub');
