@@ -152,17 +152,66 @@
         if (!p || !content || !overlay) return;
         window.currentQVProduct = p;
 
-        var variantColorList = Array.isArray(p.variants)
-            ? p.variants.map(function(v) { return String(v.color_name || '').trim(); }).filter(Boolean)
-            : [];
-        var variantSizeList = Array.isArray(p.variants)
-            ? p.variants.map(function(v) { return String(v.size_name || '').trim(); }).filter(Boolean)
-            : [];
+        var pVarsRaw = Array.isArray(p.variants) ? p.variants : [];
+        var activePVars = pVarsRaw.filter(function(v) {
+            return v && String(v.status || 'active').toLowerCase().trim() === 'active';
+        });
+        var variantColorList = pVarsRaw
+            .map(function(v) { return String((v && (v.color_name || v.color)) || '').trim(); })
+            .filter(Boolean);
+        var variantSizeList = pVarsRaw
+            .map(function(v) { return String((v && (v.size_name || v.size)) || '').trim(); })
+            .filter(Boolean);
+        var hasVariantSizes = activePVars.some(function(v) {
+            return Boolean(String(v.size_name || v.size || '').trim());
+        });
+        var hasColorOnlyVariants = activePVars.length > 0 && !hasVariantSizes;
 
-        var sizeArr = Array.from(new Set(variantSizeList.concat(parseQvList(p.sizes || p.size, ['Free Size']))));
+        var parsedSizes = parseQvList(p.sizes || p.size, hasColorOnlyVariants ? [] : ['Free Size']);
+        var sizeArr = hasColorOnlyVariants
+            ? []
+            : Array.from(new Set(variantSizeList.concat(parsedSizes))).filter(Boolean);
         var colorArr = Array.from(new Set(variantColorList.concat(parseQvList(p.colors || p.color, ['Signature Gold']))));
-        var defaultColor = colorArr[0] || 'Signature Gold';
-        var defaultSize = sizeArr[0] || 'Free Size';
+        // Smart default: pick first in-stock active variant instead of an out-of-stock or missing combination
+        var firstInStockVar = activePVars.find(function(v) {
+            return (typeof v.stock_qty === 'number' ? v.stock_qty : 1) > 0;
+        }) || activePVars[0] || null;
+        var defaultColor = (firstInStockVar && String(firstInStockVar.color_name || firstInStockVar.color || '').trim()) || colorArr[0] || 'Signature Gold';
+        var defaultSize = hasColorOnlyVariants
+            ? ''
+            : ((firstInStockVar && String(firstInStockVar.size_name || firstInStockVar.size || '').trim()) || sizeArr[0] || '');
+
+        function resolveQvColorImage(name) {
+            var norm = String(name || '').toLowerCase().trim();
+            if (!norm) return '';
+            var mv = activePVars.find(function(v) {
+                return String(v.color_name || v.color || '').toLowerCase().trim() === norm && String(v.image || '').trim();
+            }) || pVarsRaw.find(function(v) {
+                return String(v.color_name || v.color || '').toLowerCase().trim() === norm && String(v.image || '').trim();
+            });
+            if (mv && mv.image) return String(mv.image).trim();
+            if (p.color_image_map && typeof p.color_image_map === 'object') {
+                var keys = Object.keys(p.color_image_map);
+                for (var ki = 0; ki < keys.length; ki++) {
+                    if (String(keys[ki]).toLowerCase().trim() === norm && p.color_image_map[keys[ki]]) {
+                        return String(p.color_image_map[keys[ki]]).trim();
+                    }
+                }
+            }
+            return '';
+        }
+
+        function isQvColorInStock(name) {
+            if (!activePVars.length) return true;
+            var norm = String(name || '').toLowerCase().trim();
+            var matches = activePVars.filter(function(v) {
+                return String(v.color_name || v.color || '').toLowerCase().trim() === norm;
+            });
+            if (!matches.length) return false;
+            return matches.some(function(v) {
+                return typeof v.stock_qty === 'number' ? v.stock_qty > 0 : true;
+            });
+        }
 
         var mergedHexMap = Object.assign({}, colorHexMap, p.color_hex_map || {});
         if (Array.isArray(p.variants)) {
@@ -196,9 +245,19 @@
             return '<button type="button" class="pdp-size-btn ' + (idx === 0 ? 'active' : '') + '" data-sz="' + escQv(s) + '">' + escQv(s) + '</button>';
         }).join('');
 
+        var hasAnyQvColorPhoto = colorArr.some(function(c) { return Boolean(resolveQvColorImage(c)); });
         var colorSwatchesHtml = colorArr.map(function(c, idx) {
             var hex = resolveColorHex(c);
-            return '<button type="button" class="pdp-color-btn ' + (idx === 0 ? 'active' : '') + '" data-color="' + escQv(c) + '" style="background-color: ' + escQv(hex) + ';" title="' + escQv(c) + '" aria-label="' + escQv(c) + '"><span class="pdp-color-inner-dot"></span></button>';
+            var cImg = resolveQvColorImage(c);
+            var isAct = c.toLowerCase().trim() === defaultColor.toLowerCase().trim();
+            var inStk = isQvColorInStock(c);
+            if (cImg) {
+                return '<button type="button" class="pdp-color-btn pdp-color-photo-btn' + (isAct ? ' active' : '') + (!inStk ? ' is-oos' : '') + '" data-color="' + escQv(c) + '" data-color-img="' + escQv(cImg) + '" title="' + escQv(c) + (!inStk ? ' (Out of stock)' : '') + '" aria-label="' + escQv(c) + '">' +
+                    '<img src="' + escQv(cImg) + '" alt="' + escQv(c) + '" onerror="this.style.display=\'none\';this.parentNode.style.backgroundColor=\'' + escQv(hex) + '\';" loading="lazy" />' +
+                    (!inStk ? '<span class="qv-color-oos-bar"></span>' : '') +
+                '</button>';
+            }
+            return '<button type="button" class="pdp-color-btn' + (isAct ? ' active' : '') + (!inStk ? ' is-oos' : '') + '" data-color="' + escQv(c) + '" style="background-color: ' + escQv(hex) + ';" title="' + escQv(c) + '" aria-label="' + escQv(c) + '"><span class="pdp-color-inner-dot"></span></button>';
         }).join('');
 
         var isWish = false;
@@ -207,6 +266,11 @@
         }
 
         var imagesList = getProductImages(p);
+        // Ensure every color variant image is present in the slider so tapping any color shows its exact photo
+        colorArr.forEach(function(c) {
+            var ci = resolveQvColorImage(c);
+            if (ci && imagesList.indexOf(ci) === -1) imagesList.push(ci);
+        });
         var maxSlides = imagesList.length;
         var currentSlideIndex = 0;
 
@@ -236,8 +300,8 @@
         var isPurchasable = p.is_purchasable !== false && !(isFullSet && !isTradeRole);
 
         var effPrice = resolveQvPrice(p);
-        var mrpVal = Number(p.mrp || p.old_price || 0);
-        var discPct = mrpVal > effPrice && effPrice > 0 ? Math.round(((mrpVal - effPrice) / mrpVal) * 100) : Number(p.discount || 0);
+        var mrpVal = p.show_sale === false ? 0 : Number(p.old_price || 0);
+        var discPct = mrpVal > effPrice && effPrice > 0 ? Math.round(((mrpVal - effPrice) / mrpVal) * 100) : Math.max(0, Number(p.discount || 0));
         var stockNum = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock === false ? 0 : 20);
         var pVariants = Array.isArray(p.variants) ? p.variants : [];
         var fsList = Array.isArray(p.full_set_variants) && p.full_set_variants.length > 0 ? p.full_set_variants : pVariants;
@@ -324,7 +388,7 @@
         var stockLabel = !canBuyInitial ? 'Out of Stock' : (isFullSet ? ('In Stock • ' + fullSetPieces + ' pcs / set') : (stockNum <= 10 ? ('Only ' + stockNum + ' Left') : ('In Stock (' + stockNum + ' pcs)')));
         var tierBadge = !isPurchasable
             ? 'B2B Trade Exclusive'
-            : (p.price_label || (isFullSet ? 'Full Set / pc' : (isWholesaleLot ? 'Wholesale Trade Price' : (userRole === 'reseller' ? 'Reseller Margin Price' : ''))));
+            : (isFullSet ? 'Full Set / pc' : (isWholesaleLot ? 'Wholesale Trade Price' : (userRole === 'reseller' ? 'Reseller Margin Price' : '')));
 
         content.innerHTML =
             '<div class="modal-image-area-wrap">' +
@@ -390,9 +454,10 @@
                         '<div class="pdp-section-header">' +
                             '<span class="pdp-label-head">SELECT COLOUR: <strong id="qvSelectedColorName" class="pdp-selected-txt">' + escQv(defaultColor) + '</strong></span>' +
                         '</div>' +
-                        '<div class="pdp-color-swatches" id="qvColorWrap">' + colorSwatchesHtml + '</div>' +
+                        '<div class="pdp-color-swatches' + (hasAnyQvColorPhoto ? ' qv-color-swatches--photos' : '') + '" id="qvColorWrap">' + colorSwatchesHtml + '</div>' +
                     '</div>' +
-                    '<div class="pdp-size-section">' +
+                    (sizeArr.length > 0 ? (
+                    '<div class="pdp-size-section" id="qvSizeSection">' +
                         '<div class="pdp-section-header">' +
                             '<span class="pdp-label-head">SELECT SIZE</span>' +
                             '<button type="button" class="pdp-size-guide-link" id="qvPdBtn">' +
@@ -402,6 +467,7 @@
                         '</div>' +
                         '<div class="pdp-size-grid" id="qvSizeWrap">' + sizeBtnsHtml + '</div>' +
                     '</div>'
+                    ) : '')
                 )) +
 
                 '<div class="qv-qty-row">' +
@@ -609,11 +675,27 @@
             var hasVariants = pVariants.length > 0;
             var matched = null;
             if (hasVariants) {
-                matched = pVariants.find(function(v) {
-                    if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
-                    return String(v.color_name || v.color || '').toLowerCase().trim() === activeColor.toLowerCase().trim() &&
-                           String(v.size_name || v.size || '').toLowerCase().trim() === activeSize.toLowerCase().trim();
-                });
+                var normActCol = String(activeColor || '').toLowerCase().trim();
+                var normActSz = String(activeSize || '').toLowerCase().trim();
+                if (hasColorOnlyVariants) {
+                    matched = pVariants.find(function(v) {
+                        if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                        return String(v.color_name || v.color || '').toLowerCase().trim() === normActCol;
+                    });
+                } else {
+                    matched = pVariants.find(function(v) {
+                        if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                        return String(v.color_name || v.color || '').toLowerCase().trim() === normActCol &&
+                               String(v.size_name || v.size || '').toLowerCase().trim() === normActSz;
+                    });
+                    if (!matched) {
+                        matched = pVariants.find(function(v) {
+                            if (String(v.status || 'active').toLowerCase().trim() !== 'active') return false;
+                            return String(v.color_name || v.color || '').toLowerCase().trim() === normActCol &&
+                                   !String(v.size_name || v.size || '').trim();
+                        });
+                    }
+                }
             }
             var vStock = matched
                 ? (typeof matched.stock_qty === 'number' ? matched.stock_qty : stockNum)
@@ -622,10 +704,10 @@
                 variant_id: matched ? (matched.id || matched.variant_id || null) : null,
                 sku: (matched && matched.sku) ? matched.sku : (p.sku || ''),
                 color: activeColor,
-                size: activeSize,
+                size: activeSize || 'Free Size',
                 price: (matched && Number(matched.price) > 0) ? Number(matched.price) : effPrice,
-                mrp: (matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal,
-                image: (matched && matched.image) ? matched.image : (p.primary_image || p.image || imagesList[0]),
+                mrp: (p.show_sale !== false && matched && Number(matched.mrp) > 0) ? Number(matched.mrp) : mrpVal,
+                image: (matched && matched.image) ? matched.image : (resolveQvColorImage(activeColor) || p.primary_image || p.image || imagesList[0]),
                 stock: vStock,
                 selling_type: 'single_piece',
                 mcq: 1,
@@ -756,7 +838,7 @@
             });
         });
 
-        if (!isLotMode) {
+        if (!isLotMode && !hasColorOnlyVariants) {
             syncQvSizesForColor(activeColor);
         }
         refreshSelectionState();

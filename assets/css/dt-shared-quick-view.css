@@ -484,6 +484,52 @@ body.qv-modal-open #dtMobileBottomNav {
     opacity: 1;
     transform: scale(1);
 }
+/* Wave 63: Color Photo Swatch Cards (Exact PDP Match) */
+.qv-color-swatches--photos {
+    gap: 8px;
+    padding: 4px 2px;
+}
+.pdp-color-btn.pdp-color-photo-btn {
+    width: 46px;
+    height: 56px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid #FFFFFF;
+    outline: 1.5px solid rgba(138, 104, 31, 0.30);
+    background: #F6F1E4;
+    box-shadow: 0 3px 10px rgba(24, 19, 13, 0.12);
+    transform: none;
+}
+.pdp-color-btn.pdp-color-photo-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+}
+.pdp-color-btn.pdp-color-photo-btn:hover {
+    outline-color: var(--dark-gold, #8A681F);
+    transform: translateY(-2px);
+}
+.pdp-color-btn.pdp-color-photo-btn.active {
+    outline: 2.5px solid var(--dark-gold, #8A681F);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.30), 0 6px 14px rgba(138, 104, 31, 0.24);
+    transform: scale(1.04);
+}
+.pdp-color-btn.is-oos {
+    opacity: 0.55;
+}
+.qv-color-oos-bar {
+    position: absolute;
+    left: -15%;
+    right: -15%;
+    top: 50%;
+    height: 2px;
+    background: rgba(220, 38, 38, 0.85);
+    transform: rotate(-42deg);
+    pointer-events: none;
+}
 
 /* Size Selector & Guide Pill (Exact PDP Match) */
 .pdp-size-section { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
