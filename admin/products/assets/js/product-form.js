@@ -62,6 +62,57 @@
         }
     };
 
+    window.dtSwapPricePair = function (baseId, saleId) {
+        var bEl = document.getElementById(baseId);
+        var sEl = document.getElementById(saleId);
+        if (!bEl || !sEl) return;
+        var tmp = bEl.value;
+        bEl.value = sEl.value;
+        sEl.value = tmp;
+        if (typeof window.calcPricePreview === 'function') window.calcPricePreview();
+        toast('Prices swapped — review and click Save to apply.', 'info');
+    };
+
+    function syncInvertedSaleWarning(warnId, baseId, saleId, label, baseVal, saleVal) {
+        var sEl = document.getElementById(saleId);
+        var host = sEl && sEl.closest('.adm-form-group');
+        var existing = document.getElementById(warnId);
+        var isInvalid = saleVal > 0 && baseVal > 0 && saleVal >= baseVal;
+        if (!isInvalid) {
+            if (existing) existing.remove();
+            if (sEl) sEl.style.borderColor = '';
+            return;
+        }
+        if (sEl) sEl.style.borderColor = '#DC2626';
+        if (!host) return;
+        if (!existing) {
+            existing = document.createElement('div');
+            existing.id = warnId;
+            existing.style.cssText =
+                'margin-top:6px;padding:7px 9px;border-radius:6px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:10.5px;line-height:1.35;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;';
+            host.appendChild(existing);
+        }
+        var bTxt = '₹' + Math.round(baseVal).toLocaleString('en-IN');
+        var sTxt = '₹' + Math.round(saleVal).toLocaleString('en-IN');
+        existing.innerHTML =
+            '<span><strong>Sale not active!</strong> ' +
+            label +
+            ' (' +
+            sTxt +
+            ') must be <strong>lower</strong> than Regular (' +
+            bTxt +
+            ') to show in Flash Sale.</span>' +
+            '<button type="button" onclick="window.dtSwapPricePair(\'' +
+            baseId +
+            "','" +
+            saleId +
+            '\')" style="border:1px solid #DC2626;background:#FFFFFF;color:#B91C1C;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;">Swap ' +
+            bTxt +
+            ' ↔ ' +
+            sTxt +
+            '</button>';
+    }
+
     window.calcPricePreview = function () {
         var radSelling = document.querySelector('input[name="pFormSellingType"]:checked');
         var isFullSet = radSelling && radSelling.value === 'full_set';
@@ -81,12 +132,42 @@
         var baseCust = cust > 0 ? cust : baseRetail;
         var baseFsRet = fsRet > 0 ? fsRet : baseRetail;
 
+        // Match Worker normalizeProduct(): a sale offer price is ONLY active when strictly lower than regular base
+        var custSaleValid = custSale > 0 && (baseCust <= 0 || custSale < baseCust);
+        var retSaleValid = retSale > 0 && (baseRetail <= 0 || retSale < baseRetail);
+        var fsRetSaleValid = fsRetSale > 0 && (baseFsRet <= 0 || fsRetSale < baseFsRet);
+
+        syncInvertedSaleWarning(
+            'dtWarnCustSale',
+            'pFormCustomerPrice',
+            'pFormCustomerSalePrice',
+            'Customer Sale Price',
+            baseCust,
+            custSale
+        );
+        syncInvertedSaleWarning(
+            'dtWarnRetSale',
+            'pFormRetail',
+            'pFormRetailerSalePrice',
+            'Trade Sale Price',
+            baseRetail,
+            retSale
+        );
+        syncInvertedSaleWarning(
+            'dtWarnFsRetSale',
+            'pFormFullSetRetailerPrice',
+            'pFormFullSetRetailerSalePrice',
+            'Full Set Sale Price',
+            baseFsRet,
+            fsRetSale
+        );
+
         // Effective single piece prices - Retailer, Reseller & Wholesaler share the same trade rate
-        var effCust = custSale > 0 ? custSale : Math.max(0, baseCust - saleDisc);
-        var effTrade = retSale > 0 ? retSale : Math.max(0, baseRetail - saleDisc);
+        var effCust = custSaleValid ? custSale : Math.max(0, baseCust - saleDisc);
+        var effTrade = retSaleValid ? retSale : Math.max(0, baseRetail - saleDisc);
 
         // Effective full set prices - Wholesaler & Retailer share the full set rate (Reseller blocked)
-        var effFs = fsRetSale > 0 ? fsRetSale : Math.max(0, baseFsRet - saleDisc);
+        var effFs = fsRetSaleValid ? fsRetSale : Math.max(0, baseFsRet - saleDisc);
         var effFsRet = effFs;
 
         // Read explicit per-tier overrides without overwriting admin inputs
@@ -186,9 +267,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = fsRetSale > 0 || saleDisc > 0 ? 'Discount Active' : 'Full Set Rate';
-                    elPill.style.background = fsRetSale > 0 || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
-                    elPill.style.color = fsRetSale > 0 || saleDisc > 0 ? '#78350F' : '#8A681F';
+                    elPill.textContent = fsRetSaleValid || saleDisc > 0 ? 'Discount Active' : 'Full Set Rate';
+                    elPill.style.background = fsRetSaleValid || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
+                    elPill.style.color = fsRetSaleValid || saleDisc > 0 ? '#78350F' : '#8A681F';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effFs.toLocaleString('en-IN') + ' /pc';
@@ -219,9 +300,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = fsRetSale > 0 || saleDisc > 0 ? 'Bulk Offer Active' : 'Bulk Lot Rate';
-                    elPill.style.background = fsRetSale > 0 || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
-                    elPill.style.color = fsRetSale > 0 || saleDisc > 0 ? '#78350F' : '#8A681F';
+                    elPill.textContent = fsRetSaleValid || saleDisc > 0 ? 'Bulk Offer Active' : 'Bulk Lot Rate';
+                    elPill.style.background = fsRetSaleValid || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
+                    elPill.style.color = fsRetSaleValid || saleDisc > 0 ? '#78350F' : '#8A681F';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effFs.toLocaleString('en-IN') + ' /pc';
@@ -255,9 +336,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = custSale > 0 || saleDisc > 0 ? 'Special Offer' : 'Standard Rate';
-                    elPill.style.background = custSale > 0 || saleDisc > 0 ? '#FCD34D' : '#E2E8F0';
-                    elPill.style.color = custSale > 0 || saleDisc > 0 ? '#78350F' : '#334155';
+                    elPill.textContent = custSaleValid || saleDisc > 0 ? 'Special Offer' : 'Standard Rate';
+                    elPill.style.background = custSaleValid || saleDisc > 0 ? '#FCD34D' : '#E2E8F0';
+                    elPill.style.color = custSaleValid || saleDisc > 0 ? '#78350F' : '#334155';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effCust.toLocaleString('en-IN');
@@ -292,9 +373,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = retSale > 0 || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
-                    elPill.style.background = retSale > 0 || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
-                    elPill.style.color = retSale > 0 || saleDisc > 0 ? '#78350F' : '#8A681F';
+                    elPill.textContent = retSaleValid || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
+                    elPill.style.background = retSaleValid || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
+                    elPill.style.color = retSaleValid || saleDisc > 0 ? '#78350F' : '#8A681F';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effTrade.toLocaleString('en-IN');
@@ -325,9 +406,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = retSale > 0 || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
-                    elPill.style.background = retSale > 0 || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
-                    elPill.style.color = retSale > 0 || saleDisc > 0 ? '#78350F' : '#8A681F';
+                    elPill.textContent = retSaleValid || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
+                    elPill.style.background = retSaleValid || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
+                    elPill.style.color = retSaleValid || saleDisc > 0 ? '#78350F' : '#8A681F';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effTrade.toLocaleString('en-IN');
@@ -358,9 +439,9 @@
                     elAccess.style.color = '#15803D';
                 }
                 if (elPill) {
-                    elPill.textContent = retSale > 0 || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
-                    elPill.style.background = retSale > 0 || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
-                    elPill.style.color = retSale > 0 || saleDisc > 0 ? '#78350F' : '#8A681F';
+                    elPill.textContent = retSaleValid || saleDisc > 0 ? 'Trade Offer' : 'B2B Trade Rate';
+                    elPill.style.background = retSaleValid || saleDisc > 0 ? '#FCD34D' : '#FAF5E8';
+                    elPill.style.color = retSaleValid || saleDisc > 0 ? '#78350F' : '#8A681F';
                 }
                 if (elEffPrice) {
                     elEffPrice.textContent = '₹' + effTrade.toLocaleString('en-IN');
