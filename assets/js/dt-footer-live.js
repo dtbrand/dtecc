@@ -140,9 +140,23 @@
                           return null;
                       });
 
-        Promise.all([contentP, productsP]).then(function (res) {
+        var categoriesP = fetch('/api/categories.php', { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .catch(function () {
+                return null;
+            });
+
+        Promise.all([contentP, productsP, categoriesP]).then(function (res) {
             var content = res[0];
             var prodRes = res[1];
+            var catRes = res[2];
+            var nestedCats =
+                catRes && catRes.success && Array.isArray(catRes.categories) ? catRes.categories : [];
+            window.__dtCategoriesCache = nestedCats;
             var liveProds =
                 prodRes && prodRes.success && Array.isArray(prodRes.products)
                     ? prodRes.products.filter(function (p) {
@@ -285,8 +299,8 @@
                 }
             });
 
-            // 4. Hydrate Mobile Drawer (#homeMenuDrawer) from the exact same live D1 API data
-            hydrateMobileDrawer(content, liveProds, countByCat, activeCats);
+            // 4. Hydrate Mobile Drawer (#homeMenuDrawer) from the exact same live D1 API data + nested subcategories with real photos
+            hydrateMobileDrawer(content, liveProds, countByCat, activeCats, nestedCats);
 
             // 5. Hydrate Cart & Wishlist Drawers (real live categories + real related/recommended products)
             initCartWishlistEnhancer(liveProds, countByCat, activeCats);
@@ -925,11 +939,11 @@
         });
     }
 
-    function hydrateMobileDrawer(content, liveProds, countByCat, activeCats) {
+    function hydrateMobileDrawer(content, liveProds, countByCat, activeCats, nestedCats) {
         var drawer = document.getElementById('homeMenuDrawer');
         if (!drawer) return;
 
-        // A. Live All Products Shop badge
+        // A. Live All Products Shop badge + Luxury Video Reels Stream badge
         var shopLinks = Array.from(drawer.querySelectorAll('.home-menu-link'));
         shopLinks.forEach(function (lnk) {
             var href = lnk.getAttribute('href') || '';
@@ -937,38 +951,76 @@
                 var b = lnk.querySelector('.home-menu-link-badge');
                 if (b && liveProds.length > 0) b.textContent = String(liveProds.length);
             }
-            if ((lnk.getAttribute('onclick') || '').indexOf('openReelsModal') !== -1) {
-                var vidCnt = liveProds.filter(hasRealDrawerVideo).length;
-                var rb = lnk.querySelector('.home-menu-link-badge');
-                if (rb) {
-                    if (vidCnt > 0) {
-                        rb.style.display = '';
-                        rb.innerHTML = '<span>' + vidCnt + ' LIVE</span>';
-                    } else {
-                        rb.style.display = 'none';
-                    }
-                }
-            }
         });
+        var reelsBadge = document.getElementById('homeMenuReelsBadge');
+        if (reelsBadge) {
+            var vidCnt = liveProds.filter(hasRealDrawerVideo).length;
+            reelsBadge.style.display = '';
+            reelsBadge.innerHTML =
+                '<span class="dt-reels-live-dot" aria-hidden="true"></span><span>' +
+                (vidCnt > 0 ? vidCnt + ' LIVE' : 'REELS') +
+                '</span>';
+        }
 
-        // B. Live Categories Accordion (replaces hardcoded static list & fake "1" badges!)
+        // B. Live Categories Accordion with Real Nested Subcategories & Round Gold-Bordered Photos
         var accGroup = drawer.querySelector('.home-menu-accordions-group');
-        if (accGroup && (Object.keys(countByCat).length > 0 || activeCats.length > 0)) {
+        var taxCats = Array.isArray(nestedCats) && nestedCats.length > 0 ? nestedCats : activeCats;
+        if (accGroup && (Object.keys(countByCat).length > 0 || taxCats.length > 0)) {
+            var subCountMap = {};
+            var subImgFallback = {};
+            var catImgFallback = {};
+            liveProds.forEach(function (p) {
+                var ck = String(p.category_name || p.category || '').trim().toLowerCase();
+                var sk = String(p.subcategory || p.subcategory_name || '').trim().toLowerCase();
+                var pImg = String(p.primary_image || p.image || '').trim();
+                if (ck && pImg && !catImgFallback[ck]) catImgFallback[ck] = pImg;
+                if (ck && sk) {
+                    var key = ck + '::' + sk;
+                    subCountMap[key] = (subCountMap[key] || 0) + 1;
+                    if (pImg && !subImgFallback[key]) subImgFallback[key] = pImg;
+                }
+            });
+
             var items = [];
             var seen = {};
-            var sorted = activeCats.slice().sort(function (a, b) {
-                var ca = countByCat[String(a.name || '').trim().toLowerCase()] || 0;
-                var cb = countByCat[String(b.name || '').trim().toLowerCase()] || 0;
+            var sorted = taxCats.slice().sort(function (a, b) {
+                var ca = countByCat[String(a.name || '').trim().toLowerCase()] || Number(a.live_product_count || a.products_count || 0);
+                var cb = countByCat[String(b.name || '').trim().toLowerCase()] || Number(b.live_product_count || b.products_count || 0);
                 return cb - ca || Number(a.display_order || 0) - Number(b.display_order || 0);
             });
             sorted.forEach(function (c) {
+                if (String(c.status || 'active').toLowerCase() !== 'active') return;
                 var nm = String(c.name || '').trim();
                 var k = nm.toLowerCase();
-                if (!nm || seen[k]) return;
-                var cnt = countByCat[k] || 0;
+                if (!nm || k === 'all' || seen[k]) return;
+                var cnt = countByCat[k] || Number(c.live_product_count || c.products_count || 0);
                 if (Object.keys(countByCat).length > 0 && cnt === 0) return;
                 seen[k] = true;
-                items.push({ name: nm, count: cnt });
+                var rawSubs = Array.isArray(c.subcategories)
+                    ? c.subcategories
+                    : Array.isArray(c.available_subcategories)
+                    ? c.available_subcategories
+                    : [];
+                var subs = rawSubs
+                    .filter(function (s) {
+                        return s && s.name && String(s.status || 'active').toLowerCase() !== 'inactive';
+                    })
+                    .sort(function (a, b) {
+                        return Number(a.display_order || 0) - Number(b.display_order || 0);
+                    })
+                    .map(function (s) {
+                        var snm = String(s.name || '').trim();
+                        var sk = k + '::' + snm.toLowerCase();
+                        var sImg = String(s.image || s.banner_image || '').trim() || subImgFallback[sk] || String(c.image || '').trim() || catImgFallback[k] || '';
+                        var sCnt = subCountMap[sk] || Number(s.live_product_count || s.count || 0);
+                        return { name: snm, image: sImg, count: sCnt };
+                    });
+                items.push({
+                    name: nm,
+                    count: cnt,
+                    image: String(c.image || '').trim() || catImgFallback[k] || '',
+                    subs: subs,
+                });
             });
             Object.keys(countByCat).forEach(function (k) {
                 if (seen[k]) return;
@@ -978,23 +1030,98 @@
                 var label = sample ? String(sample.category_name || sample.category).trim() : k;
                 if (label) {
                     seen[k] = true;
-                    items.push({ name: label, count: countByCat[k] });
+                    items.push({
+                        name: label,
+                        count: countByCat[k],
+                        image: catImgFallback[k] || '',
+                        subs: [],
+                    });
                 }
             });
             if (items.length > 0) {
+                var openFirst = items.length === 1 && items[0].subs.length > 0;
                 accGroup.innerHTML = items
-                    .map(function (it) {
+                    .map(function (it, idx) {
                         var safeNm = esc(it.name);
-                        var href = '/shop.php?category=' + encodeURIComponent(it.name);
+                        var catHref = '/shop.php?category=' + encodeURIComponent(it.name);
+                        var initChar = esc((it.name || 'D').charAt(0).toUpperCase());
+                        var catThumb = it.image
+                            ? '<img src="' + esc(it.image) + '" alt="' + safeNm + '" class="drawer-cat-photo" loading="lazy" onerror="this.style.display=\'none\';">'
+                            : '<span class="drawer-cat-photo-ph" aria-hidden="true">' + initChar + '</span>';
+                        var searchTokens = [it.name.toLowerCase()]
+                            .concat(it.subs.map(function (s) { return s.name.toLowerCase(); }))
+                            .join(' ');
+                        if (it.subs.length > 0) {
+                            var isOpen = openFirst && idx === 0;
+                            var subRows = it.subs
+                                .map(function (s) {
+                                    var sNm = esc(s.name);
+                                    var sHref =
+                                        '/shop.php?category=' +
+                                        encodeURIComponent(it.name) +
+                                        '&subcategory=' +
+                                        encodeURIComponent(s.name);
+                                    var sInit = esc((s.name || 'S').charAt(0).toUpperCase());
+                                    var sImgHtml = s.image
+                                        ? '<img src="' + esc(s.image) + '" alt="' + sNm + '" class="dt-sub-round-img" loading="lazy" onerror="this.outerHTML=\'<span class=\\\'dt-sub-round-ph\\\'>' + sInit + '</span>\';">'
+                                        : '<span class="dt-sub-round-ph" aria-hidden="true">' + sInit + '</span>';
+                                    var sCntHtml = s.count > 0 ? '<span class="home-menu-link-badge subtle">' + s.count + '</span>' : '';
+                                    return (
+                                        '<li><a href="' +
+                                        esc(sHref) +
+                                        '" class="home-menu-sub-link dt-sub-photo-row" onclick="if(typeof toggleHomeMobileMenu===\'function\')toggleHomeMobileMenu(false);">' +
+                                        '<span class="dt-sub-photo-left">' +
+                                        sImgHtml +
+                                        '<span class="dt-sub-round-name">' +
+                                        sNm +
+                                        '</span></span>' +
+                                        '<span class="dt-sub-photo-right">' +
+                                        sCntHtml +
+                                        '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+                                        '</span></a></li>'
+                                    );
+                                })
+                                .join('');
+                            return (
+                                '<div class="home-menu-accordion-item' +
+                                (isOpen ? ' open' : '') +
+                                '" data-menu-search="' +
+                                esc(searchTokens) +
+                                '">' +
+                                '<button type="button" class="home-menu-accordion-header" onclick="toggleMenuAccordion(this)" aria-expanded="' +
+                                (isOpen ? 'true' : 'false') +
+                                '">' +
+                                '<div class="home-menu-accordion-title">' +
+                                catThumb +
+                                '<span>' +
+                                safeNm +
+                                '</span></div>' +
+                                '<div class="home-menu-accordion-meta">' +
+                                '<span class="home-menu-link-badge subtle">' +
+                                it.count +
+                                '</span>' +
+                                '<svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+                                '</div></button>' +
+                                '<div class="home-menu-accordion-panel"><ul class="home-menu-sub-list">' +
+                                '<li><a href="' +
+                                esc(catHref) +
+                                '" class="home-menu-sub-viewall" onclick="if(typeof toggleHomeMobileMenu===\'function\')toggleHomeMobileMenu(false);">' +
+                                '<span>View All ' +
+                                safeNm +
+                                '</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></li>' +
+                                subRows +
+                                '</ul></div></div>'
+                            );
+                        }
                         return (
                             '<div class="home-menu-accordion-item" data-menu-search="' +
-                            esc(it.name.toLowerCase()) +
+                            esc(searchTokens) +
                             '">' +
                             '<a href="' +
-                            esc(href) +
+                            esc(catHref) +
                             '" class="home-menu-accordion-header" style="text-decoration:none;" onclick="if(typeof toggleHomeMobileMenu===\'function\')toggleHomeMobileMenu(false);">' +
                             '<div class="home-menu-accordion-title">' +
-                            '<span class="drawer-cat-dot" aria-hidden="true"></span>' +
+                            catThumb +
                             '<span>' +
                             safeNm +
                             '</span></div>' +
@@ -1010,7 +1137,22 @@
             }
         }
 
-        // C. Live WhatsApp Concierge button
+        // C. Live Drawer Social Channels (Instagram, Facebook, YouTube) + Support Phone/Email + WhatsApp Concierge
+        var dSocials = content && Array.isArray(content.social_channels) ? content.social_channels : [];
+        dSocials.forEach(function (ch) {
+            if (String(ch.status || 'active').toLowerCase() !== 'active') return;
+            var plat = String(ch.platform || ch.name || '').toLowerCase();
+            var href = safeHref(ch.url || ch.link || ch.profile_url);
+            if (!href) return;
+            var targetId = '';
+            if (plat.indexOf('insta') !== -1) targetId = 'homeMenuSocialIg';
+            else if (plat.indexOf('face') !== -1) targetId = 'homeMenuSocialFb';
+            else if (plat.indexOf('you') !== -1) targetId = 'homeMenuSocialYt';
+            if (targetId) {
+                var sEl = document.getElementById(targetId);
+                if (sEl) sEl.href = href;
+            }
+        });
         var pc = content && content.public_contact ? content.public_contact : null;
         if (pc) {
             var cleanWa = String(pc.whatsapp || '').replace(/\D+/g, '') || '917046363528';
@@ -1022,6 +1164,19 @@
                     cleanWa +
                     '&text=' +
                     encodeURIComponent('Hi, I need assistance with DT Brand catalog.');
+            }
+            var dPhoneEl = document.getElementById('homeMenuSupportPhone');
+            var dPhoneTxt = document.getElementById('homeMenuSupportPhoneText');
+            if (dPhoneEl && pc.phone) {
+                dPhoneEl.href = 'tel:+' + cleanWa;
+                if (dPhoneTxt) dPhoneTxt.textContent = String(pc.phone).trim();
+            }
+            var dEmailEl = document.getElementById('homeMenuSupportEmail');
+            var dEmailTxt = document.getElementById('homeMenuSupportEmailText');
+            var liveEmail = String(pc.email || '').trim();
+            if (dEmailEl && liveEmail) {
+                dEmailEl.href = 'mailto:' + liveEmail;
+                if (dEmailTxt) dEmailTxt.textContent = liveEmail;
             }
         }
 

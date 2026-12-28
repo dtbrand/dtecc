@@ -49,7 +49,7 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#8A681F">
     <meta name="csrf-token" content="01bcdb284202354958b4d10b6a1fe2da97c32afdacbd0522ed276059be572df5">
-    <link rel="stylesheet" href="/assets/css/home.css?v=mob12">
+    <link rel="stylesheet" href="/assets/css/home.css?v=mob13">
     <style>
         body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
     </style>
@@ -3047,7 +3047,7 @@
         btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     }
     </script>
-    <script src="/assets/js/dt-footer-live.js?v=suc12" defer></script>
+    <script src="/assets/js/dt-footer-live.js?v=suc13" defer></script>
 </footer>
 </div>
 <link rel="stylesheet" href="/assets/css/dt-shared-ai-launcher.css?v=ex1">
@@ -3941,10 +3941,16 @@ body.sort-open .home-smart-bottom-footer {
             </div>
 
             <!-- Live Quick Search inside Drawer -->
-            <form class="home-menu-search-wrap" onsubmit="event.preventDefault(); var q=document.getElementById('homeDrawerSearchInput').value.trim(); if(q){ toggleHomeMobileMenu(false); window.location.href='/shop.php?search=' + encodeURIComponent(q); }">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="search" id="homeDrawerSearchInput" class="home-menu-search-input" placeholder="Search sarees, lehengas, kurtis..." oninput="filterHomeDrawerMenu(this.value)" autocomplete="off" />
-            </form>
+            <div class="home-menu-search-box" id="homeMenuSearchBox">
+                <form class="home-menu-search-wrap" onsubmit="event.preventDefault(); var q=document.getElementById('homeDrawerSearchInput').value.trim(); if(q){ toggleHomeMobileMenu(false); window.location.href='/shop.php?search=' + encodeURIComponent(q); }">
+                    <svg class="home-menu-search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="search" id="homeDrawerSearchInput" class="home-menu-search-input" placeholder="Search sarees, silk, SKU, fabric..." oninput="window.handleHomeDrawerSearchInput(this.value)" onfocus="if(this.value.trim().length>=1){window.handleHomeDrawerSearchInput(this.value);}" autocomplete="off" />
+                    <button type="button" id="homeDrawerSearchClear" class="home-menu-search-clear" onclick="window.clearHomeDrawerSearch()" aria-label="Clear search" style="display:none;">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </form>
+                <div id="homeDrawerSearchResults" class="home-drawer-search-results" style="display:none;" aria-live="polite"></div>
+            </div>
 
             <!-- SECTION 1: STOREFRONT & WEAVES -->
             <div class="home-menu-cat-title">
@@ -3967,360 +3973,35 @@ body.sort-open .home-smart-bottom-footer {
                 </li>
             </ul>
 
-            <!-- CATEGORY-WISE ACCORDION MODULE -->
+            <!-- CATEGORY-WISE ACCORDION MODULE (Hydrated Live from D1 /api/categories.php with Round Photos) -->
             <div class="home-menu-cat-title" style="margin-top:14px;">
                 <span>SHOP BY CATEGORY &amp; WEAVE</span>
-                <span style="font-size:0.52rem; color:#D4AF37; font-weight:800;">TAP TO EXPAND</span>
+                <span style="font-size:0.52rem; color:#8A681F; font-weight:800;">TAP TO EXPAND</span>
             </div>
-            <div class="home-menu-accordions-group">
-                                <div class="home-menu-accordion-item " data-menu-search="kanjivaram silk kanjivaram silk collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Kanjivaram Silk Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Kanjivaram+Silk" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Kanjivaram Silk Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Kanjivaram+Silk&subcategory=Bridal+Korvai" class="home-menu-sub-link ">
-                                    <span>• Bridal Korvai</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">PURE ZARI</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Kanjivaram+Silk&subcategory=Temple+Border+Heritage" class="home-menu-sub-link ">
-                                    <span>• Temple Border Heritage</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">HERITAGE</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Kanjivaram+Silk&subcategory=Pastel+Brocade+Silk" class="home-menu-sub-link ">
-                                    <span>• Pastel Brocade Silk</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">NEW</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="banarasi silk banarasi silk collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Banarasi Silk Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Banarasi+Silk" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Banarasi Silk Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Banarasi+Silk&subcategory=Katan+Brocade" class="home-menu-sub-link ">
-                                    <span>• Katan Brocade</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">ROYAL</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Banarasi+Silk&subcategory=Kadwa+Meenakari" class="home-menu-sub-link ">
-                                    <span>• Kadwa Meenakari</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">ARTISAN</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Banarasi+Silk&subcategory=Jangla+Festive+Silk" class="home-menu-sub-link ">
-                                    <span>• Jangla Festive Silk</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">FESTIVE</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="paithani paithani collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Paithani Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Paithani" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Paithani Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Paithani&subcategory=Yeola+Handloom" class="home-menu-sub-link ">
-                                    <span>• Yeola Handloom</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">HERITAGE</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Paithani&subcategory=Mor+%26+Asawali+Pallu" class="home-menu-sub-link ">
-                                    <span>• Mor &amp; Asawali Pallu</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">CLASSIC</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="designer kurtis designer kurtis">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Designer Kurtis</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Designer+Kurtis" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Designer Kurtis Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Designer+Kurtis&subcategory=Chanderi+Foil+Festive+Sets" class="home-menu-sub-link ">
-                                    <span>• Chanderi Foil Festive Sets</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">FESTIVE</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Designer+Kurtis&subcategory=Mirror-Work+Sharara+Ensembles" class="home-menu-sub-link ">
-                                    <span>• Mirror-Work Sharara Ensembles</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">PARTY</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="organza sarees organza sarees">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Organza Sarees</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Organza+Sarees" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Organza Sarees Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Organza+Sarees&subcategory=Floral+Organza" class="home-menu-sub-link ">
-                                    <span>• Floral Organza</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">TRENDING</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Organza+Sarees&subcategory=Scalloped+Zari+Cutwork" class="home-menu-sub-link ">
-                                    <span>• Scalloped Zari Cutwork</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">NEW</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="georgette &amp; chiffon georgette &amp; chiffon collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Georgette &amp; Chiffon Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Georgette+%26+Chiffon" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Georgette &amp; Chiffon Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Georgette+%26+Chiffon&subcategory=Bandhani+Georgette" class="home-menu-sub-link ">
-                                    <span>• Bandhani Georgette</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">HOT</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Georgette+%26+Chiffon&subcategory=Gota+Patti+Festive" class="home-menu-sub-link ">
-                                    <span>• Gota Patti Festive</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">HALDI</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="cotton cotton collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Cotton Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Cotton" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Cotton Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Cotton&subcategory=Mulmul+Cotton" class="home-menu-sub-link ">
-                                    <span>• Mulmul Cotton</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">SUMMER</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Cotton&subcategory=Bagru+Hand+Block+Print" class="home-menu-sub-link ">
-                                    <span>• Bagru Hand Block Print</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">ARTISAN</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                                <div class="home-menu-accordion-item " data-menu-search="saree saree collection">
-                    <button type="button" class="home-menu-accordion-header " onclick="toggleMenuAccordion(this)" aria-expanded="false">
-                        <div class="home-menu-accordion-title">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>                            <span>Saree Collection</span>
-                        </div>
-                        <div class="home-menu-accordion-meta">
-                            <span class="home-menu-link-badge subtle">1</span>
-                                                        <svg class="home-menu-accordion-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                                    </div>
-                    </button>
-                                        <div class="home-menu-accordion-panel">
-                        <ul class="home-menu-sub-list">
-                            <li>
-                                <a href="/shop.php?category=Saree" class="home-menu-sub-viewall">
-                                    <span style="display:inline-flex; align-items:center; gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>View All Saree Designs</span></span>
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Bridal+Couture" class="home-menu-sub-link ">
-                                    <span>• Bridal Couture</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">BRIDAL</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Banarasi+Kadwa+Silk" class="home-menu-sub-link ">
-                                    <span>• Banarasi Kadwa Silk</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">ROYAL</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Bandhani+%26+Patola+Heritage" class="home-menu-sub-link ">
-                                    <span>• Bandhani &amp; Patola Heritage</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">HERITAGE</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Chanderi+Cotton+Silk" class="home-menu-sub-link ">
-                                    <span>• Chanderi Cotton Silk</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">HANDLOOM</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Kanjivaram+Pure+Zari" class="home-menu-sub-link ">
-                                    <span>• Kanjivaram Pure Zari</span>
-                                                                        <span class="home-menu-link-badge gold" style="font-size:0.50rem; padding:1px 5px;">PURE ZARI</span>
-                                                                    </a>
-                            </li>
-                                                        <li>
-                                <a href="/shop.php?category=Saree&subcategory=Yeola+Paithani+Brocade" class="home-menu-sub-link ">
-                                    <span>• Yeola Paithani Brocade</span>
-                                                                        <span class="home-menu-link-badge green" style="font-size:0.50rem; padding:1px 5px;">CLASSIC</span>
-                                                                    </a>
-                            </li>
-                                                    </ul>
-                    </div>
-                                    </div>
-                            </div>
-
-            <!-- VIDEO REELS LINK -->
-            <ul class="home-menu-list" style="margin-top:10px;">
-                <li>
-                    <a href="javascript:void(0)" onclick="toggleHomeMobileMenu(false); if(typeof window.openReelsModal==='function'){window.openReelsModal(0);}else{window.location.href='/#section-reels';}" class="home-menu-link">
-                        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4"></rect><line x1="2" y1="8" x2="22" y2="8"></line><polygon points="10 12 15 15 10 18" fill="currentColor"></polygon></svg>
-                        <span>Video Reels Stream</span>
-                        <span class="home-menu-link-badge hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"></path></svg><span>HOT</span></span>
-                    </a>
-                </li>
-            </ul>
-
-            <!-- SECTION 2: B2B & PARTNER HUB -->
-            <div class="home-menu-cat-title">
-                <span>B2B &amp; WHOLESALE DESK</span>
-                <span style="font-size:0.52rem; color:#10B981; font-weight:800;">DIRECT MILL</span>
+            <div class="home-menu-accordions-group" id="homeMenuAccGroup">
+                <div class="home-menu-acc-skeleton" aria-hidden="true">
+                    <span class="dt-skel-circle"></span>
+                    <span class="dt-skel-line"></span>
+                </div>
             </div>
-            <ul class="home-menu-list">
-                <li>
-                    <a href="/wholesale.php" class="home-menu-link ">
-                        <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                        <span>Wholesale Bulk Factory Hub</span>
-                        <span class="home-menu-link-badge green">SLABS</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="/reseller.php" class="home-menu-link ">
-                        <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        <span>Zero-Investment Reseller Hub</span>
-                        <span class="home-menu-link-badge gold">VIP EARN</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="/retailer.php" class="home-menu-link ">
-                        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                        <span>Boutique &amp; Retailer Desk</span>
-                        <span class="home-menu-link-badge gold">GST BILL</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="/contact.php" class="home-menu-link ">
-                        <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                        <span>Contact Atelier &amp; Factory</span>
-                        <span class="home-menu-link-badge green">SURAT</span>
-                    </a>
-                </li>
-            </ul>
+
+            <!-- VIDEO REELS LUXURY CTA -->
+            <div class="home-menu-reels-wrap">
+                <a href="javascript:void(0)" onclick="toggleHomeMobileMenu(false); if(typeof window.openReelsModal==='function'){window.openReelsModal(0);}else{window.location.href='/#section-reels';}" class="home-menu-reels-cta" id="homeMenuReelsBtn">
+                    <span class="home-menu-reels-play" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="8 5 20 12 8 19 8 5"></polygon></svg>
+                    </span>
+                    <span class="home-menu-reels-copy">
+                        <span class="home-menu-reels-title">Video Reels Stream</span>
+                        <span class="home-menu-reels-sub">Watch live drape &amp; zari showcases</span>
+                    </span>
+                    <span class="home-menu-link-badge hot home-menu-reels-badge" id="homeMenuReelsBadge">
+                        <span class="dt-reels-live-dot" aria-hidden="true"></span>
+                        <span>REELS</span>
+                    </span>
+                    <svg class="home-menu-reels-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </a>
+            </div>
 
             <!-- SECTION 3: ACCOUNT & POLICIES -->
             <div class="home-menu-cat-title">
@@ -4368,12 +4049,36 @@ body.sort-open .home-smart-bottom-footer {
             </ul>
         </div>
 
-        <!-- Footer Action (WhatsApp Concierge) -->
+        <!-- Footer Action: Social Icons + Support Phone/Email + WhatsApp Concierge -->
         <div class="home-menu-footer">
-            <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20I%20need%20assistance%20with%20DT%20Brand%20catalog." target="_blank" class="dt-btn dt-btn-emerald home-menu-wa-btn">
+            <div class="home-menu-socials-row" aria-label="Official Social Channels">
+                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="home-menu-social-pill ig" id="homeMenuSocialIg" aria-label="Instagram">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                    <span>Instagram</span>
+                </a>
+                <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="home-menu-social-pill fb" id="homeMenuSocialFb" aria-label="Facebook">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
+                    <span>Facebook</span>
+                </a>
+                <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" class="home-menu-social-pill yt" id="homeMenuSocialYt" aria-label="YouTube">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#FFFFFF"></polygon></svg>
+                    <span>YouTube</span>
+                </a>
+            </div>
+            <div class="home-menu-support-row" id="homeMenuSupportRow">
+                <a href="tel:+917046363528" class="home-menu-support-pill" id="homeMenuSupportPhone">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    <span id="homeMenuSupportPhoneText">+91 70463 63528</span>
+                </a>
+                <a href="/contact.php" class="home-menu-support-pill" id="homeMenuSupportEmail">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    <span id="homeMenuSupportEmailText">Contact Desk</span>
+                </a>
+            </div>
+            <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20I%20need%20assistance%20with%20DT%20Brand%20catalog." target="_blank" rel="noopener noreferrer" class="dt-btn dt-btn-emerald home-menu-wa-btn">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="#FFFFFF"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2z"></path></svg>
                 <span>WhatsApp Stylist Concierge</span>
-                <span style="font-size:0.52rem; background:rgba(255,255,255,0.25); padding:1px 5px; border-radius:8px; font-weight:900;">LIVE 24/7</span>
+                <span style="font-size:0.52rem; background:rgba(255,255,255,0.25); padding:1px 6px; border-radius:8px; font-weight:900;">LIVE 24/7</span>
             </a>
         </div>
     </aside>
@@ -4486,7 +4191,130 @@ body.sort-open .home-smart-bottom-footer {
         headerElem.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
     };
 
-    // Instant Live Filter Inside Mobile Navigation Drawer
+    // Instant Live Filter + Real D1 API Search Dropdown Inside Mobile Navigation Drawer
+    var _drawerSearchTimer = null;
+    var _drawerSearchAbort = null;
+    function _escDrawer(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+    window.clearHomeDrawerSearch = function() {
+        var inp = document.getElementById('homeDrawerSearchInput');
+        var clr = document.getElementById('homeDrawerSearchClear');
+        var box = document.getElementById('homeDrawerSearchResults');
+        if (inp) inp.value = '';
+        if (clr) clr.style.display = 'none';
+        if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+        if (_drawerSearchTimer) { clearTimeout(_drawerSearchTimer); _drawerSearchTimer = null; }
+        if (_drawerSearchAbort && typeof _drawerSearchAbort.abort === 'function') {
+            try { _drawerSearchAbort.abort(); } catch (e) {}
+            _drawerSearchAbort = null;
+        }
+        window.filterHomeDrawerMenu('');
+    };
+    window.handleHomeDrawerSearchInput = function(rawQuery) {
+        var q = String(rawQuery || '').trim();
+        var clr = document.getElementById('homeDrawerSearchClear');
+        var box = document.getElementById('homeDrawerSearchResults');
+        if (clr) clr.style.display = q.length > 0 ? 'inline-flex' : 'none';
+        window.filterHomeDrawerMenu(q);
+        if (!box) return;
+        if (q.length < 2) {
+            if (_drawerSearchTimer) { clearTimeout(_drawerSearchTimer); _drawerSearchTimer = null; }
+            if (_drawerSearchAbort && typeof _drawerSearchAbort.abort === 'function') {
+                try { _drawerSearchAbort.abort(); } catch (e) {}
+                _drawerSearchAbort = null;
+            }
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+        }
+        box.style.display = 'block';
+        box.innerHTML = '<div class="dt-dsr-loading"><span class="dt-dsr-spin"></span><span>Searching live catalog...</span></div>';
+        if (_drawerSearchTimer) clearTimeout(_drawerSearchTimer);
+        _drawerSearchTimer = setTimeout(function() {
+            if (_drawerSearchAbort && typeof _drawerSearchAbort.abort === 'function') {
+                try { _drawerSearchAbort.abort(); } catch (e) {}
+            }
+            var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+            _drawerSearchAbort = ctrl;
+            fetch('/api/search.php?q=' + encodeURIComponent(q), {
+                cache: 'no-store',
+                credentials: 'same-origin',
+                signal: ctrl ? ctrl.signal : undefined
+            })
+            .then(function(r) { return r.json().catch(function() { return null; }); })
+            .then(function(res) {
+                var liveInp = document.getElementById('homeDrawerSearchInput');
+                if (!liveInp || liveInp.value.trim() !== q) return;
+                if (!res || !res.success) {
+                    box.innerHTML = '<div class="dt-dsr-empty">Unable to search right now.</div>';
+                    return;
+                }
+                var prods = Array.isArray(res.products) ? res.products : [];
+                var cats = Array.isArray(res.categories) ? res.categories : [];
+                if (prods.length === 0 && cats.length === 0) {
+                    box.innerHTML = '<div class="dt-dsr-empty">No designs found for <strong>&ldquo;' + _escDrawer(q) + '&rdquo;</strong></div>';
+                    return;
+                }
+                var html = '';
+                if (cats.length > 0) {
+                    html += '<div class="dt-dsr-label">Categories</div><div class="dt-dsr-cats">';
+                    cats.slice(0, 4).forEach(function(c) {
+                        var nm = String(c.name || '').trim();
+                        if (!nm) return;
+                        var img = String(c.image || '').trim();
+                        var thumb = img
+                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(nm) + '" loading="lazy" onerror="this.style.display=\'none\'">'
+                            : '<span class="dt-dsr-cat-dot"></span>';
+                        html += '<a href="/shop.php?category=' + encodeURIComponent(nm) + '" class="dt-dsr-cat-chip" onclick="toggleHomeMobileMenu(false)">' + thumb + '<span>' + _escDrawer(nm) + '</span></a>';
+                    });
+                    html += '</div>';
+                }
+                if (prods.length > 0) {
+                    html += '<div class="dt-dsr-label">Matching Designs (' + Number(res.total || prods.length) + ')</div><div class="dt-dsr-list">';
+                    prods.slice(0, 6).forEach(function(p) {
+                        var title = String(p.title || p.name || 'Design').trim();
+                        var url = String(p.url || ('/product.php?id=' + encodeURIComponent(p.id || ''))).trim();
+                        var img = String(p.image || p.primary_image || '').trim();
+                        var price = Math.round(Number(p.price || 0));
+                        var oldP = Math.round(Number(p.old_price || 0));
+                        var disc = Math.round(Number(p.discount_pct || 0));
+                        var subMeta = [p.category, p.fabric].filter(Boolean).slice(0, 2).join(' • ');
+                        var priceHtml = price > 0 ? '<span class="dt-dsr-price">₹' + price.toLocaleString('en-IN') + '</span>' : '';
+                        if (oldP > price && price > 0) {
+                            priceHtml += ' <span class="dt-dsr-old">₹' + oldP.toLocaleString('en-IN') + '</span>';
+                            if (disc > 0) priceHtml += ' <span class="dt-dsr-off">' + disc + '% OFF</span>';
+                        }
+                        var imgHtml = img
+                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(title) + '" class="dt-dsr-thumb" loading="lazy" onerror="this.src=\'/assets/images/logo.png\';">'
+                            : '<span class="dt-dsr-thumb dt-dsr-thumb-ph"></span>';
+                        html += '<a href="' + _escDrawer(url) + '" class="dt-dsr-item" onclick="toggleHomeMobileMenu(false)">' +
+                            imgHtml +
+                            '<div class="dt-dsr-info">' +
+                                '<div class="dt-dsr-title">' + _escDrawer(title) + '</div>' +
+                                (subMeta ? '<div class="dt-dsr-meta">' + _escDrawer(subMeta) + '</div>' : '') +
+                                (priceHtml ? '<div class="dt-dsr-price-row">' + priceHtml + '</div>' : '') +
+                            '</div>' +
+                            '<svg class="dt-dsr-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+                        '</a>';
+                    });
+                    html += '</div>';
+                    html += '<a href="/shop.php?search=' + encodeURIComponent(q) + '" class="dt-dsr-viewall" onclick="toggleHomeMobileMenu(false)">View all ' + Number(res.total || prods.length) + ' results in Shop &rarr;</a>';
+                }
+                box.innerHTML = html;
+            })
+            .catch(function(err) {
+                if (err && err.name === 'AbortError') return;
+                box.innerHTML = '<div class="dt-dsr-empty">Search unavailable. Try pressing Enter.</div>';
+            });
+        }, 200);
+    };
+
     window.filterHomeDrawerMenu = function(rawQuery) {
         var q = String(rawQuery || '').trim().toLowerCase();
         var accItems = document.querySelectorAll('#homeMenuDrawer .home-menu-accordion-item');
