@@ -4236,3 +4236,40 @@ body.sort-open #dtBackToTopBtn {
         border-radius: 9px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    #dtMasterFooter .dt-acc-title-main {
+        font-size: 0.76rem !important;
+    }
+    .dt-perk-title {
+        font-size: 0.68rem !important;
+    }
+    #checkoutBackdrop .co-sec-title,
+    #checkoutBackdrop .co-card-title {
+        font-size: 0.7rem !important;
+    }
+    .cd-title,
+    .wd-title {
+        font-size: 0.84rem !important;
+    }
+    .cd-subtitle,
+    .wd-subtitle {
+        font-size: 0.56rem !important;
+    }
+    .pd-title {
+        font-size: 0.86rem !important;
+    }
+    .pd-subtitle {
+        font-size: 0.56rem !important;
+    }
+    .pd-section-title {
+        font-size: 0.68rem !important;
+    }
+    .smart-share-title {
+        font-size: 0.82rem !important;
+    }
+}

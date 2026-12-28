@@ -3054,3 +3054,26 @@ input[type='range'].sf-range::-moz-range-thumb {
         margin-bottom: 5px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE
+═════════════════════════════════════════════════════════════════════ */
+.hero-slide-title {
+    font-size: clamp(1rem, 1.8vw, 1.5rem) !important;
+    line-height: 1.2 !important;
+}
+@media (max-width: 767px) {
+    .hero-slide-title {
+        font-size: 0.9rem !important;
+    }
+    .sf-title,
+    .mf-title,
+    .mf-panel-title,
+    .np-title {
+        font-size: 0.74rem !important;
+    }
+    .products-grid .card-name {
+        font-size: 0.65rem !important;
+    }
+}

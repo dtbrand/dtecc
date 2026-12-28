@@ -14932,3 +14932,97 @@ input[type='range'].sf-range::-moz-range-thumb {
         height: 17px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE
+   Refined balanced scale on desktop + crisp Flipkart-small on mobile.
+═════════════════════════════════════════════════════════════════════ */
+.coyu-slide-slogan {
+    font-size: clamp(1.1rem, 2.2vw, 1.75rem) !important;
+    line-height: 1.18 !important;
+}
+.coyu-slide-sub {
+    font-size: clamp(0.68rem, 1vw, 0.86rem) !important;
+}
+.home-section-title,
+.rec-title,
+.deal-section-title,
+.home-trending-section .home-section-title,
+#section-recently-viewed .home-section-title,
+.section-reviews-luxury .home-section-title,
+.section-reels-luxury .home-section-title {
+    font-size: clamp(0.92rem, 1.4vw, 1.22rem) !important;
+    line-height: 1.22 !important;
+}
+.home-section-desc,
+.rec-subtitle,
+.trending-section-subtitle,
+.deal-section-subtitle {
+    font-size: clamp(0.62rem, 0.88vw, 0.74rem) !important;
+    line-height: 1.28 !important;
+}
+
+@media (max-width: 767px) {
+    .coyu-slide-slogan {
+        font-size: 0.94rem !important;
+        line-height: 1.16 !important;
+    }
+    .coyu-slide-sub {
+        font-size: 0.62rem !important;
+    }
+    .home-section-tag,
+    .reels-section-tag,
+    .rev-section-tag,
+    .home-section-tag.trending-tag {
+        font-size: 7px !important;
+        letter-spacing: 0.05em !important;
+    }
+    .home-section-title,
+    .rec-title,
+    .deal-section-title,
+    .home-trending-section .home-section-title,
+    #section-recently-viewed .home-section-title,
+    .section-reviews-luxury .home-section-title,
+    .section-reels-luxury .home-section-title {
+        font-size: 0.82rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.01em !important;
+    }
+    .home-section-desc,
+    .rec-subtitle,
+    .trending-section-subtitle,
+    .deal-section-subtitle {
+        font-size: 0.58rem !important;
+        line-height: 1.24 !important;
+    }
+    .col-title {
+        font-size: 0.78rem !important;
+        line-height: 1.2 !important;
+    }
+    .quick-card-title {
+        font-size: 0.65rem !important;
+    }
+    .quick-card-sub {
+        font-size: 0.54rem !important;
+    }
+    .deal-card-title {
+        font-size: 0.68rem !important;
+    }
+    .home-deals-grid[data-deal-count="1"] .deal-card-title {
+        font-size: 0.76rem !important;
+    }
+    .rec-card-title,
+    .rv-card-title {
+        font-size: 0.62rem !important;
+    }
+    .home-menu-cat-title {
+        font-size: 0.54rem !important;
+    }
+    .home-menu-reels-title {
+        font-size: 0.74rem !important;
+    }
+    .home-menu-reels-sub {
+        font-size: 0.55rem !important;
+    }
+}

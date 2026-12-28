@@ -5343,3 +5343,33 @@ button {
         border-radius: 8px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 77: NORMAL SMALL HEADINGS & SUBHEADINGS TYPOGRAPHY SCALE
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .pdp-title {
+        font-size: 0.86rem !important;
+        line-height: 1.22 !important;
+    }
+    .pdp-section-title-large,
+    .pdp-myntra-heading {
+        font-size: 0.82rem !important;
+        line-height: 1.22 !important;
+    }
+    .pdp-myntra-spec-title,
+    .pdp-acc-title-text,
+    .pdp-del-title,
+    .pdp-modal-title,
+    .pdp-sheet-title,
+    .pdp-lightbox-title {
+        font-size: 0.68rem !important;
+    }
+    .pdp-modal-subtitle {
+        font-size: 0.58rem !important;
+    }
+    .pdp-rel-title {
+        font-size: 0.66rem !important;
+    }
+}
