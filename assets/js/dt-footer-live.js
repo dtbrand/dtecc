@@ -698,18 +698,24 @@
             ? '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span>SAVE</span>'
             : '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>' + esc(addLbl) + '</span>';
         var discBadge = disc > 0 ? '<span class="dt-dw-disc-badge">' + disc + '% OFF</span>' : '';
-        var mrpHtml = mrp > price && price > 0 ? '<span class="dt-dw-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '';
+        var imgPricePill =
+            price > 0
+                ? '<div class="dt-dw-img-price-pill">' +
+                  '<span class="dt-dw-img-sale">₹' + price.toLocaleString('en-IN') + '</span>' +
+                  (mrp > price ? '<span class="dt-dw-img-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '') +
+                  '</div>'
+                : '<div class="dt-dw-img-price-pill"><span class="dt-dw-img-sale">Enquire</span></div>';
         return (
             '<div class="' + cls + '-rec-card dt-dw-live-card" data-product-id="' + pid + '">' +
             '<a href="/product.php?id=' + pid + '" class="' + cls + '-rec-img-wrap" style="text-decoration:none;display:block;position:relative;">' +
             discBadge +
             '<img src="' + esc(img) + '" alt="' + esc(title) + '" class="' + cls + '-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
+            imgPricePill +
             '</a>' +
+            '<div class="dt-dw-card-foot">' +
             '<h5 class="' + cls + '-rec-title"><a href="/product.php?id=' + pid + '" style="color:inherit;text-decoration:none;">' + esc(title) + '</a></h5>' +
             metaNote +
-            '<div class="' + (isWish ? 'wd-rec-price-row' : 'cd-price-row') + '">' +
-            '<div class="dt-dw-price-stack"><span class="' + cls + '-rec-price">' + (price > 0 ? '₹' + price.toLocaleString('en-IN') : 'Enquire') + '</span>' + mrpHtml + '</div>' +
-            '<button type="button" class="' + cls + '-rec-add-btn" onclick="' + btnFn + '">' + btnSvg + '</button>' +
+            '<button type="button" class="' + cls + '-rec-add-btn dt-dw-full-btn" onclick="' + btnFn + '">' + btnSvg + '</button>' +
             '</div></div>'
         );
     }
