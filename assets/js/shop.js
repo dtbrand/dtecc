@@ -2170,7 +2170,12 @@
         updateSecBadge('sec-color', 'badge-color', st.colors.length > 0, st.colors.length);
         updateSecBadge('sec-size', 'badge-size', st.sizes.length > 0, st.sizes.length);
         updateSecBadge('sec-fabric', 'badge-fabric', st.fabrics.length > 0, st.fabrics.length);
-        updateSecBadge('sec-discount', 'badge-discount', st.minDiscount > 0, st.minDiscount + '%+');
+        updateSecBadge(
+            'sec-discount',
+            'badge-discount',
+            st.minDiscount > 0,
+            st.minDiscount === 1 ? 'Offers' : st.minDiscount + '%+'
+        );
         updateSecBadge('sec-availability', 'badge-availability', st.availability.length > 0, st.availability.length);
 
         // Sidebar Chips state

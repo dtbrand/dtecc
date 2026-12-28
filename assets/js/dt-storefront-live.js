@@ -146,6 +146,23 @@
                       (isFirstSlide ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"') +
                       ' style="object-position:top center;" />';
                 var headingTag = idx === 0 ? 'h1' : 'h2';
+                var cleanCta = String(ctaLink || '').trim().toLowerCase();
+                var partnerTarget = /^\/reseller(?:\.php)?(?:[?#]|$)/.test(cleanCta)
+                    ? 'reseller'
+                    : /^\/wholesale(?:\.php)?(?:[?#]|$)/.test(cleanCta)
+                      ? 'wholesale'
+                      : '';
+                var effectiveCtaLink = partnerTarget
+                    ? '/account.php?tab=login&redirect=' +
+                      encodeURIComponent(partnerTarget === 'wholesale' ? '/wholesale.php' : '/reseller.php')
+                    : ctaLink;
+                var partnerAttrs = partnerTarget
+                    ? ' data-partner-cta="' +
+                      partnerTarget +
+                      '" onclick="return window.dtGoPartnerPortal ? window.dtGoPartnerPortal(event, \'' +
+                      partnerTarget +
+                      '\') : true;"'
+                    : '';
                 return (
                     '<div class="coyu-video-slide' +
                     (idx === 0 ? ' active' : '') +
@@ -168,8 +185,10 @@
                     (sub ? '<p class="coyu-slide-sub">' + esc(sub) + '</p>' : '') +
                     '<div class="coyu-slide-cta-row">' +
                     '<a href="' +
-                    esc(ctaLink) +
-                    '" class="coyu-slide-cta-primary">' +
+                    esc(effectiveCtaLink) +
+                    '" class="coyu-slide-cta-primary"' +
+                    partnerAttrs +
+                    '>' +
                     '<span>' +
                     esc(ctaText) +
                     '</span>' +

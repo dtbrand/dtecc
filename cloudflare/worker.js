@@ -1585,7 +1585,18 @@ ${pdpBootstrapLines}
                         const mediaHtml = isVid
                             ? `<video src="${escapeHtml(mediaUrl)}"${posterAttr} class="coyu-video-bg"${idx === 0 ? ' autoplay preload="auto"' : ' preload="metadata"'} muted playsinline webkit-playsinline loop style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;opacity:1;background:#0f0d0a;"></video>`
                             : `<img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" class="coyu-video-poster" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy" fetchpriority="low"'} style="object-position:top center;" />`;
-                        return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(ctaLink)}" class="coyu-slide-cta-primary"><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
+                        const partnerTarget = /^\/reseller(?:\.php)?(?:[?#]|$)/i.test(ctaLink)
+                            ? 'reseller'
+                            : /^\/wholesale(?:\.php)?(?:[?#]|$)/i.test(ctaLink)
+                              ? 'wholesale'
+                              : '';
+                        const effectiveCtaLink = partnerTarget
+                            ? `/account.php?tab=login&redirect=${encodeURIComponent(partnerTarget === 'wholesale' ? '/wholesale.php' : '/reseller.php')}`
+                            : ctaLink;
+                        const partnerAttrs = partnerTarget
+                            ? ` data-partner-cta="${partnerTarget}" onclick="return window.dtGoPartnerPortal ? window.dtGoPartnerPortal(event, '${partnerTarget}') : true;"`
+                            : '';
+                        return `<div class="coyu-video-slide${idx === 0 ? ' active' : ''}" data-slide-index="${idx}"><div class="coyu-video-slide-media">${mediaHtml}</div><div class="coyu-video-overlay"></div><div class="coyu-slide-content">${badge ? `<span class="coyu-slide-badge">${escapeHtml(badge)}</span>` : ''}<${tag} class="coyu-slide-slogan">${escapeHtml(title)}</${tag}>${sub ? `<p class="coyu-slide-sub">${escapeHtml(sub)}</p>` : ''}<div class="coyu-slide-cta-row"><a href="${escapeHtml(effectiveCtaLink)}" class="coyu-slide-cta-primary"${partnerAttrs}><span>${escapeHtml(ctaText)}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a></div></div></div>`;
                     })
                     .join('');
                 const indHtml = heroSlides
@@ -1699,9 +1710,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi4');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd9" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd10" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd9');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd10');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load
