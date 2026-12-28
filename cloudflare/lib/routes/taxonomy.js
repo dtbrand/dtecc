@@ -82,11 +82,15 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     candidateSlug = `${baseSlug}-${n}`;
                 }
 
-                const subImg = String(body.image || '');
-                const subBan = String(body.banner_image || subImg || '');
-                const subFeat = body.is_featured ? 1 : 0;
-                const subStatus = String(body.status || 'active');
-                const subDesc = String(body.description || '');
+                const parseTaxBool = (v) =>
+                    v === true || v === 1 || ['1', 'true', 'yes', 'on'].includes(String(v ?? '').trim().toLowerCase());
+                const subImg = String(body.image || '').trim();
+                const subBan = String(body.banner_image || subImg || '').trim();
+                const subFeat = parseTaxBool(body.is_featured) ? 1 : 0;
+                const subStatus = String(body.status || 'active').trim().toLowerCase() === 'inactive' ? 'inactive' : 'active';
+                const subDesc = String(body.description || '').trim();
+                const subOrd = Math.max(0, Number(body.display_order ?? 1) || 1);
+                const subStyle = String(body.display_style || 'Grid').trim() || 'Grid';
                 const ins = await env.DB.prepare(
                     'INSERT INTO subcategories (category_id, name, slug, description, image, banner_image, display_order, is_featured, display_style, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 )
@@ -97,9 +101,9 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                         subDesc,
                         subImg,
                         subBan,
-                        Number(body.display_order || 1),
+                        subOrd,
                         subFeat,
-                        String(body.display_style || 'Grid'),
+                        subStyle,
                         subStatus
                     )
                     .run();
@@ -112,10 +116,13 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                         slug: candidateSlug,
                         category_id: categoryId,
                         category_name: parent.name,
+                        parent_name: parent.name,
                         description: subDesc,
                         image: subImg,
                         banner_image: subBan,
+                        display_order: subOrd,
                         is_featured: subFeat,
+                        display_style: subStyle,
                         status: subStatus,
                         message: `Subcategory "${name}" created under ${parent.name}.`,
                     },
@@ -130,22 +137,53 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 if (!curSub) {
                     return jsonResponse({ success: false, message: 'Subcategory not found.' }, 404);
                 }
+                const parseTaxBool = (v) =>
+                    v === true || v === 1 || ['1', 'true', 'yes', 'on'].includes(String(v ?? '').trim().toLowerCase());
                 const nextSubName = String(body.name ?? curSub.name).trim();
-                const nextCatId = Number(body.category_id || curSub.category_id || 0);
+                let nextCatId = Number(body.category_id || curSub.category_id || 0);
+                if (!Number(body.category_id || 0) && (body.category || body.category_name)) {
+                    const pRow = await env.DB.prepare(
+                        'SELECT id FROM categories WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1'
+                    )
+                        .bind(String(body.category || body.category_name))
+                        .first();
+                    if (pRow) nextCatId = Number(pRow.id);
+                }
+                const parentRow = await env.DB.prepare('SELECT id, name FROM categories WHERE id = ? LIMIT 1')
+                    .bind(nextCatId)
+                    .first();
+                if (!parentRow) {
+                    return jsonResponse(
+                        { success: false, message: `Parent category #${nextCatId} does not exist.` },
+                        400
+                    );
+                }
                 const nextSubSlug = slugify(body.slug || nextSubName || curSub.slug);
                 const nextDesc =
-                    body.description !== undefined ? String(body.description) : String(curSub.description || '');
-                const nextStatus = body.status ? String(body.status) : String(curSub.status || 'active');
-                const nextImg = body.image !== undefined ? String(body.image) : String(curSub.image || '');
+                    body.description !== undefined ? String(body.description).trim() : String(curSub.description || '');
+                const nextStatus = body.status
+                    ? String(body.status).trim().toLowerCase() === 'inactive'
+                        ? 'inactive'
+                        : 'active'
+                    : String(curSub.status || 'active');
+                const nextImg = body.image !== undefined ? String(body.image).trim() : String(curSub.image || '');
                 const nextBan =
-                    body.banner_image !== undefined ? String(body.banner_image) : String(curSub.banner_image || '');
+                    body.banner_image !== undefined
+                        ? String(body.banner_image).trim()
+                        : String(curSub.banner_image || nextImg || '');
                 const nextOrd =
-                    body.display_order !== undefined ? Number(body.display_order) : Number(curSub.display_order || 1);
+                    body.display_order !== undefined
+                        ? Math.max(0, Number(body.display_order) || 1)
+                        : Number(curSub.display_order || 1);
                 const nextFeat =
-                    body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : Number(curSub.is_featured || 0);
+                    body.is_featured !== undefined
+                        ? parseTaxBool(body.is_featured)
+                            ? 1
+                            : 0
+                        : Number(curSub.is_featured || 0);
                 const nextStyle =
                     body.display_style !== undefined
-                        ? String(body.display_style)
+                        ? String(body.display_style).trim() || 'Grid'
                         : String(curSub.display_style || 'Grid');
                 await env.DB.prepare(
                     "UPDATE subcategories SET category_id = ?, name = ?, slug = ?, description = ?, image = ?, banner_image = ?, display_order = ?, is_featured = ?, display_style = ?, status = ?, updated_at = datetime('now') WHERE id = ?"
@@ -165,7 +203,23 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     )
                     .run();
                 bumpCatalogCacheVersion();
-                return jsonResponse({ success: true, id: targetId, message: 'Subcategory updated in D1.' });
+                return jsonResponse({
+                    success: true,
+                    id: targetId,
+                    category_id: nextCatId,
+                    category_name: parentRow.name,
+                    parent_name: parentRow.name,
+                    name: nextSubName,
+                    slug: nextSubSlug,
+                    description: nextDesc,
+                    image: nextImg,
+                    banner_image: nextBan,
+                    display_order: nextOrd,
+                    is_featured: nextFeat,
+                    display_style: nextStyle,
+                    status: nextStatus,
+                    message: 'Subcategory updated in D1.',
+                });
             }
 
             if (action === 'reorder_subcategories') {

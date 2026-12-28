@@ -1417,17 +1417,40 @@
                                           return acc + Number(p.stock_qty || 0) * Number(p.wholesale_price || 0);
                                       }, 0);
                                       var st = String(s.status || 'active');
+                                      var sImg = String(s.image || s.banner_image || '').trim();
+                                      var sParent = String(s.parent_name || s.category_name || '').trim();
+                                      var sFeat = Number(s.is_featured || 0) === 1;
+                                      var thumbHtml =
+                                          sImg && !/no-image/i.test(sImg)
+                                              ? '<img src="' +
+                                                esc(sImg) +
+                                                '" alt="' +
+                                                esc(s.name || '') +
+                                                '" style="width:42px;height:42px;border-radius:8px;object-fit:cover;object-position:top center;border:1.5px solid #D4AF37;background:#FAF5E8;flex-shrink:0;" onerror="this.style.display=\'none\';" />'
+                                              : '<div style="width:42px;height:42px;border-radius:8px;border:1.5px dashed #CBD5E1;background:#F8FAFC;color:#94A3B8;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">No Img</div>';
                                       return (
                                           '<tr data-parent="' +
-                                          esc(s.parent_name || '') +
-                                          '" style="border-bottom:1px solid #f0f0f1;"><td style="padding:12px;"><strong style="font-size:13.5px;color:#181512;display:block;">' +
+                                          esc(sParent) +
+                                          '" style="border-bottom:1px solid #f0f0f1;"><td style="padding:12px;"><div style="display:flex;align-items:center;gap:10px;">' +
+                                          thumbHtml +
+                                          '<div style="min-width:0;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13.5px;color:#181512;">' +
                                           esc(s.name) +
-                                          '</strong><code style="font-size:11px;color:#646970;background:#f0f0f1;padding:1px 5px;border-radius:3px;">' +
+                                          '</strong>' +
+                                          (sFeat
+                                              ? '<span class="adm-badge" style="background:#FEF3C7;border:1px solid #F59E0B;color:#92400E;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;">&#9733; Featured</span>'
+                                              : '') +
+                                          '</div><code style="font-size:11px;color:#646970;background:#f0f0f1;padding:1px 5px;border-radius:3px;">' +
                                           esc(s.slug) +
-                                          '</code></td><td style="padding:12px 10px;"><a href="/admin/products/categories/view.php?id=' +
+                                          '</code>' +
+                                          (Number(s.display_order || 1) > 0
+                                              ? ' <span style="font-size:10px;color:#64748B;font-weight:700;">#' +
+                                                Number(s.display_order || 1) +
+                                                '</span>'
+                                              : '') +
+                                          '</div></div></td><td style="padding:12px 10px;"><a href="/admin/products/categories/view.php?id=' +
                                           Number(s.category_id || 0) +
                                           '" style="text-decoration:none;"><span class="adm-badge" style="background:#FAF5E8;border:1px solid #D4AF37;color:#8A681F;font-size:11px;font-weight:700;">' +
-                                          esc(s.parent_name || '\u2014') +
+                                          esc(sParent || '\u2014') +
                                           '</span></a></td><td style="padding:12px 10px;"><span class="adm-badge" style="background:#DCFCE7;color:#15803D;font-weight:800;font-size:11.5px;padding:3px 8px;border-radius:10px;">' +
                                           matchProds.length +
                                           ' SKUs</span></td><td style="padding:12px 10px;"><strong style="color:#181512;">' +
@@ -1457,7 +1480,209 @@
             cleanPath === '/admin/products/subcategories/add.php' ||
             cleanPath === '/admin/products/subcategories/edit.php'
         ) {
-            var subId = parseInt(qParam('id') || '1', 10) || 1;
+            var isEditSub = cleanPath.indexOf('edit.php') !== -1;
+            var subId = parseInt(qParam('id') || '0', 10) || 0;
+            var headIdEl = document.getElementById('subcatHeadingId');
+            if (isEditSub && headIdEl && subId > 0) headIdEl.textContent = '#' + subId;
+
+            window.dtAutoSubcatSlug = function () {
+                var nEl = document.getElementById('subcatName');
+                var sEl = document.getElementById('subcatSlug');
+                if (!nEl || !sEl) return;
+                if (sEl.dataset.manual === '1') return;
+                sEl.value = String(nEl.value || '')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/(^-|-$)+/g, '');
+            };
+            var slugInputEl = document.getElementById('subcatSlug');
+            if (slugInputEl) {
+                slugInputEl.addEventListener('input', function () {
+                    slugInputEl.dataset.manual = '1';
+                });
+            }
+
+            window.dtSubcatPreviewImg = function (inputId, prevId) {
+                var el = document.getElementById(inputId);
+                var prev = document.getElementById(prevId);
+                if (!prev) return;
+                var url = el ? String(el.value || '').trim() : '';
+                if (!url) {
+                    prev.innerHTML = prevId.indexOf('Banner') !== -1 ? 'No Banner' : 'No Img';
+                    return;
+                }
+                prev.innerHTML =
+                    '<img src="' +
+                    esc(url) +
+                    '" alt="Preview" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;" onerror="this.parentNode.textContent=\'Invalid URL\';" />';
+            };
+            window.dtSubcatClearImg = function (inputId, prevId, statusId) {
+                var el = document.getElementById(inputId);
+                if (el) el.value = '';
+                window.dtSubcatPreviewImg(inputId, prevId);
+                var st = document.getElementById(statusId);
+                if (st) {
+                    st.textContent = 'Cleared';
+                    st.style.color = '#64748B';
+                }
+            };
+            window.dtSubcatUploadPhoto = async function (fileInput, targetInputId, prevId, statusId) {
+                var file = fileInput && fileInput.files && fileInput.files[0];
+                if (!file) return;
+                var stEl = document.getElementById(statusId);
+                var setSt = function (msg, color) {
+                    if (stEl) {
+                        stEl.textContent = msg;
+                        stEl.style.color = color || '#64748B';
+                    }
+                };
+                setSt('Uploading...', '#8A681F');
+                try {
+                    var csrf =
+                        window.DT_ADMIN_CSRF_TOKEN ||
+                        window.DT_CSRF_TOKEN ||
+                        (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                        '';
+                    var uploadedUrl = '';
+                    if (typeof window.dtSmartUploadMedia === 'function') {
+                        var r = await window.dtSmartUploadMedia(file, {
+                            csrfToken: csrf,
+                            onProgress: function (p) {
+                                setSt((p.message || 'Uploading') + ' ' + Math.round(p.pct || 0) + '%', '#8A681F');
+                            },
+                        });
+                        uploadedUrl = (r && r.payload && (r.payload.url || r.payload.public_url)) || '';
+                    } else {
+                        var fd = new FormData();
+                        fd.append('file', file);
+                        var resp = await fetch('/api/upload.php', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: csrf ? { 'X-CSRF-Token': csrf } : {},
+                            body: fd,
+                        });
+                        var d = await resp.json().catch(function () {
+                            return {};
+                        });
+                        if (!resp.ok || !d.success) throw new Error(d.message || 'HTTP ' + resp.status);
+                        uploadedUrl = d.url || d.public_url || '';
+                    }
+                    if (!uploadedUrl) throw new Error('No URL returned.');
+                    var target = document.getElementById(targetInputId);
+                    if (target) target.value = uploadedUrl;
+                    window.dtSubcatPreviewImg(targetInputId, prevId);
+                    setSt('Uploaded \u2713', '#15803D');
+                    if (typeof window.showToast === 'function') window.showToast('Photo uploaded!', 'success');
+                } catch (err) {
+                    setSt('Upload failed', '#DC2626');
+                    if (typeof window.showToast === 'function')
+                        window.showToast((err && err.message) || 'Upload failed.', 'error');
+                } finally {
+                    fileInput.value = '';
+                }
+            };
+
+            function broadcastTaxSync() {
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        var bc = new BroadcastChannel('dt_catalog_live_sync');
+                        bc.postMessage({ type: 'taxonomy_updated', ts: Date.now() });
+                        bc.close();
+                    }
+                } catch (e) {}
+            }
+
+            function saveSubcatForm(mode, ev) {
+                if (ev && ev.preventDefault) ev.preventDefault();
+                var nm = ((document.getElementById('subcatName') || {}).value || '').trim();
+                var cid = ((document.getElementById('subcatParent') || {}).value || '').trim();
+                if (!nm || !cid) {
+                    if (typeof window.showToast === 'function')
+                        window.showToast('Please enter subcategory name and parent category.', 'error');
+                    return false;
+                }
+                var sl = ((document.getElementById('subcatSlug') || {}).value || '').trim();
+                var st = ((document.getElementById('subcatStatus') || {}).value || 'active').trim();
+                var img = ((document.getElementById('subcatImage') || {}).value || '').trim();
+                var ban = ((document.getElementById('subcatBannerImage') || {}).value || '').trim();
+                var ord = parseInt((document.getElementById('subcatDisplayOrder') || {}).value || '1', 10) || 1;
+                var style = ((document.getElementById('subcatDisplayStyle') || {}).value || 'Grid').trim();
+                var feat = !!(document.getElementById('subcatFeatured') && document.getElementById('subcatFeatured').checked);
+                var desc = ((document.getElementById('subcatDesc') || {}).value || '').trim();
+                var csrf =
+                    window.DT_ADMIN_CSRF_TOKEN ||
+                    window.DT_CSRF_TOKEN ||
+                    (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                    '';
+                var btn = document.getElementById('subcatSubmitBtn');
+                var oldTxt = btn ? btn.textContent : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Saving...';
+                }
+                var payload = {
+                    action: mode === 'edit' ? 'update_subcategory' : 'create_subcategory',
+                    id: mode === 'edit' ? subId : undefined,
+                    name: nm,
+                    category_id: Number(cid),
+                    slug: sl,
+                    status: st,
+                    image: img,
+                    banner_image: ban || img,
+                    display_order: ord,
+                    display_style: style,
+                    is_featured: feat,
+                    description: desc,
+                    _csrf: csrf,
+                };
+                fetch('/api/categories.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+                    body: JSON.stringify(payload),
+                })
+                    .then(function (r) {
+                        return r.json().catch(function () {
+                            return {};
+                        });
+                    })
+                    .then(function (res) {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = oldTxt;
+                        }
+                        if (res && res.success) {
+                            broadcastTaxSync();
+                            if (typeof window.showToast === 'function')
+                                window.showToast(
+                                    mode === 'edit' ? 'Subcategory saved & synced live!' : 'Subcategory created & synced live!',
+                                    'success'
+                                );
+                            setTimeout(function () {
+                                window.location.href = '/admin/products/subcategories/';
+                            }, 350);
+                        } else if (typeof window.showToast === 'function') {
+                            window.showToast((res && res.message) || 'Could not save subcategory', 'error');
+                        }
+                    })
+                    .catch(function () {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = oldTxt;
+                        }
+                        if (typeof window.showToast === 'function')
+                            window.showToast('Network error saving subcategory.', 'error');
+                    });
+                return false;
+            }
+
+            window.submitAddSubcat = function (ev) {
+                return saveSubcatForm('add', ev);
+            };
+            window.submitEditSubcat = function (ev) {
+                return saveSubcatForm('edit', ev);
+            };
+
             apiJson('/api/categories.php?all=1')
                 .then(function (data) {
                     var cats = data && Array.isArray(data.categories) ? data.categories : [];
@@ -1470,45 +1695,28 @@
                             })
                             .join('');
                     }
-                    if (cleanPath.indexOf('edit.php') !== -1) {
+                    if (isEditSub) {
                         var sc = subs.find(function (x) {
                             return Number(x.id) === subId;
                         });
                         if (sc) {
+                            document.title = 'Edit ' + (sc.name || 'Subcategory') + " \u2014 DT Brand's";
+                            if (headIdEl) headIdEl.textContent = '#' + Number(sc.id);
                             setValById('subcatName', sc.name || '');
+                            setValById('subcatSlug', sc.slug || '');
+                            if (slugInputEl) slugInputEl.dataset.manual = '1';
                             if (pSel) pSel.value = String(sc.category_id || '');
                             setValById('subcatStatus', sc.status || 'active');
+                            setValById('subcatImage', sc.image || '');
+                            setValById('subcatBannerImage', sc.banner_image || '');
+                            setValById('subcatDisplayOrder', String(sc.display_order || 1));
+                            setValById('subcatDisplayStyle', sc.display_style || 'Grid');
+                            setValById('subcatDesc', sc.description || '');
+                            var featEl = document.getElementById('subcatFeatured');
+                            if (featEl) featEl.checked = Number(sc.is_featured || 0) === 1;
+                            window.dtSubcatPreviewImg('subcatImage', 'subcatImgPrev');
+                            window.dtSubcatPreviewImg('subcatBannerImage', 'subcatBannerPrev');
                         }
-                        window.submitEditSubcat = function (ev) {
-                            if (ev && ev.preventDefault) ev.preventDefault();
-                            var nm = (document.getElementById('subcatName') || {}).value || '';
-                            var cid = (document.getElementById('subcatParent') || {}).value || '';
-                            var st = (document.getElementById('subcatStatus') || {}).value || 'active';
-                            if (!nm.trim() || !cid) return false;
-                            var ps = new URLSearchParams();
-                            ps.append('action', 'update_subcategory');
-                            ps.append('id', String(subId));
-                            ps.append('name', nm.trim());
-                            ps.append('category_id', cid);
-                            ps.append('status', st);
-                            fetch('/api/categories.php', { method: 'POST', body: ps, credentials: 'same-origin' })
-                                .then(function (r) {
-                                    return r.json();
-                                })
-                                .then(function (res) {
-                                    if (res && res.success) {
-                                        if (typeof window.showToast === 'function')
-                                            window.showToast('Subcategory updated!', 'success');
-                                        setTimeout(function () {
-                                            window.location.href = '/admin/products/subcategories/';
-                                        }, 400);
-                                    } else if (typeof window.showToast === 'function') {
-                                        window.showToast((res && res.message) || 'Could not update', 'error');
-                                    }
-                                })
-                                .catch(function () {});
-                            return false;
-                        };
                     }
                 })
                 .catch(function () {});

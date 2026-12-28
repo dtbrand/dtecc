@@ -2802,14 +2802,23 @@ export async function buildLiveCatalogTaxonomy(env, options = {}) {
             if (!sName) continue;
             const key = sName.toLowerCase();
             if (!subMap.has(key)) {
+                const subImg = String(s.image || '').trim();
+                const subBan = String(s.banner_image || '').trim();
                 subMap.set(key, {
                     id: Number(s.id || 0),
                     category_id: c.id,
                     category_name: c.name,
+                    parent_name: c.name,
                     name: sName,
                     slug: s.slug || slugify(sName),
                     description: s.description || '',
+                    image: subImg,
+                    banner_image: subBan,
+                    display_order: Number(s.display_order || 1),
+                    is_featured: Number(s.is_featured || 0) === 1 ? 1 : 0,
+                    display_style: String(s.display_style || 'Grid'),
                     status: s.status || 'active',
+                    updated_at: s.updated_at || '',
                     live_product_count: 0,
                     count: 0,
                 });
@@ -2823,18 +2832,28 @@ export async function buildLiveCatalogTaxonomy(env, options = {}) {
             const key = pSub.toLowerCase();
             let entry = subMap.get(key);
             if (!entry) {
+                const pImg = String(p.primary_image || '').trim();
                 entry = {
                     id: 0,
                     category_id: c.id,
                     category_name: c.name,
+                    parent_name: c.name,
                     name: pSub,
                     slug: slugify(pSub),
                     description: '',
+                    image: pImg && !/no-image/i.test(pImg) ? pImg : '',
+                    banner_image: '',
+                    display_order: 99,
+                    is_featured: 0,
+                    display_style: 'Grid',
                     status: 'active',
+                    updated_at: '',
                     live_product_count: 0,
                     count: 0,
                 };
                 subMap.set(key, entry);
+            } else if (!entry.image && p.primary_image && !/no-image/i.test(String(p.primary_image))) {
+                entry.image = String(p.primary_image).trim();
             }
             entry.live_product_count += 1;
             entry.count = entry.live_product_count;

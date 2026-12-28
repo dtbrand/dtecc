@@ -1804,7 +1804,14 @@
                 prodImgBySub[key] ||
                 (cName ? catImgMap[cName.toLowerCase()] : '') ||
                 '/assets/images/no-image.svg';
-            items.push({ name: sName, category: cName, img: img, isSub: true });
+            items.push({
+                name: sName,
+                category: cName,
+                img: img,
+                isSub: true,
+                isFeatured: Number(s.is_featured || 0) === 1,
+                order: Number(s.display_order || 1),
+            });
         });
 
         // Also include live subcategories present on active products
@@ -1820,6 +1827,12 @@
         });
 
         // Fallback to live top-level categories only if zero subcategories exist in D1
+        items.sort(function (a, b) {
+            var fa = a.isFeatured ? 1 : 0;
+            var fb = b.isFeatured ? 1 : 0;
+            if (fa !== fb) return fb - fa;
+            return Number(a.order || 99) - Number(b.order || 99);
+        });
         if (items.length === 0) {
             cats.forEach(function (c) {
                 if (!c) return;
@@ -1833,6 +1846,12 @@
             });
         }
 
+        items.sort(function (a, b) {
+            var fa = a.isFeatured ? 1 : 0;
+            var fb = b.isFeatured ? 1 : 0;
+            if (fa !== fb) return fb - fa;
+            return Number(a.order || 99) - Number(b.order || 99);
+        });
         if (items.length === 0) {
             track.innerHTML = '';
             if (sec) sec.style.display = 'none';
@@ -2202,7 +2221,16 @@
                 '|' +
                 JSON.stringify(
                     (subs || []).map(function (s) {
-                        return [s.category_name, s.name, s.live_product_count || 0];
+                        return [
+                            s.category_name,
+                            s.name,
+                            s.live_product_count || 0,
+                            s.image || '',
+                            s.banner_image || '',
+                            Number(s.is_featured || 0),
+                            Number(s.display_order || 1),
+                            s.status || 'active',
+                        ];
                     })
                 )
             );
