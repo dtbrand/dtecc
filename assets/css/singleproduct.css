@@ -5227,3 +5227,119 @@ button {
         padding: 0 10px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 73: FLIPKART-APP COMPACT MOBILE DENSITY & ZERO EXTRA GAPS
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .pdp-container,
+    .pdp-main,
+    .pdp-main-layout {
+        padding: 4px 6px 64px !important;
+        gap: 6px !important;
+    }
+    .pdp-details-column,
+    .pdp-info-column {
+        gap: 6px !important;
+        padding: 6px 7px !important;
+    }
+    .pdp-thumb-strip,
+    .pdp-gallery-thumbs {
+        gap: 4px !important;
+        padding: 4px 2px !important;
+    }
+    .pdp-thumb-item,
+    .pdp-gallery-thumb {
+        width: 44px !important;
+        height: 54px !important;
+        border-radius: 6px !important;
+    }
+    .pdp-title {
+        font-size: 0.9rem !important;
+        line-height: 1.2 !important;
+    }
+    .pdp-price-card {
+        padding: 7px 9px !important;
+        border-radius: 9px !important;
+    }
+    .pdp-price-val {
+        font-size: 1.18rem !important;
+    }
+    .pdp-trust-dual-strip {
+        gap: 5px !important;
+        margin-top: 4px !important;
+    }
+    .pdp-trust-card {
+        padding: 5px 7px !important;
+    }
+    .pdp-wa-order-btn,
+    .pdp-instant-wa-btn {
+        height: 36px !important;
+        min-height: 36px !important;
+        font-size: 0.68rem !important;
+        border-radius: 8px !important;
+    }
+    .pdp-delivery-box {
+        padding: 7px 8px !important;
+        border-radius: 9px !important;
+    }
+    .pdp-pincode-input {
+        height: 32px !important;
+        font-size: 0.72rem !important;
+    }
+    .pdp-accordion-wrap,
+    .pdp-accordions {
+        gap: 5px !important;
+    }
+    .pdp-acc-header {
+        padding: 8px 9px !important;
+        min-height: 38px !important;
+    }
+    .pdp-acc-title-text {
+        font-size: 0.69rem !important;
+    }
+    .pdp-acc-body {
+        padding: 6px 9px 9px !important;
+        font-size: 0.71rem !important;
+        line-height: 1.38 !important;
+    }
+    #pdpReviewsSection {
+        padding: 10px 8px !important;
+        margin-top: 6px !important;
+    }
+    #pdpReviewsSection .pdp-write-rev-gold-btn {
+        padding: 9px 20px !important;
+        font-size: 0.72rem !important;
+    }
+    .pdp-rel-section {
+        padding: 8px 6px !important;
+        margin-top: 6px !important;
+    }
+    .pdp-rel-grid,
+    .pdp-rel-rail {
+        gap: 6px !important;
+    }
+    .pdp-rel-body {
+        padding: 6px 7px 7px !important;
+        gap: 2px !important;
+    }
+    .pdp-rel-title {
+        font-size: 0.7rem !important;
+    }
+    .pdp-mobile-bottom-bar {
+        padding: 5px 7px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 6px !important;
+    }
+    .pdp-mob-btn-group {
+        gap: 6px !important;
+    }
+    .pdp-mobile-bottom-bar button,
+    .pdp-mobile-bottom-bar .pdp-buy-btn {
+        height: 38px !important;
+        min-height: 38px !important;
+        font-size: 0.69rem !important;
+        border-radius: 8px !important;
+    }
+}

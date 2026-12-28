@@ -14495,3 +14495,440 @@ input[type='range'].sf-range::-moz-range-thumb {
         font-size: 0.7rem !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 73: FLIPKART-APP COMPACT MOBILE DENSITY & ZERO EXTRA GAPS
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    body {
+        font-size: 13px !important;
+    }
+
+    /* Tight app-like outer/inner section rhythm (eliminate double gaps) */
+    .coyu-hero-video-section,
+    .coyu-hero-video-container,
+    .coyu-video-slider,
+    .coyu-video-slide {
+        min-height: 228px !important;
+        max-height: 296px !important;
+        height: 38vh !important;
+    }
+    .coyu-slide-content {
+        padding: 10px 12px 16px !important;
+        gap: 3px !important;
+    }
+    .coyu-slide-badge {
+        font-size: 8px !important;
+        padding: 2px 6px !important;
+    }
+    .coyu-slide-slogan {
+        font-size: 1.02rem !important;
+        line-height: 1.15 !important;
+    }
+    .coyu-slide-sub {
+        font-size: 0.66rem !important;
+        line-height: 1.2 !important;
+    }
+    .coyu-slide-cta-primary {
+        padding: 5px 11px !important;
+        font-size: 0.66rem !important;
+    }
+
+    /* Quick Access 2x2 tight strip */
+    .home-quick-access-section {
+        padding: 6px 6px 4px !important;
+    }
+    .quick-access-grid {
+        gap: 5px !important;
+    }
+    .quick-card {
+        padding: 6px 8px !important;
+        gap: 6px !important;
+        border-radius: 9px !important;
+    }
+    .quick-card-icon-wrap {
+        width: 28px !important;
+        height: 28px !important;
+        border-radius: 7px !important;
+    }
+    .quick-card-svg {
+        width: 14px !important;
+        height: 14px !important;
+    }
+    .quick-card-badge {
+        font-size: 7px !important;
+    }
+    .quick-card-title {
+        font-size: 0.68rem !important;
+        line-height: 1.14 !important;
+    }
+    .quick-card-sub {
+        font-size: 0.56rem !important;
+        line-height: 1.12 !important;
+    }
+    .quick-card-arrow {
+        width: 15px !important;
+        height: 15px !important;
+    }
+
+    /* Collapse double section padding across ALL home blocks */
+    .home-section,
+    .home-category-section,
+    .home-trending-section,
+    .home-deals-section,
+    .rec-section,
+    #section-recently-viewed,
+    .section-reviews-luxury,
+    .section-reels-luxury,
+    .home-wa-concierge-section {
+        padding: 5px 6px !important;
+        margin: 0 !important;
+    }
+    .home-section > .home-section-container,
+    .home-category-section > .home-section-container,
+    .home-trending-section > .home-section-container,
+    .home-deals-section > .home-section-container,
+    .rec-section > .home-section-container,
+    #section-recently-viewed > .home-section-container,
+    .section-reviews-luxury > .home-section-container,
+    .section-reels-luxury > .home-section-container {
+        padding: 8px 7px !important;
+        border-radius: 12px !important;
+    }
+    .home-section-header,
+    .rev-header-flex,
+    .deal-header-flex {
+        margin-bottom: 6px !important;
+        gap: 4px !important;
+    }
+    .home-section-tag,
+    .reels-section-tag,
+    .rev-section-tag,
+    .home-section-tag.trending-tag {
+        font-size: 7.5px !important;
+        padding: 1.5px 6px !important;
+        margin-bottom: 2px !important;
+    }
+    .home-section-title,
+    .rec-title,
+    .home-trending-section .home-section-title,
+    .deal-section-title,
+    .section-reviews-luxury .home-section-title,
+    #section-recently-viewed .home-section-title {
+        font-size: 0.88rem !important;
+        line-height: 1.18 !important;
+    }
+    .home-section-desc,
+    .rec-subtitle,
+    .trending-section-subtitle,
+    .deal-section-subtitle {
+        font-size: 0.59rem !important;
+        line-height: 1.22 !important;
+        margin-top: 1px !important;
+    }
+
+    /* Tight Category Rail */
+    .home-cat-scroll-track {
+        gap: 6px !important;
+        padding: 1px 1px 4px !important;
+    }
+    .home-cat-card {
+        flex: 0 0 94px !important;
+        min-width: 94px !important;
+        max-width: 102px !important;
+        border-radius: 9px !important;
+    }
+    .home-cat-card-body {
+        padding: 4px 4px 5px !important;
+        gap: 2px !important;
+    }
+    .home-cat-card-name {
+        font-size: 0.6rem !important;
+    }
+    .home-cat-explore-btn {
+        min-width: 60px !important;
+        padding: 2.5px 8px !important;
+        font-size: 0.54rem !important;
+    }
+
+    /* Tight Trending & Product Rails (Flipkart-app density) */
+    .home-trending-section .products-grid.products-scroll-rail {
+        gap: 6px !important;
+        padding: 1px 1px 4px !important;
+    }
+    .home-trending-section .products-grid .product-card {
+        flex: 0 0 144px !important;
+        min-width: 144px !important;
+        max-width: 154px !important;
+        border-radius: 9px !important;
+    }
+    .home-trending-section .card-body {
+        padding: 5px 6px 6px !important;
+        gap: 2px !important;
+    }
+    .home-trending-section .card-name {
+        font-size: 0.66rem !important;
+        line-height: 1.2 !important;
+    }
+    .home-trending-section .card-price {
+        font-size: 0.82rem !important;
+    }
+    .home-trending-section .card-old-price {
+        font-size: 0.58rem !important;
+    }
+    .home-trending-section .card-price-discount {
+        font-size: 0.52rem !important;
+        padding: 1px 3.5px !important;
+    }
+    .home-trending-section .card-price-row .card-colors-text {
+        font-size: 0.55rem !important;
+    }
+    .home-trending-section .card-wishlist-btn,
+    .home-trending-section .card-mobile-qv-btn,
+    .home-trending-section .card-share-btn {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+        min-height: 24px !important;
+        max-width: 24px !important;
+        max-height: 24px !important;
+    }
+    .home-trending-section .card-mobile-qv-btn {
+        top: 34px !important;
+    }
+
+    /* Compact Flash Sale & Single Deal Spotlight */
+    .deal-countdown-box {
+        padding: 3px 7px !important;
+        border-radius: 7px !important;
+        font-size: 0.62rem !important;
+        margin-bottom: 5px !important;
+    }
+    .home-deals-grid,
+    .home-deals-scroll {
+        gap: 6px !important;
+    }
+    .home-deals-grid[data-deal-count="1"] .home-deal-card {
+        border-radius: 11px !important;
+    }
+    .home-deals-grid[data-deal-count="1"] .deal-card-body {
+        padding: 8px 9px !important;
+        gap: 5px !important;
+    }
+    .home-deals-grid[data-deal-count="1"] .deal-card-title {
+        font-size: 0.8rem !important;
+    }
+    .home-deals-grid[data-deal-count="1"] .deal-btn-claim {
+        height: 32px !important;
+        font-size: 0.7rem !important;
+    }
+    .deal-card-body {
+        padding: 5px 6px 6px !important;
+        gap: 3px !important;
+    }
+    .deal-btn-claim {
+        height: 28px !important;
+        font-size: 0.64rem !important;
+        border-radius: 7px !important;
+    }
+    .deal-footer-link-row,
+    .home-deals-footer {
+        margin-top: 4px !important;
+        padding-top: 2px !important;
+    }
+
+    /* Compact Recently Viewed, Recommended, Reviews, WA Concierge */
+    .recently-viewed-grid,
+    .rec-grid {
+        gap: 6px !important;
+    }
+    .rv-card-body,
+    .rec-card-body {
+        padding: 5px 6px !important;
+        gap: 2px !important;
+    }
+    .rv-card-title,
+    .rec-card-title {
+        font-size: 0.65rem !important;
+        line-height: 1.2 !important;
+    }
+    .review-card {
+        padding: 8px !important;
+        border-radius: 10px !important;
+    }
+    .rev-tab-pill {
+        padding: 4px 7px !important;
+        font-size: 0.56rem !important;
+    }
+    .home-wa-concierge-section .wa-concierge-card,
+    .home-wa-concierge-card {
+        padding: 9px 10px !important;
+        gap: 8px !important;
+        border-radius: 11px !important;
+    }
+
+    /* Compact App-Like Mobile Menu Drawer (#homeMenuDrawer) */
+    .home-menu-header {
+        padding: 9px 12px !important;
+    }
+    .home-menu-logo {
+        height: 24px !important;
+    }
+    .home-menu-close-btn {
+        width: 31px !important;
+        height: 31px !important;
+    }
+    .home-menu-close-btn svg {
+        width: 14px !important;
+        height: 14px !important;
+    }
+    .home-menu-scroll {
+        padding: 8px 10px 10px !important;
+    }
+    .home-menu-user-card {
+        padding: 8px 10px !important;
+        border-radius: 12px !important;
+        gap: 8px !important;
+        margin-bottom: 6px !important;
+    }
+    .home-menu-user-avatar-wrap {
+        width: 32px !important;
+        height: 32px !important;
+    }
+    .home-menu-user-name {
+        font-size: 0.76rem !important;
+    }
+    .home-menu-user-tier {
+        font-size: 0.59rem !important;
+    }
+    .home-menu-tier-badge {
+        padding: 3px 8px !important;
+        font-size: 0.52rem !important;
+    }
+    .home-menu-search-box {
+        margin: 6px 0 8px !important;
+    }
+    .home-menu-search-wrap {
+        height: 36px !important;
+        border-radius: 8px !important;
+    }
+    .home-menu-search-input {
+        font-size: 0.76rem !important;
+        padding: 0 32px 0 10px !important;
+    }
+    .home-menu-search-input::placeholder {
+        font-size: 0.72rem !important;
+    }
+    .home-menu-search-submit {
+        width: 40px !important;
+    }
+    .home-menu-search-submit svg {
+        width: 16px !important;
+        height: 16px !important;
+    }
+    .home-menu-cat-title {
+        font-size: 0.56rem !important;
+        padding: 4px 2px 2px !important;
+        margin-top: 6px !important;
+    }
+    .home-menu-link {
+        padding: 7px 9px !important;
+        margin-bottom: 4px !important;
+        border-radius: 10px !important;
+        font-size: 0.76rem !important;
+        gap: 8px !important;
+    }
+    .home-menu-link svg {
+        width: 15px !important;
+        height: 15px !important;
+    }
+    .home-menu-accordion-item {
+        margin-bottom: 5px !important;
+        border-radius: 11px !important;
+    }
+    .home-menu-accordion-header {
+        padding: 7px 9px !important;
+    }
+    .home-menu-accordion-title {
+        font-size: 0.78rem !important;
+        gap: 8px !important;
+    }
+    .drawer-cat-photo,
+    .drawer-cat-photo-ph {
+        width: 32px !important;
+        height: 32px !important;
+    }
+    .home-menu-sub-link.dt-sub-photo-row {
+        padding: 5px 7px !important;
+        border-radius: 9px !important;
+        font-size: 0.72rem !important;
+        gap: 7px !important;
+    }
+    .dt-sub-round-img,
+    .dt-sub-round-ph {
+        width: 34px !important;
+        height: 34px !important;
+    }
+    .home-menu-reels-wrap {
+        margin: 6px 0 8px !important;
+    }
+    .home-menu-reels-cta {
+        padding: 8px 10px !important;
+        border-radius: 11px !important;
+        gap: 8px !important;
+    }
+    .home-menu-reels-play {
+        width: 30px !important;
+        height: 30px !important;
+    }
+    .home-menu-reels-title {
+        font-size: 0.76rem !important;
+    }
+    .home-menu-reels-sub {
+        font-size: 0.56rem !important;
+    }
+    .home-menu-footer {
+        padding: 7px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 6px !important;
+    }
+    .home-menu-socials-row {
+        gap: 14px !important;
+        padding: 0 !important;
+    }
+    .home-menu-social-pill {
+        width: 34px !important;
+        height: 34px !important;
+    }
+    .home-menu-social-pill svg {
+        width: 17px !important;
+        height: 17px !important;
+    }
+    .home-menu-support-row {
+        gap: 5px !important;
+    }
+    .home-menu-support-pill {
+        height: 28px !important;
+        font-size: 0.61rem !important;
+        border-radius: 8px !important;
+        padding: 0 6px !important;
+    }
+    .home-menu-wa-btn {
+        height: 36px !important;
+        font-size: 0.72rem !important;
+    }
+
+    /* Compact Bottom Floating Bar */
+    .home-smart-bottom-footer .smart-nav-wrapper {
+        height: 48px !important;
+        padding: 0 4px !important;
+    }
+    .home-smart-bottom-footer .smart-nav-label {
+        font-size: 8.5px !important;
+    }
+    .home-smart-bottom-footer .smart-nav-svg {
+        width: 17px !important;
+        height: 17px !important;
+    }
+}

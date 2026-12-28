@@ -2986,3 +2986,71 @@ input[type='range'].sf-range::-moz-range-thumb {
         padding: 1.5px 6px !important;
     }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 73: FLIPKART-APP COMPACT MOBILE DENSITY & ZERO EXTRA GAPS
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    .shop-main,
+    .shop-container,
+    .catalog-section,
+    .products-section {
+        padding: 6px !important;
+        margin: 0 !important;
+    }
+    .products-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+        padding: 0 !important;
+    }
+    .products-grid .product-card {
+        border-radius: 8px !important;
+    }
+    .products-grid .card-body {
+        padding: 5px 6px 6px !important;
+        gap: 2px !important;
+    }
+    .products-grid .card-name {
+        font-size: 0.68rem !important;
+        line-height: 1.2 !important;
+    }
+    .products-grid .card-price {
+        font-size: 0.84rem !important;
+    }
+    .products-grid .card-old-price {
+        font-size: 0.59rem !important;
+    }
+    .products-grid .card-price-discount {
+        font-size: 0.54rem !important;
+        padding: 1px 4px !important;
+    }
+    .products-grid .card-colors-text {
+        font-size: 0.54rem !important;
+        padding: 1px 5px !important;
+    }
+    .products-grid .card-wishlist-btn,
+    .products-grid .card-mobile-qv-btn,
+    .products-grid .card-share-btn {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+        min-height: 24px !important;
+    }
+    .header-attached-subnav .subnav-scroll-track {
+        gap: 5px !important;
+        padding: 4px 6px !important;
+    }
+    .header-attached-subnav .subnav-item {
+        padding: 4px 8px !important;
+        font-size: 0.64rem !important;
+    }
+    .shop-toolbar,
+    .filter-toolbar,
+    .catalog-toolbar {
+        padding: 5px 6px !important;
+        gap: 5px !important;
+        margin-bottom: 5px !important;
+    }
+}

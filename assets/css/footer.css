@@ -4163,3 +4163,33 @@ body.sort-open #dtBackToTopBtn {
     opacity: 0 !important;
     pointer-events: none !important;
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   WAVE 73: FLIPKART-APP COMPACT MOBILE FOOTER GAPS
+   Strictly @media (max-width: 767px) — zero desktop or UI changes.
+═════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+    #dtMasterFooter {
+        padding: 14px 10px 66px !important;
+    }
+    #dtMasterFooter .dt-footer-grid,
+    #dtMasterFooter .dt-footer-top {
+        gap: 8px !important;
+    }
+    #dtMasterFooter .dt-footer-acc-head {
+        padding: 8px 2px !important;
+    }
+    #dtMasterFooter .dt-footer-links li a {
+        padding: 4px 0 !important;
+        font-size: 0.72rem !important;
+    }
+    #dtMasterFooter .dt-contact-card {
+        padding: 7px 9px !important;
+        gap: 8px !important;
+    }
+    #dtMasterFooter .dt-footer-bottom-strip {
+        padding-top: 8px !important;
+        margin-top: 8px !important;
+    }
+}
