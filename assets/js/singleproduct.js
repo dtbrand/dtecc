@@ -2980,28 +2980,48 @@
                         '<span class="pdp-empty-media-note">No photo has been uploaded for this product yet.</span>' +
                         '</div>';
                 } else {
+                    // Bulletproof self-contained styles so Key Highlights never renders unstyled on CDN rollout
+                    if (!document.getElementById('dtPdpKeyHlStyles')) {
+                        var kStyle = document.createElement('style');
+                        kStyle.id = 'dtPdpKeyHlStyles';
+                        kStyle.textContent =
+                            '.pdp-slide.pdp-slide-has-khl{position:relative!important;display:block!important;overflow:hidden!important;}' +
+                            '.pdp-slide.pdp-slide-has-khl>img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:top center!important;display:block!important;}' +
+                            '.pdp-key-hl-overlay{position:absolute!important;top:0!important;left:0!important;bottom:0!important;width:39%!important;max-width:170px!important;z-index:5!important;display:flex!important;flex-direction:column!important;justify-content:center!important;padding:16px 12px 18px 14px!important;background:linear-gradient(90deg,rgba(16,10,12,0.82) 0%,rgba(22,14,16,0.68) 76%,rgba(22,14,16,0.48) 100%)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;border-right:1px solid rgba(255,255,255,0.22)!important;color:#fff!important;pointer-events:none!important;box-sizing:border-box!important;text-align:left!important;}' +
+                            '.pdp-khl-heading{font-family:"Inter",-apple-system,BlinkMacSystemFont,sans-serif!important;font-size:1.18rem!important;font-weight:800!important;line-height:1.08!important;letter-spacing:-0.015em!important;color:#fff!important;margin:0 0 14px!important;text-shadow:0 2px 8px rgba(0,0,0,0.4)!important;}' +
+                            '.pdp-khl-list{display:flex!important;flex-direction:column!important;gap:10px!important;}' +
+                            '.pdp-khl-item{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:1px!important;padding:0!important;background:transparent!important;border:none!important;backdrop-filter:none!important;}' +
+                            '.pdp-khl-label{font-family:"Inter",-apple-system,sans-serif!important;font-size:0.56rem!important;font-weight:500!important;color:rgba(255,255,255,0.74)!important;line-height:1.2!important;letter-spacing:0.01em!important;text-transform:none!important;}' +
+                            '.pdp-khl-val{font-family:"Inter",-apple-system,sans-serif!important;font-size:0.74rem!important;font-weight:700!important;color:#fff!important;line-height:1.22!important;padding-bottom:3px!important;border-bottom:1.5px solid rgba(255,255,255,0.28)!important;max-width:100%!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;}' +
+                            '@media(max-width:767px){.pdp-key-hl-overlay{width:38%!important;max-width:152px!important;padding:12px 10px 14px 12px!important;}.pdp-khl-heading{font-size:1.04rem!important;margin-bottom:12px!important;}.pdp-khl-list{gap:9px!important;}.pdp-khl-label{font-size:0.54rem!important;}.pdp-khl-val{font-size:0.69rem!important;}}';
+                        document.head.appendChild(kStyle);
+                    }
                     var buildKeyHighlightsHtml = function (p) {
                         if (!p) return '';
-                        var cleanVal = function (v) {
+                        var cleanVal = function (v, maxWords) {
                             var s = String(v == null ? '' : v).trim();
                             if (!s || /^(n\/a|na|none|null|undefined|-|—)$/i.test(s)) return '';
+                            if (maxWords) {
+                                var parts = s.split(/\s+/);
+                                if (parts.length > maxWords) s = parts.slice(0, maxWords).join(' ');
+                            }
                             return s;
                         };
                         var blouseRaw = cleanVal(p.blouse_piece);
                         if (blouseRaw) {
-                            blouseRaw = blouseRaw.replace(/Blouse\s+Piece/i, '').replace(/\s+/g, ' ').trim() || blouseRaw;
+                            if (/unstitched/i.test(blouseRaw)) blouseRaw = 'Blouse Piece';
+                            else blouseRaw = cleanVal(blouseRaw, 3);
                         }
                         var candidates = [
-                            { k: 'Type', v: cleanVal(p.subcategory || p.sub_category || p.category_name || p.category) },
-                            { k: 'Fabric', v: cleanVal(p.fabric) },
-                            { k: 'Weave', v: cleanVal(p.weave) },
-                            { k: 'Zari', v: cleanVal(p.zari_type) },
-                            { k: 'Pallu', v: cleanVal(p.pallu_style) },
+                            { k: 'Type', v: cleanVal(p.subcategory || p.sub_category || p.category_name || p.category, 3) },
+                            { k: 'Fabric', v: cleanVal(p.fabric, 3) },
+                            { k: 'Zari', v: cleanVal(p.zari_type, 3) },
                             { k: 'Blouse', v: blouseRaw },
-                            { k: 'Occasion', v: cleanVal(p.occasion) },
+                            { k: 'Weave', v: cleanVal(p.weave, 3) },
+                            { k: 'Occasion', v: cleanVal(p.occasion, 2) },
                         ].filter(function (item) { return Boolean(item.v); });
                         if (candidates.length < 2) return '';
-                        var itemsHtml = candidates.slice(0, 5).map(function (it) {
+                        var itemsHtml = candidates.slice(0, 4).map(function (it) {
                             return (
                                 '<div class="pdp-khl-item">' +
                                 '<span class="pdp-khl-label">' + escPdpHtml(it.k) + '</span>' +
@@ -3011,9 +3031,7 @@
                         }).join('');
                         return (
                             '<aside class="pdp-key-hl-overlay" aria-label="Product Key Highlights">' +
-                            '<div class="pdp-khl-eyebrow"><svg viewBox="0 0 24 24" width="9" height="9" fill="#f3d474" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>CRAFT DETAILS</span></div>' +
-                            '<div class="pdp-khl-heading">Key Highlights</div>' +
-                            '<div class="pdp-khl-divider"></div>' +
+                            '<div class="pdp-khl-heading">Key<br>Highlights</div>' +
                             '<div class="pdp-khl-list">' + itemsHtml + '</div>' +
                             '</aside>'
                         );
@@ -3021,8 +3039,11 @@
                     var keyHlOverlayHtml = pImages.length >= 3 ? buildKeyHighlightsHtml(prod) : '';
                     track.innerHTML = pImages
                         .map(function (imgSrc, idx) {
+                            var hasKhl = idx === 2 && Boolean(keyHlOverlayHtml);
                             return (
-                                '<div class="pdp-slide" data-idx="' +
+                                '<div class="pdp-slide' +
+                                (hasKhl ? ' pdp-slide-has-khl' : '') +
+                                '" data-idx="' +
                                 idx +
                                 '">' +
                                 '<img src="' +
@@ -3034,7 +3055,7 @@
                                 '" decoding="async" ' +
                                 (idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"') +
                                 ' />' +
-                                (idx === 2 && keyHlOverlayHtml ? keyHlOverlayHtml : '') +
+                                (hasKhl ? keyHlOverlayHtml : '') +
                                 '</div>'
                             );
                         })
