@@ -3335,12 +3335,11 @@
 
     var _lastHomeSyncSig = '';
     function fetchAndSyncHomeCatalog() {
-        fetch('/api/products.php', { cache: 'no-store', credentials: 'same-origin' })
-            .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
-            })
+        var req = typeof window.dtCoalescedGetJson === 'function'
+            ? window.dtCoalescedGetJson('/api/products.php?limit=200')
+            : fetch('/api/products.php?limit=200', { cache: 'no-store', credentials: 'same-origin' })
+                .then(function (r) { return r.json().catch(function () { return null; }); });
+        req
             .then(function (res) {
                 if (res && res.success && Array.isArray(res.products)) {
                     var sig = JSON.stringify(

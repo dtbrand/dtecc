@@ -923,6 +923,7 @@
         _dtInflightFetches[urlStr] = p;
         return p;
     }
+    window.dtCoalescedGetJson = coalescedGetJson;
 
     // Strict public-only IndexedDB projection (NO role prices, NO emails, NO tokens, NO private fields)
     var DT_IDB_NAME = 'dt_pwa_offline_v1';

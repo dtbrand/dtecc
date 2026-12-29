@@ -407,14 +407,30 @@ function buildChunkOffsets(manifest) {
  * For chunked KV videos, ONLY fetches the overlapping chunk(s) for ultra-fast Reels first-frame playback!
  */
 export async function readCloudObjectRange(env, fileKey, rangeHeader = null, headOnly = false) {
-    const meta = await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null);
+    // Lazy D1 metadata lookup: skip DB round-trip whenever R2/KV already carries contentType & size!
+    let _metaLoaded = false;
+    let _meta = null;
+    const getMeta = async () => {
+        if (!_metaLoaded) {
+            _metaLoaded = true;
+            _meta = env.DB
+                ? await env.DB.prepare('SELECT * FROM media_files WHERE file_key = ? LIMIT 1').bind(fileKey).first().catch(() => null)
+                : null;
+        }
+        return _meta;
+    };
 
     // 1. Cloudflare R2 native range streaming
     if (env.MEDIA_BUCKET) {
         const headObj = await env.MEDIA_BUCKET.head(fileKey).catch(() => null);
         if (headObj) {
-            const totalSize = Number(headObj.size || meta?.size_bytes || 0);
-            const contentType = headObj.httpMetadata?.contentType || meta?.content_type || 'application/octet-stream';
+            let totalSize = Number(headObj.size || 0);
+            let contentType = headObj.httpMetadata?.contentType || '';
+            if (!totalSize || !contentType) {
+                const m = await getMeta();
+                if (!totalSize) totalSize = Number(m?.size_bytes || 0);
+                if (!contentType) contentType = m?.content_type || 'application/octet-stream';
+            }
             if (headOnly) {
                 return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
             }
@@ -461,7 +477,7 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                 manifest = null;
             }
             if (manifest && manifest.chunked && Number(manifest.totalChunks) > 0) {
-                const contentType = manifest.contentType || meta?.content_type || 'application/octet-stream';
+                const contentType = manifest.contentType || (await getMeta())?.content_type || 'application/octet-stream';
                 const { offsets, totalSize } = buildChunkOffsets(manifest);
                 if (headOnly) {
                     return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
@@ -525,7 +541,7 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
         if (res && res.value) {
             const u8 = new Uint8Array(res.value);
             const totalSize = u8.byteLength;
-            const contentType = res.metadata?.contentType || meta?.content_type || 'application/octet-stream';
+            const contentType = res.metadata?.contentType || (await getMeta())?.content_type || 'application/octet-stream';
             if (headOnly) {
                 return { body: null, status: 200, contentType, totalSize, contentLength: totalSize, acceptRanges: 'bytes' };
             }

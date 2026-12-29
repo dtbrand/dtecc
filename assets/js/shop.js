@@ -2702,9 +2702,13 @@
 
         async function refreshShopProductsLive() {
             try {
-                var res = await fetch('/api/products.php', { cache: 'no-store', credentials: 'same-origin' });
-                if (!res.ok) return;
-                var data = await res.json();
+                var data = typeof window.dtCoalescedGetJson === 'function'
+                    ? await window.dtCoalescedGetJson('/api/products.php?limit=200')
+                    : await (async function () {
+                        var res = await fetch('/api/products.php?limit=200', { cache: 'no-store', credentials: 'same-origin' });
+                        if (!res.ok) return null;
+                        return await res.json();
+                    })();
                 if (!data || !data.success || !Array.isArray(data.products)) return;
                 var nextSig = computeProdSig(data.products);
                 if (nextSig !== lastProdSig) {

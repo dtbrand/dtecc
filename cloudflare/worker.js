@@ -1557,7 +1557,7 @@ ${pdpBootstrapLines}
             const safeUrl = (u, fb = '/shop') => {
                 const s = String(u || '').trim();
                 if (!s) return fb;
-                return s.startsWith('/') || /^https?:\/\//i.test(s) || s.startsWith('#') ? s : fb;
+                return (s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\')) || /^https?:\/\//i.test(s) || s.startsWith('#') ? s : fb;
             };
             const heroSlides = liveBanners.filter((b) => {
                 const p = String(b.placement || 'hero').toLowerCase();
@@ -1575,7 +1575,7 @@ ${pdpBootstrapLines}
                         const expVid = b.video_url || '';
                         const mediaUrl = expVid && isVidUrl(expVid) ? expVid : deskImg;
                         const isVid = isVidUrl(mediaUrl) || String(b.media_type || '').toLowerCase() === 'video';
-                        const posterAttr = '';
+                        const posterAttr = isVid && deskImg && !isVidUrl(deskImg) ? ` poster="${escapeHtml(deskImg)}"` : '';
                         const badge = b.badge_text || b.badge || '';
                         const title = b.title || "DT Brand's";
                         const sub = b.subtitle || '';
@@ -1737,9 +1737,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
-        '/assets/js/home.js?v=quick28');
+        '/assets/js/home.js?v=quick29');
     html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
-        '/assets/js/shop.js?v=shop17');
+        '/assets/js/shop.js?v=shop18');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp25');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
@@ -1747,9 +1747,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd16" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd17" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd16');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd17');
     }
     if (isSavedView) {
         html = injectBeforeFirstTag(

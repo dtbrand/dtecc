@@ -104,11 +104,11 @@ await check('V3-02', 'Versioned /manifest.json?v=5 serves offline from SHELL_CAC
     assert.equal(JSON.parse(await r.text()).name, 'DT Brand');
 });
 
-await check('V3-03', 'Worker publishes DT_LIVE_CATALOG_META, DT_WISHLIST_SCOPE=product, 140ms fade & spd16', () => {
+await check('V3-03', 'Worker publishes DT_LIVE_CATALOG_META, DT_WISHLIST_SCOPE=product, 140ms fade & spd17', () => {
     assert.match(workerSrc, /window\.DT_LIVE_CATALOG_META=\{complete:true,scope:"public_catalog"/);
     assert.match(workerSrc, /window\.DT_WISHLIST_SCOPE="product"/);
     assert.match(workerSrc, /transition:opacity \.14s ease-out;/);
-    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd16/);
+    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd17/);
 });
 
 await check('V3-04', 'Storefront live stamps public_v:2, caps at 120, prioritizes viewed item #150 & decouples content/products', async () => {
