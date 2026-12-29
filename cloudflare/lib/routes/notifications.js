@@ -89,6 +89,7 @@ async function handleNotifications(request, url, env, session) {
         'dispatch',
         'retry',
         'batch_retry',
+        'process_queue',
         'test_provider',
         'mark_read',
         'create',
@@ -479,6 +480,11 @@ async function handleNotifications(request, url, env, session) {
                     : 'No eligible notifications could be re-queued.',
         });
     }
+    if (action === 'process_queue') {
+        const limit = Math.min(50, Math.max(1, Number(body.limit || url.searchParams.get('limit') || 20)));
+        const result = await processQueuedNotifications(env, { limit });
+        return jsonResponse({ success: true, ...result });
+    }
     if (action === 'test_provider') {
         const providerKey = String(body.provider_key || '')
             .trim()
@@ -629,4 +635,143 @@ async function handleNotifications(request, url, env, session) {
         services: getStorageStatus(env),
     });
 }
+}
+
+/**
+ * Drain queued notifications from `notifications_log` atomically.
+ * Never fakes `sent`: dispatches via configured live providers or marks `unconfigured`/`failed` honestly.
+ */
+export async function processQueuedNotifications(env, { limit = 20 } = {}) {
+    const cap = Math.min(50, Math.max(1, Number(limit || 20)));
+    const qRows = await env.DB.prepare(
+        "SELECT id, channel, recipient, subject, content, template_key, provider FROM notifications_log WHERE LOWER(status) = 'queued' ORDER BY id ASC LIMIT ?"
+    )
+        .bind(cap)
+        .all()
+        .catch(() => ({ results: [] }));
+    const rows = qRows.results || [];
+    const out = { processed: 0, sent: 0, failed: 0, unconfigured: 0, skipped: 0 };
+    if (!rows.length) return out;
+
+    const waCfg = await resolveWhatsAppCloudConfig(env).catch(() => ({ configured: false }));
+    const hasEmailCreds = Boolean(String(env?.RESEND_API_KEY || '').trim() && String(env?.EMAIL_FROM || '').trim());
+    const hasSmsCreds = Boolean(String(env?.MSG91_AUTH_KEY || '').trim() && String(env?.MSG91_TEMPLATE_ID || '').trim());
+    const hasPushCreds = Boolean(String(env?.FCM_SERVER_KEY || env?.FCM_SERVICE_ACCOUNT_JSON || '').trim());
+
+    for (const row of rows) {
+        const lid = Number(row.id || 0);
+        if (lid <= 0) continue;
+        // Atomic claim to avoid double-sending across concurrent cron/manual drains
+        const claim = await env.DB.prepare(
+            "UPDATE notifications_log SET status = 'processing', last_retry_at = CURRENT_TIMESTAMP WHERE id = ? AND LOWER(status) = 'queued'"
+        )
+            .bind(lid)
+            .run()
+            .catch(() => ({ meta: { changes: 0 } }));
+        if (Number(claim.meta?.changes || 0) !== 1) {
+            out.skipped++;
+            continue;
+        }
+        out.processed++;
+        const ch = String(row.channel || '').trim().toLowerCase();
+        const to = String(row.recipient || '').trim();
+        const subj = String(row.subject || "DT Brand's Update").trim();
+        const text = String(row.content || row.subject || '').trim();
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+        if (ch === 'whatsapp') {
+            if (!waCfg?.configured) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+                )
+                    .bind('WhatsApp Cloud API credentials are not configured.', lid)
+                    .run();
+                out.unconfigured++;
+                continue;
+            }
+            const waRes = await sendMetaWhatsAppMessage(env, { to, text, logEvent: false }).catch((e) => ({
+                ok: false,
+                error: String(e?.message || e),
+            }));
+            if (waRes?.ok) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                )
+                    .bind(now, lid)
+                    .run();
+                out.sent++;
+            } else {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'failed', error_message = ? WHERE id = ?"
+                )
+                    .bind(String(waRes?.error || 'WhatsApp dispatch failed.').slice(0, 300), lid)
+                    .run();
+                out.failed++;
+            }
+            continue;
+        }
+
+        if (ch === 'email') {
+            if (!hasEmailCreds) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+                )
+                    .bind('Email provider credentials (RESEND_API_KEY / EMAIL_FROM) not configured.', lid)
+                    .run();
+                out.unconfigured++;
+                continue;
+            }
+            const emRes = await sendMarketingEmailCampaign(env, {
+                recipients: [to],
+                subject: subj,
+                html: `<p>${text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</p>`,
+                text,
+            }).catch((e) => ({ success: false, message: String(e?.message || e) }));
+            if (emRes?.success && Number(emRes.sent || 0) > 0) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                )
+                    .bind(now, lid)
+                    .run();
+                out.sent++;
+            } else {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'failed', error_message = ? WHERE id = ?"
+                )
+                    .bind(String(emRes?.message || 'Email dispatch failed.').slice(0, 300), lid)
+                    .run();
+                out.failed++;
+            }
+            continue;
+        }
+
+        if (ch === 'sms' && !hasSmsCreds) {
+            await env.DB.prepare(
+                "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+            )
+                .bind('SMS provider credentials (MSG91_AUTH_KEY / MSG91_TEMPLATE_ID) not configured.', lid)
+                .run();
+            out.unconfigured++;
+            continue;
+        }
+
+        if (ch === 'push' && !hasPushCreds) {
+            await env.DB.prepare(
+                "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+            )
+                .bind('Push provider credentials (FCM) not configured.', lid)
+                .run();
+            out.unconfigured++;
+            continue;
+        }
+
+        // Credentials present for SMS/Push but no HTTP adapter wired yet — mark unconfigured honestly
+        await env.DB.prepare(
+            "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+        )
+            .bind(`Direct ${ch.toUpperCase()} queue adapter is not yet enabled.`, lid)
+            .run();
+        out.unconfigured++;
+    }
+    return out;
 }

@@ -59,6 +59,34 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const format = String(url.searchParams.get('format') || 'csv')
             .trim()
             .toLowerCase();
+        const range = String(url.searchParams.get('range') || 'all')
+            .trim()
+            .toLowerCase();
+        const dateFromRaw = String(url.searchParams.get('from') || url.searchParams.get('date_from') || '').trim();
+        const dateToRaw = String(url.searchParams.get('to') || url.searchParams.get('date_to') || '').trim();
+        const nowMs = Date.now();
+        let rangeStartMs = 0;
+        let rangeEndMs = 0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateFromRaw)) rangeStartMs = Date.parse(`${dateFromRaw}T00:00:00Z`) || 0;
+        else if (range === 'today' || range === '1d') {
+            const d = new Date(nowMs);
+            rangeStartMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        } else if (range === '7d') rangeStartMs = nowMs - 7 * 86400000;
+        else if (range === '30d' || range === 'month') rangeStartMs = nowMs - 30 * 86400000;
+        else if (range === '90d') rangeStartMs = nowMs - 90 * 86400000;
+        else if (range === '365d' || range === 'year' || range === '1y') rangeStartMs = nowMs - 365 * 86400000;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateToRaw)) rangeEndMs = (Date.parse(`${dateToRaw}T23:59:59Z`) || 0) + 999;
+        const inReportRange = (tsRaw) => {
+            if (!rangeStartMs && !rangeEndMs) return true;
+            const s = String(tsRaw || '').trim();
+            if (!s) return true;
+            const iso = s.includes('T') ? s : s.replace(' ', 'T') + (s.endsWith('Z') ? '' : 'Z');
+            const ms = Date.parse(iso);
+            if (Number.isNaN(ms)) return true;
+            if (rangeStartMs && ms < rangeStartMs) return false;
+            if (rangeEndMs && ms > rangeEndMs) return false;
+            return true;
+        };
 
         if (action === 'dashboard') {
             const dash = await buildAdminDashboardPayload(env);
@@ -338,7 +366,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 'SELECT order_number, customer_name, customer_phone, city, state, channel, subtotal, discount, wallet_discount, taxable_amount, gst_rate, gst_amount, cgst_amount, sgst_amount, igst_amount, shipping_fee, cod_fee, other_charges, total_amount, payment_method, payment_status, fulfillment_status, created_at FROM orders ORDER BY id DESC'
             ).all();
             const list = (r.results || []).filter(
-                (o) => channel === 'all' || !channel || String(o.channel || '').toLowerCase() === channel
+                (o) =>
+                    (channel === 'all' || !channel || String(o.channel || '').toLowerCase() === channel) &&
+                    inReportRange(o.created_at)
             );
             return {
                 headers: [
@@ -439,12 +469,32 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const hsnList = repType === 'gst' ? ds.objects : gstDs ? gstDs.objects : [];
         const totalOrdersNum = Number(summary?.total_orders || 0);
         const totalRevNum = Number(summary?.revenue || 0);
-        const totalTaxNum = Math.round(hsnList.reduce((s, r) => s + Number(r.gst_amount || 0), 0) * 100) / 100;
+        const hasDateFilter = Boolean(rangeStartMs || rangeEndMs);
+        const filteredOrdersForSummary =
+            hasDateFilter && ['sales', 'orders', 'revenue', 'pnl'].includes(repType) ? ds.objects : null;
+        const effOrdersNum = filteredOrdersForSummary
+            ? filteredOrdersForSummary.filter((o) => String(o.fulfillment_status || '').toLowerCase() !== 'cancelled').length
+            : totalOrdersNum;
+        const effRevNum = filteredOrdersForSummary
+            ? Math.round(
+                  filteredOrdersForSummary
+                      .filter((o) => String(o.fulfillment_status || '').toLowerCase() !== 'cancelled')
+                      .reduce((s, o) => s + Number(o.total_amount || 0), 0) * 100
+              ) / 100
+            : totalRevNum;
+        const totalTaxNum = filteredOrdersForSummary
+            ? Math.round(
+                  filteredOrdersForSummary.reduce((s, o) => s + Number(o.gst_amount || 0), 0) * 100
+              ) / 100
+            : Math.round(hsnList.reduce((s, r) => s + Number(r.gst_amount || 0), 0) * 100) / 100;
         const summaryObj = {
             ...summary,
-            gross_sales: totalRevNum,
-            avg_order_value: totalOrdersNum > 0 ? Math.round(totalRevNum / totalOrdersNum) : 0,
+            revenue: effRevNum,
+            total_orders: effOrdersNum,
+            gross_sales: effRevNum,
+            avg_order_value: effOrdersNum > 0 ? Math.round(effRevNum / effOrdersNum) : 0,
             total_tax: totalTaxNum,
+            range,
         };
         return jsonResponse({
             success: true,
