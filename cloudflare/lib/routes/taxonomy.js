@@ -226,15 +226,18 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 const items = Array.isArray(body.items)
                     ? body.items
                     : safeParseJsonArray(body.items || body.order || '[]');
+                const stmts = [];
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     const sid = Number(typeof it === 'object' ? it.id : it);
                     const ord = Number(typeof it === 'object' ? (it.display_order ?? i + 1) : i + 1);
                     if (sid > 0) {
-                        await env.DB.prepare('UPDATE subcategories SET display_order = ? WHERE id = ?')
-                            .bind(ord, sid)
-                            .run();
+                        stmts.push(env.DB.prepare('UPDATE subcategories SET display_order = ? WHERE id = ?').bind(ord, sid));
                     }
+                }
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+                    else for (const s of stmts) await s.run();
                 }
                 bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, message: 'Subcategories reordered in D1.' });
@@ -250,15 +253,18 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 const items = Array.isArray(body.items)
                     ? body.items
                     : safeParseJsonArray(body.items || body.order || '[]');
+                const stmts = [];
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     const cid = Number(typeof it === 'object' ? it.id : it);
                     const ord = Number(typeof it === 'object' ? (it.display_order ?? i + 1) : i + 1);
                     if (cid > 0) {
-                        await env.DB.prepare('UPDATE categories SET display_order = ? WHERE id = ?')
-                            .bind(ord, cid)
-                            .run();
+                        stmts.push(env.DB.prepare('UPDATE categories SET display_order = ? WHERE id = ?').bind(ord, cid));
                     }
+                }
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+                    else for (const s of stmts) await s.run();
                 }
                 bumpCatalogCacheVersion();
                 return jsonResponse({ success: true, message: 'Categories reordered in D1.' });

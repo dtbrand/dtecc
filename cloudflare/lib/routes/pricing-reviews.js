@@ -153,16 +153,18 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
             .trim()
             .slice(0, 60);
         const lowerQ = q.toLowerCase();
-        const catRows = await env.DB.prepare(
-            "SELECT id, name, slug, image, products_count FROM categories WHERE status = 'active' ORDER BY display_order ASC"
-        ).all();
+        const [catRows, prodRows] = await Promise.all([
+            env.DB.prepare(
+                "SELECT id, name, slug, image, products_count FROM categories WHERE status = 'active' ORDER BY display_order ASC"
+            ).all(),
+            env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all(),
+        ]);
         let categories = catRows.results || [];
         const trendingCats = categories.slice(0, 6).map((c) => String(c.name || '').trim()).filter(Boolean);
         if (lowerQ.length >= 2)
             categories = categories.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(lowerQ)).slice(0, 5);
         else categories = categories.slice(0, 6);
 
-        const prodRows = await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all();
         let products = (prodRows.results || []).map((r) => normalizeProduct(r, session.userRole));
         if (cat && cat.toLowerCase() !== 'all') {
             const normCat = cat.toLowerCase().replace(/(sarees|lehengas|kurtis)$/g, (m) => m.slice(0, -1));
