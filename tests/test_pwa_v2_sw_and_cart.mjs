@@ -657,7 +657,7 @@ await check('V2-05', 'Reversible offline writes switch stops new writes without 
     assert.match(cartSrc, /dt_pwa_offline_writes_disabled/);
     assert.match(cartSrc, /Couldn't save on this device\. Keep this screen open\./);
     assert.match(cartSrc, /window\.dtResolveCartConflict/);
-    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd15/);
+    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd16/);
 });
 
 await check('V2-06', 'Inline <script> blocks in sw.js OFFLINE_APP_HTML and worker.js splash parse cleanly', () => {

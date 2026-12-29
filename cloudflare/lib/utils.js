@@ -274,7 +274,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-29-v37';
+const RUNTIME_SCHEMA_VERSION = '2026-12-29-v38';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -717,6 +717,21 @@ export async function ensureRuntimeSchema(env) {
         `CREATE INDEX IF NOT EXISTS idx_shipments_order_number ON shipments(order_number)`,
         `CREATE INDEX IF NOT EXISTS idx_shipments_awb_number ON shipments(awb_number)`,
         `CREATE INDEX IF NOT EXISTS idx_support_tickets_order_number ON support_tickets(order_number)`,
+        `CREATE INDEX IF NOT EXISTS idx_cart_items_customer_id ON cart_items(customer_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_cart_items_session_id ON cart_items(session_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON cart_items(product_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_wishlist_items_customer_id ON wishlist_items(customer_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_wishlist_items_session_id ON wishlist_items(session_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_wishlist_items_product_id ON wishlist_items(product_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_addresses_customer_id ON addresses(customer_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_product_media_product_id ON product_media(product_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_payment_transactions_order_id ON payment_transactions(order_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_payment_transactions_gateway_order ON payment_transactions(gateway_order_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_subcategories_category_id ON subcategories(category_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_media_files_content_hash ON media_files(content_hash)`,
+        `CREATE INDEX IF NOT EXISTS idx_products_category_id ON products(category_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_products_subcategory_id ON products(subcategory_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_products_selling_type ON products(selling_type)`,
     ];
         // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
         const chunkSize = 15;

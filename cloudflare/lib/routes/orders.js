@@ -23,6 +23,8 @@ import { sendTransactionalEmail } from '../storage.js';
 export async function handleOrderRoutes(request, url, env, session, deps) {
     const {
         requireAdmin,
+        verifyAdminCsrf,
+        evaluateCoupon,
         resolveAttributedLink,
         sendAutoWhatsAppEvent,
         validateAndPriceCartOrOrderItems,
@@ -619,9 +621,11 @@ async function handleOrders(request, url, env, session) {
                 .first();
             if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
             if (!session.isAdmin) {
-                const ownerMatch =
-                    Number(ord.customer_id) === Number(session.user.id) ||
-                    normalizePhone10(ord.customer_phone) === normalizePhone10(session.user.phone);
+                const uPhone = normalizePhone10(session.user.phone);
+                const ownerMatch = isDirectUpi(ord.payment_method)
+                    ? ownsPayment(session, ord)
+                    : Number(ord.customer_id) === Number(session.user.id) ||
+                      (uPhone.length === 10 && normalizePhone10(ord.customer_phone) === uPhone);
                 if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
             }
             const curFul = String(ord.fulfillment_status || ord.order_status || '').trim().toLowerCase();
@@ -764,9 +768,11 @@ async function handleOrders(request, url, env, session) {
                 .first();
             if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
             if (!session.isAdmin) {
-                const ownerMatch =
-                    Number(ord.customer_id) === Number(session.user.id) ||
-                    normalizePhone10(ord.customer_phone) === normalizePhone10(session.user.phone);
+                const uPhone = normalizePhone10(session.user.phone);
+                const ownerMatch = isDirectUpi(ord.payment_method)
+                    ? ownsPayment(session, ord)
+                    : Number(ord.customer_id) === Number(session.user.id) ||
+                      (uPhone.length === 10 && normalizePhone10(ord.customer_phone) === uPhone);
                 if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
             }
             const curFul = String(ord.fulfillment_status || 'processing').toLowerCase();
@@ -930,7 +936,7 @@ async function handleOrders(request, url, env, session) {
                 const oItem = oiId
                     ? await env.DB.prepare('SELECT * FROM order_items WHERE id = ? LIMIT 1').bind(oiId).first()
                     : null;
-                const reqQty = Math.max(1, Number(body.qty || existing.qty_returned || oItem?.quantity || 1));
+                const reqQty = Math.max(1, Number(body.qty || existing.return_qty || oItem?.quantity || 1));
                 if (oItem && Number(oItem.quantity || 0) > 0 && reqQty > Number(oItem.quantity)) {
                     return jsonResponse(
                         { success: false, message: 'Restock quantity exceeds purchased item quantity.' },

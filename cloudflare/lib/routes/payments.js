@@ -19,9 +19,9 @@ import {
     resolveWhatsAppCloudConfig,
 } from '../phase2-handlers.js';
 
-export async function handlePaymentRoutes(request, url, env, session, path, deps) {
+export async function handlePaymentRoutes(request, url, env, session, path, deps, ctx) {
     const { requireAdmin } = deps;
-    return handlePaymentsAndWebhooks(request, url, env, session, path);
+    return handlePaymentsAndWebhooks(request, url, env, session, path, ctx);
 
 async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) {
     if (path.startsWith('/api/webhooks/') || path.includes('_webhook.php')) {
@@ -210,11 +210,24 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             const cfPayStatus = String(body?.data?.payment?.payment_status || eventType || '').toUpperCase();
             if (cfOrderId && ['SUCCESS', 'PAYMENT_SUCCESS_WEBHOOK', 'ORDER_PAID'].includes(cfPayStatus)) {
                 const orderRef = cfOrderId.replace(/_\d{10,}$/, '').toUpperCase();
-                await env.DB.prepare(
-                    "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE UPPER(order_number) = ? AND payment_method='cashfree' AND payment_status='pending'"
+                const cfCurrency = String(body?.data?.payment?.payment_currency || '').toUpperCase();
+                const cfAmount = Number(body?.data?.payment?.payment_amount || 0);
+                const ordRow = await env.DB.prepare(
+                    "SELECT id, total_amount FROM orders WHERE UPPER(order_number) = ? AND payment_method='cashfree' LIMIT 1"
                 )
-                    .bind(cfPaymentId, orderRef)
-                    .run();
+                    .bind(orderRef)
+                    .first();
+                if (
+                    ordRow &&
+                    cfCurrency === 'INR' &&
+                    Math.round(cfAmount * 100) === Math.round(Number(ordRow.total_amount || 0) * 100)
+                ) {
+                    await env.DB.prepare(
+                        "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE id = ? AND payment_status='pending'"
+                    )
+                        .bind(cfPaymentId, ordRow.id)
+                        .run();
+                }
             }
             await env.DB.prepare(
                 'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'

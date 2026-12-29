@@ -27,7 +27,7 @@
     function safeHref(raw, fallback) {
         var s = String(raw || '').trim();
         if (!s) return fallback || '/shop';
-        if (s.startsWith('/') || /^https?:\/\//i.test(s) || s.startsWith('#')) return s;
+        if ((s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\')) || /^https?:\/\//i.test(s) || s.startsWith('#')) return s;
         return fallback || '/shop';
     }
 
@@ -1094,18 +1094,21 @@
         _dtBackStackInstalled = true;
         var closeTopOverlay = function () {
             var checks = [
+                { sel: '#pdpLightboxOverlay.open', close: function () { if (typeof window.closeFullscreenImage === 'function') window.closeFullscreenImage(); } },
+                { sel: '#reelsModalOverlay.open', close: function () { if (typeof window.closeReelsModal === 'function') window.closeReelsModal(); } },
                 { sel: '#pdpSizeChartModal.open', close: function () { if (typeof window.closeSizeGuideModal === 'function') window.closeSizeGuideModal(); } },
                 { sel: '#pdpWriteReviewModal.open', close: function () { if (typeof window.closeWriteReviewModal === 'function') window.closeWriteReviewModal(); } },
                 { sel: '#pdpActionSheetModal.open', close: function () { if (typeof window.closePdpActionSheet === 'function') window.closePdpActionSheet(); } },
+                { sel: '#productDetailsModal.active', close: function () { if (typeof window.closeProductDetails === 'function') window.closeProductDetails(); } },
                 { sel: '#quickViewOverlay.open', close: function () { if (typeof window.closeQV === 'function') window.closeQV(); } },
                 { sel: '#homeMenuDrawer.open', close: function () { if (typeof window.closeHomeMenuDrawer === 'function') window.closeHomeMenuDrawer(); } },
-                { sel: '#cartDrawer.open,.cart-drawer.open', close: function () { if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer(); } },
-                { sel: '#wishlistDrawer.open,.wishlist-drawer.open', close: function () { if (typeof window.closeWishlistDrawer === 'function') window.closeWishlistDrawer(); } },
+                { sel: '#cartDrawerModal.active,#cartDrawer.open,.cart-drawer.open', close: function () { if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer(); } },
+                { sel: '#wishlistDrawerModal.active,#wishlistDrawer.open,.wishlist-drawer.open', close: function () { if (typeof window.closeWishlistDrawer === 'function') window.closeWishlistDrawer(); } },
             ];
             for (var i = 0; i < checks.length; i++) {
                 var el = document.querySelector(checks[i].sel);
                 if (el) {
-                    try { checks[i].close(); } catch (_e) { el.classList.remove('open'); }
+                    try { checks[i].close(); } catch (_e) { el.classList.remove('open'); el.classList.remove('active'); }
                     return true;
                 }
             }
@@ -1113,16 +1116,24 @@
         };
         if (typeof MutationObserver === 'function') {
             var overlaySel =
-                '#pdpSizeChartModal.open,#pdpWriteReviewModal.open,#pdpActionSheetModal.open,#quickViewOverlay.open,#homeMenuDrawer.open,#cartDrawer.open,.cart-drawer.open,#wishlistDrawer.open,.wishlist-drawer.open';
+                '#pdpLightboxOverlay.open,#reelsModalOverlay.open,#pdpSizeChartModal.open,#pdpWriteReviewModal.open,#pdpActionSheetModal.open,#productDetailsModal.active,#quickViewOverlay.open,#homeMenuDrawer.open,#cartDrawerModal.active,#cartDrawer.open,.cart-drawer.open,#wishlistDrawerModal.active,#wishlistDrawer.open,.wishlist-drawer.open';
+            var _backSyncQueued = false;
             var obs = new MutationObserver(function () {
-                var anyOpen = !!document.querySelector(overlaySel);
-                if (anyOpen && !(history.state && history.state._dtOverlay)) {
-                    try { history.pushState({ _dtOverlay: 1 }, ''); } catch (_e) {}
-                } else if (!anyOpen && history.state && history.state._dtOverlay) {
-                    try { history.replaceState(null, ''); } catch (_e) {}
-                }
+                if (_backSyncQueued) return;
+                _backSyncQueued = true;
+                var run = function () {
+                    _backSyncQueued = false;
+                    var anyOpen = !!document.querySelector(overlaySel);
+                    if (anyOpen && !(history.state && history.state._dtOverlay)) {
+                        try { history.pushState({ _dtOverlay: 1 }, ''); } catch (_e) {}
+                    } else if (!anyOpen && history.state && history.state._dtOverlay) {
+                        try { history.replaceState(null, ''); } catch (_e) {}
+                    }
+                };
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+                else setTimeout(run, 16);
             });
-            obs.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+            obs.observe(document.body || document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
         }
         window.addEventListener('popstate', function () {
             closeTopOverlay();

@@ -239,12 +239,28 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                     .run();
             }
             const cidVal = ownerIsUser ? Number(session.user.id) : null;
-            for (const r of rows) {
-                await env.DB.prepare(
-                    'INSERT INTO cart_items (customer_id, session_id, product_id, variant_id, color, size, lot_type, quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-                )
-                    .bind(cidVal, session.sid, r.product_id, r.variant_id, r.color, r.size, r.lot_type, r.quantity)
-                    .run();
+            if (rows.length > 0) {
+                const insertSql =
+                    'INSERT INTO cart_items (customer_id, session_id, product_id, variant_id, color, size, lot_type, quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+                const stmts = rows.map((r) =>
+                    env.DB.prepare(insertSql).bind(
+                        cidVal,
+                        session.sid,
+                        r.product_id,
+                        r.variant_id,
+                        r.color,
+                        r.size,
+                        r.lot_type,
+                        r.quantity
+                    )
+                );
+                if (typeof env.DB.batch === 'function') {
+                    await env.DB.batch(stmts);
+                } else {
+                    for (const s of stmts) {
+                        await s.run();
+                    }
+                }
             }
             return rows.map((r) => ({ ...r, id: r.product_id, qty: r.quantity }));
         };

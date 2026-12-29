@@ -277,14 +277,15 @@
         var prodTitle = p.name || p.title || 'Ethnic Attire';
 
         imagesList.forEach(function(imgUrl, idx) {
+            var loadAttr = idx === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
             slidesHtml +=
                 '<div class="qv-slide-img-wrap">' +
-                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
+                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + loadAttr + ' />' +
                 '</div>';
             dotsHtml += '<div class="qv-dot ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '"></div>';
             thumbsHtml +=
                 '<div class="qv-thumb ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '">' +
-                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" loading="lazy" />' +
+                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + (idx < 4 ? 'loading="eager"' : 'loading="lazy"') + ' />' +
                 '</div>';
         });
 
@@ -1032,15 +1033,13 @@
                     });
                 }
                 window.closeQV();
-                setTimeout(function() {
-                    if (typeof window.openCheckout === 'function') {
-                        window.openCheckout();
-                    } else if (typeof window.openCheckoutModal === 'function') {
-                        window.openCheckoutModal();
-                    } else {
-                        window.location.href = '/checkout.php?buy_id=' + encodeURIComponent(p.id) + '&qty=' + encodeURIComponent(selectedQty);
-                    }
-                }, 80);
+                if (typeof window.openCheckout === 'function') {
+                    window.openCheckout();
+                } else if (typeof window.openCheckoutModal === 'function') {
+                    window.openCheckoutModal();
+                } else {
+                    window.location.href = '/checkout.php?buy_id=' + encodeURIComponent(p.id) + '&qty=' + encodeURIComponent(selectedQty);
+                }
             });
         }
     }
@@ -1081,6 +1080,12 @@
         content.scrollTop = 0;
 
         if (p) {
+            content.dataset.qvInteracted = '0';
+            if (!content.dataset.qvInteractBound) {
+                content.dataset.qvInteractBound = '1';
+                content.addEventListener('pointerdown', function() { content.dataset.qvInteracted = '1'; }, { passive: true });
+                content.addEventListener('change', function() { content.dataset.qvInteracted = '1'; }, { passive: true });
+            }
             renderQVProduct(p, content, overlay);
         } else {
             content.innerHTML =
@@ -1096,7 +1101,10 @@
                 if (seq !== _qvRequestSeq || !overlay.classList.contains('open')) return;
                 if (res && res.success && res.product) {
                     upsertCatalogCache(res.product);
-                    renderQVProduct(res.product, content, overlay);
+                    // Do not wipe DOM if shopper already tapped a color/size/qty on the instant preview
+                    if (!p || content.dataset.qvInteracted !== '1') {
+                        renderQVProduct(res.product, content, overlay);
+                    }
                 } else if (res && res.code === 'B2B_WHOLESALE_ONLY') {
                     content.innerHTML =
                         '<div style="grid-column:1/-1;padding:42px 20px;text-align:center;">' +

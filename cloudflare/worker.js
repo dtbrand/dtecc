@@ -1727,17 +1727,29 @@ ${pdpBootstrapLines}
         `<script>window.DT_BRAND=${storeBrandJson};</script>\n${pwaHeadTags}\n${themeStyleTag}\n${hydrationScript}\n${ssrLiveScript}\n${ssrProdGuard}`
     );
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
-    // Immutable JS assets need a new URL on every exported checkout surface.
+    // Immutable JS assets need a new URL on every exported storefront surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi5');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi6');
+    html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-quick-view.js?v=ex4');
+    html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-cart-drawer.js?v=ex3');
+    html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
+    html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
+        '/assets/js/home.js?v=quick28');
+    html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
+        '/assets/js/shop.js?v=shop17');
+    html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
+        '/assets/js/singleproduct.js?v=pdp25');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-reels.js?v=v4c');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd15" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd16" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd15');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd16');
     }
     if (isSavedView) {
         html = injectBeforeFirstTag(
@@ -1777,6 +1789,7 @@ ${pdpBootstrapLines}
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-frame-options', 'SAMEORIGIN');
     headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
     headers.set('x-dt-edge', 'cloudflare-workers-d1-kv');
     if (isSavedView) {
         headers.set('x-dt-pwa-saved-view', '1');
@@ -1989,6 +2002,10 @@ export default {
                 if (!fileKey || fileKey.includes('..') || fileKey.startsWith('/')) {
                     return jsonResponse({ success: false, message: 'Media key is required.' }, 400);
                 }
+                // Security: Never expose D1 backups, private docs, or KYC uploads publicly under /media/*
+                if (/^(backups|private|kyc)\//i.test(fileKey)) {
+                    return jsonResponse({ success: false, message: 'Forbidden.' }, 403);
+                }
                 const isHead = request.method === 'HEAD';
                 const rangeHeader = request.headers.get('range');
                 // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
@@ -2200,9 +2217,18 @@ export default {
             if (path === '/logout' || path === '/logout.php') {
                 const reqType = String(url.searchParams.get('type') || '').toLowerCase();
                 let redirectTo = String(url.searchParams.get('redirect') || '').trim();
-                if (!redirectTo || !redirectTo.startsWith('/') || redirectTo.startsWith('//')) {
-                    redirectTo =
-                        reqType === 'admin' ? '/admin/login.php?logged_out=1' : '/account.php?tab=login&logged_out=1';
+                const fallbackRedir = reqType === 'admin' ? '/admin/login.php?logged_out=1' : '/account.php?tab=login&logged_out=1';
+                try {
+                    if (!redirectTo || !redirectTo.startsWith('/') || redirectTo.startsWith('//') || redirectTo.startsWith('/\\')) {
+                        redirectTo = fallbackRedir;
+                    } else {
+                        const resolved = new URL(redirectTo, url.origin);
+                        redirectTo = resolved.origin === url.origin && !resolved.pathname.startsWith('//')
+                            ? resolved.pathname + resolved.search + resolved.hash
+                            : fallbackRedir;
+                    }
+                } catch {
+                    redirectTo = fallbackRedir;
                 }
                 const logoutHeaders = new Headers({ location: redirectTo, 'cache-control': 'no-store' });
                 logoutHeaders.append('set-cookie', buildCookieHeader(SESSION_COOKIE, '', 0, true));

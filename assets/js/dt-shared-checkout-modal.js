@@ -547,11 +547,18 @@
             var qty = parseInt(item.qty || item.quantity || 1, 10) || 1;
             var itemTotal = priceNum * qty;
             subtotal += itemTotal;
-            var imgSrc = item.image || item.img || '/assets/images/no-image.svg';
-            var itemName = String(item.name || item.title || 'Ethnic Attire').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            var rawImg = String(item.image || item.img || '').trim();
+            var safeImgRaw = /^(?:\/(?!\/)|https?:\/\/)/i.test(rawImg) ? rawImg : '/assets/images/no-image.svg';
+            var escCo = function(s) {
+                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+            };
+            var imgSrc = escCo(safeImgRaw);
+            var itemName = escCo(item.name || item.title || 'Ethnic Attire');
+            var safeSize = item.size ? escCo(item.size) : '';
+            var safeColor = item.color ? escCo(item.color) : '';
             var coMeta = isFs
                 ? `<strong>Full Set (${fsPcs} pcs/set)</strong> | ${qty} ${qty === 1 ? 'Set' : 'Sets'} (${qty * fsPcs} pcs)${perPc > 0 ? ' @ ₹' + Math.round(perPc).toLocaleString('en-IN') + '/pc' : ''}`
-                : `${item.size ? 'Size: <strong>' + item.size + '</strong> | ' : ''}${item.color ? 'Color: <strong>' + item.color + '</strong> | ' : ''}Qty: <strong>${qty}${itemMcq > 1 ? ' pcs (MCQ ' + itemMcq + ')' : ''}</strong>`;
+                : `${safeSize ? 'Size: <strong>' + safeSize + '</strong> | ' : ''}${safeColor ? 'Color: <strong>' + safeColor + '</strong> | ' : ''}Qty: <strong>${qty}${itemMcq > 1 ? ' pcs (MCQ ' + itemMcq + ')' : ''}</strong>`;
 
             html += `
                 <div class="co-item-row">

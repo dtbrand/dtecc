@@ -10,7 +10,7 @@ import {
 } from '../utils.js';
 
 export async function handleShippingRoutes(request, url, env, session, path, deps) {
-    const { requireAdmin, sendAutoWhatsAppEvent, FREE_SHIPPING_THRESHOLD } = deps;
+    const { requireAdmin, verifyAdminCsrf, sendAutoWhatsAppEvent, FREE_SHIPPING_THRESHOLD } = deps;
     return handleShipping(request, url, env, session, path);
 
 async function handleShipping(request, url, env, session, path) {

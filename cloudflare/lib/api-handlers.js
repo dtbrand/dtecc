@@ -140,8 +140,8 @@ async function cleanupOrphanProductMedia(env, candidateUrls) {
         safeSelect('SELECT image FROM categories'),
         safeSelect('SELECT image FROM subcategories'),
         safeSelect('SELECT logo_url FROM brands'),
-        safeSelect('SELECT image_url, video_url, mobile_image_url, mobile_video_url FROM banners'),
-        safeSelect('SELECT image FROM curated_collections'),
+        safeSelect('SELECT image_url, image_mobile_url FROM banners'),
+        safeSelect('SELECT image_url FROM curated_collections'),
     ]);
     const liveText = liveBlobParts.join('\n');
 
@@ -199,6 +199,24 @@ export async function evaluateCoupon(env, rawCode, subtotal, channel = 'all') {
             discount: 0,
             message: `Minimum order value of ₹${minOrder.toLocaleString('en-IN')} required for ${code}.`,
         };
+    }
+    const nowMs = Date.now();
+    if (coupon.starts_at) {
+        const stMs = Date.parse(String(coupon.starts_at).replace(' ', 'T') + (String(coupon.starts_at).includes('Z') ? '' : 'Z'));
+        if (Number.isFinite(stMs) && nowMs < stMs) {
+            return { valid: false, discount: 0, message: `Coupon ${code} is not active yet.` };
+        }
+    }
+    if (coupon.expires_at) {
+        const exMs = Date.parse(String(coupon.expires_at).replace(' ', 'T') + (String(coupon.expires_at).includes('Z') ? '' : 'Z'));
+        if (Number.isFinite(exMs) && nowMs > exMs) {
+            return { valid: false, discount: 0, message: `Coupon ${code} has expired.` };
+        }
+    }
+    const usageLimit = Number(coupon.usage_limit || 0);
+    const usedCount = Number(coupon.used_count || 0);
+    if (usageLimit > 0 && usedCount >= usageLimit) {
+        return { valid: false, discount: 0, message: `Coupon ${code} usage limit reached.` };
     }
     let discount = 0;
     const val = Number(coupon.discount_value || 0);
@@ -1303,6 +1321,8 @@ async function validateAndPriceCartOrOrderItems(env, rawItems, session) {
 async function handleOrders(request, url, env, session) {
     return handleOrderRoutes(request, url, env, session, {
         requireAdmin,
+        verifyAdminCsrf,
+        evaluateCoupon,
         resolveAttributedLink,
         sendAutoWhatsAppEvent,
         validateAndPriceCartOrOrderItems,
@@ -1344,13 +1364,14 @@ async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
     }
 }
 
-async function handlePaymentsAndWebhooks(request, url, env, session, path) {
-    return handlePaymentRoutes(request, url, env, session, path, { requireAdmin });
+async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) {
+    return handlePaymentRoutes(request, url, env, session, path, { requireAdmin }, ctx);
 }
 
 async function handleShipping(request, url, env, session, path) {
     return handleShippingRoutes(request, url, env, session, path, {
         requireAdmin,
+        verifyAdminCsrf,
         sendAutoWhatsAppEvent,
         FREE_SHIPPING_THRESHOLD,
     });
@@ -1458,7 +1479,7 @@ async function verifyAdminCsrf(request, url, env, session) {
     }
     if (p === '/api/cart.php' || p === '/api/cart' || p === '/api/cart/index.php') {
         const act = await resolveAction();
-        if (act === '' || act === 'recalculate' || act === 'view') return null;
+        if (act === '' || act === 'recalculate' || act === 'view' || act === 'summary') return null;
     }
     if (p === '/api/wishlist.php' || p === '/api/wishlist' || p === '/api/wishlist/index.php') {
         const act = await resolveAction();
@@ -1576,9 +1597,6 @@ export async function routeApiRequest(request, url, env, session, ctx) {
     const taxonomyRouteRes = await handleTaxonomyRoutes(request, url, env, session, path, { requireAdmin });
     if (taxonomyRouteRes) return taxonomyRouteRes;
 
-    const pricingRouteRes = await handlePricingReviewsRoutes(request, url, env, session, path, { requireAdmin });
-    if (pricingRouteRes) return pricingRouteRes;
-
     const contentRouteRes = await handleContentRoutes(request, url, env, session, path, { requireAdmin });
     if (contentRouteRes) return contentRouteRes;
 
@@ -1641,9 +1659,6 @@ export async function routeApiRequest(request, url, env, session, ctx) {
     if (path === '/api/notifications.php' || path === '/api/notifications/index.php') {
         return handleNotifications(request, url, env, session);
     }
-
-    const reviewsRouteRes = await handlePricingReviewsRoutes(request, url, env, session, path, { requireAdmin });
-    if (reviewsRouteRes) return reviewsRouteRes;
 
     if (path === '/api/ai.php' || path === '/api/ai') {
         return handleAiApi(request, url, env, session);

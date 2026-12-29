@@ -1681,32 +1681,34 @@ async function handleProducts(request, url, env, session, path) {
         await enrichProductsWithMediaAndVariants(env, scoredRecs, effectiveRole, false).catch(() => null);
         product.recommendations = scoredRecs;
 
-        const [analyticsOrd, analyticsCart, analyticsWish] = await Promise.all([
-            env.DB.prepare(
-                'SELECT COALESCE(SUM(quantity), 0) AS sold_qty, COALESCE(SUM(total_price), 0) AS total_revenue FROM order_items WHERE product_id = ?'
-            )
-                .bind(product.id)
-                .first()
-                .catch(() => ({ sold_qty: 0, total_revenue: 0 })),
-            env.DB.prepare('SELECT COALESCE(SUM(quantity), 0) AS in_carts FROM cart_items WHERE product_id = ?')
-                .bind(product.id)
-                .first()
-                .catch(() => ({ in_carts: 0 })),
-            env.DB.prepare('SELECT COUNT(*) AS wish_saves FROM wishlist_items WHERE product_id = ?')
-                .bind(product.id)
-                .first()
-                .catch(() => ({ wish_saves: 0 })),
-        ]);
-        const soldQty = Number(analyticsOrd?.sold_qty || 0);
-        const totalRev = Number(analyticsOrd?.total_revenue || 0);
-        const wsUnit = Number(product.wholesale_price || 0);
-        product.analytics = {
-            sold_qty: soldQty,
-            total_revenue: Math.round(totalRev),
-            est_profit: soldQty > 0 && wsUnit > 0 ? Math.max(0, Math.round(totalRev - soldQty * wsUnit)) : 0,
-            in_carts: Number(analyticsCart?.in_carts || 0),
-            wish_saves: Number(analyticsWish?.wish_saves || 0),
-        };
+        if (session.isAdmin) {
+            const [analyticsOrd, analyticsCart, analyticsWish] = await Promise.all([
+                env.DB.prepare(
+                    'SELECT COALESCE(SUM(quantity), 0) AS sold_qty, COALESCE(SUM(total_price), 0) AS total_revenue FROM order_items WHERE product_id = ?'
+                )
+                    .bind(product.id)
+                    .first()
+                    .catch(() => ({ sold_qty: 0, total_revenue: 0 })),
+                env.DB.prepare('SELECT COALESCE(SUM(quantity), 0) AS in_carts FROM cart_items WHERE product_id = ?')
+                    .bind(product.id)
+                    .first()
+                    .catch(() => ({ in_carts: 0 })),
+                env.DB.prepare('SELECT COUNT(*) AS wish_saves FROM wishlist_items WHERE product_id = ?')
+                    .bind(product.id)
+                    .first()
+                    .catch(() => ({ wish_saves: 0 })),
+            ]);
+            const soldQty = Number(analyticsOrd?.sold_qty || 0);
+            const totalRev = Number(analyticsOrd?.total_revenue || 0);
+            const wsUnit = Number(product.wholesale_price || 0);
+            product.analytics = {
+                sold_qty: soldQty,
+                total_revenue: Math.round(totalRev),
+                est_profit: soldQty > 0 && wsUnit > 0 ? Math.max(0, Math.round(totalRev - soldQty * wsUnit)) : 0,
+                in_carts: Number(analyticsCart?.in_carts || 0),
+                wish_saves: Number(analyticsWish?.wish_saves || 0),
+            };
+        }
 
         return jsonResponse({
             success: true,

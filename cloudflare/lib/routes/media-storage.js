@@ -46,10 +46,11 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             return jsonResponse({ success: false, message: 'Product not found.' }, 404);
         }
 
+        const activeUser = session?.user || session?.customer || null;
         const custRole = session?.isAdmin
             ? 'admin'
-            : session?.customer && String(session.customer.status || 'active').toLowerCase() === 'active'
-              ? String(session.customer.type || session.customer.role || 'customer').toLowerCase()
+            : activeUser && String(activeUser.status || 'active').toLowerCase() === 'active'
+              ? String(activeUser.type || activeUser.role || 'customer').toLowerCase()
               : 'guest';
         const sellingType = String(prod.selling_type || 'single_piece').toLowerCase();
         if (sellingType === 'full_set' && !['admin', 'retailer', 'wholesale', 'wholesaler'].includes(custRole)) {

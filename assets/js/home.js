@@ -2267,7 +2267,9 @@
             }
         }
 
-        setInterval(refreshShopCategoriesLive, 15000);
+        setInterval(function () {
+            if (!document.hidden) refreshShopCategoriesLive();
+        }, 60000);
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) refreshShopCategoriesLive();
         });
@@ -3411,7 +3413,9 @@
             /* ignore */
         }
     }
-    setInterval(fetchAndSyncHomeCatalog, 20000);
+    setInterval(function () {
+        if (!document.hidden) fetchAndSyncHomeCatalog();
+    }, 60000);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bootHomeSyncAndSlider);

@@ -3,6 +3,7 @@
  * Owns: /api/auth.php
  */
 
+import { sendMetaWhatsAppMessage } from '../phase2-handlers.js';
 import {
     ADMIN_COOKIE,
     LINK_UNLOCK_COOKIE,

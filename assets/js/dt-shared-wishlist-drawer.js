@@ -69,13 +69,20 @@
             startScrollLeft = track.scrollLeft;
         });
 
-        window.addEventListener('mouseup', function() {
+        if (track.dataset.dtSliderBound === '1') return;
+        track.dataset.dtSliderBound = '1';
+        var onMouseUp = function() {
+            if (!document.body.contains(track)) {
+                window.removeEventListener('mouseup', onMouseUp);
+                return;
+            }
             if (isDown) {
                 isDown = false;
                 track.classList.remove('active-drag');
                 setTimeout(function() { isPaused = false; }, 1800);
             }
-        });
+        };
+        window.addEventListener('mouseup', onMouseUp);
 
         track.addEventListener('mousemove', function(e) {
             if (!isDown) return;
@@ -114,16 +121,26 @@
 
             var fullList = products.slice(0, 6);
 
+            var escWd = function(s) {
+                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+            };
+            var safeWdImg = function(u) {
+                var s = String(u || '').trim();
+                if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+                return '/assets/images/no-image.svg';
+            };
             var sliderCardsHtml = fullList.map(function(p) {
-                var imgSrc = p.image || p.img || '/assets/images/no-image.svg';
+                var imgSrc = safeWdImg(p.image || p.img);
+                var safeName = escWd(p.name || 'Ethnic Wear');
+                var safePid = parseInt(p.id, 10) || 0;
                 return '<div class="wd-rec-card">' +
-                    '<a href="/product.php?id=' + p.id + '" class="wd-rec-img-wrap" style="text-decoration:none;">' +
-                        '<img src="' + imgSrc + '" alt="' + (p.name || 'Ethnic Saree') + '" class="wd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                    '<a href="/product.php?id=' + safePid + '" class="wd-rec-img-wrap" style="text-decoration:none;">' +
+                        '<img src="' + escWd(imgSrc) + '" alt="' + escWd(p.name || 'Ethnic Saree') + '" class="wd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
                     '</a>' +
-                    '<h5 class="wd-rec-title"><a href="/product.php?id=' + p.id + '" style="color:inherit;text-decoration:none;">' + (p.name || 'Ethnic Wear') + '</a></h5>' +
+                    '<h5 class="wd-rec-title"><a href="/product.php?id=' + safePid + '" style="color:inherit;text-decoration:none;">' + safeName + '</a></h5>' +
                     '<div class="wd-rec-price-row">' +
                         '<span class="wd-rec-price">₹' + Number(p.price || 2999).toLocaleString('en-IN') + '</span>' +
-                        '<button class="wd-rec-add-btn" onclick="window.addRecToWishlist(' + p.id + ')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> <span>SAVE</span></button>' +
+                        '<button class="wd-rec-add-btn" onclick="window.addRecToWishlist(' + safePid + ')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> <span>SAVE</span></button>' +
                     '</div>' +
                 '</div>';
             }).join('');
@@ -182,14 +199,27 @@
                     '<button type="button" class="wd-clear-btn" onclick="window.clearAllWishlist()">Clear</button>' +
                 '</div>' +
             '</div>';
+            var escWdItem = function(s) {
+                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+            };
+            var safeWdItemImg = function(u) {
+                var s = String(u || '').trim();
+                if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+                return '/assets/images/no-image.svg';
+            };
             items.forEach(function(item, idx) {
-                var imgUrl = item.image || '/assets/images/no-image.svg';
+                var imgUrl = safeWdItemImg(item.image);
+                var safeItemName = escWdItem(item.name || 'Ethnic Wear');
+                var safeItemId = parseInt(item.id, 10) || 0;
+                var metaParts = [escWdItem(item.category || 'Ethnic Wear')];
+                if (item.fabric) metaParts.push(escWdItem(item.fabric));
+                if (item.color) metaParts.push(escWdItem(item.color));
 
                 html += '<div class="wd-item" data-index="' + idx + '">' +
-                    '<a href="/product.php?id=' + item.id + '"><img src="' + imgUrl + '" alt="' + item.name + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
+                    '<a href="/product.php?id=' + safeItemId + '"><img src="' + escWdItem(imgUrl) + '" alt="' + safeItemName + '" class="wd-item-img" decoding="async" loading="lazy" /></a>' +
                     '<div class="wd-item-info">' +
-                        '<h4 class="wd-item-title"><a href="/product.php?id=' + item.id + '" style="color:inherit;text-decoration:none;">' + item.name + '</a></h4>' +
-                        '<span class="wd-item-meta">' + (item.category || 'Ethnic Wear') + (item.fabric ? ' &bull; ' + item.fabric : '') + (item.color ? ' &bull; ' + item.color : '') + '</span>' +
+                        '<h4 class="wd-item-title"><a href="/product.php?id=' + safeItemId + '" style="color:inherit;text-decoration:none;">' + safeItemName + '</a></h4>' +
+                        '<span class="wd-item-meta">' + metaParts.join(' &bull; ') + '</span>' +
                         '<span class="wd-item-price">₹' + Number(item.price || 0).toLocaleString('en-IN') + (item.old_price && item.old_price > item.price ? ' <span class="wd-item-old">₹' + Number(item.old_price).toLocaleString('en-IN') + '</span>' : '') + '</span>' +
                         '<div class="wd-actions">' +
                             '<button class="wd-move-bag-btn" onclick="window.moveToBag(' + idx + ')"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg> <span>MOVE TO BAG</span></button>' +
@@ -311,20 +341,34 @@
 
     window.moveToBag = function(idx) {
         window.wishlistState = loadWishlist();
-        if (!window.wishlistState[idx]) return;
-        var item = window.wishlistState.splice(idx, 1)[0];
-        saveWishlist(window.wishlistState);
-        window.renderWishlist();
+        var item = window.wishlistState[idx];
+        if (!item) return;
 
-        if (typeof window.dtRemoveWishlistItem === 'function' && item && item.id) {
-            window.dtRemoveWishlistItem(item.id);
-        }
+        var addedDirectly = false;
         if (typeof window.dtSmartAdd === 'function') {
-            window.dtSmartAdd(item);
+            var res = window.dtSmartAdd(item);
+            // If dtSmartAdd opened Quick View for option picking (returns false/undefined with QV open), keep item saved in wishlist!
+            var qvOpen = !!(document.getElementById('quickViewOverlay') && document.getElementById('quickViewOverlay').classList.contains('open'));
+            addedDirectly = res === true || !qvOpen;
         } else if (typeof window.dtAddToCart === 'function') {
             window.dtAddToCart(item, { qty: 1, openDrawer: true });
+            addedDirectly = true;
         } else if (typeof window.addToCart === 'function') {
             window.addToCart(item);
+            addedDirectly = true;
+        }
+
+        if (addedDirectly) {
+            window.wishlistState = loadWishlist();
+            var rmIdx = window.wishlistState.findIndex(function(x) { return x && String(x.id) === String(item.id); });
+            if (rmIdx > -1) {
+                window.wishlistState.splice(rmIdx, 1);
+                saveWishlist(window.wishlistState);
+                window.renderWishlist();
+            }
+            if (typeof window.dtRemoveWishlistItem === 'function' && item.id) {
+                window.dtRemoveWishlistItem(item.id);
+            }
         }
         window.closeWishlistDrawer();
     };
@@ -420,8 +464,8 @@
         }
     });
 
-    /* Initial sync call */
-    setTimeout(function() {
+    /* Initial sync call (only if DOM already parsed, avoiding duplicate render on load) */
+    if (document.readyState !== 'loading') {
         window.renderWishlist();
-    }, 50);
+    }
 })();

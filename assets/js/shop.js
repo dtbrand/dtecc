@@ -2749,7 +2749,9 @@
             refreshShopCategoriesLive();
         }
 
-        setInterval(refreshShopLiveAll, 15000);
+        setInterval(function () {
+            if (!document.hidden) refreshShopLiveAll();
+        }, 60000);
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) refreshShopLiveAll();
         });

@@ -452,7 +452,7 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
 
     // 2. Chunked Cloudflare KV (fast partial chunk reads for large videos)
     if (env.KV) {
-        const manifestRaw = await env.KV.get(manifestKeyFor(fileKey));
+        const manifestRaw = await env.KV.get(manifestKeyFor(fileKey), { cacheTtl: 86400 });
         if (manifestRaw) {
             let manifest = null;
             try {
@@ -483,7 +483,10 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
                     async start(controller) {
                         try {
                             for (const c of needed) {
-                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), { type: 'arrayBuffer' });
+                                const buf = await kv.get(chunkKeyFor(fileKey, c.index), {
+                                    type: 'arrayBuffer',
+                                    cacheTtl: 86400,
+                                });
                                 if (!buf) {
                                     controller.error(new Error(`Missing media chunk ${c.index}`));
                                     return;
@@ -515,7 +518,10 @@ export async function readCloudObjectRange(env, fileKey, rangeHeader = null, hea
         }
 
         // 3. Single Cloudflare KV blob
-        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, { type: 'arrayBuffer' });
+        const res = await env.KV.getWithMetadata(`blob:${fileKey}`, {
+            type: 'arrayBuffer',
+            cacheTtl: 86400,
+        });
         if (res && res.value) {
             const u8 = new Uint8Array(res.value);
             const totalSize = u8.byteLength;

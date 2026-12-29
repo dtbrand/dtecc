@@ -86,13 +86,20 @@
             startScrollLeft = track.scrollLeft;
         });
 
-        window.addEventListener('mouseup', function() {
+        if (track.dataset.dtSliderBound === '1') return;
+        track.dataset.dtSliderBound = '1';
+        var onMouseUp = function() {
+            if (!document.body.contains(track)) {
+                window.removeEventListener('mouseup', onMouseUp);
+                return;
+            }
             if (isDown) {
                 isDown = false;
                 track.classList.remove('active-drag');
                 setTimeout(function() { isPaused = false; }, 1800);
             }
-        });
+        };
+        window.addEventListener('mouseup', onMouseUp);
 
         track.addEventListener('mousemove', function(e) {
             if (!isDown) return;
@@ -137,16 +144,26 @@
 
             var fullList = products.slice(0, 6);
 
+            var escCd = function(s) {
+                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+            };
+            var safeCdImg = function(u) {
+                var s = String(u || '').trim();
+                if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+                return '/assets/images/no-image.svg';
+            };
             var sliderCardsHtml = fullList.map(function(p) {
-                var imgSrc = p.image || p.img || '/assets/images/no-image.svg';
+                var imgSrc = safeCdImg(p.image || p.img);
+                var safeName = escCd(p.name || 'Ethnic Attire');
+                var safePid = parseInt(p.id, 10) || 0;
                 return '<div class="cd-rec-card">' +
                     '<div class="cd-rec-img-wrap">' +
-                        '<img src="' + imgSrc + '" alt="' + (p.name || 'Ethnic Attire') + '" class="cd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
+                        '<img src="' + escCd(imgSrc) + '" alt="' + safeName + '" class="cd-rec-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'/assets/images/no-image.svg\';" />' +
                     '</div>' +
-                    '<h5 class="cd-rec-title">' + (p.name || 'Ethnic Attire') + '</h5>' +
+                    '<h5 class="cd-rec-title">' + safeName + '</h5>' +
                     '<div class="cd-price-row">' +
                         '<span class="cd-rec-price">₹' + Number(p.price || 0).toLocaleString('en-IN') + '</span>' +
-                        '<button class="cd-rec-add-btn" onclick="window.addRecToCart(' + p.id + ')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> <span>ADD</span></button>' +
+                        '<button class="cd-rec-add-btn" onclick="window.addRecToCart(' + safePid + ')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> <span>ADD</span></button>' +
                     '</div>' +
                 '</div>';
             }).join('');
@@ -215,7 +232,8 @@
             items.forEach(function(item, idx) {
                 var pid = parseInt(item.product_id || item.id, 10) || 0;
                 var liveProd = liveCatList.find(function(lp) { return lp && parseInt(lp.id, 10) === pid; }) || null;
-                var isFullSet = String(item.selling_type || item.product_type || (liveProd && liveProd.selling_type) || '').toLowerCase() === 'full_set';
+                var stRaw = String(item.selling_type || item.product_type || (liveProd && liveProd.selling_type) || '').toLowerCase();
+                var isFullSet = stRaw === 'full_set' || stRaw === 'set';
                 var liveActiveVars = (liveProd && Array.isArray(liveProd.variants))
                     ? liveProd.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
                     : [];
@@ -640,8 +658,8 @@
         }
     });
 
-    /* Initial sync call */
-    setTimeout(function() {
+    /* Initial sync call (only if DOM already parsed, avoiding duplicate render on load) */
+    if (document.readyState !== 'loading') {
         window.renderCart();
-    }, 50);
+    }
 })();

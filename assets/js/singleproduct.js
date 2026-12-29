@@ -1202,9 +1202,9 @@
                         idx +
                         '" data-kind="video">' +
                         '<div class="pdp-lb-video-wrap">' +
-                        '<video src="' +
+                        '<video data-src="' +
                         item.src +
-                        '" controls autoplay playsinline webkit-playsinline preload="auto" style="background:#0f0d0a;"></video>' +
+                        '" controls playsinline webkit-playsinline preload="none" style="background:#0f0d0a;"></video>' +
                         '</div>' +
                         '</div>'
                     );
@@ -1214,7 +1214,7 @@
                         idx +
                         '" data-kind="embed">' +
                         '<div class="pdp-lb-video-wrap">' +
-                        '<iframe src="' +
+                        '<iframe data-src="' +
                         item.src +
                         '" title="' +
                         item.title +
@@ -1286,14 +1286,18 @@
             lbOverlay.setAttribute('aria-hidden', 'true');
             if (typeof window.syncPdpModalState === 'function') window.syncPdpModalState();
 
-            // Pause all videos
+            // Pause & unload all videos/iframes so background downloads stop immediately
             if (lbSlider) {
                 lbSlider.querySelectorAll('video').forEach(function (v) {
-                    v.pause();
+                    try { v.pause(); } catch (_e) {}
+                    if (v.getAttribute('src')) {
+                        v.removeAttribute('src');
+                    }
                 });
                 lbSlider.querySelectorAll('iframe').forEach(function (f) {
-                    var s = f.src;
-                    f.src = s;
+                    if (f.getAttribute('src')) {
+                        f.removeAttribute('src');
+                    }
                 });
             }
             window.resetLightboxZoom();
@@ -1323,14 +1327,25 @@
             });
         }
 
-        // Manage video play/pause
+        // Manage lazy video/embed attach + play/pause
         lbSlider.querySelectorAll('.pdp-lb-slide').forEach(function (sl, i) {
             var vid = sl.querySelector('video');
             if (vid) {
                 if (i === lbCurrentIdx) {
+                    var ds = vid.getAttribute('data-src');
+                    if (ds && !vid.getAttribute('src')) vid.setAttribute('src', ds);
                     vid.play().catch(function () {});
                 } else {
-                    vid.pause();
+                    try { vid.pause(); } catch (_e) {}
+                }
+            }
+            var ifr = sl.querySelector('iframe');
+            if (ifr) {
+                if (i === lbCurrentIdx) {
+                    var fds = ifr.getAttribute('data-src');
+                    if (fds && !ifr.getAttribute('src')) ifr.setAttribute('src', fds);
+                } else if (ifr.getAttribute('src')) {
+                    ifr.removeAttribute('src');
                 }
             }
         });

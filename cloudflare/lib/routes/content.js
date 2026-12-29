@@ -578,8 +578,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             return jsonResponse({ success: true, message: 'CMS content published live in Cloudflare D1.' });
         }
 
-        const showAllContent =
-            session.isAdmin || url.searchParams.has('all') || url.searchParams.has('include_inactive');
+        const showAllContent = Boolean(session.isAdmin);
         const filterWhere = showAllContent ? '' : " WHERE status = 'active'";
         const [
             banners,

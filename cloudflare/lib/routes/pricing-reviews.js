@@ -115,10 +115,10 @@ async function recalcProductRating(env, productId) {
         .catch(() => {});
 }
 
-function enrichReviewRow(r) {
+function enrichReviewRow(r, isAdminReq = false) {
     const photos = parseSafeMediaList(r.photos_json);
     const videos = parseSafeMediaList(r.videos_json);
-    return {
+    const row = {
         ...r,
         user_id: Number(r.user_id || 0),
         city: String(r.city || '').trim() || 'India',
@@ -127,6 +127,12 @@ function enrichReviewRow(r) {
         has_media: photos.length > 0 || videos.length > 0,
         store_reply: r.admin_reply || '',
     };
+    if (!isAdminReq) {
+        delete row.customer_email;
+        delete row.customer_phone;
+        delete row.rejection_reason;
+    }
+    return row;
 }
 
 export async function handlePricingReviewsRoutes(request, url, env, session, path, deps) {
@@ -561,7 +567,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     "SELECT * FROM reviews WHERE status = 'approved' ORDER BY id DESC LIMIT 50"
                 ).all();
             }
-            const enriched = (rows.results || []).map(enrichReviewRow);
+            const enriched = (rows.results || []).map((r) => enrichReviewRow(r, isAdminReq));
             let stats = null;
             if (isAdminReq) {
                 const stRow = await env.DB.prepare(
