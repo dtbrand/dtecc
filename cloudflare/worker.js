@@ -1739,7 +1739,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi7');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-quick-view.js?v=ex4');
+        '/assets/js/dt-shared-quick-view.js?v=ex5');
+    html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-drawer-helpers.js?v=dh2');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-cart-drawer.js?v=ex4');
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
@@ -1753,11 +1755,11 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
         '/assets/js/ai-help.js?v=ai3');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt14');
+        '/assets/js/dt-b2b-core.js?v=wlt15');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc9');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc8');
+        '/assets/js/retailer.js?v=lc9');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
         '/assets/js/wholesale.js?v=lc8');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,

@@ -3448,7 +3448,7 @@
                 title +
                 '" class="card-img' +
                 (hasPhoto ? '' : ' card-img-empty') +
-                '" loading="lazy" onerror="this.src=\'/assets/images/placeholder-product.svg\'">' +
+                '" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/placeholder-product.svg\'">' +
                 '</a>' +
                 badgeHtml +
                 '<button type="button" class="card-wishlist-btn" data-id="' +

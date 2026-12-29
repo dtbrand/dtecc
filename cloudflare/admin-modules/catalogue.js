@@ -148,7 +148,7 @@
                                         '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px;text-align:center;">' +
                                         '<img src="' +
                                         esc(img) +
-                                        '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:100%;height:120px;object-fit:cover;border-radius:4px;margin-bottom:6px;">' +
+                                        '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:100%;height:120px;object-fit:cover;border-radius:4px;margin-bottom:6px;">' +
                                         '<div style="font-size:11.5px;font-weight:700;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                                         esc(p.title || p.name || 'Product') +
                                         '</div>' +
@@ -209,7 +209,7 @@
                                       '"></td>' +
                                       '<td><img src="' +
                                       esc(img) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:36px;height:36px;border-radius:4px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:36px;height:36px;border-radius:4px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
                                       '<td><a href="/admin/catalogue/categories/view.php?id=' +
                                       cid +
                                       '" style="font-weight:700;color:#181512;text-decoration:none;font-size:12.5px;">' +
@@ -283,7 +283,7 @@
                                       cid +
                                       '"><img src="' +
                                       esc(cImg(c.image)) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" class="dt-coll-banner" alt="' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" class="dt-coll-banner" alt="' +
                                       esc(c.name) +
                                       '"><div class="dt-coll-body"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><h4 style="margin:0 0 4px 0;font-size:13.5px;font-weight:800;color:#181512;">' +
                                       esc(c.name) +
@@ -346,7 +346,7 @@
                                       '"></td>' +
                                       '<td><img src="' +
                                       esc(cImg(col.image_url)) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:40px;height:28px;border-radius:3px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:40px;height:28px;border-radius:3px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
                                       '<td><a href="/admin/catalogue/collections/view.php?id=' +
                                       id +
                                       '" style="font-weight:700;color:#181512;text-decoration:none;font-size:12.5px;">' +
@@ -430,7 +430,7 @@
                                                     gripSvg +
                                                     '</span><img src="' +
                                                     esc(cImg(sc.image, cImg(c.image))) +
-                                                    '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:22px;height:22px;border-radius:3px;object-fit:cover;"><span style="font-weight:600;font-size:12px;">' +
+                                                    '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:22px;height:22px;border-radius:3px;object-fit:cover;"><span style="font-weight:600;font-size:12px;">' +
                                                     esc(sc.name) +
                                                     '</span></div><div class="dt-tree-actions" style="display:flex;align-items:center;gap:6px;"><button type="button" class="dt-btn-action-sm pale-gold" onclick="window.DT_HIERARCHY.moveUp(\'' +
                                                     snId +
@@ -459,7 +459,7 @@
                                       (cSubs.length ? '\u2212' : '+') +
                                       '</button><img src="' +
                                       esc(cImg(c.image)) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:26px;height:26px;border-radius:4px;object-fit:cover;"><div><a href="/admin/products/categories/view.php?id=' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:26px;height:26px;border-radius:4px;object-fit:cover;"><div><a href="/admin/products/categories/view.php?id=' +
                                       cid +
                                       '" style="color:#181512;text-decoration:none;font-size:12.5px;font-weight:700;">' +
                                       esc(c.name) +
@@ -513,7 +513,7 @@
                                       '"></td>' +
                                       '<td><img src="' +
                                       esc(cImg(s.image)) +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:32px;height:32px;border-radius:4px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:32px;height:32px;border-radius:4px;object-fit:cover;border:1px solid #e2e8f0;"></td>' +
                                       '<td><strong>' +
                                       esc(s.name) +
                                       '</strong></td>' +
@@ -725,7 +725,7 @@
                                           '\')">' +
                                           '<div style="display:flex;align-items:center;gap:8px;min-width:0;"><img src="' +
                                           esc(pPhoto) +
-                                          '" onerror="this.src=\'/assets/images/no-image.svg\';" style="width:28px;height:28px;border-radius:4px;object-fit:cover;flex-shrink:0;"><div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+                                          '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" style="width:28px;height:28px;border-radius:4px;object-fit:cover;flex-shrink:0;"><div style="min-width:0;"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                                           esc(pTitle) +
                                           '</strong><div style="font-size:10px;color:#64748b;">' +
                                           esc(pSku) +
@@ -870,7 +870,7 @@
                                       esc(bImg) +
                                       '" class="dt-banner-preview" alt="' +
                                       esc(b.title || 'Banner') +
-                                      '" onerror="this.src=\'/assets/images/no-image.svg\';"></div>' +
+                                      '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"></div>' +
                                       '<div class="dt-banner-content">' +
                                       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><strong style="font-size:13px;color:#181512;">' +
                                       esc(b.title || 'Untitled Banner') +
@@ -1091,7 +1091,7 @@
                                           '</span>' +
                                           '<img src="' +
                                           esc(cImg(mp.primary_image)) +
-                                          '" onerror="this.src=\'/assets/images/no-image.svg\';" class="dt-merch-img" alt="' +
+                                          '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" class="dt-merch-img" alt="' +
                                           esc(mTitle) +
                                           '">' +
                                           '<strong style="font-size:12px;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +

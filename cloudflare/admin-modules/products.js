@@ -268,7 +268,7 @@
                                           esc(img) +
                                           '" alt="' +
                                           esc(title) +
-                                          '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid rgba(212,175,55,0.45);" onerror="this.src=\'/assets/images/no-image.svg\';">'
+                                          '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid rgba(212,175,55,0.45);" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">'
                                         : '<img src="/assets/images/no-image.svg" alt="" style="width:38px;height:38px;object-fit:contain;border-radius:4px;border:1px dashed #cbd5e1;padding:4px;opacity:0.6;">';
                                     var ratingVal = (p.rating != null ? Number(p.rating) : 4.8).toFixed(1);
                                     var revCnt = Number(p.reviews_count || 0);
@@ -450,7 +450,7 @@
                                           esc(img) +
                                           '" alt="' +
                                           esc(title) +
-                                          '" class="dt-ws-card-img" onerror="this.src=\'/assets/images/no-image.svg\';">'
+                                          '" class="dt-ws-card-img" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">'
                                         : '<img src="/assets/images/no-image.svg" alt="' +
                                           esc(title) +
                                           '" class="dt-ws-card-img" style="object-fit:contain;padding:26px;opacity:0.55;">';
@@ -996,7 +996,7 @@
                                         esc(img) +
                                         '" style="width:42px;height:42px;object-fit:' +
                                         (firstPhoto(p) ? 'cover' : 'contain') +
-                                        ';border-radius:4px;border:1px solid #D4AF37;" onerror="this.src=\'/assets/images/no-image.svg\';"><div><a href="/admin/products/edit.php?id=' +
+                                        ';border-radius:4px;border:1px solid #D4AF37;" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"><div><a href="/admin/products/edit.php?id=' +
                                         pid +
                                         '" style="font-weight:700;color:#181512;text-decoration:none;display:block;">' +
                                         esc(p.title) +
@@ -1053,7 +1053,7 @@
                                           esc(img) +
                                           '" class="dt-ws-card-img" style="object-fit:' +
                                           (hasImg ? 'cover' : 'contain') +
-                                          ';" onerror="this.src=\'/assets/images/no-image.svg\';"><div style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;"><div><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="adm-badge gold" style="font-size:10px;">' +
+                                          ';" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"><div style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;"><div><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="adm-badge gold" style="font-size:10px;">' +
                                           esc(p.sku || 'No SKU') +
                                           '</span>' +
                                           (p.fabric
@@ -2113,7 +2113,7 @@
                                       vid +
                                       '"></td><td style="padding:8px;"><img src="' +
                                       esc(img) +
-                                      '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid #D4AF37;" onerror="this.src=\'/assets/images/no-image.svg\';"></td><td style="padding:10px 12px;"><a href="/admin/products/edit.php?id=' +
+                                      '" style="width:38px;height:38px;object-fit:cover;border-radius:4px;border:1px solid #D4AF37;" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"></td><td style="padding:10px 12px;"><a href="/admin/products/edit.php?id=' +
                                       pid +
                                       '" style="font-size:13px;font-weight:700;color:#181512;text-decoration:none;">' +
                                       esc(pTitle) +
@@ -2199,7 +2199,7 @@
                                                 esc(fUrl) +
                                                 '" alt="' +
                                                 esc(fname) +
-                                                '" class="dt-media-card-img" onerror="this.src=\'/assets/images/no-image.svg\';">') +
+                                                '" class="dt-media-card-img" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">') +
                                           '<span class="dt-media-badge-format">' +
                                           esc(fmt) +
                                           '</span><span class="dt-media-badge-size">' +

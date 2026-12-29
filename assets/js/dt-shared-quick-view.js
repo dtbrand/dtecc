@@ -280,12 +280,12 @@
             var loadAttr = idx === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
             slidesHtml +=
                 '<div class="qv-slide-img-wrap">' +
-                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + loadAttr + ' />' +
+                    '<img class="qv-slide-img" src="' + escQv(imgUrl) + '" alt="' + escQv(prodTitle) + ' - View ' + (idx + 1) + '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + loadAttr + ' />' +
                 '</div>';
             dotsHtml += '<div class="qv-dot ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '"></div>';
             thumbsHtml +=
                 '<div class="qv-thumb ' + (idx === 0 ? 'active' : '') + '" data-idx="' + idx + '">' +
-                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + (idx < 4 ? 'loading="eager"' : 'loading="lazy"') + ' />' +
+                    '<img src="' + escQv(imgUrl) + '" alt="Thumb ' + (idx + 1) + '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" decoding="async" ' + (idx < 4 ? 'loading="eager"' : 'loading="lazy"') + ' />' +
                 '</div>';
         });
 

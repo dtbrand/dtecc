@@ -383,7 +383,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     var pCatSafe = escHeaderHtml(p.category || '');
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="mobile-sugg-product-card">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="mobile-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="mobile-sugg-details" style="min-width:0;flex:1;">' +
                             '<div class="mobile-sugg-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + highlightedTitle + '</div>' +
                             (p.fabric
@@ -403,7 +403,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
                     var pTitle = p.title || p.name;
                     var highlightedTitle = highlightKeywords(pTitle, q);
                     html += '<a href="' + escHeaderHtml(p.url) + '" class="dt-sugg-product-item">' +
-                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
+                            '<img src="' + escHeaderHtml(p.image || '/assets/images/no-image.svg') + '" class="dt-sugg-thumb" alt="' + escHeaderHtml(pTitle) + '" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" decoding="async" />' +
                             '<div class="dt-sugg-info" style="min-width:0;flex:1;">' +
                             '<div class="dt-sugg-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + highlightedTitle + '</div>' +
                             '<div class="dt-sugg-meta">' +

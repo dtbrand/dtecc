@@ -451,7 +451,7 @@
                                     '<td><div class="dt-item-prod-cell">' +
                                     '<img src="' +
                                     esc(it.primary_image || it.image || '/assets/images/product1.webp') +
-                                    '" onerror="this.src=\'/assets/images/product1.webp\'" class="dt-item-img">' +
+                                    '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\'" class="dt-item-img">' +
                                     '<div class="dt-item-meta">' +
                                     '<a href="/admin/products/view.php?id=' +
                                     Number(it.product_id || 1) +

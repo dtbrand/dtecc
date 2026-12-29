@@ -4493,7 +4493,7 @@ window.openRetailerVariantPicker = function (prod) {
     bd.innerHTML =
         '<div class="dt-rv-sheet" role="dialog" aria-modal="true" aria-label="Choose Size & Color">' +
         '<div class="dt-rv-head">' +
-        '<img src="' + escH(img) + '" alt="' + escH(name) + '" class="dt-rv-img" onerror="this.src=\'/assets/images/no-image.svg\'" />' +
+        '<img src="' + escH(img) + '" alt="' + escH(name) + '" class="dt-rv-img" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\'" />' +
         '<div><h4 class="dt-rv-title">' + escH(name) + '</h4>' +
         (sku ? '<div class="dt-rv-sku">SKU: ' + escH(sku) + '</div>' : '') +
         '<div><span class="dt-rv-price">₹' + price.toLocaleString('en-IN') + '</span>' +
