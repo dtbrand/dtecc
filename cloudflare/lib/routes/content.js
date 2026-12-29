@@ -217,13 +217,18 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 const items = Array.isArray(body.items)
                     ? body.items
                     : safeParseJsonArray(body.items || body.order || '[]');
+                const stmts = [];
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
                     const bid = Number(typeof it === 'object' ? it.id : it);
                     const ord = Math.max(0, Number(typeof it === 'object' ? (it.display_order ?? i + 1) : i + 1));
                     if (bid > 0) {
-                        await env.DB.prepare('UPDATE banners SET display_order = ? WHERE id = ?').bind(ord, bid).run();
+                        stmts.push(env.DB.prepare('UPDATE banners SET display_order = ? WHERE id = ?').bind(ord, bid));
                     }
+                }
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+                    else for (const s of stmts) await s.run();
                 }
                 return jsonResponse({ success: true, message: 'Banners reordered live in D1.' });
             }
@@ -473,15 +478,22 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             }
             if (action === 'save_orders') {
                 const ordersObj = body.order && typeof body.order === 'object' ? body.order : {};
-                let updated = 0;
+                const stmts = [];
                 for (const [secId, ordVal] of Object.entries(ordersObj)) {
                     const sid = Number(secId);
                     if (sid > 0) {
-                        await env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?')
-                            .bind(Math.max(0, Number(ordVal || 0)), sid)
-                            .run();
-                        updated++;
+                        stmts.push(
+                            env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?').bind(
+                                Math.max(0, Number(ordVal || 0)),
+                                sid
+                            )
+                        );
                     }
+                }
+                let updated = stmts.length;
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+                    else for (const s of stmts) await s.run();
                 }
                 return jsonResponse({ success: true, updated, message: 'Homepage section order saved in D1.' });
             }
@@ -540,14 +552,21 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         'merchandising'
                     )
                     .run();
+                const stmts = [];
                 for (const it of items) {
                     const rawId = Number(String(it.id || '').replace(/[^0-9]/g, ''));
                     if (rawId > 0) {
-                        await env.DB.prepare('UPDATE products SET is_featured = ? WHERE id = ?')
-                            .bind(it.pinned ? 1 : 0, rawId)
-                            .run()
-                            .catch(() => null);
+                        stmts.push(
+                            env.DB.prepare('UPDATE products SET is_featured = ? WHERE id = ?').bind(
+                                it.pinned ? 1 : 0,
+                                rawId
+                            )
+                        );
                     }
+                }
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts).catch(() => null);
+                    else for (const s of stmts) await s.run().catch(() => null);
                 }
                 return jsonResponse({
                     success: true,

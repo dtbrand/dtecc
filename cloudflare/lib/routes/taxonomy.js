@@ -1110,12 +1110,16 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                 const sumRes = await env.DB.prepare(
                     'SELECT pv.product_id, COALESCE(SUM(pv.stock_qty), 0) AS total_stock FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id GROUP BY pv.product_id'
                 ).all();
-                let synced = 0;
-                for (const r of sumRes.results || []) {
-                    await env.DB.prepare('UPDATE products SET stock_qty = ? WHERE id = ?')
-                        .bind(Math.max(0, Number(r.total_stock || 0)), Number(r.product_id))
-                        .run();
-                    synced++;
+                const stmts = (sumRes.results || []).map((r) =>
+                    env.DB.prepare('UPDATE products SET stock_qty = ? WHERE id = ?').bind(
+                        Math.max(0, Number(r.total_stock || 0)),
+                        Number(r.product_id)
+                    )
+                );
+                const synced = stmts.length;
+                if (stmts.length > 0) {
+                    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+                    else for (const s of stmts) await s.run();
                 }
                 return jsonResponse({
                     success: true,
