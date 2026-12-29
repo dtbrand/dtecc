@@ -111,6 +111,30 @@
         }
     }
 
+    var _pausedBgVideos = [];
+    function pauseBackgroundPageVideos() {
+        _pausedBgVideos = [];
+        document.querySelectorAll('video').forEach(function(v) {
+            if (v.closest && v.closest('#reelsModalOverlay')) return;
+            if (!v.paused) {
+                _pausedBgVideos.push(v);
+                try { v.pause(); } catch (_e) {}
+            }
+        });
+    }
+    function resumeBackgroundPageVideos() {
+        var list = _pausedBgVideos.slice();
+        _pausedBgVideos = [];
+        list.forEach(function(v) {
+            try {
+                if (v && v.isConnected && v.paused) {
+                    var p = v.play && v.play();
+                    if (p && typeof p.catch === 'function') p.catch(function() {});
+                }
+            } catch (_e) {}
+        });
+    }
+
     function detachSlideMedia(slide) {
         if (!slide) return;
         var v = slide.querySelector('video');
@@ -494,6 +518,8 @@
         overlay.classList.add('open');
         overlay.setAttribute('aria-hidden', 'false');
         document.body.classList.add('reels-open', 'reels-modal-open');
+        // V4c: Pause Hero & all background page videos so 100% bandwidth & decoder go to ONE active Reel!
+        pauseBackgroundPageVideos();
         if (typeof window.dtSyncBodyScrollLock === 'function') window.dtSyncBodyScrollLock();
         else document.body.style.overflow = 'hidden';
         updateMuteIcon();
@@ -510,14 +536,10 @@
         _warmedSlideIdx = -1;
         if (slides[safeStart]) {
             slides[safeStart].scrollIntoView({ behavior: 'auto' });
-            // Start active Reel SYNCHRONOUSLY inside user tap gesture (never block autoplay behind streams.json fetch!)
+            // Start ONLY the active Reel synchronously inside user tap gesture — zero competing next-slide download on startup!
             playSlide(slides[safeStart]);
             recordWatchedProduct(allReelEntries[safeStart].product);
-            // Warm manifest silently in background + immediately prepare next slide metadata on non-metered connections
             loadStreamsManifest();
-            if (slides[safeStart + 1] && !getNetworkProfile().metered) {
-                warmSlideAhead(slides[safeStart + 1], safeStart + 1);
-            }
         }
         return true;
     }
@@ -582,6 +604,7 @@
                 detachSlideMedia(slide);
             });
         }
+        resumeBackgroundPageVideos();
     };
 
     function warmSlideAhead(slide, idx) {
@@ -596,7 +619,7 @@
         var nPicked = pickRendition(nEntry, getNetworkProfile(), { originalUrl: origUrl });
         if (nPicked.kind === 'mp4' || nPicked.kind === 'original') {
             if (!nVid.getAttribute('src')) {
-                nVid.setAttribute('preload', 'auto');
+                nVid.setAttribute('preload', 'metadata');
                 nVid.setAttribute('src', nPicked.url);
                 nVid.dataset.dtAttached = '1';
                 nVid.dataset.dtKind = nPicked.kind;
@@ -769,9 +792,9 @@
             if (video.duration && pBar) {
                 pBar.style.width = ((video.currentTime / video.duration) * 100) + '%';
             }
-            // Warm AT MOST 1 next slide once current video has >= 4s buffered on a healthy connection
+            // Warm AT MOST 1 next slide (metadata only!) once current video is PLAYING and has >= 4s buffered on a healthy connection
             try {
-                if (video.buffered && video.buffered.length > 0) {
+                if (!video.paused && video.readyState >= 3 && video.buffered && video.buffered.length > 0) {
                     var ahead = video.buffered.end(video.buffered.length - 1) - video.currentTime;
                     if (shouldWarmNext(getNetworkProfile(), ahead, _warmedSlideIdx, idx + 1)) {
                         var track = document.getElementById('reelsTrack');

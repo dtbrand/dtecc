@@ -3301,9 +3301,7 @@
                     var noImg = rImg === '/assets/images/no-image.svg';
                     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
                     var isLowNet = Boolean(conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || ''))));
-                    var coverHtml = useVideoCover
-                        ? '<video data-src="' + escHomeAttr(vidUrl) + '" class="reel-img reel-cover-video" muted playsinline webkit-playsinline loop preload="' + (isLowNet ? 'none' : 'metadata') + '" disablepictureinpicture style="background:#0f0d0a;"></video>'
-                        : '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />';
+                    var coverHtml = '<img src="' + escHomeAttr(rImg) + '" alt="' + escHomeAttr(rName) + '" class="reel-img" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';"' + (noImg ? ' style="opacity:.45;"' : '') + ' />';
                     return (
                         '<div class="home-reel-card" data-product-id="' + escHomeAttr(pid) + '" onclick="if(typeof window.openReelByProductId===\'function\'){window.openReelByProductId(' + pid + ');}else if(typeof window.openReelsModal===\'function\'){window.openReelsModal(0);}" role="button" tabindex="0">' +
                         '<div class="reel-media-box">' +
@@ -3322,34 +3320,11 @@
                     );
                 }).join('');
 
-                // Adaptive Lazy-Stream + Auto-play: ONLY attach video src & play when actually visible (massive low-internet boost!)
-                if (typeof IntersectionObserver !== 'undefined') {
-                    if (window._dtReelCoverObserver) {
-                        try { window._dtReelCoverObserver.disconnect(); } catch {}
-                    }
-                    var _conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                    var _verySlowNet = Boolean(_conn && (_conn.saveData || /^(slow-2g|2g)$/i.test(String(_conn.effectiveType || ''))));
-                    window._dtReelCoverObserver = new IntersectionObserver(function (entries) {
-                        entries.forEach(function (ent) {
-                            var v = ent.target;
-                            if (ent.isIntersecting) {
-                                if (!v.getAttribute('src') && v.dataset.src) {
-                                    v.setAttribute('src', v.dataset.src);
-                                    v.setAttribute('preload', _verySlowNet ? 'metadata' : 'auto');
-                                    if (typeof v.load === 'function') v.load();
-                                }
-                                if (!_verySlowNet && ent.intersectionRatio >= 0.35) {
-                                    var p = v.play && v.play();
-                                    if (p && typeof p.catch === 'function') p.catch(function () {});
-                                }
-                            } else if (v.pause) {
-                                v.pause();
-                            }
-                        });
-                    }, { rootMargin: '160px 0px', threshold: [0, 0.35] });
-                    rTrack.querySelectorAll('video.reel-cover-video').forEach(function (v) {
-                        window._dtReelCoverObserver.observe(v);
-                    });
+                // V4c: Home Reels strip renders crisp instant product posters ONLY (zero competing background MP4 downloads & zero black screens).
+                // Full-screen Reels modal owns 100% of bandwidth for ONE active video at a time.
+                if (window._dtReelCoverObserver) {
+                    try { window._dtReelCoverObserver.disconnect(); } catch {}
+                    window._dtReelCoverObserver = null;
                 }
             }
             if (typeof window.syncReelsScrollbar === 'function') window.syncReelsScrollbar();
