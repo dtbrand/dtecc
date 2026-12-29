@@ -1262,7 +1262,8 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     }
 
     let html = rewriteOriginUrls(rawTemplate, url);
-    const savedAddresses = addrRes.results || [];
+    const isSavedView = extraOptions.isSavedView === true;
+    const savedAddresses = isSavedView ? [] : (addrRes.results || []);
     const products = catalogData.products;
     const taxonomy = catalogData.taxonomy;
     const activeProductIds = catalogData.activeIds;
@@ -1270,8 +1271,8 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const availableCategories = taxonomy.available_categories;
     const availableSubCategories = taxonomy.available_subcategories;
 
-    const csrfToken = await signToken({ sid: session.sid, exp: Date.now() + 86400000 }, secret);
-    const userPayload = session.user ? { ...session.user, role: storefrontRole } : null;
+    const csrfToken = isSavedView ? '' : await signToken({ sid: session.sid, exp: Date.now() + 86400000 }, secret);
+    const userPayload = isSavedView ? null : (session.user ? { ...session.user, role: storefrontRole } : null);
 
     const pdpProduct = extraOptions.pdpProduct || null;
     const pdpVideos = Array.isArray(extraOptions.pdpVideos) ? extraOptions.pdpVideos : [];
@@ -1729,14 +1730,26 @@ ${pdpBootstrapLines}
     // Immutable JS assets need a new URL on every exported checkout surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi5');
+    html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-shared-reels.js?v=v4a');
+    html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
+        '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd14" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd15" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd14');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd15');
+    }
+    if (isSavedView) {
+        html = injectBeforeFirstTag(
+            html,
+            '</head>',
+            '<meta name="dt-saved-view" content="1"><script>window.DT_SAVED_VIEW=true;window.DT_LOGGED_USER=null;window.DT_AUTH_USER=null;window.DT_CURRENT_USER=null;window.DT_CSRF_TOKEN="";</script>'
+        );
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-saved-view.js?v=v4a" defer></script>');
     }
 
-    // Inject live D1 B2B portal data immediately before portal JS controllers load
-    const b2bScript = await buildB2bHydrationScript(url, env, session, templateName, savedAddresses, personalLink);
+    // Inject live D1 B2B portal data immediately before portal JS controllers load (never on saved guest views)
+    const b2bScript = isSavedView ? '' : await buildB2bHydrationScript(url, env, session, templateName, savedAddresses, personalLink);
     if (b2bScript) {
         const b2bScriptMarker =
             templateName === 'wholesale.html'
@@ -1755,15 +1768,20 @@ ${pdpBootstrapLines}
     headers.set('content-type', 'text/html; charset=utf-8');
     headers.set(
         'cache-control',
-        isLightInfoPage && !session.user && !session.sidNew
-            ? 'public, max-age=60, stale-while-revalidate=600'
-            : 'private, no-cache, must-revalidate'
+        isSavedView
+            ? 'no-store'
+            : isLightInfoPage && !session.user && !session.sidNew
+              ? 'public, max-age=60, stale-while-revalidate=600'
+              : 'private, no-cache, must-revalidate'
     );
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-frame-options', 'SAMEORIGIN');
     headers.set('referrer-policy', 'strict-origin-when-cross-origin');
     headers.set('x-dt-edge', 'cloudflare-workers-d1-kv');
-    if (session.sidNew) {
+    if (isSavedView) {
+        headers.set('x-dt-pwa-saved-view', '1');
+        headers.set('x-dt-saved-view-ts', new Date().toISOString());
+    } else if (session.sidNew) {
         headers.append('set-cookie', buildCookieHeader(SID_COOKIE, session.sid, 86400 * 30, true));
     }
 
@@ -1807,7 +1825,7 @@ async function handleSitemap(url, env) {
     });
 }
 
-async function handleProductPage(url, env, session) {
+async function handleProductPage(url, env, session, extraOpts = {}) {
     const path = url.pathname;
     const rawId = (url.searchParams.get('id') || '').trim();
     const idParam = /^\d+$/.test(rawId) ? Number(rawId) : 0;
@@ -1878,6 +1896,7 @@ async function handleProductPage(url, env, session) {
     return servePageTemplate(url, env, session, tplName, {
         pdpProduct,
         pdpVideos,
+        isSavedView: extraOpts.isSavedView === true,
         statusCode: isFullSetGate ? 403 : 200,
     });
 }
@@ -2281,6 +2300,39 @@ export default {
                     message: 'Thank you! Our Surat concierge team will reply shortly.',
                     email_notification: emailNotification,
                 });
+            }
+
+            // 7b. Isolated Guest Saved-View Renderer for PWA V4 (reuses REAL storefront renderers, rejects cookies/auth/private paths)
+            if (path === '/__dt-pwa/v4/view') {
+                if (request.method !== 'GET') {
+                    return jsonResponse({ success: false, message: 'GET only' }, 405);
+                }
+                if (request.headers.get('x-dt-pwa-saved-view') !== '1') {
+                    return jsonResponse({ success: false, message: 'Missing saved-view marker.' }, 403);
+                }
+                if (request.headers.get('cookie') || request.headers.get('authorization')) {
+                    return jsonResponse({ success: false, message: 'Credentials not allowed on saved-view endpoint.' }, 403);
+                }
+                const rawTarget = String(url.searchParams.get('path') || '/').trim();
+                if (!rawTarget.startsWith('/') || rawTarget.startsWith('//')) {
+                    return jsonResponse({ success: false, message: 'Invalid relative path.' }, 400);
+                }
+                const targetUrl = new URL(rawTarget, url.origin);
+                if (targetUrl.origin !== url.origin) {
+                    return jsonResponse({ success: false, message: 'Cross-origin target rejected.' }, 403);
+                }
+                const tPath = targetUrl.pathname;
+                const guestSession = { user: null, isAdmin: false, userRole: 'guest', storefrontRole: 'guest', sid: '', sidNew: false };
+                if (tPath === '/' || tPath === '/index.php' || tPath === '/index.html') {
+                    return servePageTemplate(targetUrl, env, guestSession, 'index.html', { isSavedView: true });
+                }
+                if (tPath === '/shop' || tPath === '/shop.php') {
+                    return servePageTemplate(targetUrl, env, guestSession, 'shop.html', { isSavedView: true });
+                }
+                if (tPath === '/product' || tPath === '/product.php' || tPath.startsWith('/product/')) {
+                    return handleProductPage(targetUrl, env, guestSession, { isSavedView: true });
+                }
+                return jsonResponse({ success: false, message: 'Route not eligible for public saved view.' }, 403);
             }
 
             // 8. Product Detail Pages

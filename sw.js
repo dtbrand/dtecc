@@ -1,24 +1,28 @@
 /**
- * sw.js — DT Brand's PWA Service Worker v16
+ * sw.js — DT Brand's PWA Service Worker v17 (PWA V4: Real Same-Storefront Offline Views)
  *
  * Guarantees:
- * - Never falsely shows "Offline" on normal 2-6s mobile 4G/5G page loads (10s online / 8s Save-Data; instant offline only when navigator.onLine===false or network fails).
- * - Offline shell NEVER hangs on "Loading saved items" (1.2s IDB fail-open timeout + one-shot online auto-recovery).
- * - Zero caching of /api/*, /admin*, /sw.js, Range requests, videos, signed URLs, private/no-store responses,
- *   or role-specific HTML (Home, Shop, PDP, Cart, Checkout, Account, B2B portals).
- * - Navigation preload & fetch share ONE bounded deadline (no duplicate parallel requests, preserves real 4xx/5xx).
- * - Media & metadata cache bounded by count (240), age (7 days), and approximate bytes (24 MiB).
- * - Safe upgrade: retires only obsolete `dt-brands-*` caches; never forces reloads during checkout.
+ * - Serves REAL server-rendered isolated guest DT Brand views (Home, Shop, visited Products) offline
+ *   via `/__dt-pwa/v4/view` stored in `VIEWS_CACHE` (18 views, 16 MiB, 3 MB/page, 7 days, product eviction first).
+ * - Never shows a separate dark parallel catalog grid when saved storefront views exist.
+ * - Never caches authenticated responses, /api/*, /admin*, Range, videos, HLS playlists, or signed URLs.
+ * - Generous deadlines (10s online / 8s Save-Data) eliminate false-offline screens on normal 2-6s mobile loads.
+ * - Safe upgrade: retires only obsolete `dt-brands-*` caches; leaves drafts & unrelated caches untouched.
  */
-const SHELL_CACHE = 'dt-brands-shell-v16';
-const MEDIA_CACHE = 'dt-brands-media-v16';
-const HTML_CACHE = 'dt-brands-html-v16';
-const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
+const SHELL_CACHE = 'dt-brands-shell-v17';
+const MEDIA_CACHE = 'dt-brands-media-v17';
+const HTML_CACHE = 'dt-brands-html-v17';
+const VIEWS_CACHE = 'dt-brands-views-v17';
+const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE, VIEWS_CACHE];
 
 const MAX_MEDIA_ENTRIES = 240;
 const MAX_MEDIA_BYTES = 24 * 1024 * 1024;
 const MAX_MEDIA_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_HTML_ENTRIES = 40;
+const MAX_VIEWS_ENTRIES = 18;
+const MAX_VIEWS_BYTES = 16 * 1024 * 1024;
+const MAX_VIEW_PAGE_BYTES = 3 * 1024 * 1024;
+const VIEW_REFRESH_AGE_MS = 15 * 60 * 1000;
 const NAV_TIMEOUT_MS = 10000;
 const NAV_TIMEOUT_SAVE_DATA_MS = 8000;
 
@@ -32,6 +36,7 @@ const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.webp',
+    '/assets/js/dt-saved-view.js?v=v4a',
 ];
 
 const OFFLINE_APP_HTML = String.raw`<!DOCTYPE html>
@@ -285,9 +290,163 @@ function offlineResponse(timedOut) {
         headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'x-dt-offline-shell': timedOut ? 'v16-timeout' : 'v16-offline',
+            'x-dt-offline-shell': timedOut ? 'v17-timeout' : 'v17-offline',
         },
     });
+}
+
+function canonicalViewKey(rawPath) {
+    try {
+        const u = new URL(String(rawPath || '/'), self.location.origin);
+        if (u.origin !== self.location.origin) return null;
+        const p = u.pathname;
+        if (p === '/' || p === '/index.php' || p === '/index.html') return '/__dt_view__:/';
+        if (p === '/shop' || p === '/shop.php') return '/__dt_view__:/shop';
+        if (p === '/product' || p === '/product.php') {
+            const id = u.searchParams.get('id');
+            const slug = u.searchParams.get('slug');
+            const sku = u.searchParams.get('sku');
+            if (id && /^\d+$/.test(id)) return `/__dt_view__:/product.php?id=${id}`;
+            if (slug) return `/__dt_view__:/product/${encodeURIComponent(slug.toLowerCase())}`;
+            if (sku) return `/__dt_view__:/product.php?sku=${encodeURIComponent(sku.toLowerCase())}`;
+            return null;
+        }
+        if (p.startsWith('/product/') && p.length > '/product/'.length) {
+            return `/__dt_view__:/product/${encodeURIComponent(decodeURIComponent(p.slice('/product/'.length)).replace(/^\/+|\/+$/g, '').toLowerCase())}`;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+async function trimViewsCache() {
+    try {
+        const cache = await caches.open(VIEWS_CACHE);
+        const keys = await cache.keys();
+        const now = Date.now();
+        const entries = [];
+        for (const req of keys) {
+            const res = await cache.match(req);
+            if (!res) continue;
+            const tsRaw = res.headers.get('x-dt-saved-view-ts');
+            const savedAt = tsRaw ? Date.parse(tsRaw) || now : now;
+            if (now - savedAt > MAX_MEDIA_AGE_MS) {
+                await cache.delete(req);
+                continue;
+            }
+            const len = Number(res.headers.get('x-dt-view-bytes') || res.headers.get('content-length') || 0) || 0;
+            const u = new URL(req.url);
+            const isCore = u.pathname === '/__dt_view__:/' || u.pathname === '/__dt_view__:/shop';
+            entries.push({ req, savedAt, len, isCore });
+        }
+        // Retire product snapshots BEFORE Home or Shop
+        entries.sort((a, b) => (a.isCore === b.isCore ? a.savedAt - b.savedAt : a.isCore ? 1 : -1));
+        let total = entries.reduce((s, e) => s + e.len, 0);
+        while (entries.length > MAX_VIEWS_ENTRIES || (total > MAX_VIEWS_BYTES && entries.length > 0)) {
+            const drop = entries.shift();
+            if (!drop) break;
+            total -= drop.len;
+            await cache.delete(drop.req);
+        }
+    } catch {
+        /* ignore eviction errors */
+    }
+}
+
+async function prepareSavedView(rawPath) {
+    const viewKey = canonicalViewKey(rawPath);
+    if (!viewKey) return false;
+    const targetPath = viewKey.slice('/__dt_view__:'.length);
+    try {
+        const cache = await caches.open(VIEWS_CACHE);
+        const existing = await cache.match(viewKey);
+        if (existing) {
+            const tsRaw = existing.headers.get('x-dt-saved-view-ts');
+            const savedAt = tsRaw ? Date.parse(tsRaw) || 0 : 0;
+            if (savedAt && Date.now() - savedAt < VIEW_REFRESH_AGE_MS) return true;
+        }
+        const fetchUrl = `/__dt-pwa/v4/view?path=${encodeURIComponent(targetPath)}`;
+        const res = await fetch(fetchUrl, {
+            method: 'GET',
+            credentials: 'omit',
+            cache: 'no-store',
+            headers: { 'X-DT-PWA-Saved-View': '1' },
+        });
+        if (!res || !res.ok || res.status !== 200) return false;
+        if (res.headers.get('x-dt-pwa-saved-view') !== '1') return false;
+        const ct = String(res.headers.get('content-type') || '').toLowerCase();
+        if (!ct.includes('text/html')) return false;
+        const html = await res.text();
+        if (html.length > MAX_VIEW_PAGE_BYTES) return false;
+        await cache.put(
+            viewKey,
+            new Response(html, {
+                status: 200,
+                headers: {
+                    'content-type': 'text/html; charset=utf-8',
+                    'cache-control': 'no-store',
+                    'x-dt-pwa-saved-view': '1',
+                    'x-dt-saved-view-ts': res.headers.get('x-dt-saved-view-ts') || new Date().toISOString(),
+                    'x-dt-view-bytes': String(html.length),
+                },
+            })
+        );
+        await trimViewsCache();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function resolveOfflineView(url, timedOut) {
+    const cache = await caches.open(VIEWS_CACHE);
+    const key = canonicalViewKey(url.pathname + url.search);
+    if (key) {
+        const exact = await cache.match(key);
+        if (exact) {
+            return new Response(await exact.text(), {
+                status: 200,
+                headers: {
+                    'content-type': 'text/html; charset=utf-8',
+                    'cache-control': 'no-store',
+                    'x-dt-pwa-saved-view': '1',
+                    'x-dt-offline-shell': timedOut ? 'v17-saved-timeout' : 'v17-saved-view',
+                },
+            });
+        }
+    }
+    const isProductReq = url.pathname === '/product' || url.pathname === '/product.php' || url.pathname.startsWith('/product/');
+    if (isProductReq) {
+        const fallbackView = (await cache.match('/__dt_view__:/shop')) || (await cache.match('/__dt_view__:/'));
+        if (fallbackView) {
+            const rawHtml = await fallbackView.text();
+            const marked = rawHtml.replace(/<html\b([^>]*)>/i, '<html$1 data-dt-saved-missing="1">');
+            return new Response(marked, {
+                status: 200,
+                headers: {
+                    'content-type': 'text/html; charset=utf-8',
+                    'cache-control': 'no-store',
+                    'x-dt-pwa-saved-view': '1',
+                    'x-dt-saved-missing-item': '1',
+                    'x-dt-offline-shell': 'v17-saved-missing',
+                },
+            });
+        }
+    }
+    const shell = await caches.open(SHELL_CACHE);
+    const storedOffline = await shell.match('/__dt_offline__');
+    if (storedOffline) {
+        return new Response(await storedOffline.text(), {
+            status: 200,
+            headers: {
+                'content-type': 'text/html; charset=utf-8',
+                'cache-control': 'no-store',
+                'x-dt-offline-shell': timedOut ? 'v17-timeout' : 'v17-offline',
+            },
+        });
+    }
+    return offlineResponse(timedOut);
 }
 
 self.addEventListener('install', (event) => {
@@ -343,6 +502,8 @@ self.addEventListener('message', (event) => {
         self.skipWaiting();
     } else if (data.type === 'DT_SW_PURGE_PRIVATE') {
         event.waitUntil(caches.delete(HTML_CACHE).catch(() => null));
+    } else if (data.type === 'DT_SW_PREPARE_VIEW' && data.path) {
+        event.waitUntil(prepareSavedView(data.path));
     }
 });
 
@@ -378,19 +539,7 @@ self.addEventListener('fetch', (event) => {
             (async () => {
                 // Instant offline fast-path when device genuinely reports offline (zero dead wait)
                 if (typeof self.navigator !== 'undefined' && self.navigator.onLine === false && !isStaticPublicInfo) {
-                    const shellOff = await caches.open(SHELL_CACHE);
-                    const storedOff = await shellOff.match('/__dt_offline__');
-                    if (storedOff) {
-                        return new Response(await storedOff.text(), {
-                            status: 200,
-                            headers: {
-                                'content-type': 'text/html; charset=utf-8',
-                                'cache-control': 'no-store',
-                                'x-dt-offline-shell': 'v16-offline',
-                            },
-                        });
-                    }
-                    return offlineResponse(false);
+                    return resolveOfflineView(url, false);
                 }
                 // Single bounded deadline shared by event.preloadResponse AND fallback fetch (S04, S05)
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -452,23 +601,11 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 // Dynamic / role-specific HTML (/, /shop, /product.php, cart, checkout, account, B2B):
-                // Network-only when online (never caches personalized HTML); preserves real 4xx/5xx/redirects.
+                // Network-only when online (never caches personalized HTML); offline serves REAL saved guest storefront view!
                 try {
                     return await withDeadline(fetchViaPreloadOrNetwork);
                 } catch {
-                    const shell = await caches.open(SHELL_CACHE);
-                    const storedOffline = await shell.match('/__dt_offline__');
-                    if (storedOffline) {
-                        return new Response(await storedOffline.text(), {
-                            status: 200,
-                            headers: {
-                                'content-type': 'text/html; charset=utf-8',
-                                'cache-control': 'no-store',
-                                'x-dt-offline-shell': timedOut ? 'v16-timeout' : 'v16-offline',
-                            },
-                        });
-                    }
-                    return offlineResponse(timedOut);
+                    return resolveOfflineView(url, timedOut);
                 }
             })()
         );
@@ -496,8 +633,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. Static CSS & JS: Stale-While-Revalidate (only cacheable public 200 responses)
-    if (url.pathname.startsWith('/assets/') && /\.(css|js)$/i.test(url.pathname)) {
+    // 3. Static CSS, JS & Reels streams manifest: Stale-While-Revalidate (only cacheable public 200 responses)
+    if (
+        (url.pathname.startsWith('/assets/') && /\.(css|js)$/i.test(url.pathname)) ||
+        url.pathname === '/assets/reels/streams.json'
+    ) {
         event.respondWith(
             caches.open(SHELL_CACHE).then(async (cache) => {
                 const cached = await cache.match(req);

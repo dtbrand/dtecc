@@ -1276,10 +1276,51 @@
         } catch { /* ignore */ }
     }
 
+    function scheduleSavedViewWarm() {
+        try {
+            if (window.DT_SAVED_VIEW === true || document.querySelector('meta[name="dt-saved-view"]')) return;
+            if (navigator.onLine === false) return;
+            if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+            var path = location.pathname || '/';
+            var search = location.search || '';
+            var isPublic =
+                path === '/' ||
+                path === '/index.php' ||
+                path === '/index.html' ||
+                path === '/shop' ||
+                path === '/shop.php' ||
+                path === '/product' ||
+                path === '/product.php' ||
+                path.indexOf('/product/') === 0;
+            if (!isPublic) return;
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            var isMetered = Boolean(conn && (conn.saveData || /^(slow-2g|2g|3g)$/i.test(String(conn.effectiveType || ''))));
+            var targets = [path + (path.indexOf('/product') === 0 ? search : '')];
+            if (!isMetered) {
+                if (targets.indexOf('/') === -1) targets.push('/');
+                if (targets.indexOf('/shop') === -1) targets.push('/shop');
+            }
+            var sendWarm = function () {
+                if (!navigator.serviceWorker.controller) return;
+                targets.forEach(function (t) {
+                    try {
+                        navigator.serviceWorker.controller.postMessage({ type: 'DT_SW_PREPARE_VIEW', path: t });
+                    } catch (_e) {}
+                });
+            };
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(sendWarm, { timeout: 3500 });
+            } else {
+                setTimeout(sendWarm, 1800);
+            }
+        } catch (_e) {}
+    }
+
     function bootStorefrontPwa() {
         dismissInitialSplash();
         syncStorefrontLive();
         registerPwaServiceWorker();
+        scheduleSavedViewWarm();
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bootStorefrontPwa, { once: true });

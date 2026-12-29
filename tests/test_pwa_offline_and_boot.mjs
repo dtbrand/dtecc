@@ -3,7 +3,7 @@
  * Automated local verification suite for DT Brand PWA Master Upgrade:
  * - Single-owner welcome screen (exact visuals, zero logo, zero min delay, fail-open, cold/warm/back/checkout/browser rules)
  * - Manifest & icon dimensions
- * - Service Worker v16 lifecycle, offline browsing shell, unseen/sensitive recovery, bypass & privacy rules
+ * - Service Worker v17 lifecycle, offline browsing shell, unseen/sensitive recovery, bypass & privacy rules
  * - IndexedDB public projection allowlist (zero private/role price leakage)
  * - Cart & wishlist offline draft partitioning, explicit add/remove intent, dedup & reconnect checks
  * - 5-run cold/warm boot simulation timing report
@@ -136,7 +136,7 @@ await test('cold/warm/browser/back/checkout/blocked-storage splash guard simulat
     console.log(`     boot guard timing (5 runs): cold median=${coldMed.toFixed(3)}ms, warm median=${warmMed.toFixed(3)}ms`);
 });
 
-console.log('\n3. Service Worker v16 Offline, Bypass, Upgrade & Privacy Rules');
+console.log('\n3. Service Worker v17 Offline, Bypass, Upgrade & Privacy Rules');
 function makeSwSandbox(opts = {}) {
     const cachesMap = new Map();
     const listeners = {};
@@ -188,21 +188,21 @@ function makeSwSandbox(opts = {}) {
     return { listeners, cachesMap, ctx };
 }
 
-await test('SW v16 installs core shell and retires only obsolete dt-brands-* caches', async () => {
+await test('SW v17 installs core shell and retires only obsolete dt-brands-* caches', async () => {
     const sb = makeSwSandbox();
     sb.cachesMap.set('dt-brands-shell-v13', new Map());
     sb.cachesMap.set('third-party-keep', new Map());
     let waitP;
     sb.listeners.install({ waitUntil: (p) => (waitP = p) });
     await waitP;
-    assert.ok(sb.cachesMap.has('dt-brands-shell-v16'));
-    assert.ok(sb.cachesMap.get('dt-brands-shell-v16').has('/__dt_offline__'));
+    assert.ok(sb.cachesMap.has('dt-brands-shell-v17'));
+    assert.ok(sb.cachesMap.get('dt-brands-shell-v17').has('/__dt_offline__'));
     sb.listeners.activate({ waitUntil: (p) => (waitP = p) });
     await waitP;
     assert.ok(!sb.cachesMap.has('dt-brands-shell-v13'), 'old dt-brands cache retired');
     assert.ok(sb.cachesMap.has('third-party-keep'), 'unrelated cache preserved');
 });
-await test('SW v16 fails install safely if required precache fails', async () => {
+await test('SW v17 fails install safely if required precache fails', async () => {
     const sb = makeSwSandbox({
         fetch: async () => new Response('err', { status: 500 }),
     });
@@ -210,7 +210,7 @@ await test('SW v16 fails install safely if required precache fails', async () =>
     sb.listeners.install({ waitUntil: (p) => (waitP = p) });
     await assert.rejects(() => waitP);
 });
-await test('SW v16 bypasses /api, /admin, /sw.js, Range, signed URLs, and videos', async () => {
+await test('SW v17 bypasses /api, /admin, /sw.js, Range, signed URLs, and videos', async () => {
     const sb = makeSwSandbox();
     const bypassUrls = [
         'http://127.0.0.1:8787/api/products.php',
@@ -237,7 +237,7 @@ await test('SW v16 bypasses /api, /admin, /sw.js, Range, signed URLs, and videos
     });
     assert.equal(rangeResponded, false, 'must bypass Range requests');
 });
-await test('SW v16 preserves real 404/500 and returns offline shell when network fails', async () => {
+await test('SW v17 preserves real 404/500 and returns offline shell when network fails', async () => {
     const sb404 = makeSwSandbox({ fetch: async () => new Response('missing', { status: 404 }) });
     let respP;
     sb404.listeners.fetch({
@@ -263,13 +263,13 @@ await test('SW v16 preserves real 404/500 and returns offline shell when network
     assert.ok(html.includes('dt_pwa_offline_v1'));
     assert.ok(!html.includes('icon-192'), 'no logo in offline shell');
 });
-await test('SW v16 purges HTML cache on DT_SW_PURGE_PRIVATE', async () => {
+await test('SW v17 purges HTML cache on DT_SW_PURGE_PRIVATE', async () => {
     const sb = makeSwSandbox();
-    sb.cachesMap.set('dt-brands-html-v16', new Map([['/about-us', new Response('x')]]));
+    sb.cachesMap.set('dt-brands-html-v17', new Map([['/about-us', new Response('x')]]));
     let p;
     sb.listeners.message({ data: { type: 'DT_SW_PURGE_PRIVATE' }, waitUntil: (x) => (p = x) });
     await p;
-    assert.ok(!sb.cachesMap.has('dt-brands-html-v16'));
+    assert.ok(!sb.cachesMap.has('dt-brands-html-v17'));
 });
 
 console.log('\n4. IndexedDB Public Projection, Back Dismiss, Draft Partitioning & Checkout Guard');
@@ -398,14 +398,14 @@ await test('instantSplashBody mounts once, dismisses immediately on DOMContentLo
     rmTimer.fn();
     assert.equal(inserted, null, 'overlay removed from DOM cleanly');
 });
-await test('SW v16 media cache evicts entries older than 7 days via trimCache', async () => {
+await test('SW v17 media cache evicts entries older than 7 days via trimCache', async () => {
     const oldDate = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toUTCString();
     const freshDate = new Date().toUTCString();
     const sb = makeSwSandbox({
         fetch: async () => new Response('img', { status: 200, headers: { 'content-type': 'image/webp', date: freshDate } }),
     });
     const media = sb.cachesMap;
-    media.set('dt-brands-media-v16', new Map([
+    media.set('dt-brands-media-v17', new Map([
         ['http://127.0.0.1:8787/media/old.webp', new Response('old', { status: 200, headers: { 'content-type': 'image/webp', date: oldDate, 'content-length': '100' } })],
     ]));
     const waiters = [];
@@ -418,7 +418,7 @@ await test('SW v16 media cache evicts entries older than 7 days via trimCache', 
     const res = await respP;
     assert.equal(res.status, 200);
     await Promise.all(waiters);
-    assert.ok(!media.get('dt-brands-media-v16').has('http://127.0.0.1:8787/media/old.webp'), 'expired media evicted');
+    assert.ok(!media.get('dt-brands-media-v17').has('http://127.0.0.1:8787/media/old.webp'), 'expired media evicted');
 });
 await test('dt-cart-sync.js reconciles pending offline drafts BEFORE server hydrate overwrite', () => {
     const hydIdx = cartJs.indexOf('function hydrateFromServer()');

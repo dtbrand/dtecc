@@ -236,14 +236,14 @@ await check('S06', 'Activate deletes only obsolete dt-brands-* caches and preser
         initialCaches: {
             'dt-brands-shell-v13': {},
             'dt-brands-media-v14': {},
-            'dt-brands-shell-v16': {},
+            'dt-brands-shell-v17': {},
             'other-app-v1': { '/keep': new Response('keep') },
         },
     });
     await h.runActivate();
     assert.equal(h.store.has('dt-brands-shell-v13'), false);
     assert.equal(h.store.has('dt-brands-media-v14'), false);
-    assert.equal(h.store.has('dt-brands-shell-v16'), true);
+    assert.equal(h.store.has('dt-brands-shell-v17'), true);
     assert.equal(h.store.has('other-app-v1'), true);
 });
 
@@ -274,8 +274,8 @@ await check('S08', 'Freshly precached icon in SHELL_CACHE serves offline on FIRS
     // Simulate offline now
     const hOff = createSwHarness({
         initialCaches: {
-            'dt-brands-shell-v16': {
-                '/assets/images/icon-192.png?v=3': h.store.get('dt-brands-shell-v16').get('/assets/images/icon-192.png?v=3'),
+            'dt-brands-shell-v17': {
+                '/assets/images/icon-192.png?v=3': h.store.get('dt-brands-shell-v17').get('/assets/images/icon-192.png?v=3'),
             },
         },
         fetchImpl: async () => { throw new Error('offline'); },
@@ -308,7 +308,7 @@ await check('S10', 'HLS playlist under /media/ (.m3u8 and extensionless mpegurl)
     assert.equal(r1.intercepted, false);
     const r2 = await h.runFetch(h.makeReq('/media/stream-playlist'));
     assert.equal(r2.intercepted, true);
-    const mc = h.store.get('dt-brands-media-v16');
+    const mc = h.store.get('dt-brands-media-v17');
     assert.equal(mc && mc.has('/media/stream-playlist'), false);
 });
 
@@ -317,7 +317,7 @@ await check('S11', 'no-store thumbnail never enters MEDIA_CACHE', async () => {
         fetchImpl: async () => new Response('IMG', { status: 200, headers: { 'content-type': 'image/webp', 'cache-control': 'no-store' } }),
     });
     await h.runFetch(h.makeReq('/media/products/secret.webp'));
-    const mc = h.store.get('dt-brands-media-v16');
+    const mc = h.store.get('dt-brands-media-v17');
     assert.equal(mc ? mc.size : 0, 0);
 });
 
@@ -332,14 +332,14 @@ await check('S12', 'Private/no-store and Vary: Cookie info page never enters HTM
     });
     await h.runFetch(h.makeReq('/privacy', { mode: 'navigate', headers: { accept: 'text/html' } }));
     await h.runFetch(h.makeReq('/terms', { mode: 'navigate', headers: { accept: 'text/html' } }));
-    const hc = h.store.get('dt-brands-html-v16');
+    const hc = h.store.get('dt-brands-html-v17');
     assert.equal(hc ? hc.size : 0, 0);
 });
 
 await check('S13', 'Previously fetched versioned CSS serves offline from SHELL_CACHE', async () => {
     const h = createSwHarness({
         initialCaches: {
-            'dt-brands-shell-v16': {
+            'dt-brands-shell-v17': {
                 '/assets/css/shop.css?v=1': new Response('.card{color:gold}', { status: 200, headers: { 'content-type': 'text/css' } }),
             },
         },
@@ -355,7 +355,7 @@ await check('S14', 'HTTP 206 Partial Content media never enters MEDIA_CACHE', as
         fetchImpl: async () => new Response('PART', { status: 206, headers: { 'content-type': 'image/jpeg' } }),
     });
     await h.runFetch(h.makeReq('/media/products/part.jpg'));
-    const mc = h.store.get('dt-brands-media-v16');
+    const mc = h.store.get('dt-brands-media-v17');
     assert.equal(mc ? mc.size : 0, 0);
 });
 
@@ -657,7 +657,7 @@ await check('V2-05', 'Reversible offline writes switch stops new writes without 
     assert.match(cartSrc, /dt_pwa_offline_writes_disabled/);
     assert.match(cartSrc, /Couldn't save on this device\. Keep this screen open\./);
     assert.match(cartSrc, /window\.dtResolveCartConflict/);
-    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd14/);
+    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd15/);
 });
 
 await check('V2-06', 'Inline <script> blocks in sw.js OFFLINE_APP_HTML and worker.js splash parse cleanly', () => {
