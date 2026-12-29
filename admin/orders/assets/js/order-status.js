@@ -268,24 +268,29 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
-                .then((r) => r.json())
-                .catch((err) => console.log('Order cancel network sync:', err));
-
-            const badge = document.getElementById(`statusBadge_${orderId}`);
-            if (badge) {
-                badge.className = 'dt-status-badge cancelled';
-                badge.innerHTML = `<span class="dt-status-dot"></span><span>Cancelled</span>`;
-            }
-
-            if (window.DT_ORDERS && window.DT_ORDERS.orders) {
-                const targetOrder = window.DT_ORDERS.orders.find((o) => o.id === orderId);
-                if (targetOrder) targetOrder.status = 'cancelled';
-            }
-
-            this.closeCancelModal();
-            if (window.DT_ORDERS) {
-                window.DT_ORDERS.showToast(`Order ${orderId} cancelled (${reason})`);
-            }
+                .then((r) => r.json().catch(() => ({})).then((d) => ({ ok: r.ok, d })))
+                .then(({ ok, d }) => {
+                    if (!ok || !d || d.success === false) {
+                        if (window.DT_ORDERS) window.DT_ORDERS.showToast((d && d.message) || 'Failed to cancel order.', 'error');
+                        return;
+                    }
+                    const badge = document.getElementById(`statusBadge_${orderId}`);
+                    if (badge) {
+                        badge.className = 'dt-status-badge cancelled';
+                        badge.innerHTML = `<span class="dt-status-dot"></span><span>Cancelled</span>`;
+                    }
+                    if (window.DT_ORDERS && window.DT_ORDERS.orders) {
+                        const targetOrder = window.DT_ORDERS.orders.find((o) => o.id === orderId);
+                        if (targetOrder) targetOrder.status = 'cancelled';
+                    }
+                    this.closeCancelModal();
+                    if (window.DT_ORDERS) {
+                        window.DT_ORDERS.showToast(`Order ${orderId} cancelled (${reason})`);
+                    }
+                })
+                .catch(() => {
+                    if (window.DT_ORDERS) window.DT_ORDERS.showToast('Network error while cancelling order.', 'error');
+                });
         },
 
         openDeleteModal: function (orderId) {

@@ -1071,7 +1071,7 @@
     function verifyRealConnectivityAndSync() {
         if (_dtVerifyingConn) return;
         _dtVerifyingConn = true;
-        fetch('/api/content.php?ping=1', { credentials: 'same-origin', cache: 'no-store' })
+        fetch('/api/health.php', { credentials: 'same-origin', cache: 'no-store' })
             .then(function (r) {
                 if (!r || !r.ok) throw new Error('offline');
                 updateOfflineNetBanner({ offline: false });

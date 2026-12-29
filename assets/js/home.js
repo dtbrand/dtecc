@@ -472,7 +472,7 @@
                         item.img +
                         '" alt="' +
                         item.label +
-                        '" loading="lazy" onerror="this.src=\'/assets/images/product1.png\'" />';
+                        '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\'" />';
                 } else if (item.type === 'all') {
                     circleContent =
                         '<span class="cat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg></span>';

@@ -3040,7 +3040,8 @@ window.showToast = window.showToast || function(msg, type) {
             <div class="dt-report-table-card" style="padding:24px; margin-bottom:24px;">
                 <h2 style="font-size:1.1rem; font-weight:800; margin-bottom:16px; color:#111827;">Configure Custom Report Export</h2>
 
-                <form method="GET" action="/admin/reports/export.php" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; align-items:end;">
+                <form method="GET" action="/api/reports.php" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; align-items:end;">
+                    <input type="hidden" name="action" value="export">
                     <div>
                         <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; text-transform:uppercase; margin-bottom:6px;">Select Report Entity</label>
                         <select name="type" class="dt-report-select" style="width:100%; height:40px; padding:8px 12px; border:1px solid #CBD5E1; border-radius:8px; font-size:0.85rem; font-weight:600; color:#111827; background:#FFFFFF;">

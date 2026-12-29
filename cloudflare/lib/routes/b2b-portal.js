@@ -1126,9 +1126,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
 
     if (action === 'export_catalog') {
         const format = String(body.format || url.searchParams.get('format') || 'json').toLowerCase();
-        const prods =
-            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all()).results ||
-            [];
+        const sql =
+            channel === 'reseller'
+                ? "SELECT * FROM products WHERE status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' ORDER BY id DESC"
+                : "SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC";
+        const prods = (await env.DB.prepare(sql).all()).results || [];
         const catalog = prods.map((r) => {
             const p = normalizeProduct(r, channel);
             return {
@@ -1162,9 +1164,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     }
 
     if (request.method === 'GET') {
-        const prods =
-            (await env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC").all()).results ||
-            [];
+        const sql =
+            channel === 'reseller'
+                ? "SELECT * FROM products WHERE status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' ORDER BY id DESC"
+                : "SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC";
+        const prods = (await env.DB.prepare(sql).all()).results || [];
         return jsonResponse({
             success: true,
             channel,

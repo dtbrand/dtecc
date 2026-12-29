@@ -603,11 +603,14 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             return jsonResponse({ success: false, message: 'Incomplete Razorpay verification payload.' }, 400);
         }
         const ordRow = await env.DB.prepare(
-            "SELECT id, total_amount, payment_status FROM orders WHERE UPPER(order_number) = ? AND payment_method='razorpay' LIMIT 1"
+            "SELECT id, customer_id, customer_phone, total_amount, payment_status FROM orders WHERE UPPER(order_number) = ? AND payment_method='razorpay' LIMIT 1"
         )
             .bind(orderNumber)
             .first();
         if (!ordRow) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+        if (!session.isAdmin && !ownsPayment(session, ordRow)) {
+            return jsonResponse({ success: false, message: 'Forbidden: order belongs to another account.' }, 403);
+        }
         const txBind = await env.DB.prepare(
             "SELECT id, amount FROM payment_transactions WHERE UPPER(order_number) = ? AND gateway = 'razorpay' AND gateway_order_id = ? ORDER BY id DESC LIMIT 1"
         )

@@ -383,7 +383,7 @@ async function handleAdminRoutes(request, url, env, session) {
         let html = getPreparedAdminHtml(`prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`, loginTpl.raw, url, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -611,7 +611,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
     }
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf14"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf31"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf31"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1736,7 +1736,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported storefront surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi6');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi7');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-quick-view.js?v=ex4');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
@@ -1744,19 +1744,21 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
-        '/assets/js/home.js?v=quick30');
+        '/assets/js/home.js?v=quick31');
     html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
         '/assets/js/shop.js?v=shop19');
     html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
-        '/assets/js/header.js?v=hdr2');
+        '/assets/js/header.js?v=hdr3');
+    html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
+        '/assets/js/ai-help.js?v=ai2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-b2b-core.js?v=wlt14');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc6');
+        '/assets/js/reseller.js?v=lc7');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc7');
+        '/assets/js/retailer.js?v=lc8');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
-        '/assets/js/wholesale.js?v=lc7');
+        '/assets/js/wholesale.js?v=lc8');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp25');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
@@ -1764,9 +1766,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd17" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd18" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd17');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd18');
     }
     if (isSavedView) {
         html = injectBeforeFirstTag(

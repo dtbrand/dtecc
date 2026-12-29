@@ -1058,10 +1058,6 @@ async function handleProducts(request, url, env, session, path) {
                     await Promise.all([
                         env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(pid).run().catch(() => null),
-                        env.DB.prepare('DELETE FROM product_colors WHERE product_id = ?').bind(pid).run().catch(() => null),
-                        env.DB.prepare('DELETE FROM product_sizes WHERE product_id = ?').bind(pid).run().catch(() => null),
-                        env.DB.prepare('DELETE FROM product_attributes WHERE product_id = ?').bind(pid).run().catch(() => null),
-                        env.DB.prepare('DELETE FROM product_brands WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM stock_alerts WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id = ?').bind(pid).run().catch(() => null),
                         env.DB.prepare('DELETE FROM reviews WHERE product_id = ?').bind(pid).run().catch(() => null),
@@ -1483,10 +1479,6 @@ async function handleProducts(request, url, env, session, path) {
                 await Promise.all([
                     env.DB.prepare('DELETE FROM product_media WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(targetId).run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_colors WHERE product_id = ?').bind(targetId).run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id = ?').bind(targetId).run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id = ?').bind(targetId).run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_brands WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM stock_alerts WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id = ?').bind(targetId).run().catch(() => null),
                     env.DB.prepare('DELETE FROM reviews WHERE product_id = ?').bind(targetId).run().catch(() => null),

@@ -898,7 +898,8 @@ async function handleOrders(request, url, env, session) {
             const deny = requireAdmin(session, 'update return status');
             if (deny) return deny;
             const rawRma = String(body.rma_number || '').replace(/[^0-9]/g, '');
-            const id = Number(body.id || 0) || (rawRma ? Math.max(0, Number(rawRma) - 1000) : 0);
+            const rawRmaNum = rawRma ? Number(rawRma) : 0;
+            const id = Number(body.id || 0) || (rawRmaNum > 1000 ? rawRmaNum - 1000 : rawRmaNum);
             const status = String(body.status || 'approved').trim();
             if (id <= 0) return jsonResponse({ success: false, message: 'Valid return ID required.' }, 400);
             const existing = await env.DB.prepare('SELECT * FROM returns WHERE id = ? LIMIT 1').bind(id).first();

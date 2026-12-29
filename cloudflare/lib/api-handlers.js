@@ -189,7 +189,15 @@ export async function evaluateCoupon(env, rawCode, subtotal, channel = 'all') {
     if (coupon.status !== 'active') {
         return { valid: false, discount: 0, message: 'This coupon is expired or inactive.' };
     }
-    if (coupon.channel && coupon.channel !== 'all' && channel !== 'all' && coupon.channel !== channel) {
+    const normCh = (v) => {
+        const s = String(v || 'all').trim().toLowerCase();
+        if (s === 'wholesaler') return 'wholesale';
+        if (s === 'customer') return 'retail';
+        return s || 'all';
+    };
+    const cCh = normCh(coupon.channel);
+    const rCh = normCh(channel);
+    if (cCh !== 'all' && rCh !== 'all' && cCh !== rCh) {
         return { valid: false, discount: 0, message: `Coupon ${code} is valid only for ${coupon.channel} orders.` };
     }
     const minOrder = Number(coupon.min_order_value || 0);
@@ -364,7 +372,7 @@ async function handleHealthAndDb(path, env, session, request) {
         await env.DB.prepare('PRAGMA optimize').run();
         const elapsedMs = Date.now() - t0;
         const perTable = tables.map((tbl) => ({
-            table: String(tbl?.name || ''),
+            table: String((typeof tbl === 'string' ? tbl : tbl?.name) || ''),
             status: 'not_applicable_d1_pragma_optimize',
             supported: false,
             message: 'D1/SQLite query planner statistics only; per-table defragmentation is not applicable.',

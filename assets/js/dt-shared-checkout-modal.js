@@ -562,7 +562,7 @@
 
             html += `
                 <div class="co-item-row">
-                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';" decoding="async" loading="lazy">
+                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" decoding="async" loading="lazy">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
                         <div class="co-item-meta">${coMeta}</div>
@@ -718,12 +718,13 @@
             return sum + (priceNum * (parseInt(item.qty || item.quantity || 1, 10) || 1));
         }, 0);
 
-        var resolvedChannel = 'customer';
+        var resolvedChannel = 'retail';
         if (window.DT_LOGGED_USER && (window.DT_LOGGED_USER.type || window.DT_LOGGED_USER.role)) {
             resolvedChannel = String(window.DT_LOGGED_USER.type || window.DT_LOGGED_USER.role).toLowerCase();
-            if (resolvedChannel === 'wholesale') resolvedChannel = 'wholesaler';
+            if (resolvedChannel === 'wholesaler') resolvedChannel = 'wholesale';
+            if (resolvedChannel === 'customer') resolvedChannel = 'retail';
         } else if (window.location.pathname.indexOf('wholesale') !== -1) {
-            resolvedChannel = 'wholesaler';
+            resolvedChannel = 'wholesale';
         } else if (window.location.pathname.indexOf('retailer') !== -1) {
             resolvedChannel = 'retailer';
         } else if (window.location.pathname.indexOf('reseller') !== -1) {
@@ -1173,7 +1174,8 @@
             w.left = false;
             paymentTools(false);
         }
-        w.opened = Date.now();
+        if (!w.startedAt) w.startedAt = w.opened || Date.now();
+        w.opened = w.startedAt;
         checkUpi();
     }
     document.addEventListener('visibilitychange', function() {
@@ -1502,6 +1504,11 @@
             var script = document.createElement('script');
             script.src = 'https://checkout.razorpay.com/v1/checkout.js';
             script.onload = openRzp;
+            script.onerror = function() {
+                coIsPlacingOrder = false;
+                setPlaceOrderButtonState(false, activePaymentMethod);
+                showCoNotice('Could not load Razorpay checkout. Please check your internet connection and retry.', 'error');
+            };
             document.head.appendChild(script);
         } else {
             openRzp();
@@ -1544,7 +1551,7 @@
                   `🛍️ *ORDERED ITEMS:*\n${itemsTxt}` +
                   `───────────────\n` +
                   `✨ *GRAND TOTAL:* ₹${order.amount.toLocaleString('en-IN')}\n` +
-                  `💳 *Payment Method:* ${activePaymentMethod.toUpperCase()}` + (refId ? ` (Ref/UTR: ${refId})` : '') + `\n` +
+                  `💳 *Payment Method:* ${(order.reviewOnly ? 'DIRECT_UPI' : activePaymentMethod.toUpperCase())}` + (refId ? ` (Ref/UTR: ${refId})` : '') + `\n` +
                   `Please confirm order booking and dispatch tracking. Thank you! 🙏`;
 
         var waUrl = `https://api.whatsapp.com/send?phone=${BRAND_WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`;

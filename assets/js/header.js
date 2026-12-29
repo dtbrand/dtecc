@@ -80,7 +80,10 @@
                 .then(function (res) {
                     if (seq !== activeSearchSeq) return;
                     var data = res.data || res.results || {};
-                    if (!data || (!data.products.length && !data.categories.length && !data.trending.length)) {
+                    var prodsArr = Array.isArray(data.products) ? data.products : [];
+                    var catsArr = Array.isArray(data.categories) ? data.categories : [];
+                    var trendArr = Array.isArray(data.trending) ? data.trending : [];
+                    if (!prodsArr.length && !catsArr.length && !trendArr.length) {
                         suggestionsBox.innerHTML =
                             '<div style="padding:12px; font-size:0.8rem; color:#6B7280; text-align:center;">No matching products found.</div>';
                         suggestionsBox.style.display = 'block';
@@ -162,14 +165,10 @@
             clearTimeout(debounceTimeout);
             debounceTimeout = setTimeout(function () {
                 performSearch(val);
-            }, 120);
+            }, 320);
         });
 
         searchInput.addEventListener('focus', function () {
-            performSearch(this.value.trim());
-        });
-
-        searchInput.addEventListener('click', function () {
             performSearch(this.value.trim());
         });
 

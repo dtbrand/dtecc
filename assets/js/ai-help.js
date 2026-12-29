@@ -714,7 +714,7 @@
             esc(img) +
             '" alt="' +
             esc(title) +
-            '" class="dtcc-prod-img" loading="lazy" onerror="this.src=\'/assets/images/product1.png\'">' +
+            '" class="dtcc-prod-img" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\'">' +
             '<span class="dtcc-prod-badge' +
             badgeCls +
             '">' +

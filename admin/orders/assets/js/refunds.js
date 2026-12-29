@@ -21,7 +21,7 @@
         const cells = row.querySelectorAll('td');
         return {
             refundId: refundId,
-            orderId: row.dataset.orderId || (cells[1] ? cells[1].textContent.trim() : ''),
+            orderId: row.dataset.order || row.dataset.orderId || (cells[1] ? cells[1].textContent.trim() : ''),
             customer:
                 row.dataset.customer ||
                 (cells[2] && cells[2].querySelector('div')
@@ -29,7 +29,7 @@
                     : 'Customer'),
             contact: row.dataset.contact || '',
             location: row.dataset.city || '',
-            payoutMethod: row.getAttribute('data-method') || (cells[3] ? cells[3].textContent.trim() : 'Online'),
+            payoutMethod: row.getAttribute('data-gateway') || row.getAttribute('data-method') || (cells[3] ? cells[3].textContent.trim() : 'Online'),
             originalAmount:
                 row.dataset.originalAmount || (cells[4] ? cells[4].textContent.replace(/[^\d.,]/g, '').trim() : '0'),
             refundAmount:
@@ -248,7 +248,7 @@
             const rows = document.querySelectorAll('#refundTableBody tr');
             rows.forEach((row) => {
                 const rowStatus = row.getAttribute('data-status') || '';
-                const rowMethod = row.getAttribute('data-method') || '';
+                const rowMethod = (row.getAttribute('data-gateway') || row.getAttribute('data-method') || '').toLowerCase();
                 const rowText = row.textContent.toLowerCase();
 
                 const matchesStatus = currentStatusFilter === 'all' || rowStatus === currentStatusFilter;
@@ -268,7 +268,7 @@
                 r.textContent.includes(refundId)
             );
             const orderNum = row
-                ? row.dataset.orderId || row.querySelector('.dt-order-id-link')?.textContent?.trim() || ''
+                ? row.dataset.order || row.dataset.orderId || row.querySelector('.dt-order-id-link')?.textContent?.trim() || ''
                 : '';
             fetch('/api/payments.php', {
                 method: 'POST',

@@ -958,10 +958,6 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     .catch(() => ({ meta: { changes: 0 } }));
                 await Promise.all([
                     env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_attributes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                    env.DB.prepare('DELETE FROM product_brands WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                     env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                     env.DB.prepare('DELETE FROM curated_product_lists WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                     env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
@@ -1158,8 +1154,6 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
         if (prunedOrphans > 0) {
             await Promise.all([
                 env.DB.prepare('DELETE FROM product_media WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM product_colors WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
-                env.DB.prepare('DELETE FROM product_sizes WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                 env.DB.prepare('DELETE FROM stock_alerts WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                 env.DB.prepare('DELETE FROM cart_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),
                 env.DB.prepare('DELETE FROM wishlist_items WHERE product_id NOT IN (SELECT id FROM products)').run().catch(() => null),

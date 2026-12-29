@@ -564,7 +564,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div style="background:#FAF8F4; padding:10px 14px; border-radius:10px; margin-bottom:14px; border:1.5px solid #D4AF37;">
                     <div style="font-size:0.75rem; color:#64748B; font-weight:700;">Amount Payable:</div>
                     <div style="font-size:1.4rem; font-weight:900; color:#111827;" id="coUpiModalAmount">₹0</div>
-                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #KLN-000000</div>
+                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #DT-ORD-000000</div>
                 </div>
 
                 <!-- Desktop Dynamic QR Section with Laser Ray -->
@@ -616,7 +616,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <h2 style="font-family:'Cinzel', serif; font-size:1.45rem; font-weight:800; color:var(--co-gold-primary); margin:0 0 6px;">Order Placed Successfully!</h2>
-            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#KLN-847291</div>
+            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#DT-ORD-000000</div>
             <p style="font-size:0.86rem; color:#475569; max-width:400px; line-height:1.5; margin:0 0 20px;" id="coSuccessDesc">
                 Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice has been generated and queued for priority dispatch.
             </p>
@@ -698,10 +698,10 @@ window.DT_SAVED_ADDRESSES = [];
                       (oldPrice > price && price > 0 ? ' <span style="font-size:0.85rem; color:#94A3B8; text-decoration:line-through; margin-left:4px;">' + money(oldPrice) + '</span>' : '') +
                       (saleDisc > 0 && src.show_sale ? ' <span style="font-size:0.75rem; background:#FEF3C7; color:#B45309; font-weight:800; padding:1px 5px; border-radius:3px; margin-left:4px;">SAVE ₹' + saleDisc + '</span>' : '') +
                     '</div>' +
-                    (stockNote ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; color:#15803D; font-weight:700;"><span style="width:6px; height:6px; border-radius:50%; background:#15803D; display:inline-block;"></span>' + escHtml(stockNote) + '</span>' : '') +
+                    (stockNote ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; color:' + (inStock ? '#15803D' : '#DC2626') + '; font-weight:700;"><span style="width:6px; height:6px; border-radius:50%; background:' + (inStock ? '#15803D' : '#DC2626') + '; display:inline-block;"></span>' + escHtml(stockNote) + '</span>' : '') +
                   '</div>' +
                   '<div style="display:flex; gap:8px;">' +
-                    '<button data-add-wish="' + pidNum + '" class="dt-btn dt-btn-gold" style="flex:1; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;"><span>Add to Bag</span></button>' +
+                    '<button data-add-wish="' + pidNum + '" class="dt-btn dt-btn-gold"' + (!inStock || price <= 0 ? ' disabled aria-disabled="true" style="flex:1; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; cursor:not-allowed; opacity:0.55; display:inline-flex; align-items:center; justify-content:center; gap:4px;"' : ' style="flex:1; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;"') + '><span>' + (!inStock ? 'Out of Stock' : price <= 0 ? 'Unavailable' : 'Add to Bag') + '</span></button>' +
                     '<a href="/product.php?id=' + pidNum + '" class="dt-btn dt-btn-dark" style="flex:1; text-align:center; padding:8px 0; border-radius:6px; font-weight:800; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">View</a>' +
                   '</div>' +
                 '</div>' +

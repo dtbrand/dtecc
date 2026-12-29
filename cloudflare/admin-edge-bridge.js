@@ -287,12 +287,17 @@
             window.approveKYC = async function (partnerId) {
                 const numericId = Number(String(partnerId).replace(/\D+/g, '')) || 0;
                 if (numericId > 0) {
-                    await fetch('/api/customers.php', {
+                    const res = await fetch('/api/customers.php', {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'update_status', id: numericId, status: 'active' }),
+                        body: JSON.stringify({ action: 'update_status', id: numericId, status: 'active', kyc_status: 'verified' }),
                     });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.success === false) {
+                        notify((data && data.message) || 'Failed to approve partner KYC.', 'error');
+                        return;
+                    }
                 }
                 notify('Partner status set to Active in D1.');
                 if (isOverviewDashboard() && typeof window.dtRefreshLiveDashboard === 'function') {

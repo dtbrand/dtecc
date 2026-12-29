@@ -4146,7 +4146,7 @@
                 .then(function(wrap) {
                     if (wrap.ok && wrap.d && wrap.d.success) {
                         showAccountNotice('Order #' + orderNum + ' cancelled cleanly and reserved stock released.', 'success');
-                        if (typeof window.loadCustomerOrders === 'function') window.loadCustomerOrders();
+                        if (typeof window.loadCustomerLiveOrders === 'function') window.loadCustomerLiveOrders();
                     } else {
                         if (btnEl) btnEl.disabled = false;
                         showAccountNotice((wrap.d && wrap.d.message) || 'Could not cancel order.', 'error');
@@ -4360,7 +4360,10 @@
                 if (submitSpan) {
                     submitSpan.textContent = (window.currentRegFlow === 'customer') ? 'Create Customer Account' : 'Create Business Account';
                 }
-                if (data && data.success && data.user) {
+                if (data && data.success && (data.pending_approval || (data.status && String(data.status).toLowerCase() !== 'active') || (data.user && data.user.status && String(data.user.status).toLowerCase() !== 'active'))) {
+                    showAccountNotice(data.message || 'Your business account application is under KYC review. You will be able to sign in once approved.', 'info');
+                    switchAuthTab('login');
+                } else if (data && data.success && data.user) {
                     if (data.csrf_token) {
                         window.DT_CSRF_TOKEN = data.csrf_token;
                         var mc2 = document.querySelector('meta[name="csrf-token"]');
@@ -4517,7 +4520,10 @@
             .then(function(res) { return res.json(); })
             .then(function(data) {
                 if (btn) btn.disabled = false;
-                if (data && data.success && data.user) {
+                if (data && data.success && (data.pending_approval || (data.status && String(data.status).toLowerCase() !== 'active') || (data.user && data.user.status && String(data.user.status).toLowerCase() !== 'active'))) {
+                    showAccountNotice(data.message || 'Your business account application is under KYC review. You will be able to sign in once approved.', 'info');
+                    switchAuthTab('login');
+                } else if (data && data.success && data.user) {
                     var u = acFormatUserRecord(data.user, '');
                     localStorage.setItem('dtbrands_user', JSON.stringify(u));
                     window.DT_CURRENT_USER = u;
@@ -5530,7 +5536,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div style="background:#FAF8F4; padding:10px 14px; border-radius:10px; margin-bottom:14px; border:1.5px solid #D4AF37;">
                     <div style="font-size:0.75rem; color:#64748B; font-weight:700;">Amount Payable:</div>
                     <div style="font-size:1.4rem; font-weight:900; color:#111827;" id="coUpiModalAmount">₹0</div>
-                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #KLN-000000</div>
+                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #DT-ORD-000000</div>
                 </div>
 
                 <!-- Desktop Dynamic QR Section with Laser Ray -->
@@ -5582,7 +5588,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <h2 style="font-family:'Cinzel', serif; font-size:1.45rem; font-weight:800; color:var(--co-gold-primary); margin:0 0 6px;">Order Placed Successfully!</h2>
-            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#KLN-847291</div>
+            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#DT-ORD-000000</div>
             <p style="font-size:0.86rem; color:#475569; max-width:400px; line-height:1.5; margin:0 0 20px;" id="coSuccessDesc">
                 Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice has been generated and queued for priority dispatch.
             </p>

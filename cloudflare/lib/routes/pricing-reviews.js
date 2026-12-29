@@ -535,7 +535,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 return jsonResponse({
                     success: true,
                     review: {
-                        ...enrichReviewRow(rev),
+                        ...enrichReviewRow(rev, true),
                         product_title: prod?.title || '',
                         product_sku: prod?.sku || '',
                     },
@@ -586,7 +586,7 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     rejected: Number(stRow?.rejected || 0),
                     flagged: Number(stRow?.flagged || 0),
                     five_star: Number(stRow?.five_star || 0),
-                    avg_rating: stRow?.avg_rating ? Math.round(Number(stRow.avg_rating) * 10) / 10 : 5.0,
+                    avg_rating: stRow?.avg_rating ? Math.round(Number(stRow.avg_rating) * 10) / 10 : 0,
                 };
             } else if (pid > 0) {
                 const avgVal = enriched.length

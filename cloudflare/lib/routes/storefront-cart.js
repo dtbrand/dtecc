@@ -609,7 +609,21 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
         }
         const col = session.user ? 'customer_id' : 'session_id';
         const val = session.user ? session.user.id : session.sid;
+        const wlRole = String(session.storefrontRole || session.userRole || 'guest').toLowerCase();
+        const allowFullSetWl = Boolean(session.isAdmin || wlRole === 'retailer' || wlRole === 'wholesale' || wlRole === 'wholesaler');
         let status = 'view';
+        if ((action === 'toggle' || action === 'add') && productId > 0 && !allowFullSetWl) {
+            const pChk = await env.DB.prepare('SELECT selling_type FROM products WHERE id = ? LIMIT 1')
+                .bind(productId)
+                .first()
+                .catch(() => null);
+            if (pChk && String(pChk.selling_type || '').toLowerCase() === 'full_set') {
+                return jsonResponse(
+                    { success: false, message: 'Full Set trade items are restricted to verified Retailers & Wholesalers.' },
+                    403
+                );
+            }
+        }
         if (action === 'toggle' && productId > 0) {
             const ex = await env.DB.prepare(`SELECT id FROM wishlist_items WHERE ${col} = ? AND product_id = ? LIMIT 1`)
                 .bind(val, productId)

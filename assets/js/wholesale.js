@@ -2116,19 +2116,27 @@
             'Courier',
             'AWB',
         ];
+        var safeCsvCell = function (v) {
+            var s = String(v == null ? '' : v);
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return '"' + s.replace(/"/g, '""') + '"';
+        };
         var rows = activeOrdersList.map(function (o) {
+            var itemsArr = Array.isArray(o.items) ? o.items : [];
+            var pName = o.productName || (itemsArr.length ? itemsArr.map(function (it) { return it.product_name || it.name || it.title || ''; }).filter(Boolean).join(' + ') : 'Order');
+            var q = o.qty != null ? o.qty : itemsArr.reduce(function (s, it) { return s + (Number(it.quantity || it.qty) || 0); }, 0);
             return [
-                `"${o.id}"`,
-                `"${o.date}"`,
-                `"${o.hsn}"`,
-                `"${o.productName.replace(/"/g, '""')}"`,
-                o.qty,
-                o.subtotal,
-                o.tax,
-                o.total,
-                `"${o.payment}"`,
-                `"${o.courier}"`,
-                `"${o.awb}"`,
+                safeCsvCell(o.order_number || o.id || ''),
+                safeCsvCell(o.date || String(o.created_at || '').slice(0, 10)),
+                safeCsvCell(o.hsn || '5007'),
+                safeCsvCell(pName),
+                safeCsvCell(q || 1),
+                safeCsvCell(o.subtotal != null ? o.subtotal : o.total_amount || 0),
+                safeCsvCell(o.tax != null ? o.tax : o.gst_amount || 0),
+                safeCsvCell(o.total != null ? o.total : o.total_amount || 0),
+                safeCsvCell(o.payment || o.payment_method || ''),
+                safeCsvCell(o.courier || o.courier_name || ''),
+                safeCsvCell(o.awb || o.tracking_number || ''),
             ];
         });
 

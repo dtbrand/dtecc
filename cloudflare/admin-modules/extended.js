@@ -7,6 +7,13 @@
     var C = window.__dtHydratorCore;
     if (!C) return;
     var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    if (typeof window.dtInspectRma !== 'function') {
+        window.dtInspectRma = function (orderRef) {
+            var clean = String(orderRef || '').trim();
+            if (!clean) return;
+            window.location.href = '/admin/orders/view.php?id=' + encodeURIComponent(clean);
+        };
+    }
 
     // 12. EXTENDED MODULES HYDRATOR (Payments, Returns/Refunds, Reports,
     //     Pricing, Shipping, Customers Analytics/Segments, Marketing,
@@ -322,7 +329,7 @@
                             ';">' +
                             inr(diff) +
                             '</strong></td><td><code>' +
-                            esc(tx ? tx.utr_number || tx.gateway_payment_id || '—' : '—') +
+                            esc(tx ? tx.utr_reference || tx.utr_number || tx.gateway_payment_id || '—' : '—') +
                             '</code></td><td>' +
                             dtBadge(
                                 st.replace('_', ' ').toUpperCase(),
@@ -450,8 +457,8 @@
                                                 : 'amber'
                                       ) +
                                       '</td>' +
-                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.dtInspectRma && window.dtInspectRma(\'' +
-                                      escJs(rmaCode) +
+                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.dtInspectRma(\'' +
+                                      escJs(r.order_number || rmaCode) +
                                       '\')">Inspect</button></td>' +
                                       '</tr>'
                                   );
@@ -1292,15 +1299,17 @@
                         cBody.innerHTML = camps.length
                             ? camps
                                   .map(function (c) {
+                                      var cSt = String(c.status || 'sent').toLowerCase();
+                                      var cBadge = cSt === 'failed' ? 'danger' : cSt === 'partial' || cSt === 'queued' || cSt === 'pending' ? 'amber' : 'success';
                                       return (
                                           '<tr><td><strong>' +
                                           esc(c.title || c.campaign_name || 'Broadcast') +
                                           '</strong></td><td>' +
-                                          esc(c.target_segment || 'all') +
+                                          esc(c.segment || c.target_segment || 'all') +
                                           '</td><td>' +
-                                          esc(c.sent_count || 0) +
+                                          esc(c.recipients_count != null ? c.recipients_count : c.sent_count || 0) +
                                           '</td><td>' +
-                                          dtBadge(String(c.status || 'sent').toUpperCase(), 'success') +
+                                          dtBadge(cSt.toUpperCase(), cBadge) +
                                           '</td><td>' +
                                           esc((c.created_at || '').slice(0, 16)) +
                                           '</td></tr>'

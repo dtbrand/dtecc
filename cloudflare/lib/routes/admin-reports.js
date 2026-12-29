@@ -20,7 +20,7 @@ import {
     slugify,
     verifyToken,
 } from '../utils.js';
-import { createCloudBackup, deleteCloudObject, getStorageStatus } from '../storage.js';
+import { createCloudBackup, deleteCloudObject, getStorageStatus, readCloudObject } from '../storage.js';
 import { buildAdminDashboardPayload } from '../admin-data.js';
 import {
     buildInvoicePdfBytes,
@@ -466,7 +466,16 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
     }
 
     if (path === '/api/system/backup.php') {
-        const deny = requireAdmin(session, 'create system backup');
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'Method Not Allowed. Use POST.' }, 405);
+        }
+        const deny = await requireAdminPermission(
+            env,
+            session,
+            'system',
+            'manage_settings',
+            'create system backup'
+        );
         if (deny) return deny;
         const backup = await createCloudBackup(env, session.admin.email);
         await logAudit(
@@ -975,9 +984,18 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 if (denyPerm) return denyPerm;
                 const uid = Number(body.user_id || body.id || 0);
                 if (action === 'delete_user') {
-                    await env.DB.prepare('DELETE FROM users WHERE id = ? AND id != ?')
+                    if (uid <= 0 || uid === Number(session.admin.id)) {
+                        return jsonResponse(
+                            { success: false, message: 'Cannot delete your own active admin account.' },
+                            400
+                        );
+                    }
+                    const delRes = await env.DB.prepare('DELETE FROM users WHERE id = ? AND id != ?')
                         .bind(uid, session.admin.id)
                         .run();
+                    if (Number(delRes?.meta?.changes || 0) === 0) {
+                        return jsonResponse({ success: false, message: 'User not found.' }, 404);
+                    }
                     await env.DB.prepare("UPDATE admin_sessions SET status = 'revoked' WHERE user_id = ?")
                         .bind(uid)
                         .run()
@@ -992,6 +1010,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         request
                     );
                     return jsonResponse({ success: true, message: 'User removed.' });
+                }
+                if (uid === Number(session.admin.id)) {
+                    return jsonResponse(
+                        { success: false, message: 'Cannot deactivate your own active admin account.' },
+                        400
+                    );
                 }
                 const cur = await env.DB.prepare('SELECT status FROM users WHERE id = ? LIMIT 1').bind(uid).first();
                 const nextStatus = body.status ? String(body.status) : cur?.status === 'active' ? 'inactive' : 'active';
@@ -2544,7 +2568,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 }),
                 safeTimed(async () => {
                     const row = await env.DB.prepare(
-                        "SELECT COUNT(*) AS cnt FROM notification_logs WHERE LOWER(COALESCE(channel, '')) = 'email' AND LOWER(COALESCE(status, '')) IN ('queued', 'pending')"
+                        "SELECT COUNT(*) AS cnt FROM notifications_log WHERE LOWER(COALESCE(channel, '')) = 'email' AND LOWER(COALESCE(status, '')) IN ('queued', 'pending')"
                     ).first();
                     return Number(row?.cnt || 0);
                 }),
@@ -2782,12 +2806,12 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             const [mediaRow, imgRow, vidRow, backupRow, catRow, banRow] = await Promise.all([
                 safeCount('SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files'),
                 safeCount(
-                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(mime_type, '')) LIKE 'image/%'"
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(content_type, '')) LIKE 'image/%'"
                 ),
                 safeCount(
-                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(mime_type, '')) LIKE 'video/%'"
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE LOWER(COALESCE(content_type, '')) LIKE 'video/%'"
                 ),
-                safeCount('SELECT COUNT(*) AS cnt FROM backup_logs'),
+                safeCount("SELECT COUNT(*) AS cnt, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files WHERE file_key LIKE 'backups/%'"),
                 safeCount('SELECT COUNT(*) AS cnt FROM categories'),
                 safeCount('SELECT COUNT(*) AS cnt FROM banners'),
             ]);
@@ -2875,6 +2899,34 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 ],
             });
         }
+        if (action === 'backup_download') {
+            const denyPerm = await requireAdminPermission(
+                env,
+                session,
+                'system',
+                'manage_settings',
+                'download system backup'
+            );
+            if (denyPerm) return denyPerm;
+            const rawFile = String(url.searchParams.get('file') || '').trim();
+            if (!rawFile || rawFile.includes('..') || !/^backups\//i.test(rawFile)) {
+                return jsonResponse({ success: false, message: 'Invalid backup file key.' }, 400);
+            }
+            const obj = await readCloudObject(env, rawFile);
+            if (!obj || !obj.bytes) {
+                return jsonResponse({ success: false, message: 'Backup file not found.' }, 404);
+            }
+            const safeBase = rawFile.split('/').pop().replace(/[^a-zA-Z0-9._-]/g, '_') || 'backup.json';
+            return new Response(obj.bytes, {
+                status: 200,
+                headers: {
+                    'content-type': obj.contentType || 'application/json; charset=utf-8',
+                    'content-disposition': `attachment; filename="${safeBase}"`,
+                    'cache-control': 'no-store',
+                    'x-content-type-options': 'nosniff',
+                },
+            });
+        }
         if (action === 'backups') {
             const rowsRes = await env.DB.prepare(
                 "SELECT file_key, filename, size_bytes, content_type, uploaded_by, created_at FROM media_files WHERE file_key LIKE 'backups/%' ORDER BY id DESC LIMIT 100"
@@ -2888,7 +2940,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 content_type: String(r.content_type || 'application/json'),
                 created_by: String(r.uploaded_by || 'admin'),
                 created_at: String(r.created_at || ''),
-                download_url: '/media/' + encodeURIComponent(String(r.file_key || '')),
+                download_url: '/api/system.php?action=backup_download&file=' + encodeURIComponent(String(r.file_key || '')),
                 status: 'SUCCESS',
             }));
             const totalBytes = backups.reduce((sum, b) => sum + b.size_bytes, 0);
@@ -3058,6 +3110,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             );
         }
         if (request.method === 'GET' && action === 'catalog_status') {
+            const waCfgCat = await resolveWhatsAppCloudConfig(env);
             const prodStat = (await env.DB.prepare(
                 "SELECT COUNT(*) AS p_cnt, COUNT(DISTINCT COALESCE(NULLIF(TRIM(category_name),''),'Silk Sarees')) AS c_cnt FROM products WHERE LOWER(COALESCE(status,'active')) != 'draft'"
             )
@@ -3065,14 +3118,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 .catch(() => null)) || { p_cnt: 0, c_cnt: 0 };
             return jsonResponse({
                 success: true,
-                catalog_id: waCfg.catalogId || '',
-                native_sliding_ready: Boolean(waCfg.catalogId),
-                feed_xml_url: 'https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.xml',
-                feed_csv_url: 'https://dt.dt-brands.workers.dev/api/whatsapp/catalog-feed.csv',
+                catalog_id: waCfgCat.catalogId || '',
+                native_sliding_ready: Boolean(waCfgCat.catalogId),
+                feed_xml_url: `${url.origin}/api/whatsapp/catalog-feed.xml`,
+                feed_csv_url: `${url.origin}/api/whatsapp/catalog-feed.csv`,
                 active_products: Number(prodStat.p_cnt || 0),
                 categories_count: Number(prodStat.c_cnt || 0),
-                waba_id: waCfg.wabaId || '',
-                meta_configured: waCfg.configured,
+                waba_id: waCfgCat.wabaId || '',
+                meta_configured: waCfgCat.configured,
             });
         }
         if (request.method === 'GET' && action === 'order_invoice_pdf') {

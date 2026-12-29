@@ -531,7 +531,7 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
             orders_count: st.count,
             total_spend: `₹${Math.round(st.spend).toLocaleString('en-IN')}`,
             city: [c.city, c.state].filter(Boolean).join(', '),
-            kyc: String(c.status || 'active') === 'active' ? 'Verified' : String(c.status || 'pending'),
+            kyc: String(c.kyc_status || c.status || 'pending'),
         };
     });
 
@@ -584,9 +584,9 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
     const shippingOrders = allOrders
         .filter(
             (o) =>
-                Boolean(o.awb_number) ||
+                Boolean(o.tracking_number || o.awb_number) ||
                 ['packed', 'shipped', 'delivered', 'processing', 'dispatched'].includes(
-                    String(o.fulfillment_status || o.order_status || '').toLowerCase()
+                    String(o.fulfillment_status || o.order_state || '').toLowerCase()
                 )
         )
         .slice(0, 20);
