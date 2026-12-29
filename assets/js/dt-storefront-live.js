@@ -566,28 +566,35 @@
         });
     }
 
-    function pruneStaleProductsAndStorage(activeIds, productMap) {
-        if (!Array.isArray(activeIds)) return;
+    function pruneStaleProductsAndStorage(activeIds, productMap, meta) {
+        if (!Array.isArray(activeIds)) return false;
+        // V2 Completeness Guard: NEVER prune products from a capped/partial catalog list!
+        var isAuthoritative = true;
+        if (meta && typeof meta === 'object') {
+            isAuthoritative = meta.complete === true && (!meta.scope || meta.scope === 'public_catalog');
+        }
         var activeSet = new Set(activeIds.map(function (n) { return Number(n); }));
 
-        // 1. Prune browser localStorage caches so deleted products never linger in Recently Viewed / Wishlist
-        ['dtbrands_recently_viewed', 'dtbrands_wishlist'].forEach(function (lsKey) {
-            try {
-                var raw = localStorage.getItem(lsKey);
-                if (!raw) return;
-                var arr = JSON.parse(raw);
-                if (!Array.isArray(arr)) return;
-                var filtered = arr.filter(function (item) {
-                    var id = Number(item && (item.id || item.product_id));
-                    return id > 0 && activeSet.has(id);
-                });
-                if (filtered.length !== arr.length) {
-                    localStorage.setItem(lsKey, JSON.stringify(filtered));
-                }
-            } catch { /* ignore storage parse issues */ }
-        });
+        // 1. Prune browser localStorage caches ONLY when list is explicitly authoritative & complete
+        if (isAuthoritative) {
+            ['dtbrands_recently_viewed', 'dtbrands_wishlist'].forEach(function (lsKey) {
+                try {
+                    var raw = localStorage.getItem(lsKey);
+                    if (!raw) return;
+                    var arr = JSON.parse(raw);
+                    if (!Array.isArray(arr)) return;
+                    var filtered = arr.filter(function (item) {
+                        var id = Number(item && (item.id || item.product_id));
+                        return id > 0 && activeSet.has(id);
+                    });
+                    if (filtered.length !== arr.length) {
+                        localStorage.setItem(lsKey, JSON.stringify(filtered));
+                    }
+                } catch { /* ignore storage parse issues */ }
+            });
+        }
 
-        // 2. Remove stale/deleted DOM product cards across Home, Shop, PDP (skip .reel-slide video slides)
+        // 2. Remove stale/deleted DOM product cards ONLY on complete scope; always allow safe in-place price/title enrich
         var cardSel =
             '.product-card, .recently-viewed-card, .rec-card, .related-card, .similar-card, .pdp-rel-card, .home-reseller-card, .home-ws-card, [data-product-id]:not(.reel-slide)';
         document.querySelectorAll(cardSel).forEach(function (el) {
@@ -601,7 +608,7 @@
             }
             if (!pid) return;
             if (!activeSet.has(pid)) {
-                el.remove();
+                if (isAuthoritative) el.remove();
                 return;
             }
             var live = productMap && productMap[pid];
@@ -629,31 +636,35 @@
             }
         });
 
-        // 3. Also prune standalone cards inside Recently Viewed / Related / Similar tracks
-        document
-            .querySelectorAll('#recentlyViewedTrack > *, #relatedTrack > *, #pdpRelTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *')
-            .forEach(function (node) {
-                var a = node.matches && node.matches('a[href*="product.php?id="]')
-                    ? node
-                    : node.querySelector('a[href*="product.php?id="]');
-                if (!a) return;
-                var m = String(a.getAttribute('href') || '').match(/[?&]id=(\d+)/);
-                if (m && !activeSet.has(Number(m[1]))) node.remove();
-            });
+        // 3. Also prune standalone cards inside Recently Viewed / Related / Similar tracks (ONLY when authoritative)
+        if (isAuthoritative) {
+            document
+                .querySelectorAll('#recentlyViewedTrack > *, #relatedTrack > *, #pdpRelTrack > *, .related-track > *, .similar-track > *, .pdp-related-grid > *')
+                .forEach(function (node) {
+                    var a = node.matches && node.matches('a[href*="product.php?id="]')
+                        ? node
+                        : node.querySelector('a[href*="product.php?id="]');
+                    if (!a) return;
+                    var m = String(a.getAttribute('href') || '').match(/[?&]id=(\d+)/);
+                    if (m && !activeSet.has(Number(m[1]))) node.remove();
+                });
 
-        // 4. Hide empty Recently Viewed / Related / Similar sections cleanly
-        var rvTrack = document.getElementById('recentlyViewedTrack');
-        var rvSec = document.getElementById('section-recently-viewed');
-        if (rvTrack && rvSec && rvTrack.children.length === 0) rvSec.style.display = 'none';
-        document.querySelectorAll('#pdpRelatedSection, .pdp-related-section, .related-products-section, .similar-products-section').forEach(function (sec) {
-            if (sec.querySelectorAll('a[href*="product.php?id="], [data-product-id]').length === 0) {
-                sec.style.display = 'none';
-            }
-        });
+            // 4. Hide empty Recently Viewed / Related / Similar sections cleanly
+            var rvTrack = document.getElementById('recentlyViewedTrack');
+            var rvSec = document.getElementById('section-recently-viewed');
+            if (rvTrack && rvSec && rvTrack.children.length === 0) rvSec.style.display = 'none';
+            document.querySelectorAll('#pdpRelatedSection, .pdp-related-section, .related-products-section, .similar-products-section').forEach(function (sec) {
+                if (sec.querySelectorAll('a[href*="product.php?id="], [data-product-id]').length === 0) {
+                    sec.style.display = 'none';
+                }
+            });
+        }
 
         var guardStyle = document.getElementById('dtStaleProdGuard');
         if (guardStyle) guardStyle.remove();
+        return isAuthoritative;
     }
+    window.dtPruneStaleProductsAndStorage = pruneStaleProductsAndStorage;
 
     var _dtNativeUiReady = false;
     function installNativeAppFeel() {
@@ -737,6 +748,8 @@
             var barTimer = null;
             var startNavBar = function () {
                 if (!bar) return;
+                // V2: Never show top progress bar on top of the welcome ring
+                if (document.getElementById('dtAppSplash')) return;
                 if (barTimer) clearTimeout(barTimer);
                 bar.style.width = '18%';
                 bar.classList.add('is-loading');
@@ -779,7 +792,7 @@
             window.addEventListener('pageshow', finishNavBar);
             window.addEventListener('load', finishNavBar);
 
-            // 3. Chromium Speculation Rules for near-0ms prefetch of key shopping routes (skipped on 2G/Save-Data)
+            // 3. Chromium Speculation Rules — PUBLIC routes ONLY (never prefetch cart, wishlist, track, account, checkout, payment, B2B)
             if (!netState.ultra && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules') && !document.getElementById('dtSpecRules')) {
                 var sr = document.createElement('script');
                 sr.id = 'dtSpecRules';
@@ -788,7 +801,7 @@
                     prefetch: [
                         {
                             source: 'list',
-                            urls: ['/', '/shop', '/cart', '/wishlist', '/track'],
+                            urls: ['/', '/shop'],
                             eagerness: 'moderate',
                         },
                         {
@@ -798,6 +811,15 @@
                                     { not: { href_matches: '/api/*' } },
                                     { not: { href_matches: '/admin*' } },
                                     { not: { href_matches: '*logout*' } },
+                                    { not: { href_matches: '/cart*' } },
+                                    { not: { href_matches: '/wishlist*' } },
+                                    { not: { href_matches: '/track*' } },
+                                    { not: { href_matches: '/account*' } },
+                                    { not: { href_matches: '/checkout*' } },
+                                    { not: { href_matches: '/payment*' } },
+                                    { not: { href_matches: '/wholesale*' } },
+                                    { not: { href_matches: '/reseller*' } },
+                                    { not: { href_matches: '/retailer*' } },
                                 ],
                             },
                             eagerness: 'conservative',
@@ -836,24 +858,27 @@
 
     var _dtPrefetched = new Set();
     var _dtPrefetchInstalled = false;
+    var _dtPrefetchInFlight = false;
+    var DT_PRIVATE_PREFETCH_RE = /^\/(api|admin|cart|wishlist|track|account|checkout|payment|wholesale|reseller|retailer)(\/|\.php|$)/i;
     function installInstantPrefetch() {
         if (_dtPrefetchInstalled) return;
         _dtPrefetchInstalled = true;
         var doPrefetch = function (ev) {
+            if (_dtPrefetchInFlight) return;
             var connPref = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
             if (connPref && (connPref.saveData || /^(slow-2g|2g)$/i.test(String(connPref.effectiveType || '')))) return;
             var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
             if (!a) return;
             var href = String(a.getAttribute('href') || '').trim();
-            if (!href || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
-            if (href.indexOf('logout') !== -1 || href.indexOf('#') === 0 || _dtPrefetched.has(href)) return;
+            if (!href || !href.startsWith('/') || href.startsWith('//')) return;
+            if (DT_PRIVATE_PREFETCH_RE.test(href) || /logout/i.test(href) || href.indexOf('#') === 0 || _dtPrefetched.has(href)) return;
             _dtPrefetched.add(href);
             try {
                 var l = document.createElement('link');
                 l.rel = 'prefetch';
                 l.href = href;
                 document.head.appendChild(l);
-                // Speculatively warm product API JSON so PDP opens in 1 click with zero spinner
+                // Speculatively warm at most 1 in-flight public product API JSON
                 var pm = href.match(/\/product\.php\?id=(\d+)/i);
                 if (pm && pm[1]) {
                     var apiKey = '/api/products.php?id=' + pm[1];
@@ -861,14 +886,19 @@
                         _dtPrefetched.add(apiKey);
                         var connNow = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
                         if (!(connNow && connNow.saveData)) {
-                            fetch(apiKey, { credentials: 'same-origin' }).catch(function () {});
+                            _dtPrefetchInFlight = true;
+                            fetch(apiKey, { credentials: 'same-origin' })
+                                .catch(function () {})
+                                .finally(function () { _dtPrefetchInFlight = false; });
                         }
                     }
                 }
-            } catch { /* ignore */ }
+            } catch {
+                _dtPrefetchInFlight = false;
+            }
         };
+        // V2: Deliberate intent only — drop touchstart so scrolling touches never trigger wasted fetches
         document.addEventListener('pointerenter', doPrefetch, { passive: true, capture: true });
-        document.addEventListener('touchstart', doPrefetch, { passive: true, capture: true });
         document.addEventListener('pointerdown', doPrefetch, { passive: true, capture: true });
     }
 
@@ -899,7 +929,8 @@
     var DT_IDB_PRODS = 'public_products';
     var DT_IDB_META = 'meta';
     var DT_IDB_DRAFTS = 'draft_ops';
-    var DT_MAX_OFFLINE_PRODS = 120;
+    var DT_MAX_OFFLINE_PRODS = 60;
+    var DT_MAX_METADATA_AGE_MS = 7 * 24 * 60 * 60 * 1000;
     function openDtOfflineDb() {
         return new Promise(function (resolve, reject) {
             try {
@@ -958,6 +989,20 @@
                 projected.forEach(function (rec) {
                     store.put(rec);
                 });
+                // Bound public product metadata to 7 days & 60 items (never touches draft_ops!)
+                var cutoff = Date.now() - DT_MAX_METADATA_AGE_MS;
+                try {
+                    var getAllReq = store.getAll();
+                    getAllReq.onsuccess = function () {
+                        var rows = Array.isArray(getAllReq.result) ? getAllReq.result : [];
+                        rows.sort(function (a, b) { return Number(b.saved_at || 0) - Number(a.saved_at || 0); });
+                        rows.forEach(function (row, idx) {
+                            if (idx >= DT_MAX_OFFLINE_PRODS || Number(row.saved_at || 0) < cutoff) {
+                                store.delete(row.id);
+                            }
+                        });
+                    };
+                } catch (_e) {}
                 tx.objectStore(DT_IDB_META).put({ key: 'catalog_updated_at', value: Date.now() });
             })
             .catch(function () { /* gracefully ignore quota/denied/corrupt IDB */ });
@@ -1083,14 +1128,14 @@
         installAndroidBackDismiss();
         updateOfflineNetBanner({ offline: !navigator.onLine });
         if (Array.isArray(window.DT_LIVE_ACTIVE_PRODUCT_IDS)) {
-            pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null);
+            pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null, window.DT_LIVE_CATALOG_META || { complete: false, scope: 'public_catalog' });
         }
         // Save currently viewed PDP product into strict public IndexedDB projection immediately
         if (window.currentProductData && window.currentProductData.id) {
             savePublicProductsToIdb([window.currentProductData], window.currentProductData.id);
         }
 
-        // Paint instantly from 180s sessionStorage catalog snapshot on repeat page taps
+        // Paint instantly from 180s sessionStorage catalog snapshot on repeat page taps (explicit completeness metadata!)
         var hasFreshCatalogSnap = false;
         try {
             var cachedRaw = sessionStorage.getItem('dt_fast_catalog_v1');
@@ -1099,7 +1144,16 @@
                 if (parsed && parsed.ts && Date.now() - parsed.ts < 180000 && Array.isArray(parsed.ids)) {
                     hasFreshCatalogSnap = true;
                     window.DT_LIVE_ACTIVE_PRODUCT_IDS = parsed.ids;
-                    pruneStaleProductsAndStorage(parsed.ids, null);
+                    window.DT_LIVE_CATALOG_META = {
+                        complete: parsed.complete === true,
+                        scope: parsed.scope || 'public_catalog',
+                        limit: Number(parsed.limit || 200),
+                        count: Number(parsed.count || parsed.ids.length),
+                        revision: parsed.revision || null,
+                    };
+                    if (parsed.complete === true) {
+                        pruneStaleProductsAndStorage(parsed.ids, null, window.DT_LIVE_CATALOG_META);
+                    }
                 }
             }
         } catch (_e) {}
@@ -1163,15 +1217,26 @@
                         map[pid] = p;
                     }
                 });
+                var isCatalogComplete = list.length < 200 && !(pData.has_more === true);
+                var catalogMeta = {
+                    ts: Date.now(),
+                    scope: 'public_catalog',
+                    complete: isCatalogComplete,
+                    count: list.length,
+                    limit: 200,
+                    revision: pData.revision || null,
+                };
                 window.DT_LIVE_ACTIVE_PRODUCT_IDS = ids;
-                // Only prune localStorage/DOM as exhaustive when under the 200-item fetch cap
-                if (list.length < 200) {
-                    pruneStaleProductsAndStorage(ids, map);
-                }
+                window.DT_LIVE_CATALOG_META = catalogMeta;
+                // Only prune localStorage/DOM as authoritative when explicitly complete for public_catalog scope
+                pruneStaleProductsAndStorage(ids, map, catalogMeta);
                 // Persist strict public-only projection to IndexedDB for genuine offline browsing
                 savePublicProductsToIdb(list, window.currentProductData && window.currentProductData.id);
                 try {
-                    sessionStorage.setItem('dt_fast_catalog_v1', JSON.stringify({ ts: Date.now(), ids: ids }));
+                    sessionStorage.setItem(
+                        'dt_fast_catalog_v1',
+                        JSON.stringify(Object.assign({}, catalogMeta, { ids: ids }))
+                    );
                 } catch (_e) {}
             }
         } catch {

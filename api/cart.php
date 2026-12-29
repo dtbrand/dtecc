@@ -104,6 +104,46 @@ try {
             'lot_type'   => (string)($data['lot_type'] ?? 'single'),
             'qty'        => (int)($data['qty'] ?? ($data['quantity'] ?? 1)),
         ];
+        if ($action === 'update' && isset($data['expected_qty']) && $data['expected_qty'] !== '' && $data['expected_qty'] !== null) {
+            $expectedQty = max(0, (int)$data['expected_qty']);
+            $existingItems = CartManager::getStoredItems($authUserId, $sessionId);
+            $pidChk = (int)$singleItem['product_id'];
+            $vidChk = !empty($singleItem['variant_id']) ? (int)$singleItem['variant_id'] : 0;
+            $cChk = strtolower(trim((string)$singleItem['color']));
+            $sChk = strtolower(trim((string)$singleItem['size']));
+            $lChkRaw = strtolower(trim((string)$singleItem['lot_type']));
+            $lChk = ($lChkRaw === 'full_set' || $lChkRaw === 'set') ? 'full_set' : 'single';
+            $currentQty = 0;
+            foreach ($existingItems as $row) {
+                if ((int)($row['product_id'] ?? $row['id'] ?? 0) !== $pidChk) {
+                    continue;
+                }
+                $rLotRaw = strtolower(trim((string)($row['lot_type'] ?? 'single')));
+                $rLot = ($rLotRaw === 'full_set' || $rLotRaw === 'set') ? 'full_set' : 'single';
+                $rVid = !empty($row['variant_id']) ? (int)$row['variant_id'] : 0;
+                $matched = ($lChk === 'full_set' || $rLot === 'full_set')
+                    ? ($lChk === $rLot)
+                    : (($vidChk > 0 && $rVid > 0)
+                        ? ($vidChk === $rVid)
+                        : ($vidChk === $rVid && strtolower(trim((string)($row['color'] ?? ''))) === $cChk && strtolower(trim((string)($row['size'] ?? ''))) === $sChk && $rLot === $lChk));
+                if ($matched) {
+                    $currentQty = (int)($row['qty'] ?? $row['quantity'] ?? 0);
+                    break;
+                }
+            }
+            if ($currentQty !== $expectedQty) {
+                http_response_code(409);
+                echo json_encode([
+                    'success'      => false,
+                    'conflict'     => true,
+                    'message'      => 'Cart item changed on another device. Please review before updating.',
+                    'product_id'   => $pidChk,
+                    'expected_qty' => $expectedQty,
+                    'current_qty'  => $currentQty,
+                ], JSON_PRETTY_PRINT);
+                exit;
+            }
+        }
         CartManager::addOrUpdateItem($authUserId, $sessionId, $singleItem, $action === 'add');
         $items = CartManager::getStoredItems($authUserId, $sessionId);
     } elseif ($action === 'remove') {

@@ -1,5 +1,5 @@
 /**
- * sw.js — DT Brand's PWA Service Worker v14
+ * sw.js — DT Brand's PWA Service Worker v15
  *
  * Guarantees:
  * - Zero caching of /api/*, /admin*, /sw.js, Range requests, videos, signed URLs, private/no-store responses,
@@ -10,20 +10,20 @@
  *   • Saved Product URL (ID or slug): public details, cached photo, clear availability warning.
  *   • Unseen Product URL: "This item hasn't been saved offline." + "Browse saved items" + "Retry".
  *   • Sensitive routes (login, track, checkout, payment): honest internet-required notice (zero queued payments/orders).
- * - Media cache bounded by count (240), age (14 days), and approximate bytes (24 MB).
+ * - Media & metadata cache bounded by count (240), age (7 days), and approximate bytes (24 MiB).
  * - Safe upgrade: retires only obsolete `dt-brands-*` caches; never forces reloads during checkout.
  */
-const SHELL_CACHE = 'dt-brands-shell-v14';
-const MEDIA_CACHE = 'dt-brands-media-v14';
-const HTML_CACHE = 'dt-brands-html-v14';
+const SHELL_CACHE = 'dt-brands-shell-v15';
+const MEDIA_CACHE = 'dt-brands-media-v15';
+const HTML_CACHE = 'dt-brands-html-v15';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 
 const MAX_MEDIA_ENTRIES = 240;
 const MAX_MEDIA_BYTES = 24 * 1024 * 1024;
-const MAX_MEDIA_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+const MAX_MEDIA_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_HTML_ENTRIES = 40;
 const NAV_TIMEOUT_MS = 2400;
-const NAV_TIMEOUT_SAVE_DATA_MS = 1200;
+const NAV_TIMEOUT_SAVE_DATA_MS = 1000;
 
 const CORE_PRECACHE_REQUIRED = [
     '/assets/images/no-image.svg',
@@ -201,10 +201,23 @@ function isSignedOrPrivateUrl(url) {
     return /(?:X-Amz-|Signature=|Expires=|token=|sig=|auth=|key=)/i.test(s);
 }
 
-function isCacheablePublicResponse(res) {
+function isCacheablePublicResponse(res, requireImage) {
     if (!res || !res.ok || res.status !== 200) return false;
     const cc = String(res.headers.get('cache-control') || '').toLowerCase();
     if (cc.includes('no-store') || cc.includes('private')) return false;
+    const cType = String(res.headers.get('content-type') || '').toLowerCase();
+    if (requireImage) {
+        if (!cType.startsWith('image/')) return false;
+    } else if (cType.includes('mpegurl') || cType.startsWith('video/') || cType.startsWith('audio/')) {
+        return false;
+    }
+    return true;
+}
+
+function isCacheablePublicHtml(res) {
+    if (!isCacheablePublicResponse(res, false)) return false;
+    const vary = String(res.headers.get('vary') || '').toLowerCase();
+    if (vary.includes('cookie') || vary.includes('authorization')) return false;
     return true;
 }
 
@@ -243,13 +256,13 @@ async function trimCache(cacheName, maxEntries, maxBytes, maxAgeMs) {
     }
 }
 
-function offlineResponse() {
+function offlineResponse(timedOut) {
     return new Response(OFFLINE_APP_HTML, {
         status: 200,
         headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'x-dt-offline-shell': 'v14',
+            'x-dt-offline-shell': timedOut ? 'v15-timeout' : 'v15-offline',
         },
     });
 }
@@ -266,11 +279,18 @@ self.addEventListener('install', (event) => {
             }
             // Store self-contained offline fallback response in shell cache too
             await cache.put('/__dt_offline__', offlineResponse());
-            // Optional icons/logo (non-fatal)
+            // Optional icons/logo (also searchable from SHELL_CACHE during S08 offline lookup)
             await Promise.all(
-                CORE_PRECACHE_OPTIONAL.map((u) => cache.add(u).catch(() => null))
+                CORE_PRECACHE_OPTIONAL.map((u) =>
+                    fetch(u, { cache: 'reload' })
+                        .then((r) => (r && r.ok ? cache.put(u, r) : null))
+                        .catch(() => null)
+                )
             );
-            await self.skipWaiting();
+            // Do not force unconditional takeover mid-checkout; let clients claim safely on next navigation
+            if (self.skipWaiting && !self.__dtHoldUpgrade) {
+                await self.skipWaiting();
+            }
         })()
     );
 });
@@ -333,17 +353,46 @@ self.addEventListener('fetch', (event) => {
 
         event.respondWith(
             (async () => {
-                // Role-independent public info pages: SWR with no-store respect
+                // Single bounded deadline shared by event.preloadResponse AND fallback fetch (S04, S05)
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                let timedOut = false;
+                let timer = null;
+                const withDeadline = async (taskFactory) => {
+                    const deadline = new Promise((_, reject) => {
+                        timer = setTimeout(() => {
+                            timedOut = true;
+                            if (controller) {
+                                try { controller.abort(); } catch {}
+                            }
+                            reject(new Error('nav_timeout'));
+                        }, timeoutMs);
+                    });
+                    try {
+                        const res = await Promise.race([taskFactory(), deadline]);
+                        if (timer) clearTimeout(timer);
+                        return res;
+                    } catch (err) {
+                        if (timer) clearTimeout(timer);
+                        throw err;
+                    }
+                };
+                const fetchViaPreloadOrNetwork = async () => {
+                    if (event.preloadResponse) {
+                        const pre = await event.preloadResponse.catch(() => null);
+                        if (pre) return pre;
+                    }
+                    if (timedOut) throw new Error('nav_timeout');
+                    return fetch(req, controller ? { signal: controller.signal } : undefined);
+                };
+
+                // Role-independent public info pages: SWR with strict public/no-store/vary check (S04, S05, S12)
                 if (isStaticPublicInfo) {
                     const cache = await caches.open(HTML_CACHE);
                     const cachedHtml = await cache.match(req);
                     const netFetch = (async () => {
                         try {
-                            const preloaded = event.preloadResponse
-                                ? await event.preloadResponse.catch(() => null)
-                                : null;
-                            const fresh = preloaded || (await fetch(req));
-                            if (isCacheablePublicResponse(fresh)) {
+                            const fresh = await withDeadline(fetchViaPreloadOrNetwork);
+                            if (isCacheablePublicHtml(fresh)) {
                                 event.waitUntil(
                                     cache
                                         .put(req, fresh.clone())
@@ -353,7 +402,7 @@ self.addEventListener('fetch', (event) => {
                             }
                             return fresh;
                         } catch {
-                            return cachedHtml || offlineResponse();
+                            return cachedHtml || offlineResponse(timedOut);
                         }
                     })();
                     if (cachedHtml) {
@@ -364,36 +413,10 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 // Dynamic / role-specific HTML (/, /shop, /product.php, cart, checkout, account, B2B):
-                // Network-only when online (never caches personalized HTML); navigationPreload shares ONE bounded deadline.
-                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                let timedOut = false;
-                let timer = null;
-                const deadline = new Promise((_, reject) => {
-                    timer = setTimeout(() => {
-                        timedOut = true;
-                        if (controller) {
-                            try {
-                                controller.abort();
-                            } catch {}
-                        }
-                        reject(new Error('nav_timeout'));
-                    }, timeoutMs);
-                });
-
+                // Network-only when online (never caches personalized HTML); preserves real 4xx/5xx/redirects.
                 try {
-                    const fetchPromise = (async () => {
-                        if (event.preloadResponse) {
-                            const pre = await event.preloadResponse.catch(() => null);
-                            if (pre) return pre;
-                        }
-                        return fetch(req, controller ? { signal: controller.signal } : undefined);
-                    })();
-                    const res = await Promise.race([fetchPromise, deadline]);
-                    if (timer) clearTimeout(timer);
-                    // Preserve real HTTP responses including 4xx/5xx/redirects — NEVER disguise them as offline
-                    return res;
+                    return await withDeadline(fetchViaPreloadOrNetwork);
                 } catch {
-                    if (timer) clearTimeout(timer);
                     const shell = await caches.open(SHELL_CACHE);
                     const storedOffline = await shell.match('/__dt_offline__');
                     if (storedOffline) {
@@ -402,11 +425,11 @@ self.addEventListener('fetch', (event) => {
                             headers: {
                                 'content-type': 'text/html; charset=utf-8',
                                 'cache-control': 'no-store',
-                                'x-dt-offline-shell': timedOut ? 'v14-timeout' : 'v14-offline',
+                                'x-dt-offline-shell': timedOut ? 'v15-timeout' : 'v15-offline',
                             },
                         });
                     }
-                    return offlineResponse();
+                    return offlineResponse(timedOut);
                 }
             })()
         );
@@ -436,26 +459,26 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 4. Static images, /media/* uploaded photos (never videos/streams/range/signed), icons & fonts: bounded Cache-First
-    const isVideoAsset = /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8|ts)(\?|$)/i.test(url.pathname);
-    if (isVideoAsset) return;
+    // 4. Static images, /media/* uploaded photos (STRICT image/* only; NEVER HLS/playlists/videos/signed/no-store/206): bounded Cache-First + SHELL_CACHE fallback (S08, S10, S11, S14)
+    const isVideoOrPlaylist = /\.(mp4|webm|mov|m4v|ogv|ogg|m3u8|mpd|ts|m4s)(\?|$)/i.test(url.pathname);
+    if (isVideoOrPlaylist) return;
     const isMediaPhoto = url.pathname.startsWith('/media/');
     if (isMediaPhoto || /\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+        const isFont = /\.woff2?$/i.test(url.pathname);
         event.respondWith(
-            caches.open(MEDIA_CACHE).then(async (cache) => {
-                const cached = await cache.match(req);
-                if (cached) return cached;
+            (async () => {
+                const mediaCache = await caches.open(MEDIA_CACHE);
+                const cachedMedia = await mediaCache.match(req);
+                if (cachedMedia) return cachedMedia;
+                // S08: Also check SHELL_CACHE so freshly precached icons/logo serve offline on first request
+                const shellCache = await caches.open(SHELL_CACHE);
+                const cachedShell = await shellCache.match(req);
+                if (cachedShell) return cachedShell;
                 try {
                     const res = await fetch(req);
-                    const cType = String((res && res.headers && res.headers.get('content-type')) || '').toLowerCase();
-                    if (
-                        isCacheablePublicResponse(res) &&
-                        !cType.startsWith('video/') &&
-                        !cType.startsWith('audio/') &&
-                        !cType.includes('mpegurl')
-                    ) {
+                    if (isCacheablePublicResponse(res, !isFont)) {
                         event.waitUntil(
-                            cache
+                            mediaCache
                                 .put(req, res.clone())
                                 .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES, MAX_MEDIA_BYTES, MAX_MEDIA_AGE_MS))
                                 .catch(() => null)
@@ -464,13 +487,12 @@ self.addEventListener('fetch', (event) => {
                     return res;
                 } catch {
                     if (url.pathname.match(/\.(png|jpe?g|webp)$/i)) {
-                        const shell = await caches.open(SHELL_CACHE);
-                        const fallback = await shell.match('/assets/images/no-image.svg');
+                        const fallback = await shellCache.match('/assets/images/no-image.svg');
                         if (fallback) return fallback;
                     }
                     return Response.error();
                 }
-            })
+            })()
         );
     }
 });

@@ -13,7 +13,314 @@
     var PENDING_COUNT_KEY = 'dtbrands_pending_ops_count';
     var LAST_ID_KEY = 'dt_last_identity_key';
     var LEASE_KEY = 'dt_reconcile_lease';
+    var OFFLINE_WRITES_DISABLED_KEY = 'dt_pwa_offline_writes_disabled';
     var _dtDraftReconciling = false;
+
+    function isOfflineWritesDisabled() {
+        try {
+            if (typeof window !== 'undefined' && window.DT_PWA_OFFLINE_WRITES_ENABLED === false) return true;
+            return localStorage.getItem(OFFLINE_WRITES_DISABLED_KEY) === '1';
+        } catch {
+            return false;
+        }
+    }
+
+    function canonicalLineKey(item) {
+        if (!item) return '0:single:::0';
+        var pid = parseInt(item.product_id || item.id || 0, 10) || 0;
+        var lot = String(item.lot_type || item.selling_type || item.product_type || 'single').toLowerCase() === 'full_set' ? 'full_set' : 'single';
+        var vid = item.variant_id ? parseInt(item.variant_id, 10) : 0;
+        var size = String(item.size || '').trim().toLowerCase();
+        var color = String(item.color || '').trim().toLowerCase();
+        return pid + ':' + lot + ':' + (lot === 'full_set' ? 'set' : (vid || (size + '|' + color)));
+    }
+
+    // ── Pure V2 Cart / Wishlist Reconciliation Engine (zero side effects; shared by runtime & Node tests) ──
+    function dtReconcileCartLine(op, liveLine, ctx) {
+        ctx = ctx || {};
+        if (!op || typeof op !== 'object') return { action: 'invalid', clearPending: true, write: false };
+
+        var opType = String(op.op_type || 'cart_line').toLowerCase();
+        // Rule 10: Sensitive actions & payment callbacks are NEVER queued offline
+        if (/^(payment|payment_callback|order|otp|cancel|refund|checkout)$/.test(opType)) {
+            return {
+                action: 'online_only_never_queue',
+                op_id: op.op_id || null,
+                write: false,
+                queued: false,
+                verifyOnline: opType === 'payment_callback',
+                replaySplash: false,
+                submitOrder: false,
+                clearPending: false,
+            };
+        }
+
+        // Rule 8: Strict owner partition isolation (Account A drafts NEVER leak to Account B)
+        if (ctx.partition && op.partition && String(op.partition) !== String(ctx.partition)) {
+            return {
+                action: 'isolate_skip',
+                op_id: op.op_id || null,
+                write: false,
+                visibleToCurrentOwner: false,
+                clearPending: false,
+            };
+        }
+        if (ctx.ownerId && op.ownerId && String(op.ownerId) !== String(ctx.ownerId)) {
+            return {
+                action: 'isolate_skip',
+                op_id: op.op_id || null,
+                write: false,
+                visibleToCurrentOwner: false,
+                clearPending: false,
+            };
+        }
+
+        var key = op.line_key || canonicalLineKey(op);
+        var lotType = String(op.lot_type || (liveLine && liveLine.lot_type) || 'single').toLowerCase() === 'full_set' ? 'full_set' : 'single';
+        var baseQty = op.base_qty === null || op.base_qty === undefined ? null : Math.max(0, parseInt(op.base_qty, 10) || 0);
+        var desiredQty = Math.max(0, parseInt(op.desired_qty != null ? op.desired_qty : op.qty, 10) || 0);
+        var liveQty = liveLine ? Math.max(0, parseInt(liveLine.qty != null ? liveLine.qty : liveLine.quantity, 10) || 0) : 0;
+
+        // Rule 9: Wholesaler full set with unavailable component -> preserve entire assortment for review, NEVER split set
+        var unavail = Array.isArray(op.unavailable_components) ? op.unavailable_components : (liveLine && Array.isArray(liveLine.unavailable_components) ? liveLine.unavailable_components : []);
+        if (lotType === 'full_set' && unavail.length > 0) {
+            return {
+                action: 'conflict_review',
+                reason: 'full_set_component_unavailable',
+                line_key: key,
+                op_id: op.op_id || null,
+                write: false,
+                splitSet: false,
+                preserveAssortment: true,
+                recheckServerMcq: true,
+                selectedComponents: Array.isArray(op.selected_components) ? op.selected_components.slice() : [],
+                unavailableComponents: unavail.slice(),
+                finalQty: liveQty,
+                localQty: desiredQty,
+                remoteQty: liveQty,
+                clearPending: false,
+            };
+        }
+
+        // Rule 5: User removed the line locally and server already has 0 -> confirm removal, never re-add
+        if (desiredQty === 0 && liveQty === 0) {
+            return {
+                action: 'confirm_removed',
+                line_key: key,
+                op_id: op.op_id || null,
+                write: false,
+                reAdd: false,
+                finalQty: 0,
+                clearPending: true,
+            };
+        }
+
+        // Rule 2: Lost acknowledgment / duplicate reconnect across 2 tabs -> server already matches desired absolute state
+        if (liveQty === desiredQty && (op.intent === 'set' || op.op_type === 'cart_line' || desiredQty > 0)) {
+            return {
+                action: 'noop_acked',
+                line_key: key,
+                op_id: op.op_id || null,
+                write: false,
+                additiveRetry: false,
+                finalQty: liveQty,
+                clearPending: true,
+            };
+        }
+
+        // Rule 4: Offline edited 3 -> 1 back to baseQty (1) before send while live is 5 -> preserve remote 5, NO write
+        if (baseQty !== null && desiredQty === baseQty && liveQty !== baseQty) {
+            return {
+                action: 'noop_preserve_remote',
+                line_key: key,
+                op_id: op.op_id || null,
+                write: false,
+                preserveRemote: true,
+                finalQty: liveQty,
+                clearPending: true,
+            };
+        }
+
+        // Rule 3: Concurrent remote change (base 1, offline 3, other device changed live to 2) -> conflict review preserving remote
+        if (baseQty !== null && liveQty !== baseQty && liveQty !== desiredQty) {
+            return {
+                action: 'conflict_review',
+                reason: desiredQty === 0 ? 'remove_vs_remote_update' : 'concurrent_qty_conflict',
+                line_key: key,
+                op_id: op.op_id || null,
+                write: false,
+                preserveRemote: true,
+                finalQty: liveQty,
+                localQty: desiredQty,
+                remoteQty: liveQty,
+                baseQty: baseQty,
+                clearPending: false,
+            };
+        }
+
+        // Rule 1: Clean absolute set (base 1, offline 2 -> 3, live 1) -> ONE guarded request setting exact desiredQty
+        var priceChanged =
+            liveLine &&
+            Number(op.quoted_price || 0) > 0 &&
+            Number(liveLine.unit_price || liveLine.price || 0) > 0 &&
+            Math.abs(Number(op.quoted_price) - Number(liveLine.unit_price || liveLine.price)) > 0.01;
+        return {
+            action: desiredQty === 0 ? 'write_remove' : 'write_set',
+            line_key: key,
+            op_id: op.op_id || null,
+            write: true,
+            additiveRetry: false,
+            targetQty: desiredQty,
+            finalQty: desiredQty,
+            expectedBaseQty: liveQty,
+            lot_type: lotType,
+            priceChanged: !!priceChanged,
+            oldPrice: op.quoted_price != null ? Number(op.quoted_price) : null,
+            newPrice: liveLine && (liveLine.unit_price || liveLine.price) != null ? Number(liveLine.unit_price || liveLine.price) : null,
+            autoCheckout: false,
+            clearPending: false,
+        };
+    }
+
+    function dtReconcileWishlistOp(op, liveProductIds, ctx) {
+        ctx = ctx || {};
+        if (!op || typeof op !== 'object') return { action: 'invalid', write: false, clearPending: true };
+        if (ctx.partition && op.partition && String(op.partition) !== String(ctx.partition)) {
+            return { action: 'isolate_skip', op_id: op.op_id || null, write: false, visibleToCurrentOwner: false, clearPending: false };
+        }
+        var pid = parseInt(op.product_id || op.id || 0, 10) || 0;
+        var liveSet = liveProductIds instanceof Set ? liveProductIds : new Set((liveProductIds || []).map(function (x) { return parseInt(x, 10); }));
+        var isPresent = liveSet.has(pid);
+        // Rule 6: NEVER replay a toggle! Use explicit add/remove intent only.
+        var intent = String(op.intent || '').toLowerCase() === 'remove' ? 'remove' : 'add';
+        if (intent === 'add' && isPresent) {
+            return { action: 'noop_acked', op_id: op.op_id || null, product_id: pid, intent: 'add', write: false, ensured: true, clearPending: true };
+        }
+        if (intent === 'remove' && !isPresent) {
+            return { action: 'noop_acked', op_id: op.op_id || null, product_id: pid, intent: 'remove', write: false, ensured: true, clearPending: true };
+        }
+        return {
+            action: intent === 'add' ? 'write_add' : 'write_remove',
+            op_id: op.op_id || null,
+            product_id: pid,
+            intent: intent,
+            write: true,
+            replayedToggle: false,
+            ensured: true,
+            clearPending: false,
+        };
+    }
+
+    function dtReconcileMoveAllWishlist(items, catalog, opts) {
+        opts = opts || {};
+        var role = String(opts.role || 'guest').toLowerCase();
+        var isWsLot = role === 'wholesale' || role === 'wholesaler';
+        var cat = Array.isArray(catalog) ? catalog : [];
+        var remaining = [];
+        var movedIds = [];
+        var needsOptionIds = [];
+        var failedIds = [];
+        (items || []).forEach(function (item) {
+            var pid = parseInt((item && (item.product_id || item.id)) || 0, 10) || 0;
+            var ref = cat.find(function (p) { return parseInt((p && (p.product_id || p.id)) || 0, 10) === pid; }) || item || {};
+            var colors = Array.isArray(ref.colors) ? ref.colors.filter(Boolean) : [];
+            var sizes = Array.isArray(ref.sizes) ? ref.sizes.filter(Boolean) : [];
+            var variants = Array.isArray(ref.variants)
+                ? ref.variants.filter(function (v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+                : [];
+            var isFs = String(ref.selling_type || (item && item.selling_type) || '').toLowerCase() === 'full_set';
+            var needsSize = !isWsLot && !isFs && (sizes.length > 1 || variants.some(function (v) { return String(v.size_name || v.size || '').trim() !== ''; })) && !String((item && item.size) || '').trim();
+            var needsColor = !isWsLot && !isFs && (colors.length > 1 || variants.length > 1) && !String((item && item.color) || '').trim() && !(item && item.variant_id);
+            if (needsSize || needsColor) {
+                needsOptionIds.push(pid);
+                remaining.push(item);
+                return;
+            }
+            if (opts.failIds && opts.failIds.indexOf(pid) !== -1) {
+                failedIds.push(pid);
+                remaining.push(item);
+                return;
+            }
+            if (pid > 0) movedIds.push(pid);
+        });
+        return {
+            movedIds: movedIds,
+            remaining: remaining,
+            needsOptionIds: needsOptionIds,
+            failedIds: failedIds,
+            blanketClear: false,
+            removeActions: movedIds.map(function (pid) { return { action: 'remove', product_id: pid }; }),
+        };
+    }
+
+    function dtReconcileBatch(ops, liveState, ctx) {
+        liveState = liveState || {};
+        ctx = ctx || {};
+        var liveCartMap = Object.create(null);
+        (liveState.cartItems || []).forEach(function (line) {
+            liveCartMap[canonicalLineKey(line)] = line;
+        });
+        var liveWishSet = new Set((liveState.wishlistIds || []).map(function (x) { return parseInt(x, 10); }));
+        var writes = [];
+        var conflicts = [];
+        var clearedOpIds = [];
+        var isolatedOpIds = [];
+        var blockedSensitive = [];
+        var preservedLines = [];
+
+        (ops || []).forEach(function (op) {
+            if (!op) return;
+            var t = String(op.op_type || 'cart_line').toLowerCase();
+            if (t === 'wishlist') {
+                var wDec = dtReconcileWishlistOp(op, liveWishSet, ctx);
+                if (wDec.action === 'isolate_skip') isolatedOpIds.push(op.op_id);
+                else if (wDec.clearPending) clearedOpIds.push(op.op_id);
+                else if (wDec.write) writes.push(Object.assign({ op_type: 'wishlist' }, wDec));
+                return;
+            }
+            var lk = op.line_key || canonicalLineKey(op);
+            var dec = dtReconcileCartLine(op, liveCartMap[lk] || null, ctx);
+            if (dec.action === 'online_only_never_queue') blockedSensitive.push(dec);
+            else if (dec.action === 'isolate_skip') isolatedOpIds.push(op.op_id);
+            else if (dec.action === 'conflict_review') conflicts.push(dec);
+            else if (dec.action === 'noop_preserve_remote') {
+                preservedLines.push(dec);
+                clearedOpIds.push(op.op_id);
+            } else if (dec.clearPending) clearedOpIds.push(op.op_id);
+            else if (dec.write) writes.push(Object.assign({ op_type: 'cart_line' }, dec));
+        });
+
+        return {
+            writes: writes,
+            conflicts: conflicts,
+            clearedOpIds: clearedOpIds,
+            isolatedOpIds: isolatedOpIds,
+            blockedSensitive: blockedSensitive,
+            preservedLines: preservedLines,
+            autoCheckout: false,
+        };
+    }
+
+    if (typeof window !== 'undefined') {
+        window.dtCanonicalLineKey = canonicalLineKey;
+        window.dtReconcileCartLine = dtReconcileCartLine;
+        window.dtReconcileWishlistOp = dtReconcileWishlistOp;
+        window.dtReconcileMoveAllWishlist = dtReconcileMoveAllWishlist;
+        window.dtReconcileBatch = dtReconcileBatch;
+        window.dtIsOfflineWritesDisabled = isOfflineWritesDisabled;
+    }
+    if (typeof module === 'object' && module.exports) {
+        module.exports = {
+            canonicalLineKey: canonicalLineKey,
+            dtReconcileCartLine: dtReconcileCartLine,
+            dtReconcileWishlistOp: dtReconcileWishlistOp,
+            dtReconcileMoveAllWishlist: dtReconcileMoveAllWishlist,
+            dtReconcileBatch: dtReconcileBatch,
+        };
+    }
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
 
     function getDraftIdentity() {
         var u = window.DT_CURRENT_USER || window.DT_LOGGED_USER || null;
@@ -46,11 +353,27 @@
     }
 
     function saveDraftOp(op) {
-        if (!op || !op.op_id) return;
+        if (!op || !op.op_id) return false;
+        // V2 Reversible Switch: turning off offline writes stops NEW queued drafts WITHOUT deleting existing unsynced drafts
+        if (isOfflineWritesDisabled()) {
+            dtToast('Offline saving is paused — reconnect to sync this change.', 'info');
+            return false;
+        }
         // Mirror in fallback queue synchronously so restarts even before IDB resolves keep the op
-        var fb = readFallbackOps().filter(function (x) { return x && x.op_id !== op.op_id; });
-        fb.push(op);
-        writeFallbackOps(fb);
+        try {
+            var fb = readFallbackOps().filter(function (x) { return x && x.op_id !== op.op_id; });
+            fb.push(op);
+            localStorage.setItem(DRAFT_FALLBACK_KEY, JSON.stringify(fb));
+            var cur = getDraftIdentity().partition;
+            var cnt = fb.filter(function (x) { return x && x.partition === cur; }).length;
+            localStorage.setItem(PENDING_COUNT_KEY, String(cnt));
+            if (typeof window.dtUpdateOfflineNetBanner === 'function') {
+                window.dtUpdateOfflineNetBanner({ offline: !navigator.onLine });
+            }
+        } catch {
+            dtToast("Couldn't save on this device. Keep this screen open.", 'error');
+            return false;
+        }
         if (typeof window.dtOpenOfflineDb === 'function') {
             window.dtOpenOfflineDb()
                 .then(function (db) {
@@ -59,6 +382,7 @@
                 })
                 .catch(function () {});
         }
+        return true;
     }
 
     function removeDraftOp(opId) {
@@ -932,7 +1256,7 @@
             });
     }
 
-    // Reconcile pending offline draft ops safely (deduped across tabs, explicit add/remove intent, server-revalidated)
+    // Reconcile pending offline draft ops safely via pure V2 decision engine (deduped across tabs, server-revalidated, zero blind overwrite)
     window.dtReconcilePendingDrafts = function () {
         if (_dtDraftReconciling || navigator.onLine === false) return Promise.resolve();
         try {
@@ -946,20 +1270,173 @@
             .then(async function (ops) {
                 var mine = (ops || []).filter(function (o) { return o && o.partition === idInfo.partition; });
                 if (!mine.length) return;
-                var wishOps = mine.filter(function (o) { return o.op_type === 'wishlist'; });
-                for (var i = 0; i < wishOps.length; i++) {
-                    var wo = wishOps[i];
-                    await syncWishlistWithServer(wo.intent, wo.product_id, wo.variant_id);
+                // 1. Read authoritative live server state FIRST before deciding any write
+                var liveCartItems = [];
+                var liveWishIds = [];
+                try {
+                    var cv = await fetch('/api/cart.php?action=view', { credentials: 'same-origin', cache: 'no-store' })
+                        .then(function (r) { return r.ok ? r.json() : null; });
+                    if (cv && Array.isArray(cv.items)) liveCartItems = cv.items;
+                } catch {}
+                if (window.DT_CURRENT_USER && window.DT_CURRENT_USER.id) {
+                    try {
+                        var wv = await fetch('/api/wishlist.php?action=view', { credentials: 'same-origin', cache: 'no-store' })
+                            .then(function (r) { return r.ok ? r.json() : null; });
+                        if (wv && Array.isArray(wv.items)) {
+                            liveWishIds = wv.items.map(function (x) { return parseInt(x.product_id || x.id, 10); });
+                        }
+                    } catch {}
                 }
-                var hasCartOp = mine.some(function (o) { return o.op_type === 'cart_snapshot'; });
-                if (hasCartOp) {
+                // 2. Run pure reconciliation engine on all pending ops (isolating other owners & blocking sensitive ops)
+                var plan = dtReconcileBatch(mine, { cartItems: liveCartItems, wishlistIds: liveWishIds }, { partition: idInfo.partition, ownerId: idInfo.uid });
+                plan.clearedOpIds.forEach(function (oid) { removeDraftOp(oid); });
+                if (plan.conflicts.length > 0) {
+                    window.dtCartConflicts = plan.conflicts;
+                    dtToast('Review required: ' + plan.conflicts.length + ' bag item' + (plan.conflicts.length === 1 ? '' : 's') + ' changed on another device.', 'info');
+                }
+                // 3. Apply safe wishlist ops with explicit add/remove intent (never toggles!)
+                for (var i = 0; i < plan.writes.length; i++) {
+                    var w = plan.writes[i];
+                    if (w.op_type === 'wishlist') {
+                        var origW = mine.find(function (o) { return o && o.op_id === w.op_id; });
+                        if (origW) await syncWishlistWithServer(w.intent, origW.product_id, origW.variant_id);
+                    }
+                }
+                // 4. Apply safe per-line cart writes with server-side expected_qty concurrency guard (never overwrite concurrent remote changes!)
+                var csrfTokRec = getCsrfToken();
+                for (var j = 0; j < plan.writes.length; j++) {
+                    var cw = plan.writes[j];
+                    if (cw.op_type !== 'cart_line') continue;
+                    var origC = mine.find(function (o) { return o && o.op_id === cw.op_id; });
+                    if (!origC) continue;
+                    try {
+                        var isRm = cw.action === 'write_remove';
+                        var cPayload = isRm
+                            ? {
+                                  action: 'remove',
+                                  product_id: origC.product_id,
+                                  variant_id: origC.variant_id || null,
+                                  color: origC.color || '',
+                                  size: origC.size || '',
+                                  lot_type: origC.lot_type || 'single',
+                                  csrf_token: csrfTokRec,
+                              }
+                            : {
+                                  action: 'update',
+                                  product_id: origC.product_id,
+                                  variant_id: origC.variant_id || null,
+                                  color: origC.color || '',
+                                  size: origC.size || '',
+                                  lot_type: origC.lot_type || 'single',
+                                  qty: cw.targetQty,
+                                  expected_qty: cw.expectedBaseQty,
+                                  csrf_token: csrfTokRec,
+                              };
+                        var cResp = await fetch('/api/cart.php', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTokRec },
+                            body: JSON.stringify(cPayload),
+                        });
+                        if (cResp.status === 409) {
+                            var cData = await cResp.json().catch(function () { return {}; });
+                            plan.conflicts.push({
+                                action: 'conflict_review',
+                                reason: 'server_expected_qty_mismatch',
+                                line_key: cw.line_key,
+                                op_id: cw.op_id,
+                                preserveRemote: true,
+                                localQty: cw.targetQty,
+                                remoteQty: Number(cData.current_qty || 0),
+                            });
+                        } else if (cResp.ok) {
+                            removeDraftOp(cw.op_id);
+                        }
+                    } catch {
+                        /* Keep draft pending for next retry */
+                    }
+                }
+                if (plan.conflicts.length > 0) {
+                    window.dtCartConflicts = plan.conflicts;
+                    renderCartConflictBanner();
+                }
+                var hasLegacySnap = mine.some(function (o) { return o.op_type === 'cart_snapshot'; });
+                if (plan.conflicts.length === 0 && hasLegacySnap) {
                     syncCartWithServer(readJsonList(CART_KEY));
                 }
+                return plan;
             })
             .finally(function () {
                 _dtDraftReconciling = false;
                 try { localStorage.removeItem(LEASE_KEY); } catch {}
             });
+    };
+
+    function renderCartConflictBanner() {
+        if (typeof document === 'undefined' || !document.body) return;
+        var existing = document.getElementById('dtCartConflictBar');
+        var list = Array.isArray(window.dtCartConflicts) ? window.dtCartConflicts : [];
+        if (!list.length) {
+            if (existing) existing.remove();
+            return;
+        }
+        var c = list[0];
+        if (!existing) {
+            existing = document.createElement('div');
+            existing.id = 'dtCartConflictBar';
+            existing.setAttribute('role', 'alertdialog');
+            existing.setAttribute('aria-label', 'Bag review required');
+            existing.style.cssText =
+                'position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:99986;' +
+                'max-width:440px;margin:0 auto;padding:10px 12px;border-radius:14px;' +
+                'background:rgba(20,17,14,0.97);border:1px solid rgba(255,219,124,0.62);color:#FAF5E8;' +
+                'font-size:12px;line-height:1.35;box-shadow:0 12px 28px rgba(0,0,0,0.42);';
+            document.body.appendChild(existing);
+        }
+        existing.innerHTML = '';
+        var msg = document.createElement('div');
+        msg.style.cssText = 'font-weight:700;margin-bottom:8px;color:#FFDB7C;';
+        if (c.reason === 'full_set_component_unavailable') {
+            msg.textContent = 'Full Set needs review: ' + (c.unavailableComponents || []).join(', ') + ' unavailable. Assortment kept intact.';
+        } else {
+            msg.textContent = 'Bag changed on another device — Server: ' + (c.remoteQty != null ? c.remoteQty : '-') + ' · Yours: ' + (c.localQty != null ? c.localQty : '-');
+        }
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+        var makeBtn = function (label, primary, onClick) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.style.cssText = primary
+                ? 'border:none;border-radius:999px;padding:5px 12px;min-height:32px;background:#FFDB7C;color:#14110E;font-weight:800;font-size:11.5px;cursor:pointer;'
+                : 'border:1px solid rgba(216,230,255,0.4);border-radius:999px;padding:5px 12px;min-height:32px;background:transparent;color:#D8E6FF;font-weight:700;font-size:11.5px;cursor:pointer;';
+            b.onclick = onClick;
+            return b;
+        };
+        row.appendChild(makeBtn('Keep Server', true, function () { window.dtResolveCartConflict(c.line_key, 'keep_remote'); }));
+        if (c.reason !== 'full_set_component_unavailable') {
+            row.appendChild(makeBtn('Use Mine', false, function () { window.dtResolveCartConflict(c.line_key, 'apply_local'); }));
+        }
+        row.appendChild(makeBtn('Dismiss', false, function () { window.dtResolveCartConflict(c.line_key, 'keep_remote'); }));
+        existing.appendChild(msg);
+        existing.appendChild(row);
+    }
+    window.dtRenderCartConflictBanner = renderCartConflictBanner;
+
+    window.dtResolveCartConflict = function (lineKey, choice) {
+        var conflicts = Array.isArray(window.dtCartConflicts) ? window.dtCartConflicts : [];
+        var hit = conflicts.find(function (c) { return c && c.line_key === lineKey; });
+        if (!hit) return false;
+        window.dtCartConflicts = conflicts.filter(function (c) { return c && c.line_key !== lineKey; });
+        if (choice === 'keep_remote' && hit.op_id) {
+            removeDraftOp(hit.op_id);
+        } else if (choice === 'apply_local') {
+            syncCartWithServer(readJsonList(CART_KEY));
+            if (hit.op_id) removeDraftOp(hit.op_id);
+        }
+        renderCartConflictBanner();
+        dtSyncBadges('conflict_resolved');
+        return true;
     };
 
     function normalizeWishItem(p, fallbackId) {
@@ -1224,6 +1701,7 @@
             );
         });
 
+        var baseLineQty = idx >= 0 ? (parseInt(cart[idx].qty || cart[idx].quantity, 10) || 0) : 0;
         if (idx >= 0) {
             cart[idx].qty = (parseInt(cart[idx].qty || cart[idx].quantity, 10) || 1) + opts.qty;
             if (pVariantId && !cart[idx].variant_id) cart[idx].variant_id = pVariantId;
@@ -1265,7 +1743,31 @@
 
         writeJsonList(CART_KEY, cart);
         dtSyncBadges();
-        syncCartWithServer(cart);
+        if (navigator.onLine === false) {
+            var lineIdInfo = getDraftIdentity();
+            var activeLine = idx >= 0 ? cart[idx] : cart[cart.length - 1];
+            var lk = canonicalLineKey(activeLine);
+            saveDraftOp({
+                op_id: 'line:' + lineIdInfo.partition + ':' + lk,
+                op_type: 'cart_line',
+                intent: 'set',
+                partition: lineIdInfo.partition,
+                ownerId: lineIdInfo.uid,
+                line_key: lk,
+                product_id: pProdId,
+                variant_id: pVariantId,
+                color: opts.color || '',
+                size: opts.size || '',
+                lot_type: pSellingType === 'full_set' ? 'full_set' : 'single',
+                base_qty: baseLineQty,
+                desired_qty: activeLine ? (parseInt(activeLine.qty || 1, 10) || 1) : opts.qty,
+                quoted_price: perPiecePrice,
+                ts: Date.now(),
+            });
+            dtToast('Saved on this device · Sync pending', 'info');
+        } else {
+            syncCartWithServer(cart);
+        }
 
         if (opts.openDrawer !== false) {
             dtToast(
@@ -1347,7 +1849,8 @@
         );
 
         dtSyncBadges();
-        syncWishlistWithServer('toggle', id, p.variant_id || null);
+        // V2 Rule 6: NEVER send 'toggle'! Always send explicit add/remove intent.
+        syncWishlistWithServer(added ? 'add' : 'remove', id, p.variant_id || null);
 
         if (opt && opt.openDrawer === true && typeof window.openWishlistDrawer === 'function') {
             setTimeout(function () {

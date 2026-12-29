@@ -281,6 +281,37 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                     .toLowerCase();
                 const lLow = lRaw === 'full_set' || lRaw === 'set' ? 'full_set' : 'single';
                 const qtyVal = Math.max(0, Number(single.qty ?? single.quantity ?? 1));
+                const hasExpectedQty =
+                    action === 'update' && body.expected_qty !== undefined && body.expected_qty !== null && body.expected_qty !== '';
+                if (hasExpectedQty) {
+                    const expectedQty = Math.max(0, Number(body.expected_qty));
+                    const curMatch = existing.find((row) => {
+                        if (Number(row.product_id) !== pid) return false;
+                        const rowLot = String(row.lot_type || 'single').toLowerCase();
+                        return lLow === 'full_set' || rowLot === 'full_set'
+                            ? lLow === rowLot
+                            : vid && row.variant_id
+                              ? Number(row.variant_id) === vid
+                              : Number(row.variant_id || 0) === Number(vid || 0) &&
+                                String(row.color || '').toLowerCase() === cLow &&
+                                String(row.size || '').toLowerCase() === sLow &&
+                                rowLot === lLow;
+                    });
+                    const currentQty = curMatch ? Number(curMatch.qty || 0) : 0;
+                    if (currentQty !== expectedQty) {
+                        return jsonResponse(
+                            {
+                                success: false,
+                                conflict: true,
+                                message: 'Cart item changed on another device. Please review before updating.',
+                                product_id: pid,
+                                expected_qty: expectedQty,
+                                current_qty: currentQty,
+                            },
+                            409
+                        );
+                    }
+                }
                 let matched = false;
                 const nextList = [];
                 for (const row of existing) {
