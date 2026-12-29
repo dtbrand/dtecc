@@ -205,6 +205,8 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 image: img,
                 url: '/product.php?id=' + Number(p.id || 0),
                 price,
+                retail_price: price,
+                ...(session.isAdmin ? { stock_qty: Number(p.stock_qty ?? p.stock ?? 0), stock: Number(p.stock_qty ?? p.stock ?? 0) } : {}),
                 old_price: oldPrice,
                 discount_pct: discPct,
                 badge: p.badge || '',

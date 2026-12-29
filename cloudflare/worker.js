@@ -384,7 +384,7 @@ async function handleAdminRoutes(request, url, env, session) {
         let html = getPreparedAdminHtml(`prep|${loginTpl.rel}|${url.host}|${loginBrand.name}`, loginTpl.raw, url, loginBrand);
         const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM users').first();
         const needsSetup = Number(cnt?.c || 0) === 0;
-        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>`;
+        const inject = `<script>window.DT_BRAND=${JSON.stringify(loginBrand).replace(/</g, '\\u003c')};window.DT_ADMIN_NEEDS_SETUP=${needsSetup ? 'true' : 'false'};</script><script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>`;
         html = injectBeforeLastTag(html, '</body>', inject);
         return new Response(html, {
             status: 200,
@@ -604,15 +604,19 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
   w.__dtCsrfPatched=true;window.fetch=w;
 })();
 </script>`;
-    if (html.indexOf('name="csrf-token"') !== -1 || html.indexOf("name='csrf-token'") !== -1) {
+    const hasMetaCsrf = /<meta\s+name=["']csrf-token["'][^>]*>/i.test(html);
+    if (hasMetaCsrf) {
         html = html.replace(
-            /<meta\s+name=["']csrf-token["'][^>]*>/i,
+            /<meta\s+name=["']csrf-token["'][^>]*>/gi,
             () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
         );
     }
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
-    html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${bridgeHeadScript}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf15"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf31"></script>`;
+    const dedupedBridgeHead = hasMetaCsrf
+        ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
+        : bridgeHeadScript;
+    html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf32"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;

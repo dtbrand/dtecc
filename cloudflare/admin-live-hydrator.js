@@ -1251,9 +1251,13 @@
                                     '">' +
                                     esc(st) +
                                     '</span></td>' +
-                                    '<td><span class="dt-badge info">Live</span></td>' +
+                                    '<td><span class="dt-badge ' +
+                                    (Number(u.two_factor_enabled || 0) === 1 ? 'success' : 'gray') +
+                                    '">' +
+                                    (Number(u.two_factor_enabled || 0) === 1 ? '2FA' : 'Password') +
+                                    '</span></td>' +
                                     '<td>' +
-                                    esc(u.last_login || 'Recently') +
+                                    esc(u.last_login || 'Never') +
                                     '</td>' +
                                     '<td style="text-align:right;">' +
                                     (!isSuper

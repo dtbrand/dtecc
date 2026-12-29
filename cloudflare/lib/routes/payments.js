@@ -8,6 +8,7 @@ import {
     jsonResponse,
     logAudit,
     readRequestBody,
+    requireAdminPermission,
     verifyHmacBase64,
     verifyHmacHex,
     verifyToken,
@@ -658,6 +659,14 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     if (path === '/api/payment/admin_save.php' || path === '/api/payment/test_webhook.php') {
         const deny = requireAdmin(session, 'manage payment gateways');
         if (deny) return deny;
+        const permDeny = await requireAdminPermission(
+            env,
+            session,
+            'integrations',
+            'edit',
+            'manage payment gateway settings'
+        );
+        if (permDeny) return permDeny;
         if (path === '/api/payment/admin_save.php' && body.gateway_key) {
             const rawKey = String(body.gateway_key).trim();
             const candidates =
@@ -758,10 +767,14 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     if (deny) return deny;
 
     if (request.method === 'POST' && ['approve_utr','reject_utr','reject'].includes(action)) {
+        const permDeny = await requireAdminPermission(env, session, 'payments', 'refund', 'verify or reject UPI payments');
+        if (permDeny) return permDeny;
         return changeUpi(request, env, session, body, action === 'approve_utr' ? 'approve' : 'reject');
     }
 
     if (request.method === 'POST' && action === 'reconcile') {
+        const permDeny = await requireAdminPermission(env, session, 'payments', 'refund', 'reconcile payments');
+        if (permDeny) return permDeny;
         const direct = await env.DB.prepare(
             "SELECT id FROM payment_transactions WHERE (order_number=? OR id=?) AND lower(gateway) IN ('direct_upi','upi_direct','upi') LIMIT 1"
         ).bind(String(body.order_number || '').trim().toUpperCase(), Number(body.tx_id || body.id || 0)).first();
@@ -769,6 +782,10 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     }
 
     if (request.method === 'POST' && (action === 'refund' || action === 'issue_refund' || action === 'reconcile')) {
+        if (action === 'refund' || action === 'issue_refund') {
+            const permDeny = await requireAdminPermission(env, session, 'payments', 'refund', 'issue refunds');
+            if (permDeny) return permDeny;
+        }
         const txId = Number(body.tx_id || body.id || 0);
         const orderNumber = String(body.order_number || '')
             .trim()
@@ -1004,15 +1021,27 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             });
         }
 
+        const gwFilter = String(body.gateway || '').trim().toLowerCase();
         if (txId > 0) {
             await env.DB.prepare('UPDATE payment_transactions SET status = ? WHERE id = ?')
                 .bind(nextStatus, txId)
                 .run();
+        } else if (orderNumber) {
+            if (gwFilter) {
+                await env.DB.prepare(
+                    "UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ? AND LOWER(gateway) = ? AND status IN ('pending', 'authorized', 'awaiting_verification')"
+                )
+                    .bind(orderNumber, gwFilter)
+                    .run();
+            } else {
+                await env.DB.prepare(
+                    "UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ? AND status IN ('pending', 'authorized', 'awaiting_verification')"
+                )
+                    .bind(orderNumber)
+                    .run();
+            }
         }
         if (orderNumber) {
-            await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?")
-                .bind(orderNumber)
-                .run();
             await env.DB.prepare(
                 "UPDATE orders SET payment_status = 'paid' WHERE UPPER(order_number) = ? AND LOWER(COALESCE(payment_status, 'pending')) IN ('pending', 'authorized', 'awaiting_verification')"
             )

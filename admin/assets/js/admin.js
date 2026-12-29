@@ -1508,7 +1508,7 @@
                     <td><span class="adm-badge ${kycClass}">${p.kyc}</span></td>
                     <td>
                         <div class="adm-action-btn-group">
-                            <button class="adm-action-btn wa" title="Chat on WhatsApp" onclick="window.openDirectWhatsApp('${p.phone}', 'Hello ${p.name}, regarding your DT Brand partner account...')">
+                            <button type="button" class="adm-action-btn wa" title="Chat on WhatsApp" data-wa-phone="${dtEsc(p.phone || '')}" data-wa-msg="${dtEsc(`Hello ${p.name || 'Partner'}, regarding your DT Brand partner account...`)}">
                                 <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                             </button>
                             ${p.kyc === 'Pending KYC' ? `<button class="adm-action-btn" title="Approve KYC" style="color:#15803D;" onclick="window.approveKYC('${p.id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></button>` : ''}
@@ -1563,7 +1563,7 @@
             .map((lead) => {
                 const initial = (lead.name || 'L').charAt(0).toUpperCase();
                 return `
-                <div class="adm-wa-lead-item" onclick="window.openDirectWhatsApp('${lead.phone}', 'Hello ${lead.name}, regarding your inquiry with DT Brand...')">
+                <div class="adm-wa-lead-item" data-wa-phone="${dtEsc(lead.phone || '')}" data-wa-msg="${dtEsc(`Hello ${lead.name || 'Customer'}, regarding your inquiry with DT Brand...`)}" style="cursor:pointer;">
                     <div class="adm-wa-lead-left">
                         <div class="adm-wa-avatar">${initial}</div>
                         <div class="adm-wa-lead-meta">
@@ -1870,8 +1870,20 @@
             return;
         }
         const encoded = encodeURIComponent(msg || 'Hello from DT Brand Admin');
-        window.open(`https://wa.me/${cleanPhone}?text=${encoded}`, '_blank');
+        window.open(`https://wa.me/${cleanPhone}?text=${encoded}`, '_blank', 'noopener,noreferrer');
     };
+    if (!window.__dtWaDelegated) {
+        window.__dtWaDelegated = true;
+        document.addEventListener('click', function (ev) {
+            const el = ev.target && ev.target.closest ? ev.target.closest('[data-wa-phone]') : null;
+            if (!el) return;
+            const ph = el.getAttribute('data-wa-phone') || '';
+            const msg = el.getAttribute('data-wa-msg') || '';
+            if (typeof window.openDirectWhatsApp === 'function') {
+                window.openDirectWhatsApp(ph, msg);
+            }
+        });
+    }
 
     window.sendOrderWhatsApp = function (orderId) {
         const order = orders.find((o) => o.id === orderId);

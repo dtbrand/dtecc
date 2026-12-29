@@ -97,11 +97,34 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                 message: `Coupon reactivated for ${days} days with +${addLimit} quota.`,
             });
         }
-        if ((action === 'toggle' || action === 'update') && body.id) {
+        if (action === 'toggle' && body.id) {
             await env.DB.prepare('UPDATE coupons SET status = ? WHERE id = ?')
                 .bind(String(body.status || 'inactive'), Number(body.id))
                 .run();
             return jsonResponse({ success: true, id: Number(body.id), message: 'Coupon status updated.' });
+        }
+        if (action === 'update' && body.id) {
+            const cid = Number(body.id);
+            const cur = await env.DB.prepare('SELECT * FROM coupons WHERE id = ? LIMIT 1').bind(cid).first();
+            if (!cur) return jsonResponse({ success: false, message: 'Coupon not found.' }, 404);
+            const nextCode = body.code != null ? String(body.code).trim().toUpperCase() : String(cur.code || '');
+            const nextTitle = body.title != null ? String(body.title).trim() : String(cur.title || nextCode);
+            const nextType = body.discount_type != null ? String(body.discount_type).trim().toLowerCase() : String(cur.discount_type || 'percentage');
+            const nextVal = body.discount_value != null ? Math.max(0, Number(body.discount_value)) : Number(cur.discount_value || 0);
+            const nextMin = body.min_order_value != null ? Math.max(0, Number(body.min_order_value)) : Number(cur.min_order_value || 0);
+            const nextMaxDisc = body.max_discount != null ? Math.max(0, Number(body.max_discount)) : (cur.max_discount ?? null);
+            const nextLimit = body.usage_limit != null ? Math.max(0, Number(body.usage_limit)) : (cur.usage_limit ?? null);
+            const nextStarts = body.starts_at !== undefined ? (body.starts_at ? String(body.starts_at).trim() : null) : (cur.starts_at ?? null);
+            const nextExpires = body.expires_at !== undefined ? (body.expires_at ? String(body.expires_at).trim() : null) : (cur.expires_at ?? null);
+            const nextChannel = body.channel != null ? String(body.channel).trim().toLowerCase() : String(cur.channel || 'all');
+            const nextStatus = body.status != null ? String(body.status).trim().toLowerCase() : String(cur.status || 'active');
+            await env.DB.prepare(
+                'UPDATE coupons SET code = ?, title = ?, discount_type = ?, discount_value = ?, min_order_value = ?, max_discount = ?, usage_limit = ?, starts_at = ?, expires_at = ?, channel = ?, status = ? WHERE id = ?'
+            )
+                .bind(nextCode, nextTitle, nextType, nextVal, nextMin, nextMaxDisc, nextLimit, nextStarts, nextExpires, nextChannel, nextStatus, cid)
+                .run();
+            await logAudit(env, session.admin.email, 'coupon_update', 'coupon', cid, `Updated ${nextCode} (${nextStatus})`, request);
+            return jsonResponse({ success: true, id: cid, code: nextCode, status: nextStatus, message: 'Coupon updated cleanly.' });
         }
         if ((action === 'delete' || action === 'delete_coupon') && body.id) {
             await env.DB.prepare('DELETE FROM coupons WHERE id = ?').bind(Number(body.id)).run();

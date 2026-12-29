@@ -7,6 +7,7 @@ import {
     jsonResponse,
     logAudit,
     readRequestBody,
+    requireAdminPermission,
     safeParseJsonArray,
     toBase64Url,
 } from '../utils.js';
@@ -283,6 +284,8 @@ async function handleMediaAndStorage(request, url, env, session, path) {
     if (path === '/api/media/dedupe.php') {
         const deny = requireAdmin(session, 'dedupe cloud media');
         if (deny) return deny;
+        const permDeny = await requireAdminPermission(env, session, 'products', 'edit', 'dedupe cloud media');
+        if (permDeny) return permDeny;
         if (request.method !== 'POST') return jsonResponse({ success: false, message: 'Method Not Allowed' }, 405);
         await ensureMediaDedupeColumns();
         const body = await readRequestBody(request);
@@ -399,6 +402,8 @@ async function handleMediaAndStorage(request, url, env, session, path) {
     if (path === '/api/media/delete.php') {
         const deny = requireAdmin(session, 'delete cloud media');
         if (deny) return deny;
+        const permDeny = await requireAdminPermission(env, session, 'products', 'edit', 'delete cloud media');
+        if (permDeny) return permDeny;
         const body = await readRequestBody(request);
         const batchKeys = Array.isArray(body.file_keys)
             ? body.file_keys

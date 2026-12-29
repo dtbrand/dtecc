@@ -7,6 +7,7 @@ import {
     jsonResponse,
     logAudit,
     readRequestBody,
+    requireAdminPermission,
 } from '../utils.js';
 
 export async function handleShippingRoutes(request, url, env, session, path, deps) {
@@ -197,6 +198,26 @@ async function handleShipping(request, url, env, session, path) {
     if (request.method === 'POST') {
         const csrfErr = await verifyAdminCsrf(request, new URL(request.url), env, session);
         if (csrfErr) return csrfErr;
+    }
+    const shipWriteActions = new Set([
+        'update_rates',
+        'save_zone',
+        'delete_zone',
+        'create_delhivery_shipment',
+        'schedule_delhivery_pickup',
+        'cancel_delhivery_shipment',
+        'resolve_exception',
+        'create_shipment',
+    ]);
+    if (shipWriteActions.has(action)) {
+        const permDeny = await requireAdminPermission(
+            env,
+            session,
+            'shipping',
+            'edit',
+            'modify shipping configuration or shipments'
+        );
+        if (permDeny) return permDeny;
     }
     if (action === 'test_carrier') {
         const carrierCode = String(body.carrier_code || 'delhivery')
@@ -933,7 +954,10 @@ async function handleShipping(request, url, env, session, path) {
         return jsonResponse({ success: true, rates: zones.results || [], zones: zones.results || [] });
     }
     if (action === 'exceptions') {
-        const [ordEx, shipLogs] = await Promise.all([
+        const [tblEx, ordEx, shipLogs] = await Promise.all([
+            env.DB.prepare('SELECT * FROM shipping_exceptions ORDER BY id DESC LIMIT 100')
+                .all()
+                .catch(() => null),
             env.DB.prepare(
                 "SELECT * FROM orders WHERE LOWER(COALESCE(fulfillment_status,'')) IN ('cancelled','returned','failed') OR LOWER(COALESCE(payment_status,'')) = 'failed' ORDER BY id DESC LIMIT 50"
             ).all(),
@@ -941,7 +965,13 @@ async function handleShipping(request, url, env, session, path) {
                 "SELECT * FROM shipping_audit_logs WHERE event_type = 'resolve_exception' ORDER BY id DESC LIMIT 50"
             ).all(),
         ]);
-        return jsonResponse({ success: true, exceptions: ordEx.results || [], audit_logs: shipLogs.results || [] });
+        const realEx = Array.isArray(tblEx?.results) ? tblEx.results : [];
+        return jsonResponse({
+            success: true,
+            source: realEx.length > 0 ? 'shipping_exceptions' : 'orders_fallback',
+            exceptions: realEx.length > 0 ? realEx : ordEx.results || [],
+            audit_logs: shipLogs.results || [],
+        });
     }
     if (action === 'labels') {
         const [ordRes, shipRes] = await Promise.all([
@@ -957,11 +987,20 @@ async function handleShipping(request, url, env, session, path) {
             return jsonResponse({ success: false, message: 'Method Not Allowed. Use POST.' }, 405);
         }
         const exId = Number(body.exception_id || body.id || 0);
+        const shipId = Number(body.shipment_id || 0);
         const orderNumber = String(body.order_number || '').trim();
         const st = String(body.status || 'RE_ATTEMPT_SCHEDULED').trim();
         const notes = String(body.notes || '').trim();
         if (exId > 0) {
-            await env.DB.prepare('UPDATE shipments SET status = ? WHERE id = ?').bind(st, exId).run();
+            await env.DB.prepare(
+                "UPDATE shipping_exceptions SET status = ?, resolution_notes = ?, resolved_at = CASE WHEN UPPER(?) LIKE '%RESOLVED%' OR UPPER(?) LIKE '%RTO%' THEN CURRENT_TIMESTAMP ELSE resolved_at END, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            )
+                .bind(st, notes, st, st, exId)
+                .run()
+                .catch(() => null);
+        }
+        if (shipId > 0) {
+            await env.DB.prepare('UPDATE shipments SET status = ? WHERE id = ?').bind(st, shipId).run();
         }
         if (orderNumber) {
             const ordFulfill = st.includes('RESOLVED') ? 'dispatched' : st.includes('RTO') ? 'cancelled' : 'processing';
@@ -1041,7 +1080,7 @@ async function handleShipping(request, url, env, session, path) {
     const [ships, ordShips, zones] = await Promise.all([
         env.DB.prepare('SELECT * FROM shipments ORDER BY id DESC LIMIT 100').all(),
         env.DB.prepare(
-            'SELECT id, order_number, customer_name, customer_phone, city, state, pincode, tracking_number, courier_name, total_amount, fulfillment_status, created_at FROM orders ORDER BY id DESC LIMIT 100'
+            'SELECT id, order_number, customer_name, customer_phone, shipping_address, city, state, pincode, tracking_number, courier_name, total_amount, fulfillment_status, created_at FROM orders ORDER BY id DESC LIMIT 100'
         ).all(),
         env.DB.prepare('SELECT * FROM shipping_zones ORDER BY id ASC').all(),
     ]);

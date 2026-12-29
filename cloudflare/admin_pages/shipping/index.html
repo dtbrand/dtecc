@@ -3132,7 +3132,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <button type="button" class="dt-filter-pill" onclick="filterShipments('delivered', this)">Delivered (0)</button>
                         <button type="button" class="dt-filter-pill" onclick="filterShipments('exception', this)">NDR / Exceptions (0)</button>
                     </div>
-                    <div style="position:relative; width:260px;">
+                    <div style="position:relative; width:100%; max-width:260px;">
                         <input type="text" id="shipmentSearchInput" placeholder="Search AWB, Order #, Customer..." oninput="searchShipments(this.value)" style="width:100%; border:1px solid #D1D5DB; border-radius:6px; padding:6px 10px 6px 30px; font-size:12.5px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2.2" style="position:absolute; left:9px; top:8px; pointer-events:none;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     </div>

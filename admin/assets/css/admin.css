@@ -1416,8 +1416,10 @@ textarea:focus,
 
 .adm-mobile-menu-btn {
     display: none;
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
     border-radius: 8px;
     align-items: center;
     justify-content: center;
@@ -3186,8 +3188,10 @@ svg.adm-search-icon {
 
 .adm-mobile-menu-btn {
     display: none;
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
     border-radius: 8px;
     align-items: center;
     justify-content: center;
@@ -3370,8 +3374,8 @@ svg.adm-search-icon {
         display: none !important; /* Icon-only in mobile header */
     }
     .adm-header .adm-btn-primary {
-        padding: 0 10px !important;
-        height: 32px !important;
+        padding: 0 12px !important;
+        min-height: 40px !important;
     }
     .adm-header .adm-wa-text {
         display: none !important;
@@ -3483,8 +3487,9 @@ svg.adm-search-icon {
     .adm-sidebar.mobile-open .adm-nav-item,
     .adm-sidebar.collapsed.mobile-open .adm-nav-item {
         width: 100% !important;
-        height: 38px !important;
-        padding: 0 12px !important;
+        min-height: 42px !important;
+        height: auto !important;
+        padding: 8px 12px !important;
         margin: 2px 0 !important;
         justify-content: flex-start !important;
         border-radius: 8px !important;

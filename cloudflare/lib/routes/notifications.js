@@ -118,10 +118,33 @@ async function handleNotifications(request, url, env, session) {
     const currentAdminId = Number(session.admin?.id || 0);
 
     if (action === 'stats') {
-        const stats = await env.DB.prepare(
-            "SELECT COUNT(*) AS total, SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued FROM email_outbox"
-        ).first();
-        return jsonResponse({ success: true, stats: stats || {}, email_services: getStorageStatus(env) });
+        const [outStats, logStats] = await Promise.all([
+            env.DB.prepare(
+                "SELECT COUNT(*) AS total, SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued FROM email_outbox"
+            ).first(),
+            env.DB.prepare(
+                "SELECT COUNT(*) AS total_logs, SUM(CASE WHEN LOWER(status)='sent' THEN 1 ELSE 0 END) AS sent_logs, SUM(CASE WHEN LOWER(status)='failed' THEN 1 ELSE 0 END) AS failed_logs, SUM(CASE WHEN LOWER(status)='queued' THEN 1 ELSE 0 END) AS queued_logs, SUM(CASE WHEN date(COALESCE(sent_at, created_at)) = date('now') THEN 1 ELSE 0 END) AS dispatched_today FROM notifications_log"
+            )
+                .first()
+                .catch(() => null),
+        ]);
+        const totL = Number(logStats?.total_logs || 0);
+        const sentL = Number(logStats?.sent_logs || 0);
+        const failL = Number(logStats?.failed_logs || 0);
+        const rate = totL > 0 ? Math.round((sentL / totL) * 1000) / 10 : null;
+        return jsonResponse({
+            success: true,
+            stats: {
+                ...(outStats || {}),
+                dispatched_today: Number(logStats?.dispatched_today || 0),
+                total_logged: totL,
+                sent_count: sentL,
+                failed_count: failL,
+                queued_count: Number(logStats?.queued_logs || outStats?.queued || 0),
+                delivery_rate: rate,
+            },
+            email_services: getStorageStatus(env),
+        });
     }
     if (action === 'email_marketing_status') {
         const aud = await env.DB.prepare(

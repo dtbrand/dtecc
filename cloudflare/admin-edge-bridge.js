@@ -564,6 +564,23 @@
             const el = document.getElementById(id);
             if (el) el.innerHTML = h;
         };
+        if (!window.__dtBridgeWaDelegated) {
+            window.__dtBridgeWaDelegated = true;
+            document.addEventListener('click', function (ev) {
+                const ordBtn = ev.target && ev.target.closest ? ev.target.closest('[data-order-wa]') : null;
+                if (ordBtn && typeof window.sendOrderWhatsApp === 'function') {
+                    window.sendOrderWhatsApp(ordBtn.getAttribute('data-order-wa') || '');
+                    return;
+                }
+                const waBtn = ev.target && ev.target.closest ? ev.target.closest('[data-wa-phone]') : null;
+                if (waBtn && typeof window.openDirectWhatsApp === 'function' && !window.__dtWaDelegated) {
+                    window.openDirectWhatsApp(
+                        waBtn.getAttribute('data-wa-phone') || '',
+                        waBtn.getAttribute('data-wa-msg') || ''
+                    );
+                }
+            });
+        }
         const setEl = (id, t) => {
             const el = document.getElementById(id);
             if (el) el.textContent = t;
@@ -1478,7 +1495,7 @@
                           .map((s) => {
                               const ord = String(s.order_number || 'ORD-' + s.id);
                               const st = String(s.fulfillment_status || s.order_status || 'processing');
-                              return `<tr><td><code>${escapeText(s.tracking_number || s.awb_number || 'Pending AWB')}</code></td><td><strong><a href="/admin/orders/view.php?id=${encodeURIComponent(ord)}" style="color:#8A681F;text-decoration:none;">${escapeText(ord)}</a></strong></td><td>${escapeText(s.courier_name || s.courier_partner || 'Unassigned')}</td><td>${escapeText([s.city, s.state].filter(Boolean).join(', ') || '—')}</td><td>${escapeText(String(s.channel || 'Retail').toUpperCase())}</td><td><span class="adm-badge ${st === 'delivered' ? 'success' : 'info'}">${escapeText(st)}</span></td><td><button type="button" class="adm-btn-secondary adm-btn-sm dt-btn dt-btn-pale" onclick="window.sendOrderWhatsApp('${escapeText(ord)}')">WhatsApp Track</button></td></tr>`;
+                              return `<tr><td><code>${escapeText(s.tracking_number || s.awb_number || 'Pending AWB')}</code></td><td><strong><a href="/admin/orders/view.php?id=${encodeURIComponent(ord)}" style="color:#8A681F;text-decoration:none;">${escapeText(ord)}</a></strong></td><td>${escapeText(s.courier_name || s.courier_partner || 'Unassigned')}</td><td>${escapeText([s.city, s.state].filter(Boolean).join(', ') || '—')}</td><td>${escapeText(String(s.channel || 'Retail').toUpperCase())}</td><td><span class="adm-badge ${st === 'delivered' ? 'success' : 'info'}">${escapeText(st)}</span></td><td><button type="button" class="adm-btn-secondary adm-btn-sm dt-btn dt-btn-pale" data-order-wa="${escapeText(ord)}">WhatsApp Track</button></td></tr>`;
                           })
                           .join('')
                     : '<tr><td colspan="7" style="text-align:center; padding:32px 16px; color:#64748B;">No active shipments or manifests yet.</td></tr>'
@@ -1574,7 +1591,7 @@
                                   <td><span class="adm-badge ${bCls}">${escapeText(cType)}</span></td>
                                   <td>${
                                       rawPh
-                                          ? `<button type="button" class="adm-action-btn wa dt-btn dt-btn-emerald" title="WhatsApp Customer" onclick="window.openDirectWhatsApp('${escapeText(rawPh)}', 'Namaste ${escapeText(cust.name || 'Customer')} ji, from DT Brand &amp; Jai Hanuman Tex...')"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></button>`
+                                          ? `<button type="button" class="adm-action-btn wa dt-btn dt-btn-emerald" title="WhatsApp Customer" data-wa-phone="${escapeText(rawPh)}" data-wa-msg="${escapeText(`Namaste ${cust.name || 'Customer'} ji, from DT Brand & Jai Hanuman Tex...`)}"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></button>`
                                           : '—'
                                   }</td>
                               </tr>`;
@@ -2069,11 +2086,14 @@
                 });
                 (Array.isArray(window.DT_GLOBAL_PRODS) ? window.DT_GLOBAL_PRODS : []).forEach((p) => {
                     if (instantDyn.length >= 8) return;
-                    const hay = `${p.name || ''} ${p.sku || ''} ${p.category || ''}`.toLowerCase();
+                    const pName = p.name || p.title || '';
+                    const hay = `${pName} ${p.sku || ''} ${p.category || ''}`.toLowerCase();
                     if (hay.includes(ql)) {
+                        const pPrice = Number(p.retail_price ?? p.price ?? 0);
+                        const pStock = p.stock_qty ?? p.stock;
                         instantDyn.push({
-                            label: `${p.name} (${p.sku})`,
-                            hint: `₹${Number(p.retail_price || 0).toLocaleString('en-IN')} Retail · Stock ${p.stock}`,
+                            label: `${pName} (${p.sku || ''})`,
+                            hint: `₹${pPrice.toLocaleString('en-IN')} Retail${pStock != null ? ` · Stock ${pStock}` : ''}`,
                             url: '/admin/products/edit.php?id=' + encodeURIComponent(p.id),
                             badge: 'Product',
                         });
@@ -2093,12 +2113,21 @@
                 });
             }
             renderResults([...instantDyn, ...localMatches].slice(0, 14));
+            if (onSearchInput._ctrl) {
+                try { onSearchInput._ctrl.abort(); } catch {}
+            }
+            onSearchInput._seq = (onSearchInput._seq || 0) + 1;
+            const mySeq = onSearchInput._seq;
             if (!q) return;
             clearTimeout(searchTimer);
             searchTimer = setTimeout(async () => {
+                const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                onSearchInput._ctrl = ctrl;
                 try {
-                    const data = await fetch('/api/search.php?q=' + encodeURIComponent(q)).then((r) => r.json());
-                    if (!data || !data.success) return;
+                    const resp = await fetch('/api/search.php?q=' + encodeURIComponent(q), ctrl ? { signal: ctrl.signal } : undefined);
+                    if (!resp.ok || mySeq !== onSearchInput._seq) return;
+                    const data = await resp.json();
+                    if (mySeq !== onSearchInput._seq || !data || !data.success) return;
                     const dyn = [];
                     (data.orders || []).forEach((o) =>
                         dyn.push({
@@ -2305,10 +2334,21 @@
                 return true;
             }
 
-            // Content API backed marketing pages
-            const r = await fetch('/api/content.php?all=1', { credentials: 'same-origin', cache: 'no-store' });
-            if (!r.ok) return false;
-            const d = await r.json().catch(() => null);
+            // Content API backed marketing pages (shared mem cache when clean)
+            let d = null;
+            const cKey = '/api/content.php?all=1';
+            const cMem = window.__dtApiMemCache;
+            const cHit = cMem && typeof cMem.get === 'function' ? cMem.get(cKey) : null;
+            if (cHit && Date.now() - cHit.ts < 8000 && (!window.__dtApiLastMut || cHit.ts > window.__dtApiLastMut)) {
+                d = cHit.data;
+            } else {
+                const r = await fetch(cKey, { credentials: 'same-origin', cache: 'no-store' });
+                if (!r.ok) return false;
+                d = await r.json().catch(() => null);
+                if (cMem && d && d.success) {
+                    try { cMem.set(cKey, { ts: Date.now(), data: d }); } catch {}
+                }
+            }
             if (!d || !d.success) return false;
 
             if (isAnn) {

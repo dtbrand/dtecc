@@ -14,6 +14,7 @@ import {
     normalizePhone10,
     pushNotification,
     readRequestBody,
+    requireAdminPermission,
     safeParseJsonArray,
     sha256Hex,
 } from '../utils.js';
@@ -1140,6 +1141,8 @@ async function handleOrders(request, url, env, session) {
         if (action === 'bulk_delete' && Array.isArray(body.order_ids)) {
             const deny = requireAdmin(session, 'bulk delete orders');
             if (deny) return deny;
+            const permDeny = await requireAdminPermission(env, session, 'orders', 'approve', 'bulk delete orders');
+            if (permDeny) return permDeny;
             let count = 0;
             let skippedPaid = 0;
             for (const rawKey of body.order_ids) {
@@ -1180,6 +1183,8 @@ async function handleOrders(request, url, env, session) {
         if (action === 'bulk_status' && Array.isArray(body.order_ids)) {
             const deny = requireAdmin(session, 'bulk update order status');
             if (deny) return deny;
+            const permDeny = await requireAdminPermission(env, session, 'orders', 'edit', 'bulk update order status');
+            if (permDeny) return permDeny;
             const status = String(body.status || 'processing').trim().toLowerCase();
             const allowedStatuses = new Set(['pending', 'processing', 'packed', 'shipped', 'dispatched', 'delivered', 'unfulfilled']);
             if (!allowedStatuses.has(status)) {
@@ -1233,6 +1238,8 @@ async function handleOrders(request, url, env, session) {
         if (action === 'delete') {
             const deny = requireAdmin(session, 'delete orders');
             if (deny) return deny;
+            const permDeny = await requireAdminPermission(env, session, 'orders', 'approve', 'delete orders');
+            if (permDeny) return permDeny;
             const key = String(body.order_id || body.id || body.order_number || '').trim();
             const ord = await env.DB.prepare(
                 'SELECT id, order_number FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'

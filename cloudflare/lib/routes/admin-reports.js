@@ -44,6 +44,8 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
     if (path === '/api/reports.php') {
         const deny = requireAdmin(session, 'view reports');
         if (deny) return deny;
+        const permDeny = await requireAdminPermission(env, session, 'reports', 'view', 'view reports');
+        if (permDeny) return permDeny;
         const action = String(url.searchParams.get('action') || 'stats')
             .trim()
             .toLowerCase();
@@ -314,27 +316,36 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 WHEN LOWER(COALESCE(p.category_name, '')) LIKE '%kurti%' OR LOWER(COALESCE(p.category_name, '')) LIKE '%lehenga%' THEN '6204'
                                 ELSE '5007'
                             END AS hsn_code,
+                            COALESCE(NULLIF(o.gst_rate, 0), 5) AS order_gst_rate,
+                            COALESCE(NULLIF(TRIM(o.gst_mode), ''), 'inclusive') AS order_gst_mode,
                             COUNT(oi.id) AS line_count,
                             COALESCE(SUM(oi.quantity), 0) AS qty,
-                            COALESCE(SUM(oi.total_price), 0) AS taxable_value
+                            COALESCE(SUM(oi.total_price), 0) AS line_value
                      FROM order_items oi
                      LEFT JOIN products p ON oi.product_id = p.id
                      INNER JOIN orders o ON oi.order_id = o.id
                      WHERE COALESCE(o.fulfillment_status, 'unfulfilled') <> 'cancelled'
-                     GROUP BY COALESCE(NULLIF(TRIM(p.category_name), ''), 'Silk Sarees')
-                     ORDER BY taxable_value DESC`
+                     GROUP BY COALESCE(NULLIF(TRIM(p.category_name), ''), 'Silk Sarees'), COALESCE(NULLIF(o.gst_rate, 0), 5), COALESCE(NULLIF(TRIM(o.gst_mode), ''), 'inclusive')
+                     ORDER BY line_value DESC`
                 ).all();
                 const list = (r.results || []).map((x) => {
-                    const taxable = Number(x.taxable_value || 0);
-                    const gstAmt = Math.round(taxable * 0.05 * 100) / 100;
+                    const rateNum = Number(x.order_gst_rate || 5);
+                    const rateFrac = rateNum / 100;
+                    const rawVal = Number(x.line_value || 0);
+                    const isIncl = String(x.order_gst_mode || 'inclusive').toLowerCase() === 'inclusive';
+                    const taxable = isIncl ? Math.round((rawVal / (1 + rateFrac)) * 100) / 100 : rawVal;
+                    const gstAmt = Math.round((isIncl ? rawVal - taxable : taxable * rateFrac) * 100) / 100;
+                    const gross = Math.round((taxable + gstAmt) * 100) / 100;
                     return {
                         ...x,
                         hsn: x.hsn_code,
                         category: x.category_name,
                         items: Number(x.line_count || 0),
-                        gst_rate: '5%',
+                        taxable_value: taxable,
+                        gst_rate: `${rateNum}%`,
+                        gst_mode: isIncl ? 'inclusive' : 'exclusive',
                         gst_amount: gstAmt,
-                        gross_value: Math.round((taxable + gstAmt) * 100) / 100,
+                        gross_value: gross,
                     };
                 });
                 return {
@@ -794,13 +805,31 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         if (request.method === 'POST') {
             const deny = requireAdmin(session, 'save customer notes');
             if (deny) return deny;
+            const permDeny = await requireAdminPermission(env, session, 'customers', 'edit', 'save customer notes');
+            if (permDeny) return permDeny;
             const body = await readRequestBody(request);
             const noteBody = String(body.note || body.note_text || '').trim();
             if (!noteBody) return jsonResponse({ success: false, message: 'Note text is required.' }, 400);
-            await env.DB.prepare('INSERT INTO customer_notes (customer_id, author, note) VALUES (?, ?, ?)')
-                .bind(Number(body.customer_id || 0), session.admin.name, noteBody)
+            const isImportant = Number(body.is_important) === 1 || body.is_important === true ? 1 : 0;
+            const ins = await env.DB.prepare(
+                'INSERT INTO customer_notes (customer_id, author_id, author, author_name, note, note_text, is_important) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            )
+                .bind(
+                    Number(body.customer_id || 0),
+                    Number(session.admin?.id || 0) || null,
+                    session.admin.name,
+                    session.admin.name,
+                    noteBody,
+                    noteBody,
+                    isImportant
+                )
                 .run();
-            return jsonResponse({ success: true, message: 'Note saved.' });
+            return jsonResponse({
+                success: true,
+                id: Number(ins.meta?.last_row_id || 0),
+                is_important: isImportant,
+                message: 'Note saved.',
+            });
         }
         const cid = Number(url.searchParams.get('customer_id') || 0);
         const rows =

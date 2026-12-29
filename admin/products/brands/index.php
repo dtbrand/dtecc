@@ -479,6 +479,11 @@ function closeEditBrandModal() {
     if (m) m.style.display = 'none';
 }
 
+function closeAddBrandModal() {
+    const m = document.getElementById('addBrandModal');
+    if (m) m.style.display = 'none';
+}
+
 function submitEditBrandModal() {
     const id = document.getElementById('editModalBrandId').value;
     const name = document.getElementById('modalBrandName').value.trim();

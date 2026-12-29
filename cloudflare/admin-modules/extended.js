@@ -1145,6 +1145,8 @@
                                           dtBadge(String(x.status || 'exception').toUpperCase(), 'danger') +
                                           '</td><td style="text-align:right;"><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-resolve-ex="' +
                                           esc(x.order_number || '') +
+                                          '" data-resolve-ex-id="' +
+                                          esc(x.id || 0) +
                                           '">Resolve</button></td></tr>'
                                       );
                                   })
@@ -1157,11 +1159,27 @@
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
                                         action: 'resolve_exception',
+                                        exception_id: Number(btn.getAttribute('data-resolve-ex-id') || 0),
                                         order_number: btn.getAttribute('data-resolve-ex'),
                                     }),
-                                }).then(function () {
-                                    window.location.reload();
-                                });
+                                })
+                                    .then(function (r) {
+                                        return r.json().then(function (j) {
+                                            return { ok: r.ok, j: j };
+                                        });
+                                    })
+                                    .then(function (res) {
+                                        if (res.ok && res.j && res.j.success) {
+                                            window.location.reload();
+                                        } else if (typeof window.showToast === 'function') {
+                                            window.showToast((res.j && res.j.message) || 'Could not resolve exception.', 'error');
+                                        }
+                                    })
+                                    .catch(function () {
+                                        if (typeof window.showToast === 'function') {
+                                            window.showToast('Network error resolving exception.', 'error');
+                                        }
+                                    });
                             });
                         });
                     }
@@ -1557,8 +1575,20 @@
                                         action: 'delete',
                                         id: Number(btn.getAttribute('data-del-cp')),
                                     }),
-                                }).then(function () {
-                                    window.location.reload();
+                                }).then(function (r) {
+                                    return r.json().then(function (j) {
+                                        return { ok: r.ok, j: j };
+                                    });
+                                }).then(function (res) {
+                                    if (res.ok && res.j && res.j.success) {
+                                        window.location.reload();
+                                    } else if (typeof window.showToast === 'function') {
+                                        window.showToast((res.j && res.j.message) || 'Failed to delete coupon.', 'error');
+                                    }
+                                }).catch(function () {
+                                    if (typeof window.showToast === 'function') {
+                                        window.showToast('Network error deleting coupon.', 'error');
+                                    }
                                 });
                             });
                         });
@@ -1579,8 +1609,20 @@
                                     discount_value: Number(fd.get('discount_value') || 0),
                                     min_order_value: Number(fd.get('min_order_value') || 0),
                                 }),
-                            }).then(function () {
-                                window.location.reload();
+                            }).then(function (r) {
+                                return r.json().then(function (j) {
+                                    return { ok: r.ok, j: j };
+                                });
+                            }).then(function (res) {
+                                if (res.ok && res.j && res.j.success) {
+                                    window.location.reload();
+                                } else if (typeof window.showToast === 'function') {
+                                    window.showToast((res.j && res.j.message) || 'Failed to create coupon.', 'error');
+                                }
+                            }).catch(function () {
+                                if (typeof window.showToast === 'function') {
+                                    window.showToast('Network error creating coupon.', 'error');
+                                }
                             });
                         });
                     }
@@ -1653,11 +1695,11 @@
                                       '<tr><td>' +
                                       dtBadge(String(l.channel || 'email').toUpperCase(), 'gold') +
                                       '</td><td><strong>' +
-                                      esc(l.recipient_name || 'Buyer') +
+                                      esc(l.recipient_name || l.recipient || 'Buyer') +
                                       '</strong><div><code>' +
                                       esc(l.recipient || '—') +
                                       '</code></div></td><td>' +
-                                      esc((l.message || l.subject || 'Notification').slice(0, 90)) +
+                                      esc((l.content || l.message || l.subject || 'Notification').slice(0, 90)) +
                                       '</td><td>' +
                                       dtBadge(
                                           st.toUpperCase(),
