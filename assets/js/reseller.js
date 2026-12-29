@@ -6318,10 +6318,10 @@ function handleGlobalSearch(query) {
         html += '<div class="ws-search-group-title">Customers (' + customers.length + ')</div>';
         customers.slice(0, 4).forEach(function (c) {
             html += `
-                        <div class="ws-search-item" onclick="openCustomerProfileModal(${c.id}); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
+                        <div class="ws-search-item" onclick="openCustomerProfileModal(${Number(c.id) || 0}); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
                             <div>
-                                <div class="ws-search-item-title">${c.name}</div>
-                                <div class="ws-search-item-sub">${c.mobile} &bull; ${c.city || 'Surat'}</div>
+                                <div class="ws-search-item-title">${_dtEscB2b(c.name)}</div>
+                                <div class="ws-search-item-sub">${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b(c.city || 'Surat')}</div>
                             </div>
                             <span class="crm-tag crm-tag-vip" style="display:inline-flex; align-items:center; gap:3px;">Profile <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </div>
@@ -6333,11 +6333,12 @@ function handleGlobalSearch(query) {
         html += '<div class="ws-search-group-title">Consignments & Orders (' + orders.length + ')</div>';
         orders.slice(0, 4).forEach(function (o) {
             var oId = o.orderId || o.id;
+            var oIdJs = _dtEscB2b(String(oId || '').replace(/[^A-Za-z0-9_-]/g, ''));
             html += `
-                        <div class="ws-search-item" onclick="openWsOrderModal('${oId}'); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
+                        <div class="ws-search-item" onclick="openWsOrderModal('${oIdJs}'); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
                             <div>
-                                <div class="ws-search-item-title">${oId} - ${o.productName}</div>
-                                <div class="ws-search-item-sub">Status: <strong>${o.status}</strong> &bull; Consignment Total: ₹${o.total}</div>
+                                <div class="ws-search-item-title">${_dtEscB2b(oId)} - ${_dtEscB2b(o.productName)}</div>
+                                <div class="ws-search-item-sub">Status: <strong>${_dtEscB2b(o.status)}</strong> &bull; Consignment Total: ₹${_dtEscB2b(o.total)}</div>
                             </div>
                             <span style="font-size:0.70rem; font-weight:800; color:var(--ws-gold-primary); display:inline-flex; align-items:center; gap:3px;">Track <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </div>
@@ -6352,8 +6353,8 @@ function handleGlobalSearch(query) {
             html += `
                         <div class="ws-search-item" onclick="openResellerQuickOrderDrawer(); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
                             <div>
-                                <div class="ws-search-item-title">${p.name}</div>
-                                <div class="ws-search-item-sub">${pDisp > 0 ? '₹' + pDisp.toLocaleString('en-IN') : 'Price on request'} &bull; ${p.category} &bull; MOQ: ${p.moq || 1} Pcs</div>
+                                <div class="ws-search-item-title">${_dtEscB2b(p.name)}</div>
+                                <div class="ws-search-item-sub">${pDisp > 0 ? '₹' + pDisp.toLocaleString('en-IN') : 'Price on request'} &bull; ${_dtEscB2b(p.category)} &bull; MOQ: ${Number(p.moq) || 1} Pcs</div>
                             </div>
                             <span style="font-size:0.70rem; font-weight:800; color:#047857; display:inline-flex; align-items:center; gap:3px;">Quick Order <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </div>
@@ -6364,7 +6365,7 @@ function handleGlobalSearch(query) {
     if (!html) {
         html =
             '<div style="padding:14px; font-size:0.78rem; color:var(--ws-text-muted); text-align:center;">No matching customers, orders, or products found for "<strong>' +
-            q +
+            _dtEscB2b(q) +
             '</strong>".</div>';
     }
 

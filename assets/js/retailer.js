@@ -4797,11 +4797,12 @@ function handleGlobalSearch(query) {
             ')</div>';
         orders.slice(0, 4).forEach(function (o) {
             var oId = o.id || o.orderId;
+            var oIdJs = _dtEscB2b(String(oId || '').replace(/[^A-Za-z0-9_-]/g, ''));
             html += `
-                <div class="ws-search-item" style="padding:8px 12px; border-bottom:1px solid #F4EFE6; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="if(typeof openWsOrderModal==='function') openWsOrderModal('${oId}'); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
+                <div class="ws-search-item" style="padding:8px 12px; border-bottom:1px solid #F4EFE6; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="if(typeof openWsOrderModal==='function') openWsOrderModal('${oIdJs}'); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
                     <div>
-                        <div style="font-weight:700; font-size:0.80rem; color:#1C1917;">${oId} - ${o.productName}</div>
-                        <div style="font-size:0.70rem; color:#6B6358;">Status: <strong>${o.status}</strong> &bull; Total: ₹${o.total || o.amount || 0}</div>
+                        <div style="font-weight:700; font-size:0.80rem; color:#1C1917;">${_dtEscB2b(oId)} - ${_dtEscB2b(o.productName)}</div>
+                        <div style="font-size:0.70rem; color:#6B6358;">Status: <strong>${_dtEscB2b(o.status)}</strong> &bull; Total: ₹${_dtEscB2b(o.total || o.amount || 0)}</div>
                     </div>
                     <span style="font-size:0.70rem; font-weight:800; color:var(--ws-gold-primary); display:inline-flex; align-items:center; gap:3px;">View <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                 </div>
