@@ -1651,6 +1651,8 @@ async function handleProducts(request, url, env, session, path) {
         const pFab = String(product.fabric || '').trim().toLowerCase();
         const pOcc = String(product.occasion || '').trim().toLowerCase();
         const pPrice = Number(product.effective_price || 0);
+        const recRawByPid = new Map();
+        for (const rr of recRows.results || []) recRawByPid.set(Number(rr.id), rr);
         const scoredRecs = (recRows.results || [])
             .map((r) => normalizeProduct(r, effectiveRole))
             .filter((r) => r && Number(r.id) !== Number(product.id))
@@ -1678,11 +1680,17 @@ async function handleProducts(request, url, env, session, path) {
             .slice(0, 10)
             .map((x) => x.r);
 
-        await enrichProductsWithMediaAndVariants(env, scoredRecs, effectiveRole, false).catch(() => null);
-        product.recommendations = scoredRecs;
-
+        // Run scoredRecs enrichment (passing pre-fetched recRawByPid) in parallel with admin analytics
+        const recEnrichPromise = enrichProductsWithMediaAndVariants(
+            env,
+            scoredRecs,
+            effectiveRole,
+            false,
+            recRawByPid
+        ).catch(() => null);
         if (session.isAdmin) {
-            const [analyticsOrd, analyticsCart, analyticsWish] = await Promise.all([
+            const [, analyticsOrd, analyticsCart, analyticsWish] = await Promise.all([
+                recEnrichPromise,
                 env.DB.prepare(
                     'SELECT COALESCE(SUM(quantity), 0) AS sold_qty, COALESCE(SUM(total_price), 0) AS total_revenue FROM order_items WHERE product_id = ?'
                 )
@@ -1708,7 +1716,10 @@ async function handleProducts(request, url, env, session, path) {
                 in_carts: Number(analyticsCart?.in_carts || 0),
                 wish_saves: Number(analyticsWish?.wish_saves || 0),
             };
+        } else {
+            await recEnrichPromise;
         }
+        product.recommendations = scoredRecs;
 
         return jsonResponse({
             success: true,
@@ -1735,7 +1746,12 @@ async function handleProducts(request, url, env, session, path) {
     const prodSql = includeDrafts
         ? 'SELECT * FROM products ORDER BY id DESC'
         : "SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC";
-    const rows = await env.DB.prepare(prodSql).all();
+    const [rows, soldRes] = await Promise.all([
+        env.DB.prepare(prodSql).all(),
+        env.DB.prepare('SELECT product_id, COALESCE(SUM(quantity), 0) AS sold_qty FROM order_items GROUP BY product_id')
+            .all()
+            .catch(() => ({ results: [] })),
+    ]);
     const rawByPid = new Map();
     for (const r of rows.results || []) rawByPid.set(Number(r.id), r);
     let list = (rows.results || []).map((r) => normalizeProduct(r, effectiveRole));
@@ -1774,12 +1790,7 @@ async function handleProducts(request, url, env, session, path) {
             return tB - tA || Number(b.id) - Number(a.id);
         });
     list = list.slice(0, limit);
-    const [_, soldRes] = await Promise.all([
-        enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin', rawByPid),
-        env.DB.prepare('SELECT product_id, COALESCE(SUM(quantity), 0) AS sold_qty FROM order_items GROUP BY product_id')
-            .all()
-            .catch(() => ({ results: [] })),
-    ]);
+    await enrichProductsWithMediaAndVariants(env, list, effectiveRole, session.isAdmin && effectiveRole === 'admin', rawByPid);
     const soldById = {};
     for (const sr of soldRes?.results || []) {
         soldById[Number(sr.product_id || 0)] = Number(sr.sold_qty || 0);
