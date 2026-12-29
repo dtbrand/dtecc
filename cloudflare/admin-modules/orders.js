@@ -409,7 +409,7 @@
                         });
                     }
                     var sub = document.querySelector('.dt-orders-subtitle');
-                    if (sub)
+                    if (sub) {
                         sub.textContent =
                             'Placed ' +
                             (o.created_at || '') +
@@ -417,6 +417,27 @@
                             qtySum +
                             ' pcs • ' +
                             String(o.channel || 'retail').toUpperCase();
+                        if (!document.getElementById('dtCopyOrderIdBtn')) {
+                            var cBtn = document.createElement('button');
+                            cBtn.type = 'button';
+                            cBtn.id = 'dtCopyOrderIdBtn';
+                            cBtn.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                            cBtn.style.cssText = 'margin-left:10px;vertical-align:middle;font-size:11px;padding:3px 9px;';
+                            cBtn.textContent = 'Copy Order ID';
+                            cBtn.addEventListener('click', function () {
+                                var txt = String(ordNum || '');
+                                if (!txt) return;
+                                if (navigator.clipboard && navigator.clipboard.writeText) {
+                                    navigator.clipboard.writeText(txt).then(function () {
+                                        if (typeof window.showToast === 'function') window.showToast('Copied ' + txt, 'success');
+                                    }).catch(function () {});
+                                } else if (typeof window.showToast === 'function') {
+                                    window.showToast(txt, 'info');
+                                }
+                            });
+                            sub.appendChild(cBtn);
+                        }
+                    }
 
                     // Links in header & cards
                     document.querySelectorAll('a[href*="/admin/orders/invoice.php"]').forEach(function (a) {

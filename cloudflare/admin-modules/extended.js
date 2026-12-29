@@ -614,6 +614,27 @@
                                 });
                         });
                     });
+                    var rmaTblWrap = tbody.closest('.adm-table-responsive') || tbody.closest('table');
+                    if (rmaTblWrap && rmaTblWrap.parentElement && !document.getElementById('dtRmaExportCsvBtn')) {
+                        var rmaBar = document.createElement('div');
+                        rmaBar.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
+                        var rmaExpBtn = document.createElement('button');
+                        rmaExpBtn.type = 'button';
+                        rmaExpBtn.id = 'dtRmaExportCsvBtn';
+                        rmaExpBtn.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                        rmaExpBtn.textContent = 'Export CSV (' + list.length + ')';
+                        rmaExpBtn.addEventListener('click', function () {
+                            triggerCsvDownload(
+                                'dt-returns-rma.csv',
+                                ['RMA', 'Order Number', 'Customer', 'Phone', 'Reason', 'Refund Amount', 'Status'],
+                                list.map(function (r) {
+                                    return ['RMA-' + r.id, r.order_number || '', r.customer_name || '', r.customer_phone || '', r.reason || '', r.refund_amount || 0, r.status || 'requested'];
+                                })
+                            );
+                        });
+                        rmaBar.appendChild(rmaExpBtn);
+                        rmaTblWrap.parentElement.insertBefore(rmaBar, rmaTblWrap);
+                    }
                 }
             });
         }
@@ -759,6 +780,27 @@
                               })
                               .join('')
                         : '<tr><td colspan="8" style="text-align:center;padding:32px;color:#64748B;">No refund requests or cancelled prepaid orders in D1.</td></tr>';
+                    var refTblWrap = tbody.closest('.adm-table-responsive') || tbody.closest('table');
+                    if (refTblWrap && refTblWrap.parentElement && !document.getElementById('dtRefundExportCsvBtn')) {
+                        var refBar = document.createElement('div');
+                        refBar.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
+                        var refExpBtn = document.createElement('button');
+                        refExpBtn.type = 'button';
+                        refExpBtn.id = 'dtRefundExportCsvBtn';
+                        refExpBtn.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                        refExpBtn.textContent = 'Export CSV (' + rows.length + ')';
+                        refExpBtn.addEventListener('click', function () {
+                            triggerCsvDownload(
+                                'dt-refunds.csv',
+                                ['Ref ID', 'Order Number', 'Customer', 'Phone', 'Amount', 'Gateway', 'Status', 'Date'],
+                                rows.map(function (r) {
+                                    return [r.id || '', r.order_number || '', r.customer || '', r.phone || '', r.amount || 0, r.gateway || '', r.status || '', (r.created_at || '').slice(0, 10)];
+                                })
+                            );
+                        });
+                        refBar.appendChild(refExpBtn);
+                        refTblWrap.parentElement.insertBefore(refBar, refTblWrap);
+                    }
                 }
             });
         }
@@ -1842,6 +1884,70 @@
                         (document.querySelector('meta[name="csrf-token"]') &&
                             document.querySelector('meta[name="csrf-token"]').getAttribute('content')) ||
                         '';
+                    var revTblWrap = rvBody.closest('.adm-table-responsive') || rvBody.closest('table');
+                    if (revTblWrap && revTblWrap.parentElement && revs.length > 0 && !document.getElementById('dtRevBulkBar')) {
+                        var revBar = document.createElement('div');
+                        revBar.id = 'dtRevBulkBar';
+                        revBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
+                        revBar.innerHTML =
+                            '<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#475569;">' +
+                            '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="dtRevSelectAll"> Select all (' + revs.length + ')</label>' +
+                            '<span id="dtRevSelCount" style="color:#8A681F;">0 selected</span></div>' +
+                            '<div style="display:flex;gap:6px;">' +
+                            '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" id="dtRevBulkApprove">Bulk Approve</button>' +
+                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtRevBulkReject">Bulk Reject</button></div>';
+                        revTblWrap.parentElement.insertBefore(revBar, revTblWrap);
+                        rvBody.querySelectorAll('tr').forEach(function (tr, idx) {
+                            var revItem = revs[idx];
+                            if (!revItem || !tr.firstElementChild) return;
+                            var cb = document.createElement('input');
+                            cb.type = 'checkbox';
+                            cb.className = 'dt-rev-chk';
+                            cb.value = String(revItem.id);
+                            cb.style.cssText = 'margin-right:6px;vertical-align:middle;';
+                            tr.firstElementChild.insertBefore(cb, tr.firstElementChild.firstChild);
+                        });
+                        var syncRevCount = function () {
+                            var n = rvBody.querySelectorAll('.dt-rev-chk:checked').length;
+                            var sc = document.getElementById('dtRevSelCount');
+                            if (sc) sc.textContent = n + ' selected';
+                        };
+                        rvBody.addEventListener('change', syncRevCount);
+                        var selAll = document.getElementById('dtRevSelectAll');
+                        if (selAll) {
+                            selAll.addEventListener('change', function () {
+                                rvBody.querySelectorAll('.dt-rev-chk').forEach(function (c) { c.checked = selAll.checked; });
+                                syncRevCount();
+                            });
+                        }
+                        var runBulkRev = function (bulkAct) {
+                            var ids = Array.from(rvBody.querySelectorAll('.dt-rev-chk:checked')).map(function (c) { return Number(c.value); }).filter(Boolean);
+                            if (!ids.length) {
+                                if (typeof window.showToast === 'function') window.showToast('Select at least one review first.', 'warning');
+                                return;
+                            }
+                            Promise.all(ids.map(function (rid) {
+                                return fetch('/api/reviews.php', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': revCsrf },
+                                    body: JSON.stringify({ action: bulkAct, review_id: rid, csrf_token: revCsrf }),
+                                }).then(function (r) { return r.ok; }).catch(function () { return false; });
+                            })).then(function (results) {
+                                var okCnt = results.filter(Boolean).length;
+                                if (okCnt === 0) {
+                                    if (typeof window.showToast === 'function') window.showToast('Bulk review update failed.', 'error');
+                                    return;
+                                }
+                                if (typeof window.showToast === 'function') window.showToast(okCnt + '/' + ids.length + ' reviews updated.', 'success');
+                                window.location.reload();
+                            });
+                        };
+                        var ba = document.getElementById('dtRevBulkApprove');
+                        var br = document.getElementById('dtRevBulkReject');
+                        if (ba) ba.addEventListener('click', function () { runBulkRev('approve'); });
+                        if (br) br.addEventListener('click', function () { runBulkRev('reject'); });
+                    }
                     rvBody.querySelectorAll('[data-rev-mod]').forEach(function (btn) {
                         btn.addEventListener('click', function () {
                             var act = btn.getAttribute('data-rev-mod');

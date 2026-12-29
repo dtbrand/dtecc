@@ -9,6 +9,7 @@ import {
     logAudit,
     normalizeProduct,
     readRequestBody,
+    requireAdminPermission,
 } from '../utils.js';
 
 export async function handleStorefrontCartRoutes(request, url, env, session, path, deps) {
@@ -751,6 +752,34 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
                 alert_id: Number(ins.meta?.last_row_id || 0),
                 message: 'Restock alert saved.',
             });
+        }
+        if ((action === 'mark_notified' || action === 'delete') && request.method === 'POST') {
+            const deny = requireAdmin(session, 'manage stock alerts');
+            if (deny) return deny;
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
+            if (csrfErr) return csrfErr;
+            const permDeny = await requireAdminPermission(env, session, 'products', 'edit', 'manage stock alerts');
+            if (permDeny) return permDeny;
+            const alertId = Number(body.id || body.alert_id || 0);
+            if (alertId <= 0) return jsonResponse({ success: false, message: 'Valid alert id required.' }, 400);
+            if (action === 'mark_notified') {
+                const upd = await env.DB.prepare(
+                    "UPDATE stock_alerts SET status = 'notified', notified_at = CURRENT_TIMESTAMP WHERE id = ?"
+                )
+                    .bind(alertId)
+                    .run();
+                if (Number(upd.meta?.changes || 0) < 1) {
+                    return jsonResponse({ success: false, message: 'Stock alert not found.' }, 404);
+                }
+                await logAudit(env, session.admin.email, 'stock_alert_notified', 'stock_alert', alertId, 'Marked stock alert notified', request);
+                return jsonResponse({ success: true, id: alertId, status: 'notified', message: 'Stock alert marked notified.' });
+            }
+            const del = await env.DB.prepare('DELETE FROM stock_alerts WHERE id = ?').bind(alertId).run();
+            if (Number(del.meta?.changes || 0) < 1) {
+                return jsonResponse({ success: false, message: 'Stock alert not found.' }, 404);
+            }
+            await logAudit(env, session.admin.email, 'stock_alert_delete', 'stock_alert', alertId, 'Deleted stock alert', request);
+            return jsonResponse({ success: true, id: alertId, deleted: true, message: 'Stock alert deleted.' });
         }
         return jsonResponse({ success: false, message: 'Unsupported stock alert action.' }, 400);
     }

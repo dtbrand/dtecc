@@ -152,7 +152,7 @@ if (isset($active_subnav) && !empty($active_subnav)) {
 } elseif (strpos($req_uri, '/whatsapp/chat.php') !== false) {
     $current_subnav = 'chat';
 } elseif (strpos($req_uri, '/ai/') !== false) {
-    $current_nav = 'ai';
+    $current_subnav = 'overview';
 } elseif (strpos($req_uri, '/whatsapp/') !== false) {
     $current_subnav = 'chat';
 } elseif (strpos($req_uri, '/settings/general.php') !== false) {
