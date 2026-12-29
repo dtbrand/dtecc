@@ -565,7 +565,14 @@
                                                 : 'amber'
                                       ) +
                                       '</td>' +
-                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.dtInspectRma(\'' +
+                                      '<td style="text-align:right;white-space:nowrap;">' +
+                                      (st === 'requested' || st === 'pending'
+                                          ? '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" data-rma-act="approved" data-rma-id="' + esc(r.id) + '" style="margin-right:4px;">Approve</button>' +
+                                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rma-act="rejected" data-rma-id="' + esc(r.id) + '" style="margin-right:4px;">Reject</button>'
+                                          : st === 'approved' || st === 'received'
+                                            ? '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" data-rma-act="restocked" data-rma-id="' + esc(r.id) + '" style="margin-right:4px;">Restock</button>'
+                                            : '') +
+                                      '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.dtInspectRma(\'' +
                                       escJs(r.order_number || rmaCode) +
                                       '\')">Inspect</button></td>' +
                                       '</tr>'
@@ -573,6 +580,40 @@
                               })
                               .join('')
                         : '<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748B;">No customer return / RMA requests recorded yet. Live returns submitted from orders or storefront will appear here.</td></tr>';
+                    tbody.querySelectorAll('button[data-rma-act]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var nxt = btn.getAttribute('data-rma-act');
+                            var rid = Number(btn.getAttribute('data-rma-id') || 0);
+                            if (!nxt || rid <= 0) return;
+                            btn.disabled = true;
+                            var fetcher = typeof window.dtAdminFetch === 'function' ? window.dtAdminFetch : fetch;
+                            fetcher('/api/orders.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'return_update',
+                                    id: rid,
+                                    status: nxt,
+                                    disposition: nxt === 'restocked' ? 'restock' : nxt === 'rejected' ? 'rejected' : '',
+                                }),
+                            })
+                                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                                .then(function (res) {
+                                    if (res.ok && res.d && res.d.success) {
+                                        if (typeof window.dtAdminToast === 'function') window.dtAdminToast(res.d.message || 'RMA updated', 'success');
+                                        setTimeout(function () { window.location.reload(); }, 350);
+                                    } else {
+                                        btn.disabled = false;
+                                        if (typeof window.dtAdminToast === 'function') window.dtAdminToast((res.d && res.d.message) || 'RMA update failed', 'error');
+                                    }
+                                })
+                                .catch(function () {
+                                    btn.disabled = false;
+                                    if (typeof window.dtAdminToast === 'function') window.dtAdminToast('Network error updating RMA', 'error');
+                                });
+                        });
+                    });
                 }
             });
         }
@@ -861,7 +902,7 @@
                                           '<tr><td>' +
                                           esc((r.created_at || '').slice(0, 16)) +
                                           '</td><td><strong>' +
-                                          esc(r.product_title || 'Product #' + r.product_id) +
+                                          esc(r.product_name || r.product_title || 'Product #' + r.product_id) +
                                           '</strong></td><td>' +
                                           esc(r.product_type || 'full_set') +
                                           '</td><td>' +
@@ -878,9 +919,9 @@
                                               diff >= 0 ? 'amber' : 'success'
                                           ) +
                                           '</td><td>' +
-                                          esc(r.admin_name || 'Admin') +
+                                          esc(r.changed_by || r.admin_name || 'Admin') +
                                           '</td><td>' +
-                                          esc(r.reason || 'Rate update') +
+                                          esc(r.change_reason || r.reason || 'Rate update') +
                                           '</td></tr>'
                                       );
                                   })
@@ -1385,9 +1426,9 @@
                                           '</td><td>' +
                                           dtBadge(l.action || 'COUPON_EVENT', 'gold') +
                                           '</td><td><code>' +
-                                          esc(l.entity_id || '—') +
+                                          esc(l.coupon_code || l.entity_id || '—') +
                                           '</code></td><td>' +
-                                          esc(l.admin_name || 'Admin') +
+                                          esc(l.actor || l.admin_name || 'Admin') +
                                           '</td><td>' +
                                           esc(l.details || '') +
                                           '</td></tr>'
@@ -1466,7 +1507,10 @@
                     var red = cps.reduce(function (s, c) {
                         return s + Number(c.used_count != null ? c.used_count : c.times_used || 0);
                     }, 0);
-                    if (kpis[0]) kpis[0].textContent = cps.length + ' Active';
+                    var activeCps = cps.filter(function (c) {
+                        return String(c.status || 'active').toLowerCase() === 'active';
+                    });
+                    if (kpis[0]) kpis[0].textContent = activeCps.length + ' Active';
                     if (kpis[1]) kpis[1].textContent = red + ' Uses';
                     var mBody = document.querySelector('.adm-table tbody');
                     if (mBody) {
@@ -1884,8 +1928,8 @@
                                     r.role_tier || '',
                                     r.old_price || 0,
                                     r.new_price || 0,
-                                    r.admin_name || '',
-                                    r.reason || '',
+                                    r.changed_by || r.admin_name || '',
+                                    r.change_reason || r.reason || '',
                                 ];
                             })
                         );
@@ -1895,6 +1939,96 @@
         });
     }
 
+
+    // Mount Wholesale Bulk RFQ Quotes Console on /admin/customers/wholesalers
+    if (String(window.location.pathname || '').indexOf('/admin/customers/wholesalers') === 0) {
+        var mountAdminRfqs = function () {
+            if (document.getElementById('dtAdminRfqCard')) return;
+            var host = document.querySelector('.adm-content') || document.querySelector('main');
+            if (!host) return;
+            var card = document.createElement('div');
+            card.id = 'dtAdminRfqCard';
+            card.className = 'adm-card';
+            card.style.cssText = 'margin-top:20px;padding:18px;border:1px solid #E5E1D7;border-radius:10px;background:#fff;';
+            card.innerHTML =
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">' +
+                '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:#14110E;">Wholesale Bulk RFQ Quotations</h3>' +
+                '<div style="font-size:12px;color:#64748B;">Approve or reject live partner quotations from D1</div></div>' +
+                '<span id="dtAdminRfqPill" class="adm-badge adm-badge-amber">Loading...</span></div>' +
+                '<div style="overflow-x:auto;"><table class="adm-table" style="width:100%;"><thead><tr>' +
+                '<th>Quote #</th><th>Company</th><th>Pieces</th><th>Quoted Total</th><th>Status</th><th>Notes</th><th style="text-align:right;">Action</th>' +
+                '</tr></thead><tbody id="dtAdminRfqBody"><tr><td colspan="7" style="text-align:center;padding:18px;color:#64748B;">Loading RFQs...</td></tr></tbody></table></div>';
+            host.appendChild(card);
+
+            var loadQueue = function () {
+                apiJson('/api/orders.php?action=rfqs_list').then(function (d) {
+                    var tb = document.getElementById('dtAdminRfqBody');
+                    var pill = document.getElementById('dtAdminRfqPill');
+                    if (!d || !d.success) {
+                        if (pill) pill.textContent = 'Unavailable';
+                        return;
+                    }
+                    var list = Array.isArray(d.quotations) ? d.quotations : [];
+                    if (pill) pill.textContent = String(d.pending_count || 0) + ' Pending';
+                    if (!tb) return;
+                    tb.innerHTML = list.length
+                        ? list
+                              .map(function (q) {
+                                  var st = String(q.status || 'pending').toLowerCase();
+                                  var tone = st === 'approved' ? 'success' : st === 'rejected' ? 'danger' : 'amber';
+                                  return (
+                                      '<tr><td><strong>' + esc(q.quote_number || '#' + q.id) + '</strong></td>' +
+                                      '<td>' + esc(q.company_name || q.contact_person || 'Partner') + '</td>' +
+                                      '<td>' + esc(q.total_pieces || 0) + ' pcs</td>' +
+                                      '<td><strong>' + inr(q.final_quoted_amount || q.estimated_total || 0) + '</strong></td>' +
+                                      '<td>' + dtBadge(st.toUpperCase(), tone) + '</td>' +
+                                      '<td style="font-size:11.5px;color:#475569;">' + esc(String(q.notes || '').slice(0, 100)) + '</td>' +
+                                      '<td style="text-align:right;white-space:nowrap;">' +
+                                      (st === 'pending' || st === 'quoted'
+                                          ? '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" data-rfq-act="approved" data-rfq-id="' + esc(q.id) + '" style="margin-right:4px;">Approve</button>' +
+                                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-rfq-act="rejected" data-rfq-id="' + esc(q.id) + '">Reject</button>'
+                                          : '—') +
+                                      '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748B;">No wholesale RFQ quotations yet.</td></tr>';
+                    tb.querySelectorAll('button[data-rfq-act]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var act = btn.getAttribute('data-rfq-act');
+                            var qid = Number(btn.getAttribute('data-rfq-id') || 0);
+                            if (!act || qid <= 0) return;
+                            btn.disabled = true;
+                            var fetcher = typeof window.dtAdminFetch === 'function' ? window.dtAdminFetch : fetch;
+                            fetcher('/api/orders.php', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'rfq_update', id: qid, status: act }),
+                            })
+                                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (dj) { return { ok: r.ok, d: dj }; }); })
+                                .then(function (res) {
+                                    if (res.ok && res.d && res.d.success) {
+                                        if (typeof window.dtAdminToast === 'function') window.dtAdminToast(res.d.message || 'RFQ updated', 'success');
+                                        loadQueue();
+                                    } else {
+                                        btn.disabled = false;
+                                        if (typeof window.dtAdminToast === 'function') window.dtAdminToast((res.d && res.d.message) || 'RFQ update failed', 'error');
+                                    }
+                                })
+                                .catch(function () {
+                                    btn.disabled = false;
+                                    if (typeof window.dtAdminToast === 'function') window.dtAdminToast('Network error updating RFQ', 'error');
+                                });
+                        });
+                    });
+                });
+            };
+            loadQueue();
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mountAdminRfqs, 300); });
+        else setTimeout(mountAdminRfqs, 300);
+    }
 
     window.__dtHydratorModules = window.__dtHydratorModules || {};
     window.__dtHydratorModules.extended = function () { hydrateExtendedModules(); };

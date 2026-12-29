@@ -153,6 +153,9 @@ export async function buildAdminSidebarCounts(env, opts = {}) {
                     (SELECT COUNT(*) FROM customers WHERE status = 'pending') AS pending_trade,
                     (SELECT COUNT(*) FROM reviews WHERE status = 'pending') AS reviews_pending,
                     (SELECT COUNT(*) FROM notifications_log WHERE status = 'failed') AS notifications_failed,
+                    (SELECT COUNT(*) FROM orders WHERE LOWER(COALESCE(fulfillment_status, '')) = 'delivered') AS orders_delivered,
+                    (SELECT COUNT(*) FROM returns WHERE LOWER(COALESCE(status, '')) NOT IN ('rejected', 'cancelled', 'closed')) AS returns_cnt,
+                    (SELECT COUNT(*) FROM payment_refunds) AS refunds_cnt,
                     (SELECT COUNT(*) FROM media_files) AS media_files,
                     (SELECT COUNT(*) FROM email_outbox) AS email_outbox`
             ).first()) || {};
@@ -171,6 +174,9 @@ export async function buildAdminSidebarCounts(env, opts = {}) {
             pending_trade: Number(row.pending_trade || 0),
             reviews_pending: Number(row.reviews_pending || 0),
             notifications_failed: Number(row.notifications_failed || 0),
+            orders_delivered: Number(row.orders_delivered || 0),
+            returns: Number(row.returns_cnt || 0),
+            refunds: Number(row.refunds_cnt || 0),
             media_files: Number(row.media_files || 0),
             email_outbox: Number(row.email_outbox || 0),
         },
@@ -264,15 +270,20 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
         safeAll('SELECT * FROM notification_templates ORDER BY id DESC LIMIT 25'),
         safeAll("SELECT id, name, slug FROM brands WHERE status = 'active' ORDER BY id ASC"),
         safeAll(
-            `SELECT COALESCE(NULLIF(TRIM(p.hsn_code), ''), '5007') AS hsn_code,
+            `SELECT CASE
+                        WHEN LOWER(COALESCE(p.category_name, '')) LIKE '%saree%' THEN '5007'
+                        WHEN LOWER(COALESCE(p.category_name, '')) LIKE '%kurti%' THEN '6204'
+                        WHEN LOWER(COALESCE(p.category_name, '')) LIKE '%lehenga%' THEN '6204'
+                        ELSE '5007'
+                    END AS hsn_code,
                     COUNT(oi.id) AS line_count,
                     COALESCE(SUM(oi.quantity), 0) AS qty,
-                    COALESCE(SUM(oi.subtotal), 0) AS taxable_value
+                    COALESCE(SUM(oi.total_price), 0) AS taxable_value
              FROM order_items oi
              LEFT JOIN products p ON oi.product_id = p.id
              INNER JOIN orders o ON oi.order_id = o.id
              WHERE COALESCE(o.fulfillment_status, 'unfulfilled') <> 'cancelled'
-             GROUP BY COALESCE(NULLIF(TRIM(p.hsn_code), ''), '5007')
+             GROUP BY hsn_code
              ORDER BY taxable_value DESC`
         ),
     ]);
@@ -686,6 +697,9 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
             pending_trade: pendingTradeCount,
             reviews_pending: Number(revRes?.cnt || 0),
             notifications_failed: Number(notifFailedRes?.cnt || 0),
+            orders_delivered: Number(fulfilMap.delivered || 0),
+            returns: Number((await safeFirst("SELECT COUNT(*) AS cnt FROM returns WHERE LOWER(COALESCE(status, '')) NOT IN ('rejected','cancelled','closed')"))?.cnt || 0),
+            refunds: Number((await safeFirst('SELECT COUNT(*) AS cnt FROM payment_refunds'))?.cnt || 0),
             media_files: Number(mediaCountRes?.cnt || 0),
             email_outbox: Number(outboxCountRes?.cnt || 0),
         },

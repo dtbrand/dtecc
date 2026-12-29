@@ -495,7 +495,7 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
             );
         }
 
-        const showAll = session.isAdmin || url.searchParams.has('all') || url.searchParams.has('include_inactive');
+        const showAll = Boolean(session.isAdmin);
         const reqChannel = String(url.searchParams.get('channel') || 'all').trim();
         const taxonomy = await buildLiveCatalogTaxonomy(env, {
             channel: reqChannel,

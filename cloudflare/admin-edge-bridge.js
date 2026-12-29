@@ -15,7 +15,14 @@
             const isReq = typeof Request !== 'undefined' && input instanceof Request;
             const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
             const method = String((init && init.method) || (isReq && input.method) || 'GET').toUpperCase();
-            if (urlStr.indexOf('/api/') !== -1 && method !== 'GET' && method !== 'HEAD') {
+            let isSameOriginApi = false;
+            try {
+                const parsedUrl = new URL(urlStr, window.location.origin);
+                isSameOriginApi = parsedUrl.origin === window.location.origin && parsedUrl.pathname.startsWith('/api/');
+            } catch {
+                isSameOriginApi = false;
+            }
+            if (isSameOriginApi && method !== 'GET' && method !== 'HEAD') {
                 const nextInit = Object.assign({}, init || {});
                 const headers = new Headers(nextInit.headers || (isReq ? input.headers : {}));
                 const tk =
@@ -49,7 +56,18 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+    if (typeof window.toggleBulkSelectAll !== 'function') {
+        window.toggleBulkSelectAll = function (masterCb) {
+            const checked = Boolean(masterCb && masterCb.checked);
+            document
+                .querySelectorAll('.adm-row-check, .dt-bulk-check, input[type="checkbox"][data-product-id], input[type="checkbox"][data-order-id]')
+                .forEach((cb) => {
+                    cb.checked = checked;
+                });
+        };
     }
 
     function formatShortInr(val) {
@@ -704,11 +722,19 @@
 
         const badgeMap = [
             ['/admin/products/', sc.products],
+            ['/admin/products/categories/', sc.categories],
             ['/admin/orders/', sc.orders],
             ['/admin/orders/index.php', sc.orders],
+            ['/admin/orders/delivered.php', sc.orders_delivered],
+            ['/admin/orders/returns.php', sc.returns],
+            ['/admin/orders/refunds.php', sc.refunds],
             ['/admin/customers/wholesalers.php', sc.wholesale],
             ['/admin/customers/resellers.php', sc.resellers],
+            ['/admin/customers/pending.php', sc.pending_trade],
             ['/admin/customers/', sc.customers],
+            ['/admin/reviews/', sc.reviews_pending],
+            ['/admin/reviews/pending.php', sc.reviews_pending],
+            ['/admin/notifications/', sc.notifications_failed],
         ];
         badgeMap.forEach(([href, val]) => {
             if (typeof val !== 'number') return;
@@ -716,8 +742,9 @@
                 const badge = link.querySelector('.adm-nav-badge, .adm-sb-count, .adm-badge');
                 if (!badge) return;
                 const txt = badge.textContent.trim();
-                if (/^\d[\d,]*$/.test(txt)) {
-                    badge.textContent = val.toLocaleString('en-IN');
+                if (/^\d[\d,]*!?$/.test(txt)) {
+                    const bang = txt.endsWith('!') && val > 0 ? '!' : '';
+                    badge.textContent = val.toLocaleString('en-IN') + bang;
                 } else if (/^\d[\d,]*\s+Cats$/i.test(txt)) {
                     badge.textContent = val.toLocaleString('en-IN') + ' Cats';
                 }
@@ -1500,10 +1527,12 @@
                 'admNotifTabBody',
                 notifs.length > 0
                     ? notifs
-                          .map(
-                              (nt) =>
-                                  `<tr><td><strong>${escapeText(nt.title || nt.template_key || 'Template')}</strong></td><td>${escapeText(String(nt.channel || 'email').toUpperCase())}</td><td>${escapeText(nt.subject || nt.template_key || '—')}</td><td><span class="adm-badge ${nt.is_active === 0 ? 'warning' : 'success'}">${nt.is_active === 0 ? 'Paused' : 'Active'}</span></td><td><a href="/admin/notifications/templates.php" class="adm-btn-secondary adm-btn-sm dt-btn dt-btn-pale" style="text-decoration:none;">Configure</a></td></tr>`
-                          )
+                          .map((nt) => {
+                              const ntPaused =
+                                  nt.is_active === 0 ||
+                                  ['inactive', 'paused', 'disabled', 'draft'].includes(String(nt.status || '').toLowerCase());
+                              return `<tr><td><strong>${escapeText(nt.title || nt.template_key || 'Template')}</strong></td><td>${escapeText(String(nt.channel || 'email').toUpperCase())}</td><td>${escapeText(nt.subject || nt.template_key || '—')}</td><td><span class="adm-badge ${ntPaused ? 'warning' : 'success'}">${ntPaused ? 'Paused' : 'Active'}</span></td><td><a href="/admin/notifications/templates.php" class="adm-btn-secondary adm-btn-sm dt-btn dt-btn-pale" style="text-decoration:none;">Configure</a></td></tr>`;
+                          })
                           .join('')
                     : '<tr><td colspan="5" style="text-align:center; padding:28px 16px; color:#64748B;">No notification templates saved yet.</td></tr>'
             );
@@ -2199,7 +2228,7 @@
                                   return `<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">
                                       <td style="padding:10px 14px;font-weight:800;color:#8A681F;"><code>${code}</code></td>
                                       <td style="padding:10px 14px;font-weight:700;">${escHtml(label)}</td>
-                                      <td style="padding:10px 14px;">₹${Number(c.min_order_amount || 0)}</td>
+                                      <td style="padding:10px 14px;">₹${Number(c.min_order_value ?? c.min_order_amount ?? 0)}</td>
                                       <td style="padding:10px 14px;">${Number(c.usage_count || c.used_count || 0)} / ${escHtml(c.usage_limit || '∞')}</td>
                                       <td style="padding:10px 14px;">${escHtml(c.expires_at || 'No expiry')}</td>
                                       <td style="padding:10px 14px;"><span class="adm-badge ${st === 'active' ? 'success' : ''}">${st}</span></td>

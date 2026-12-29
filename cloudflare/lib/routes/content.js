@@ -476,18 +476,33 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 await env.DB.prepare('DELETE FROM social_channels WHERE id = ?').bind(id).run();
                 return jsonResponse({ success: true, message: 'Social channel removed.' });
             }
-            if (action === 'save_orders') {
-                const ordersObj = body.order && typeof body.order === 'object' ? body.order : {};
+            if (action === 'save_orders' || action === 'reorder_sections') {
                 const stmts = [];
-                for (const [secId, ordVal] of Object.entries(ordersObj)) {
-                    const sid = Number(secId);
-                    if (sid > 0) {
-                        stmts.push(
-                            env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?').bind(
-                                Math.max(0, Number(ordVal || 0)),
-                                sid
-                            )
-                        );
+                if (Array.isArray(body.sections)) {
+                    body.sections.forEach((sec, idx) => {
+                        const sid = Number(sec?.id || sec || 0);
+                        const ord = sec && typeof sec === 'object' && sec.display_order != null ? Number(sec.display_order) : idx + 1;
+                        if (sid > 0) {
+                            stmts.push(
+                                env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?').bind(
+                                    Math.max(0, ord),
+                                    sid
+                                )
+                            );
+                        }
+                    });
+                } else {
+                    const ordersObj = body.order && typeof body.order === 'object' ? body.order : {};
+                    for (const [secId, ordVal] of Object.entries(ordersObj)) {
+                        const sid = Number(secId);
+                        if (sid > 0) {
+                            stmts.push(
+                                env.DB.prepare('UPDATE homepage_sections SET display_order = ? WHERE id = ?').bind(
+                                    Math.max(0, Number(ordVal || 0)),
+                                    sid
+                                )
+                            );
+                        }
                     }
                 }
                 let updated = stmts.length;
@@ -496,6 +511,21 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                     else for (const s of stmts) await s.run();
                 }
                 return jsonResponse({ success: true, updated, message: 'Homepage section order saved in D1.' });
+            }
+            if (action === 'publish_all_cms') {
+                const nowIso = new Date().toISOString();
+                await env.DB.prepare(
+                    "INSERT INTO settings (key_name, value, value_text, category) VALUES ('cms_last_published_at', ?, ?, 'cms') ON CONFLICT(key_name) DO UPDATE SET value = excluded.value, value_text = excluded.value_text"
+                )
+                    .bind(nowIso, nowIso)
+                    .run();
+                await env.DB.prepare("UPDATE homepage_sections SET status = 'active' WHERE LOWER(COALESCE(status, '')) = 'draft'")
+                    .run()
+                    .catch(() => null);
+                await env.DB.prepare("UPDATE cms_pages SET status = 'published', updated_at = CURRENT_TIMESTAMP WHERE LOWER(COALESCE(status, '')) = 'draft'")
+                    .run()
+                    .catch(() => null);
+                return jsonResponse({ success: true, published_at: nowIso, message: 'All draft CMS sections & pages published.' });
             }
             if (action === 'add_product' || action === 'remove_product') {
                 const pid = Number(body.product_id || id || 0);

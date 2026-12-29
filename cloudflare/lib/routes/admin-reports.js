@@ -549,10 +549,28 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             const action = String(body.action || 'update_status').trim();
             const id = Number(body.id || 0);
             if (action === 'update_status' && id > 0) {
-                await env.DB.prepare('UPDATE customers SET status = ? WHERE id = ?')
-                    .bind(String(body.status || 'active'), id)
-                    .run();
-                return jsonResponse({ success: true, id, status: body.status, message: 'Customer status updated.' });
+                const nextSt = String(body.status || 'active').trim().toLowerCase();
+                const allowedSt = ['active', 'inactive', 'suspended', 'pending', 'rejected', 'blocked'];
+                if (!allowedSt.includes(nextSt)) {
+                    return jsonResponse({ success: false, message: `Invalid status '${nextSt}'.` }, 400);
+                }
+                const nextKyc = body.kyc_status != null ? String(body.kyc_status).trim().toLowerCase() : '';
+                if (nextKyc && ['pending', 'verified', 'approved', 'rejected', 'unverified'].includes(nextKyc)) {
+                    await env.DB.prepare('UPDATE customers SET status = ?, kyc_status = ? WHERE id = ?')
+                        .bind(nextSt, nextKyc === 'approved' ? 'verified' : nextKyc, id)
+                        .run();
+                } else {
+                    await env.DB.prepare('UPDATE customers SET status = ? WHERE id = ?')
+                        .bind(nextSt, id)
+                        .run();
+                }
+                return jsonResponse({
+                    success: true,
+                    id,
+                    status: nextSt,
+                    kyc_status: nextKyc ? (nextKyc === 'approved' ? 'verified' : nextKyc) : undefined,
+                    message: 'Customer status updated.',
+                });
             }
             if (action === 'bulk_status' && Array.isArray(body.ids)) {
                 const st = String(body.status || 'active');
@@ -715,7 +733,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     env.DB.prepare('DELETE FROM support_tickets WHERE customer_id = ?').bind(id).run().catch(() => {}),
                     env.DB.prepare('DELETE FROM addresses WHERE customer_id = ?').bind(id).run().catch(() => {}),
                     env.DB.prepare('DELETE FROM customer_notes WHERE customer_id = ?').bind(id).run().catch(() => {}),
-                    env.DB.prepare('DELETE FROM reseller_customers WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM reseller_customers WHERE reseller_id = ?').bind(id).run().catch(() => {}),
                     env.DB.prepare('DELETE FROM cart_items WHERE customer_id = ?').bind(id).run().catch(() => {}),
                     env.DB.prepare('DELETE FROM wishlist_items WHERE customer_id = ?').bind(id).run().catch(() => {}),
                 ]);

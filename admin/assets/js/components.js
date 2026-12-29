@@ -52,9 +52,11 @@
             toast.style.borderLeftColor = borderColor;
             toast.innerHTML = `
                 <div style="display:flex; align-items:center; justify-content:center; flex-shrink:0;">${iconSvg}</div>
-                <div style="flex:1; line-height:1.4; font-size:0.85rem;">${message}</div>
+                <div class="dt-toast-msg-txt" style="flex:1; line-height:1.4; font-size:0.85rem;"></div>
                 <button type="button" style="background:none; border:none; color:#94A3B8; font-size:1.2rem; cursor:pointer; line-height:1; padding:0 0 0 8px;" onclick="this.parentElement.remove()">&times;</button>
             `;
+            const msgEl = toast.querySelector('.dt-toast-msg-txt');
+            if (msgEl) msgEl.textContent = String(message == null ? '' : message);
 
             container.appendChild(toast);
 

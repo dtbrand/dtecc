@@ -401,7 +401,7 @@ textarea:focus,
     display: flex;
     min-height: 100vh;
     position: relative;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 /* ════ SIDEBAR (WHOLESALER LUXURY LIGHT THEME) ════ */
@@ -1363,7 +1363,7 @@ textarea:focus,
     min-width: 0;
     max-width: calc(100vw - var(--adm-sidebar-w));
     box-sizing: border-box;
-    overflow-x: hidden;
+    overflow-x: clip;
     transition: var(--adm-transition);
     background-color: var(--adm-bg-canvas);
 }
@@ -2820,7 +2820,7 @@ svg.adm-search-icon {
     position: fixed;
     bottom: 24px;
     right: 24px;
-    z-index: 9999;
+    z-index: 2147483100;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -3532,7 +3532,7 @@ svg.adm-search-icon {
     }
 
     .adm-content {
-        padding-bottom: 75px !important;
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     .adm-mobile-bottom-dock {
@@ -3541,7 +3541,7 @@ svg.adm-search-icon {
         bottom: 0 !important;
         left: 0 !important;
         right: 0 !important;
-        height: 60px !important;
+        height: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
         background: rgba(255, 255, 255, 0.96) !important;
         backdrop-filter: blur(12px) !important;
         -webkit-backdrop-filter: blur(12px) !important;
@@ -3550,7 +3550,7 @@ svg.adm-search-icon {
         z-index: 99990 !important;
         align-items: center !important;
         justify-content: space-around !important;
-        padding: 0 8px !important;
+        padding: 0 8px env(safe-area-inset-bottom, 0px) 8px !important;
         box-sizing: border-box !important;
     }
 
@@ -5629,7 +5629,8 @@ svg.adm-search-icon {
     align-items: center;
     justify-content: center;
     z-index: 2147483000;
-    padding: 16px;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
     box-sizing: border-box;
 }
 .dt-modal-backdrop .dt-modal-dialog {
@@ -5637,7 +5638,9 @@ svg.adm-search-icon {
     border-radius: 12px;
     width: 94vw;
     max-width: 480px;
-    max-height: 90vh;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
     border: 1.5px solid #d4af37;

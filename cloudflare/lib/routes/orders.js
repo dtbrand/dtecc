@@ -258,7 +258,35 @@ async function handleOrders(request, url, env, session) {
                  LEFT JOIN orders o ON UPPER(r.order_number) = UPPER(o.order_number)
                  ORDER BY r.id DESC LIMIT 200`
             ).all();
-            return jsonResponse({ success: true, returns: retRes.results || [] });
+            const rList = retRes.results || [];
+            const rStats = { total: rList.length, requested: 0, approved: 0, restocked: 0, rejected: 0, completed: 0, pending: 0 };
+            for (const rr of rList) {
+                const st = String(rr.status || 'requested').toLowerCase();
+                if (st === 'approved') rStats.approved++;
+                else if (st === 'restocked') rStats.restocked++;
+                else if (st === 'rejected') rStats.rejected++;
+                else if (st === 'completed') rStats.completed++;
+                else {
+                    rStats.requested++;
+                    rStats.pending++;
+                }
+            }
+            return jsonResponse({ success: true, returns: rList, stats: rStats });
+        }
+
+        if (action === 'rfqs_list') {
+            const deny = requireAdmin(session, 'view wholesale RFQs');
+            if (deny) return deny;
+            const qRes = await env.DB.prepare('SELECT * FROM quotations ORDER BY id DESC LIMIT 200')
+                .all()
+                .catch(() => ({ results: [] }));
+            const list = qRes.results || [];
+            return jsonResponse({
+                success: true,
+                quotations: list,
+                count: list.length,
+                pending_count: list.filter((q) => String(q.status || '').toLowerCase() === 'pending').length,
+            });
         }
 
         const deny = requireAdmin(session, 'list all orders');
@@ -951,6 +979,45 @@ async function handleOrders(request, url, env, session) {
                 status: 'cancelled',
                 restored_items: restoredList,
                 message: `Order #${ord.order_number} cancelled, stock restored, and permanently removed.`,
+            });
+        }
+
+        if (action === 'rfq_update') {
+            const deny = requireAdmin(session, 'update wholesale RFQ');
+            if (deny) return deny;
+            const qid = Number(body.id || 0);
+            const nextStatus = String(body.status || '').trim().toLowerCase();
+            if (qid <= 0 || !['pending', 'quoted', 'approved', 'rejected'].includes(nextStatus)) {
+                return jsonResponse({ success: false, message: 'Valid RFQ id and status (pending/quoted/approved/rejected) required.' }, 400);
+            }
+            const curQ = await env.DB.prepare('SELECT * FROM quotations WHERE id = ? LIMIT 1').bind(qid).first();
+            if (!curQ) return jsonResponse({ success: false, message: 'RFQ quotation not found.' }, 404);
+            const disc = body.discount_offered != null ? Math.max(0, Number(body.discount_offered)) : Number(curQ.discount_offered || 0);
+            const finalAmt =
+                body.final_quoted_amount != null
+                    ? Math.max(0, Number(body.final_quoted_amount))
+                    : Math.max(0, Number(curQ.estimated_total || 0) - disc);
+            await env.DB.prepare(
+                'UPDATE quotations SET status = ?, discount_offered = ?, final_quoted_amount = ? WHERE id = ?'
+            )
+                .bind(nextStatus, Math.round(disc * 100) / 100, Math.round(finalAmt * 100) / 100, qid)
+                .run();
+            await logAudit(
+                env,
+                session.admin?.email || 'admin',
+                'rfq_update',
+                'quotation',
+                curQ.quote_number || qid,
+                `Status -> ${nextStatus}, final=₹${finalAmt.toFixed(2)}`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                id: qid,
+                status: nextStatus,
+                discount_offered: Math.round(disc * 100) / 100,
+                final_quoted_amount: Math.round(finalAmt * 100) / 100,
+                message: `RFQ ${curQ.quote_number || '#' + qid} updated to ${nextStatus}.`,
             });
         }
 

@@ -1217,7 +1217,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     const [txRes, ordPayRes] = await Promise.all([
         env.DB.prepare('SELECT * FROM payment_transactions ORDER BY id DESC LIMIT 200').all(),
         env.DB.prepare(
-            'SELECT id, order_number, customer_name, customer_phone, payment_method, payment_status, total_amount, utr_reference, created_at FROM orders ORDER BY id DESC LIMIT 200'
+            'SELECT id, order_number, customer_name, customer_phone, payment_method, payment_status, fulfillment_status, total_amount, utr_reference, created_at FROM orders ORDER BY id DESC LIMIT 200'
         ).all(),
     ]);
     let txList = txRes.results || [];

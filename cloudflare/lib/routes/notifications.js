@@ -184,6 +184,21 @@ async function handleNotifications(request, url, env, session) {
             .run();
         return jsonResponse({ success: true, message: 'Template saved.' });
     }
+    if (action === 'delete_template') {
+        const tid = Number(body.id || url.searchParams.get('id') || 0);
+        const tkey = String(body.template_key || '').trim();
+        if (tid <= 0 && !tkey) {
+            return jsonResponse({ success: false, message: 'Template id or template_key required.' }, 400);
+        }
+        const delRes =
+            tid > 0
+                ? await env.DB.prepare('DELETE FROM notification_templates WHERE id = ?').bind(tid).run()
+                : await env.DB.prepare('DELETE FROM notification_templates WHERE template_key = ?').bind(tkey).run();
+        if (Number(delRes.meta?.changes || 0) < 1) {
+            return jsonResponse({ success: false, message: 'Notification template not found.' }, 404);
+        }
+        return jsonResponse({ success: true, id: tid || undefined, deleted: true, message: 'Notification template deleted.' });
+    }
     if (action === 'send_test' || action === 'dispatch') {
         const isTest = action === 'send_test';
         const mode = isTest ? 'test' : 'dispatch';

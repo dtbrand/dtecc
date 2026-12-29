@@ -638,12 +638,18 @@
 
         const totalMatches = matchingProds.length + matchingOrders.length + matchingPartners.length;
 
+        const safeQuery = String(query == null ? '' : query)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
         if (totalMatches === 0) {
             targetContainer.innerHTML = `
                 <div class="adm-live-search-empty">
                     <div style="margin-bottom:6px; color:#8A681F;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></div>
-                    <div style="font-weight:700; color:#181512; margin-bottom:3px;">No direct matches found for "${query}"</div>
-                    <div style="font-size:11px; color:#64748B;">Try searching by Product Name (e.g. <i>Saree</i>), SKU (e.g. <i>KLN-SR-111</i>), or Order # (e.g. <i>DTB-001620</i>).</div>
+                    <div style="font-weight:700; color:#181512; margin-bottom:3px;">No direct matches found for "${safeQuery}"</div>
+                    <div style="font-size:11px; color:#64748B;">Try searching by Product Name (e.g. <i>Saree</i>), SKU (e.g. <i>DT-SR-101</i>), or Order # (e.g. <i>DT-ORD-100001</i>).</div>
                 </div>
             `;
             targetContainer.style.display = 'block';
@@ -652,7 +658,7 @@
 
         let html = `
             <div class="adm-live-search-header">
-                <span style="display:inline-flex; align-items:center; gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> Instant Live Results for "<b>${query}</b>"</span>
+                <span style="display:inline-flex; align-items:center; gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg> Instant Live Results for "<b>${safeQuery}</b>"</span>
                 <span class="adm-live-search-count-badge">${totalMatches} Result${totalMatches === 1 ? '' : 's'}</span>
             </div>
         `;
@@ -2159,7 +2165,9 @@
 
         const toast = document.createElement('div');
         toast.className = 'adm-toast';
-        toast.innerHTML = `<span style="display:inline-flex; align-items:center; color:#8A681F;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span>${msg}</span>`;
+        toast.innerHTML = `<span style="display:inline-flex; align-items:center; color:#8A681F;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span> <span class="adm-toast-txt"></span>`;
+        const tSpan = toast.querySelector('.adm-toast-txt');
+        if (tSpan) tSpan.textContent = String(msg == null ? '' : msg);
         box.appendChild(toast);
 
         setTimeout(() => {

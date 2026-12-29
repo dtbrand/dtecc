@@ -44,7 +44,14 @@
     function escJs(v) {
         return String(v == null ? '' : v)
             .replace(/\\/g, '\\\\')
-            .replace(/'/g, "\\'");
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\r/g, '\\r')
+            .replace(/\n/g, '\\n')
+            .replace(/\u2028/g, '\\u2028')
+            .replace(/\u2029/g, '\\u2029');
     }
 
     function inr(n) {
@@ -201,7 +208,7 @@
                         var isOut = qty <= 0 || String(p.status) === 'out_of_stock';
                         var isLow = !isOut && qty <= 15;
                         var isDraft = String(p.status) === 'draft';
-                        var isFeat = Boolean(p.is_featured || Number(p.rating || 0) >= 4.9);
+                        var isFeat = Boolean(p.is_featured);
 
                         if (!isDraft) pubCount++;
                         else draftCount++;
@@ -214,8 +221,8 @@
                         catsSet.add(catName);
 
                         var rp = Number(p.retail_price || p.price || 0);
-                        var wp = Number(p.wholesale_price || Math.round(rp * 0.45));
-                        var resPrice = Number(p.reseller_price || Math.round(rp * 0.65));
+                        var wp = Number(p.wholesale_price || 0);
+                        var resPrice = Number(p.reseller_price || 0);
                         var mrp = Number(p.mrp || rp);
                         var stockAttr = isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock';
                         var statusLabel = isDraft ? 'Draft' : isFeat ? 'Featured' : 'Published';
@@ -806,6 +813,33 @@
                     if (finVals[1]) finVals[1].textContent = cnt + (cnt === 1 ? ' Order' : ' Orders');
                     if (finVals[2]) finVals[2].innerHTML = RUPEE_SVG + inr(cnt > 0 ? spend / cnt : 0);
                     if (finVals[3]) finVals[3].innerHTML = RUPEE_SVG + inr(c.outstanding_balance || 0);
+                    // Hydrate Call / Email / Copy / 1-Click WhatsApp buttons on Customer 360° Profile
+                    var phRaw = String(c.phone || '').replace(/\D+/g, '');
+                    var ph10 = phRaw.length >= 10 ? phRaw.slice(-10) : phRaw;
+                    var emRaw = String(c.email || '').trim();
+                    var contactVals = document.querySelectorAll('.dt-cust-contact-val');
+                    if (contactVals[0] && ph10) contactVals[0].textContent = '+91 ' + ph10;
+                    if (contactVals[1] && emRaw) contactVals[1].textContent = emRaw;
+                    document.querySelectorAll('.dt-cust-contact-btn, a').forEach(function (el) {
+                        var t = String(el.textContent || '').trim().toLowerCase();
+                        if (ph10 && (t === 'call' || t === 'call customer')) {
+                            if (el.tagName === 'A') el.href = 'tel:+91' + ph10;
+                        } else if (emRaw && (t === 'email' || t === 'email customer')) {
+                            if (el.tagName === 'A') el.href = 'mailto:' + emRaw;
+                        } else if (ph10 && t.indexOf('whatsapp connect') !== -1 && el.tagName === 'A') {
+                            el.href = 'https://wa.me/91' + ph10 + '?text=' + encodeURIComponent('Namaste ' + (c.name || '') + " from DT Brand's!");
+                            el.setAttribute('target', '_blank');
+                            el.setAttribute('rel', 'noopener noreferrer');
+                        } else if (t === 'copy' && el.getAttribute('onclick') && el.getAttribute('onclick').indexOf("copyToClipboard(''") !== -1) {
+                            var copyVal = el.closest && el.closest('[data-contact-type="email"]') ? emRaw : ph10;
+                            if (copyVal) {
+                                el.removeAttribute('onclick');
+                                el.addEventListener('click', function () {
+                                    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyVal).catch(function () {});
+                                });
+                            }
+                        }
+                    });
                 })
                 .catch(function () {});
         }

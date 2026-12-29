@@ -637,6 +637,8 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         'x-frame-options': 'SAMEORIGIN',
         'referrer-policy': 'strict-origin-when-cross-origin',
         'strict-transport-security': 'max-age=31536000; includeSubDomains',
+        'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+        'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'",
         'x-dt-edge': 'cloudflare-workers-admin-d1',
         'x-dt-dash-mode': needsFullDash ? 'full' : 'slim',
         'server-timing': `data;dur=${dataMs}, html;dur=${htmlMs}, total;dur=${totalMs}`,
