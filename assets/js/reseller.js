@@ -7636,3 +7636,86 @@ window.closeWsOrderModal = closeWsOrderModal;
         }
     });
 })();
+
+/* ── Reseller Live Margin Calculator & Smart Share Builder (/api/reseller.php calculate_margin) ── */
+(function initResellerMarginCard() {
+    function mount() {
+        if (document.getElementById('dtResellerMarginCard')) return;
+        var anchor = document.getElementById('wsDispatchSectionWrap') || document.getElementById('wsMainAddressSectionWrap');
+        if (!anchor || !anchor.parentNode) return;
+        if (!window.b2bUser || Number(window.b2bUser.id || 0) <= 0) return;
+
+        var card = document.createElement('div');
+        card.id = 'dtResellerMarginCard';
+        card.style.cssText =
+            'background:#FAF8F4;border:1.5px solid var(--ws-gold-border,#D4AF37);border-radius:14px;padding:16px;margin-top:16px;margin-bottom:18px;box-shadow:0 4px 14px rgba(138,104,31,0.08);';
+        card.innerHTML =
+            '<div style="margin-bottom:12px;">' +
+            '<h3 style="margin:0;font-size:15px;font-weight:800;color:#14110E;">Margin Calculator &amp; Boutique Share Link</h3>' +
+            '<div style="font-size:12px;color:#6B5D45;">Live D1 reseller rate, custom margin (5%–50%) &amp; your personal WhatsApp pitch</div></div>' +
+            '<form id="dtMarginCalcForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end;">' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Single-Piece Product<select id="dtMcProd" required style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></select></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Your Margin (%)<input id="dtMcPct" type="number" min="5" max="50" value="20" required style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<button type="submit" id="dtMcBtn" style="padding:9px 14px;border-radius:8px;border:none;background:#14110E;color:#FFDB7C;font-size:12px;font-weight:800;cursor:pointer;">Calculate Margin</button></form>' +
+            '<div id="dtMcResult" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:#FFF8E7;border:1px solid #E9D39A;font-size:12.5px;color:#14110E;"></div>';
+        anchor.parentNode.appendChild(card);
+
+        var sel = document.getElementById('dtMcProd');
+        var prods = (Array.isArray(window.allProducts) ? window.allProducts : []).filter(function (p) {
+            return p && String(p.selling_type || '').toLowerCase() !== 'full_set';
+        });
+        if (sel) {
+            sel.innerHTML = prods.length
+                ? prods
+                      .slice(0, 80)
+                      .map(function (p) {
+                          return '<option value="' + (Number(p.id) || 0) + '">' + _dtEscB2b(p.name || p.title || 'SKU') + '</option>';
+                      })
+                      .join('')
+                : '<option value="">No single-piece products</option>';
+        }
+
+        var form = document.getElementById('dtMarginCalcForm');
+        if (form) {
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                var pid = Number((document.getElementById('dtMcProd') || {}).value || 0);
+                var pct = Math.max(5, Math.min(50, Number((document.getElementById('dtMcPct') || {}).value || 20)));
+                var btn = document.getElementById('dtMcBtn');
+                var box = document.getElementById('dtMcResult');
+                if (!pid || !box) return;
+                if (btn) btn.disabled = true;
+                fetch('/api/reseller.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: dtJsonHeaders(),
+                    body: JSON.stringify({ action: 'calculate_margin', product_id: pid, margin_percent: pct, csrf_token: dtGetCsrfToken() }),
+                })
+                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                    .then(function (res) {
+                        box.style.display = 'block';
+                        if (res.ok && res.d && res.d.success && res.d.product) {
+                            var pr = res.d.product;
+                            var waHref = 'https://wa.me/?text=' + encodeURIComponent(String(pr.whatsapp_share_text || ''));
+                            box.innerHTML =
+                                '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+                                '<span>Base: <strong>₹' + Number(pr.reseller_base_price || 0).toLocaleString('en-IN') + '</strong></span>' +
+                                '<span>Profit (' + Number(pr.margin_percent || pct) + '%): <strong style="color:#047857;">+₹' + Number(pr.reseller_profit || 0).toLocaleString('en-IN') + '</strong></span>' +
+                                '<span>Client Price: <strong>₹' + Number(pr.final_customer_price || 0).toLocaleString('en-IN') + '</strong></span></div>' +
+                                '<a href="' + _dtEscB2b(waHref) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#16A34A;color:#FFF;font-size:12px;font-weight:700;text-decoration:none;">Share Pitch on WhatsApp</a>';
+                        } else {
+                            box.textContent = (res.d && (res.d.message || res.d.error)) || 'Could not calculate margin.';
+                        }
+                    })
+                    .catch(function () {
+                        box.style.display = 'block';
+                        box.textContent = 'Network error while calculating margin.';
+                    })
+                    .finally(function () { if (btn) btn.disabled = false; });
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
+    else setTimeout(mount, 400);
+})();

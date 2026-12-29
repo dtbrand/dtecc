@@ -4817,10 +4817,10 @@ function handleGlobalSearch(query) {
         prods.slice(0, 4).forEach(function (p) {
             var pDisp = Number(p.effective_price ?? p.price ?? p.retail_price ?? p.wholesale_price ?? 0);
             html += `
-                <div class="ws-search-item" style="padding:8px 12px; border-bottom:1px solid #F4EFE6; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="if(typeof openQuickOrderModal==='function') openQuickOrderModal(${p.id}); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
+                <div class="ws-search-item" style="padding:8px 12px; border-bottom:1px solid #F4EFE6; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="if(typeof openQuickOrderModal==='function') openQuickOrderModal(${Number(p.id) || 0}); closeMobileSearchOverlay(); if(document.getElementById('wsGlobalSearchResults')) document.getElementById('wsGlobalSearchResults').style.display='none';">
                     <div>
-                        <div style="font-weight:700; font-size:0.80rem; color:#1C1917;">${p.name}</div>
-                        <div style="font-size:0.70rem; color:#6B6358;">${pDisp > 0 ? '₹' + pDisp.toLocaleString('en-IN') : 'Price on request'} &bull; ${p.category} &bull; MOQ: ${p.moq || 1} Pcs</div>
+                        <div style="font-weight:700; font-size:0.80rem; color:#1C1917;">${_dtEscB2b(p.name)}</div>
+                        <div style="font-size:0.70rem; color:#6B6358;">${pDisp > 0 ? '₹' + pDisp.toLocaleString('en-IN') : 'Price on request'} &bull; ${_dtEscB2b(p.category)} &bull; MOQ: ${Number(p.moq) || 1} Pcs</div>
                     </div>
                     <span style="font-size:0.70rem; font-weight:800; color:#047857; display:inline-flex; align-items:center; gap:3px;">Order <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                 </div>
@@ -4831,7 +4831,7 @@ function handleGlobalSearch(query) {
     if (!html) {
         html =
             '<div style="padding:14px; font-size:0.78rem; color:var(--ws-text-muted); text-align:center;">No matching orders or products found for "<strong>' +
-            q +
+            _dtEscB2b(q) +
             '</strong>".</div>';
     }
 
@@ -4839,3 +4839,86 @@ function handleGlobalSearch(query) {
     resultsBox.style.display = 'block';
 }
 window.handleGlobalSearch = handleGlobalSearch;
+
+/* ── Retailer Shop GST / KYC Submission Card (wired to real D1 /api/retailer.php apply_kyc) ── */
+(function initRetailerKycCard() {
+    function mount() {
+        if (document.getElementById('dtRetailerKycCard')) return;
+        var anchor = document.getElementById('wsDispatchSectionWrap') || document.getElementById('wsMainAddressSectionWrap');
+        if (!anchor || !anchor.parentNode) return;
+        var u = window.b2bUser;
+        if (!u || Number(u.id || 0) <= 0) return;
+
+        var curKyc = String(u.kyc_status || 'pending').toLowerCase();
+        var kycLabel = curKyc === 'verified' || curKyc === 'approved' ? 'VERIFIED' : curKyc === 'rejected' ? 'REJECTED' : 'PENDING';
+        var kycColor = kycLabel === 'VERIFIED' ? '#047857' : kycLabel === 'REJECTED' ? '#DC2626' : '#B45309';
+
+        var card = document.createElement('div');
+        card.id = 'dtRetailerKycCard';
+        card.style.cssText =
+            'background:#FAF8F4;border:1.5px solid var(--ws-gold-border,#D4AF37);border-radius:14px;padding:16px;margin-top:16px;margin-bottom:18px;box-shadow:0 4px 14px rgba(138,104,31,0.08);';
+        card.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
+            '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:#14110E;">Shop GST &amp; KYC Verification</h3>' +
+            '<div style="font-size:12px;color:#6B5D45;">Submit shop GSTIN &amp; address details to unlock full trade credit</div></div>' +
+            '<span id="dtKycStatusBadge" style="padding:4px 10px;border-radius:999px;background:#FFF;border:1px solid ' + kycColor + ';color:' + kycColor + ';font-size:11px;font-weight:800;">' + _dtEscB2b(kycLabel) + '</span></div>' +
+            '<form id="dtRetailerKycForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;align-items:end;">' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Shop Name<input id="dtKycShop" type="text" maxlength="120" value="' + _dtEscB2b(u.business_name || u.company_name || '') + '" required style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">GSTIN (15-char)<input id="dtKycGstin" type="text" maxlength="15" value="' + _dtEscB2b(u.gstin || '') + '" placeholder="24AAAAA0000A1Z5" style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;text-transform:uppercase;"></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">City<input id="dtKycCity" type="text" maxlength="80" value="' + _dtEscB2b(u.city || '') + '" style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">State<input id="dtKycState" type="text" maxlength="80" value="' + _dtEscB2b(u.state || '') + '" style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<button type="submit" id="dtKycSubmitBtn" style="padding:9px 14px;border-radius:8px;border:none;background:#14110E;color:#FFDB7C;font-size:12px;font-weight:800;cursor:pointer;">Submit KYC</button></form>';
+        anchor.parentNode.appendChild(card);
+
+        var form = document.getElementById('dtRetailerKycForm');
+        if (form) {
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                var shop = String((document.getElementById('dtKycShop') || {}).value || '').trim();
+                var gstin = String((document.getElementById('dtKycGstin') || {}).value || '').trim().toUpperCase();
+                var city = String((document.getElementById('dtKycCity') || {}).value || '').trim();
+                var state = String((document.getElementById('dtKycState') || {}).value || '').trim();
+                if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+                    if (typeof window.showWsToast === 'function') window.showWsToast('Please enter a valid 15-character GSTIN.', 'error');
+                    return;
+                }
+                var btn = document.getElementById('dtKycSubmitBtn');
+                if (btn) btn.disabled = true;
+                fetch('/api/retailer.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: dtJsonHeaders(),
+                    body: JSON.stringify({
+                        action: 'apply_kyc',
+                        shop_name: shop,
+                        gstin: gstin,
+                        city: city,
+                        state: state,
+                        csrf_token: dtGetCsrfToken(),
+                    }),
+                })
+                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                    .then(function (res) {
+                        if (res.ok && res.d && res.d.success) {
+                            var badge = document.getElementById('dtKycStatusBadge');
+                            if (badge) {
+                                badge.textContent = 'PENDING';
+                                badge.style.color = '#B45309';
+                                badge.style.borderColor = '#B45309';
+                            }
+                            if (typeof window.showWsToast === 'function') window.showWsToast(res.d.message || 'KYC submitted for review!', 'success');
+                        } else if (typeof window.showWsToast === 'function') {
+                            window.showWsToast((res.d && (res.d.message || res.d.error)) || 'KYC submission failed.', 'error');
+                        }
+                    })
+                    .catch(function () {
+                        if (typeof window.showWsToast === 'function') window.showWsToast('Network error submitting KYC.', 'error');
+                    })
+                    .finally(function () { if (btn) btn.disabled = false; });
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
+    else setTimeout(mount, 400);
+})();
