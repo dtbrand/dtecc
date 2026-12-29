@@ -1193,12 +1193,26 @@
         }, 120);
     }
 
+    var _dtProductOpChains = Object.create(null);
+    function enqueueProductOp(pid, taskFn) {
+        var key = String(parseInt(pid || 0, 10) || 0);
+        var prev = _dtProductOpChains[key] || Promise.resolve();
+        var next = prev.then(taskFn, taskFn);
+        _dtProductOpChains[key] = next.finally(function () {
+            if (_dtProductOpChains[key] === next) delete _dtProductOpChains[key];
+        });
+        return next;
+    }
+
     function syncWishlistWithServer(action, productId, variantId) {
         var pid = parseInt(productId, 10);
-        var vid = variantId ? parseInt(variantId, 10) : null;
+        var isProductOnly = typeof window !== 'undefined' && window.DT_WISHLIST_SCOPE === 'product';
+        var vid = !isProductOnly && variantId ? parseInt(variantId, 10) : null;
         var explicitAct = action === 'remove' ? 'remove' : 'add';
         var idInfo = getDraftIdentity();
-        var opId = 'wish:' + idInfo.partition + ':' + pid + ':' + (vid || 0);
+        var opId = isProductOnly
+            ? 'wish:' + idInfo.partition + ':' + pid
+            : 'wish:' + idInfo.partition + ':' + pid + ':' + (vid || 0);
         if (navigator.onLine === false) {
             saveDraftOp({
                 op_id: opId,
@@ -1212,8 +1226,9 @@
             dtToast('Saved on this device · Sync pending', 'info');
             return Promise.resolve({ offline: true });
         }
-        var csrfTok = getCsrfToken();
-        return fetch('/api/wishlist.php', {
+        return enqueueProductOp(pid, function () {
+            var csrfTok = getCsrfToken();
+            return fetch('/api/wishlist.php', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
@@ -1254,6 +1269,7 @@
                 dtToast('Saved on this device · Sync pending', 'info');
                 return { offline: true };
             });
+        });
     }
 
     // Reconcile pending offline draft ops safely via pure V2 decision engine (deduped across tabs, server-revalidated, zero blind overwrite)
@@ -1399,7 +1415,8 @@
         if (c.reason === 'full_set_component_unavailable') {
             msg.textContent = 'Full Set needs review: ' + (c.unavailableComponents || []).join(', ') + ' unavailable. Assortment kept intact.';
         } else {
-            msg.textContent = 'Bag changed on another device — Server: ' + (c.remoteQty != null ? c.remoteQty : '-') + ' · Yours: ' + (c.localQty != null ? c.localQty : '-');
+            var pTxt = c.priceChanged && c.oldPrice && c.newPrice ? ' · Price: ₹' + c.oldPrice + ' → ₹' + c.newPrice : '';
+            msg.textContent = 'Bag changed on another device — Server: ' + (c.remoteQty != null ? c.remoteQty : '-') + ' · Yours: ' + (c.localQty != null ? c.localQty : '-') + pTxt;
         }
         var row = document.createElement('div');
         row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
@@ -1417,6 +1434,7 @@
         if (c.reason !== 'full_set_component_unavailable') {
             row.appendChild(makeBtn('Use Mine', false, function () { window.dtResolveCartConflict(c.line_key, 'apply_local'); }));
         }
+        row.appendChild(makeBtn('Retry', false, function () { if (typeof window.dtReconcilePendingDrafts === 'function') window.dtReconcilePendingDrafts(); }));
         row.appendChild(makeBtn('Dismiss', false, function () { window.dtResolveCartConflict(c.line_key, 'keep_remote'); }));
         existing.appendChild(msg);
         existing.appendChild(row);

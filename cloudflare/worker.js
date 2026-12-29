@@ -1639,7 +1639,7 @@ ${pdpBootstrapLines}
             staleSelectors.length > 0
                 ? `<style id="dtStaleProdGuard">${staleSelectors.join(',')}{display:none!important;}</style>`
                 : '';
-        ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};</script>${staleCss}`;
+        ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};window.DT_LIVE_CATALOG_META={complete:true,scope:"public_catalog",count:${activeProductIds.length}};window.DT_WISHLIST_SCOPE="product";</script>${staleCss}`;
     }
 
     // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v5 manifest (icons + shortcuts)
@@ -1664,7 +1664,7 @@ ${pdpBootstrapLines}
             '@keyframes dtSplSweep{0%{background-position:130% 50%;}100%{background-position:-90% 50%;}}' +
             '@keyframes dtSplFailOpen{0%,80%{opacity:1;visibility:visible;}100%{opacity:0;visibility:hidden;pointer-events:none;}}' +
             'html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;color-scheme:dark;}' +
-            '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 42%,rgba(255,219,124,0.12) 0%,rgba(42,33,22,0.52) 38%,#14110E 70%);background-color:#14110E;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;opacity:1;transition:opacity .15s ease-out;animation:dtSplFailOpen 900ms ease-out forwards;will-change:opacity;}' +
+            '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 42%,rgba(255,219,124,0.12) 0%,rgba(42,33,22,0.52) 38%,#14110E 70%);background-color:#14110E;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;opacity:1;transition:opacity .14s ease-out;animation:dtSplFailOpen 900ms ease-out forwards;will-change:opacity;}' +
             '#dtAppSplash.is-done{opacity:0!important;pointer-events:none!important;animation:none!important;}' +
             '.dt-spl-ring{width:90px;height:90px;flex:0 0 90px;display:block;animation:dtSplArcSpinCCW 1.25s linear infinite;will-change:transform;}' +
             '.dt-spl-ring-track{stroke:rgba(216,230,255,0.12);stroke-width:1.2;fill:none;}' +
@@ -1730,9 +1730,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi5');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd13" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd14" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd13');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd14');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load

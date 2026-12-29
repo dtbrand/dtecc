@@ -28,6 +28,7 @@ const NAV_TIMEOUT_SAVE_DATA_MS = 1000;
 const CORE_PRECACHE_REQUIRED = [
     '/assets/images/no-image.svg',
     '/manifest.json',
+    '/manifest.json?v=5',
 ];
 const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/icon-192.png?v=3',
@@ -36,7 +37,7 @@ const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/logo.webp',
 ];
 
-const OFFLINE_APP_HTML = `<!DOCTYPE html>
+const OFFLINE_APP_HTML = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -103,14 +104,16 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
   function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function fmtTime(ts){if(!ts)return'';try{return new Date(Number(ts)).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return'';}}
   function openDb(){return new Promise(function(res,rej){if(!window.indexedDB){rej(new Error('no_idb'));return;}var r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains(STORE_PRODS))db.createObjectStore(STORE_PRODS,{keyPath:'id'});if(!db.objectStoreNames.contains(STORE_META))db.createObjectStore(STORE_META,{keyPath:'key'});if(!db.objectStoreNames.contains('draft_ops'))db.createObjectStore('draft_ops',{keyPath:'op_id'});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error||new Error('idb_err'));};});}
-  function readAll(){return openDb().then(function(db){return new Promise(function(res){var out={items:[],updatedAt:0};try{var tx=db.transaction([STORE_PRODS,STORE_META],'readonly');var rp=tx.objectStore(STORE_PRODS).getAll();rp.onsuccess=function(){out.items=Array.isArray(rp.result)?rp.result:[];};var rm=tx.objectStore(STORE_META).get('catalog_updated_at');rm.onsuccess=function(){out.updatedAt=rm.result?Number(rm.result.value||0):0;};tx.oncomplete=function(){res(out);};tx.onerror=function(){res(out);};}catch(e){res(out);}});}).catch(function(){return{items:[],updatedAt:0};});}
-  function parsePendingDraftCount(){try{var raw=localStorage.getItem('dtbrands_pending_ops_count');return Math.max(0,Number(raw||0));}catch(e){return 0;}}
-  function renderCatalog(items,updatedAt,notice){
+  function readAll(){return openDb().then(function(db){return new Promise(function(res){var out={items:[],legacyCount:0,updatedAt:0,draftCount:0};try{var tx=db.transaction([STORE_PRODS,STORE_META,'draft_ops'],'readonly');var rp=tx.objectStore(STORE_PRODS).getAll();rp.onsuccess=function(){var all=Array.isArray(rp.result)?rp.result:[];var v2=all.filter(function(x){return x&&x.public_v===2;});out.legacyCount=all.length-v2.length;out.items=v2.sort(function(a,b){return (Number(b.viewed||0)-Number(a.viewed||0))||(Number(b.saved_at||0)-Number(a.saved_at||0));}).slice(0,120);};var rm=tx.objectStore(STORE_META).get('catalog_updated_at');rm.onsuccess=function(){out.updatedAt=rm.result?Number(rm.result.value||0):0;};var rd=tx.objectStore('draft_ops').getAll();rd.onsuccess=function(){var ops=Array.isArray(rd.result)?rd.result:[];var curPart='';try{curPart=localStorage.getItem('dt_last_identity_key')||'';}catch(e){}out.draftCount=curPart?ops.filter(function(o){return o&&o.partition===curPart;}).length:0;};tx.oncomplete=function(){res(out);};tx.onerror=function(){res(out);};}catch(e){res(out);}});}).catch(function(){return{items:[],legacyCount:0,updatedAt:0,draftCount:0};});}
+  function parsePendingDraftCount(idbCount){var fb=0;try{var raw=localStorage.getItem('dtbrands_pending_ops_count');fb=Math.max(0,Number(raw||0));}catch(e){fb=0;}return Math.max(fb,Number(idbCount||0));}
+  function renderCatalog(items,updatedAt,notice,extra){
+    extra=extra||{};
     var tsTxt=updatedAt?'Last updated: '+fmtTime(updatedAt):'Saved public preview';
-    var draftN=parsePendingDraftCount();
+    var draftN=parsePendingDraftCount(extra.draftCount);
     var draftTxt=draftN>0?' · '+draftN+' change'+(draftN===1?'':'s')+' saved on this device · Sync pending':'';
     if(!items.length){
-      app.innerHTML='<div class="empty"><h2>No saved items yet</h2><p>Connect to the internet once to save DT Brand products for offline browsing.'+esc(draftTxt)+'</p><div class="actions" style="justify-content:center;"><button class="btn btn-gold" onclick="location.reload()">Retry</button></div></div>';
+      var emptyMsg=extra.legacyCount>0?'Older product previews need one connected refresh to upgrade. Your saved drafts remain untouched.':'Connect to the internet once to save DT Brand products for offline browsing.';
+      app.innerHTML='<div class="empty"><h2>'+(extra.legacyCount>0?'Refresh needed for saved items':'No saved items yet')+'</h2><p>'+esc(emptyMsg+draftTxt)+'</p><div class="actions" style="justify-content:center;"><button class="btn btn-gold" onclick="location.reload()">Reconnect &amp; Retry</button></div></div>';
       return;
     }
     var cats=['All'];items.forEach(function(p){var c=String(p.category||'').trim();if(c&&cats.indexOf(c)===-1)cats.push(c);});
@@ -128,8 +131,9 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
       grid.innerHTML=filt.map(function(p){
         var img=p.image||'/assets/images/no-image.svg';
         var href='/product.php?id='+encodeURIComponent(p.id);
-        return '<a class="card" href="'+esc(href)+'"><img class="thumb" src="'+esc(img)+'" alt="'+esc(p.name||'Product')+'" onerror="this.src=\'/assets/images/no-image.svg\';"><div class="body"><div class="cat">'+esc(p.subcategory||p.category||'Collection')+'</div><div class="name">'+esc(p.name||'Saved Product')+'</div><div class="note">Price &amp; stock check when online</div></div></a>';
+        return '<a class="card" href="'+esc(href)+'"><img class="thumb" src="'+esc(img)+'" alt="'+esc(p.name||'Product')+'" data-fb="/assets/images/no-image.svg"><div class="body"><div class="cat">'+esc(p.subcategory||p.category||'Collection')+'</div><div class="name">'+esc(p.name||'Saved Product')+'</div><div class="note">Price &amp; stock check when online</div></div></a>';
       }).join('');
+      grid.querySelectorAll('img[data-fb]').forEach(function(im){im.addEventListener('error',function(){im.src=im.getAttribute('data-fb');},{once:true});});
     }
     app.innerHTML=(notice?'<div class="warn" style="margin-bottom:12px;">'+esc(notice)+'</div>':'')+
       '<div class="banner"><div><div class="banner-title">Offline · Showing '+items.length+' saved item'+(items.length===1?'':'s')+'</div><div class="banner-sub">'+esc(tsTxt+draftTxt)+'</div></div><div class="actions"><button class="btn btn-gold" onclick="location.reload()">Retry</button></div></div>'+
@@ -150,30 +154,32 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
     var img=p.image||'/assets/images/no-image.svg';
     var rows=[['Category',p.category],['Subcategory',p.subcategory],['Fabric',p.fabric],['Weave',p.weave],['Color',p.color]].filter(function(r){return r[1];});
     app.innerHTML='<div class="banner"><div><div class="banner-title">Offline Preview</div><div class="banner-sub">'+(updatedAt?'Saved '+esc(fmtTime(updatedAt)):'Saved on this device')+'</div></div><div class="actions"><a class="btn btn-ghost" href="/shop">Browse saved items</a><button class="btn btn-gold" onclick="location.reload()">Retry</button></div></div>'+
-      '<article class="detail"><img src="'+esc(img)+'" alt="'+esc(p.name||'Product')+'" onerror="this.src=\'/assets/images/no-image.svg\';"><div class="detail-body">'+
+      '<article class="detail"><img src="'+esc(img)+'" alt="'+esc(p.name||'Product')+'" id="offDetImg"><div class="detail-body">'+
       '<div class="cat">'+esc(p.subcategory||p.category||'DT Brand')+'</div>'+
       '<h1 style="margin:0;font-size:21px;line-height:1.25;">'+esc(p.name||'Saved Product')+'</h1>'+
       '<div class="warn">Offline preview — current price, discounts, stock availability, and ordering require an internet connection.</div>'+
       (rows.length?'<div class="meta-grid">'+rows.map(function(r){return '<div class="meta-box"><div class="meta-k">'+esc(r[0])+'</div><div class="meta-v">'+esc(r[1])+'</div></div>';}).join('')+'</div>':'')+
       '<div class="actions" style="margin-top:6px;"><button class="btn btn-gold" onclick="location.reload()">Check live price &amp; stock</button><a class="btn btn-ghost" href="/shop">Browse saved items</a></div>'+
       '</div></article>';
+    var dImg=document.getElementById('offDetImg');if(dImg)dImg.addEventListener('error',function(){dImg.src='/assets/images/no-image.svg';},{once:true});
   }
   function renderUnseen(){
-    app.innerHTML='<div class="empty"><h2>This item hasn\u2019t been saved offline.</h2><p>Connect to the internet to load this product\u2019s details, current price, and availability.</p><div class="actions" style="justify-content:center;"><a class="btn btn-gold" href="/shop">Browse saved items</a><button class="btn btn-ghost" onclick="location.reload()">Retry</button></div></div>';
+    app.innerHTML='<div class="empty"><h2>This item has not been saved offline.</h2><p>Connect to the internet to load this product details, current price, and availability.</p><div class="actions" style="justify-content:center;"><a class="btn btn-gold" href="/shop">Browse saved items</a><button class="btn btn-ghost" onclick="location.reload()">Retry</button></div></div>';
   }
-  function renderSensitive(label,items,updatedAt){
-    var draftN=parsePendingDraftCount();
+  function renderSensitive(label,items,updatedAt,extra){
+    var draftN=parsePendingDraftCount(extra&&extra.draftCount);
     var msg='Internet is required for '+label+'. Your safe bag and wishlist drafts remain saved on this device'+(draftN>0?' ('+draftN+' sync pending).':'.');
-    renderCatalog(items,updatedAt,msg);
+    renderCatalog(items,updatedAt,msg,extra);
   }
   var path=location.pathname||'/',qs=new URLSearchParams(location.search||'');
   var isProd=/^\/product(\.php)?$/i.test(path)||/^\/product\//i.test(path);
   var isSens=/^\/(account|login|register|checkout|payment|track|orders|wholesale|reseller|retailer)(\.php|\.html|\/)?$/i.test(path);
   readAll().then(function(data){
     var items=data.items||[];
+    var extra={legacyCount:data.legacyCount||0,draftCount:data.draftCount||0};
     if(isSens){
       var lbl=/checkout|payment/i.test(path)?'checkout and payment':/track|order/i.test(path)?'live order tracking':/account|login|register/i.test(path)?'sign in and account access':'partner dashboards';
-      renderSensitive(lbl,items,data.updatedAt);
+      renderSensitive(lbl,items,data.updatedAt,extra);
       return;
     }
     if(isProd){
@@ -189,7 +195,7 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
       else renderUnseen();
       return;
     }
-    renderCatalog(items,data.updatedAt,'');
+    renderCatalog(items,data.updatedAt,'',extra);
   });
 })();
 </script>
@@ -432,6 +438,27 @@ self.addEventListener('fetch', (event) => {
                     return offlineResponse(timedOut);
                 }
             })()
+        );
+        return;
+    }
+
+    // 2b. Versioned manifest.json served offline from SHELL_CACHE (exact or ignoreSearch fallback)
+    if (url.pathname === '/manifest.json') {
+        event.respondWith(
+            caches.open(SHELL_CACHE).then(async (cache) => {
+                const exact = await cache.match(req);
+                if (exact) return exact;
+                try {
+                    const fresh = await fetch(req);
+                    if (isCacheablePublicResponse(fresh, false)) {
+                        event.waitUntil(cache.put(req, fresh.clone()).catch(() => null));
+                    }
+                    return fresh;
+                } catch {
+                    const base = await cache.match('/manifest.json');
+                    return base || Response.error();
+                }
+            })
         );
         return;
     }

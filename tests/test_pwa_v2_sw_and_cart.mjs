@@ -634,7 +634,7 @@ await check('V2-03', 'Speculation rules exclude private routes & prefetch drops 
     assert.equal(pfBlock.includes("addEventListener('touchstart'"), false);
     assert.match(pfBlock, /_dtPrefetchInFlight/);
     assert.match(liveSrc, /if \(document\.getElementById\('dtAppSplash'\)\) return;/);
-    assert.match(liveSrc, /DT_MAX_OFFLINE_PRODS = 60/);
+    assert.match(liveSrc, /DT_MAX_OFFLINE_PRODS = 120/);
     assert.match(liveSrc, /DT_MAX_METADATA_AGE_MS = 7 \* 24 \* 60 \* 60 \* 1000/);
 });
 
@@ -651,7 +651,7 @@ await check('V2-05', 'Reversible offline writes switch stops new writes without 
     assert.match(cartSrc, /dt_pwa_offline_writes_disabled/);
     assert.match(cartSrc, /Couldn't save on this device\. Keep this screen open\./);
     assert.match(cartSrc, /window\.dtResolveCartConflict/);
-    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd13/);
+    assert.match(workerSrc, /dt-storefront-live\.js\?v=spd14/);
 });
 
 await check('V2-06', 'Inline <script> blocks in sw.js OFFLINE_APP_HTML and worker.js splash parse cleanly', () => {

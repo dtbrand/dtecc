@@ -929,7 +929,7 @@
     var DT_IDB_PRODS = 'public_products';
     var DT_IDB_META = 'meta';
     var DT_IDB_DRAFTS = 'draft_ops';
-    var DT_MAX_OFFLINE_PRODS = 60;
+    var DT_MAX_OFFLINE_PRODS = 120;
     var DT_MAX_METADATA_AGE_MS = 7 * 24 * 60 * 60 * 1000;
     function openDtOfflineDb() {
         return new Promise(function (resolve, reject) {
@@ -970,6 +970,7 @@
             weave: String(p.weave || '').trim().slice(0, 60),
             color: String(p.color || (Array.isArray(p.colors) && p.colors[0]) || '').trim().slice(0, 60),
             image: img.slice(0, 320),
+            public_v: 2,
             viewed: viewed ? 1 : 0,
             saved_at: Date.now(),
         };
@@ -977,8 +978,10 @@
     function savePublicProductsToIdb(list, markViewedId) {
         if (!Array.isArray(list) || list.length === 0) return;
         var projected = [];
-        for (var i = 0; i < list.length && projected.length < DT_MAX_OFFLINE_PRODS; i++) {
-            var item = toPublicProductProjection(list[i], markViewedId && Number(list[i] && list[i].id) === Number(markViewedId));
+        for (var i = 0; i < list.length; i++) {
+            var isV = markViewedId && Number(list[i] && list[i].id) === Number(markViewedId);
+            if (!isV && projected.length >= DT_MAX_OFFLINE_PRODS) continue;
+            var item = toPublicProductProjection(list[i], isV);
             if (item) projected.push(item);
         }
         if (!projected.length) return;
@@ -989,15 +992,19 @@
                 projected.forEach(function (rec) {
                     store.put(rec);
                 });
-                // Bound public product metadata to 7 days & 60 items (never touches draft_ops!)
+                // Bound public product metadata to 7 days & 120 items, prioritizing recently viewed items (never touches draft_ops!)
                 var cutoff = Date.now() - DT_MAX_METADATA_AGE_MS;
                 try {
                     var getAllReq = store.getAll();
                     getAllReq.onsuccess = function () {
                         var rows = Array.isArray(getAllReq.result) ? getAllReq.result : [];
-                        rows.sort(function (a, b) { return Number(b.saved_at || 0) - Number(a.saved_at || 0); });
+                        rows.sort(function (a, b) {
+                            var vDiff = Number(b.viewed || 0) - Number(a.viewed || 0);
+                            if (vDiff !== 0) return vDiff;
+                            return Number(b.saved_at || 0) - Number(a.saved_at || 0);
+                        });
                         rows.forEach(function (row, idx) {
-                            if (idx >= DT_MAX_OFFLINE_PRODS || Number(row.saved_at || 0) < cutoff) {
+                            if (idx >= DT_MAX_OFFLINE_PRODS || Number(row.saved_at || 0) < cutoff || row.public_v !== 2) {
                                 store.delete(row.id);
                             }
                         });
@@ -1185,60 +1192,65 @@
                       }
                   });
 
-            var results = await Promise.all([contentReq, prodReq]);
-            var data = results[0];
-            var pData = results[1];
-
-            if (data && data.success) {
-                updateOfflineNetBanner({ offline: false });
-                window.DT_LIVE_CONTENT = data;
-                if (!skipContentFetch) {
-                    applyHeroSlider(data.banners || data.hero_banners);
-                    applyAnnouncements(data.announcements);
-                    applyNavigationMenu(data.navigation_items);
-                    applyHomepageSections(data.homepage_sections);
-                    applySeo(data.seo);
-                    applySocialChannels(data.social_channels);
-                }
-                applyPromoStrips(data.banners || data.hero_banners);
-                applyPromotionalPopup(data.banners || data.hero_banners);
-                applySignatureCollections(data.banners || data.hero_banners, data.configured_placements);
-                applyShopHeroBanners(data.banners || data.hero_banners, data.configured_placements);
-            }
-
-            if (pData && pData.success) {
-                var list = Array.isArray(pData.products) ? pData.products : Array.isArray(pData.data) ? pData.data : [];
-                var ids = [];
-                var map = {};
-                list.forEach(function (p) {
-                    var pid = Number(p && p.id);
-                    if (pid > 0 && String(p.status || 'in_stock').toLowerCase() !== 'draft') {
-                        ids.push(pid);
-                        map[pid] = p;
+            // V3: Resolve content & catalog INDEPENDENTLY so a slow catalog never blocks ready banners/header/nav
+            var contentTask = contentReq.then(function (data) {
+                if (data && data.success) {
+                    updateOfflineNetBanner({ offline: false });
+                    window.DT_LIVE_CONTENT = data;
+                    if (!skipContentFetch) {
+                        applyHeroSlider(data.banners || data.hero_banners);
+                        applyAnnouncements(data.announcements);
+                        applyNavigationMenu(data.navigation_items);
+                        applyHomepageSections(data.homepage_sections);
+                        applySeo(data.seo);
+                        applySocialChannels(data.social_channels);
                     }
-                });
-                var isCatalogComplete = list.length < 200 && !(pData.has_more === true);
-                var catalogMeta = {
-                    ts: Date.now(),
-                    scope: 'public_catalog',
-                    complete: isCatalogComplete,
-                    count: list.length,
-                    limit: 200,
-                    revision: pData.revision || null,
-                };
-                window.DT_LIVE_ACTIVE_PRODUCT_IDS = ids;
-                window.DT_LIVE_CATALOG_META = catalogMeta;
-                // Only prune localStorage/DOM as authoritative when explicitly complete for public_catalog scope
-                pruneStaleProductsAndStorage(ids, map, catalogMeta);
-                // Persist strict public-only projection to IndexedDB for genuine offline browsing
-                savePublicProductsToIdb(list, window.currentProductData && window.currentProductData.id);
-                try {
-                    sessionStorage.setItem(
-                        'dt_fast_catalog_v1',
-                        JSON.stringify(Object.assign({}, catalogMeta, { ids: ids }))
-                    );
-                } catch (_e) {}
-            }
+                    applyPromoStrips(data.banners || data.hero_banners);
+                    applyPromotionalPopup(data.banners || data.hero_banners);
+                    applySignatureCollections(data.banners || data.hero_banners, data.configured_placements);
+                    applyShopHeroBanners(data.banners || data.hero_banners, data.configured_placements);
+                }
+            }).catch(function () {
+                updateOfflineNetBanner({ offline: !navigator.onLine });
+            });
+
+            var prodTask = prodReq.then(function (pData) {
+                if (pData && pData.success) {
+                    var list = Array.isArray(pData.products) ? pData.products : Array.isArray(pData.data) ? pData.data : [];
+                    var ids = [];
+                    var map = {};
+                    list.forEach(function (p) {
+                        var pid = Number(p && p.id);
+                        if (pid > 0 && String(p.status || 'in_stock').toLowerCase() !== 'draft') {
+                            ids.push(pid);
+                            map[pid] = p;
+                        }
+                    });
+                    var isCatalogComplete = list.length < 200 && !(pData.has_more === true);
+                    var catalogMeta = {
+                        ts: Date.now(),
+                        scope: 'public_catalog',
+                        complete: isCatalogComplete,
+                        count: list.length,
+                        limit: 200,
+                        revision: pData.revision || null,
+                    };
+                    window.DT_LIVE_ACTIVE_PRODUCT_IDS = ids;
+                    window.DT_LIVE_CATALOG_META = catalogMeta;
+                    // Only prune localStorage/DOM as authoritative when explicitly complete for public_catalog scope
+                    pruneStaleProductsAndStorage(ids, map, catalogMeta);
+                    // Persist strict public-only V2 projection to IndexedDB for genuine offline browsing
+                    savePublicProductsToIdb(list, window.currentProductData && window.currentProductData.id);
+                    try {
+                        sessionStorage.setItem(
+                            'dt_fast_catalog_v1',
+                            JSON.stringify(Object.assign({}, catalogMeta, { ids: ids }))
+                        );
+                    } catch (_e) {}
+                }
+            }).catch(function () {});
+
+            await Promise.all([contentTask, prodTask]);
         } catch {
             /* Keep SSR/fallback content visible if offline */
             updateOfflineNetBanner({ offline: !navigator.onLine });

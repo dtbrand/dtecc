@@ -258,7 +258,7 @@ await test('SW v15 preserves real 404/500 and returns offline shell when network
     const html = await rOff.text();
     assert.equal(rOff.status, 200);
     assert.ok(html.includes('Offline · Showing saved items'));
-    assert.ok(html.includes('This item hasn'));
+    assert.ok(html.includes('This item has not been saved offline.'));
     assert.ok(html.includes('Browse saved items'));
     assert.ok(html.includes('dt_pwa_offline_v1'));
     assert.ok(!html.includes('icon-192'), 'no logo in offline shell');
