@@ -2525,19 +2525,19 @@ window.DT_SAVED_ADDRESSES = [];
                     <div class="co-grid-2">
                         <div class="co-input-group">
                             <label class="co-label" for="coFullName">Full Name <span class="required">*</span></label>
-                            <input type="text" id="coFullName" class="co-input" placeholder="e.g. Radhika Sharma" required>
+                            <input type="text" id="coFullName" class="co-input" placeholder="e.g. Radhika Sharma" required autocomplete="name">
                         </div>
                         <div class="co-input-group">
                             <label class="co-label" for="coWhatsApp">WhatsApp Mobile Number <span class="required">*</span></label>
                             <div class="co-phone-wrap">
                                 <span class="co-phone-prefix">+91</span>
-                                <input type="tel" id="coWhatsApp" class="co-input co-phone-input" placeholder="9876543210" maxlength="10" required>
+                                <input type="tel" id="coWhatsApp" class="co-input co-phone-input" placeholder="9876543210" maxlength="10" required inputmode="numeric" autocomplete="tel-national" pattern="[0-9]{10}">
                             </div>
                         </div>
                     </div>
                     <div class="co-input-group">
                         <label class="co-label" for="coEmail">Email Address (for GST Tax Invoice)</label>
-                        <input type="email" id="coEmail" class="co-input" placeholder="radhika@example.com">
+                        <input type="email" id="coEmail" class="co-input" placeholder="radhika@example.com" autocomplete="email">
                     </div>
                 </div>
 
@@ -2573,16 +2573,16 @@ window.DT_SAVED_ADDRESSES = [];
                         </div>
                         <div class="co-input-group">
                             <label class="co-label" for="coAddress">Address / Building / Street <span class="required">*</span></label>
-                            <input type="text" id="coAddress" class="co-input" placeholder="e.g. 402, Royal Residency, M.G. Road" required>
+                            <input type="text" id="coAddress" class="co-input" placeholder="e.g. 402, Royal Residency, M.G. Road" required autocomplete="street-address">
                         </div>
                         <div class="co-grid-2">
                             <div class="co-input-group">
                                 <label class="co-label" for="coPincode">Pincode <span class="required">*</span></label>
-                                <input type="text" id="coPincode" class="co-input" placeholder="400001" maxlength="6" required>
+                                <input type="text" id="coPincode" class="co-input" placeholder="400001" maxlength="6" required inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{6}">
                             </div>
                             <div class="co-input-group">
                                 <label class="co-label" for="coCity">City <span class="required">*</span></label>
-                                <input type="text" id="coCity" class="co-input" placeholder="Mumbai" required>
+                                <input type="text" id="coCity" class="co-input" placeholder="Mumbai" required autocomplete="address-level2">
                             </div>
                         </div>
                         <div class="co-grid-2">
@@ -2849,7 +2849,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div style="border-top:1px solid #E2E8F0; padding-top:14px; text-align:left;">
                     <label style="font-size:0.76rem; font-weight:800; color:#111827; display:block; margin-bottom:5px;">Enter 12-Digit UPI UTR / Reference No. (after paying):</label>
                     <div style="display:flex; gap:6px;">
-                        <input type="text" id="coUpiUtrInput" class="co-input" placeholder="e.g. 423891028392" maxlength="12" style="font-size:0.84rem; font-weight:800; letter-spacing:0.06em;">
+                        <input type="text" id="coUpiUtrInput" class="co-input" placeholder="e.g. 423891028392" maxlength="12" style="font-size:0.84rem; font-weight:800; letter-spacing:0.06em;" inputmode="numeric">
                         <button type="button" id="coSubmitUtrBtn" class="co-coupon-btn dt-btn dt-btn-gold" style="white-space:nowrap;" onclick="submitUpiUtr()">Submit &amp; Confirm</button>
                     </div>
                 </div>
