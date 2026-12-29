@@ -2044,7 +2044,7 @@ window.DT_SAVED_ADDRESSES = <?php echo json_encode($coSavedAddresses ?? []); ?>;
 
             html += `
                 <div class="co-item-row">
-                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.png';">
+                    <img src="${imgSrc}" alt="${itemName}" class="co-item-img" onerror="this.src='/assets/images/product1.webp';">
                     <div class="co-item-info">
                         <div class="co-item-name">${itemName}</div>
                         <div class="co-item-meta">${coMeta}</div>

@@ -69,7 +69,7 @@
             html +=
                 '<div class="dt-cart-item">' +
                 '<img src="' +
-                (item.image || '/assets/images/product1.png') +
+                (item.image || '/assets/images/product1.webp') +
                 '" class="dt-cart-item-thumb" alt="' +
                 item.name +
                 '" />' +
@@ -324,7 +324,7 @@
             html +=
                 '<div class="dt-cart-item">' +
                 '<img src="' +
-                (item.image || '/assets/images/product1.png') +
+                (item.image || '/assets/images/product1.webp') +
                 '" class="dt-cart-item-thumb" alt="' +
                 item.name +
                 '" />' +

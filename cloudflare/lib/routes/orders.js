@@ -179,8 +179,8 @@ async function handleOrders(request, url, env, session) {
             const enrichedOrd = enrichedList[0] || ord;
             const enrichedItems = (enrichedOrd.items || itemsRes.results || []).map((it) => ({
                 ...it,
-                primary_image: it.primary_image || it.image || '/assets/images/product1.png',
-                image: it.image || it.primary_image || '/assets/images/product1.png',
+                primary_image: it.primary_image || it.image || '/assets/images/product1.webp',
+                image: it.image || it.primary_image || '/assets/images/product1.webp',
             }));
             const [linkedReturnsRes, linkedTicketsRes, linkedAuditRes] = await Promise.all([
                 env.DB.prepare('SELECT * FROM returns WHERE UPPER(order_number) = UPPER(?) ORDER BY id DESC LIMIT 20')

@@ -2545,7 +2545,7 @@
                 : Number(prod.discount || 0);
         var dealSavings = Math.max(0, dealMrp - dealPrice);
         var dealDiscRounded = Math.max(0, Math.round(dealDisc));
-        var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+        var img = prod.primary_image || prod.image || '/assets/images/product1.webp';
         var ratingHtml =
             Number(prod.rating || 0) > 0
                 ? '<span class="deal-img-rating-pill" aria-label="Rating ' +
@@ -2659,7 +2659,7 @@
         var price = Number(prod.effective_price ?? prod.price ?? 0);
         var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
         var disc = oldP > price && price > 0 ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
-        var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+        var img = prod.primary_image || prod.image || '/assets/images/product1.webp';
         var ratingVal = Number(prod.rating || 0);
         var reviews = Number(prod.reviews_count || 0);
         var ratingHtml =
@@ -2748,7 +2748,7 @@
                 var price = Number(prod.effective_price ?? prod.price ?? 0);
                 var oldP = prod.show_sale === false ? 0 : Number(prod.old_price || 0);
                 var disc = oldP > price ? Math.round(((oldP - price) / oldP) * 100) : Number(prod.discount || 0);
-                var img = prod.primary_image || prod.image || '/assets/images/product1.png';
+                var img = prod.primary_image || prod.image || '/assets/images/product1.webp';
                 var cols = Array.isArray(prod.colors) ? prod.colors : [];
                 var szs = Array.isArray(prod.sizes || prod.size) ? prod.sizes || prod.size : ['Free Size'];
 

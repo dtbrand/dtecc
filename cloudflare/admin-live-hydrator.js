@@ -220,7 +220,7 @@
                         var stockAttr = isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock';
                         var statusLabel = isDraft ? 'Draft' : isFeat ? 'Featured' : 'Published';
                         var rowId = 'row-prod-' + p.id;
-                        var img = p.primary_image || p.image || '/assets/images/product1.png';
+                        var img = p.primary_image || p.image || '/assets/images/product1.webp';
 
                         var stockBadge = isOut
                             ? '<span style="color:#DC2626; font-weight:700;">Out of stock</span> <span style="color:#64748B;">(0)</span>'
@@ -252,7 +252,7 @@
                             '" style="cursor:pointer; width:14px; height:14px;"></td>' +
                             '<td style="padding:10px 6px;"><img src="' +
                             esc(img) +
-                            '" onerror="this.src=\'/assets/images/product1.png\'" alt="" style="width:42px; height:42px; object-fit:cover; border-radius:4px; border:1px solid #E2DFD7;"></td>' +
+                            '" onerror="this.src=\'/assets/images/product1.webp\'" alt="" style="width:42px; height:42px; object-fit:cover; border-radius:4px; border:1px solid #E2DFD7;"></td>' +
                             '<td style="padding:10px 10px;">' +
                             '  <strong style="font-size:12.5px; color:#111827; display:block;"><a href="/admin/products/edit.php?id=' +
                             Number(p.id) +
@@ -413,7 +413,7 @@
                         var desc = c.description || '—';
                         var st = c.status || 'active';
                         var cnt = Number(c.products_count || 0);
-                        var img = c.image || '/assets/images/product1.png';
+                        var img = c.image || '/assets/images/product1.webp';
                         return (
                             '<tr id="cat-row-' +
                             id +
@@ -431,7 +431,7 @@
                             '" style="cursor:pointer;"></td>' +
                             '<td style="padding:8px;"><img src="' +
                             esc(img) +
-                            '" onerror="this.src=\'/assets/images/product1.png\'" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;"></td>' +
+                            '" onerror="this.src=\'/assets/images/product1.webp\'" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;"></td>' +
                             '<td style="padding:10px 12px;"><strong style="color:#111827;">' +
                             esc(name) +
                             '</strong>' +
@@ -1307,7 +1307,7 @@
                         card.innerHTML =
                             '<img src="' +
                             esc(url) +
-                            '" onerror="this.src=\'/assets/images/product1.png\';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">' +
+                            '" onerror="this.src=\'/assets/images/product1.webp\';" style="width:100%; height:130px; object-fit:cover; border-bottom:1px solid #E5E1D7;">' +
                             '<div style="padding:8px 6px;">' +
                             '<div style="font-size:0.72rem; font-weight:700; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' +
                             esc(f.filename || key) +

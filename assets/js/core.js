@@ -103,7 +103,7 @@
                 id: pId,
                 name: product.name || product.title,
                 price: Number(product.price || product.retail_price || 0),
-                image: product.image || '/assets/images/product1.png',
+                image: product.image || '/assets/images/product1.webp',
                 color: col,
                 size: sz,
                 lot_type: lot,
@@ -140,7 +140,7 @@
                 id: pId,
                 name: product.name || product.title,
                 price: Number(product.price || product.retail_price || 0),
-                image: product.image || '/assets/images/product1.png',
+                image: product.image || '/assets/images/product1.webp',
                 category: product.category || '',
             });
             added = true;

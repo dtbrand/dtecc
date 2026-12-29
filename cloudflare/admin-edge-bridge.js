@@ -1487,7 +1487,7 @@
                     .slice(0, 8)
                     .map(
                         (p) =>
-                            `<div class="adm-card" style="padding:8px; text-align:center;"><img src="${escapeText(p.image || '/assets/images/product1.png')}" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:110px; object-fit:cover; border-radius:6px;" alt="${escapeText(p.name)}"><div style="font-size:0.7rem; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeText(p.sku || p.name)}</div></div>`
+                            `<div class="adm-card" style="padding:8px; text-align:center;"><img src="${escapeText(p.image || '/assets/images/product1.webp')}" onerror="this.src='/assets/images/product1.webp';" style="width:100%; height:110px; object-fit:cover; border-radius:6px;" alt="${escapeText(p.name)}"><div style="font-size:0.7rem; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeText(p.sku || p.name)}</div></div>`
                     )
                     .join('')
             );
@@ -2247,9 +2247,9 @@
                         : list
                               .map((p) => {
                                   const pid = Number(p.id || 0);
-                                  const img = escHtml(p.primary_image || p.image_url || '/assets/images/product1.png');
+                                  const img = escHtml(p.primary_image || p.image_url || '/assets/images/product1.webp');
                                   return `<div class="dt-prod-card" style="background:#FFF;border:1.5px solid #EAE5D9;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;">
-                                      <img src="${img}" style="width:100%;height:140px;object-fit:cover;object-position:top center;" onerror="this.src='/assets/images/product1.png';">
+                                      <img src="${img}" style="width:100%;height:140px;object-fit:cover;object-position:top center;" onerror="this.src='/assets/images/product1.webp';">
                                       <div style="padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
                                           <div><div style="font-weight:800;font-size:12.5px;color:#111827;">${escHtml(p.title || '')}</div><div style="font-size:11px;color:#8A681F;font-weight:700;">₹${Number(p.retail_price || 0).toLocaleString('en-IN')}</div></div>
                                           <button type="button" class="dt-btn-danger" data-edge-unpin="${pid}" style="width:100%;font-size:11px;">Remove from Reel</button>
@@ -2357,7 +2357,7 @@
                                   }
                                   return `<tr style="border-bottom:1px solid #F1F5F9;font-size:12.5px;">
                                       <td style="padding:10px 14px;font-weight:800;color:#8A681F;">#${Number(col.display_order || 0)}</td>
-                                      <td style="padding:10px 14px;"><div style="width:60px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url('${escHtml(col.image_url || '/assets/images/product1.png')}');"></div></td>
+                                      <td style="padding:10px 14px;"><div style="width:60px;height:42px;border-radius:6px;background-size:cover;background-position:top center;border:1px solid #CBD5E1;background-image:url('${escHtml(col.image_url || '/assets/images/product1.webp')}');"></div></td>
                                       <td style="padding:10px 14px;"><div style="font-weight:800;color:#1E293B;">${escHtml(col.title || '')}</div><div style="font-size:11px;color:#64748B;">${escHtml(col.description || '')}</div></td>
                                       <td style="padding:10px 14px;"><code style="font-size:11px;background:#F8FAFC;padding:2px 6px;border-radius:4px;">/collections/${escHtml(col.slug || '')}</code></td>
                                       <td style="padding:10px 14px;font-weight:700;">${pCount}</td>

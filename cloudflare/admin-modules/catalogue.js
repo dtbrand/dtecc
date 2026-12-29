@@ -588,7 +588,7 @@
                                 parentSel.value = String(isSubForm ? rec.category_id || '' : rec.parent_id || 0);
                             setValById('catDisplayStyle', rec.display_style || (isSubForm ? 'grid' : 'banner_grid'));
                             var imgU = cImg(rec.image);
-                            var banU = cImg(rec.banner_image, '/assets/images/product2.png');
+                            var banU = cImg(rec.banner_image, '/assets/images/product2.webp');
                             setValById('catImageUrl', imgU);
                             setValById('catBannerUrl', banU);
                             var tPrev = document.getElementById('catThumbPreview');

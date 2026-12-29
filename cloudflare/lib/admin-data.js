@@ -495,7 +495,7 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
         reseller_price: Number(p.reseller_price || 0),
         moq: Number(p.moq_full_set || p.moq_half_set || 4),
         stock: Number(p.stock_qty || 0),
-        image: String(p.primary_image || '/assets/images/product1.png'),
+        image: String(p.primary_image || '/assets/images/product1.webp'),
         badge: String(p.badge || ''),
         fabric: String(p.fabric || ''),
         status: Number(p.stock_qty || 0) > 0 ? 'In Stock' : 'Out of Stock',
@@ -695,7 +695,7 @@ export async function buildAdminDashboardPayload(env, opts = {}) {
             name: c.name,
             slug: c.slug,
             description: c.description || '',
-            image: c.image || '/assets/images/product1.png',
+            image: c.image || '/assets/images/product1.webp',
             products_count: Number(c.products_count || 0),
         })),
         subcategories_list: allCategories.flatMap((c) =>

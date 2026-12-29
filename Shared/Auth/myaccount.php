@@ -1295,7 +1295,7 @@
                                 <span class="order-status-badge status-processing">Processing & Stitching</span>
                             </div>
                             <div class="order-item-detail">
-                                <img src="/assets/images/product3.png" alt="Lehenga" class="order-thumb" onerror="this.onerror=null;this.src='/assets/images/product1.png';">
+                                <img src="/assets/images/product3.webp" alt="Lehenga" class="order-thumb" onerror="this.onerror=null;this.src='/assets/images/product1.webp';">
                                 <div>
                                     <div style="font-weight:800; color:var(--dark-text);">Bridal Zardozi Velvet Lehenga</div>
                                     <div style="font-size:0.75rem; color:var(--light-text); margin-top:2px;">Size: M • Colour: Maroon • Qty: 1</div>
@@ -1318,7 +1318,7 @@
                                 <span class="order-status-badge status-delivered">Delivered</span>
                             </div>
                             <div class="order-item-detail">
-                                <img src="/assets/images/product1.png" alt="Saree" class="order-thumb">
+                                <img src="/assets/images/product1.webp" alt="Saree" class="order-thumb">
                                 <div>
                                     <div style="font-weight:800; color:var(--dark-text);">Royal Banarasi Kanjeevaram Saree</div>
                                     <div style="font-size:0.75rem; color:var(--light-text); margin-top:2px;">Free Size • Colour: Royal Gold • Qty: 1</div>

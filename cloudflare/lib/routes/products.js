@@ -183,7 +183,7 @@ async function handleProducts(request, url, env, session, path) {
                     wholesale,
                     reseller,
                     stockQty,
-                    String(item.primary_image || item.image || '/assets/images/product1.png'),
+                    String(item.primary_image || item.image || '/assets/images/product1.webp'),
                     String(item.status || (stockQty > 0 ? 'in_stock' : 'out_of_stock')),
                     String(item.description || '')
                 )

@@ -1529,7 +1529,7 @@ export async function runStorefrontHelp(env, message, ctx = {}) {
                     masked.image ||
                     masked.thumbnail ||
                     (Array.isArray(masked.images) && masked.images[0]) ||
-                    '/assets/images/product1.png';
+                    '/assets/images/product1.webp';
                 candidates.push({
                     id: Number(masked.id),
                     sku: String(masked.sku || ''),

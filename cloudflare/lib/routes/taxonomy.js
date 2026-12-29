@@ -363,10 +363,10 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     body.short_desc !== undefined ? String(body.short_desc) : String(cur.short_desc || '');
                 const nextParent =
                     body.parent_id !== undefined ? Number(body.parent_id || 0) : Number(cur.parent_id || 0);
-                const nextImg = body.image ? String(body.image) : String(cur.image || '/assets/images/product1.png');
+                const nextImg = body.image ? String(body.image) : String(cur.image || '/assets/images/product1.webp');
                 const nextBan = body.banner_image
                     ? String(body.banner_image)
-                    : String(cur.banner_image || nextImg || '/assets/images/product2.png');
+                    : String(cur.banner_image || nextImg || '/assets/images/product2.webp');
                 const nextOrder =
                     body.display_order !== undefined ? Number(body.display_order) : Number(cur.display_order || 1);
                 const nextStatus = String(body.status || cur.status || 'active');
@@ -437,8 +437,8 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
                     message: `Category "${existingCat.name}" already exists.`,
                 });
             }
-            const covImg = String(body.image || '/assets/images/product1.png');
-            const banImg = String(body.banner_image || covImg || '/assets/images/product2.png');
+            const covImg = String(body.image || '/assets/images/product1.webp');
+            const banImg = String(body.banner_image || covImg || '/assets/images/product2.webp');
             const baseCatSlug = slugify(body.slug || name) || `cat-${Date.now()}`;
             let cSlug = baseCatSlug;
             for (let n = 2; n < 200; n++) {

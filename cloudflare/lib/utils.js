@@ -345,7 +345,7 @@ export async function ensureRuntimeSchema(env) {
         "ALTER TABLE brands ADD COLUMN country TEXT DEFAULT 'India'",
         "ALTER TABLE brands ADD COLUMN meta_title TEXT DEFAULT ''",
         "ALTER TABLE brands ADD COLUMN meta_description TEXT DEFAULT ''",
-        "ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT '/assets/images/product2.png'",
+        "ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT '/assets/images/product2.webp'",
         "ALTER TABLE inventory_ledger ADD COLUMN movement_type TEXT DEFAULT 'adjustment'",
         'ALTER TABLE inventory_ledger ADD COLUMN adjustment_qty INTEGER DEFAULT 0',
         'ALTER TABLE coupons ADD COLUMN usage_limit INTEGER DEFAULT 1000',

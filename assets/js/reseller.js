@@ -5595,38 +5595,133 @@ function calculateQoProfit() {
     if (elTotal) elTotal.textContent = '₹' + totalOrder.toLocaleString('en-IN');
 }
 
-function handleQuickOrderSubmit() {
-    var custId = Number(document.getElementById('qoCustomerSelect').value);
-    var qty = Number(document.getElementById('qoQuantity').value) || 1;
-    var sell = Number(document.getElementById('qoSellingPrice').value) || 0;
-    var cost = Number(document.getElementById('qoCostPrice').value) || 0;
-    var profit = qty * (sell - cost);
-    var total = qty * sell;
+function escResellerHtml(val) {
+    return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function getResellerRepeatProduct(cust, origOrderId) {
+    var prods = (window.allProducts || []).filter(function (p) {
+        return p && String(p.selling_type || '').toLowerCase() !== 'full_set' && p.is_purchasable !== false;
+    });
+    if (origOrderId && origOrderId !== 'PREV') {
+        var ordMatch = (window.allOrders || []).find(function (o) {
+            return o && (String(o.order_number || '') === String(origOrderId) || String(o.id || '') === String(origOrderId));
+        });
+        if (ordMatch && Array.isArray(ordMatch.items) && ordMatch.items.length > 0) {
+            var itPid = Number(ordMatch.items[0].product_id || ordMatch.items[0].id || 0);
+            var matched = prods.find(function (p) { return Number(p.id) === itPid; });
+            if (matched) return { product: matched, matchedFromOrder: true, orderNumber: ordMatch.order_number || origOrderId };
+        }
+    }
+    if (cust && Number(cust.lastProductId || 0) > 0) {
+        var lastP = prods.find(function (p) { return Number(p.id) === Number(cust.lastProductId); });
+        if (lastP) return { product: lastP, matchedFromOrder: true, orderNumber: cust.lastOrderNumber || '' };
+    }
+    return { product: prods[0] || null, matchedFromOrder: false, orderNumber: '' };
+}
+
+async function handleQuickOrderSubmit() {
+    var custSel = document.getElementById('qoCustomerSelect');
+    var prodSel = document.getElementById('qoProductSelect');
+    var qtyEl = document.getElementById('qoQuantity');
+    var sellEl = document.getElementById('qoSellingPrice');
+    var costEl = document.getElementById('qoCostPrice');
+    var addrEl = document.getElementById('qoShippingAddress');
+    var btn = document.querySelector('#resellerQuickOrderDrawer button[type="submit"]');
+
+    var custId = Number((custSel && custSel.value) || 0);
+    var prodId = Number((prodSel && prodSel.value) || 0);
+    var qty = Math.max(1, Math.floor(Number((qtyEl && qtyEl.value) || 1)));
+    var sell = Number((sellEl && sellEl.value) || 0);
+    var cost = Number((costEl && costEl.value) || 0);
+    var shipAddress = String((addrEl && addrEl.value) || '').trim();
 
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return Number(x.id) === custId;
     });
-    if (c) {
+    if (!c) {
+        showWsToast('Please select a valid customer first.', 'error');
+        return;
+    }
+    if (!prodId) {
+        showWsToast('Please select a product from the catalog.', 'error');
+        return;
+    }
+    var phoneDigits = String(c.mobile || c.phone || '').replace(/\D+/g, '');
+    if (phoneDigits.length < 10) {
+        showWsToast('Customer must have a valid 10-digit mobile number.', 'error');
+        return;
+    }
+    if (!shipAddress) {
+        shipAddress = [c.address, c.city, c.state, c.pincode].filter(Boolean).join(', ');
+    }
+    if (btn) {
+        btn.disabled = true;
+        btn.dataset.origText = btn.textContent || 'Confirm & Create Order';
+        btn.textContent = 'Creating Order...';
+    }
+    try {
+        var idempKey = 'rqo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        var res = await fetch('/api/orders.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: dtJsonHeaders(),
+            body: JSON.stringify({
+                customer_name: c.name || 'Reseller Customer',
+                customer_phone: phoneDigits.slice(-10),
+                customer_email: c.email || '',
+                shipping_address: shipAddress,
+                city: c.city || '',
+                state: c.state || '',
+                pincode: c.pincode || '',
+                payment_method: 'cod',
+                notes: 'Reseller CRM Quick Order (Margin quote: ₹' + Math.max(0, sell - cost) + '/pc)',
+                items: [{ product_id: prodId, quantity: qty }],
+                idempotency_key: idempKey,
+                csrf_token: dtGetCsrfToken(),
+            }),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success || !data.order_number) {
+            showWsToast((data && data.message) || 'Could not create order. Please sign in and verify stock.', 'error');
+            return;
+        }
+        var orderTotal = Number((data.order && data.order.total_amount) || qty * (sell || cost || 0));
+        var profit = sell > 0 && cost > 0 ? qty * (sell - cost) : Math.max(0, qty * sell - orderTotal);
         c.totalOrders = (Number(c.totalOrders) || 0) + 1;
-        c.totalPurchase = (Number(c.totalPurchase) || 0) + total;
-        c.totalProfit = (Number(c.totalProfit) || 0) + profit;
+        c.totalPurchase = (Number(c.totalPurchase) || 0) + orderTotal;
+        c.totalProfit = (Number(c.totalProfit) || 0) + Math.max(0, profit);
         c.lastOrder = new Date().toISOString().split('T')[0];
-        if ((c.tags || []).indexOf('REPEAT') === -1 && c.totalOrders > 1) {
+        c.lastProductId = prodId;
+        c.lastOrderNumber = data.order_number;
+        if (!Array.isArray(c.tags)) c.tags = [];
+        if (c.tags.indexOf('REPEAT') === -1 && c.totalOrders > 1) {
             c.tags.push('REPEAT');
         }
-        saveResellerCustomers(customers);
+        saveResellerCustomers(customers, c);
+        closeResellerQuickOrderDrawer();
+        showWsToast('Order #' + data.order_number + ' created! Est. Profit: ₹' + Math.max(0, profit).toLocaleString('en-IN'));
+    } catch (_err) {
+        showWsToast('Network error while creating order. Please retry.', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+        }
     }
-
-    closeResellerQuickOrderDrawer();
-    showWsToast(' Quick Order placed successfully! Net Profit: ₹' + profit.toLocaleString('en-IN'));
 }
 
 // 11. Repeat Order Modal Flow
 function openRepeatOrderModal(custId, origOrderId) {
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return Number(x.id) === Number(custId);
     });
     if (!c) return;
 
@@ -5638,15 +5733,26 @@ function openRepeatOrderModal(custId, origOrderId) {
     var qty = document.getElementById('repeatOrderQty');
 
     if (custIdEl) custIdEl.value = c.id;
-    if (origIdEl) origIdEl.value = origOrderId || 'PREV';
-    if (addr) addr.value = c.address + ', ' + c.city + ', ' + c.state + ' - ' + c.pincode;
+    if (origIdEl) origIdEl.value = origOrderId || c.lastOrderNumber || 'PREV';
+    if (addr) addr.value = [c.address, c.city, c.state].filter(Boolean).join(', ') + (c.pincode ? ' - ' + c.pincode : '');
     if (qty) qty.value = 1;
 
+    var rp = getResellerRepeatProduct(c, origOrderId || c.lastOrderNumber || '');
+    var prodLabel = rp.product
+        ? escResellerHtml(rp.product.name || rp.product.title || 'Product') +
+          (rp.matchedFromOrder ? ' (Last Order' + (rp.orderNumber ? ' #' + escResellerHtml(rp.orderNumber) : '') + ')' : ' (Default Catalog Item)')
+        : 'No single-piece product available';
+
     if (detailsBox) {
-        detailsBox.innerHTML = `
-                    <div style="font-weight:800; font-size:0.84rem; color:var(--ws-text-main);">Customer: ${c.name} (${c.mobile})</div>
-                    <div style="font-size:0.75rem; color:var(--ws-gold-primary); font-weight:700; margin-top:3px;">Repeating Last Purchased Silk Saree (Lot Size: 1 Pc)</div>
-                `;
+        detailsBox.innerHTML =
+            '<div style="font-weight:800; font-size:0.84rem; color:var(--ws-text-main);">Customer: ' +
+            escResellerHtml(c.name || '') +
+            ' (' +
+            escResellerHtml(c.mobile || '') +
+            ')</div>' +
+            '<div style="font-size:0.75rem; color:var(--ws-gold-primary); font-weight:700; margin-top:3px;">' +
+            prodLabel +
+            '</div>';
     }
 
     recalcRepeatOrderTotal();
@@ -5659,11 +5765,13 @@ function closeRepeatOrderModal() {
 }
 
 function recalcRepeatOrderTotal() {
-    var qty = Number(document.getElementById('repeatOrderQty').value) || 1;
-    var baseProd =
-        (window.allProducts || []).find(function (p) {
-            return p && String(p.selling_type || '').toLowerCase() !== 'full_set' && p.is_purchasable !== false;
-        }) || null;
+    var qtyEl = document.getElementById('repeatOrderQty');
+    var custIdEl = document.getElementById('repeatCustId');
+    var origIdEl = document.getElementById('repeatOrigOrderId');
+    var qty = Math.max(1, Math.floor(Number((qtyEl && qtyEl.value) || 1)));
+    var custId = Number((custIdEl && custIdEl.value) || 0);
+    var c = getResellerCustomers().find(function (x) { return Number(x.id) === custId; }) || null;
+    var baseProd = getResellerRepeatProduct(c, (origIdEl && origIdEl.value) || '').product;
     var unitPrice = baseProd
         ? Number(baseProd.effective_price ?? baseProd.price ?? baseProd.reseller_price ?? baseProd.wholesale_price ?? 0)
         : 0;
@@ -5672,36 +5780,90 @@ function recalcRepeatOrderTotal() {
     if (el) el.textContent = total > 0 ? '₹' + total.toLocaleString('en-IN') : 'Price on Quote';
 }
 
-function handleRepeatOrderConfirm() {
-    var custId = Number(document.getElementById('repeatCustId').value);
-    var qty = Number(document.getElementById('repeatOrderQty').value) || 1;
-    var baseProd =
-        (window.allProducts || []).find(function (p) {
-            return p && String(p.selling_type || '').toLowerCase() !== 'full_set' && p.is_purchasable !== false;
-        }) || null;
-    var unitPrice = baseProd
-        ? Number(baseProd.effective_price ?? baseProd.price ?? baseProd.reseller_price ?? baseProd.wholesale_price ?? 0)
-        : 0;
-    var marginPerPc = baseProd
-        ? Number(baseProd.reseller_margin ?? Math.max(0, Number(baseProd.retail_price || 0) - unitPrice))
-        : 0;
-    var total = qty * unitPrice;
-    var profit = qty * marginPerPc;
+async function handleRepeatOrderConfirm() {
+    var custIdEl = document.getElementById('repeatCustId');
+    var origIdEl = document.getElementById('repeatOrigOrderId');
+    var qtyEl = document.getElementById('repeatOrderQty');
+    var addrEl = document.getElementById('repeatOrderAddress');
+    var btn = document.querySelector('#resellerRepeatOrderModal button[type="submit"]');
+
+    var custId = Number((custIdEl && custIdEl.value) || 0);
+    var origOrderId = String((origIdEl && origIdEl.value) || '').trim();
+    var qty = Math.max(1, Math.floor(Number((qtyEl && qtyEl.value) || 1)));
+    var shipAddress = String((addrEl && addrEl.value) || '').trim();
 
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return Number(x.id) === custId;
     });
-    if (c) {
+    if (!c) {
+        showWsToast('Customer record not found.', 'error');
+        return;
+    }
+    var baseProd = getResellerRepeatProduct(c, origOrderId).product;
+    if (!baseProd || !Number(baseProd.id || baseProd.product_id || 0)) {
+        showWsToast('No purchasable product available to repeat.', 'error');
+        return;
+    }
+    var phoneDigits = String(c.mobile || c.phone || '').replace(/\D+/g, '');
+    if (phoneDigits.length < 10) {
+        showWsToast('Customer must have a valid 10-digit mobile number.', 'error');
+        return;
+    }
+    var unitPrice = Number(baseProd.effective_price ?? baseProd.price ?? baseProd.reseller_price ?? baseProd.wholesale_price ?? 0);
+    var marginPerPc = Number(baseProd.reseller_margin ?? Math.max(0, Number(baseProd.retail_price || 0) - unitPrice));
+
+    if (btn) {
+        btn.disabled = true;
+        btn.dataset.origText = btn.textContent || 'Confirm Repeat Order';
+        btn.textContent = 'Placing Order...';
+    }
+    try {
+        var pid = Number(baseProd.id || baseProd.product_id);
+        var idempKey = 'rrp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        var res = await fetch('/api/orders.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: dtJsonHeaders(),
+            body: JSON.stringify({
+                customer_name: c.name || 'Reseller Customer',
+                customer_phone: phoneDigits.slice(-10),
+                customer_email: c.email || '',
+                shipping_address: shipAddress || [c.address, c.city, c.state, c.pincode].filter(Boolean).join(', '),
+                city: c.city || '',
+                state: c.state || '',
+                pincode: c.pincode || '',
+                payment_method: 'cod',
+                notes: 'Reseller CRM Repeat Order' + (origOrderId && origOrderId !== 'PREV' ? ' (Ref: ' + origOrderId + ')' : ''),
+                items: [{ product_id: pid, quantity: qty }],
+                idempotency_key: idempKey,
+                csrf_token: dtGetCsrfToken(),
+            }),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success || !data.order_number) {
+            showWsToast((data && data.message) || 'Could not place repeat order. Please retry.', 'error');
+            return;
+        }
+        var total = Number((data.order && data.order.total_amount) || qty * unitPrice);
+        var profit = qty * Math.max(0, marginPerPc);
         c.totalOrders = (Number(c.totalOrders) || 0) + 1;
         c.totalPurchase = (Number(c.totalPurchase) || 0) + total;
         c.totalProfit = (Number(c.totalProfit) || 0) + profit;
         c.lastOrder = new Date().toISOString().split('T')[0];
+        c.lastProductId = pid;
+        c.lastOrderNumber = data.order_number;
         saveResellerCustomers(customers, c);
+        closeRepeatOrderModal();
+        showWsToast('Repeat Order #' + data.order_number + ' placed! Processing in D1.');
+    } catch (_err) {
+        showWsToast('Network error while placing repeat order.', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+        }
     }
-
-    closeRepeatOrderModal();
-    showWsToast('Repeat Order confirmed & dispatched to customer!');
 }
 
 // 12. Notes Engine

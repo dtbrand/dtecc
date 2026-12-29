@@ -1740,21 +1740,21 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-quick-view.js?v=ex4');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-cart-drawer.js?v=ex3');
+        '/assets/js/dt-shared-cart-drawer.js?v=ex4');
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
-        '/assets/js/home.js?v=quick32');
+        '/assets/js/home.js?v=quick33');
     html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
         '/assets/js/shop.js?v=shop20');
     html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
         '/assets/js/header.js?v=hdr3');
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
-        '/assets/js/ai-help.js?v=ai2');
+        '/assets/js/ai-help.js?v=ai3');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-b2b-core.js?v=wlt14');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc8');
+        '/assets/js/reseller.js?v=lc9');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
         '/assets/js/retailer.js?v=lc8');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
@@ -1766,9 +1766,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd18" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd19" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd18');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd19');
     }
     if (isSavedView) {
         html = injectBeforeFirstTag(

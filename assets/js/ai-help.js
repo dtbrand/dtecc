@@ -691,7 +691,7 @@
     }
 
     function renderProductCardHtml(p, withAskAi) {
-        var img = safeUrl(p.image || p.thumbnail || '/assets/images/product1.png', '/assets/images/product1.png');
+        var img = safeUrl(p.image || p.thumbnail || '/assets/images/product1.webp', '/assets/images/product1.webp');
         var url = safeUrl(p.url || '/product.php?id=' + (p.id || ''), '/shop.php');
         var title = p.title || p.name || 'DT Brand Saree';
         var sku = p.sku || '';

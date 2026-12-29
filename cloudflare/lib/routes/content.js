@@ -46,7 +46,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         : String(body.placement || body.slot || 'hero')
                               .trim()
                               .toLowerCase();
-                const imgDesk = String(body.image_url || body.image || '/assets/images/product1.png').trim();
+                const imgDesk = String(body.image_url || body.image || '/assets/images/product1.webp').trim();
                 const imgMob = String(body.image_mobile_url || body.image_mobile || '').trim();
                 const rawStat = String(body.status || 'active').trim().toLowerCase();
                 const safeStat = rawStat === 'inactive' || rawStat === 'draft' ? 'inactive' : 'active';
@@ -109,7 +109,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         ? String(body.image_url).trim()
                         : body.image !== undefined
                           ? String(body.image).trim()
-                          : String(cur.image_url || '/assets/images/product1.png');
+                          : String(cur.image_url || '/assets/images/product1.webp');
                 const nxtMob =
                     body.image_mobile_url !== undefined
                         ? String(body.image_mobile_url).trim()
@@ -180,7 +180,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         String(cur.badge || ''),
                         String(cur.cta_text || 'Explore Collection'),
                         String(cur.cta_link || '/shop'),
-                        String(cur.image_url || '/assets/images/product1.png'),
+                        String(cur.image_url || '/assets/images/product1.webp'),
                         String(cur.image_mobile_url || ''),
                         String(cur.placement || 'hero'),
                         'inactive',
@@ -298,7 +298,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         String(body.description || ''),
                         String(body.tagline || ''),
                         String(body.badge || ''),
-                        String(body.image_url || body.image || '/assets/images/product1.png'),
+                        String(body.image_url || body.image || '/assets/images/product1.webp'),
                         JSON.stringify(pIds),
                         body.is_featured ? 1 : 0,
                         String(body.start_date || ''),
@@ -328,7 +328,7 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                         ? String(body.image_url)
                         : body.image !== undefined
                           ? String(body.image)
-                          : String(cur.image_url || '/assets/images/product1.png');
+                          : String(cur.image_url || '/assets/images/product1.webp');
                 const nextPidsJson =
                     body.product_ids !== undefined
                         ? JSON.stringify(

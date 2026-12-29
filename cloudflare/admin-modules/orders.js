@@ -82,7 +82,7 @@
                     variant: 'Standard Handloom',
                     qty: Number(it.quantity || 1),
                     price: Number(it.unit_price || 0),
-                    img: it.primary_image || it.image || '/assets/images/product1.png',
+                    img: it.primary_image || it.image || '/assets/images/product1.webp',
                 };
             }),
         };
@@ -450,8 +450,8 @@
                                     '<tr>' +
                                     '<td><div class="dt-item-prod-cell">' +
                                     '<img src="' +
-                                    esc(it.primary_image || it.image || '/assets/images/product1.png') +
-                                    '" onerror="this.src=\'/assets/images/product1.png\'" class="dt-item-img">' +
+                                    esc(it.primary_image || it.image || '/assets/images/product1.webp') +
+                                    '" onerror="this.src=\'/assets/images/product1.webp\'" class="dt-item-img">' +
                                     '<div class="dt-item-meta">' +
                                     '<a href="/admin/products/view.php?id=' +
                                     Number(it.product_id || 1) +

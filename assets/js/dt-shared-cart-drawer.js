@@ -448,7 +448,7 @@
             chosenColor = color || (Array.isArray(product.colors) ? product.colors[0] : product.color) || 'Standard';
         }
 
-        var imgPath = product.image || product.img || (Array.isArray(product.images) && product.images[0]) || '/assets/images/product1.png';
+        var imgPath = product.image || product.img || (Array.isArray(product.images) && product.images[0]) || '/assets/images/product1.webp';
         var pVariantId = (product && product.variant_id) ? parseInt(product.variant_id) : (typeof size === 'object' && size && size.variant_id ? parseInt(size.variant_id) : null);
         var pProdId = parseInt(product.product_id || product.id);
         var pSku = (product && product.sku) || (typeof size === 'object' && size && size.sku ? size.sku : '') || '';

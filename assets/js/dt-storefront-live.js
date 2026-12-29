@@ -108,7 +108,7 @@
         var isMobile = window.innerWidth <= 768;
         track.innerHTML = heroSlides
             .map(function (b, idx) {
-                var deskImg = b.image_url || b.image || '/assets/images/product1.png';
+                var deskImg = b.image_url || b.image || '/assets/images/product1.webp';
                 var mobImg = b.image_mobile_url || b.image_mobile || deskImg;
                 var explicitVid = b.video_url || '';
                 var chosenImg = isMobile && mobImg ? mobImg : deskImg;
