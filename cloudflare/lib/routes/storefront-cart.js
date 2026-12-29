@@ -408,8 +408,11 @@ export async function handleStorefrontCartRoutes(request, url, env, session, pat
         } else if (action === 'sync' || action === 'save') {
             const incoming = Array.isArray(body.items) ? body.items : Array.isArray(body.cart) ? body.cart : [];
             items = await saveStoredCart(incoming);
+        } else if (action === 'summary' || action === 'recalculate' || action === 'validate' || action === 'quote') {
+            const incoming = Array.isArray(body.items) ? body.items : Array.isArray(body.cart) ? body.cart : [];
+            items = incoming.length ? incoming : await loadStoredCart();
         } else {
-            items = Array.isArray(body.items) ? body.items : Array.isArray(body.cart) ? body.cart : [];
+            return jsonResponse({ success: false, message: `Unsupported cart action: ${action}` }, 400);
         }
 
         const couponCode = String(body.coupon || body.coupon_code || '').trim();

@@ -882,6 +882,11 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             await env.DB.prepare("UPDATE payment_transactions SET status = 'captured' WHERE UPPER(order_number) = ?")
                 .bind(orderNumber)
                 .run();
+            await env.DB.prepare(
+                "UPDATE orders SET payment_status = 'paid' WHERE UPPER(order_number) = ? AND LOWER(COALESCE(payment_status, 'pending')) IN ('pending', 'authorized', 'awaiting_verification')"
+            )
+                .bind(orderNumber)
+                .run();
         }
         await logAudit(
             env,

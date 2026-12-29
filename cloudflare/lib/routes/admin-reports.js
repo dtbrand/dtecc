@@ -660,11 +660,25 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, id, message: `Portal password updated for ${cur.name}.` });
             }
             if (action === 'delete' && id > 0) {
-                await env.DB.prepare('DELETE FROM support_tickets WHERE customer_id = ?')
-                    .bind(id)
-                    .run()
-                    .catch(() => {});
+                await Promise.all([
+                    env.DB.prepare('DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE customer_id = ?)').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM support_tickets WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM addresses WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM customer_notes WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM reseller_customers WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM cart_items WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                    env.DB.prepare('DELETE FROM wishlist_items WHERE customer_id = ?').bind(id).run().catch(() => {}),
+                ]);
                 await env.DB.prepare('DELETE FROM customers WHERE id = ?').bind(id).run();
+                await logAudit(
+                    env,
+                    session.admin?.email || 'admin',
+                    'customer_delete',
+                    'customer',
+                    id,
+                    'Deleted customer and non-financial child records (orders/wallets preserved)',
+                    request
+                );
                 return jsonResponse({ success: true, id, message: 'Customer deleted.' });
             }
         }
@@ -1053,6 +1067,10 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 }
                 const hash = await hashPassword(pw);
                 await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(hash, uid).run();
+                await env.DB.prepare("UPDATE admin_sessions SET status = 'revoked' WHERE user_id = ?")
+                    .bind(uid)
+                    .run()
+                    .catch(() => null);
                 await logAudit(
                     env,
                     session.admin.email,
