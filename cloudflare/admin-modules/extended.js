@@ -357,6 +357,107 @@
                         rBodyEl.innerHTML = reconRows.length
                             ? reconRows.join('')
                             : '<tr><td colspan="9" style="text-align:center;padding:24px;color:#64748B;">No orders to reconcile.</td></tr>';
+                    // Mount real B2B Wallet Top-Up & Payout Settlement queue (uses Wave 120 atomic endpoints)
+                    var reconTable = document.getElementById('reconTable');
+                    var wHost = document.getElementById('dtWalletSettlementCard');
+                    if (!wHost && reconTable && reconTable.parentNode) {
+                        wHost = document.createElement('div');
+                        wHost.id = 'dtWalletSettlementCard';
+                        wHost.className = 'adm-card';
+                        wHost.style.cssText = 'margin-top:20px;padding:18px;border:1px solid #E5E1D7;border-radius:10px;background:#fff;';
+                        wHost.innerHTML =
+                            '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">' +
+                            '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:#14110E;">B2B Wallet Top-Ups &amp; Payout Requests</h3>' +
+                            '<div style="font-size:12px;color:#64748B;">Atomic approval &amp; hold release backed by D1 wallet_transactions</div></div>' +
+                            '<span id="dtWalletPendingPill" class="adm-badge adm-badge-amber">Loading...</span></div>' +
+                            '<div style="overflow-x:auto;"><table class="adm-table" style="width:100%;"><thead><tr>' +
+                            '<th>ID</th><th>Partner</th><th>Type</th><th>Amount</th><th>Reference / Note</th><th>Status</th><th style="text-align:right;">Action</th>' +
+                            '</tr></thead><tbody id="dtWalletSettlementBody"><tr><td colspan="7" style="text-align:center;padding:18px;color:#64748B;">Loading wallet queue...</td></tr></tbody></table></div>';
+                        reconTable.parentNode.appendChild(wHost);
+                    }
+                    var loadWalletQueue = function () {
+                        apiJson('/api/payments.php?action=wallet_requests').then(function (wData) {
+                            var wb = document.getElementById('dtWalletSettlementBody');
+                            var wp = document.getElementById('dtWalletPendingPill');
+                            if (!wData || !wData.success) {
+                                if (wp) wp.textContent = 'Unavailable';
+                                return;
+                            }
+                            var wRows = Array.isArray(wData.requests) ? wData.requests : [];
+                            if (wp) wp.textContent = String(wData.pending_count || 0) + ' Pending';
+                            if (!wb) return;
+                            wb.innerHTML = wRows.length
+                                ? wRows
+                                      .map(function (wr) {
+                                          var wst = String(wr.status || 'pending').toLowerCase();
+                                          var wKind = String(wr.transaction_type || wr.type || 'credit').toLowerCase();
+                                          var isPend = wst === 'pending';
+                                          var wTone = wst === 'completed' ? 'success' : wst === 'rejected' ? 'danger' : 'amber';
+                                          return (
+                                              '<tr><td>#' +
+                                              esc(wr.id) +
+                                              '</td><td><strong>' +
+                                              esc(wr.customer_name || 'Partner #' + (wr.customer_id || '')) +
+                                              '</strong>' +
+                                              (wr.customer_phone
+                                                  ? '<div style="font-size:11px;color:#64748B;">' + esc(wr.customer_phone) + '</div>'
+                                                  : '') +
+                                              '</td><td>' +
+                                              dtBadge(wKind.toUpperCase(), wKind === 'payout' || wKind === 'withdraw' ? 'gold' : 'gray') +
+                                              '</td><td><strong>' +
+                                              inr(wr.amount || 0) +
+                                              '</strong></td><td style="font-size:11.5px;color:#475569;">' +
+                                              esc(wr.reference_note || wr.reference || wr.description || '—') +
+                                              '</td><td>' +
+                                              dtBadge(wst.toUpperCase(), wTone) +
+                                              '</td><td style="text-align:right;white-space:nowrap;">' +
+                                              (isPend
+                                                  ? '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" data-w-act="wallet_approve" data-w-id="' +
+                                                    esc(wr.id) +
+                                                    '" style="margin-right:6px;">Approve</button>' +
+                                                    '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-w-act="wallet_reject" data-w-id="' +
+                                                    esc(wr.id) +
+                                                    '">Reject</button>'
+                                                  : '—') +
+                                              '</td></tr>'
+                                          );
+                                      })
+                                      .join('')
+                                : '<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748B;">No wallet top-up or payout requests yet.</td></tr>';
+                            wb.querySelectorAll('button[data-w-act]').forEach(function (btn) {
+                                btn.addEventListener('click', function () {
+                                    var act = btn.getAttribute('data-w-act');
+                                    var tid = Number(btn.getAttribute('data-w-id') || 0);
+                                    if (!act || tid <= 0) return;
+                                    btn.disabled = true;
+                                    var fetcher = typeof window.dtAdminFetch === 'function' ? window.dtAdminFetch : fetch;
+                                    fetcher('/api/payments.php', {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ action: act, id: tid }),
+                                    })
+                                        .then(function (r) {
+                                            return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+                                        })
+                                        .then(function (res) {
+                                            if (res.ok && res.d && res.d.success) {
+                                                if (typeof window.dtAdminToast === 'function') window.dtAdminToast(res.d.message || 'Updated', 'success');
+                                                loadWalletQueue();
+                                            } else {
+                                                btn.disabled = false;
+                                                if (typeof window.dtAdminToast === 'function') window.dtAdminToast((res.d && res.d.message) || 'Action failed', 'error');
+                                            }
+                                        })
+                                        .catch(function () {
+                                            btn.disabled = false;
+                                            if (typeof window.dtAdminToast === 'function') window.dtAdminToast('Network error', 'error');
+                                        });
+                                });
+                            });
+                        });
+                    };
+                    loadWalletQueue();
                 } else if (
                     path.indexOf('/admin/payments/audit') === 0 ||
                     path.indexOf('/admin/payments/webhooks') === 0

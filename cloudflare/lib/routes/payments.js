@@ -462,7 +462,16 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     notes: { order_number: orderNumber, store: (await getBrandIdentity(env)).name },
                 }),
                 signal: AbortSignal.timeout(10000),
-            });
+            }).catch((e) => ({ ok: false, status: 502, _err: String(e?.message || e) }));
+            if (rzpRes._err) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: `Razorpay gateway timeout or unreachable: ${rzpRes._err}`,
+                    },
+                    502
+                );
+            }
             const rzpData = await rzpRes.json().catch(() => ({}));
             if (!rzpRes.ok || !rzpData.id) {
                 return jsonResponse(
