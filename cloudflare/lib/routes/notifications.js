@@ -170,7 +170,7 @@ async function handleNotifications(request, url, env, session) {
         await env.DB.prepare(
             `INSERT INTO notification_templates (template_key, channel, category, title, subject, content)
              VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(template_key) DO UPDATE SET title = excluded.title, subject = excluded.subject, content = excluded.content`
+             ON CONFLICT(template_key) DO UPDATE SET channel = excluded.channel, category = excluded.category, title = excluded.title, subject = excluded.subject, content = excluded.content`
         )
             .bind(
                 key,

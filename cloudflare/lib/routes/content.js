@@ -599,6 +599,27 @@ export async function handleContentRoutes(request, url, env, session, path, deps
 
         const showAllContent = Boolean(session.isAdmin);
         const filterWhere = showAllContent ? '' : " WHERE status = 'active'";
+        const reqType = String(url.searchParams.get('type') || '').trim().toLowerCase();
+        if (reqType === 'banners') {
+            const [bRes, pRes] = await Promise.all([
+                env.DB.prepare(`SELECT * FROM banners${filterWhere} ORDER BY display_order ASC, id ASC`).all(),
+                env.DB.prepare(
+                    "SELECT LOWER(COALESCE(placement, 'hero')) AS placement, LOWER(COALESCE(status, 'active')) AS status, COUNT(*) AS cnt FROM banners GROUP BY 1, 2"
+                )
+                    .all()
+                    .catch(() => ({ results: [] })),
+            ]);
+            const placements = {};
+            for (const pr of pRes.results || []) {
+                const pl = String(pr.placement || 'hero');
+                if (!placements[pl]) placements[pl] = { active: 0, inactive: 0, total: 0 };
+                const cnt = Number(pr.cnt || 0);
+                placements[pl].total += cnt;
+                if (pr.status === 'active') placements[pl].active += cnt;
+                else placements[pl].inactive += cnt;
+            }
+            return jsonResponse({ success: true, banners: bRes.results || [], banner_placements: placements });
+        }
         const [
             banners,
             allBannerPlacements,

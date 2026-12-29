@@ -953,6 +953,9 @@ async function handleShipping(request, url, env, session, path) {
         return jsonResponse({ success: true, orders: ordRes.results || [], shipments: shipRes.results || [] });
     }
     if (action === 'resolve_exception') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'Method Not Allowed. Use POST.' }, 405);
+        }
         const exId = Number(body.exception_id || body.id || 0);
         const orderNumber = String(body.order_number || '').trim();
         const st = String(body.status || 'RE_ATTEMPT_SCHEDULED').trim();
@@ -962,7 +965,9 @@ async function handleShipping(request, url, env, session, path) {
         }
         if (orderNumber) {
             const ordFulfill = st.includes('RESOLVED') ? 'dispatched' : st.includes('RTO') ? 'cancelled' : 'processing';
-            await env.DB.prepare('UPDATE orders SET fulfillment_status = ? WHERE UPPER(order_number) = UPPER(?)')
+            await env.DB.prepare(
+                "UPDATE orders SET fulfillment_status = ? WHERE UPPER(order_number) = UPPER(?) AND LOWER(COALESCE(fulfillment_status,'')) NOT IN ('cancelled','returned','refunded')"
+            )
                 .bind(ordFulfill, orderNumber)
                 .run();
         }

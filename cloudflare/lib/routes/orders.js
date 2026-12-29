@@ -1009,23 +1009,54 @@ async function handleOrders(request, url, env, session) {
         if (action === 'bulk_status' && Array.isArray(body.order_ids)) {
             const deny = requireAdmin(session, 'bulk update order status');
             if (deny) return deny;
-            const status = String(body.status || 'processing').trim();
+            const status = String(body.status || 'processing').trim().toLowerCase();
+            const allowedStatuses = new Set(['pending', 'processing', 'packed', 'shipped', 'dispatched', 'delivered', 'unfulfilled']);
+            if (!allowedStatuses.has(status)) {
+                return jsonResponse(
+                    { success: false, message: `Unsupported bulk status '${status}'. Use individual cancel/refund actions for cancelled orders.` },
+                    400
+                );
+            }
             let count = 0;
+            let skippedUpi = 0;
             for (const rawKey of body.order_ids) {
                 const k = String(rawKey).trim();
                 const ord = await env.DB.prepare(
-                    'SELECT id FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+                    'SELECT id, payment_method, payment_status FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
                 )
                     .bind(Number(k) || -1, k)
                     .first();
-                if (ord) {
-                    await env.DB.prepare('UPDATE orders SET fulfillment_status = ? WHERE id = ?')
-                        .bind(status, ord.id)
-                        .run();
-                    count++;
+                if (!ord) continue;
+                const pm = String(ord.payment_method || '').toLowerCase();
+                if (
+                    (pm === 'direct_upi' || pm === 'upi_direct') &&
+                    String(ord.payment_status || '').toLowerCase() !== 'paid' &&
+                    ['packed', 'shipped', 'dispatched', 'delivered'].includes(status)
+                ) {
+                    skippedUpi++;
+                    continue;
                 }
+                await env.DB.prepare('UPDATE orders SET fulfillment_status = ? WHERE id = ?')
+                    .bind(status, ord.id)
+                    .run();
+                count++;
             }
-            return jsonResponse({ success: true, updated_count: count, status, message: `Updated ${count} orders.` });
+            await logAudit(
+                env,
+                session.admin?.email || 'admin',
+                'orders_bulk_status',
+                'order',
+                0,
+                `Bulk status -> ${status} (${count} updated, ${skippedUpi} unverified UPI skipped)`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                updated_count: count,
+                skipped_unverified_upi: skippedUpi,
+                status,
+                message: `Updated ${count} orders.` + (skippedUpi ? ` (${skippedUpi} awaiting UPI verification skipped.)` : ''),
+            });
         }
 
         if (action === 'delete') {

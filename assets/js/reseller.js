@@ -6218,14 +6218,35 @@ ${senderName} (Reseller Partner)`;
 // 17. CSV / Excel Exports
 function exportCustomersCSV() {
     var customers = getResellerCustomers();
+    var cell = function (v) {
+        var s = String(v == null ? '' : v);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
+    };
     var csv =
-        'ID,Name,Mobile,WhatsApp,Email,Address,City,State,Pincode,Tags,TotalOrders,TotalPurchase,TotalProfit,LastOrder\n';
+        '\uFEFFID,Name,Mobile,WhatsApp,Email,Address,City,State,Pincode,Tags,TotalOrders,TotalPurchase,TotalProfit,LastOrder\n';
     customers.forEach(function (c) {
-        csv += `"${c.id}","${c.name}","${c.mobile}","${c.whatsapp || ''}","${c.email || ''}","${c.address || ''}","${c.city}","${c.state}","${c.pincode}","${(c.tags || []).join(';')}","${c.totalOrders}","${c.totalPurchase}","${c.totalProfit}","${c.lastOrder}"\n`;
+        csv += [
+            c.id,
+            c.name,
+            c.mobile,
+            c.whatsapp || '',
+            c.email || '',
+            c.address || '',
+            c.city || '',
+            c.state || '',
+            c.pincode || '',
+            (c.tags || []).join(';'),
+            c.totalOrders || 0,
+            c.totalPurchase || 0,
+            c.totalProfit || 0,
+            c.lastOrder || '',
+        ].map(cell).join(',') + '\n';
     });
 
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch {} }, 4000);
     var a = document.createElement('a');
     a.href = url;
     a.download = 'Reseller_Customers_' + new Date().toISOString().split('T')[0] + '.csv';
