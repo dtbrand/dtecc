@@ -828,14 +828,69 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             }
             const newRefunded = Math.round(alreadyPaise + refPaise) / 100;
             const newPayStatus = alreadyPaise + refPaise >= capPaise ? 'refunded' : 'partially_refunded';
+            let effectiveRef = utrRef;
+            let gatewayDispatched = false;
+            let effectiveGw = method.toLowerCase();
+            // Live Razorpay refund dispatch when configured and backed by a real captured pay_* ID
+            if (body.dispatch_gateway !== false) {
+                const rzpTx = await env.DB.prepare(
+                    "SELECT gateway, gateway_payment_id FROM payment_transactions WHERE UPPER(order_number) = ? AND LOWER(gateway) = 'razorpay' AND status IN ('captured','paid','partially_refunded') AND gateway_payment_id LIKE 'pay_%' ORDER BY id DESC LIMIT 1"
+                )
+                    .bind(orderNumber)
+                    .first()
+                    .catch(() => null);
+                if (rzpTx && rzpTx.gateway_payment_id && !String(rzpTx.gateway_payment_id).includes('fixture')) {
+                    const rzpDb = await resolveIntegrationConfig(env, ['razorpay']);
+                    const keyId = String(env.RAZORPAY_KEY_ID || rzpDb.key_id || '').trim();
+                    const keySecret = String(env.RAZORPAY_KEY_SECRET || rzpDb.key_secret || rzpDb.api_secret || '').trim();
+                    if (keyId && keySecret) {
+                        const rResp = await fetch(
+                            `https://api.razorpay.com/v1/payments/${encodeURIComponent(String(rzpTx.gateway_payment_id))}/refund`,
+                            {
+                                method: 'POST',
+                                headers: {
+                                    Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
+                                    'Content-Type': 'application/json',
+                                    Accept: 'application/json',
+                                },
+                                body: JSON.stringify({
+                                    amount: refPaise,
+                                    notes: {
+                                        order_number: orderNumber,
+                                        reason: String(body.reason || 'Admin refund').slice(0, 180),
+                                    },
+                                }),
+                                signal: AbortSignal.timeout(10000),
+                            }
+                        ).catch((e) => ({ ok: false, status: 502, _err: String(e?.message || e) }));
+                        if (!rResp.ok) {
+                            const rErr = rResp._err
+                                ? rResp._err
+                                : String((await rResp.json().catch(() => ({})))?.error?.description || `HTTP ${rResp.status}`);
+                            return jsonResponse(
+                                {
+                                    success: false,
+                                    gateway_dispatched: false,
+                                    message: `Razorpay refund failed: ${rErr}`,
+                                },
+                                502
+                            );
+                        }
+                        const rJson = await rResp.json().catch(() => ({}));
+                        effectiveRef = String(rJson?.id || utrRef);
+                        effectiveGw = 'razorpay';
+                        gatewayDispatched = true;
+                    }
+                }
+            }
             await env.DB.prepare(
                 'INSERT INTO payment_refunds (order_id, order_number, refund_reference, gateway, amount, amount_paise, status, reason, initiated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )
                 .bind(
                     ordInfo.id,
                     orderNumber,
-                    utrRef,
-                    method.toLowerCase(),
+                    effectiveRef,
+                    effectiveGw,
                     refundAmt,
                     refPaise,
                     'completed',
@@ -858,7 +913,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 `payment_${action}`,
                 'payment',
                 orderNumber,
-                `Refunded ₹${refundAmt.toFixed(2)} (${utrRef})`,
+                `Refunded ₹${refundAmt.toFixed(2)} (${effectiveRef}${gatewayDispatched ? ' · Razorpay API' : ' · Manual ledger'})`,
                 request
             );
             return jsonResponse({
@@ -867,9 +922,12 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 payment_status: newPayStatus,
                 refunded_amount: newRefunded,
                 remaining_refundable: Math.round(Math.max(0, capPaise - (alreadyPaise + refPaise))) / 100,
-                utr: utrRef,
+                utr: effectiveRef,
+                gateway_dispatched: gatewayDispatched,
                 order_number: orderNumber,
-                message: `Refund ₹${refundAmt.toFixed(2)} recorded (${newPayStatus}).`,
+                message: gatewayDispatched
+                    ? `Razorpay refund ₹${refundAmt.toFixed(2)} issued (${effectiveRef}).`
+                    : `Refund ₹${refundAmt.toFixed(2)} recorded (${newPayStatus}).`,
             });
         }
 
@@ -922,6 +980,23 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             gateway_key: gKey,
             is_active: isActive,
             message: 'Gateway configuration updated in D1.',
+        });
+    }
+
+    if (request.method === 'GET' && action === 'refunds') {
+        const refRes = await env.DB.prepare(
+            'SELECT id, order_id, order_number, refund_reference, gateway, amount, amount_paise, status, reason, initiated_by, created_at FROM payment_refunds ORDER BY id DESC LIMIT 200'
+        )
+            .all()
+            .catch(() => ({ results: [] }));
+        const refunds = refRes.results || [];
+        const totalRefunded =
+            Math.round(refunds.reduce((s, r) => s + Number(r.amount || 0), 0) * 100) / 100;
+        return jsonResponse({
+            success: true,
+            refunds,
+            count: refunds.length,
+            total_refunded: totalRefunded,
         });
     }
 

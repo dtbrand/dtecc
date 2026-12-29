@@ -958,6 +958,12 @@ async function handleOrders(request, url, env, session) {
                     }
                 }
                 if (oItem) {
+                    const pPrev = Number(oItem.product_id || 0) > 0
+                        ? await env.DB.prepare('SELECT stock_qty, sku FROM products WHERE id = ? LIMIT 1')
+                              .bind(Number(oItem.product_id))
+                              .first()
+                              .catch(() => null)
+                        : null;
                     if (Number(oItem.variant_id || 0) > 0) {
                         await env.DB.prepare('UPDATE product_variants SET stock_qty = stock_qty + ? WHERE id = ?')
                             .bind(reqQty, Number(oItem.variant_id))
@@ -967,6 +973,24 @@ async function handleOrders(request, url, env, session) {
                         await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?')
                             .bind(reqQty, Number(oItem.product_id))
                             .run();
+                        const prevQty = Number(pPrev?.stock_qty || 0);
+                        await env.DB.prepare(
+                            'INSERT INTO inventory_ledger (product_id, sku, delta, movement_type, adjustment_qty, previous_qty, new_qty, reason, reference_id, operator) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                        )
+                            .bind(
+                                Number(oItem.product_id),
+                                String(pPrev?.sku || oItem.sku || ''),
+                                reqQty,
+                                'return_restock',
+                                reqQty,
+                                prevQty,
+                                prevQty + reqQty,
+                                String(body.notes || existing.reason || 'Return restocked'),
+                                String(existing.order_number || `RMA-${id}`),
+                                String(session.admin?.email || 'Admin')
+                            )
+                            .run()
+                            .catch(() => null);
                     }
                     restockedQty = reqQty;
                 }
@@ -990,20 +1014,40 @@ async function handleOrders(request, url, env, session) {
             const deny = requireAdmin(session, 'bulk delete orders');
             if (deny) return deny;
             let count = 0;
+            let skippedPaid = 0;
             for (const rawKey of body.order_ids) {
                 const k = String(rawKey).trim();
                 const ord = await env.DB.prepare(
-                    'SELECT id FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+                    'SELECT id, order_number, payment_status FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
                 )
                     .bind(Number(k) || -1, k)
                     .first();
-                if (ord) {
-                    await env.DB.prepare('DELETE FROM order_items WHERE order_id = ?').bind(ord.id).run();
-                    await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(ord.id).run();
-                    count++;
+                if (!ord) continue;
+                const pSt = String(ord.payment_status || '').toLowerCase();
+                if (['paid', 'partially_refunded', 'refunded'].includes(pSt) && body.force_delete_paid !== true) {
+                    skippedPaid++;
+                    continue;
                 }
+                await env.DB.prepare('DELETE FROM stock_reservations WHERE order_id = ?').bind(ord.id).run().catch(() => null);
+                await env.DB.prepare('DELETE FROM order_items WHERE order_id = ?').bind(ord.id).run();
+                await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(ord.id).run();
+                count++;
             }
-            return jsonResponse({ success: true, deleted_count: count, message: `Deleted ${count} orders.` });
+            await logAudit(
+                env,
+                session.admin?.email || 'admin',
+                'orders_bulk_delete',
+                'order',
+                0,
+                `Bulk deleted ${count} order(s) (skipped ${skippedPaid} paid/refunded)`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                deleted_count: count,
+                skipped_paid: skippedPaid,
+                message: `Deleted ${count} orders.` + (skippedPaid ? ` (${skippedPaid} paid/refunded skipped to preserve GST ledger.)` : ''),
+            });
         }
 
         if (action === 'bulk_status' && Array.isArray(body.order_ids)) {
