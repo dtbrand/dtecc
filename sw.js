@@ -1,29 +1,26 @@
 /**
- * sw.js — DT Brand's PWA Service Worker v15
+ * sw.js — DT Brand's PWA Service Worker v16
  *
  * Guarantees:
+ * - Never falsely shows "Offline" on normal 2-6s mobile 4G/5G page loads (10s online / 8s Save-Data; instant offline only when navigator.onLine===false or network fails).
+ * - Offline shell NEVER hangs on "Loading saved items" (1.2s IDB fail-open timeout + one-shot online auto-recovery).
  * - Zero caching of /api/*, /admin*, /sw.js, Range requests, videos, signed URLs, private/no-store responses,
  *   or role-specific HTML (Home, Shop, PDP, Cart, Checkout, Account, B2B portals).
  * - Navigation preload & fetch share ONE bounded deadline (no duplicate parallel requests, preserves real 4xx/5xx).
- * - Account-neutral offline app shell reads public-only IndexedDB projection (`dt_pwa_offline_v1`):
- *   • Home / Shop offline: browse, search & filter saved public products with last-updated time.
- *   • Saved Product URL (ID or slug): public details, cached photo, clear availability warning.
- *   • Unseen Product URL: "This item hasn't been saved offline." + "Browse saved items" + "Retry".
- *   • Sensitive routes (login, track, checkout, payment): honest internet-required notice (zero queued payments/orders).
  * - Media & metadata cache bounded by count (240), age (7 days), and approximate bytes (24 MiB).
  * - Safe upgrade: retires only obsolete `dt-brands-*` caches; never forces reloads during checkout.
  */
-const SHELL_CACHE = 'dt-brands-shell-v15';
-const MEDIA_CACHE = 'dt-brands-media-v15';
-const HTML_CACHE = 'dt-brands-html-v15';
+const SHELL_CACHE = 'dt-brands-shell-v16';
+const MEDIA_CACHE = 'dt-brands-media-v16';
+const HTML_CACHE = 'dt-brands-html-v16';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE];
 
 const MAX_MEDIA_ENTRIES = 240;
 const MAX_MEDIA_BYTES = 24 * 1024 * 1024;
 const MAX_MEDIA_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_HTML_ENTRIES = 40;
-const NAV_TIMEOUT_MS = 2400;
-const NAV_TIMEOUT_SAVE_DATA_MS = 1000;
+const NAV_TIMEOUT_MS = 10000;
+const NAV_TIMEOUT_SAVE_DATA_MS = 8000;
 
 const CORE_PRECACHE_REQUIRED = [
     '/assets/images/no-image.svg',
@@ -104,7 +101,26 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
   function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function fmtTime(ts){if(!ts)return'';try{return new Date(Number(ts)).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return'';}}
   function openDb(){return new Promise(function(res,rej){if(!window.indexedDB){rej(new Error('no_idb'));return;}var r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains(STORE_PRODS))db.createObjectStore(STORE_PRODS,{keyPath:'id'});if(!db.objectStoreNames.contains(STORE_META))db.createObjectStore(STORE_META,{keyPath:'key'});if(!db.objectStoreNames.contains('draft_ops'))db.createObjectStore('draft_ops',{keyPath:'op_id'});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error||new Error('idb_err'));};});}
-  function readAll(){return openDb().then(function(db){return new Promise(function(res){var out={items:[],legacyCount:0,updatedAt:0,draftCount:0};try{var tx=db.transaction([STORE_PRODS,STORE_META,'draft_ops'],'readonly');var rp=tx.objectStore(STORE_PRODS).getAll();rp.onsuccess=function(){var all=Array.isArray(rp.result)?rp.result:[];var v2=all.filter(function(x){return x&&x.public_v===2;});out.legacyCount=all.length-v2.length;out.items=v2.sort(function(a,b){return (Number(b.viewed||0)-Number(a.viewed||0))||(Number(b.saved_at||0)-Number(a.saved_at||0));}).slice(0,120);};var rm=tx.objectStore(STORE_META).get('catalog_updated_at');rm.onsuccess=function(){out.updatedAt=rm.result?Number(rm.result.value||0):0;};var rd=tx.objectStore('draft_ops').getAll();rd.onsuccess=function(){var ops=Array.isArray(rd.result)?rd.result:[];var curPart='';try{curPart=localStorage.getItem('dt_last_identity_key')||'';}catch(e){}out.draftCount=curPart?ops.filter(function(o){return o&&o.partition===curPart;}).length:0;};tx.oncomplete=function(){res(out);};tx.onerror=function(){res(out);};}catch(e){res(out);}});}).catch(function(){return{items:[],legacyCount:0,updatedAt:0,draftCount:0};});}
+  function readAll(){
+    var fallback={items:[],legacyCount:0,updatedAt:0,draftCount:0};
+    var idbPromise=openDb().then(function(db){return new Promise(function(res){var out={items:[],legacyCount:0,updatedAt:0,draftCount:0};try{var tx=db.transaction([STORE_PRODS,STORE_META,'draft_ops'],'readonly');var rp=tx.objectStore(STORE_PRODS).getAll();rp.onsuccess=function(){var all=Array.isArray(rp.result)?rp.result:[];var v2=all.filter(function(x){return x&&x.public_v===2;});out.legacyCount=all.length-v2.length;out.items=v2.sort(function(a,b){return (Number(b.viewed||0)-Number(a.viewed||0))||(Number(b.saved_at||0)-Number(a.saved_at||0));}).slice(0,120);};var rm=tx.objectStore(STORE_META).get('catalog_updated_at');rm.onsuccess=function(){out.updatedAt=rm.result?Number(rm.result.value||0):0;};var rd=tx.objectStore('draft_ops').getAll();rd.onsuccess=function(){var ops=Array.isArray(rd.result)?rd.result:[];var curPart='';try{curPart=localStorage.getItem('dt_last_identity_key')||'';}catch(e){}out.draftCount=curPart?ops.filter(function(o){return o&&o.partition===curPart;}).length:0;};tx.oncomplete=function(){res(out);};tx.onerror=function(){res(out);};}catch(e){res(out);}});}).catch(function(){return fallback;});
+    // Fail-open after 1.2s so IndexedDB stalls on Android Chrome NEVER freeze on "Loading saved items"
+    var timeoutPromise=new Promise(function(res){setTimeout(function(){res(fallback);},1200);});
+    return Promise.race([idbPromise,timeoutPromise]);
+  }
+  function maybeAutoRecover(){
+    if(navigator.onLine===false)return;
+    try{
+      var last=Number(sessionStorage.getItem('dt_off_auto_retry_ts')||0);
+      if(last&&Date.now()-last<10000)return;
+      sessionStorage.setItem('dt_off_auto_retry_ts',String(Date.now()));
+    }catch(e){return;}
+    setTimeout(function(){
+      fetch('/api/health.php',{cache:'no-store',credentials:'same-origin'})
+        .then(function(r){if(r&&r.ok){location.replace(location.href);}})
+        .catch(function(){});
+    },600);
+  }
   function parsePendingDraftCount(idbCount){var fb=0;try{var raw=localStorage.getItem('dtbrands_pending_ops_count');fb=Math.max(0,Number(raw||0));}catch(e){fb=0;}return Math.max(fb,Number(idbCount||0));}
   function renderCatalog(items,updatedAt,notice,extra){
     extra=extra||{};
@@ -175,6 +191,7 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
   var isProd=/^\/product(\.php)?$/i.test(path)||/^\/product\//i.test(path);
   var isSens=/^\/(account|login|register|checkout|payment|track|orders|wholesale|reseller|retailer)(\.php|\.html|\/)?$/i.test(path);
   readAll().then(function(data){
+    maybeAutoRecover();
     var items=data.items||[];
     var extra={legacyCount:data.legacyCount||0,draftCount:data.draftCount||0};
     if(isSens){
@@ -268,7 +285,7 @@ function offlineResponse(timedOut) {
         headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'x-dt-offline-shell': timedOut ? 'v15-timeout' : 'v15-offline',
+            'x-dt-offline-shell': timedOut ? 'v16-timeout' : 'v16-offline',
         },
     });
 }
@@ -359,6 +376,22 @@ self.addEventListener('fetch', (event) => {
 
         event.respondWith(
             (async () => {
+                // Instant offline fast-path when device genuinely reports offline (zero dead wait)
+                if (typeof self.navigator !== 'undefined' && self.navigator.onLine === false && !isStaticPublicInfo) {
+                    const shellOff = await caches.open(SHELL_CACHE);
+                    const storedOff = await shellOff.match('/__dt_offline__');
+                    if (storedOff) {
+                        return new Response(await storedOff.text(), {
+                            status: 200,
+                            headers: {
+                                'content-type': 'text/html; charset=utf-8',
+                                'cache-control': 'no-store',
+                                'x-dt-offline-shell': 'v16-offline',
+                            },
+                        });
+                    }
+                    return offlineResponse(false);
+                }
                 // Single bounded deadline shared by event.preloadResponse AND fallback fetch (S04, S05)
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 let timedOut = false;
@@ -431,7 +464,7 @@ self.addEventListener('fetch', (event) => {
                             headers: {
                                 'content-type': 'text/html; charset=utf-8',
                                 'cache-control': 'no-store',
-                                'x-dt-offline-shell': timedOut ? 'v15-timeout' : 'v15-offline',
+                                'x-dt-offline-shell': timedOut ? 'v16-timeout' : 'v16-offline',
                             },
                         });
                     }

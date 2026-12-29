@@ -87,7 +87,7 @@ await check('V3-01', 'Emitted offlineResponse().text() inline <script> parses cl
 await check('V3-02', 'Versioned /manifest.json?v=5 serves offline from SHELL_CACHE (exact & base fallback)', async () => {
     const { listeners } = makeSwEnv({
         initial: {
-            'dt-brands-shell-v15': {
+            'dt-brands-shell-v16': {
                 '/manifest.json': new Response('{"name":"DT Brand"}', { status: 200, headers: { 'content-type': 'application/manifest+json' } }),
             },
         },
