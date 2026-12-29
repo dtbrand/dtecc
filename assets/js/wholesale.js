@@ -4525,3 +4525,159 @@ function toggleWholesaleWishlist(prodOrId, btn) {
     }
 }
 window.toggleWholesaleWishlist = toggleWholesaleWishlist;
+
+/* ── Wholesale Bulk RFQ & Lot Estimator (wired to real D1 /api/wholesale.php) ── */
+(function initWholesaleRfqPanel() {
+    function mount() {
+        if (document.getElementById('dtWholesaleRfqCard')) return;
+        var anchor = document.getElementById('wsDispatchSectionWrap') || document.getElementById('wsMainAddressSectionWrap');
+        if (!anchor || !anchor.parentNode) return;
+        if (!window.b2bUser || Number(window.b2bUser.id || 0) <= 0) return;
+
+        var card = document.createElement('div');
+        card.id = 'dtWholesaleRfqCard';
+        card.style.cssText =
+            'background:#FAF8F4;border:1.5px solid var(--ws-gold-border,#D4AF37);border-radius:14px;padding:16px;margin-top:16px;margin-bottom:18px;box-shadow:0 4px 14px rgba(138,104,31,0.08);';
+        card.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
+            '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:#14110E;">Bulk Lot Estimator &amp; RFQ Quotes</h3>' +
+            '<div style="font-size:12px;color:#6B5D45;">Live D1 factory rates, GST estimate &amp; official DT-RFQ quotations</div></div>' +
+            '<button type="button" id="dtRfqRefreshBtn" style="padding:6px 12px;border-radius:8px;border:1px solid #D4AF37;background:#FFF;color:#8A681F;font-size:12px;font-weight:700;cursor:pointer;">Refresh Quotes</button></div>' +
+            '<form id="dtRfqForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end;margin-bottom:12px;">' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Product<select id="dtRfqProd" required style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></select></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Lot Type<select id="dtRfqLotType" style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;">' +
+            '<option value="full_set">Full Set</option><option value="half_set">Half Set</option><option value="master_bale">Master Bale</option><option value="single">Single</option></select></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">No. of Lots<input id="dtRfqLots" type="number" min="1" max="500" value="1" required style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<label style="font-size:11px;font-weight:700;color:#5A4B31;">Notes<input id="dtRfqNotes" type="text" maxlength="200" placeholder="Delivery city / urgency" style="width:100%;margin-top:4px;padding:8px;border:1px solid #DCD2BE;border-radius:8px;background:#FFF;"></label>' +
+            '<div style="display:flex;gap:6px;"><button type="button" id="dtRfqCalcBtn" style="flex:1;padding:9px 10px;border-radius:8px;border:1px solid #8A681F;background:#FFF;color:#8A681F;font-size:12px;font-weight:800;cursor:pointer;">Estimate</button>' +
+            '<button type="submit" id="dtRfqSubmitBtn" style="flex:1;padding:9px 10px;border-radius:8px;border:none;background:#14110E;color:#FFDB7C;font-size:12px;font-weight:800;cursor:pointer;">Submit RFQ</button></div></form>' +
+            '<div id="dtRfqEstimateBox" style="display:none;padding:9px 12px;margin-bottom:10px;border-radius:8px;background:#FFF8E7;border:1px solid #E9D39A;font-size:12px;color:#5A4B31;"></div>' +
+            '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;border-bottom:1px solid #E2D9C5;color:#6B5D45;">' +
+            '<th style="padding:6px;">Quote #</th><th style="padding:6px;">Pieces</th><th style="padding:6px;">Est. Total</th><th style="padding:6px;">Status</th><th style="padding:6px;">Notes</th></tr></thead>' +
+            '<tbody id="dtRfqListBody"><tr><td colspan="5" style="padding:12px;text-align:center;color:#6B5D45;">Loading quotations...</td></tr></tbody></table></div>';
+        anchor.parentNode.appendChild(card);
+
+        var prodSel = document.getElementById('dtRfqProd');
+        var prods = Array.isArray(window.allProducts) ? window.allProducts : [];
+        if (prodSel) {
+            prodSel.innerHTML = prods.length
+                ? prods
+                      .slice(0, 80)
+                      .map(function (p) {
+                          return '<option value="' + (Number(p.id) || 0) + '">' + _dtEscB2b(p.name || p.title || 'SKU') + '</option>';
+                      })
+                      .join('')
+                : '<option value="">No products loaded</option>';
+        }
+
+        function loadRfqs() {
+            fetch('/api/wholesale.php?action=get_rfqs', { credentials: 'same-origin' })
+                .then(function (r) { return r.json().catch(function () { return {}; }); })
+                .then(function (d) {
+                    var tb = document.getElementById('dtRfqListBody');
+                    if (!tb) return;
+                    var list = d && d.success && Array.isArray(d.quotations) ? d.quotations : [];
+                    tb.innerHTML = list.length
+                        ? list
+                              .map(function (q) {
+                                  var amt = Number(q.final_quoted_amount || q.estimated_total || 0);
+                                  return (
+                                      '<tr style="border-bottom:1px solid #EFE9DC;">' +
+                                      '<td style="padding:6px;font-weight:700;">' + _dtEscB2b(q.quote_number || '—') + '</td>' +
+                                      '<td style="padding:6px;">' + (Number(q.total_pieces) || 0) + ' pcs</td>' +
+                                      '<td style="padding:6px;font-weight:700;">₹' + amt.toLocaleString('en-IN') + '</td>' +
+                                      '<td style="padding:6px;">' + _dtEscB2b(String(q.status || 'pending').toUpperCase()) + '</td>' +
+                                      '<td style="padding:6px;color:#6B5D45;">' + _dtEscB2b(String(q.notes || '').slice(0, 120)) + '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="5" style="padding:12px;text-align:center;color:#6B5D45;">No RFQ quotes submitted yet.</td></tr>';
+                })
+                .catch(function () {});
+        }
+
+        var calcBtn = document.getElementById('dtRfqCalcBtn');
+        if (calcBtn) {
+            calcBtn.addEventListener('click', function () {
+                var pid = Number((document.getElementById('dtRfqProd') || {}).value || 0);
+                var lt = String((document.getElementById('dtRfqLotType') || {}).value || 'full_set');
+                var lots = Math.max(1, Number((document.getElementById('dtRfqLots') || {}).value || 1));
+                var box = document.getElementById('dtRfqEstimateBox');
+                if (!pid || !box) return;
+                calcBtn.disabled = true;
+                fetch('/api/wholesale.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: dtJsonHeaders(),
+                    body: JSON.stringify({ action: 'calculate_lot', product_id: pid, lot_type: lt, lots: lots, csrf_token: dtGetCsrfToken() }),
+                })
+                    .then(function (r) { return r.json().catch(function () { return {}; }); })
+                    .then(function (d) {
+                        box.style.display = 'block';
+                        if (d && d.success) {
+                            var pcsPerLot = Number(d.pieces || 0);
+                            var totPerLot = Number(d.grand_total || d.subtotal || 0);
+                            var unitRate = Number(d.unit_rate || 0);
+                            var pcs = pcsPerLot * lots;
+                            var tot = Math.round(totPerLot * lots * 100) / 100;
+                            box.textContent = 'Estimate: ' + pcs + ' pcs (' + lots + ' lot) · ₹' + unitRate.toLocaleString('en-IN') + '/pc · ₹' + tot.toLocaleString('en-IN') + ' incl. 5% GST';
+                        } else {
+                            box.textContent = (d && (d.message || d.error)) || 'Could not calculate lot estimate.';
+                        }
+                    })
+                    .catch(function () {
+                        box.style.display = 'block';
+                        box.textContent = 'Network error while calculating lot.';
+                    })
+                    .finally(function () { calcBtn.disabled = false; });
+            });
+        }
+
+        var form = document.getElementById('dtRfqForm');
+        if (form) {
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                var pid = Number((document.getElementById('dtRfqProd') || {}).value || 0);
+                var lt = String((document.getElementById('dtRfqLotType') || {}).value || 'full_set');
+                var lots = Math.max(1, Number((document.getElementById('dtRfqLots') || {}).value || 1));
+                var notes = String((document.getElementById('dtRfqNotes') || {}).value || '').trim();
+                var btn = document.getElementById('dtRfqSubmitBtn');
+                if (!pid) {
+                    if (typeof window.showWsToast === 'function') window.showWsToast('Select a product first.', 'error');
+                    return;
+                }
+                if (btn) btn.disabled = true;
+                fetch('/api/wholesale.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: dtJsonHeaders(),
+                    body: JSON.stringify({ action: 'submit_rfq', product_id: pid, lot_type: lt, lots: lots, notes: notes, csrf_token: dtGetCsrfToken() }),
+                })
+                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                    .then(function (res) {
+                        if (res.ok && res.d && res.d.success && res.d.quotation) {
+                            if (typeof window.showWsToast === 'function') {
+                                window.showWsToast('RFQ ' + res.d.quotation.quote_number + ' submitted!', 'success');
+                            }
+                            var nEl = document.getElementById('dtRfqNotes');
+                            if (nEl) nEl.value = '';
+                            loadRfqs();
+                        } else if (typeof window.showWsToast === 'function') {
+                            window.showWsToast((res.d && (res.d.message || res.d.error)) || 'RFQ submit failed.', 'error');
+                        }
+                    })
+                    .catch(function () {
+                        if (typeof window.showWsToast === 'function') window.showWsToast('Network error submitting RFQ.', 'error');
+                    })
+                    .finally(function () { if (btn) btn.disabled = false; });
+            });
+        }
+
+        var refBtn = document.getElementById('dtRfqRefreshBtn');
+        if (refBtn) refBtn.addEventListener('click', loadRfqs);
+        loadRfqs();
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
+    else setTimeout(mount, 400);
+})();
