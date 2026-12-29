@@ -4187,11 +4187,17 @@
     };
 
     window.requestWalletWithdrawal = function () {
-        var currentBal = Number((window.b2bWallet && window.b2bWallet.balance) || 0);
-        if (currentBal <= 0) {
+        var w = window.b2bWallet || {};
+        var currentBal =
+            w.withdrawable != null
+                ? Number(w.withdrawable)
+                : Math.max(0, Number(w.balance || 0) - Number(w.pending_payout || 0));
+        if (!Number.isFinite(currentBal) || currentBal <= 0) {
             window.showWsToast('No withdrawable cash wallet balance available.', 'error');
             return;
         }
+        if (window.__dtWithdrawBusy) return;
+        window.__dtWithdrawBusy = true;
         fetch('/api/wholesale.php', {
             method: 'POST',
             credentials: 'same-origin',
@@ -4221,6 +4227,9 @@
             })
             .catch(function () {
                 window.showWsToast('Unable to submit payout request right now.', 'error');
+            })
+            .finally(function () {
+                window.__dtWithdrawBusy = false;
             });
     };
 
