@@ -872,11 +872,222 @@
         document.addEventListener('pointerdown', doPrefetch, { passive: true, capture: true });
     }
 
+    var _dtInflightFetches = Object.create(null);
+    function coalescedGetJson(urlStr) {
+        if (_dtInflightFetches[urlStr]) return _dtInflightFetches[urlStr];
+        var p = fetch(urlStr, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) {
+                var cc = String((r && r.headers && r.headers.get('cache-control')) || '').toLowerCase();
+                if (!r || !r.ok) return null;
+                return r.json().then(function (d) {
+                    if (d && typeof d === 'object') d._dt_no_store = cc.indexOf('no-store') !== -1 || cc.indexOf('private') !== -1;
+                    return d;
+                });
+            })
+            .catch(function () {
+                return null;
+            })
+            .finally(function () {
+                delete _dtInflightFetches[urlStr];
+            });
+        _dtInflightFetches[urlStr] = p;
+        return p;
+    }
+
+    // Strict public-only IndexedDB projection (NO role prices, NO emails, NO tokens, NO private fields)
+    var DT_IDB_NAME = 'dt_pwa_offline_v1';
+    var DT_IDB_PRODS = 'public_products';
+    var DT_IDB_META = 'meta';
+    var DT_IDB_DRAFTS = 'draft_ops';
+    var DT_MAX_OFFLINE_PRODS = 120;
+    function openDtOfflineDb() {
+        return new Promise(function (resolve, reject) {
+            try {
+                if (!window.indexedDB) return reject(new Error('no_idb'));
+                var req = window.indexedDB.open(DT_IDB_NAME, 1);
+                req.onupgradeneeded = function () {
+                    var db = req.result;
+                    if (!db.objectStoreNames.contains(DT_IDB_PRODS)) {
+                        db.createObjectStore(DT_IDB_PRODS, { keyPath: 'id' });
+                    }
+                    if (!db.objectStoreNames.contains(DT_IDB_META)) {
+                        db.createObjectStore(DT_IDB_META, { keyPath: 'key' });
+                    }
+                    if (!db.objectStoreNames.contains(DT_IDB_DRAFTS)) {
+                        db.createObjectStore(DT_IDB_DRAFTS, { keyPath: 'op_id' });
+                    }
+                };
+                req.onsuccess = function () { resolve(req.result); };
+                req.onerror = function () { reject(req.error || new Error('idb_err')); };
+            } catch (e) {
+                reject(e);
+            }
+        });
+    }
+    function toPublicProductProjection(p, viewed) {
+        if (!p || !Number(p.id)) return null;
+        var img = String(p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '').trim();
+        if (img && /(?:X-Amz-|Signature=|token=|sig=)/i.test(img)) img = '';
+        if (img && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(img)) img = '';
+        return {
+            id: Number(p.id),
+            slug: String(p.slug || '').trim().slice(0, 140),
+            name: String(p.name || p.title || 'Product').trim().slice(0, 140),
+            category: String(p.category_name || p.category || '').trim().slice(0, 60),
+            subcategory: String(p.subcategory || '').trim().slice(0, 60),
+            fabric: String(p.fabric || '').trim().slice(0, 60),
+            weave: String(p.weave || '').trim().slice(0, 60),
+            color: String(p.color || (Array.isArray(p.colors) && p.colors[0]) || '').trim().slice(0, 60),
+            image: img.slice(0, 320),
+            viewed: viewed ? 1 : 0,
+            saved_at: Date.now(),
+        };
+    }
+    function savePublicProductsToIdb(list, markViewedId) {
+        if (!Array.isArray(list) || list.length === 0) return;
+        var projected = [];
+        for (var i = 0; i < list.length && projected.length < DT_MAX_OFFLINE_PRODS; i++) {
+            var item = toPublicProductProjection(list[i], markViewedId && Number(list[i] && list[i].id) === Number(markViewedId));
+            if (item) projected.push(item);
+        }
+        if (!projected.length) return;
+        openDtOfflineDb()
+            .then(function (db) {
+                var tx = db.transaction([DT_IDB_PRODS, DT_IDB_META], 'readwrite');
+                var store = tx.objectStore(DT_IDB_PRODS);
+                projected.forEach(function (rec) {
+                    store.put(rec);
+                });
+                tx.objectStore(DT_IDB_META).put({ key: 'catalog_updated_at', value: Date.now() });
+            })
+            .catch(function () { /* gracefully ignore quota/denied/corrupt IDB */ });
+    }
+    window.dtOpenOfflineDb = openDtOfflineDb;
+    window.dtSavePublicProductsToIdb = savePublicProductsToIdb;
+
+    function updateOfflineNetBanner(opts) {
+        opts = opts || {};
+        var isOff = typeof opts.offline === 'boolean' ? opts.offline : !navigator.onLine;
+        var pending = 0;
+        try {
+            pending = Math.max(0, Number(localStorage.getItem('dtbrands_pending_ops_count') || 0));
+        } catch (_e) {}
+        var el = document.getElementById('dtPwaNetBanner');
+        if (!isOff && pending <= 0) {
+            if (el) el.style.display = 'none';
+            return;
+        }
+        if (!el && document.body) {
+            el = document.createElement('div');
+            el.id = 'dtPwaNetBanner';
+            el.setAttribute('role', 'status');
+            el.setAttribute('aria-live', 'polite');
+            el.style.cssText =
+                'position:fixed;left:12px;right:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:99985;' +
+                'max-width:440px;margin:0 auto;padding:8px 12px;border-radius:999px;' +
+                'background:rgba(20,17,14,0.95);border:1px solid rgba(242,188,85,0.55);color:#FAF5E8;' +
+                'font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;' +
+                'box-shadow:0 10px 26px rgba(0,0,0,0.32);';
+            document.body.appendChild(el);
+        }
+        if (!el) return;
+        el.style.display = 'flex';
+        var msg = isOff
+            ? 'Offline · Showing saved items' + (pending > 0 ? ' · ' + pending + ' sync pending' : '')
+            : 'Saved on this device · ' + pending + ' sync pending';
+        el.innerHTML =
+            '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+            '<span style="width:7px;height:7px;border-radius:50%;background:' +
+            (isOff ? '#F59E0B' : '#22C55E') +
+            ';flex-shrink:0;"></span>' +
+            esc(msg) +
+            '</span>' +
+            '<button type="button" id="dtPwaBannerRetry" style="background:rgba(242,188,85,0.18);border:1px solid rgba(242,188,85,0.55);color:#F8E8B8;border-radius:999px;padding:3px 10px;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">' +
+            (isOff ? 'Retry' : 'Sync') +
+            '</button>';
+        var rb = document.getElementById('dtPwaBannerRetry');
+        if (rb) {
+            rb.onclick = function () {
+                verifyRealConnectivityAndSync();
+            };
+        }
+    }
+    window.dtUpdateOfflineNetBanner = updateOfflineNetBanner;
+
+    var _dtVerifyingConn = false;
+    function verifyRealConnectivityAndSync() {
+        if (_dtVerifyingConn) return;
+        _dtVerifyingConn = true;
+        fetch('/api/content.php?ping=1', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) {
+                if (!r || !r.ok) throw new Error('offline');
+                updateOfflineNetBanner({ offline: false });
+                if (typeof window.dtReconcilePendingDrafts === 'function') {
+                    window.dtReconcilePendingDrafts();
+                }
+                syncStorefrontLive();
+            })
+            .catch(function () {
+                updateOfflineNetBanner({ offline: true });
+            })
+            .finally(function () {
+                _dtVerifyingConn = false;
+            });
+    }
+
+    // Android Back closes topmost open sheet/drawer/modal before navigating away
+    var _dtBackStackInstalled = false;
+    function installAndroidBackDismiss() {
+        if (_dtBackStackInstalled) return;
+        _dtBackStackInstalled = true;
+        var closeTopOverlay = function () {
+            var checks = [
+                { sel: '#pdpSizeChartModal.open', close: function () { if (typeof window.closeSizeGuideModal === 'function') window.closeSizeGuideModal(); } },
+                { sel: '#pdpWriteReviewModal.open', close: function () { if (typeof window.closeWriteReviewModal === 'function') window.closeWriteReviewModal(); } },
+                { sel: '#pdpActionSheetModal.open', close: function () { if (typeof window.closePdpActionSheet === 'function') window.closePdpActionSheet(); } },
+                { sel: '#quickViewOverlay.open', close: function () { if (typeof window.closeQV === 'function') window.closeQV(); } },
+                { sel: '#homeMenuDrawer.open', close: function () { if (typeof window.closeHomeMenuDrawer === 'function') window.closeHomeMenuDrawer(); } },
+                { sel: '#cartDrawer.open,.cart-drawer.open', close: function () { if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer(); } },
+                { sel: '#wishlistDrawer.open,.wishlist-drawer.open', close: function () { if (typeof window.closeWishlistDrawer === 'function') window.closeWishlistDrawer(); } },
+            ];
+            for (var i = 0; i < checks.length; i++) {
+                var el = document.querySelector(checks[i].sel);
+                if (el) {
+                    try { checks[i].close(); } catch (_e) { el.classList.remove('open'); }
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (typeof MutationObserver === 'function') {
+            var overlaySel =
+                '#pdpSizeChartModal.open,#pdpWriteReviewModal.open,#pdpActionSheetModal.open,#quickViewOverlay.open,#homeMenuDrawer.open,#cartDrawer.open,.cart-drawer.open,#wishlistDrawer.open,.wishlist-drawer.open';
+            var obs = new MutationObserver(function () {
+                var anyOpen = !!document.querySelector(overlaySel);
+                if (anyOpen && !(history.state && history.state._dtOverlay)) {
+                    try { history.pushState({ _dtOverlay: 1 }, ''); } catch (_e) {}
+                } else if (!anyOpen && history.state && history.state._dtOverlay) {
+                    try { history.replaceState(null, ''); } catch (_e) {}
+                }
+            });
+            obs.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        }
+        window.addEventListener('popstate', function () {
+            closeTopOverlay();
+        });
+    }
+
     async function syncStorefrontLive() {
         installNativeAppFeel();
         installInstantPrefetch();
+        installAndroidBackDismiss();
+        updateOfflineNetBanner({ offline: !navigator.onLine });
         if (Array.isArray(window.DT_LIVE_ACTIVE_PRODUCT_IDS)) {
             pruneStaleProductsAndStorage(window.DT_LIVE_ACTIVE_PRODUCT_IDS, null);
+        }
+        // Save currently viewed PDP product into strict public IndexedDB projection immediately
+        if (window.currentProductData && window.currentProductData.id) {
+            savePublicProductsToIdb([window.currentProductData], window.currentProductData.id);
         }
 
         // Paint instantly from 180s sessionStorage catalog snapshot on repeat page taps
@@ -902,19 +1113,14 @@
             var skipContentFetch = !!(window.DT_LIVE_CONTENT && window.DT_LIVE_CONTENT._ssr_fresh);
             var contentReq = skipContentFetch
                 ? Promise.resolve(window.DT_LIVE_CONTENT)
-                : fetch('/api/content.php', { credentials: 'same-origin', cache: 'no-store' })
-                      .then(function (r) { return r.ok ? r.json() : null; })
-                      .catch(function () { return null; });
+                : coalescedGetJson('/api/content.php');
             // Avoid hogging 2G/Save-Data bandwidth when a fresh catalog snapshot is already painted
             var skipProdFetch = hasFreshCatalogSnap && isUltraSlowNet;
             var prodReq = skipProdFetch
                 ? Promise.resolve(null)
                 : new Promise(function (resolve) {
                       var runProd = function () {
-                          fetch('/api/products.php?limit=200', { credentials: 'same-origin', cache: 'no-store' })
-                              .then(function (r) { return r.ok ? r.json() : null; })
-                              .then(resolve)
-                              .catch(function () { resolve(null); });
+                          coalescedGetJson('/api/products.php?limit=200').then(resolve);
                       };
                       if (hasFreshCatalogSnap && typeof window.requestIdleCallback === 'function') {
                           window.requestIdleCallback(runProd, { timeout: 1800 });
@@ -930,6 +1136,7 @@
             var pData = results[1];
 
             if (data && data.success) {
+                updateOfflineNetBanner({ offline: false });
                 window.DT_LIVE_CONTENT = data;
                 if (!skipContentFetch) {
                     applyHeroSlider(data.banners || data.hero_banners);
@@ -961,51 +1168,27 @@
                 if (list.length < 200) {
                     pruneStaleProductsAndStorage(ids, map);
                 }
+                // Persist strict public-only projection to IndexedDB for genuine offline browsing
+                savePublicProductsToIdb(list, window.currentProductData && window.currentProductData.id);
                 try {
                     sessionStorage.setItem('dt_fast_catalog_v1', JSON.stringify({ ts: Date.now(), ids: ids }));
                 } catch (_e) {}
             }
         } catch {
             /* Keep SSR/fallback content visible if offline */
+            updateOfflineNetBanner({ offline: !navigator.onLine });
         }
     }
 
-    function showStandaloneLaunchSplash() {
+    // Single splash owner lives in worker.js early boot script; this only triggers immediate dismiss (zero delay)
+    function dismissInitialSplash() {
         try {
-            if (document.getElementById('dtAppSplash')) return;
-            var isStandalone =
-                (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-                window.navigator.standalone === true;
-            if (!isStandalone || sessionStorage.getItem('dt_splash_shown') === '1') return;
-            sessionStorage.setItem('dt_splash_shown', '1');
-            var st = document.createElement('style');
-            st.textContent =
-                '@keyframes dtSplSpin{to{transform:rotate(360deg);}}' +
-                '@keyframes dtSplShim{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}' +
-                '@keyframes dtSplBar{from{width:0%;}to{width:100%;}}' +
-                '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#14110E 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .32s ease,transform .32s ease;}' +
-                '#dtAppSplash.is-done{opacity:0;transform:scale(1.04);pointer-events:none;}' +
-                '.dt-spl-ring{position:relative;width:104px;height:104px;border-radius:50%;display:flex;align-items:center;justify-content:center;}' +
-                '.dt-spl-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37,#FFF2B2,#E5E7EB,#9CA3AF,#D4AF37);animation:dtSplSpin 1.8s linear infinite;}' +
-                '.dt-spl-ring img{position:relative;z-index:1;width:96px;height:96px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#14110E;}' +
-                '.dt-spl-brand{font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:22px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#F5D061,#E5E7EB,#FFF7D1,#D4AF37,#F5D061);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dtSplShim 1.8s linear infinite;}' +
-                '.dt-spl-sub{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#CFC3A8;font-weight:700;}' +
-                '.dt-spl-bar{width:136px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}' +
-                '.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .72s ease-out forwards;}';
-            document.head.appendChild(st);
-            var el = document.createElement('div');
-            el.id = 'dtAppSplash';
-            el.innerHTML =
-                '<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="DT Brand\'s"></div>' +
-                '<div class="dt-spl-brand">DT BRAND\'S</div>' +
-                '<div class="dt-spl-sub">Surat • Official Store</div>' +
-                '<div class="dt-spl-bar"><span></span></div>';
-            document.body.appendChild(el);
-            setTimeout(function () {
-                el.classList.add('is-done');
-                setTimeout(function () { el.remove(); }, 220);
-            }, 420);
-        } catch { /* ignore */ }
+            if (typeof window.__dtDismissSplash === 'function') {
+                window.__dtDismissSplash();
+            } else {
+                document.documentElement.classList.remove('dt-pwa-boot');
+            }
+        } catch (_e) {}
     }
 
     function registerPwaServiceWorker() {
@@ -1016,23 +1199,27 @@
         } catch { /* ignore */ }
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () {
-            showStandaloneLaunchSplash();
-            syncStorefrontLive();
-            registerPwaServiceWorker();
-        });
-    } else {
-        showStandaloneLaunchSplash();
+    function bootStorefrontPwa() {
+        dismissInitialSplash();
         syncStorefrontLive();
         registerPwaServiceWorker();
     }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootStorefrontPwa, { once: true });
+    } else {
+        bootStorefrontPwa();
+    }
+    window.addEventListener('online', verifyRealConnectivityAndSync);
+    window.addEventListener('offline', function () {
+        updateOfflineNetBanner({ offline: true });
+    });
     window.addEventListener('dt:order-completed', function () {
         try {
             sessionStorage.removeItem('dt_fast_catalog_v1');
         } catch (_e) {}
     });
     window.addEventListener('pageshow', function (ev) {
+        dismissInitialSplash();
         if (ev && ev.persisted) {
             syncStorefrontLive();
         }

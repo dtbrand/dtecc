@@ -327,8 +327,8 @@ $catalogHasProducts = $catalogProducts !== [];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reseller B2B Dashboard — DT Brand's Couture</title>
 
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#8A681F">
+    <link rel="manifest" href="/manifest.json?v=5">
+    <meta name="theme-color" content="#14110E">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
     <!-- Google Fonts -->

@@ -9,6 +9,133 @@
     var CART_KEY = 'dtbrands_cart';
     var WISH_KEY = 'dtbrands_wishlist';
     var _cartSyncTimer = null;
+    var DRAFT_FALLBACK_KEY = 'dtbrands_draft_ops_fallback';
+    var PENDING_COUNT_KEY = 'dtbrands_pending_ops_count';
+    var LAST_ID_KEY = 'dt_last_identity_key';
+    var LEASE_KEY = 'dt_reconcile_lease';
+    var _dtDraftReconciling = false;
+
+    function getDraftIdentity() {
+        var u = window.DT_CURRENT_USER || window.DT_LOGGED_USER || null;
+        var uid = u && u.id ? String(u.id) : 'guest';
+        var role = getActiveCartRole();
+        return { uid: uid, role: role, partition: 'dt_draft_v1:' + uid + ':' + role };
+    }
+
+    function readFallbackOps() {
+        try {
+            var arr = JSON.parse(localStorage.getItem(DRAFT_FALLBACK_KEY) || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function writeFallbackOps(arr) {
+        try {
+            localStorage.setItem(DRAFT_FALLBACK_KEY, JSON.stringify(arr || []));
+            var cur = getDraftIdentity().partition;
+            var cnt = (arr || []).filter(function (x) { return x && x.partition === cur; }).length;
+            localStorage.setItem(PENDING_COUNT_KEY, String(cnt));
+            if (typeof window.dtUpdateOfflineNetBanner === 'function') {
+                window.dtUpdateOfflineNetBanner({ offline: !navigator.onLine });
+            }
+        } catch {
+            /* ignore blocked storage */
+        }
+    }
+
+    function saveDraftOp(op) {
+        if (!op || !op.op_id) return;
+        // Mirror in fallback queue synchronously so restarts even before IDB resolves keep the op
+        var fb = readFallbackOps().filter(function (x) { return x && x.op_id !== op.op_id; });
+        fb.push(op);
+        writeFallbackOps(fb);
+        if (typeof window.dtOpenOfflineDb === 'function') {
+            window.dtOpenOfflineDb()
+                .then(function (db) {
+                    var tx = db.transaction(['draft_ops'], 'readwrite');
+                    tx.objectStore('draft_ops').put(op);
+                })
+                .catch(function () {});
+        }
+    }
+
+    function removeDraftOp(opId) {
+        if (!opId) return;
+        var fb = readFallbackOps().filter(function (x) { return x && x.op_id !== opId; });
+        writeFallbackOps(fb);
+        if (typeof window.dtOpenOfflineDb === 'function') {
+            window.dtOpenOfflineDb()
+                .then(function (db) {
+                    var tx = db.transaction(['draft_ops'], 'readwrite');
+                    tx.objectStore('draft_ops').delete(opId);
+                })
+                .catch(function () {});
+        }
+    }
+
+    function loadAllDraftOps() {
+        var fb = readFallbackOps();
+        if (typeof window.dtOpenOfflineDb !== 'function') return Promise.resolve(fb);
+        return window.dtOpenOfflineDb()
+            .then(function (db) {
+                return new Promise(function (resolve) {
+                    var byId = Object.create(null);
+                    fb.forEach(function (x) { if (x && x.op_id) byId[x.op_id] = x; });
+                    try {
+                        var tx = db.transaction(['draft_ops'], 'readonly');
+                        var req = tx.objectStore('draft_ops').getAll();
+                        req.onsuccess = function () {
+                            (req.result || []).forEach(function (x) {
+                                if (x && x.op_id) byId[x.op_id] = x;
+                            });
+                        };
+                        tx.oncomplete = function () { resolve(Object.keys(byId).map(function (k) { return byId[k]; })); };
+                        tx.onerror = function () { resolve(fb); };
+                    } catch {
+                        resolve(fb);
+                    }
+                });
+            })
+            .catch(function () { return fb; });
+    }
+
+    function enforceIdentityPartitionIsolation() {
+        try {
+            var idInfo = getDraftIdentity();
+            var prev = localStorage.getItem(LAST_ID_KEY) || '';
+            if (prev && prev !== idInfo.partition) {
+                var wasLoggedIn = prev.indexOf(':guest:') === -1;
+                var nowGuest = idInfo.uid === 'guest';
+                var accountSwitched = prev.split(':')[1] !== idInfo.uid && !wasLoggedIn ? false : prev.split(':')[1] !== idInfo.uid;
+                if ((wasLoggedIn && nowGuest) || accountSwitched) {
+                    // Logout or switch between two different accounts: clear sensitive cached mirrors & private SW HTML cache
+                    localStorage.removeItem(WISH_KEY);
+                    if (wasLoggedIn && nowGuest) {
+                        localStorage.removeItem(CART_KEY);
+                    }
+                    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                        navigator.serviceWorker.controller.postMessage({ type: 'DT_SW_PURGE_PRIVATE' });
+                    }
+                }
+            }
+            localStorage.setItem(LAST_ID_KEY, idInfo.partition);
+            var fb = readFallbackOps();
+            var cnt = fb.filter(function (x) { return x && x.partition === idInfo.partition; }).length;
+            localStorage.setItem(PENDING_COUNT_KEY, String(cnt));
+        } catch {
+            /* ignore blocked storage */
+        }
+    }
+
+    window.dtRequireOnlineForAction = function (actionLabel) {
+        if (navigator.onLine === false) {
+            dtToast('Internet required for ' + (actionLabel || 'this action') + '. Your bag is saved on this device.', 'error');
+            return false;
+        }
+        return true;
+    };
 
     function getCsrfToken() {
         var meta = document.querySelector('meta[name="csrf-token"]');
@@ -594,6 +721,19 @@
                     return x.id > 0;
                 });
 
+            var idInfo = getDraftIdentity();
+            var cartOpId = 'cart:' + idInfo.partition;
+            if (navigator.onLine === false) {
+                saveDraftOp({
+                    op_id: cartOpId,
+                    op_type: 'cart_snapshot',
+                    partition: idInfo.partition,
+                    items: payloadItems,
+                    ts: Date.now(),
+                });
+                dtToast('Saved on this device · Sync pending', 'info');
+                return;
+            }
             fetch('/api/cart.php', {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -601,11 +741,22 @@
                 body: JSON.stringify({ action: 'sync', items: payloadItems, csrf_token: csrfTok }),
             })
                 .then(function (r) {
+                    if (r.status === 401 || r.status === 403) {
+                        return r.json().catch(function () { return { success: false, auth_error: true, status: r.status }; });
+                    }
                     return r.json();
                 })
                 .then(function (res) {
                     if (!res || typeof res !== 'object') return;
+                    if (res.auth_error) {
+                        dtToast('Session expired — please sign in again to sync your bag.', 'error');
+                        return;
+                    }
                     window.DT_CART_SERVER_VALIDATION = res;
+                    var conflicts = [];
+                    if (res.success) {
+                        removeDraftOp(cartOpId);
+                    }
                     if (payloadItems.length === 0) {
                         return;
                     }
@@ -644,6 +795,7 @@
                                     ? Number(srv.set_price)
                                     : Number(srv.unit_price || 0);
                             if (syncedPrice > 0 && Math.abs(Number(match.price || 0) - syncedPrice) > 0.01) {
+                                conflicts.push({ type: 'price', id: srvPid, from: Number(match.price || 0), to: syncedPrice, name: match.name || ('Product #' + srvPid) });
                                 match.price = syncedPrice;
                                 changed = true;
                             }
@@ -652,6 +804,7 @@
                                 changed = true;
                             }
                             if (Number(srv.qty) > 0 && Number(match.qty || 1) !== Number(srv.qty)) {
+                                conflicts.push({ type: 'qty', id: srvPid, from: Number(match.qty || 1), to: Number(srv.qty), name: match.name || ('Product #' + srvPid) });
                                 match.qty = Number(srv.qty);
                                 match.quantity = Number(srv.qty);
                                 changed = true;
@@ -685,6 +838,10 @@
                                 changed = true;
                             }
                         });
+                        if (conflicts.length > 0) {
+                            window.dtCartConflicts = conflicts;
+                            dtToast('Bag updated — please review changed price or quantity before checkout.', 'info');
+                        }
                         if (changed) {
                             writeJsonList(CART_KEY, current);
                             dtSyncBadges();
@@ -693,46 +850,117 @@
                             if (typeof window.renderCheckoutItems === 'function') window.renderCheckoutItems();
                         }
                     } else if (res.success === false) {
-                        // Server rejected un-reconciled Guest cart (e.g. Wholesale MCQ mismatch) -> auto-reconcile & re-sync
+                        // Server rejected un-reconciled Guest cart (e.g. Wholesale MCQ mismatch) -> surface conflict & reconcile
+                        window.dtCartConflicts = [{ type: 'server', message: res.message || 'Please review your bag.' }];
                         reconcileCartForActiveRole({ skipServerSync: true });
                     }
                 })
-                .catch(function () {});
+                .catch(function () {
+                    // Network error: persist draft for safe reconnect reconciliation (never simulate server confirmation)
+                    saveDraftOp({
+                        op_id: cartOpId,
+                        op_type: 'cart_snapshot',
+                        partition: idInfo.partition,
+                        items: payloadItems,
+                        ts: Date.now(),
+                    });
+                    dtToast('Saved on this device · Sync pending', 'info');
+                });
         }, 120);
     }
 
     function syncWishlistWithServer(action, productId, variantId) {
+        var pid = parseInt(productId, 10);
+        var vid = variantId ? parseInt(variantId, 10) : null;
+        var explicitAct = action === 'remove' ? 'remove' : 'add';
+        var idInfo = getDraftIdentity();
+        var opId = 'wish:' + idInfo.partition + ':' + pid + ':' + (vid || 0);
+        if (navigator.onLine === false) {
+            saveDraftOp({
+                op_id: opId,
+                op_type: 'wishlist',
+                intent: explicitAct,
+                partition: idInfo.partition,
+                product_id: pid,
+                variant_id: vid,
+                ts: Date.now(),
+            });
+            dtToast('Saved on this device · Sync pending', 'info');
+            return Promise.resolve({ offline: true });
+        }
         var csrfTok = getCsrfToken();
-        fetch('/api/wishlist.php', {
+        return fetch('/api/wishlist.php', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
             body: JSON.stringify({
-                action: action,
-                product_id: parseInt(productId, 10),
-                variant_id: variantId ? parseInt(variantId, 10) : null,
+                action: explicitAct,
+                product_id: pid,
+                variant_id: vid,
                 csrf_token: csrfTok,
             }),
         })
             .then(function (r) {
-                return r.json();
+                return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
             })
-            .then(function (res) {
-                if (
-                    res &&
-                    res.success &&
-                    Array.isArray(res.items) &&
-                    window.DT_CURRENT_USER &&
-                    window.DT_CURRENT_USER.id
-                ) {
-                    // Keep authoritative DB items mirrored locally
-                    var mapped = res.items.map(normalizeWishItem);
-                    writeJsonList(WISH_KEY, mapped);
-                    dtSyncBadges('event');
+            .then(function (resp) {
+                var res = resp && resp.data;
+                if (resp && resp.ok && res && res.success) {
+                    removeDraftOp(opId);
+                    if (Array.isArray(res.items) && window.DT_CURRENT_USER && window.DT_CURRENT_USER.id) {
+                        var mapped = res.items.map(normalizeWishItem);
+                        writeJsonList(WISH_KEY, mapped);
+                        dtSyncBadges('event');
+                    }
+                } else if (resp && (resp.status === 401 || resp.status === 403)) {
+                    dtToast('Session expired — please sign in to sync wishlist.', 'error');
+                }
+                return res;
+            })
+            .catch(function () {
+                saveDraftOp({
+                    op_id: opId,
+                    op_type: 'wishlist',
+                    intent: explicitAct,
+                    partition: idInfo.partition,
+                    product_id: pid,
+                    variant_id: vid,
+                    ts: Date.now(),
+                });
+                dtToast('Saved on this device · Sync pending', 'info');
+                return { offline: true };
+            });
+    }
+
+    // Reconcile pending offline draft ops safely (deduped across tabs, explicit add/remove intent, server-revalidated)
+    window.dtReconcilePendingDrafts = function () {
+        if (_dtDraftReconciling || navigator.onLine === false) return Promise.resolve();
+        try {
+            var leaseRaw = Number(localStorage.getItem(LEASE_KEY) || 0);
+            if (leaseRaw && Date.now() - leaseRaw < 8000) return Promise.resolve();
+            localStorage.setItem(LEASE_KEY, String(Date.now()));
+        } catch {}
+        _dtDraftReconciling = true;
+        var idInfo = getDraftIdentity();
+        return loadAllDraftOps()
+            .then(async function (ops) {
+                var mine = (ops || []).filter(function (o) { return o && o.partition === idInfo.partition; });
+                if (!mine.length) return;
+                var wishOps = mine.filter(function (o) { return o.op_type === 'wishlist'; });
+                for (var i = 0; i < wishOps.length; i++) {
+                    var wo = wishOps[i];
+                    await syncWishlistWithServer(wo.intent, wo.product_id, wo.variant_id);
+                }
+                var hasCartOp = mine.some(function (o) { return o.op_type === 'cart_snapshot'; });
+                if (hasCartOp) {
+                    syncCartWithServer(readJsonList(CART_KEY));
                 }
             })
-            .catch(function () {});
-    }
+            .finally(function () {
+                _dtDraftReconciling = false;
+                try { localStorage.removeItem(LEASE_KEY); } catch {}
+            });
+    };
 
     function normalizeWishItem(p, fallbackId) {
         var id = parseInt((p && (p.product_id || p.id)) || fallbackId, 10);
@@ -1330,6 +1558,22 @@
     };
 
     function hydrateFromServer() {
+        enforceIdentityPartitionIsolation();
+        // If pending offline draft ops exist for this partition, reconcile them FIRST so stale server state never wipes offline edits
+        var idInfo = getDraftIdentity();
+        var pendingMine = readFallbackOps().filter(function (o) {
+            return o && o.partition === idInfo.partition;
+        });
+        if (pendingMine.length > 0 && navigator.onLine !== false) {
+            window.dtReconcilePendingDrafts();
+            return;
+        }
+        if (navigator.onLine === false) {
+            if (typeof window.dtUpdateOfflineNetBanner === 'function') {
+                window.dtUpdateOfflineNetBanner({ offline: true });
+            }
+            return;
+        }
         // Hydrate user-wise SQL cart across guest/customer/reseller/retailer/wholesale roles
         fetch('/api/cart.php?action=view', { credentials: 'same-origin' })
             .then(function (r) {

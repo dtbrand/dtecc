@@ -45,8 +45,8 @@ $page_title = "My Account — DT Brand's | Ethnic Luxury";
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($page_title); ?></title>
 
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#8A681F">
+    <link rel="manifest" href="/manifest.json?v=5">
+    <meta name="theme-color" content="#14110E">
 
     <!-- Google Fonts: Inter & Plus Jakarta Sans & Cinzel -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

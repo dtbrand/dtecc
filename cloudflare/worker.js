@@ -1642,9 +1642,9 @@ ${pdpBootstrapLines}
         ssrProdGuard = `<script>window.DT_LIVE_ACTIVE_PRODUCT_IDS=${safeJsonInline(activeProductIds)};</script>${staleCss}`;
     }
 
-    // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v4 manifest (icons + shortcuts)
+    // Upgrade any legacy theme-color/manifest links to obsidian #14110E + v5 manifest (icons + shortcuts)
     html = html
-        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=4"')
+        .replace(/href=["']\/manifest\.json(?:\?[^"']*)?["']/gi, 'href="/manifest.json?v=5"')
         .replace(/<meta\s+name=["']theme-color["']\s+content=["'][^"']*["']\s*\/?>/gi, '<meta name="theme-color" content="#14110E">');
 
     const lcpPreloadUrl =
@@ -1656,13 +1656,34 @@ ${pdpBootstrapLines}
             ? `<link rel="preload" as="image" href="${escapeHtml(String(lcpPreloadUrl))}" fetchpriority="high">`
             : '<link rel="preload" as="image" href="/assets/images/logo.webp">';
 
+    // Minimal startup CSS + guard injected at the VERY TOP of <head> BEFORE any blocking stylesheet
+    const earlyBootHead = [
+        '<style id="dtInstantSplashCss">' +
+            '@keyframes dtSplArcSpin{to{transform:rotate(360deg);}}' +
+            '@keyframes dtSplTextIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}' +
+            '@keyframes dtSplSweep{0%{background-position:120% 50%;}100%{background-position:-80% 50%;}}' +
+            '@keyframes dtSplFailOpen{0%,88%{opacity:1;visibility:visible;}100%{opacity:0;visibility:hidden;pointer-events:none;}}' +
+            'html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;color-scheme:dark;}' +
+            '#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 42%,rgba(242,188,85,0.11) 0%,rgba(42,33,22,0.55) 36%,#14110E 70%);background-color:#14110E;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;opacity:1;transition:opacity .15s ease-out;animation:dtSplFailOpen 1.35s ease-out forwards;will-change:opacity;}' +
+            '#dtAppSplash.is-done{opacity:0!important;pointer-events:none!important;animation:none!important;}' +
+            '.dt-spl-ring{width:76px;height:76px;flex:0 0 76px;display:block;animation:dtSplArcSpin 1.18s linear infinite;will-change:transform;}' +
+            '.dt-spl-ring-track{stroke:rgba(221,230,243,0.13);stroke-width:1.6;fill:none;}' +
+            '.dt-spl-arc-gold{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(242,188,85,0.55));}' +
+            '.dt-spl-arc-silver{fill:none;stroke-linecap:round;filter:drop-shadow(0 0 3.5px rgba(221,230,243,0.45));}' +
+            '.dt-spl-welcome{margin-top:26px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:11.5px;font-weight:500;letter-spacing:.34em;color:#C8D3E1;text-indent:.34em;line-height:1.2;opacity:0;animation:dtSplTextIn .28s ease-out .06s forwards;}' +
+            '.dt-spl-brand{margin-top:6px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:clamp(32px,9vw,38px);font-weight:800;letter-spacing:.01em;line-height:1.12;color:#F2BC55;background:linear-gradient(100deg,#F2BC55 0%,#F8E8B8 32%,#DDE6F3 52%,#F8E8B8 70%,#F2BC55 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;animation:dtSplTextIn .32s ease-out .12s forwards,dtSplSweep 1.1s ease-out .18s 1 both;}' +
+            '@media (prefers-reduced-motion:reduce){.dt-spl-ring{animation:none!important;}.dt-spl-welcome,.dt-spl-brand{opacity:1!important;transform:none!important;animation:none!important;}}' +
+            '</style>',
+        '<script>(function(){try{var p=location.pathname||"";var isPay=/checkout|payment|callback/i.test(p);var navT="";try{var ne=performance&&performance.getEntriesByType&&performance.getEntriesByType("navigation");navT=(ne&&ne[0]&&ne[0].type)||"";}catch(_e){}var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;var seen=false;try{seen=sessionStorage.getItem("dt_splash_shown")==="1";}catch(_e){}var refSame=false;try{refSame=!!document.referrer&&new URL(document.referrer).origin===location.origin;}catch(_e){}if(s&&!seen&&!isPay&&!refSame&&navT!=="back_forward"&&document.readyState==="loading"){document.documentElement.classList.add("dt-pwa-boot");}}catch(_e){}})();</script>',
+    ].join('\n');
+
     const pwaHeadTags = [
         !html.includes('rel="preconnect" href="https://fonts.googleapis.com"')
             ? '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
             : '<link rel="dns-prefetch" href="https://fonts.googleapis.com"><link rel="dns-prefetch" href="https://fonts.gstatic.com">',
         lcpPreloadTag,
         !html.includes('rel="manifest"') && !html.includes("rel='manifest'")
-            ? '<link rel="manifest" href="/manifest.json?v=4">'
+            ? '<link rel="manifest" href="/manifest.json?v=5">'
             : '',
         !html.includes('name="theme-color"')
             ? '<meta name="theme-color" content="#14110E">'
@@ -1673,17 +1694,14 @@ ${pdpBootstrapLines}
         !html.includes('apple-mobile-web-app-capable')
             ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             : '',
-        '<style id="dtInstantSplashCss">@keyframes dtSplSpin{to{transform:rotate(360deg);}}@keyframes dtSplShim{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}@keyframes dtSplBar{from{width:0%;}to{width:100%;}}html.dt-pwa-boot,html.dt-pwa-boot body{background:#14110E!important;}#dtAppSplash{position:fixed;inset:0;z-index:20000000;background:radial-gradient(circle at 50% 38%,#2A2116 0%,#14110E 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .22s ease,transform .22s ease;}#dtAppSplash.is-done{opacity:0;transform:scale(1.03);pointer-events:none;}.dt-spl-ring{position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;}.dt-spl-ring::before{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#D4AF37,#FFF2B2,#E5E7EB,#9CA3AF,#D4AF37);animation:dtSplSpin 1.6s linear infinite;}.dt-spl-ring img{position:relative;z-index:1;width:100px;height:100px;border-radius:50%;border:3px solid #14110E;object-fit:cover;background:#14110E;}.dt-spl-brand{font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:22px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#F5D061,#E5E7EB,#FFF7D1,#D4AF37,#F5D061);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dtSplShim 1.6s linear infinite;}.dt-spl-sub{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#CFC3A8;font-weight:700;}.dt-spl-bar{width:140px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}.dt-spl-bar span{display:block;height:100%;background:linear-gradient(90deg,#D4AF37,#F5D061,#E5E7EB);animation:dtSplBar .44s ease-out forwards;}</style>',
-        '<script>(function(){try{var s=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;if(s&&sessionStorage.getItem("dt_splash_shown")!=="1"){document.documentElement.classList.add("dt-pwa-boot");}}catch(e){}})();</script>',
     ]
         .filter(Boolean)
         .join('\n');
 
     const storeBrandJson = JSON.stringify(storeBrand).replace(/</g, '\\u003c');
-    const storeBrandUpper = escapeHtml(storeBrand.name.toUpperCase());
-    const storeBrandJsAttr = storeBrand.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    // Single owner for the exact welcome overlay: hollow 76px ring (gold #F2BC55 + silver #DDE6F3 tapered arcs) + Welcome + DT Brand
     const instantSplashBody =
-        `<script>(function(){try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;sessionStorage.setItem("dt_splash_shown","1");var el=document.createElement("div");el.id="dtAppSplash";el.innerHTML='<div class="dt-spl-ring"><img src="/assets/images/icon-192.png?v=3" alt="${storeBrandJsAttr}"></div><div class="dt-spl-brand">${storeBrandUpper}</div><div class="dt-spl-sub">Surat • Official Store</div><div class="dt-spl-bar"><span></span></div>';document.body.insertBefore(el,document.body.firstChild);setTimeout(function(){document.documentElement.classList.remove("dt-pwa-boot");el.classList.add("is-done");setTimeout(function(){el.remove();},240);},440);}catch(e){document.documentElement.classList.remove("dt-pwa-boot");}})();</script>`;
+        '<script>(function(){var dismissed=false,tFail=null,tRm=null;function cleanup(){if(tFail){clearTimeout(tFail);tFail=null;}document.removeEventListener("DOMContentLoaded",dismiss);window.removeEventListener("load",dismiss);window.removeEventListener("pageshow",onShow);window.removeEventListener("error",dismiss);}function dismiss(){if(dismissed)return;dismissed=true;cleanup();try{document.documentElement.classList.remove("dt-pwa-boot");}catch(_e){}var el=document.getElementById("dtAppSplash");if(!el)return;el.style.pointerEvents="none";el.classList.add("is-done");tRm=setTimeout(function(){try{if(el&&el.parentNode)el.parentNode.removeChild(el);}catch(_e){}if(tRm){clearTimeout(tRm);tRm=null;}},160);}function onShow(ev){if(ev&&ev.persisted)dismiss();}window.__dtDismissSplash=dismiss;try{if(!document.documentElement.classList.contains("dt-pwa-boot"))return;try{sessionStorage.setItem("dt_splash_shown","1");}catch(_e){}var el=document.createElement("div");el.id="dtAppSplash";el.setAttribute("role","status");el.setAttribute("aria-live","polite");el.setAttribute("aria-label","Loading DT Brand");el.innerHTML=\'<svg class="dt-spl-ring" viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="dtSplG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#F2BC55" stop-opacity="0"/><stop offset="60%" stop-color="#F2BC55" stop-opacity="0.72"/><stop offset="100%" stop-color="#F2BC55" stop-opacity="1"/></linearGradient><linearGradient id="dtSplS" x1="100%" y1="100%" x2="0%" y2="100%"><stop offset="0%" stop-color="#DDE6F3" stop-opacity="0"/><stop offset="60%" stop-color="#DDE6F3" stop-opacity="0.68"/><stop offset="100%" stop-color="#DDE6F3" stop-opacity="1"/></linearGradient></defs><circle class="dt-spl-ring-track" cx="40" cy="40" r="35"/><path class="dt-spl-arc-gold" d="M 40 5 A 35 35 0 0 1 73 28.5" stroke="url(#dtSplG)" stroke-width="2.9"/><path class="dt-spl-arc-silver" d="M 40 75 A 35 35 0 0 1 7 51.5" stroke="url(#dtSplS)" stroke-width="2.9"/></svg><div class="dt-spl-welcome">Welcome</div><div class="dt-spl-brand">DT Brand</div>\';document.body.insertBefore(el,document.body.firstChild);if(document.readyState!=="loading"){dismiss();return;}document.addEventListener("DOMContentLoaded",dismiss,{once:true});window.addEventListener("load",dismiss,{once:true});window.addEventListener("pageshow",onShow);window.addEventListener("error",dismiss,{once:true});tFail=setTimeout(dismiss,900);}catch(_e){dismiss();}})();</script>';
 
     if (templateName !== 'index.html') {
         html = stripElementById(html, 'dtMasterFooter', 'footer');
@@ -1700,6 +1718,7 @@ ${pdpBootstrapLines}
     if (html.indexOf('dtCustomizerThemeTokens') !== -1) {
         html = html.replace(/<style\s+id=["']dtCustomizerThemeTokens["'][^>]*>[\s\S]*?<\/style>/gi, '');
     }
+    html = html.replace(/<head([^>]*)>/i, `<head$1>\n${earlyBootHead}`);
     html = injectBeforeFirstTag(
         html,
         '</head>',
@@ -1708,11 +1727,11 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported checkout surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi4');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi5');
     if (!html.includes('dt-storefront-live.js')) {
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd11" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd12" defer></script>');
     } else {
-        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd11');
+        html = html.replace(/\/assets\/js\/dt-storefront-live\.js(?:\?[^"']*)?/g, '/assets/js/dt-storefront-live.js?v=spd12');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load

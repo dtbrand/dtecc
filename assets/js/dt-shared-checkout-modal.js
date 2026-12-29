@@ -143,6 +143,10 @@
             showCoNotice('Your shopping bag is empty! Add items to checkout.', false);
             return;
         }
+        if (typeof window.dtRequireOnlineForAction === 'function' && !window.dtRequireOnlineForAction('checkout and payment')) {
+            showCoNotice('Internet connection required for checkout. Your bag stays safely saved on this device.', false);
+            return;
+        }
 
         // Wave 65: Strict login gate before opening Checkout modal for Guests (cart stays saved in localStorage)
         var authUser =

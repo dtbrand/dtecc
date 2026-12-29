@@ -24,8 +24,8 @@ $wishCsrf = \DTBrand\Auth::generateCsrfToken();
         window.DT_CURRENT_USER = <?= json_encode($wishUser ? ['id' => (int)$wishUser['id'], 'name' => (string)($wishUser['name'] ?? ''), 'type' => strtolower((string)($wishUser['type'] ?? 'customer'))] : null, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     </script>
     <title><?= $page_title ?> — DT Brand's Pure Silk</title>
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#8A681F">
+    <link rel="manifest" href="/manifest.json?v=5">
+    <meta name="theme-color" content="#14110E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">

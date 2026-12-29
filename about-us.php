@@ -48,8 +48,8 @@ $pageTitle = "About Our Heritage — DT Brand's & Jai Hanuman Tex Surat";
     <meta name="description" content="<?= htmlspecialchars($aboutMetaDesc, ENT_QUOTES, 'UTF-8') ?>" />
     <title><?= htmlspecialchars($pageTitle) ?></title>
 
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#8A681F">
+    <link rel="manifest" href="/manifest.json?v=5">
+    <meta name="theme-color" content="#14110E">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
