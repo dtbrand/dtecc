@@ -1637,7 +1637,7 @@
         } catch { /* Optional portal widgets must not interrupt checkout. */ }
 
         if (activePaymentMethod === 'whatsapp') {
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }
     }
 

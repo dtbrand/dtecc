@@ -2988,7 +2988,7 @@
             `Please confirm lot availability, dispatch turnaround and proforma payment details.`;
 
         var waUrl = `https://api.whatsapp.com/send?phone=917046363528&text=${encodeURIComponent(text)}`;
-        window.open(waUrl, '_blank');
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
     };
 
     /* ── Wholesaler Wishlist Controller ── */
@@ -3045,7 +3045,7 @@
             `\n` +
             `Explore live wholesale portal: ${window.location.origin}/wholesale.php`;
         var waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-        window.open(waUrl, '_blank');
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
     };
 
     /* ── Global Product Card Share Function (Matches shop.php Smart Share) ── */
@@ -3083,7 +3083,7 @@
                         '/product.php?id=' +
                         p.id
                 );
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }
     };
 

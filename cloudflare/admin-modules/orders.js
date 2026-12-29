@@ -696,7 +696,7 @@
                                     '<div style="display:flex; gap:8px; margin-top:4px;">' +
                                     '  <a href="' +
                                     esc(waHref) +
-                                    '" target="_blank" class="dt-btn dt-btn-emerald" style="flex:1; height:30px; font-size:11px; justify-content:center;">WhatsApp</a>' +
+                                    '" target="_blank" rel="noopener noreferrer" class="dt-btn dt-btn-emerald" style="flex:1; height:30px; font-size:11px; justify-content:center;">WhatsApp</a>' +
                                     '  <a href="/admin/orders/ledger.php?id=' +
                                     encodeURIComponent(ordNum) +
                                     '" class="dt-btn dt-btn-pale" style="flex:1; height:30px; font-size:11px; justify-content:center;">Ledger</a>' +

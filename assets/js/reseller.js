@@ -3040,7 +3040,7 @@ function openQuickOrderModal(prodOrId) {
         `Please confirm lot availability, dispatch turnaround and proforma payment details.`;
 
     var waUrl = `https://api.whatsapp.com/send?phone=917046363528&text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
 /* ── Reseller Wishlist Controller ── */
@@ -3097,7 +3097,7 @@ function shareWholesaleProduct(prod) {
         `\n` +
         `Explore live reseller portal: ${window.location.origin}/reseller.php`;
     var waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
 /* ── Global Product Card Share Function (Matches shop.php Smart Share) ── */
@@ -3135,7 +3135,7 @@ function shareProductCard(productId) {
                     '/product.php?id=' +
                     p.id
             );
-        window.open(waUrl, '_blank');
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
     }
 }
 
@@ -6091,7 +6091,7 @@ function sendCustomerWhatsAppFollowup(custId, customTaskNote) {
         " (DT Brand's Reseller)";
 
     var url = 'https://wa.me/91' + phone + '?text=' + encodeURIComponent(text);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 // 14. Render Dashboard CRM Widgets
@@ -6374,7 +6374,7 @@ Would you like me to share the latest catalog?
 Warm regards,
 ${senderName} (Reseller Partner)`;
     var url = 'https://api.whatsapp.com/send?phone=91' + phone + '&text=' + encodeURIComponent(text);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 // 17. CSV / Excel Exports
@@ -7233,7 +7233,7 @@ function pitchProductToCustomerWhatsApp(custId, prodId) {
     text += '\n\nWarm regards' + (senderName ? ',\n*' + senderName + '*' : '');
 
     var url = 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(text);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
     if (typeof showWsToast === 'function') {
         showWsToast(' Opening WhatsApp pitch for ' + c.name + '...');
     }
@@ -7300,7 +7300,7 @@ function bulkWhatsAppCustomers() {
         var cleanPhone = first.whatsapp || first.mobile;
         cleanPhone = cleanPhone.replace(/[^0-9]/g, '');
         if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
-        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
+        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
         showWsToast(' Opened WhatsApp broadcast for ' + selected.length + ' selected customers!');
     };
     var defMsg =

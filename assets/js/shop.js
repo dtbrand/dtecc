@@ -153,7 +153,7 @@
                 encodeURIComponent(
                     'Check out ' + p.name + " at DT Brand's: " + window.location.origin + '/product.php?id=' + p.id
                 );
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }
     };
 

@@ -401,7 +401,7 @@
         // 3. Launch WhatsApp in 1 Click!
         setTimeout(function() {
             var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(formattedText);
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }, 600);
     };
 

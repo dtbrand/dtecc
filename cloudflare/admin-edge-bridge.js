@@ -318,7 +318,7 @@
                     const res = await fetch('/api/system/backup.php', { method: 'POST' }).then((r) => r.json());
                     if (res && res.success && res.backup?.url) {
                         notify('D1 cloud backup created: ' + res.backup.filename);
-                        window.open(res.backup.url, '_blank');
+                        window.open(res.backup.url, '_blank', 'noopener,noreferrer');
                     } else {
                         notify((res && res.message) || 'Backup failed', 'error');
                     }
@@ -2416,7 +2416,7 @@
                                           <div style="font-size:12px;color:#475569;margin-top:2px;"><strong>Handle:</strong> ${escHtml(c.handle || 'Direct Link')} &bull; <code style="font-size:11px;">${url}</code></div>
                                       </div>
                                       <div style="display:flex;align-items:center;gap:8px;">
-                                          <a href="${url}" target="_blank" class="dt-btn-pale" style="font-size:11.5px;">Verify Link</a>
+                                          <a href="${url}" target="_blank" rel="noopener noreferrer" class="dt-btn-pale" style="font-size:11.5px;">Verify Link</a>
                                           <button type="button" class="dt-btn-danger" data-edge-del-chan="${id}" style="font-size:11.5px;">Delete</button>
                                       </div>
                                   </div>`;
@@ -2461,7 +2461,7 @@
                                           <div style="background:#E5DDD5;padding:12px;border-radius:8px;border:1px solid #D1D5DB;"><div class="dt-wa-bubble">${escHtml(body)}</div></div>
                                       </div>
                                       <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #F1F5F9;padding-top:10px;">
-                                          <a href="${waUrl}" target="_blank" class="dt-btn-emerald" style="font-size:11px;">Test on WhatsApp</a>
+                                          <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="dt-btn-emerald" style="font-size:11px;">Test on WhatsApp</a>
                                           <button type="button" class="dt-btn-danger" data-edge-del-tpl="${id}" style="font-size:11px;">Delete</button>
                                       </div>
                                   </div>`;

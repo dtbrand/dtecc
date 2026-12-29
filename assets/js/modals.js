@@ -275,7 +275,7 @@
         text += '\nTotal Order Value: ₹' + grand.toLocaleString('en-IN');
         text += '\nPlease share payment QR and dispatch details.';
 
-        window.open('https://wa.me/917046363528?text=' + encodeURIComponent(text), '_blank');
+        window.open('https://wa.me/917046363528?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
     };
 
     // ════════════ 2. WISHLIST DRAWER ════════════
@@ -1242,7 +1242,7 @@
     window.shareOnWhatsAppDirect = function () {
         var preview = document.getElementById('dtShareTextPreview');
         var msg = preview ? preview.value : 'Check out this saree!';
-        window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
+        window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
     };
 
     // ════════════ 7. REELS MODAL ════════════

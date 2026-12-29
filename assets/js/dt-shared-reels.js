@@ -981,7 +981,7 @@
                     var msg = 'Hello ' + getBrandName() + ', I am watching your Reel for ' + pName +
                         (pPrice > 0 ? ' (₹' + pPrice.toLocaleString('en-IN') + ')' : '') +
                         '. Please share availability & details.\n' + pUrl;
-                    window.open('https://api.whatsapp.com/send?phone=' + getWhatsAppNumber() + '&text=' + encodeURIComponent(msg), '_blank');
+                    window.open('https://api.whatsapp.com/send?phone=' + getWhatsAppNumber() + '&text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
                 });
             }
 

@@ -2212,7 +2212,7 @@
                                           esc(f.date || '') +
                                           '</span><div class="dt-media-actions-bar"><a href="' +
                                           esc(fUrl) +
-                                          '" target="_blank" class="dt-media-btn-pill" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;">View</a><button type="button" class="dt-media-btn-pill" onclick="copyMediaUrl(\'' +
+                                          '" target="_blank" rel="noopener noreferrer" class="dt-media-btn-pill" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;">View</a><button type="button" class="dt-media-btn-pill" onclick="copyMediaUrl(\'' +
                                           escJs(fUrl) +
                                           '\')" style="background:#FAF5E8;border-color:#D4AF37;color:#8A681F;">Copy URL</button><button type="button" class="dt-media-btn-pill" onclick="deleteMediaFile(\'' +
                                           escJs(fname) +

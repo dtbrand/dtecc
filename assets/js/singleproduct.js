@@ -1697,7 +1697,7 @@
         window.showToast('Opening WhatsApp to confirm your order...');
 
         setTimeout(function () {
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }, 250);
     };
 
