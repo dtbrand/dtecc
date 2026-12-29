@@ -2067,7 +2067,7 @@ if (isset($active_subnav) && !empty($active_subnav)) {
     ?>
     <div class="adm-sidebar-footer" id="admSidebarFooter">
         <div class="adm-side-user-card" onclick="if(typeof switchAdmTab==='function'){ switchAdmTab('settings'); } else { window.location.href='/admin/settings/'; }" title="Admin Account Settings">
-            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="<?= htmlspecialchars($sbAdminName) ?>" class="adm-side-user-avatar">
+            <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="<?= htmlspecialchars($sbAdminName) ?>" class="adm-side-user-avatar">
             <div class="adm-side-user-details">
                 <div class="adm-side-user-name" id="admSbAdminName"><?= htmlspecialchars($sbAdminName) ?></div>
                 <div class="adm-side-user-role" id="admSbAdminRole"><?= htmlspecialchars($sbAdminRole) ?></div>

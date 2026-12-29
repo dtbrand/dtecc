@@ -111,7 +111,7 @@ $active_subnav = "banners";
                                 </div>
                             </div>
                             <div class="dt-upload-zone" onclick="document.getElementById('deskBannerUpload').click()" style="padding:12px;">
-                                <img id="deskBannerPreview" src="/assets/images/product1.png" style="width:100%; height:90px; object-fit:cover; border-radius:4px; margin-bottom:6px; border:1px solid #e2e8f0;">
+                                <img id="deskBannerPreview" src="/assets/images/product1.webp" style="width:100%; height:90px; object-fit:cover; border-radius:4px; margin-bottom:6px; border:1px solid #e2e8f0;">
                                 <input type="file" id="deskBannerUpload" accept="image/*" style="display:none;" onchange="window.DT_CATALOGUE.previewImage(this, 'deskBannerPreview', 'liveDeskImg')">
                                 <span style="font-size:11px; font-weight:700; color:#8A681F;">Click to Upload / Change Desktop Banner Image</span>
                             </div>
@@ -144,7 +144,7 @@ $active_subnav = "banners";
                                 </div>
                             </div>
                             <div class="dt-upload-zone" onclick="document.getElementById('mobileBannerUpload').click()" style="padding:12px;">
-                                <img id="mobileBannerPreview" src="/assets/images/product2.png" style="width:100%; max-width:240px; height:110px; object-fit:cover; border-radius:6px; margin:0 auto 6px auto; display:block; border:1px solid #e2e8f0;">
+                                <img id="mobileBannerPreview" src="/assets/images/product2.webp" style="width:100%; max-width:240px; height:110px; object-fit:cover; border-radius:6px; margin:0 auto 6px auto; display:block; border:1px solid #e2e8f0;">
                                 <input type="file" id="mobileBannerUpload" accept="image/*" style="display:none;" onchange="window.DT_CATALOGUE.previewImage(this, 'mobileBannerPreview', 'liveMobImg')">
                                 <span style="font-size:11px; font-weight:700; color:#8A681F;">Click to Upload Dedicated Mobile Banner Image</span>
                             </div>
@@ -214,7 +214,7 @@ $active_subnav = "banners";
 
                         <!-- Desktop View Container -->
                         <div id="prevBoxDesk" style="display:none; width:100%; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden; background:#181512;">
-                            <img src="/assets/images/product1.png" id="liveDeskImg" style="width:100%; height:90px; object-fit:cover; display:block;">
+                            <img src="/assets/images/product1.webp" id="liveDeskImg" style="width:100%; height:90px; object-fit:cover; display:block;">
                         </div>
 
                         <!-- Authentic Mobile Phone View Container -->
@@ -226,7 +226,7 @@ $active_subnav = "banners";
                                     <span style="font-size:8px; background:#D4AF37; color:#181512; padding:1px 4px; border-radius:3px;">SURAT B2B</span>
                                 </div>
                                 <div class="dt-mobile-banner-slot" id="mobBannerSlot">
-                                    <img src="/assets/images/product2.png" id="liveMobImg" alt="Mobile Banner">
+                                    <img src="/assets/images/product2.webp" id="liveMobImg" alt="Mobile Banner">
                                 </div>
                                 <div class="dt-mobile-banner-dots">
                                     <span class="dt-mobile-dot active"></span>
@@ -237,11 +237,11 @@ $active_subnav = "banners";
                                     <div style="font-size:9px; font-weight:800; color:#181512; margin-bottom:4px; display:flex; align-items:center; gap:3px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2.2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg><span>SURAT READY STOCK LOTS</span></div>
                                     <div class="dt-mobile-mini-grid">
                                         <div class="dt-mobile-mini-card">
-                                            <img src="/assets/images/product1.png">
+                                            <img src="/assets/images/product1.webp">
                                             <div style="font-size:8px; font-weight:700; color:#15803D;">₹2,850 <small style="color:#64748b;">(Wholesale)</small></div>
                                         </div>
                                         <div class="dt-mobile-mini-card">
-                                            <img src="/assets/images/product3.png">
+                                            <img src="/assets/images/product3.webp">
                                             <div style="font-size:8px; font-weight:700; color:#15803D;">₹3,200 <small style="color:#64748b;">(Wholesale)</small></div>
                                         </div>
                                     </div>

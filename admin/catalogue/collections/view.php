@@ -42,7 +42,7 @@ if ($pdoCol !== null && !Database::isMockMode() && $coll_id > 0) {
                 'valuation' => $valTxt,
                 'views' => '—',
                 'growth' => 'view tracking not wired',
-                'image' => (string)($row['image_url'] ?? '/assets/images/product1.png'),
+                'image' => (string)($row['image_url'] ?? '/assets/images/product1.webp'),
             ];
         }
     } catch (\Throwable $e) {}
@@ -57,7 +57,7 @@ if ($coll === null) {
         'valuation' => '₹0',
         'views' => '—',
         'growth' => 'view tracking not wired',
-        'image' => '/assets/images/product1.png',
+        'image' => '/assets/images/product1.webp',
     ];
 }
 ?>
@@ -85,7 +85,7 @@ if ($coll === null) {
 
             <div class="wp-heading-wrap" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <img src="<?php echo htmlspecialchars($coll['image']); ?>" onerror="this.src='/assets/images/product1.png';" style="width:48px; height:48px; border-radius:6px; object-fit:cover; border:1px solid #D4AF37;">
+                    <img src="<?php echo htmlspecialchars($coll['image']); ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:48px; height:48px; border-radius:6px; object-fit:cover; border:1px solid #D4AF37;">
                     <div>
                         <h1 class="wp-heading-inline" style="font-size:20px; font-weight:800; color:#181512; margin:0;"><?php echo htmlspecialchars($coll['title']); ?></h1>
                         <div style="font-size:11.5px; color:#64748b; margin-top:2px;">

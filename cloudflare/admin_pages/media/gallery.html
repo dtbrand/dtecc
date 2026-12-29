@@ -1641,7 +1641,7 @@
     <!-- ══ SIDEBAR FOOTER: ADMIN IDENTITY & LOGOUT BUTTON ══ -->
         <div class="adm-sidebar-footer" id="admSidebarFooter">
         <div class="adm-side-user-card" onclick="if(typeof switchAdmTab==='function'){ switchAdmTab('settings'); } else { window.location.href='/admin/settings/'; }" title="Admin Account Settings">
-            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-side-user-avatar">
+            <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-side-user-avatar">
             <div class="adm-side-user-details">
                 <div class="adm-side-user-name" id="admSbAdminName">DT Brand Admin</div>
                 <div class="adm-side-user-role" id="admSbAdminRole">Super Admin</div>
@@ -2487,7 +2487,7 @@
             <!-- Admin Profile Dropdown Container -->
             <div class="adm-hdr-profile-wrap" id="admHdrProfileWrap">
                 <button type="button" class="adm-hdr-profile" id="admHdrProfileBtn" onclick="window.toggleAdmProfileDropdown(event);" title="Account & Session Menu" aria-haspopup="true" aria-expanded="false">
-                    <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-hdr-avatar">
+                    <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-hdr-avatar">
                     <div class="adm-hdr-user-text">
                         <span class="adm-hdr-name" id="admHdrAdminName">DT Brand Admin</span>
                         <span class="adm-hdr-title" id="admHdrAdminRole">Super Admin</span>
@@ -2498,7 +2498,7 @@
                 <!-- Next-Level Luxury Profile Dropdown Menu -->
                 <div class="adm-profile-dropdown-menu" id="admProfileDropdownMenu" style="display: none;">
                     <div class="adm-dd-header">
-                        <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-dd-avatar">
+                        <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-dd-avatar">
                         <div class="adm-dd-identity">
                             <div class="adm-dd-name" id="admDdAdminName">DT Brand Admin</div>
                             <div class="adm-dd-email" id="admDdAdminEmail">admin@yourdomain.com</div>
@@ -2800,7 +2800,7 @@ window.showToast = window.showToast || function(msg, type) {
             prods.forEach(p => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">
@@ -3232,7 +3232,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <div class="dt-gallery-grid" id="dtGalleryGrid">
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/banner-wholesale.png" alt="banner-wholesale.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/banner-wholesale.png" alt="banner-wholesale.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3256,7 +3256,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/brand-logo.png" alt="brand-logo.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/brand-logo.png" alt="brand-logo.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3280,7 +3280,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/hero-banner-mobile.png" alt="hero-banner-mobile.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/hero-banner-mobile.png" alt="hero-banner-mobile.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3304,7 +3304,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/hero-banner.png" alt="hero-banner.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/hero-banner.png" alt="hero-banner.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3328,7 +3328,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/logo.png" alt="logo.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/logo.png" alt="logo.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3352,7 +3352,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/no-image.svg" alt="no-image.svg" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/no-image.svg" alt="no-image.svg" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">SVG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3376,7 +3376,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/placeholder-product.svg" alt="placeholder-product.svg" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/placeholder-product.svg" alt="placeholder-product.svg" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">SVG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3400,7 +3400,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product1.png" alt="product1.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product1.png" alt="product1.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3424,7 +3424,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product1.webp" alt="product1.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product1.webp" alt="product1.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3448,7 +3448,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product2.png" alt="product2.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product2.png" alt="product2.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3472,7 +3472,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product2.webp" alt="product2.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product2.webp" alt="product2.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3496,7 +3496,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product3.png" alt="product3.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product3.png" alt="product3.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3520,7 +3520,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product3.webp" alt="product3.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product3.webp" alt="product3.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3544,7 +3544,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product4.png" alt="product4.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product4.png" alt="product4.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3568,7 +3568,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product4.webp" alt="product4.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product4.webp" alt="product4.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3592,7 +3592,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product5.png" alt="product5.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product5.png" alt="product5.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3616,7 +3616,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product5.webp" alt="product5.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product5.webp" alt="product5.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3640,7 +3640,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product6.png" alt="product6.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product6.png" alt="product6.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3664,7 +3664,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product6.webp" alt="product6.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product6.webp" alt="product6.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3688,7 +3688,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product7.png" alt="product7.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product7.png" alt="product7.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3712,7 +3712,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product7.webp" alt="product7.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product7.webp" alt="product7.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3736,7 +3736,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product8.png" alt="product8.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product8.png" alt="product8.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3760,7 +3760,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/product8.webp" alt="product8.webp" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/product8.webp" alt="product8.webp" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">WEBP</span>
                             </div>
                             <div class="dt-asset-body">
@@ -3784,7 +3784,7 @@ window.showToast = window.showToast || function(msg, type) {
                         </article>
                                             <article class="dt-asset-card" data-folder="Root Gallery">
                             <div class="dt-asset-preview">
-                                                                    <img src="/assets/images/profile.png" alt="profile.png" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                                                    <img src="/assets/images/profile.png" alt="profile.png" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                                                 <span class="dt-asset-badge">PNG</span>
                             </div>
                             <div class="dt-asset-body">

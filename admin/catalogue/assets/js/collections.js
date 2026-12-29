@@ -33,7 +33,7 @@ window.DT_COLLECTIONS = {
         const safePrice = this._esc(price);
         item.innerHTML = `
             <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                <img src="${safeImg}" onerror="this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
+                <img src="${safeImg}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
                 <div style="min-width:0;">
                     <strong>${safeTitle}</strong>
                     <div style="font-size:10px; color:#64748b;">${safeSku} • ${safePrice}</div>

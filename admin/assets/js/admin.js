@@ -669,7 +669,7 @@
             matchingProds.forEach((p) => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">
@@ -1291,7 +1291,7 @@
                     </td>
                     <td>
                         <div class="adm-table-prod-cell">
-                            <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-prod-thumb">
+                            <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-prod-thumb">
                             <div class="adm-prod-meta">
                                 <a href="/admin/products/view.php?id=${p.id}" class="adm-prod-title" style="color:#181512; text-decoration:none; font-weight:700;">${p.name}</a>
                                 <span class="adm-prod-sub">SKU: ${p.sku} | HSN: ${p.hsn} | Fabric: ${p.fabric}</span>

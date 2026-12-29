@@ -48,7 +48,7 @@ try {
                     ?>
                     <div class="dt-banner-card" data-banner-id="<?= $bid ?>">
                         <div class="dt-banner-preview-box">
-                            <img src="<?= htmlspecialchars($bImg, ENT_QUOTES, 'UTF-8') ?>" class="dt-banner-preview" alt="<?= htmlspecialchars($bTitle, ENT_QUOTES, 'UTF-8') ?>" onerror="this.src='/assets/images/no-image.svg';">
+                            <img src="<?= htmlspecialchars($bImg, ENT_QUOTES, 'UTF-8') ?>" class="dt-banner-preview" alt="<?= htmlspecialchars($bTitle, ENT_QUOTES, 'UTF-8') ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         </div>
                         <div class="dt-banner-content">
                             <div style="display:flex; justify-content:space-between; align-items:center;">

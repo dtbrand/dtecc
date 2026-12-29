@@ -51,7 +51,7 @@ try {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, '<?= $childBoxId ?>')">−</button>
-                        <img src="<?= htmlspecialchars($cimg) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="<?= htmlspecialchars($cimg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=<?= $cid ?>" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;"><?= htmlspecialchars($cname) ?></a>
                             <?php if ($cfeat): ?><span class="dt-badge gold" style="font-size:9.5px; margin-left:6px;">Featured</span><?php endif; ?>
@@ -85,7 +85,7 @@ try {
                                         <span class="dt-tree-drag-handle" title="Drag to reorder with mouse">
                                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                                         </span>
-                                        <img src="<?= htmlspecialchars($simg) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:22px; height:22px; border-radius:3px; object-fit:cover;">
+                                        <img src="<?= htmlspecialchars($simg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:22px; height:22px; border-radius:3px; object-fit:cover;">
                                         <span style="font-weight:600; font-size:12px;"><?= htmlspecialchars($sname) ?></span>
                                     </div>
                                     <div class="dt-tree-actions" style="display:flex; align-items:center; gap:6px;">

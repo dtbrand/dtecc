@@ -46,7 +46,7 @@ if ($pdo !== null && !Database::isMockMode()) {
                 'wholesale' => '₹' . number_format($pWholesale),
                 'stock' => $pStock,
                 'status' => $pStock > 10 ? 'In Stock' : ($pStock > 0 ? 'Low Stock' : 'Out of Stock'),
-                'img' => $v['image'] ?: ($v['primary_image'] ?: '/assets/images/product1.png')
+                'img' => $v['image'] ?: ($v['primary_image'] ?: '/assets/images/product1.webp')
             ];
         }
     } catch (\Throwable $e) {
@@ -62,7 +62,7 @@ if (empty($variants_matrix)) {
         $pPrice = (float)($prod['price'] ?? 4490);
         $pWholesale = (float)($prod['wholesale_price'] ?? round($pPrice * 0.65));
         $pStock = (int)($prod['stock_qty'] ?? 15);
-        $pImg = $prod['image'] ?? '/assets/images/product1.png';
+        $pImg = $prod['image'] ?? '/assets/images/product1.webp';
 
         $variants_matrix[] = [
             'id' => (int)($pId * 10 + 1),
@@ -245,7 +245,7 @@ if (empty($variants_matrix)) {
                                 <input type="checkbox" class="variant-row-check" value="<?= (int)$v['id'] ?>" style="cursor:pointer; width:15px; height:15px;">
                             </td>
                             <td style="padding:8px 8px;">
-                                <img src="<?php echo htmlspecialchars($v['img']); ?>" onerror="this.src='/assets/images/product1.png';" style="width:38px; height:38px; object-fit:cover; border-radius:4px; border:1px solid #D4AF37; display:block;">
+                                <img src="<?php echo htmlspecialchars($v['img']); ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:38px; height:38px; object-fit:cover; border-radius:4px; border:1px solid #D4AF37; display:block;">
                             </td>
                             <td style="padding:10px 12px;">
                                 <a href="/admin/products/edit.php?id=<?php echo $v['parent_id']; ?>" style="font-size:13px; font-weight:700; color:#181512; text-decoration:none;">

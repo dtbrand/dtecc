@@ -18,7 +18,7 @@ $c_start = (isset($collection['start_date']) && !empty($collection['start_date']
 $c_end = isset($collection['end_date']) ? (string)$collection['end_date'] : '';
 $c_active = isset($collection['active']) ? (!empty($collection['active'])) : true;
 $c_featured = isset($collection['featured']) ? (!empty($collection['featured'])) : false;
-$c_img = !empty($collection['image_url']) ? (string)$collection['image_url'] : '/assets/images/product1.png';
+$c_img = !empty($collection['image_url']) ? (string)$collection['image_url'] : '/assets/images/product1.webp';
 
 $assignedIds = [];
 if (!empty($collection['product_ids_json'])) {
@@ -92,7 +92,7 @@ $assignedProdsList = array_values(array_filter($catalogProds, function ($p) use 
                             ?>
                             <div class="dt-assign-item" data-prod-id="<?= $cpId ?>" onclick="window.DT_COLLECTIONS.addProductToCollection(<?= $cpId ?>, '<?= htmlspecialchars(addslashes($cpName), ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars(addslashes($cpSku), ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars(addslashes($cpPrice), ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars(addslashes($cpImg), ENT_QUOTES, 'UTF-8') ?>')">
                                 <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                                    <img src="<?= htmlspecialchars($cpImg) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
+                                    <img src="<?= htmlspecialchars($cpImg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
                                     <div style="min-width:0;">
                                         <strong style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= htmlspecialchars($cpName) ?></strong>
                                         <div style="font-size:10px; color:#64748b;"><?= htmlspecialchars($cpSku) ?> • <?= htmlspecialchars($cpPrice) ?></div>
@@ -121,7 +121,7 @@ $assignedProdsList = array_values(array_filter($catalogProds, function ($p) use 
                             ?>
                             <div class="dt-assign-item" id="assigned-prod-<?= $apId ?>" data-prod-id="<?= $apId ?>">
                                 <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                                    <img src="<?= htmlspecialchars($apImg) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
+                                    <img src="<?= htmlspecialchars($apImg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:28px; height:28px; border-radius:4px; object-fit:cover; flex-shrink:0;">
                                     <div style="min-width:0;">
                                         <strong><?= htmlspecialchars($apName) ?></strong>
                                         <div style="font-size:10px; color:#64748b;"><?= htmlspecialchars($apSku) ?> • <?= htmlspecialchars($apPrice) ?></div>
@@ -150,7 +150,7 @@ $assignedProdsList = array_values(array_filter($catalogProds, function ($p) use 
             <div class="dt-form-group">
                 <label class="dt-form-label">Collection Banner Image</label>
                 <div class="dt-upload-zone" onclick="document.getElementById('collBannerUpload').click()" style="padding:10px;">
-                    <img id="collBannerPreview" src="<?= htmlspecialchars($c_img) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:100%; height:70px; object-fit:cover; border-radius:4px; margin-bottom:6px; display:block;">
+                    <img id="collBannerPreview" src="<?= htmlspecialchars($c_img) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:100%; height:70px; object-fit:cover; border-radius:4px; margin-bottom:6px; display:block;">
                     <input type="file" id="collBannerUpload" accept="image/*" style="display:none;" onchange="window.DT_CATALOGUE.previewImage(this, 'collBannerPreview', 'collImageUrl')">
                     <span style="font-size:11px; font-weight:700; color:#8A681F;">Upload Collection Banner</span>
                 </div>

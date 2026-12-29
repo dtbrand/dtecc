@@ -655,7 +655,7 @@ $admHdrUserRole = ucwords(str_replace('_', ' ', trim((string)($admHdrSessionUser
             <!-- Admin Profile Dropdown Container -->
             <div class="adm-hdr-profile-wrap" id="admHdrProfileWrap">
                 <button type="button" class="adm-hdr-profile" id="admHdrProfileBtn" onclick="window.toggleAdmProfileDropdown(event);" title="Account & Session Menu" aria-haspopup="true" aria-expanded="false">
-                    <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="<?= htmlspecialchars($admHdrUserName) ?>" class="adm-hdr-avatar">
+                    <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="<?= htmlspecialchars($admHdrUserName) ?>" class="adm-hdr-avatar">
                     <div class="adm-hdr-user-text">
                         <span class="adm-hdr-name" id="admHdrAdminName"><?= htmlspecialchars($admHdrUserName) ?></span>
                         <span class="adm-hdr-title" id="admHdrAdminRole"><?= htmlspecialchars($admHdrUserRole) ?></span>
@@ -666,7 +666,7 @@ $admHdrUserRole = ucwords(str_replace('_', ' ', trim((string)($admHdrSessionUser
                 <!-- Next-Level Luxury Profile Dropdown Menu -->
                 <div class="adm-profile-dropdown-menu" id="admProfileDropdownMenu" style="display: none;">
                     <div class="adm-dd-header">
-                        <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="<?= htmlspecialchars($admHdrUserName) ?>" class="adm-dd-avatar">
+                        <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="<?= htmlspecialchars($admHdrUserName) ?>" class="adm-dd-avatar">
                         <div class="adm-dd-identity">
                             <div class="adm-dd-name" id="admDdAdminName"><?= htmlspecialchars($admHdrUserName) ?></div>
                             <div class="adm-dd-email" id="admDdAdminEmail"><?= htmlspecialchars($admHdrUserEmail) ?></div>
@@ -998,7 +998,7 @@ window.showToast = window.showToast || function(msg, type) {
             prods.forEach(p => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">

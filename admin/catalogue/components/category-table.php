@@ -78,7 +78,7 @@ try {
                     ?>
                     <tr id="cat-row-<?= $catId ?>" data-cat-id="<?= $catId ?>" data-status="<?= $catStatus ?>">
                         <td style="text-align:center;"><input type="checkbox" class="cat-row-chk" value="<?= $catId ?>"></td>
-                        <td><img src="<?= htmlspecialchars($catImg) ?>" onerror="this.src='/assets/images/product1.png';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #e2e8f0;"></td>
+                        <td><img src="<?= htmlspecialchars($catImg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #e2e8f0;"></td>
                         <td>
                             <a href="/admin/catalogue/categories/view.php?id=<?= $catId ?>" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;"><?= htmlspecialchars($catName) ?></a>
                             <div style="font-size:11px; color:#64748b; margin-top:2px;"><?= htmlspecialchars($shortDesc) ?></div>

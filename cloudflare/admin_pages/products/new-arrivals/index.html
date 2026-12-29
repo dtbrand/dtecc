@@ -1573,7 +1573,7 @@
     <!-- ══ SIDEBAR FOOTER: ADMIN IDENTITY & LOGOUT BUTTON ══ -->
         <div class="adm-sidebar-footer" id="admSidebarFooter">
         <div class="adm-side-user-card" onclick="if(typeof switchAdmTab==='function'){ switchAdmTab('settings'); } else { window.location.href='/admin/settings/'; }" title="Admin Account Settings">
-            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-side-user-avatar">
+            <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-side-user-avatar">
             <div class="adm-side-user-details">
                 <div class="adm-side-user-name" id="admSbAdminName">DT Brand Admin</div>
                 <div class="adm-side-user-role" id="admSbAdminRole">Super Admin</div>
@@ -2419,7 +2419,7 @@
             <!-- Admin Profile Dropdown Container -->
             <div class="adm-hdr-profile-wrap" id="admHdrProfileWrap">
                 <button type="button" class="adm-hdr-profile" id="admHdrProfileBtn" onclick="window.toggleAdmProfileDropdown(event);" title="Account & Session Menu" aria-haspopup="true" aria-expanded="false">
-                    <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-hdr-avatar">
+                    <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-hdr-avatar">
                     <div class="adm-hdr-user-text">
                         <span class="adm-hdr-name" id="admHdrAdminName">DT Brand Admin</span>
                         <span class="adm-hdr-title" id="admHdrAdminRole">Super Admin</span>
@@ -2430,7 +2430,7 @@
                 <!-- Next-Level Luxury Profile Dropdown Menu -->
                 <div class="adm-profile-dropdown-menu" id="admProfileDropdownMenu" style="display: none;">
                     <div class="adm-dd-header">
-                        <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-dd-avatar">
+                        <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-dd-avatar">
                         <div class="adm-dd-identity">
                             <div class="adm-dd-name" id="admDdAdminName">DT Brand Admin</div>
                             <div class="adm-dd-email" id="admDdAdminEmail">admin@yourdomain.com</div>
@@ -2732,7 +2732,7 @@ window.showToast = window.showToast || function(msg, type) {
             prods.forEach(p => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">

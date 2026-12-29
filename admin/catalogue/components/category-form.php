@@ -17,7 +17,7 @@ $cat = isset($category_data) ? $category_data : [
     'desc' => '',
     'short_desc' => '',
     'image' => '/assets/images/no-image.svg',
-    'banner' => '/assets/images/product2.png',
+    'banner' => '/assets/images/product2.webp',
     'display_style' => 'banner_grid',
     'active' => 1,
     'featured' => $isSubMode ? 0 : 1,
@@ -101,7 +101,7 @@ $selectedParentName = (string)($cat['parent'] ?? '');
                 <div class="dt-form-group">
                     <label class="dt-form-label">Category Thumbnail (1:1 Ratio)</label>
                     <div class="dt-upload-zone" onclick="document.getElementById('catThumbUpload').click()">
-                        <img id="catThumbPreview" src="<?php echo htmlspecialchars(!empty($cat['image']) ? (string)$cat['image'] : '/assets/images/no-image.svg'); ?>" class="dt-preview-thumb" style="margin:0 auto 8px auto; display:block;" onerror="this.src='/assets/images/no-image.svg';">
+                        <img id="catThumbPreview" src="<?php echo htmlspecialchars(!empty($cat['image']) ? (string)$cat['image'] : '/assets/images/no-image.svg'); ?>" class="dt-preview-thumb" style="margin:0 auto 8px auto; display:block;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <input type="file" id="catThumbUpload" accept="image/*" style="display:none;" onchange="window.DT_CATALOGUE.previewImage(this, 'catThumbPreview', 'catImageUrl')">
                         <span style="font-size:11px; font-weight:700; color:#8A681F;">Click to Upload Thumbnail</span>
                     </div>
@@ -110,7 +110,7 @@ $selectedParentName = (string)($cat['parent'] ?? '');
                 <div class="dt-form-group">
                     <label class="dt-form-label">Category Hero Banner (Desktop / Mobile)</label>
                     <div class="dt-upload-zone" onclick="document.getElementById('catBannerUpload').click()">
-                        <img id="catBannerPreview" src="<?php echo htmlspecialchars(!empty($cat['banner']) ? (string)$cat['banner'] : '/assets/images/product2.png'); ?>" style="width:100%; height:60px; object-fit:cover; border-radius:4px; margin-bottom:8px; display:block;" onerror="this.src='/assets/images/no-image.svg';">
+                        <img id="catBannerPreview" src="<?php echo htmlspecialchars(!empty($cat['banner']) ? (string)$cat['banner'] : '/assets/images/product2.webp'); ?>" style="width:100%; height:60px; object-fit:cover; border-radius:4px; margin-bottom:8px; display:block;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <input type="file" id="catBannerUpload" accept="image/*" style="display:none;" onchange="window.DT_CATALOGUE.previewImage(this, 'catBannerPreview', 'catBannerUrl')">
                         <span style="font-size:11px; font-weight:700; color:#8A681F;">Click to Upload Hero Banner</span>
                     </div>

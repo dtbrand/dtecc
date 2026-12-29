@@ -70,13 +70,13 @@ window.dtSaveMerchandising = function(catName) {
                         $mId = (int)($mp['id'] ?? ($mIdx + 1));
                         $mTitle = (string)($mp['title'] ?? $mp['name'] ?? 'Product');
                         $mWs = (float)($mp['wholesale_price'] ?? 0);
-                        $mImg = (string)($mp['primary_image'] ?? '/assets/images/product1.png');
+                        $mImg = (string)($mp['primary_image'] ?? '/assets/images/product1.webp');
                         $mPos = $mIdx + 1;
                         $isPinned = !empty($mp['is_featured']);
                     ?>
                     <div class="dt-merch-item <?= $isPinned ? 'is-pinned' : '' ?>" id="merch-item-<?= $mId ?>" data-product-id="<?= $mId ?>">
                         <span class="dt-merch-rank-badge">#<?= $mPos ?><?= $isPinned ? ' PINNED' : '' ?></span>
-                        <img src="<?= htmlspecialchars($mImg) ?>" onerror="this.src='/assets/images/product1.png';" class="dt-merch-img" alt="<?= htmlspecialchars($mTitle) ?>">
+                        <img src="<?= htmlspecialchars($mImg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" class="dt-merch-img" alt="<?= htmlspecialchars($mTitle) ?>">
                         <strong style="font-size:12px; color:#181512; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= htmlspecialchars($mTitle) ?></strong>
                         <div style="font-size:11px; color:#15803D; font-weight:700; margin:2px 0;">₹<?= number_format($mWs) ?> <small style="color:#64748b;">(Wholesale)</small></div>
                         <div class="dt-merch-ctrls">

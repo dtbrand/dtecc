@@ -34,7 +34,7 @@ if ($rawOrder) {
                 'variant'    => trim(($it['variant_color'] ?? '') . ' ' . ($it['variant_size'] ?? '')),
                 'color_name' => $it['variant_color'] ?? '',
                 'color_hex'  => '#8A681F',
-                'image'      => !empty($it['primary_image']) ? $it['primary_image'] : '/assets/images/product1.png',
+                'image'      => !empty($it['primary_image']) ? $it['primary_image'] : '/assets/images/product1.webp',
                 'qty'        => (int)($it['quantity'] ?? 1)
             ];
         }

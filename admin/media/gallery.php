@@ -346,7 +346,7 @@ $totalFolders = count($folders);
                                 <?php if (!empty($asset['is_video'])): ?>
                                     <video src="<?php echo htmlspecialchars($asset['url'], ENT_QUOTES, 'UTF-8'); ?>" muted preload="metadata"></video>
                                 <?php else: ?>
-                                    <img src="<?php echo htmlspecialchars($asset['url'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($asset['name'], ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" onerror="this.src='/assets/images/no-image.svg';">
+                                    <img src="<?php echo htmlspecialchars($asset['url'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($asset['name'], ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                 <?php endif; ?>
                                 <span class="dt-asset-badge"><?php echo htmlspecialchars($asset['extension'], ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>

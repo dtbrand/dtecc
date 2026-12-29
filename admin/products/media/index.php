@@ -173,7 +173,7 @@ usort($media_assets, static function (array $a, array $b): int {
                     <div class="dt-media-card" data-title="<?= htmlspecialchars($asset['filename']) ?>">
                         <div class="dt-media-card-img-wrap">
                             <?php if (!$asset['is_video']): ?>
-                                <img src="<?= htmlspecialchars($asset['url']) ?>" alt="<?= htmlspecialchars($asset['filename']) ?>" class="dt-media-card-img" onerror="this.src='/assets/images/no-image.svg';">
+                                <img src="<?= htmlspecialchars($asset['url']) ?>" alt="<?= htmlspecialchars($asset['filename']) ?>" class="dt-media-card-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <?php else: ?>
                                 <video src="<?= htmlspecialchars($asset['url']) ?>" class="dt-media-card-img" muted></video>
                             <?php endif; ?>

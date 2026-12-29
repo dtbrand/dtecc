@@ -531,7 +531,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                             $bId = (int)($b['id'] ?? 0);
                             $bTitle = htmlspecialchars($b['title'] ?? '');
                             $bSubtitle = htmlspecialchars($b['subtitle'] ?? '');
-                            $bImg = htmlspecialchars($b['image_url'] ?? '/assets/images/hero-banner.png');
+                            $bImg = htmlspecialchars($b['image_url'] ?? '/assets/images/hero-banner.webp');
                             $bMobImg = htmlspecialchars($b['image_mobile_url'] ?? '');
                             $bLink = htmlspecialchars($b['link_url'] ?? '/shop');
                             $bPlacement = htmlspecialchars($b['placement'] ?? 'hero');
@@ -658,12 +658,12 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
 
                 <div style="grid-column: 1 / -1;">
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Desktop Image URL *</label>
-                    <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.png" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.webp" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
 
                 <div style="grid-column: 1 / -1;">
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Mobile Image URL (Optional)</label>
-                    <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.png" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.webp" style="width:100%; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
 
                 <div>
@@ -768,7 +768,7 @@ function dtRenderBanners(allBanners) {
         const id = Number(b.id || 0);
         const title = b.title || '';
         const sub = b.subtitle || '';
-        const img = b.image_url || b.image || '/assets/images/product1.png';
+        const img = b.image_url || b.image || '/assets/images/product1.webp';
         const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
         const link = b.link_url || b.cta_link || b.cta_url || '/shop';
         const placement = b.placement || 'hero';
@@ -868,7 +868,7 @@ function openBannerModal() {
     document.getElementById('inpSubtitle').value = '';
     document.getElementById('inpPlacement').value = 'hero';
     document.getElementById('inpBadge').value = '';
-    document.getElementById('inpImageUrl').value = '/assets/images/product1.png';
+    document.getElementById('inpImageUrl').value = '/assets/images/product1.webp';
     document.getElementById('inpMobImageUrl').value = '';
     document.getElementById('inpLinkUrl').value = '/shop';
     document.getElementById('inpBtnText').value = 'Explore Now';

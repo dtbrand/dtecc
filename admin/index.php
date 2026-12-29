@@ -776,7 +776,7 @@ $dashPayload = [
                     <div class="adm-app-hero-card">
                         <div class="adm-app-hero-top">
                             <div class="adm-app-user-meta">
-                                <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="<?= htmlspecialchars((string)($_SESSION['admin_user']['name'] ?? 'DT Brand Admin'), ENT_QUOTES, 'UTF-8') ?>" class="adm-app-avatar">
+                                <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="<?= htmlspecialchars((string)($_SESSION['admin_user']['name'] ?? 'DT Brand Admin'), ENT_QUOTES, 'UTF-8') ?>" class="adm-app-avatar">
                                 <div>
                                     <div class="adm-app-greeting" id="admHeroAdminName">Hi <?= htmlspecialchars((string)($_SESSION['admin_user']['name'] ?? 'DT Brand Admin'), ENT_QUOTES, 'UTF-8') ?>,</div>
                                     <div class="adm-app-subtext" id="admHeroAdminRole"><?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)($_SESSION['admin_user']['role'] ?? 'Super Admin'))), ENT_QUOTES, 'UTF-8') ?></div>
@@ -3186,7 +3186,7 @@ _Special Wholesale & VIP Member Pricing Available!_</textarea>
                         <?php $_mImg = htmlspecialchars((string)(($_mp['primary_image'] ?? $_mp['image_url'] ?? '') ?: '/assets/images/no-image.svg'), ENT_QUOTES, 'UTF-8'); ?>
                         <?php $_mTitle = htmlspecialchars((string)(($_mp['sku'] ?? '') ?: ($_mp['title'] ?? '') ?: 'Asset'), ENT_QUOTES, 'UTF-8'); ?>
                         <div class="adm-card" style="padding:8px; text-align:center;">
-                            <img src="<?= $_mImg ?>" onerror="this.src='/assets/images/product1.png';" style="width:100%; height:110px; object-fit:cover; border-radius:6px;" alt="<?= $_mTitle ?>">
+                            <img src="<?= $_mImg ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:100%; height:110px; object-fit:cover; border-radius:6px;" alt="<?= $_mTitle ?>">
                             <div style="font-size:0.7rem; font-weight:700; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= $_mTitle ?></div>
                         </div>
                     <?php endforeach; ?>

@@ -285,7 +285,7 @@ $activeCollections = count(array_filter($collections, fn($c) => ($c['status'] ??
                                     $cTitle = htmlspecialchars($col['title'] ?? '');
                                     $cDesc = htmlspecialchars($col['description'] ?? '');
                                     $cSlug = htmlspecialchars($col['slug'] ?? '');
-                                    $cImg = htmlspecialchars($col['image_url'] ?? '/assets/images/product1.png');
+                                    $cImg = htmlspecialchars($col['image_url'] ?? '/assets/images/product1.webp');
                                     $cItems = (int)($col['item_count'] ?? 0);
                                     $cStatus = $col['status'] ?? 'active';
                                 ?>
@@ -360,7 +360,7 @@ $activeCollections = count(array_filter($collections, fn($c) => ($c['status'] ??
                 </div>
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Cover / Banner Image URL</label>
-                    <input type="text" name="image_url" id="colImage" value="/assets/images/product1.png" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <input type="text" name="image_url" id="colImage" value="/assets/images/product1.webp" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                     <div>
@@ -392,7 +392,7 @@ function openAddCollectionModal() {
     document.getElementById('colTitle').value = '';
     document.getElementById('colSlug').value = '';
     document.getElementById('colDesc').value = '';
-    document.getElementById('colImage').value = '/assets/images/product1.png';
+    document.getElementById('colImage').value = '/assets/images/product1.webp';
     document.getElementById('colOrder').value = '1';
     document.getElementById('colStatus').value = 'active';
     document.getElementById('btnColSubmit').textContent = 'Create Collection';

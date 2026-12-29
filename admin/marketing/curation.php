@@ -267,7 +267,7 @@ $rupeeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
                             $pId = (int)($p['id'] ?? 0);
                             $pTitle = htmlspecialchars($p['name'] ?? $p['title'] ?? '');
                             $pSku = htmlspecialchars($p['sku'] ?? 'SKU-'.$pId);
-                            $pImg = htmlspecialchars($p['image_url'] ?? $p['featured_image'] ?? '/assets/images/product1.png');
+                            $pImg = htmlspecialchars($p['image_url'] ?? $p['featured_image'] ?? '/assets/images/product1.webp');
                             $pPrice = (float)($p['price'] ?? $p['wholesale_price'] ?? 0);
                         ?>
                         <div class="dt-prod-card">

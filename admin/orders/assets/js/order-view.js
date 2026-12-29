@@ -1089,7 +1089,7 @@
                         <tbody>
                             <tr style="border-bottom:1px solid #E2E8F0;">
                                 <td style="padding:8px; display:flex; align-items:center; gap:8px;">
-                                    <img src="/assets/images/product1.png" onerror="this.onerror=null; this.src='/assets/images/product1.png';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;">
+                                    <img src="/assets/images/product1.webp" onerror="this.onerror=null; this.src='/assets/images/product1.webp';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;">
                                     <div>
                                         <strong>Kanjivaram Silk Saree Pure Zari Weave</strong><br>
                                         <small style="color:#64748B;">SKU: KNJ-001 • <span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:6px; height:6px; border-radius:50%; background:#9B111E; display:inline-block;"></span> Royal Ruby / 5.5m</span></small>
@@ -1206,7 +1206,7 @@
                             <tr style="border-bottom:1px solid #E2E8F0;">
                                 <td style="padding:8px; text-align:center; font-weight:700;">1</td>
                                 <td style="padding:8px; display:flex; align-items:center; gap:8px;">
-                                    <img src="/assets/images/product1.png" onerror="this.onerror=null; this.src='/assets/images/product1.png';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;">
+                                    <img src="/assets/images/product1.webp" onerror="this.onerror=null; this.src='/assets/images/product1.webp';" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #E2DFD7;">
                                     <div>
                                         <strong>${order.items_summary || 'Wholesale Consignment Lot'}</strong><br>
                                         <small style="color:#64748B;">SKU: ${order.sku || 'SKU-DTB-001'}</small>

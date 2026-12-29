@@ -1495,7 +1495,7 @@
     <!-- ══ SIDEBAR FOOTER: ADMIN IDENTITY & LOGOUT BUTTON ══ -->
         <div class="adm-sidebar-footer" id="admSidebarFooter">
         <div class="adm-side-user-card" onclick="if(typeof switchAdmTab==='function'){ switchAdmTab('settings'); } else { window.location.href='/admin/settings/'; }" title="Admin Account Settings">
-            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-side-user-avatar">
+            <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-side-user-avatar">
             <div class="adm-side-user-details">
                 <div class="adm-side-user-name" id="admSbAdminName">DT Brand Admin</div>
                 <div class="adm-side-user-role" id="admSbAdminRole">Super Admin</div>
@@ -2341,7 +2341,7 @@
             <!-- Admin Profile Dropdown Container -->
             <div class="adm-hdr-profile-wrap" id="admHdrProfileWrap">
                 <button type="button" class="adm-hdr-profile" id="admHdrProfileBtn" onclick="window.toggleAdmProfileDropdown(event);" title="Account & Session Menu" aria-haspopup="true" aria-expanded="false">
-                    <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-hdr-avatar">
+                    <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-hdr-avatar">
                     <div class="adm-hdr-user-text">
                         <span class="adm-hdr-name" id="admHdrAdminName">DT Brand Admin</span>
                         <span class="adm-hdr-title" id="admHdrAdminRole">Super Admin</span>
@@ -2352,7 +2352,7 @@
                 <!-- Next-Level Luxury Profile Dropdown Menu -->
                 <div class="adm-profile-dropdown-menu" id="admProfileDropdownMenu" style="display: none;">
                     <div class="adm-dd-header">
-                        <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-dd-avatar">
+                        <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-dd-avatar">
                         <div class="adm-dd-identity">
                             <div class="adm-dd-name" id="admDdAdminName">DT Brand Admin</div>
                             <div class="adm-dd-email" id="admDdAdminEmail">admin@yourdomain.com</div>
@@ -2654,7 +2654,7 @@ window.showToast = window.showToast || function(msg, type) {
             prods.forEach(p => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">
@@ -3076,7 +3076,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-1')">−</button>
-                        <img src="/assets/images/product1.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product1.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=1" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Kanjivaram Silk</a>
                                                     </div>
@@ -3101,7 +3101,7 @@ window.showToast = window.showToast || function(msg, type) {
                                         <span class="dt-tree-drag-handle" title="Drag to reorder with mouse">
                                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                                         </span>
-                                        <img src="/assets/images/product1.png" onerror="this.src='/assets/images/no-image.svg';" style="width:22px; height:22px; border-radius:3px; object-fit:cover;">
+                                        <img src="/assets/images/product1.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:22px; height:22px; border-radius:3px; object-fit:cover;">
                                         <span style="font-weight:600; font-size:12px;">Bridal Korvai</span>
                                     </div>
                                     <div class="dt-tree-actions" style="display:flex; align-items:center; gap:6px;">
@@ -3124,7 +3124,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-2')">−</button>
-                        <img src="/assets/images/product2.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product2.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=2" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Banarasi Silk</a>
                                                     </div>
@@ -3150,7 +3150,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-3')">−</button>
-                        <img src="/assets/images/product3.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product3.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=3" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Paithani</a>
                                                     </div>
@@ -3176,7 +3176,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-4')">−</button>
-                        <img src="/assets/images/product5.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product5.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=4" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Designer Kurtis</a>
                                                     </div>
@@ -3202,7 +3202,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-5')">−</button>
-                        <img src="/assets/images/product4.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product4.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=5" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Organza Sarees</a>
                                                     </div>
@@ -3228,7 +3228,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-6')">−</button>
-                        <img src="/assets/images/product8.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product8.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=6" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Georgette &amp; Chiffon</a>
                                                     </div>
@@ -3254,7 +3254,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-7')">−</button>
-                        <img src="/assets/images/product7.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product7.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=7" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Cotton</a>
                                                     </div>
@@ -3280,7 +3280,7 @@ window.showToast = window.showToast || function(msg, type) {
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>
                         </span>
                         <button type="button" class="dt-tree-toggle" onclick="window.DT_HIERARCHY.toggleNode(this, 'children-cat-8')">−</button>
-                        <img src="/assets/images/product6.png" onerror="this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
+                        <img src="/assets/images/product6.webp" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:26px; height:26px; border-radius:4px; object-fit:cover;">
                         <div>
                             <a href="/admin/catalogue/categories/view.php?id=8" style="color:#181512; text-decoration:none; font-size:12.5px; font-weight:700;">Saree</a>
                                                     </div>

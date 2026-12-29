@@ -35,7 +35,7 @@ try {
         $fcFeatured = !isset($fc['is_featured']) || !empty($fc['is_featured']);
         ?>
         <div class="dt-coll-card" data-cat-id="<?= $fcId ?>">
-            <img src="<?= htmlspecialchars($fcImg) ?>" onerror="this.src='/assets/images/product1.png';" class="dt-coll-banner" alt="<?= htmlspecialchars($fcName) ?>">
+            <img src="<?= htmlspecialchars($fcImg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" class="dt-coll-banner" alt="<?= htmlspecialchars($fcName) ?>">
             <div class="dt-coll-body">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
                     <h4 style="margin:0 0 4px 0; font-size:13.5px; font-weight:800; color:#181512;"><?= htmlspecialchars($fcName) ?></h4>

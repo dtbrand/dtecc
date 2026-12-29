@@ -71,7 +71,7 @@ $activeColCount = count(array_filter($collectionsList, function ($c) {
                         ?>
                         <tr id="coll-row-<?= $cid ?>" data-coll-id="<?= $cid ?>" data-status="<?= $cstatus ?>">
                             <td style="text-align:center;"><input type="checkbox" class="coll-row-chk" value="<?= $cid ?>"></td>
-                            <td><img src="<?= htmlspecialchars($cimg) ?>" onerror="this.src='/assets/images/no-image.svg';" style="width:40px; height:28px; border-radius:3px; object-fit:cover; border:1px solid #e2e8f0;"></td>
+                            <td><img src="<?= htmlspecialchars($cimg) ?>" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" style="width:40px; height:28px; border-radius:3px; object-fit:cover; border:1px solid #e2e8f0;"></td>
                             <td>
                                 <a href="/admin/catalogue/collections/view.php?id=<?= $cid ?>" style="font-weight:700; color:#181512; text-decoration:none; font-size:12.5px;"><?= htmlspecialchars($ctitle) ?></a>
                                 <div style="font-size:11px; color:#64748b;"><?= htmlspecialchars($cdesc) ?></div>

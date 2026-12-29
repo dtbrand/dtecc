@@ -34,7 +34,7 @@ $category_data = [
     'desc' => $dbSub ? (string)($dbSub['description'] ?? '') : '',
     'short_desc' => '',
     'image' => $dbSub && !empty($dbSub['image']) ? (string)$dbSub['image'] : '/assets/images/no-image.svg',
-    'banner' => $dbSub && !empty($dbSub['banner_image']) ? (string)$dbSub['banner_image'] : '/assets/images/product2.png',
+    'banner' => $dbSub && !empty($dbSub['banner_image']) ? (string)$dbSub['banner_image'] : '/assets/images/product2.webp',
     'display_style' => $dbSub && !empty($dbSub['display_style']) ? (string)$dbSub['display_style'] : 'grid',
     'active' => (!$dbSub || strtolower((string)($dbSub['status'] ?? 'active')) === 'active') ? 1 : 0,
     'featured' => ($dbSub && !empty($dbSub['is_featured'])) ? 1 : 0,

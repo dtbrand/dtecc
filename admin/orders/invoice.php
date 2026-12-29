@@ -34,7 +34,7 @@ if ($rawOrder) {
                 'sku'     => $it['sku'] ?? 'DT-SR',
                 'qty'     => (int)($it['quantity'] ?? 1),
                 'price'   => (float)($it['unit_price'] ?? 0),
-                'image'   => !empty($it['primary_image']) ? $it['primary_image'] : '/assets/images/product1.png',
+                'image'   => !empty($it['primary_image']) ? $it['primary_image'] : '/assets/images/product1.webp',
                 'variant' => trim(($it['variant_color'] ?? '') . ' ' . ($it['variant_size'] ?? ''))
             ];
         }

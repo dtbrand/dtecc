@@ -1781,7 +1781,7 @@
     <!-- ══ SIDEBAR FOOTER: ADMIN IDENTITY & LOGOUT BUTTON ══ -->
         <div class="adm-sidebar-footer" id="admSidebarFooter">
         <div class="adm-side-user-card" onclick="if(typeof switchAdmTab==='function'){ switchAdmTab('settings'); } else { window.location.href='/admin/settings/'; }" title="Admin Account Settings">
-            <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-side-user-avatar">
+            <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-side-user-avatar">
             <div class="adm-side-user-details">
                 <div class="adm-side-user-name" id="admSbAdminName">DT Brand Admin</div>
                 <div class="adm-side-user-role" id="admSbAdminRole">Super Admin</div>
@@ -2627,7 +2627,7 @@
             <!-- Admin Profile Dropdown Container -->
             <div class="adm-hdr-profile-wrap" id="admHdrProfileWrap">
                 <button type="button" class="adm-hdr-profile" id="admHdrProfileBtn" onclick="window.toggleAdmProfileDropdown(event);" title="Account & Session Menu" aria-haspopup="true" aria-expanded="false">
-                    <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-hdr-avatar">
+                    <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-hdr-avatar">
                     <div class="adm-hdr-user-text">
                         <span class="adm-hdr-name" id="admHdrAdminName">DT Brand Admin</span>
                         <span class="adm-hdr-title" id="admHdrAdminRole">Super Admin</span>
@@ -2638,7 +2638,7 @@
                 <!-- Next-Level Luxury Profile Dropdown Menu -->
                 <div class="adm-profile-dropdown-menu" id="admProfileDropdownMenu" style="display: none;">
                     <div class="adm-dd-header">
-                        <img src="/assets/images/profile.png" onerror="this.src='/assets/images/product1.png';" alt="DT Brand Admin" class="adm-dd-avatar">
+                        <img src="/assets/images/profile.png" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="DT Brand Admin" class="adm-dd-avatar">
                         <div class="adm-dd-identity">
                             <div class="adm-dd-name" id="admDdAdminName">DT Brand Admin</div>
                             <div class="adm-dd-email" id="admDdAdminEmail">admin@yourdomain.com</div>
@@ -2940,7 +2940,7 @@ window.showToast = window.showToast || function(msg, type) {
             prods.forEach(p => {
                 html += `
                     <div class="adm-live-search-item" onclick="window.selectSearchProduct('${p.id}', '${p.sku}')">
-                        <img src="${p.image}" onerror="this.src='/assets/images/product1.png';" alt="${p.name}" class="adm-live-search-thumb">
+                        <img src="${p.image}" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';" alt="${p.name}" class="adm-live-search-thumb">
                         <div class="adm-live-search-info">
                             <div class="adm-live-search-title">${p.name}</div>
                             <div class="adm-live-search-sub">
@@ -3487,7 +3487,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <span id="dtDeskSizePill" style="font-size:10.5px; font-weight:800; color:#6F5218; background:#FAF5E8; border:1px solid rgba(197,168,89,0.5); padding:1px 7px; border-radius:999px;">1920 × 680 px</span>
                     </label>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                        <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.png or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; min-width:160px; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                        <input type="text" name="image_url" id="inpImageUrl" required placeholder="/assets/images/hero-banner.webp or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; min-width:160px; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                         <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:linear-gradient(135deg,#FAF5E8,#F1DFAA); border:1.5px solid #C5A859; color:#6F5218; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
                             <span>Upload</span>
                             <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="dtUploadBannerMedia(this, 'inpImageUrl')">
@@ -3502,7 +3502,7 @@ window.showToast = window.showToast || function(msg, type) {
                         <span id="dtMobSizePill" style="font-size:10.5px; font-weight:800; color:#1D4ED8; background:#EFF6FF; border:1px solid #BFDBFE; padding:1px 7px; border-radius:999px;">1080 × 1440 px</span>
                     </label>
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                        <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.png or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; min-width:160px; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                        <input type="text" name="image_mobile_url" id="inpMobImageUrl" placeholder="/assets/images/hero-banner-mobile.webp or .mp4" oninput="dtUpdateBannerModalPreview()" style="flex:1; min-width:160px; height:38px; border:1.5px solid var(--dt-border); border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                         <label style="display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 12px; border-radius:6px; background:#EFF6FF; border:1.5px solid #93C5FD; color:#1E40AF; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">
                             <span>Upload</span>
                             <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="dtUploadBannerMedia(this, 'inpMobImageUrl')">
@@ -4020,7 +4020,7 @@ function dtRenderBanners(allBanners) {
         const id = Number(b.id || 0);
         const title = b.title || '';
         const sub = b.subtitle || '';
-        const img = b.image_url || b.image || '/assets/images/product1.png';
+        const img = b.image_url || b.image || '/assets/images/product1.webp';
         const mobImg = b.image_mobile_url || b.image_mobile || '';
         const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
         const link = b.link_url || b.cta_link || b.cta_url || '/shop.php';
@@ -4191,14 +4191,14 @@ async function dtDeleteBanner(id, btn) {
 async function dtSeedDefaultPlacement(placement, btn) {
     const presets = {
         signature_collection: [
-            { title: 'Royal Velvet & Zardozi Lehengas', subtitle: 'Handcrafted bridal couture from Surat', badge_text: 'BRIDAL COUTURE', button_text: 'Explore Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.png', display_order: 1 },
-            { title: 'Heritage Banarasi & Kanjivaram', subtitle: 'Pure zari handloom silk sarees', badge_text: 'FESTIVE SILKS', button_text: 'Explore Silks', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product2.png', display_order: 2 },
-            { title: 'Anarkali & Sharara Sets', subtitle: 'Party wear ethnic kurtis & ensembles', badge_text: 'PARTY WEAR', button_text: 'Explore Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.png', display_order: 3 },
+            { title: 'Royal Velvet & Zardozi Lehengas', subtitle: 'Handcrafted bridal couture from Surat', badge_text: 'BRIDAL COUTURE', button_text: 'Explore Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.webp', display_order: 1 },
+            { title: 'Heritage Banarasi & Kanjivaram', subtitle: 'Pure zari handloom silk sarees', badge_text: 'FESTIVE SILKS', button_text: 'Explore Silks', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product2.webp', display_order: 2 },
+            { title: 'Anarkali & Sharara Sets', subtitle: 'Party wear ethnic kurtis & ensembles', badge_text: 'PARTY WEAR', button_text: 'Explore Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.webp', display_order: 3 },
         ],
         shop_banner: [
-            { title: 'Royal Banarasi & Kanjeevaram', subtitle: 'Flat 25% OFF • Pure Zari Heritage Weaves', badge_text: 'FESTIVE SILK UTSAV', button_text: 'Explore Sarees', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product1.png', display_order: 1 },
-            { title: 'Designer Anarkali & Kurtis', subtitle: 'From ₹1,499 • Pure Georgette & Cotton', badge_text: 'NEW SEASON DROP', button_text: 'Shop Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.png', display_order: 2 },
-            { title: 'Velvet & Zardozi Lehengas', subtitle: 'Complimentary Custom Fit Available', badge_text: 'ROYAL BRIDAL COUTURE', button_text: 'View Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.png', display_order: 3 },
+            { title: 'Royal Banarasi & Kanjeevaram', subtitle: 'Flat 25% OFF • Pure Zari Heritage Weaves', badge_text: 'FESTIVE SILK UTSAV', button_text: 'Explore Sarees', link_url: '/shop.php?category=Sarees', image_url: '/assets/images/product1.webp', display_order: 1 },
+            { title: 'Designer Anarkali & Kurtis', subtitle: 'From ₹1,499 • Pure Georgette & Cotton', badge_text: 'NEW SEASON DROP', button_text: 'Shop Kurtis', link_url: '/shop.php?category=Kurtis', image_url: '/assets/images/product5.webp', display_order: 2 },
+            { title: 'Velvet & Zardozi Lehengas', subtitle: 'Complimentary Custom Fit Available', badge_text: 'ROYAL BRIDAL COUTURE', button_text: 'View Bridal', link_url: '/shop.php?category=Lehengas', image_url: '/assets/images/product6.webp', display_order: 3 },
         ],
     };
     const items = presets[placement];
@@ -4227,7 +4227,7 @@ function openBannerModal() {
     const selP = document.getElementById('inpPlacement');
     if (selP) selP.value = ['hero', 'slider', 'promo_strip', 'sidebar', 'popup', 'signature_collection', 'shop_banner'].includes(curPlacement) ? curPlacement : 'hero';
     document.getElementById('inpBadge').value = '';
-    document.getElementById('inpImageUrl').value = '/assets/images/product1.png';
+    document.getElementById('inpImageUrl').value = '/assets/images/product1.webp';
     document.getElementById('inpMobImageUrl').value = '';
     document.getElementById('inpLinkUrl').value = '/shop';
     document.getElementById('inpBtnText').value = 'Explore Now';

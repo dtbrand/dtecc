@@ -532,7 +532,7 @@ $storageFormatted = $totalBytes >= 1048576
             const dateLabel = item.updated_at ? new Date(String(item.updated_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
             const thumb = item.kind === 'video'
                 ? '<video src="' + esc(item.url) + '" muted playsinline preload="metadata"></video>'
-                : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.src=\'/assets/images/product1.png\';">';
+                : '<img src="' + esc(item.url) + '" loading="lazy" alt="' + esc(item.name) + '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">';
             return (
                 '<article class="ml-card' + (isFresh ? ' is-fresh' : '') + '" data-idx="' + idx + '">' +
                     '<div class="ml-thumb" data-open="' + esc(item.url) + '">' +

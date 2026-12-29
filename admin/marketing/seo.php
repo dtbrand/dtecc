@@ -72,7 +72,7 @@ $__seoOrigin = $__seoBase !== '' ? $__seoBase : '';
 $canonicalUrl = $seo['canonical_url'] ?? ($__seoOrigin . $currentRoute);
 $ogTitle = $seo['og_title'] ?? $metaTitle;
 $ogDesc = $seo['og_description'] ?? $metaDesc;
-$ogImage = $seo['og_image_url'] ?? '/assets/images/hero-banner.png';
+$ogImage = $seo['og_image_url'] ?? '/assets/images/hero-banner.webp';
 ?>
 <!DOCTYPE html>
 <html lang="en">

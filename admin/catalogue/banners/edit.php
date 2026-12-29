@@ -264,11 +264,11 @@ $banner = [
                                     <div style="font-size:9px; font-weight:800; color:#181512; margin-bottom:4px; display:flex; align-items:center; gap:3px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2.2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg><span>SURAT READY STOCK LOTS</span></div>
                                     <div class="dt-mobile-mini-grid">
                                         <div class="dt-mobile-mini-card">
-                                            <img src="/assets/images/product1.png">
+                                            <img src="/assets/images/product1.webp">
                                             <div style="font-size:8px; font-weight:700; color:#15803D;">₹2,850 <small style="color:#64748b;">(Wholesale)</small></div>
                                         </div>
                                         <div class="dt-mobile-mini-card">
-                                            <img src="/assets/images/product3.png">
+                                            <img src="/assets/images/product3.webp">
                                             <div style="font-size:8px; font-weight:700; color:#15803D;">₹3,200 <small style="color:#64748b;">(Wholesale)</small></div>
                                         </div>
                                     </div>

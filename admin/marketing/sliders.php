@@ -314,7 +314,7 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
                         <?php $sIdx = 0; foreach ($heroSlides as $slide): ?>
                             <?php
                                 $isActive = ($sIdx === 0) ? 'active' : '';
-                                $sImg = htmlspecialchars($slide['image_url'] ?? '/assets/images/hero-banner.png');
+                                $sImg = htmlspecialchars($slide['image_url'] ?? '/assets/images/hero-banner.webp');
                                 $sTitle = htmlspecialchars($slide['title'] ?? '');
                                 $sSub = htmlspecialchars($slide['subtitle'] ?? '');
                                 $sBadge = htmlspecialchars($slide['badge_text'] ?? 'PREMIUM COLLECTION');
@@ -449,11 +449,11 @@ $activeSlides = array_filter($heroSlides, fn($s) => ($s['status'] ?? 'active') =
                 </div>
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Desktop Image URL *</label>
-                    <input type="text" name="image_url" required value="/assets/images/hero-banner.png" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <input type="text" name="image_url" required value="/assets/images/hero-banner.webp" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
                 <div>
                     <label style="font-size:0.75rem; font-weight:700; color:#181512; display:block; margin-bottom:4px;">Mobile Image URL</label>
-                    <input type="text" name="image_mobile_url" placeholder="/assets/images/hero-banner-mobile.png" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
+                    <input type="text" name="image_mobile_url" placeholder="/assets/images/hero-banner-mobile.webp" style="width:100%; height:36px; border:1.5px solid #CBD5E1; border-radius:6px; padding:0 10px; font-weight:600; box-sizing:border-box;">
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                     <div>
@@ -521,7 +521,7 @@ function dtRenderSliders(slides) {
             vp.appendChild(empty);
         } else {
             heroOnly.forEach((s, idx) => {
-                const img = s.image_url || s.image || '/assets/images/product1.png';
+                const img = s.image_url || s.image || '/assets/images/product1.webp';
                 const isVid = /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(String(img || ''));
                 const div = document.createElement('div');
                 div.className = 'dt-sim-slide' + (idx === 0 ? ' active' : '');
