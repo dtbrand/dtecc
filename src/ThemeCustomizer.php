@@ -542,8 +542,8 @@ class ThemeCustomizer
             $css .= "\n" . $theme['custom_css'];
         }
         if (!$showAiHelp) {
-            $css .= "\n.dt-ai-launcher, #dtAiHelpDrawer { display: none !important; }";
+            $css .= "\nhtml body .dt-ai-launcher, html body #dtAiHelpDrawer { display: none !important; }";
         }
-        return '<style id="dtCustomizerThemeTokens">' . $css . '</style>';
+        return '<style id="dtCustomizerThemeTokens"' . ($showAiHelp ? '' : ' data-dt-ai-help-disabled="true"') . '>' . $css . '</style>';
     }
 }

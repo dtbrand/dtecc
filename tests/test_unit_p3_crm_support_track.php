@@ -180,7 +180,8 @@ $firstEmit = ThemeCustomizer::renderActivePublicHeadTag();
 $secondEmit = ThemeCustomizer::renderActivePublicHeadTag();
 p3_assert(
     str_contains($firstEmit, '--dt-primary: #8F5B12')
-    && str_contains($firstEmit, '.dt-ai-launcher, #dtAiHelpDrawer { display: none !important; }')
+    && str_contains($firstEmit, 'data-dt-ai-help-disabled="true"')
+    && str_contains($firstEmit, 'html body .dt-ai-launcher, html body #dtAiHelpDrawer { display: none !important; }')
     && $secondEmit === '',
     'ThemeCustomizer::renderActivePublicHeadTag emits tokens + AI toggle CSS once and deduplicates repeat calls'
 );

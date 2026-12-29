@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { routeApiRequest } from '../cloudflare/lib/api-handlers.js';
@@ -168,6 +169,101 @@ async function callWorkerApi(
     }
     return { status: res.status, text, json };
 }
+
+// Exercise the real frontend bootstrap with no drawer DOM needed: the launcher must not
+// disappear merely because the route is /shop.php, and a disabled theme must skip bootstrap.
+const aiLauncherSource = fs.readFileSync(path.join(rootDir, 'assets', 'js', 'ai-help.js'), 'utf8');
+function probeAiLauncher(pathname, disabled) {
+    const state = { removed: false, label: '', span: { textContent: '' }, queried: false };
+    const button = {
+        style: {},
+        remove() { state.removed = true; },
+        setAttribute(name, value) { if (name === 'aria-label') state.label = value; },
+        querySelector() { return state.span; },
+    };
+    const document = {
+        readyState: 'complete',
+        addEventListener() {},
+        getElementById(id) {
+            if (id === 'dtCustomizerThemeTokens') {
+                return { getAttribute: () => disabled ? 'true' : null };
+            }
+            if (id === 'dtWaAiProMaxStyles') return { dataset: { ver: '6' } };
+            return null;
+        },
+        querySelectorAll(selector) {
+            if (selector !== '.dt-ai-launcher') throw new Error('Unexpected selector: ' + selector);
+            state.queried = true;
+            return [button];
+        },
+    };
+    const window = {};
+    vm.runInNewContext(aiLauncherSource, { document, window, location: { pathname } });
+    if (disabled) window.DT_AI_HELP.toggle(true);
+    return state;
+}
+const homeLauncher = probeAiLauncher('/', false);
+const shopLauncher = probeAiLauncher('/shop.php', false);
+const disabledLauncher = probeAiLauncher('/shop.php', true);
+assert(
+    homeLauncher.queried && shopLauncher.queried &&
+        !homeLauncher.removed && !shopLauncher.removed &&
+        shopLauncher.label === 'Help' && shopLauncher.span.textContent === 'Help' &&
+        !disabledLauncher.queried,
+    'AI Help launcher remains usable on shop and home while disabled theme blocks initializer and toggle'
+);
+
+console.log('Verifying Worker cart persistence and ownership...');
+const cartGuest = { ...guestSession, sid: retailSession.sid };
+const cartOtherGuest = { ...guestSession, sid: 'isolated-cart-sid' };
+const cartRequest = (session, action, extra = {}, csrf = '') =>
+    callWorkerApi('/api/cart.php', {
+        method: 'POST',
+        session,
+        csrf,
+        body: { action, ...extra },
+    });
+const cartQty = (sid, customerId = null) =>
+    Number(
+        (customerId === null
+            ? sqlite.prepare('SELECT SUM(quantity) AS qty FROM cart_items WHERE customer_id IS NULL AND session_id = ?').get(sid)
+            : sqlite.prepare('SELECT SUM(quantity) AS qty FROM cart_items WHERE customer_id = ?').get(customerId)
+        )?.qty || 0
+    );
+const cartAdd = await cartRequest(cartGuest, 'add', { product_id: 901, qty: 1 });
+const cartAddAgain = await cartRequest(cartGuest, 'add', { product_id: 901, qty: 1 });
+const cartRead = await callWorkerApi('/api/cart.php', { session: cartGuest });
+const cartIsolated = await callWorkerApi('/api/cart.php', { session: cartOtherGuest });
+assert(
+    [cartAdd, cartAddAgain, cartRead].every((r) => r.status === 200 && r.json?.success) &&
+        cartQty(cartGuest.sid) === 2 &&
+        cartRead.json?.total_qty === 2 &&
+        cartIsolated.json?.total_qty === 0,
+    'DT-013: Worker cart add, repeated add, read and guest-session isolation persist in D1'
+);
+const cartUpdate = await cartRequest(cartGuest, 'update', { product_id: 901, qty: 3 });
+assert(
+    cartUpdate.status === 200 && cartUpdate.json?.success && cartQty(cartGuest.sid) === 3,
+    'DT-013: Worker cart update replaces quantity in D1'
+);
+const cartMerge = await cartRequest(retailSession, 'merge', {}, custCsrf);
+assert(
+    cartMerge.status === 200 && cartMerge.json?.success &&
+        cartQty(cartGuest.sid) === 0 && cartQty('', retailSession.user.id) === 3,
+    'DT-013: Worker cart merge transfers only the matching guest session to authenticated customer'
+);
+const cartRemove = await cartRequest(retailSession, 'remove', { product_id: 901 }, custCsrf);
+assert(
+    cartRemove.status === 200 && cartRemove.json?.success && cartQty('', retailSession.user.id) === 0,
+    'DT-013: Worker cart remove deletes the authenticated customer item'
+);
+const cartRestore = await cartRequest(retailSession, 'save', { items: [{ product_id: 901, qty: 1 }] }, custCsrf);
+const cartClear = await cartRequest(retailSession, 'clear', {}, custCsrf);
+assert(
+    cartRestore.status === 200 && cartRestore.json?.success && cartClear.status === 200 &&
+        cartClear.json?.success && cartQty('', retailSession.user.id) === 0,
+    'DT-013: Worker cart save and clear persist the empty cart'
+);
 
 console.log('Verifying Worker product-media role and draft visibility...');
 const fullSetMediaGuest = await callWorkerApi('/api/download_product_media.php?id=902&role=wholesale');
@@ -370,7 +466,8 @@ const forbiddenRepair = await callWorkerApi('/api/auto_audit.php', {
 assert(
     prevHead.includes('--dt-primary: #9A6E1C') &&
         !prevHead.includes('<script>') &&
-        prevHead.includes('.dt-ai-launcher') &&
+        prevHead.includes('html body .dt-ai-launcher') &&
+        prevHead.includes('data-dt-ai-help-disabled="true"') &&
         dashSave.json?.layout?.[0] === 'system_health' &&
         (audScan.json?.repairs_executed || []).length >= 1 &&
         skuAfter?.status === 'out_of_stock' &&

@@ -184,12 +184,12 @@ test.describe("DT Brand's Master UI Regression Suite", () => {
 
         // Accordion interaction
         // Leaf categories navigate directly instead of expanding. Exercise a category with a real panel.
-        const accordionItem = page
-            .locator('.home-menu-accordion-item')
-            .filter({
-                has: page.locator('.home-menu-accordion-panel'),
-            })
-            .first();
+        const categoryItems = page.locator('.home-menu-accordion-item');
+        const realSubcategory =
+            process.env.DT_CI_E2E_ROUTER === '1'
+                ? page.locator('.home-menu-sub-link', { hasText: 'CI Heritage Silk' })
+                : page.locator('.home-menu-sub-link');
+        const accordionItem = categoryItems.filter({ has: realSubcategory }).first();
         const accordionHeader = accordionItem.locator('.home-menu-accordion-header');
         await expect(accordionHeader).toBeVisible();
         await accordionHeader.click();
@@ -199,6 +199,9 @@ test.describe("DT Brand's Master UI Regression Suite", () => {
         // Sub-viewall link or sub-links are visible inside the opened panel
         const viewAllLink = accordionItem.locator('.home-menu-sub-viewall');
         await expect(viewAllLink).toBeVisible();
+        const subLink = accordionItem.locator('.home-menu-sub-link').first();
+        await expect(subLink).toBeVisible();
+        await expect(subLink).toHaveAttribute('href', /[?&]subcategory=[^&]+/);
 
         // Verify WhatsApp concierge button in drawer footer has valid master WhatsApp link
         const waBtn = page.locator('.home-menu-wa-btn');

@@ -1435,15 +1435,14 @@
         return drawer;
     }
 
+    function isHelpDisabled() {
+        var theme = document.getElementById('dtCustomizerThemeTokens');
+        return Boolean(theme && theme.getAttribute('data-dt-ai-help-disabled') === 'true');
+    }
+
     function normalizeLauncher() {
-        var p = (typeof location !== 'undefined' && location.pathname) || '/';
-        var isHome = p === '/' || p === '/index.php' || p === '/index.html';
+        // Preserve the launcher wherever the enabled widget is rendered by PHP or static export.
         document.querySelectorAll('.dt-ai-launcher').forEach(function (btn) {
-            if (!isHome) {
-                btn.style.display = 'none';
-                btn.remove();
-                return;
-            }
             btn.setAttribute('aria-label', 'Help');
             var sp = btn.querySelector('span');
             if (sp) sp.textContent = 'Help';
@@ -1451,6 +1450,7 @@
     }
 
     function init() {
+        if (isHelpDisabled()) return;
         injectStyles();
         normalizeLauncher();
         if (document.getElementById('dtAiHelpDrawer')) {
@@ -1474,6 +1474,7 @@
 
     window.DT_AI_HELP = {
         toggle: function (forceOpen) {
+            if (isHelpDisabled()) return;
             injectStyles();
             var drawer = buildDrawerShell();
             if (!drawer) return;

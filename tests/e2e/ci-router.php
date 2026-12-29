@@ -87,8 +87,10 @@ if (!is_file($dbPath)) {
         CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, user_id INTEGER, user_name TEXT DEFAULT '', role TEXT DEFAULT '', ip_address TEXT, user_agent TEXT, device_type TEXT DEFAULT 'desktop', status TEXT DEFAULT 'active', last_activity TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
         INSERT OR IGNORE INTO product_categories (id, name, slug, status) VALUES (1, 'Kanjivaram Silk', 'kanjivaram-silk', 'active');
         INSERT OR IGNORE INTO categories (id, name, slug, description, image, display_order, status, products_count) VALUES (99, 'Sarees', 'sarees', 'Signature Ethnic Silk Sarees', '/assets/images/product1.png', 9, 'active', 1);
-        INSERT OR IGNORE INTO products (id, sku, title, slug, category_id, category_name, fabric, weave, mrp, retail_price, wholesale_price, reseller_price, stock_qty, primary_image, selling_type, status) VALUES
-            (99, 'DT-SAR-102', 'Heritage Zari Silk Sarees Edition', 'heritage-zari-silk-sarees-edition', 99, 'Sarees', 'Pure Silk', 'Handloom', 5999, 3999, 2100, 2800, 14, '/assets/images/no-image.svg', 'single_piece', 'in_stock');
+        INSERT OR IGNORE INTO subcategories (id, category_id, name, slug, description, display_order, status) VALUES
+            (99, 99, 'CI Heritage Silk', 'ci-heritage-silk', 'Isolated E2E navigation fixture', 1, 'active');
+        INSERT OR IGNORE INTO products (id, sku, title, slug, category_id, category_name, subcategory_id, subcategory, fabric, weave, mrp, retail_price, wholesale_price, reseller_price, stock_qty, primary_image, selling_type, status) VALUES
+            (99, 'DT-SAR-102', 'Heritage Zari Silk Sarees Edition', 'heritage-zari-silk-sarees-edition', 99, 'Sarees', 99, 'CI Heritage Silk', 'Pure Silk', 'Handloom', 5999, 3999, 2100, 2800, 14, '/assets/images/no-image.svg', 'single_piece', 'in_stock');
         INSERT OR IGNORE INTO customers (id, name, phone, email, password_hash, type, city, state, status) VALUES
             (101, 'Meera Silks Surat', '9876543210', 'meera@dtbrands.local', 'hash', 'wholesale', 'Surat', 'Gujarat', 'active');
         INSERT OR IGNORE INTO addresses (id, customer_id, recipient_name, phone, address_line1, city, state, pincode, is_default) VALUES

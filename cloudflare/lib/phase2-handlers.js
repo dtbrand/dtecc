@@ -545,9 +545,9 @@ export async function renderThemeHeadInjection(env, url, session) {
     ];
     if (theme.custom_css) cssParts.push(theme.custom_css);
     if (!showAiHelp) {
-        cssParts.push('.dt-ai-launcher, #dtAiHelpDrawer { display: none !important; }');
+        cssParts.push('html body .dt-ai-launcher, html body #dtAiHelpDrawer { display: none !important; }');
     }
-    return `<style id="dtCustomizerThemeTokens">${cssParts.join('\n')}</style>`;
+    return `<style id="dtCustomizerThemeTokens"${showAiHelp ? '' : ' data-dt-ai-help-disabled="true"'}>${cssParts.join('\n')}</style>`;
 }
 
 // ============================================================================
