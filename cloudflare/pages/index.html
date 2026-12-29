@@ -4258,7 +4258,7 @@ body.sort-open .home-smart-bottom-footer {
                         if (!nm) return;
                         var img = String(c.image || '').trim();
                         var thumb = img
-                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(nm) + '" loading="lazy" onerror="this.style.display=\'none\'">'
+                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(nm) + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">'
                             : '<span class="dt-dsr-cat-dot"></span>';
                         html += '<a href="/shop.php?category=' + encodeURIComponent(nm) + '" class="dt-dsr-cat-chip" onclick="toggleHomeMobileMenu(false)">' + thumb + '<span>' + _escDrawer(nm) + '</span></a>';
                     });
@@ -4280,7 +4280,7 @@ body.sort-open .home-smart-bottom-footer {
                             if (disc > 0) priceHtml += ' <span class="dt-dsr-off">' + disc + '% OFF</span>';
                         }
                         var imgHtml = img
-                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(title) + '" class="dt-dsr-thumb" loading="lazy" onerror="this.src=\'/assets/images/logo.png\';">'
+                            ? '<img src="' + _escDrawer(img) + '" alt="' + _escDrawer(title) + '" class="dt-dsr-thumb" loading="lazy" decoding="async" onerror="this.src=\'/assets/images/logo.png\';">'
                             : '<span class="dt-dsr-thumb dt-dsr-thumb-ph"></span>';
                         html += '<a href="' + _escDrawer(url) + '" class="dt-dsr-item" onclick="toggleHomeMobileMenu(false)">' +
                             imgHtml +

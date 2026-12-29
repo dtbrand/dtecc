@@ -2783,7 +2783,7 @@
                                         <img id="waFlagImg" class="ac-flag-img" src="https://flagcdn.com/w40/in.png" alt="Flag" decoding="async" loading="lazy">
                                         <span id="waDialCode">+91</span>
                                     </div>
-                                    <input type="tel" id="regPhone" class="ac-phone-input" placeholder="e.g. 70463*****" maxlength="12" required autocomplete="tel" oninput="validateWhatsAppDigits()">
+                                    <input type="tel" id="regPhone" class="ac-phone-input" placeholder="e.g. 70463*****" maxlength="12" required autocomplete="tel" oninput="validateWhatsAppDigits()" inputmode="numeric">
                                 </div>
                                 <div id="phoneErrorMsg" style="display:none; color:#DC2626; font-size:0.72rem; font-weight:700; margin-top:4px;">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align: -2px; margin-right: 4px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
@@ -3057,7 +3057,7 @@
                                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                                     <div>
                                         <label class="ac-field-label" for="addrPhone"><span class="ac-field-label-text">Contact Phone *</span></label>
-                                        <input type="tel" id="addrPhone" class="ac-text-input no-icon" required placeholder="10-digit number">
+                                        <input type="tel" id="addrPhone" class="ac-text-input no-icon" required placeholder="10-digit number" inputmode="numeric" autocomplete="tel-national">
                                     </div>
                                     <div>
                                         <label class="ac-field-label" for="addrPincode"><span class="ac-field-label-text">PIN Code *</span></label>

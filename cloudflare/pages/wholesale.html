@@ -689,13 +689,13 @@
                                 <label class="ws-label" for="wsProfPhone">WhatsApp Mobile Number <span class="req">*</span></label>
                                 <div class="ws-phone-wrap">
                                     <div class="ws-phone-prefix"><img src="https://flagcdn.com/w40/in.png" alt="India" style="width:16px; height:11px; object-fit:cover; border-radius:2px; vertical-align:middle; margin-right:4px;" decoding="async" loading="lazy">+91</div>
-                                    <input type="tel" id="wsProfPhone" class="ws-input ws-phone-input" placeholder="10-digit mobile number" maxlength="10" value="" required>
+                                    <input type="tel" id="wsProfPhone" class="ws-input ws-phone-input" placeholder="10-digit mobile number" maxlength="10" value="" required inputmode="numeric" autocomplete="tel-national">
                                 </div>
                             </div>
 
                             <div class="ws-form-group">
                                 <label class="ws-label" for="wsProfEmail">Registered Business Email <span class="req">*</span></label>
-                                <input type="email" id="wsProfEmail" class="ws-input" placeholder="business@example.com" value="wholesale@dtbrands.in" required>
+                                <input type="email" id="wsProfEmail" class="ws-input" placeholder="business@example.com" value="" required autocomplete="email">
                             </div>
 
                             <div class="ws-form-group">
@@ -876,7 +876,7 @@
 
                                     <div class="ws-form-group">
                                         <label class="ws-label" for="wsMainContactPhone">Registered Contact Phone <span class="req">*</span></label>
-                                        <input type="tel" id="wsMainContactPhone" class="ws-input" placeholder="10-digit mobile number" value="">
+                                        <input type="tel" id="wsMainContactPhone" class="ws-input" placeholder="10-digit mobile number" value="" inputmode="numeric" autocomplete="tel-national">
                                     </div>
 
                                     <div class="ws-form-group full">
@@ -955,7 +955,7 @@
 
                                         <div class="ws-form-group">
                                             <label class="ws-label" for="wsShipReceiverPhone">Receiver / Gate Phone <span class="req">*</span></label>
-                                            <input type="tel" id="wsShipReceiverPhone" class="ws-input" placeholder="10-digit mobile number">
+                                            <input type="tel" id="wsShipReceiverPhone" class="ws-input" placeholder="10-digit mobile number" inputmode="numeric" autocomplete="tel-national">
                                         </div>
 
                                         <div class="ws-form-group full">
@@ -1589,7 +1589,7 @@
 
                         <div class="ws-form-group">
                             <label class="ws-label" for="wsMainEditContactPhone">Contact Mobile <span class="req">*</span></label>
-                            <input type="tel" id="wsMainEditContactPhone" class="ws-input" required placeholder="10-digit phone">
+                            <input type="tel" id="wsMainEditContactPhone" class="ws-input" required placeholder="10-digit phone" inputmode="numeric" autocomplete="tel-national">
                         </div>
 
                     </div>
@@ -1652,7 +1652,7 @@
 
                         <div class="ws-form-group">
                             <label class="ws-label" for="wsUserAddrPhone">Receiver / Gate Phone <span class="req">*</span></label>
-                            <input type="tel" id="wsUserAddrPhone" class="ws-input" required placeholder="10-digit mobile number">
+                            <input type="tel" id="wsUserAddrPhone" class="ws-input" required placeholder="10-digit mobile number" inputmode="numeric" autocomplete="tel-national">
                         </div>
 
                         <div class="ws-form-group full">
