@@ -318,7 +318,7 @@ async function handleOrders(request, url, env, session) {
             const cleanTracking = ['—', '-'].includes(tracking) ? '' : tracking;
             const effAwb = cleanTracking || String(ord.tracking_number || '').trim();
             if (status.toLowerCase() === 'cancelled') {
-                // Keep Admin dropdown cancellation consistent with action='cancel': restore stock & hard-delete from D1.
+                // Restore held/consumed stock atomically first (shared across soft & hard cancel).
                 const resRowsAdm = await env.DB.prepare(
                     "SELECT * FROM stock_reservations WHERE order_id = ? AND status IN ('held', 'consumed') ORDER BY variant_id ASC, product_id ASC"
                 )
@@ -345,6 +345,36 @@ async function handleOrders(request, url, env, session) {
                 }
                 for (const [rp, pq] of restockedP.entries()) {
                     await env.DB.prepare('UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?').bind(pq, rp).run();
+                }
+                // Preserve GST/payment/dispute ledger for paid or refunded orders (soft-cancel).
+                const admPaySt = String(ord.payment_status || 'pending').toLowerCase();
+                if (['paid', 'partially_refunded', 'refunded'].includes(admPaySt)) {
+                    await env.DB.prepare(
+                        "UPDATE orders SET fulfillment_status = 'cancelled', order_state = 'cancelled', cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP) WHERE id = ?"
+                    )
+                        .bind(ord.id)
+                        .run();
+                    await logAudit(
+                        env,
+                        session.admin.email,
+                        'cancel_paid_order_soft',
+                        'order',
+                        ord.order_number,
+                        `Admin soft-cancelled paid order #${ord.order_number} (payment_status=${admPaySt}); stock restored, financial record preserved.`,
+                        request
+                    );
+                    return jsonResponse({
+                        success: true,
+                        deleted: false,
+                        soft_cancelled: true,
+                        refund_required: admPaySt !== 'refunded',
+                        order_number: ord.order_number,
+                        status: 'cancelled',
+                        message:
+                            admPaySt !== 'refunded'
+                                ? `Order #${ord.order_number} soft-cancelled & stock restored. Issue refund from Payments/Refunds.`
+                                : `Order #${ord.order_number} soft-cancelled & stock restored (already refunded).`,
+                    });
                 }
                 const ordUp = String(ord.order_number || '').trim().toUpperCase();
                 const lp = `%${ordUp}%`;
@@ -839,6 +869,36 @@ async function handleOrders(request, url, env, session) {
                     .run();
             }
             const reason = String(body.reason || 'Cancelled').trim().slice(0, 300);
+            const cancelPaySt = String(ord.payment_status || 'pending').toLowerCase();
+            if (['paid', 'partially_refunded', 'refunded'].includes(cancelPaySt)) {
+                await env.DB.prepare(
+                    "UPDATE orders SET fulfillment_status = 'cancelled', order_state = 'cancelled', cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP) WHERE id = ?"
+                )
+                    .bind(ord.id)
+                    .run();
+                await logAudit(
+                    env,
+                    session.isAdmin ? session.admin?.email : session.user?.email || session.user?.phone || 'customer',
+                    'cancel_paid_order_soft',
+                    'order',
+                    ord.order_number,
+                    `Soft-cancelled paid order #${ord.order_number} (${reason}); restored ${restoredList.length} reservation(s), preserved GST ledger.`,
+                    request
+                );
+                return jsonResponse({
+                    success: true,
+                    deleted: false,
+                    soft_cancelled: true,
+                    refund_required: cancelPaySt !== 'refunded',
+                    order_number: ord.order_number,
+                    status: 'cancelled',
+                    restored_items: restoredList,
+                    message:
+                        cancelPaySt !== 'refunded'
+                            ? `Order #${ord.order_number} cancelled & stock restored. Refund will be processed separately.`
+                            : `Order #${ord.order_number} cancelled & stock restored (already refunded).`,
+                });
+            }
             const ordNumUpper = String(ord.order_number || '').trim().toUpperCase();
             // Cascade hard-delete cancelled order and all linked detail rows from D1
             // (reserved stock was already atomically restored above).

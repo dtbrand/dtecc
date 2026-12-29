@@ -477,13 +477,43 @@
         }
 
         if (path.indexOf('/admin/orders/refunds') === 0) {
-            apiJson('/api/payments.php?action=transactions').then(function (data) {
+            Promise.all([
+                apiJson('/api/payments.php?action=transactions'),
+                apiJson('/api/payments.php?action=refunds'),
+            ]).then(function (pair) {
+                var data = pair[0];
+                var refData = pair[1];
                 if (!data || !data.success) return;
                 var txs = Array.isArray(data.transactions) ? data.transactions : [];
                 var orders = Array.isArray(data.orders) ? data.orders : [];
+                var ledgerRefs = refData && refData.success && Array.isArray(refData.refunds) ? refData.refunds : [];
+                var orderByNo = {};
+                orders.forEach(function (o) {
+                    if (o && o.order_number) orderByNo[String(o.order_number).toUpperCase()] = o;
+                });
                 var rows = [];
+                var seenRef = {};
+                ledgerRefs.forEach(function (rf) {
+                    var ordKey = String(rf.order_number || '').toUpperCase();
+                    var ordObj = orderByNo[ordKey] || {};
+                    var refCode = rf.refund_reference || 'REF-' + rf.id;
+                    seenRef[ordKey] = true;
+                    rows.push({
+                        id: refCode,
+                        tx_id: rf.id || 0,
+                        order_number: rf.order_number || '—',
+                        customer: ordObj.customer_name || 'Buyer',
+                        phone: ordObj.customer_phone || '',
+                        amount: Number(rf.amount || 0),
+                        gateway: rf.gateway || ordObj.payment_method || 'upi',
+                        status: String(rf.status || '').toLowerCase() === 'completed' ? 'settled' : String(rf.status || 'pending').toLowerCase(),
+                        created_at: rf.created_at || '',
+                    });
+                });
                 txs.forEach(function (t) {
-                    if (String(t.status || '').toLowerCase() === 'refunded') {
+                    var ordKey = String(t.order_number || '').toUpperCase();
+                    if (String(t.status || '').toLowerCase() === 'refunded' && !seenRef[ordKey]) {
+                        seenRef[ordKey] = true;
                         rows.push({
                             id: 'REF-' + t.id,
                             tx_id: t.id,
@@ -500,12 +530,9 @@
                 orders.forEach(function (o) {
                     var ps = String(o.payment_status || '').toLowerCase();
                     var fs = String(o.fulfillment_status || '').toLowerCase();
-                    if (
-                        (ps === 'refunded' || fs === 'cancelled') &&
-                        !rows.some(function (r) {
-                            return r.order_number === o.order_number;
-                        })
-                    ) {
+                    var ordKey = String(o.order_number || '').toUpperCase();
+                    var needsRefund = fs === 'cancelled' && (ps === 'paid' || ps === 'partially_refunded');
+                    if ((ps === 'refunded' || needsRefund) && !seenRef[ordKey]) {
                         rows.push({
                             id: 'ORD-' + o.id,
                             tx_id: 0,
