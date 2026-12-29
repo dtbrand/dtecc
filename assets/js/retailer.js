@@ -1,5 +1,13 @@
 (function () {
     'use strict';
+function _dtEscB2b(v) {
+    return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
     /* ── Real Database Orders & Tickets Roster (Empty by Default, Hydrated from Live Database) ── */
     var activeOrdersList = Array.isArray(window.b2bOrders) ? window.b2bOrders.slice() : [];
@@ -590,7 +598,7 @@
         var bAttnEl = document.getElementById('addrPreviewBillingAttn');
         if (bCompEl) bCompEl.textContent = comp;
         if (bFullEl)
-            bFullEl.innerHTML = `${billAddr}<br>${billCity}, ${billState} - ${billPin} (GSTIN: <strong>${gstNum}</strong>)`;
+            bFullEl.innerHTML = `${_dtEscB2b(billAddr)}<br>${_dtEscB2b(billCity)}, ${_dtEscB2b(billState)} - ${_dtEscB2b(billPin)} (GSTIN: <strong>${_dtEscB2b(gstNum)}</strong>)`;
         if (bAttnEl) bAttnEl.textContent = `Attn: ${name} (${phone})`;
 
         var isSame = user.shipping_same_as_billing !== false;
@@ -734,7 +742,7 @@
         var bAttnEl = document.getElementById('addrPreviewBillingAttn');
         if (bCompEl) bCompEl.textContent = comp;
         if (bFullEl)
-            bFullEl.innerHTML = `${billAddr}<br>${billCity}, ${billState} - ${billPin} (GSTIN: <strong>${gstNum}</strong>)`;
+            bFullEl.innerHTML = `${_dtEscB2b(billAddr)}<br>${_dtEscB2b(billCity)}, ${_dtEscB2b(billState)} - ${_dtEscB2b(billPin)} (GSTIN: <strong>${_dtEscB2b(gstNum)}</strong>)`;
         if (bAttnEl) bAttnEl.textContent = `Attn: ${name} (+91 ${phone})`;
 
         // Populate Section 2 toggle and shipping inputs
@@ -936,7 +944,7 @@
             var bAttnEl = document.getElementById('addrPreviewBillingAttn');
             if (bCompEl) bCompEl.textContent = mComp || user.name || 'Registered Retailer';
             if (bFullEl) {
-                var gstTxt = user.gstin ? ' (GSTIN: <strong>' + user.gstin + '</strong>)' : '';
+                var gstTxt = user.gstin ? ' (GSTIN: <strong>' + _dtEscB2b(user.gstin) + '</strong>)' : '';
                 bFullEl.innerHTML =
                     (mAddr || 'Commercial Market Address') +
                     '<br>' +
@@ -2032,7 +2040,7 @@
                     year: 'numeric',
                 });
                 repInfoEl.innerHTML = `
-                        <strong>${comp}</strong> (GSTIN: <strong>${gst}</strong>)<br>
+                        <strong>${_dtEscB2b(comp)}</strong> (GSTIN: <strong>${_dtEscB2b(gst)}</strong>)<br>
                         Authorized Retailer: ${rep} • Period: FY 2026-27<br>
                         Report Generated: ${genDate}
                     `;
@@ -3719,8 +3727,8 @@
                 var bAttnEl = document.getElementById('addrPreviewBillingAttn');
                 if (bCompEl) bCompEl.textContent = comp || user.name || 'Registered Retailer';
                 if (bFullEl) {
-                    var gstTxt = gstin ? ' (GSTIN: <strong>' + gstin + '</strong>)' : '';
-                    bFullEl.innerHTML = addr + '<br>' + city + ', ' + state + ' - ' + pin + gstTxt;
+                    var gstTxt = gstin ? ' (GSTIN: <strong>' + _dtEscB2b(gstin) + '</strong>)' : '';
+                    bFullEl.innerHTML = _dtEscB2b(addr) + '<br>' + _dtEscB2b(city) + ', ' + _dtEscB2b(state) + ' - ' + _dtEscB2b(pin) + gstTxt;
                 }
                 if (bAttnEl)
                     bAttnEl.textContent =

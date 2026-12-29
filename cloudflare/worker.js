@@ -1763,11 +1763,11 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-b2b-core.js?v=wlt15');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc11');
+        '/assets/js/reseller.js?v=lc12');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc11');
+        '/assets/js/retailer.js?v=lc12');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
-        '/assets/js/wholesale.js?v=lc10');
+        '/assets/js/wholesale.js?v=lc11');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp26');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,

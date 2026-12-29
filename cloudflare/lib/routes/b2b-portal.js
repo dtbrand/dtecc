@@ -225,9 +225,6 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         if (!name || phone.length < 10) {
             return jsonResponse({ success: false, error: 'Customer name and valid 10-digit phone required' }, 400);
         }
-        if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(gstin)) {
-            return jsonResponse({ success: false, error: 'Invalid GSTIN format (e.g. 24AAAAA0000A1Z5)' }, 400);
-        }
         const existing = await env.DB.prepare('SELECT id FROM customers WHERE phone = ? LIMIT 1').bind(phone).first();
         if (existing) {
             if (!session.isAdmin && Number(existing.id) !== Number(session.user?.id || 0)) {
