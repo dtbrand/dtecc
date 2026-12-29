@@ -7076,7 +7076,7 @@ function generateCustomerRecommendations(custId) {
             })
             .map(function (t, idx) {
                 var cls = idx === 0 ? 'gold' : idx === 1 ? 'green' : '';
-                return '<span class="ws-rec-persona-pill ' + cls + '">' + t + '</span>';
+                return '<span class="ws-rec-persona-pill ' + cls + '">' + _dtEscB2b(t) + '</span>';
             })
             .join('');
         var place = [c.city, c.state]
@@ -7087,7 +7087,7 @@ function generateCustomerRecommendations(custId) {
         var orderCount = Number(c.totalOrders) || 0;
         var spend = Number(c.totalPurchase) || 0;
         var factBits = [];
-        if (place) factBits.push(place);
+        if (place) factBits.push(_dtEscB2b(place));
         if (orderCount > 0) {
             factBits.push(
                 orderCount +
@@ -7099,9 +7099,9 @@ function generateCustomerRecommendations(custId) {
 
         insightBar.innerHTML = `
                     <div class="ws-rec-persona-left">
-                        <div class="ws-rec-persona-avatar">${initials}</div>
+                        <div class="ws-rec-persona-avatar">${_dtEscB2b(initials)}</div>
                         <div>
-                            <div class="ws-rec-persona-name">${c.name}</div>
+                            <div class="ws-rec-persona-name">${_dtEscB2b(c.name)}</div>
                             ${
                                 factBits.length
                                     ? `<div class="ws-rec-persona-city">
@@ -7115,7 +7115,7 @@ function generateCustomerRecommendations(custId) {
                             ${tagHtml}
                         </div>
                     </div>
-                    <button class="ws-rec-persona-chat-btn" onclick="sendCustomerWhatsAppMessage(${c.id})" title="Open WhatsApp Chat">
+                    <button class="ws-rec-persona-chat-btn" onclick="sendCustomerWhatsAppMessage(${Number(c.id) || 0})" title="Open WhatsApp Chat">
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
                         <span>Chat on WA</span>
                     </button>
