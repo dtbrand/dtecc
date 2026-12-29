@@ -392,6 +392,8 @@ async function handleAdminRoutes(request, url, env, session) {
                 'cache-control': 'no-store',
                 'x-frame-options': 'SAMEORIGIN',
                 'x-content-type-options': 'nosniff',
+                'referrer-policy': 'strict-origin-when-cross-origin',
+                'strict-transport-security': 'max-age=31536000; includeSubDomains',
             },
         });
     }
@@ -633,6 +635,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         'x-content-type-options': 'nosniff',
         'x-frame-options': 'SAMEORIGIN',
         'referrer-policy': 'strict-origin-when-cross-origin',
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
         'x-dt-edge': 'cloudflare-workers-admin-d1',
         'x-dt-dash-mode': needsFullDash ? 'full' : 'slim',
         'server-timing': `data;dur=${dataMs}, html;dur=${htmlMs}, total;dur=${totalMs}`,

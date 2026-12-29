@@ -532,14 +532,15 @@ async function handleMediaAndStorage(request, url, env, session, path) {
         // Clean stale KV chunk manifest when a previously chunked object shrinks into a single KV blob
         if (env.KV && String(existing.storage_backend || '') === 'cloudflare_kv_chunked' && stored.storage_backend === 'cloudflare_kv') {
             try {
-                const rawMan = await env.KV.get(`manifest:${fileKey}`);
+                const manKey = `blob:${fileKey}:manifest`;
+                const rawMan = await env.KV.get(manKey);
                 if (rawMan) {
                     const man = JSON.parse(rawMan);
                     const total = Number(man?.totalChunks || 0);
                     for (let ci = 0; ci < total; ci++) {
-                        await env.KV.delete(`chunk:${fileKey}:${ci}`).catch(() => null);
+                        await env.KV.delete(`blob:${fileKey}:chunk:${ci}`).catch(() => null);
                     }
-                    await env.KV.delete(`manifest:${fileKey}`).catch(() => null);
+                    await env.KV.delete(manKey).catch(() => null);
                 }
             } catch {}
         }
@@ -596,7 +597,7 @@ async function handleMediaAndStorage(request, url, env, session, path) {
             'application/json': 'json',
         };
         const blockedExts = new Set([
-            'php', 'phtml', 'phar', 'js', 'mjs', 'html', 'htm', 'exe', 'sh', 'bat', 'cmd', 'py', 'pl', 'cgi', 'asp', 'aspx',
+            'php', 'phtml', 'phar', 'js', 'mjs', 'html', 'htm', 'xhtml', 'svg', 'svgz', 'xml', 'exe', 'sh', 'bat', 'cmd', 'py', 'pl', 'cgi', 'asp', 'aspx',
         ]);
         const extToMime = {
             jpg: 'image/jpeg',
