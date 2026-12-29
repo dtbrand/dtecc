@@ -9,10 +9,10 @@
  * - Generous deadlines (10s online / 8s Save-Data) eliminate false-offline screens on normal 2-6s mobile loads.
  * - Safe upgrade: retires only obsolete `dt-brands-*` caches; leaves drafts & unrelated caches untouched.
  */
-const SHELL_CACHE = 'dt-brands-shell-v17';
-const MEDIA_CACHE = 'dt-brands-media-v17';
-const HTML_CACHE = 'dt-brands-html-v17';
-const VIEWS_CACHE = 'dt-brands-views-v17';
+const SHELL_CACHE = 'dt-brands-shell-v18';
+const MEDIA_CACHE = 'dt-brands-media-v18';
+const HTML_CACHE = 'dt-brands-html-v18';
+const VIEWS_CACHE = 'dt-brands-views-v18';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE, VIEWS_CACHE];
 
 const MAX_MEDIA_ENTRIES = 240;
@@ -36,7 +36,7 @@ const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.webp',
-    '/assets/js/dt-saved-view.js?v=v4a',
+    '/assets/js/dt-saved-view.js?v=v4b',
 ];
 
 const OFFLINE_APP_HTML = String.raw`<!DOCTYPE html>
@@ -290,7 +290,7 @@ function offlineResponse(timedOut) {
         headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'x-dt-offline-shell': timedOut ? 'v17-timeout' : 'v17-offline',
+            'x-dt-offline-shell': timedOut ? 'v18-timeout' : 'v18-offline',
         },
     });
 }
@@ -411,7 +411,7 @@ async function resolveOfflineView(url, timedOut) {
                     'content-type': 'text/html; charset=utf-8',
                     'cache-control': 'no-store',
                     'x-dt-pwa-saved-view': '1',
-                    'x-dt-offline-shell': timedOut ? 'v17-saved-timeout' : 'v17-saved-view',
+                    'x-dt-offline-shell': timedOut ? 'v18-saved-timeout' : 'v18-saved-view',
                 },
             });
         }
@@ -429,7 +429,7 @@ async function resolveOfflineView(url, timedOut) {
                     'cache-control': 'no-store',
                     'x-dt-pwa-saved-view': '1',
                     'x-dt-saved-missing-item': '1',
-                    'x-dt-offline-shell': 'v17-saved-missing',
+                    'x-dt-offline-shell': 'v18-saved-missing',
                 },
             });
         }
@@ -442,7 +442,7 @@ async function resolveOfflineView(url, timedOut) {
             headers: {
                 'content-type': 'text/html; charset=utf-8',
                 'cache-control': 'no-store',
-                'x-dt-offline-shell': timedOut ? 'v17-timeout' : 'v17-offline',
+                'x-dt-offline-shell': timedOut ? 'v18-timeout' : 'v18-offline',
             },
         });
     }
@@ -537,10 +537,8 @@ self.addEventListener('fetch', (event) => {
 
         event.respondWith(
             (async () => {
-                // Instant offline fast-path when device genuinely reports offline (zero dead wait)
-                if (typeof self.navigator !== 'undefined' && self.navigator.onLine === false && !isStaticPublicInfo) {
-                    return resolveOfflineView(url, false);
-                }
+                // v18: Always try real network first (never short-circuit on flaky Android SW navigator.onLine===false).
+                // True airplane mode rejects fetch() immediately -> instant fallback to saved view.
                 // Single bounded deadline shared by event.preloadResponse AND fallback fetch (S04, S05)
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 let timedOut = false;

@@ -75,10 +75,10 @@ test('Worker /__dt-pwa/v4/view rejects cookies, Authorization, missing marker & 
     assert.match(workerSrc, /const userPayload = isSavedView \? null/);
     assert.match(workerSrc, /const savedAddresses = isSavedView \? \[\]/);
     assert.match(workerSrc, /window\.DT_SAVED_VIEW=true;window\.DT_LOGGED_USER=null/);
-    assert.match(workerSrc, /dt-saved-view\.js\?v=v4a/);
+    assert.match(workerSrc, /dt-saved-view\.js\?v=v4b/);
 });
 
-test('SW v17 prepares isolated guest view with credentials:omit & serves real storefront HTML offline', async () => {
+test('SW v18 prepares isolated guest view with credentials:omit & serves real storefront HTML offline', async () => {
     const fakeRealShop = '<!DOCTYPE html><html lang="en"><head><title>Shop — DT Brand</title></head><body><main id="realShop">Real Shop UI</main></body></html>';
     const h = createSwHarness({
         fetchImpl: async (url, init) => {
@@ -127,7 +127,7 @@ test('SW v17 prepares isolated guest view with credentials:omit & serves real st
     assert.match(await missRes.text(), /data-dt-saved-missing="1"/);
 });
 
-test('SW v17 retires product views BEFORE Home and Shop under MAX_VIEWS_ENTRIES cap', async () => {
+test('SW v18 retires product views BEFORE Home and Shop under MAX_VIEWS_ENTRIES cap', async () => {
     const h = createSwHarness({
         fetchImpl: async () => new Response('<html><body>Page</body></html>', {
             status: 200,
@@ -143,13 +143,13 @@ test('SW v17 retires product views BEFORE Home and Shop under MAX_VIEWS_ENTRIES 
     for (let i = 1; i <= 22; i++) {
         await vm.runInContext(`prepareSavedView('/product.php?id=${i}')`, h.ctx);
     }
-    const vc = h.store.get('dt-brands-views-v17');
+    const vc = h.store.get('dt-brands-views-v18');
     assert.ok(vc.size <= 18, `Expected <=18 views, got ${vc.size}`);
     assert.equal(vc.has('/__dt_view__:/'), true, 'Home view preserved');
     assert.equal(vc.has('/__dt_view__:/shop'), true, 'Shop view preserved');
 });
 
-test('SW v17 serves /assets/reels/streams.json via SWR', async () => {
+test('SW v18 serves /assets/reels/streams.json via SWR', async () => {
     const h = createSwHarness({
         fetchImpl: async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }),
     });

@@ -148,6 +148,11 @@
         installNoticeBar();
         guardSensitiveActions();
         window.addEventListener('online', function () { checkRealOnlineAndReload(false); });
+        // v4b: Auto-check real /api/health.php JSON on load (guarded against loops by 8s sessionStorage key)
+        // so transient mobile radio blips never leave "Saved guest preview" stuck when actually online.
+        setTimeout(function () {
+            checkRealOnlineAndReload(false);
+        }, 350);
     }
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
