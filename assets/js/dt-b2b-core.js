@@ -1920,7 +1920,7 @@
         };
         liveSyncTimer = setInterval(function () {
             runCheck(true);
-        }, 15000);
+        }, 60000);
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') runCheck(true);
         });

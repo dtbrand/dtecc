@@ -2899,7 +2899,7 @@
             );
 
             setInterval(function () {
-                if (isPaused || !track.offsetParent) return;
+                if (document.hidden || isPaused || !track.offsetParent) return;
                 var maxScroll = track.scrollWidth - track.clientWidth;
                 if (track.scrollLeft >= maxScroll - 8) {
                     track.scrollTo({ left: 0, behavior: 'smooth' });

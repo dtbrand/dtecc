@@ -30,6 +30,7 @@
     function startTickerAuto() {
         if (tickerTimer) clearInterval(tickerTimer);
         tickerTimer = setInterval(function () {
+            if (document.hidden) return;
             window.slideDtTicker(1);
         }, 4000);
     }

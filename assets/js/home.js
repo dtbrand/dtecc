@@ -1213,6 +1213,7 @@
     function startBannerAutoplay() {
         stopBannerAutoplay();
         bannerTimer = setInterval(function () {
+            if (document.hidden) return;
             goToBanner(bannerCurrent + 1);
         }, 4500);
     }
