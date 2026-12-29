@@ -461,6 +461,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     payment_capture: 1,
                     notes: { order_number: orderNumber, store: (await getBrandIdentity(env)).name },
                 }),
+                signal: AbortSignal.timeout(10000),
             });
             const rzpData = await rzpRes.json().catch(() => ({}));
             if (!rzpRes.ok || !rzpData.id) {

@@ -787,6 +787,7 @@ export async function sendTransactionalEmail(
                     'content-type': 'application/json',
                 },
                 body: JSON.stringify({ from: cleanFrom, to: [cleanTo], subject, html, text: cleanText }),
+                signal: AbortSignal.timeout(10000),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok) {
@@ -889,6 +890,7 @@ export async function sendSmsOtp(
                     otp: String(otp),
                     sender: senderId,
                 }),
+                signal: AbortSignal.timeout(8000),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok && String(data.type || '').toLowerCase() !== 'error') {
@@ -916,6 +918,7 @@ export async function sendSmsOtp(
                     variables_values: String(otp),
                     numbers: phone10,
                 }),
+                signal: AbortSignal.timeout(8000),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok && data.return === true) {
@@ -1010,6 +1013,7 @@ export async function sendMarketingEmailCampaign(
                     html: fullHtml,
                     text: fullText,
                 }),
+                signal: AbortSignal.timeout(10000),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok) {

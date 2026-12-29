@@ -537,7 +537,8 @@ async function handleAuth(request, url, env, session) {
         let gData = null;
         try {
             const resp = await fetch(
-                `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+                `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+                { signal: AbortSignal.timeout(8000) }
             );
             if (!resp.ok) {
                 return jsonResponse({ success: false, message: 'Invalid or expired Google credential.' }, 401);
@@ -641,6 +642,7 @@ async function handleAuth(request, url, env, session) {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: JSON.stringify({ idToken }),
+                    signal: AbortSignal.timeout(8000),
                 }
             );
             const data = await resp.json().catch(() => ({}));
