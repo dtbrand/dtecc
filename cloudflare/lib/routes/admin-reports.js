@@ -584,15 +584,53 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 });
             }
             if (action === 'bulk_status' && Array.isArray(body.ids)) {
-                const st = String(body.status || 'active');
-                for (const cid of body.ids) {
-                    await env.DB.prepare('UPDATE customers SET status = ? WHERE id = ?').bind(st, Number(cid)).run();
+                const permDeny = await requireAdminPermission(
+                    env,
+                    session,
+                    'customers',
+                    'approve',
+                    'bulk update customer status'
+                );
+                if (permDeny) return permDeny;
+                const st = String(body.status || 'active').trim().toLowerCase();
+                const allowedSt = ['active', 'inactive', 'suspended', 'pending', 'rejected', 'blocked'];
+                if (!allowedSt.includes(st)) {
+                    return jsonResponse({ success: false, message: `Invalid status '${st}'.` }, 400);
                 }
+                const nextKyc = body.kyc_status != null ? String(body.kyc_status).trim().toLowerCase() : '';
+                const validKyc = nextKyc && ['pending', 'verified', 'approved', 'rejected', 'unverified'].includes(nextKyc)
+                    ? (nextKyc === 'approved' ? 'verified' : nextKyc)
+                    : '';
+                const cleanIds = Array.from(new Set(body.ids.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0))).slice(0, 200);
+                if (!cleanIds.length) {
+                    return jsonResponse({ success: false, message: 'No valid customer IDs supplied.' }, 400);
+                }
+                for (const cid of cleanIds) {
+                    if (validKyc) {
+                        await env.DB.prepare('UPDATE customers SET status = ?, kyc_status = ? WHERE id = ?')
+                            .bind(st, validKyc, cid)
+                            .run();
+                    } else {
+                        await env.DB.prepare('UPDATE customers SET status = ? WHERE id = ?')
+                            .bind(st, cid)
+                            .run();
+                    }
+                }
+                await logAudit(
+                    env,
+                    session.admin?.email || 'admin',
+                    'customers_bulk_status',
+                    'customer',
+                    0,
+                    `Bulk updated ${cleanIds.length} customer(s) -> status=${st}${validKyc ? `, kyc=${validKyc}` : ''}`,
+                    request
+                );
                 return jsonResponse({
                     success: true,
-                    updated: body.ids.length,
+                    updated: cleanIds.length,
                     status: st,
-                    message: 'Bulk status updated.',
+                    kyc_status: validKyc || undefined,
+                    message: `Updated ${cleanIds.length} customer(s).`,
                 });
             }
             if (action === 'create') {
@@ -839,6 +877,69 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                       .all()
                 : await env.DB.prepare('SELECT * FROM customer_notes ORDER BY id DESC LIMIT 100').all();
         return jsonResponse({ success: true, notes: rows.results || [] });
+    }
+
+    if (path === '/api/contact_messages.php' || path === '/api/contact_messages') {
+        if (request.method === 'POST') {
+            const csrfErr = await verifyAdminCsrf(request, url, env, session);
+            if (csrfErr) return csrfErr;
+            const permDeny = await requireAdminPermission(
+                env,
+                session,
+                'support',
+                'edit',
+                'manage contact messages'
+            );
+            if (permDeny) return permDeny;
+            const body = await readRequestBody(request);
+            const act = String(body.action || 'update_status').trim().toLowerCase();
+            const mid = Number(body.id || 0);
+            if (mid <= 0) return jsonResponse({ success: false, message: 'Valid message id required.' }, 400);
+            if (act === 'delete') {
+                const del = await env.DB.prepare('DELETE FROM contact_messages WHERE id = ?').bind(mid).run();
+                if (Number(del.meta?.changes || 0) < 1) {
+                    return jsonResponse({ success: false, message: 'Contact message not found.' }, 404);
+                }
+                await logAudit(env, session.admin?.email || 'admin', 'contact_msg_delete', 'contact_message', mid, 'Deleted contact inquiry', request);
+                return jsonResponse({ success: true, id: mid, deleted: true, message: 'Contact message deleted.' });
+            }
+            const nextSt = String(body.status || 'resolved').trim().toLowerCase();
+            if (!['new', 'read', 'resolved', 'archived'].includes(nextSt)) {
+                return jsonResponse({ success: false, message: `Invalid status '${nextSt}'.` }, 400);
+            }
+            const upd = await env.DB.prepare('UPDATE contact_messages SET status = ? WHERE id = ?').bind(nextSt, mid).run();
+            if (Number(upd.meta?.changes || 0) < 1) {
+                return jsonResponse({ success: false, message: 'Contact message not found.' }, 404);
+            }
+            await logAudit(env, session.admin?.email || 'admin', 'contact_msg_status', 'contact_message', mid, `Marked ${nextSt}`, request);
+            return jsonResponse({ success: true, id: mid, status: nextSt, message: `Message marked ${nextSt}.` });
+        }
+        const statusFilter = String(url.searchParams.get('status') || '').trim().toLowerCase();
+        const validFilter = ['new', 'read', 'resolved', 'archived'].includes(statusFilter) ? statusFilter : '';
+        const [rowsRes, cntRes] = await Promise.all([
+            validFilter
+                ? env.DB.prepare('SELECT * FROM contact_messages WHERE LOWER(status) = ? ORDER BY id DESC LIMIT 100')
+                      .bind(validFilter)
+                      .all()
+                      .catch(() => ({ results: [] }))
+                : env.DB.prepare('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 100')
+                      .all()
+                      .catch(() => ({ results: [] })),
+            env.DB.prepare(
+                "SELECT COUNT(*) AS total, SUM(CASE WHEN LOWER(COALESCE(status,'new'))='new' THEN 1 ELSE 0 END) AS new_count, SUM(CASE WHEN LOWER(status)='resolved' THEN 1 ELSE 0 END) AS resolved_count FROM contact_messages"
+            )
+                .first()
+                .catch(() => null),
+        ]);
+        return jsonResponse({
+            success: true,
+            messages: rowsRes.results || [],
+            stats: {
+                total: Number(cntRes?.total || 0),
+                new_count: Number(cntRes?.new_count || 0),
+                resolved_count: Number(cntRes?.resolved_count || 0),
+            },
+        });
     }
 
     if (path === '/api/settings.php') {

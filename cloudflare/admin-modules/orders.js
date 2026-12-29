@@ -338,6 +338,47 @@
                         );
                     })
                     .join('');
+
+                var bulkGrp = document.querySelector('#ordersBulkBar .dt-bulk-actions-group');
+                if (bulkGrp && !document.getElementById('dtOrdersBulkCsvBtn')) {
+                    var bCsv = document.createElement('button');
+                    bCsv.type = 'button';
+                    bCsv.id = 'dtOrdersBulkCsvBtn';
+                    bCsv.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                    bCsv.textContent = 'Export CSV';
+                    bCsv.addEventListener('click', function () {
+                        var checkedIds = Array.from(
+                            document.querySelectorAll('#ordersTableBody input[type="checkbox"]:checked')
+                        )
+                            .map(function (c) { return String(c.value || '').trim(); })
+                            .filter(Boolean);
+                        var src = checkedIds.length
+                            ? allMapped.filter(function (o) {
+                                  return checkedIds.indexOf(o.id) !== -1 || checkedIds.indexOf(String(o.db_id)) !== -1;
+                              })
+                            : allMapped;
+                        var escCsv = function (v) {
+                            var s = String(v == null ? '' : v);
+                            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+                            return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+                        };
+                        var hdr = ['Order ID', 'Date', 'Customer', 'Phone', 'Channel', 'Items', 'Amount', 'Payment Method', 'Payment Status', 'Fulfillment', 'Courier', 'Tracking'];
+                        var lines = [hdr.map(escCsv).join(',')].concat(
+                            src.map(function (o) {
+                                return [o.id, o.date, o.customer, o.phone, o.source, o.items_count, o.amount, o.payment, o.payment_status, o.status, o.shipping, o.tracking].map(escCsv).join(',');
+                            })
+                        );
+                        var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                        var a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = checkedIds.length ? 'dt-orders-selected.csv' : 'dt-orders-export.csv';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        if (typeof window.showToast === 'function') window.showToast('Exported ' + src.length + ' order(s) to CSV.', 'success');
+                    });
+                    bulkGrp.appendChild(bCsv);
+                }
             })
             .catch(function () {});
     }

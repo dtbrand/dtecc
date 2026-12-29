@@ -2178,6 +2178,152 @@
         else setTimeout(mountAdminRfqs, 300);
     }
 
+    // Mount Pending KYC Bulk Approve/Reject Bar on /admin/customers/pending
+    if (String(window.location.pathname || '').indexOf('/admin/customers/pending') === 0) {
+        var mountPendingKycBulk = function () {
+            var tbl = document.querySelector('.dt-cust-table');
+            var tbody = tbl && tbl.querySelector('tbody');
+            if (!tbl || !tbody || document.getElementById('dtPendingKycBulkBar')) return;
+            apiJson('/api/customers.php').then(function (data) {
+                if (!data || !data.success || !Array.isArray(data.customers)) return;
+                var pending = data.customers.filter(function (c) {
+                    var st = String(c.status || '').toLowerCase();
+                    var kyc = String(c.kyc_status || '').toLowerCase();
+                    return st === 'pending' || kyc === 'pending';
+                });
+                if (!pending.length) return;
+                var bar = document.createElement('div');
+                bar.id = 'dtPendingKycBulkBar';
+                bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
+                bar.innerHTML =
+                    '<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#475569;">' +
+                    '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="dtKycSelAll"> Select all (' + pending.length + ')</label>' +
+                    '<span id="dtKycSelCount" style="color:#8A681F;">0 selected</span></div>' +
+                    '<div style="display:flex;gap:6px;">' +
+                    '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" id="dtKycBulkApprove">Bulk Approve KYC</button>' +
+                    '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtKycBulkReject">Bulk Reject</button></div>';
+                tbl.parentElement.insertBefore(bar, tbl);
+                tbody.innerHTML = pending.map(function (c) {
+                    return '<tr>' +
+                        '<td><input type="checkbox" class="dt-kyc-chk" value="' + Number(c.id) + '" style="margin-right:6px;"><strong>' + esc(c.name || 'Applicant') + '</strong></td>' +
+                        '<td>' + esc(c.business_name || '—') + '</td>' +
+                        '<td>' + esc(c.phone || '—') + '<div style="font-size:11px;color:#64748B;">' + esc(c.email || '') + '</div></td>' +
+                        '<td>' + esc(String(c.type || 'trade').toUpperCase()) + '</td>' +
+                        '<td><code>' + esc(c.gstin || '—') + '</code></td>' +
+                        '<td><span class="adm-badge amber">' + esc(String(c.kyc_status || c.status || 'pending').toUpperCase()) + '</span></td>' +
+                        '<td style="text-align:right;"><a href="/admin/customers/edit.php?id=' + Number(c.id) + '" class="dt-btn dt-btn-pale dt-btn-sm">Review</a></td>' +
+                        '</tr>';
+                }).join('');
+                var syncCnt = function () {
+                    var n = tbody.querySelectorAll('.dt-kyc-chk:checked').length;
+                    var el = document.getElementById('dtKycSelCount');
+                    if (el) el.textContent = n + ' selected';
+                };
+                tbody.addEventListener('change', syncCnt);
+                var sa = document.getElementById('dtKycSelAll');
+                if (sa) sa.addEventListener('change', function () {
+                    tbody.querySelectorAll('.dt-kyc-chk').forEach(function (ch) { ch.checked = sa.checked; });
+                    syncCnt();
+                });
+                var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content) || '';
+                var runBulkKyc = function (statusVal, kycVal) {
+                    var ids = Array.from(tbody.querySelectorAll('.dt-kyc-chk:checked')).map(function (c) { return Number(c.value); }).filter(Boolean);
+                    if (!ids.length) { if (typeof window.showToast === 'function') window.showToast('Select at least one applicant.', 'warning'); return; }
+                    fetch('/api/customers.php', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                        body: JSON.stringify({ action: 'bulk_status', ids: ids, status: statusVal, kyc_status: kycVal }),
+                    })
+                        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                        .then(function (res) {
+                            if (res.ok && res.d && res.d.success) {
+                                if (typeof window.showToast === 'function') window.showToast(res.d.message || 'KYC updated', 'success');
+                                window.location.reload();
+                            } else if (typeof window.showToast === 'function') {
+                                window.showToast((res.d && res.d.message) || 'Bulk KYC update failed', 'error');
+                            }
+                        })
+                        .catch(function () { if (typeof window.showToast === 'function') window.showToast('Network error updating KYC.', 'error'); });
+                };
+                var ba = document.getElementById('dtKycBulkApprove');
+                var br = document.getElementById('dtKycBulkReject');
+                if (ba) ba.addEventListener('click', function () { runBulkKyc('active', 'verified'); });
+                if (br) br.addEventListener('click', function () { runBulkKyc('rejected', 'rejected'); });
+            });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mountPendingKycBulk, 250); });
+        else setTimeout(mountPendingKycBulk, 250);
+    }
+
+    // Mount Contact Form Inquiries Queue on /admin/customers/support
+    if (String(window.location.pathname || '').indexOf('/admin/customers/support') === 0) {
+        var mountContactInbox = function () {
+            var host = document.querySelector('.adm-content');
+            if (!host || document.getElementById('dtContactMsgsCard')) return;
+            var card = document.createElement('div');
+            card.id = 'dtContactMsgsCard';
+            card.className = 'adm-card';
+            card.style.cssText = 'margin-top:20px;';
+            card.innerHTML =
+                '<div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #EAE5D9;">' +
+                '<div style="font-weight:800;font-size:14px;color:#181512;">Website Contact Form Inquiries <span id="dtContactMsgsBadge" class="adm-badge gold" style="margin-left:6px;">0</span></div>' +
+                '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtContactMsgsRefresh">Refresh</button></div>' +
+                '<div class="adm-table-responsive"><table class="adm-table"><thead><tr><th>Sender</th><th>Subject &amp; Message</th><th>Status</th><th>Date</th><th style="text-align:right;">Actions</th></tr></thead>' +
+                '<tbody id="dtContactMsgsBody"><tr><td colspan="5" style="text-align:center;padding:22px;color:#64748B;">Loading inquiries...</td></tr></tbody></table></div>';
+            host.appendChild(card);
+            var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content) || '';
+            var loadMsgs = function () {
+                apiJson('/api/contact_messages.php').then(function (data) {
+                    var tb = document.getElementById('dtContactMsgsBody');
+                    var bg = document.getElementById('dtContactMsgsBadge');
+                    if (!tb) return;
+                    var list = data && data.success && Array.isArray(data.messages) ? data.messages : [];
+                    if (bg) bg.textContent = String((data && data.stats && data.stats.new_count) || list.length) + ' New';
+                    if (!list.length) {
+                        tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748B;">No contact form inquiries yet.</td></tr>';
+                        return;
+                    }
+                    tb.innerHTML = list.map(function (m) {
+                        var st = String(m.status || 'new').toLowerCase();
+                        return '<tr>' +
+                            '<td><strong>' + esc(m.name || 'Visitor') + '</strong><div style="font-size:11px;color:#64748B;">' + esc(m.phone || '') + (m.email ? ' • ' + esc(m.email) : '') + '</div></td>' +
+                            '<td><strong>' + esc(m.subject || 'Inquiry') + '</strong><div style="font-size:12px;color:#334155;max-width:360px;">' + esc(String(m.message || '').slice(0, 220)) + '</div></td>' +
+                            '<td><span class="adm-badge ' + (st === 'resolved' ? 'success' : st === 'new' ? 'amber' : 'gray') + '">' + esc(st.toUpperCase()) + '</span></td>' +
+                            '<td style="font-size:11.5px;color:#64748B;">' + esc(String(m.created_at || '').slice(0, 16)) + '</td>' +
+                            '<td style="text-align:right;white-space:nowrap;">' +
+                            (st !== 'resolved' ? '<button type="button" class="dt-btn dt-btn-emerald dt-btn-sm" data-cm-act="resolved" data-cm-id="' + Number(m.id) + '" style="margin-right:4px;">Resolve</button>' : '') +
+                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" style="color:#DC2626;" data-cm-del="' + Number(m.id) + '">Delete</button></td></tr>';
+                    }).join('');
+                    tb.querySelectorAll('[data-cm-act]').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            fetch('/api/contact_messages.php', {
+                                method: 'POST', credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                                body: JSON.stringify({ action: 'update_status', id: Number(b.getAttribute('data-cm-id')), status: 'resolved' }),
+                            }).then(function (r) { if (r.ok) loadMsgs(); });
+                        });
+                    });
+                    tb.querySelectorAll('[data-cm-del]').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            if (!confirm('Delete this contact inquiry?')) return;
+                            fetch('/api/contact_messages.php', {
+                                method: 'POST', credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                                body: JSON.stringify({ action: 'delete', id: Number(b.getAttribute('data-cm-del')) }),
+                            }).then(function (r) { if (r.ok) loadMsgs(); });
+                        });
+                    });
+                });
+            };
+            var rf = document.getElementById('dtContactMsgsRefresh');
+            if (rf) rf.addEventListener('click', loadMsgs);
+            loadMsgs();
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mountContactInbox, 350); });
+        else setTimeout(mountContactInbox, 350);
+    }
+
     window.__dtHydratorModules = window.__dtHydratorModules || {};
     window.__dtHydratorModules.extended = function () { hydrateExtendedModules(); };
     window.__dtHydratorModules.extended();
