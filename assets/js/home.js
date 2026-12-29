@@ -2269,7 +2269,9 @@
         }
 
         setInterval(function () {
-            if (!document.hidden) refreshShopCategoriesLive();
+            var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (document.hidden || (c && (c.saveData || /^(slow-2g|2g)$/i.test(String(c.effectiveType || ''))))) return;
+            refreshShopCategoriesLive();
         }, 60000);
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) refreshShopCategoriesLive();
@@ -3414,7 +3416,9 @@
         }
     }
     setInterval(function () {
-        if (!document.hidden) fetchAndSyncHomeCatalog();
+        var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (document.hidden || (c && (c.saveData || /^(slow-2g|2g)$/i.test(String(c.effectiveType || ''))))) return;
+        fetchAndSyncHomeCatalog();
     }, 60000);
 
     if (document.readyState === 'loading') {

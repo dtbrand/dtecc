@@ -3162,6 +3162,41 @@ window.showToast = window.showToast || function(msg, type) {
 <!-- Embedded Real Data Source for Client-Side Instant Downloader -->
 <script>
 window.REAL_EXPORT_DATA = [];
+(function hydrateLiveOrdersForExport() {
+    var today = new Date();
+    var ago = new Date(today.getTime() - 30 * 86400000);
+    var fmt = function(d) { return d.toISOString().slice(0, 10); };
+    var fromEl = document.getElementById('exportDateFrom');
+    var toEl = document.getElementById('exportDateTo');
+    if (fromEl) fromEl.value = fmt(ago);
+    if (toEl) toEl.value = fmt(today);
+    fetch('/api/orders.php?limit=200', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (!d || !d.success || !Array.isArray(d.orders)) return;
+            window.REAL_EXPORT_DATA = d.orders.map(function(o) {
+                var items = Array.isArray(o.items) ? o.items : [];
+                return {
+                    id: o.order_number || ('#' + o.id),
+                    date: String(o.created_at || ''),
+                    customer: o.customer_name || 'Guest',
+                    phone: o.customer_phone || '',
+                    city: o.shipping_city || o.city || '',
+                    items: items.map(function(it) { return (it.product_name || it.name || '') + ' x' + (it.quantity || 1); }).join('; '),
+                    subtotal: Number(o.subtotal || o.total_amount || 0),
+                    gst: Number(o.gst_amount || 0),
+                    total: Number(o.total_amount || 0),
+                    payment: o.payment_method || 'cod',
+                    payment_status: o.payment_status || 'pending',
+                    status: o.fulfillment_status || o.order_state || 'processing',
+                    courier: o.courier_name || '',
+                    awb: o.tracking_number || '',
+                };
+            });
+            if (typeof window.updateExportPreview === 'function') window.updateExportPreview();
+        })
+        .catch(function() {});
+})();
 
 function getFilteredExportData() {
     const scope = document.getElementById('exportScopeSelect')?.value || 'all';

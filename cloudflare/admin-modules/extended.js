@@ -14,6 +14,13 @@
             window.location.href = '/admin/orders/view.php?id=' + encodeURIComponent(clean);
         };
     }
+    if (typeof window.openRefundModal !== 'function') {
+        window.openRefundModal = function (orderRef) {
+            var clean = String(orderRef || '').trim();
+            if (!clean) return;
+            window.location.href = '/admin/orders/view.php?id=' + encodeURIComponent(clean);
+        };
+    }
 
     // 12. EXTENDED MODULES HYDRATOR (Payments, Returns/Refunds, Reports,
     //     Pricing, Shipping, Customers Analytics/Segments, Marketing,
@@ -575,8 +582,8 @@
                                       '<td>' +
                                       esc(r.created_at.slice(0, 10)) +
                                       '</td>' +
-                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.openRefundModal && window.openRefundModal(\'' +
-                                      escJs(r.id) +
+                                      '<td style="text-align:right;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="window.openRefundModal(\'' +
+                                      escJs(r.order_number || r.id) +
                                       '\')">Process</button></td>' +
                                       '</tr>'
                                   );
@@ -910,11 +917,11 @@
                             .map(function (z) {
                                 return (
                                     '<tr><td><strong>' +
-                                    esc(z.zone_name) +
+                                    esc(z.name || z.zone_name || 'Zone') +
                                     '</strong><div style="font-size:11px;color:#64748B;"><code>' +
-                                    esc(z.zone_code) +
+                                    esc(z.zone_code || z.id || '') +
                                     '</code></div></td><td>' +
-                                    esc(z.state_names || 'All India') +
+                                    esc(z.states || z.state_names || 'All India') +
                                     '</td><td>' +
                                     esc(z.city_names || '—') +
                                     '</td><td><code>' +
@@ -922,9 +929,9 @@
                                     '</code></td><td>' +
                                     inr(z.base_rate || 0) +
                                     '</td><td>' +
-                                    inr(z.free_threshold || 0) +
+                                    inr(z.free_above != null ? z.free_above : z.free_threshold || 0) +
                                     '</td><td>' +
-                                    dtBadge(z.sla || '2–4 Days', 'gold') +
+                                    dtBadge(z.est_days || z.sla || '2–4 Days', 'gold') +
                                     '</td><td style="text-align:right;"><a href="/admin/shipping/rates.php" class="dt-btn dt-btn-pale dt-btn-sm">Edit Rates</a></td></tr>'
                                 );
                             })
@@ -935,16 +942,16 @@
                 apiJson('/api/shipping.php?action=rates').then(function (data) {
                     if (!data || !data.success || !Array.isArray(data.rates)) return;
                     data.rates.forEach(function (r) {
-                        var tr = document.querySelector('tr[data-zone="' + r.zone_code + '"]');
+                        var tr = document.querySelector('tr[data-zone="' + (r.zone_code || r.name || '') + '"]');
                         if (!tr) return;
                         var b = tr.querySelector('.rate-base'),
                             u = tr.querySelector('.rate-per-unit'),
                             f = tr.querySelector('.rate-free-threshold'),
                             s = tr.querySelector('.rate-sla');
                         if (b) b.value = r.base_rate;
-                        if (u) u.value = r.per_unit_rate;
-                        if (f) f.value = r.free_threshold;
-                        if (s) s.value = r.sla || '2–4 Days';
+                        if (u) u.value = r.per_unit_rate != null ? r.per_unit_rate : 0;
+                        if (f) f.value = r.free_above != null ? r.free_above : r.free_threshold || 0;
+                        if (s) s.value = r.est_days || r.sla || '2–4 Days';
                     });
                 });
             } else if (path.indexOf('/exceptions') !== -1) {
@@ -960,9 +967,9 @@
                                           '<tr><td><strong>' +
                                           esc(x.order_number || '—') +
                                           '</strong></td><td><code>' +
-                                          esc(x.awb_number || x.tracking_number || '—') +
+                                          esc(x.tracking_number || x.awb_number || '—') +
                                           '</code></td><td>' +
-                                          esc(x.carrier || 'Delhivery') +
+                                          esc(x.courier_name || x.carrier || 'Delhivery') +
                                           '</td><td>' +
                                           esc(x.customer_name || 'Buyer') +
                                           '</td><td>' +

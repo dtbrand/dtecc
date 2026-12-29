@@ -2755,7 +2755,9 @@
         }
 
         setInterval(function () {
-            if (!document.hidden) refreshShopLiveAll();
+            var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (document.hidden || (c && (c.saveData || /^(slow-2g|2g)$/i.test(String(c.effectiveType || ''))))) return;
+            refreshShopLiveAll();
         }, 60000);
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) refreshShopLiveAll();
