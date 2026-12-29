@@ -1229,22 +1229,26 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
     const needsCatalog = isPortalAuthorized && !isLightInfoPage;
     const needsBanners = templateName === 'index.html';
 
-    // Single parallel batch: template + public catalog (cached 30s) + banners + user data + brand + theme + signing secret
+    // Single parallel batch: template + public catalog (cached 30s, or preloaded from handleProductPage) + banners + user data + brand + theme + signing secret
     const [rawTemplate, catalogData, bannerData, addrRes, personalLink, secret, storeBrand, themeStyleTag] =
         await Promise.all([
-            getEdgeTemplateText(env, url, templateName),
-            needsCatalog
-                ? getEdgePublicCatalog(env, {
-                      userRole: catalogRole,
-                      isAdmin: catalogRole === 'admin',
-                      excludeFullSet,
-                      activeCatChannel,
-                  })
-                : Promise.resolve({
-                      products: [],
-                      taxonomy: { categories: [], available_categories: [], available_subcategories: [] },
-                      activeIds: [],
-                  }),
+            extraOptions.preloadedTemplate !== undefined
+                ? Promise.resolve(extraOptions.preloadedTemplate)
+                : getEdgeTemplateText(env, url, templateName),
+            extraOptions.preloadedCatalog
+                ? Promise.resolve(extraOptions.preloadedCatalog)
+                : needsCatalog
+                  ? getEdgePublicCatalog(env, {
+                        userRole: catalogRole,
+                        isAdmin: catalogRole === 'admin',
+                        excludeFullSet,
+                        activeCatChannel,
+                    })
+                  : Promise.resolve({
+                        products: [],
+                        taxonomy: { categories: [], available_categories: [], available_subcategories: [] },
+                        activeIds: [],
+                    }),
             needsBanners && env?.DB ? getEdgeLiveBanners(env).catch(() => null) : Promise.resolve(null),
             session.user
                 ? env.DB.prepare('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC')
@@ -1864,18 +1868,30 @@ async function handleProductPage(url, env, session, extraOpts = {}) {
         return Response.redirect(new URL('/shop.php', url.origin).toString(), 302);
     }
 
-    let prodRow = null;
-    if (skuParam) {
-        prodRow = await env.DB.prepare('SELECT * FROM products WHERE LOWER(sku) = LOWER(?) LIMIT 1')
-            .bind(skuParam)
-            .first();
-    } else if (slugParam) {
-        prodRow = await env.DB.prepare('SELECT * FROM products WHERE LOWER(slug) = LOWER(?) LIMIT 1')
-            .bind(slugParam)
-            .first();
-    } else if (idParam > 0) {
-        prodRow = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(idParam).first();
-    }
+    const pdpRole = session.storefrontRole || (session.user ? session.user.type : 'guest');
+    const isTradeRole = session.isAdmin || ['retailer', 'wholesale'].includes(pdpRole);
+    const excludeFullSet = !isTradeRole;
+    const activeCatChannel = excludeFullSet ? 'reseller' : 'all';
+    const catPromise = getEdgePublicCatalog(env, {
+        userRole: pdpRole,
+        isAdmin: Boolean(session.isAdmin),
+        excludeFullSet,
+        activeCatChannel,
+    }).catch(() => ({
+        products: [],
+        taxonomy: { categories: [], available_categories: [], available_subcategories: [] },
+        activeIds: [],
+    }));
+
+    const prodPromise = skuParam
+        ? env.DB.prepare('SELECT * FROM products WHERE LOWER(sku) = LOWER(?) LIMIT 1').bind(skuParam).first()
+        : slugParam
+          ? env.DB.prepare('SELECT * FROM products WHERE LOWER(slug) = LOWER(?) LIMIT 1').bind(slugParam).first()
+          : idParam > 0
+            ? env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(idParam).first()
+            : Promise.resolve(null);
+
+    const [prodRow, catalogData] = await Promise.all([prodPromise, catPromise]);
 
     const isDraft = prodRow && String(prodRow.status || '').toLowerCase() === 'draft';
     if (!prodRow || (isDraft && !session.isAdmin)) {
@@ -1885,21 +1901,18 @@ async function handleProductPage(url, env, session, extraOpts = {}) {
         );
     }
 
-    const pdpRole = session.storefrontRole || (session.user ? session.user.type : 'guest');
-    const isTradeRole = session.isAdmin || ['retailer', 'wholesale'].includes(pdpRole);
     const pdpProduct = normalizeProduct(prodRow, pdpRole);
-    const recSql = isTradeRole
-        ? "SELECT * FROM products WHERE id != ? AND status != 'draft' ORDER BY id DESC LIMIT 12"
-        : "SELECT * FROM products WHERE id != ? AND status != 'draft' AND COALESCE(selling_type, 'single_piece') != 'full_set' ORDER BY id DESC LIMIT 12";
-    const [recRes] = await Promise.all([
-        env.DB.prepare(recSql)
-            .bind(pdpProduct.id)
-            .all()
-            .catch(() => ({ results: [] })),
+    const pid = Number(pdpProduct.id);
+    const tplName = pid >= 1 && pid <= 8 ? `product-${pid}.html` : 'product-1.html';
+
+    // Run product enrichment & HTML template fetch in parallel; reuse edge-cached catalogData for recommendations (0 extra D1 query!)
+    const [, rawTemplate] = await Promise.all([
         enrichEdgeProducts(env, [pdpProduct], pdpRole, false, new Map([[Number(prodRow.id), prodRow]])),
+        getEdgeTemplateText(env, url, tplName),
     ]);
-    const recList = (recRes.results || []).map((r) => normalizeProduct(r, pdpRole));
-    pdpProduct.recommendations = recList;
+    pdpProduct.recommendations = (catalogData?.products || [])
+        .filter((p) => Number(p.id) !== pid && String(p.status || 'in_stock').toLowerCase() !== 'draft')
+        .slice(0, 12);
 
     const isFullSetGate = pdpProduct.selling_type === 'full_set' && !isTradeRole;
     if (isFullSetGate) {
@@ -1917,11 +1930,11 @@ async function handleProductPage(url, env, session, extraOpts = {}) {
         if (s) pdpVideos.push({ kind: 'embed', src: s });
     }
 
-    const pid = Number(pdpProduct.id);
-    const tplName = pid >= 1 && pid <= 8 ? `product-${pid}.html` : 'product-1.html';
     return servePageTemplate(url, env, session, tplName, {
         pdpProduct,
         pdpVideos,
+        preloadedCatalog: catalogData,
+        preloadedTemplate: rawTemplate,
         isSavedView: extraOpts.isSavedView === true,
         statusCode: isFullSetGate ? 403 : 200,
     });
