@@ -1731,7 +1731,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi5');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-reels.js?v=v4a');
+        '/assets/js/dt-shared-reels.js?v=v4b');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {

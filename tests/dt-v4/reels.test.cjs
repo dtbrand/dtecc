@@ -74,4 +74,9 @@ test('Reels player releases inactive decoders, respects user pause & background 
     assert.match(reelsCss, /#FFDB7C/);
     assert.match(reelsCss, /#D8E6FF/);
     assert.match(reelsCss, /prefers-reduced-motion: reduce/);
+    // Critical regression guards: no load() after removeAttribute('src'), no async manifest blocking autoplay, no abort loop on original MP4
+    const detachFn = reelsSrc.slice(reelsSrc.indexOf('function detachSlideMedia'), reelsSrc.indexOf('function detachSlideMedia') + 600);
+    assert.equal(detachFn.includes('.load()'), false, 'detachSlideMedia must NOT call load() after removeAttribute(src)');
+    assert.equal(/loadStreamsManifest\(\)\.then\(\s*function\(\)\s*\{\s*playSlide/.test(reelsSrc), false, 'playSlide must run synchronously inside tap gesture');
+    assert.match(reelsSrc, /if \(!fromError && curSize <= 0\)/);
 });

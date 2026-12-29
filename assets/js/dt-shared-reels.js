@@ -115,13 +115,14 @@
         if (!slide) return;
         var v = slide.querySelector('video');
         if (v) {
-            try { v.pause(); } catch (_e) {}
-            if (v._dtStallTimer) { clearTimeout(v._dtStallTimer); v._dtStallTimer = null; }
-            if (v.getAttribute('src')) {
-                v.removeAttribute('src');
-                try { v.load(); } catch (_e) {}
-            }
             v.dataset.dtAttached = '0';
+            slide.classList.remove('is-buffering');
+            if (v._dtStallTimer) { clearTimeout(v._dtStallTimer); v._dtStallTimer = null; }
+            try { v.pause(); } catch (_e) {}
+            // Keep attribute cleared WITHOUT calling load() so Chrome never fires a spurious error event into recovery
+            if (v.getAttribute('src') && !slide.dataset.dtKeepWarm) {
+                v.removeAttribute('src');
+            }
         }
         var f = slide.querySelector('iframe');
         if (f && f.getAttribute('src')) {
@@ -509,10 +510,14 @@
         _warmedSlideIdx = -1;
         if (slides[safeStart]) {
             slides[safeStart].scrollIntoView({ behavior: 'auto' });
-            loadStreamsManifest().then(function() {
-                playSlide(slides[safeStart]);
-            });
+            // Start active Reel SYNCHRONOUSLY inside user tap gesture (never block autoplay behind streams.json fetch!)
+            playSlide(slides[safeStart]);
             recordWatchedProduct(allReelEntries[safeStart].product);
+            // Warm manifest silently in background + immediately prepare next slide metadata on non-metered connections
+            loadStreamsManifest();
+            if (slides[safeStart + 1] && !getNetworkProfile().metered) {
+                warmSlideAhead(slides[safeStart + 1], safeStart + 1);
+            }
         }
         return true;
     }
@@ -572,9 +577,32 @@
         destroyActiveHls();
         _warmedSlideIdx = -1;
         if (track) {
-            track.querySelectorAll('.reel-slide').forEach(detachSlideMedia);
+            track.querySelectorAll('.reel-slide').forEach(function(slide) {
+                delete slide.dataset.dtKeepWarm;
+                detachSlideMedia(slide);
+            });
         }
     };
+
+    function warmSlideAhead(slide, idx) {
+        if (!slide) return;
+        var nVid = slide.querySelector('video');
+        if (!nVid || nVid.dataset.dtAttached === '1') return;
+        var origUrl = nVid.dataset.origSrc || '';
+        if (!origUrl) return;
+        _warmedSlideIdx = idx;
+        slide.dataset.dtKeepWarm = '1';
+        var nEntry = mapStreamEntry(origUrl, _streamsMap);
+        var nPicked = pickRendition(nEntry, getNetworkProfile(), { originalUrl: origUrl });
+        if (nPicked.kind === 'mp4' || nPicked.kind === 'original') {
+            if (!nVid.getAttribute('src')) {
+                nVid.setAttribute('preload', 'auto');
+                nVid.setAttribute('src', nPicked.url);
+                nVid.dataset.dtAttached = '1';
+                nVid.dataset.dtKind = nPicked.kind;
+            }
+        }
+    }
 
     function attachAndSelectSource(slide, video, opts) {
         opts = opts || {};
@@ -595,7 +623,7 @@
                   stepDownFromSize: opts.stepDownFromSize,
                   preferHigher: !!opts.preferHigher,
               });
-        var resumeAt = Number(opts.resumeTime || video.currentTime || 0);
+        var resumeAt = Number(opts.resumeTime || 0);
         destroyActiveHls();
         video.dataset.dtCurSize = picked.size ? String(picked.size) : '';
         video.dataset.dtKind = picked.kind;
@@ -617,9 +645,9 @@
             } catch (_e) {
                 video.src = origUrl;
             }
-        } else {
-            if (video.getAttribute('src') !== picked.url) {
-                video.setAttribute('src', picked.url);
+        } else if (video.getAttribute('src') !== picked.url) {
+            video.setAttribute('src', picked.url);
+            if (opts.forceReload === true) {
                 try { video.load(); } catch (_e) {}
             }
         }
@@ -633,6 +661,8 @@
     function playSlide(slide) {
         if (!slide) return;
         var idx = parseInt(slide.dataset.index || '0', 10) || 0;
+        currentSlideIdx = idx;
+        delete slide.dataset.dtKeepWarm;
         var embed = slide.querySelector('iframe');
         if (embed && !embed.getAttribute('src') && embed.dataset.dtSrc) {
             embed.setAttribute('src', embed.dataset.dtSrc);
@@ -643,7 +673,7 @@
         var setBuf = function(on) { slide.classList.toggle('is-buffering', !!on); };
         var showRetry = function(on) { if (retryBtn) retryBtn.hidden = !on; };
 
-        if (video.dataset.dtAttached !== '1') {
+        if (video.dataset.dtAttached !== '1' || !video.getAttribute('src')) {
             video.dataset.dtRetries = '0';
             attachAndSelectSource(slide, video);
         }
@@ -655,13 +685,22 @@
                 retryBtn.addEventListener('click', function(ev) {
                     ev.stopPropagation();
                     showRetry(false);
+                    _userPausedMap[idx] = false;
                     video.dataset.dtRetries = '0';
-                    attachAndSelectSource(slide, video, { resumeTime: video.currentTime });
+                    attachAndSelectSource(slide, video, { forceReload: true, resumeTime: video.currentTime });
                     video.muted = isMuted;
                     video.play().catch(function() {});
                 });
             }
-            var triggerRecovery = function() {
+            var triggerRecovery = function(fromError) {
+                if (video.dataset.dtAttached !== '1') return;
+                var ov = document.getElementById('reelsModalOverlay');
+                if (!ov || !ov.classList.contains('open')) return;
+                var curSize = Number(video.dataset.dtCurSize || 0);
+                // If already playing original MP4 without lower variant and only buffering, keep downloading calmly!
+                if (!fromError && curSize <= 0) {
+                    return;
+                }
                 var retries = parseInt(video.dataset.dtRetries || '0', 10) || 0;
                 if (retries >= _MAX_STALL_RETRIES) {
                     setBuf(false);
@@ -669,22 +708,25 @@
                     return;
                 }
                 video.dataset.dtRetries = String(retries + 1);
-                var curSize = Number(video.dataset.dtCurSize || 0);
                 attachAndSelectSource(slide, video, {
                     forceStepDown: curSize > 240,
                     stepDownFromSize: curSize || undefined,
-                    forceOriginal: retries === _MAX_STALL_RETRIES - 1,
+                    forceOriginal: retries === _MAX_STALL_RETRIES - 1 || curSize <= 0,
+                    forceReload: true,
                     resumeTime: video.currentTime,
                 });
                 video.muted = isMuted;
                 video.play().catch(function() {});
             };
             video.addEventListener('waiting', function() {
+                if (video.dataset.dtAttached !== '1') return;
                 setBuf(true);
                 if (video._dtStallTimer) clearTimeout(video._dtStallTimer);
-                video._dtStallTimer = setTimeout(triggerRecovery, 4500);
+                video._dtStallTimer = setTimeout(function() { triggerRecovery(false); }, 6000);
             });
-            video.addEventListener('loadstart', function() { if (video.readyState < 2) setBuf(true); });
+            video.addEventListener('loadstart', function() {
+                if (video.dataset.dtAttached === '1' && video.readyState < 2) setBuf(true);
+            });
             video.addEventListener('playing', function() {
                 setBuf(false);
                 showRetry(false);
@@ -692,7 +734,13 @@
             });
             video.addEventListener('canplay', function() { setBuf(false); });
             video.addEventListener('loadeddata', function() { setBuf(false); });
-            video.addEventListener('error', triggerRecovery);
+            video.addEventListener('pause', function() {
+                if (_userPausedMap[idx]) setBuf(false);
+            });
+            video.addEventListener('error', function() {
+                if (video.dataset.dtAttached !== '1' || !video.getAttribute('src')) return;
+                triggerRecovery(true);
+            });
         }
 
         if (_userPausedMap[idx]) return;
@@ -705,14 +753,19 @@
                     video.muted = true;
                     isMuted = true;
                     updateMuteIcon();
-                    video.play().catch(function() { showRetry(true); });
+                    video.play().catch(function() { setBuf(false); showRetry(true); });
                 } else {
+                    setBuf(false);
                     showRetry(true);
                 }
             });
         }
         var pBar = slide.querySelector('.reel-progress-bar');
         video.ontimeupdate = function() {
+            if (video.readyState >= 2 && !video.paused) {
+                setBuf(false);
+                showRetry(false);
+            }
             if (video.duration && pBar) {
                 pBar.style.width = ((video.currentTime / video.duration) * 100) + '%';
             }
@@ -723,15 +776,7 @@
                     if (shouldWarmNext(getNetworkProfile(), ahead, _warmedSlideIdx, idx + 1)) {
                         var track = document.getElementById('reelsTrack');
                         var allS = track ? track.querySelectorAll('.reel-slide') : [];
-                        var nSlide = allS[idx + 1];
-                        var nVid = nSlide ? nSlide.querySelector('video') : null;
-                        if (nVid && nVid.dataset.dtAttached !== '1') {
-                            _warmedSlideIdx = idx + 1;
-                            nVid.setAttribute('preload', 'metadata');
-                            var nEntry = mapStreamEntry(nVid.dataset.origSrc || '', _streamsMap);
-                            var nPicked = pickRendition(nEntry, getNetworkProfile(), { originalUrl: nVid.dataset.origSrc || '' });
-                            if (nPicked.kind === 'mp4') nVid.setAttribute('src', nPicked.url);
-                        }
+                        warmSlideAhead(allS[idx + 1], idx + 1);
                     }
                 }
             } catch (_e) {}
@@ -990,6 +1035,6 @@
         });
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initReelsControls);
-    else initReelsControls();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function() { initReelsControls(); setTimeout(loadStreamsManifest, 800); });
+    else { initReelsControls(); setTimeout(loadStreamsManifest, 800); }
 })();
