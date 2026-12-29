@@ -214,6 +214,9 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const gstin = String(body.gstin || '')
             .trim()
             .toUpperCase();
+        if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid 15-character GSTIN.' }, 400);
+        }
         const pan = String(body.pan || '')
             .trim()
             .toUpperCase();
@@ -631,6 +634,9 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const gstin = String(body.gstin || '')
             .trim()
             .toUpperCase();
+        if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid 15-character GSTIN.' }, 400);
+        }
         const compName = String(body.company_name || '').trim();
         if (addrType === 'billing' && (compName || gstin)) {
             await env.DB.prepare(
@@ -710,6 +716,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const addressId = Number(body.address_id || body.id || 0);
         if (userId <= 0 || addressId <= 0)
             return jsonResponse({ success: false, message: 'Valid address ID required.' }, 400);
+        const ownAddr = await env.DB.prepare('SELECT id FROM addresses WHERE id = ? AND customer_id = ? LIMIT 1')
+            .bind(addressId, userId)
+            .first();
+        if (!ownAddr) return jsonResponse({ success: false, message: 'Address not found.' }, 404);
         await env.DB.prepare("UPDATE addresses SET is_default = 0 WHERE customer_id = ? AND address_type != 'billing'")
             .bind(userId)
             .run();

@@ -36,7 +36,7 @@ const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.webp',
-    '/assets/js/dt-saved-view.js?v=v4b',
+    '/assets/js/dt-saved-view.js?v=v4c',
 ];
 
 const OFFLINE_APP_HTML = String.raw`<!DOCTYPE html>

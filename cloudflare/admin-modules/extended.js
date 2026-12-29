@@ -1429,7 +1429,18 @@
                 var nkpis = document.querySelectorAll('.dt-notif-kpi-card .adm-kpi-val');
                 if (nkpis[0]) nkpis[0].textContent = String(stats.dispatched_today || logs.length || 0);
                 if (nkpis[1])
-                    nkpis[1].textContent = String(stats.delivery_rate != null ? stats.delivery_rate : 100) + '%';
+                    nkpis[1].textContent =
+                        stats.delivery_rate != null
+                            ? String(stats.delivery_rate) + '%'
+                            : logs.length > 0
+                              ? Math.round(
+                                    (logs.filter(function (l) {
+                                        return String(l.status || '').toLowerCase() === 'sent';
+                                    }).length /
+                                        logs.length) *
+                                        100
+                                ) + '%'
+                              : '—';
                 if (nkpis[2]) nkpis[2].textContent = String(stats.failed_count || 0);
                 var nBody = document.querySelector('.adm-table tbody');
                 if (
@@ -1476,7 +1487,14 @@
                                       '</code></div></td><td>' +
                                       esc((l.message || l.subject || 'Notification').slice(0, 90)) +
                                       '</td><td>' +
-                                      dtBadge(st.toUpperCase(), st === 'failed' ? 'danger' : 'success') +
+                                      dtBadge(
+                                          st.toUpperCase(),
+                                          st === 'failed'
+                                              ? 'danger'
+                                              : st === 'queued' || st === 'pending' || st === 'unconfigured'
+                                                ? 'amber'
+                                                : 'success'
+                                      ) +
                                       '</td><td>' +
                                       esc((l.sent_at || l.created_at || '').slice(0, 16)) +
                                       '</td><td style="text-align:right;">' +

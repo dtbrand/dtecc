@@ -6822,6 +6822,7 @@ export async function handleSupportApi(request, url, env, session) {
                     409
                 );
             }
+            await env.DB.prepare('DELETE FROM support_messages WHERE ticket_id = ?').bind(tid).run().catch(() => null);
             await env.DB.prepare('DELETE FROM support_tickets WHERE id = ?').bind(tid).run();
             deleteMode = 'permanent';
         } else {

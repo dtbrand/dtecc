@@ -1446,6 +1446,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 if (!row) {
                     return jsonResponse({ success: false, message: `Unknown integration '${slug}'.` }, 404);
                 }
+                const dbIntegrationKey = String(row.integration_key || lookupSlug);
                 const t0 = Date.now();
                 let cfg = {};
                 try {
@@ -1470,7 +1471,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     (slug === 'razorpay' && Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)) ||
                     (slug === 'cashfree' && Boolean(env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY)) ||
                     (slug === 'delhivery' && Boolean(dlvToken)) ||
-                    (slug === 'whatsapp_cloud' && Boolean(env.WA_ACCESS_TOKEN || cfg.access_token)) ||
+                    (dbIntegrationKey === 'whatsapp_cloud' && Boolean(env.WA_ACCESS_TOKEN || cfg.access_token)) ||
                     (slug === 'cloudflare_d1' && Boolean(env.DB)) ||
                     (slug === 'cloudflare_kv' && Boolean(storageInfo.kv)) ||
                     Object.keys(cfg).some((k) => Boolean(cfg[k]));
@@ -1526,7 +1527,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                                 await env.DB.prepare(
                                     "UPDATE integrations SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?"
                                 )
-                                    .bind(slug)
+                                    .bind(dbIntegrationKey)
                                     .run();
                                 return jsonResponse({
                                     success: missingScopes.length === 0,
@@ -1738,7 +1739,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 await env.DB.prepare(
                     'UPDATE integrations SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE integration_key = ?'
                 )
-                    .bind(liveStatus, slug)
+                    .bind(liveStatus, dbIntegrationKey)
                     .run();
                 return jsonResponse(
                     {
@@ -2499,6 +2500,9 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 )
                     .bind(body.enable ? '1' : '0', body.enable ? '1' : '0')
                     .run();
+                invalidateBrandIdentityCache();
+                invalidatePricingSettingsCache();
+                bumpCatalogCacheVersion();
                 return jsonResponse({
                     success: true,
                     message: body.enable ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
@@ -2540,6 +2544,11 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     .bind(k, String(v), String(v))
                     .run();
                 savedKeys.push(k);
+            }
+            if (savedKeys.length > 0) {
+                invalidateBrandIdentityCache();
+                invalidatePricingSettingsCache();
+                bumpCatalogCacheVersion();
             }
             return jsonResponse({ success: true, saved_keys: savedKeys, message: 'System settings saved.' });
         }

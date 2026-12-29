@@ -1776,7 +1776,7 @@ ${pdpBootstrapLines}
             '</head>',
             '<meta name="dt-saved-view" content="1"><script>window.DT_SAVED_VIEW=true;window.DT_LOGGED_USER=null;window.DT_AUTH_USER=null;window.DT_CURRENT_USER=null;window.DT_CSRF_TOKEN="";</script>'
         );
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-saved-view.js?v=v4b" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-saved-view.js?v=v4c" defer></script>');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load (never on saved guest views)

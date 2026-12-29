@@ -11,6 +11,9 @@
     window.DT_SAVED_VIEW = true;
 
     var RETRY_GUARD_KEY = 'dt_v4_saved_retry_ts';
+    var RETRY_COUNT_KEY = 'dt_v4_saved_retry_cnt';
+    var AUTO_RETRY_MAX = 2;
+    var AUTO_RETRY_WINDOW_MS = 90000;
 
     function showToast(msg) {
         if (typeof window.dtToast === 'function') {
@@ -54,9 +57,27 @@
                 return res.json().catch(function () { return null; }).then(function (d) {
                     if (!isRealHealthJson(res, d)) throw new Error('not_live');
                     try {
+                        var now = Date.now();
+                        var rawCnt = JSON.parse(sessionStorage.getItem(RETRY_COUNT_KEY) || '{}') || {};
+                        var pathKey = String(window.location.pathname || '/') + String(window.location.search || '');
+                        var rec = rawCnt[pathKey] && now - Number(rawCnt[pathKey].ts || 0) < AUTO_RETRY_WINDOW_MS
+                            ? rawCnt[pathKey]
+                            : { ts: now, n: 0 };
                         var last = Number(sessionStorage.getItem(RETRY_GUARD_KEY) || 0);
-                        if (!manual && last && Date.now() - last < 8000) return false;
-                        sessionStorage.setItem(RETRY_GUARD_KEY, String(Date.now()));
+                        if (!manual && ((last && now - last < 8000) || Number(rec.n || 0) >= AUTO_RETRY_MAX)) {
+                            if (btn) {
+                                btn.disabled = false;
+                                btn.textContent = 'Retry';
+                            }
+                            return false;
+                        }
+                        if (manual) {
+                            delete rawCnt[pathKey];
+                        } else {
+                            rawCnt[pathKey] = { ts: rec.ts || now, n: Number(rec.n || 0) + 1 };
+                        }
+                        sessionStorage.setItem(RETRY_GUARD_KEY, String(now));
+                        sessionStorage.setItem(RETRY_COUNT_KEY, JSON.stringify(rawCnt));
                     } catch (_e) {}
                     window.location.replace(window.location.href);
                     return true;

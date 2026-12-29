@@ -75,7 +75,7 @@ test('Worker /__dt-pwa/v4/view rejects cookies, Authorization, missing marker & 
     assert.match(workerSrc, /const userPayload = isSavedView \? null/);
     assert.match(workerSrc, /const savedAddresses = isSavedView \? \[\]/);
     assert.match(workerSrc, /window\.DT_SAVED_VIEW=true;window\.DT_LOGGED_USER=null/);
-    assert.match(workerSrc, /dt-saved-view\.js\?v=v4b/);
+    assert.match(workerSrc, /dt-saved-view\.js\?v=v4c/);
 });
 
 test('SW v18 prepares isolated guest view with credentials:omit & serves real storefront HTML offline', async () => {
