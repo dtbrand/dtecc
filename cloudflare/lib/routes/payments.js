@@ -882,6 +882,69 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                         gatewayDispatched = true;
                     }
                 }
+                // Live Cashfree refund dispatch when Razorpay did not handle it and backed by a captured Cashfree order
+                if (!gatewayDispatched) {
+                    const cfTx = await env.DB.prepare(
+                        "SELECT gateway, gateway_order_id, gateway_payment_id FROM payment_transactions WHERE UPPER(order_number) = ? AND LOWER(gateway) = 'cashfree' AND status IN ('captured','paid','partially_refunded') ORDER BY id DESC LIMIT 1"
+                    )
+                        .bind(orderNumber)
+                        .first()
+                        .catch(() => null);
+                    if (cfTx && !String(cfTx.gateway_order_id || cfTx.gateway_payment_id || '').includes('fixture')) {
+                        const cfDb = await resolveIntegrationConfig(env, ['cashfree']);
+                        const cfAppId = String(env.CASHFREE_APP_ID || cfDb.app_id || cfDb.api_key || '').trim();
+                        const cfSecret = String(
+                            env.CASHFREE_SECRET_KEY || cfDb.secret_key || cfDb.api_secret || ''
+                        ).trim();
+                        if (cfAppId && cfSecret) {
+                            const cfMode =
+                                String(cfDb.mode || env.CASHFREE_ENV || 'live')
+                                    .trim()
+                                    .toLowerCase() === 'sandbox'
+                                    ? 'sandbox'
+                                    : 'live';
+                            const cfBase =
+                                cfMode === 'sandbox' ? 'https://sandbox.cashfree.com/pg' : 'https://api.cashfree.com/pg';
+                            const cfOrdId = String(cfTx.gateway_order_id || orderNumber);
+                            const cfResp = await fetch(
+                                `${cfBase}/orders/${encodeURIComponent(cfOrdId)}/refunds`,
+                                {
+                                    method: 'POST',
+                                    headers: {
+                                        'x-client-id': cfAppId,
+                                        'x-client-secret': cfSecret,
+                                        'x-api-version': '2023-08-01',
+                                        'Content-Type': 'application/json',
+                                        Accept: 'application/json',
+                                    },
+                                    body: JSON.stringify({
+                                        refund_amount: Number(refundAmt.toFixed(2)),
+                                        refund_id: utrRef.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `rf_${Date.now()}`,
+                                        refund_note: String(body.reason || 'Admin refund').slice(0, 180),
+                                    }),
+                                    signal: AbortSignal.timeout(10000),
+                                }
+                            ).catch((e) => ({ ok: false, status: 502, _err: String(e?.message || e) }));
+                            if (!cfResp.ok) {
+                                const cfErr = cfResp._err
+                                    ? cfResp._err
+                                    : String((await cfResp.json().catch(() => ({})))?.message || `HTTP ${cfResp.status}`);
+                                return jsonResponse(
+                                    {
+                                        success: false,
+                                        gateway_dispatched: false,
+                                        message: `Cashfree refund failed: ${cfErr}`,
+                                    },
+                                    502
+                                );
+                            }
+                            const cfJson = await cfResp.json().catch(() => ({}));
+                            effectiveRef = String(cfJson?.cf_refund_id || cfJson?.refund_id || utrRef);
+                            effectiveGw = 'cashfree';
+                            gatewayDispatched = true;
+                        }
+                    }
+                }
             }
             await env.DB.prepare(
                 'INSERT INTO payment_refunds (order_id, order_number, refund_reference, gateway, amount, amount_paise, status, reason, initiated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -926,7 +989,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 gateway_dispatched: gatewayDispatched,
                 order_number: orderNumber,
                 message: gatewayDispatched
-                    ? `Razorpay refund ₹${refundAmt.toFixed(2)} issued (${effectiveRef}).`
+                    ? `${effectiveGw.toUpperCase()} refund ₹${refundAmt.toFixed(2)} issued (${effectiveRef}).`
                     : `Refund ₹${refundAmt.toFixed(2)} recorded (${newPayStatus}).`,
             });
         }
@@ -980,6 +1043,138 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             gateway_key: gKey,
             is_active: isActive,
             message: 'Gateway configuration updated in D1.',
+        });
+    }
+
+    if (request.method === 'GET' && action === 'wallet_requests') {
+        const wStatus = String(url.searchParams.get('status') || 'all').trim().toLowerCase();
+        const sql =
+            wStatus && wStatus !== 'all'
+                ? 'SELECT wt.*, c.name AS customer_name, c.phone AS customer_phone, c.type AS customer_type, c.email AS customer_email, w.balance AS wallet_balance, w.pending_payout FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id WHERE LOWER(wt.status) = ? ORDER BY wt.id DESC LIMIT 200'
+                : 'SELECT wt.*, c.name AS customer_name, c.phone AS customer_phone, c.type AS customer_type, c.email AS customer_email, w.balance AS wallet_balance, w.pending_payout FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id ORDER BY wt.id DESC LIMIT 200';
+        const wRes = (
+            wStatus && wStatus !== 'all'
+                ? await env.DB.prepare(sql).bind(wStatus).all()
+                : await env.DB.prepare(sql).all()
+        ).catch(() => ({ results: [] }));
+        const rows = wRes.results || [];
+        return jsonResponse({
+            success: true,
+            requests: rows,
+            count: rows.length,
+            pending_count: rows.filter((r) => String(r.status || '').toLowerCase() === 'pending').length,
+        });
+    }
+
+    if (request.method === 'POST' && (action === 'wallet_approve' || action === 'wallet_reject')) {
+        const txId = Number(body.id || body.transaction_id || 0);
+        const note = String(body.reference_note || body.utr || body.note || '').trim().slice(0, 200);
+        if (txId <= 0) return jsonResponse({ success: false, message: 'Valid wallet transaction ID required.' }, 400);
+        const txRow = await env.DB.prepare('SELECT * FROM wallet_transactions WHERE id = ? LIMIT 1')
+            .bind(txId)
+            .first()
+            .catch(() => null);
+        if (!txRow) return jsonResponse({ success: false, message: 'Wallet transaction not found.' }, 404);
+        if (String(txRow.status || '').toLowerCase() !== 'pending') {
+            return jsonResponse(
+                { success: false, conflict: true, message: `Wallet request is already ${txRow.status}.` },
+                409
+            );
+        }
+        // Atomic claim to prevent concurrent double-credit / double-payout
+        const claim = await env.DB.prepare(
+            "UPDATE wallet_transactions SET status = 'processing' WHERE id = ? AND LOWER(status) = 'pending'"
+        )
+            .bind(txId)
+            .run();
+        if (Number(claim.meta?.changes || 0) !== 1) {
+            return jsonResponse({ success: false, conflict: true, message: 'Wallet request already being processed.' }, 409);
+        }
+        const cid = Number(txRow.customer_id || 0);
+        const amt = Math.round(Number(txRow.amount || 0) * 100) / 100;
+        const txKind = String(txRow.transaction_type || txRow.type || 'credit').toLowerCase();
+        await env.DB.prepare(
+            'INSERT OR IGNORE INTO wallets (customer_id, balance, pending_payout, lifetime_earned) VALUES (?, 0, 0, 0)'
+        )
+            .bind(cid)
+            .run();
+        if (action === 'wallet_reject') {
+            if (txKind === 'payout' || txKind === 'withdraw') {
+                await env.DB.prepare(
+                    'UPDATE wallets SET pending_payout = MAX(0, pending_payout - ?), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                )
+                    .bind(amt, cid)
+                    .run();
+            }
+            const wAfter = await env.DB.prepare('SELECT balance FROM wallets WHERE customer_id = ? LIMIT 1')
+                .bind(cid)
+                .first();
+            await env.DB.prepare(
+                "UPDATE wallet_transactions SET status = 'rejected', balance_after = ?, reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ?"
+            )
+                .bind(Number(wAfter?.balance || 0), note, txId)
+                .run();
+            await logAudit(
+                env,
+                session.admin.email,
+                'wallet_reject',
+                'wallet',
+                txId,
+                `Rejected ${txKind} ₹${amt.toFixed(2)} for customer #${cid}${note ? ` (${note})` : ''}`,
+                request
+            );
+            return jsonResponse({
+                success: true,
+                id: txId,
+                status: 'rejected',
+                balance: Number(wAfter?.balance || 0),
+                message: `Wallet ${txKind} request rejected.`,
+            });
+        }
+        if (txKind === 'payout' || txKind === 'withdraw') {
+            const dec = await env.DB.prepare(
+                'UPDATE wallets SET balance = balance - ?, pending_payout = MAX(0, pending_payout - ?), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND balance >= ?'
+            )
+                .bind(amt, amt, cid, amt)
+                .run();
+            if (Number(dec.meta?.changes || 0) !== 1) {
+                await env.DB.prepare("UPDATE wallet_transactions SET status = 'pending' WHERE id = ?").bind(txId).run();
+                return jsonResponse(
+                    { success: false, conflict: true, message: 'Insufficient wallet balance to settle payout.' },
+                    409
+                );
+            }
+        } else {
+            await env.DB.prepare(
+                'UPDATE wallets SET balance = balance + ?, updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+            )
+                .bind(amt, cid)
+                .run();
+        }
+        const wAfter = await env.DB.prepare('SELECT balance, pending_payout FROM wallets WHERE customer_id = ? LIMIT 1')
+            .bind(cid)
+            .first();
+        await env.DB.prepare(
+            "UPDATE wallet_transactions SET status = 'completed', balance_after = ?, reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ?"
+        )
+            .bind(Number(wAfter?.balance || 0), note, txId)
+            .run();
+        await logAudit(
+            env,
+            session.admin.email,
+            'wallet_approve',
+            'wallet',
+            txId,
+            `Approved ${txKind} ₹${amt.toFixed(2)} for customer #${cid}${note ? ` (${note})` : ''}`,
+            request
+        );
+        return jsonResponse({
+            success: true,
+            id: txId,
+            status: 'completed',
+            balance: Number(wAfter?.balance || 0),
+            pending_payout: Number(wAfter?.pending_payout || 0),
+            message: `Wallet ${txKind} ₹${amt.toFixed(2)} approved and settled.`,
         });
     }
 
