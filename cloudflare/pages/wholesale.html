@@ -40,7 +40,8 @@
     <div class="ws-sidebar-backdrop" id="wsSidebarBackdrop" onclick="toggleSidebar(false)"></div>
 
     <!-- ═══ Modern Clean Top Header (TailAdmin Style with Gold Brand Theme) ═══ -->
-    <header class="ws-header">
+    <header class="ws-header" id="wsMainHeader">
+        <div class="ws-header-normal-view">
         <div class="ws-header-left">
             <button class="ws-menu-toggle-btn" id="wsMenuToggleBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
                 <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
@@ -53,6 +54,14 @@
         </div>
 
         <div class="ws-header-right">
+            <!-- Mobile Search Trigger -->
+            <button class="ws-hdr-icon-btn mobile-search-trigger-btn" id="wsMobileSearchTriggerBtn" onclick="openMobileSearchOverlay()" aria-label="Open Search" title="Search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </button>
+
             <!-- Wishlist Button -->
             <button class="ws-hdr-icon-btn" id="headerWishlistBtn" title="Wholesale Wishlist" onclick="if(typeof window.openWishlistDrawer==='function'){window.openWishlistDrawer();}else if(typeof window.openWishlist==='function'){window.openWishlist();}" aria-label="Wholesale Wishlist">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
@@ -79,6 +88,34 @@
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </div>
             </div>
+        </div>
+        </div>
+
+        <!-- Mobile Full-Header Search Bar Overlay -->
+        <div class="mobile-full-search-bar ws-mobile-search-overlay" id="wsMobileFullSearchBar">
+            <div class="mobile-search-input-wrap">
+                <svg class="mobile-search-left-icon" viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                    type="text"
+                    class="mobile-search-input-field"
+                    id="wsMobileSearchInput"
+                    placeholder="Search orders, SKU, lot, HSN..."
+                    autocomplete="off"
+                    onfocus="handleGlobalSearch(this.value);"
+                    oninput="handleGlobalSearch(this.value);"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();handleGlobalSearch(this.value);}"
+                    aria-label="Search dashboard items"
+                >
+                <button type="button" class="mobile-search-clear-btn" id="wsMobileSearchClearBtn" onclick="clearMobileGlobalSearch()" aria-label="Clear search">
+                    <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <button type="button" class="mobile-search-close-btn" id="wsMobileSearchCloseBtn" onclick="closeMobileSearchOverlay()" aria-label="Close search">
+                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
         </div>
     </header>
 

@@ -4744,4 +4744,397 @@
         applySavedAddressesState: applySavedAddressesState,
         detectChannel: detectChannel,
     };
+
+    /* ═══ Wave 191: Unified Real-Data B2B Global Search (Reseller / Retailer / Wholesale) ═══ */
+    (function initUnifiedB2bGlobalSearch() {
+        var apiTimer = null;
+        var apiCache = {};
+        var lastQuery = '';
+
+        function injectSearchCss() {
+            if (document.getElementById('dtB2bUnifiedSearchCss')) return;
+            var st = document.createElement('style');
+            st.id = 'dtB2bUnifiedSearchCss';
+            st.textContent =
+                '#wsGlobalSearchResults{position:fixed;top:60px;left:0;right:0;max-height:min(70dvh,520px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fffdf9;border-bottom:2px solid #d4af37;box-shadow:0 18px 46px rgba(15,12,8,0.22);z-index:10035;display:none;padding:8px 10px 14px;font-family:"Plus Jakarta Sans",Inter,-apple-system,sans-serif;}' +
+                '@media(min-width:769px){#wsGlobalSearchResults{left:50%;right:auto;transform:translateX(-50%);width:min(560px,92vw);top:62px;border:1.5px solid #d4af37;border-radius:0 0 16px 16px;}}' +
+                '.dt-gs-backdrop{position:fixed;inset:60px 0 0 0;background:rgba(15,12,8,0.34);backdrop-filter:blur(2px);z-index:10030;display:none;}' +
+                '.dt-gs-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 2px 6px;}' +
+                '.dt-gs-chip{border:1.2px solid #e2d5b5;background:#faf5e8;color:#6b4e13;border-radius:999px;padding:6px 11px;font-size:0.72rem;font-weight:800;cursor:pointer;}' +
+                '.dt-gs-group{font-size:0.63rem;font-weight:900;letter-spacing:0.07em;text-transform:uppercase;color:#8a681f;padding:9px 4px 5px;display:flex;justify-content:space-between;align-items:center;}' +
+                '.dt-gs-item{display:flex;align-items:center;gap:10px;padding:9px 9px;border-radius:11px;border:1px solid #f0e8d6;background:#ffffff;margin-bottom:6px;cursor:pointer;text-decoration:none;color:#181512;transition:all 0.14s ease;}' +
+                '.dt-gs-item:hover,.dt-gs-item:active{background:#faf5e8;border-color:#d4af37;}' +
+                '.dt-gs-thumb{width:40px;height:48px;border-radius:8px;object-fit:cover;object-position:top center;background:#f3ede1;border:1px solid #e6dac0;flex-shrink:0;}' +
+                '.dt-gs-ico{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.82rem;flex-shrink:0;background:linear-gradient(135deg,#1d1710,#8a681f);color:#fef3c7;border:1.2px solid #d4af37;}' +
+                '.dt-gs-ico.ord{background:#faf5e8;color:#785912;border-color:#d4af37;border-radius:10px;}' +
+                '.dt-gs-title{font-size:0.80rem;font-weight:800;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+                '.dt-gs-sub{font-size:0.68rem;font-weight:600;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}' +
+                '.dt-gs-pill{flex-shrink:0;font-size:0.63rem;font-weight:800;padding:3px 8px;border-radius:999px;background:#faf5e8;color:#785912;border:1px solid #e2d5b5;white-space:nowrap;}' +
+                '.dt-gs-pill.ok{background:#dcfce7;color:#166534;border-color:#86efac;}' +
+                '.dt-gs-pill.wa{background:#ecfdf5;color:#047857;border-color:#6ee7b7;}' +
+                '.dt-gs-empty{padding:20px 12px;text-align:center;color:#64748b;font-size:0.79rem;}' +
+                '.mobile-search-input-wrap{position:relative;}' +
+                '.mobile-search-clear-btn{right:6px !important;}' +
+                '.ws-mobile-search-overlay .mobile-search-input-field{padding-right:34px !important;}';
+            document.head.appendChild(st);
+        }
+
+        function ensureBox() {
+            injectSearchCss();
+            var bd = document.getElementById('dtGsBackdrop');
+            if (!bd) {
+                bd = document.createElement('div');
+                bd.id = 'dtGsBackdrop';
+                bd.className = 'dt-gs-backdrop';
+                bd.onclick = function () { hideBox(); };
+                document.body.appendChild(bd);
+            }
+            var box = document.getElementById('wsGlobalSearchResults');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'wsGlobalSearchResults';
+                box.setAttribute('role', 'listbox');
+                box.setAttribute('aria-label', 'Global Search Results');
+                document.body.appendChild(box);
+            } else if (box.parentNode !== document.body) {
+                document.body.appendChild(box);
+            }
+            return { box: box, bd: bd };
+        }
+
+        function hideBox() {
+            var box = document.getElementById('wsGlobalSearchResults');
+            var bd = document.getElementById('dtGsBackdrop');
+            if (box) box.style.display = 'none';
+            if (bd) bd.style.display = 'none';
+        }
+
+        function safeImg(u) {
+            var s = String(u || '').trim();
+            if (!s) return '/assets/images/no-image.svg';
+            if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s;
+            return '/assets/images/no-image.svg';
+        }
+
+        function getChannel() {
+            var p = String(window.location.pathname || '').toLowerCase();
+            if (p.indexOf('reseller') !== -1) return 'reseller';
+            if (p.indexOf('retailer') !== -1) return 'retailer';
+            return 'wholesale';
+        }
+
+        function getLiveOrders() {
+            if (Array.isArray(window.b2bOrders) && window.b2bOrders.length) return window.b2bOrders;
+            if (Array.isArray(window.activeOrdersList) && window.activeOrdersList.length) return window.activeOrdersList;
+            return [];
+        }
+
+        function getLocalProducts() {
+            var out = [];
+            if (Array.isArray(window.b2bCatalog)) out = window.b2bCatalog;
+            else if (Array.isArray(window.allProducts)) out = window.allProducts;
+            return out;
+        }
+
+        function getQuickLinks(ch) {
+            var links = [
+                { label: 'Orders', tab: 'orders', kw: 'order orders consignment awb track invoice' },
+                { label: 'Catalog', tab: 'catalog', kw: 'catalog product saree lehenga kurti lot' },
+                { label: 'Reports', tab: 'reports', kw: 'report reports gst csv export' },
+                { label: 'Tracking', tab: 'tracking', kw: 'tracking track courier delhivery ship' },
+                { label: 'Support', tab: 'support', kw: 'support ticket help return exchange' },
+            ];
+            if (ch === 'reseller') {
+                links.unshift({ label: 'Customer CRM', tab: 'customers', kw: 'customer crm buyer client phone whatsapp' });
+                links.splice(2, 0, { label: 'Profit Center', tab: 'profit', kw: 'profit margin earning ledger' });
+            }
+            links.push({ label: 'Gold Wallet', wallet: true, kw: 'wallet passbook coins balance margin payout' });
+            return links;
+        }
+
+        function renderResults(rawQuery, remoteProducts, isLoadingRemote) {
+            var refs = ensureBox();
+            var box = refs.box;
+            var bd = refs.bd;
+            var ch = getChannel();
+            var q = String(rawQuery || '').trim().toLowerCase();
+            var quickLinks = getQuickLinks(ch);
+
+            if (!q) {
+                box.innerHTML =
+                    '<div class="dt-gs-group"><span>Quick Jump</span></div>' +
+                    '<div class="dt-gs-chips">' +
+                    quickLinks
+                        .map(function (l) {
+                            var act = l.wallet ? 'dtGsOpenWallet()' : "dtGsOpenTab('" + l.tab + "')";
+                            return '<button type="button" class="dt-gs-chip" onclick="' + act + '">' + esc(l.label) + '</button>';
+                        })
+                        .join('') +
+                    '</div>';
+                box.style.display = 'block';
+                bd.style.display = 'block';
+                return;
+            }
+
+            // 1. Real Reseller CRM Customers
+            var customers = [];
+            if (ch === 'reseller' && Array.isArray(window.resellerCrmContacts)) {
+                customers = window.resellerCrmContacts.filter(function (c) {
+                    if (!c) return false;
+                    var hay = [c.name, c.mobile, c.whatsapp, c.phone, c.city, c.state, c.email, (c.tags || []).join(' ')].join(' ').toLowerCase();
+                    return hay.indexOf(q) !== -1;
+                });
+            }
+
+            // 2. Real D1 Orders (order_number, customer/shipping name, phone, AWB, courier, items/SKU)
+            var orders = getLiveOrders().filter(function (o) {
+                if (!o) return false;
+                var itemsStr = Array.isArray(o.items)
+                    ? o.items.map(function (it) { return [it.title, it.product_title, it.sku, it.variant_color, it.variant_size].join(' '); }).join(' ')
+                    : '';
+                var hay = [
+                    o.order_number, o.id, o.customer_name, o.shipping_name, o.customer_phone,
+                    o.shipping_phone, o.crm_customer_name, o.tracking_number, o.courier_name,
+                    o.fulfillment_status, o.status, o.productName, itemsStr,
+                ].join(' ').toLowerCase();
+                return hay.indexOf(q) !== -1;
+            });
+
+            // 3. Real Products (local + remote D1 /api/products.php?search=)
+            var seenPid = new Set();
+            var prods = [];
+            var allowFullSet = ch !== 'reseller';
+            var pushProd = function (p) {
+                if (!p) return;
+                if (!allowFullSet && String(p.selling_type || '').toLowerCase() === 'full_set') return;
+                var pid = Number(p.id || p.product_id || 0);
+                var key = pid > 0 ? 'id:' + pid : 't:' + String(p.title || p.name || '').toLowerCase();
+                if (seenPid.has(key)) return;
+                seenPid.add(key);
+                prods.push(p);
+            };
+            getLocalProducts().forEach(function (p) {
+                var hay = [p.title, p.name, p.sku, p.category, p.category_name, p.fabric].join(' ').toLowerCase();
+                if (hay.indexOf(q) !== -1) pushProd(p);
+            });
+            (Array.isArray(remoteProducts) ? remoteProducts : []).forEach(pushProd);
+
+            // 4. Quick Jump match
+            var matchedLinks = quickLinks.filter(function (l) {
+                return l.label.toLowerCase().indexOf(q) !== -1 || l.kw.indexOf(q) !== -1;
+            });
+
+            var parts = [];
+
+            if (customers.length) {
+                parts.push('<div class="dt-gs-group"><span>Customers</span><span>' + customers.length + '</span></div>');
+                customers.slice(0, 5).forEach(function (c) {
+                    var cid = Number(c.id || 0);
+                    parts.push(
+                        '<div class="dt-gs-item" onclick="dtGsOpenCustomer(' + cid + ')">' +
+                            '<div class="dt-gs-ico">' + esc(String(c.name || 'C').charAt(0).toUpperCase()) + '</div>' +
+                            '<div style="min-width:0;flex:1;">' +
+                                '<div class="dt-gs-title">' + esc(c.name || 'Customer') + '</div>' +
+                                '<div class="dt-gs-sub">' + esc(c.mobile || c.whatsapp || '') + (c.city ? ' &bull; ' + esc(c.city) : '') + ' &bull; ' + (Number(c.totalOrders) || 0) + ' orders</div>' +
+                            '</div>' +
+                            '<span class="dt-gs-pill">Profile</span>' +
+                        '</div>'
+                    );
+                });
+            }
+
+            if (orders.length) {
+                parts.push('<div class="dt-gs-group"><span>Orders</span><span>' + orders.length + '</span></div>');
+                orders.slice(0, 6).forEach(function (o) {
+                    var ordNo = String(o.order_number || o.id || '').trim();
+                    var ordKey = ordNo.replace(/[^A-Za-z0-9_-]/g, '');
+                    var st = String(o.fulfillment_status || o.status || 'processing').replace(/_/g, ' ').toUpperCase();
+                    var stOk = st.indexOf('DELIVER') !== -1;
+                    var amt = Math.round(Number(o.total_amount || o.total || 0)).toLocaleString('en-IN');
+                    var who = o.crm_customer_name || o.shipping_name || o.customer_name || '';
+                    parts.push(
+                        '<div class="dt-gs-item" onclick="dtGsOpenOrder(\'' + esc(ordKey) + '\')">' +
+                            '<div class="dt-gs-ico ord">#' + '</div>' +
+                            '<div style="min-width:0;flex:1;">' +
+                                '<div class="dt-gs-title">#' + esc(ordNo) + (who ? ' &bull; ' + esc(who) : '') + '</div>' +
+                                '<div class="dt-gs-sub">₹' + esc(amt) + (o.tracking_number ? ' &bull; AWB ' + esc(o.tracking_number) : '') + '</div>' +
+                            '</div>' +
+                            '<span class="dt-gs-pill' + (stOk ? ' ok' : '') + '">' + esc(st) + '</span>' +
+                        '</div>'
+                    );
+                });
+            }
+
+            if (prods.length) {
+                parts.push('<div class="dt-gs-group"><span>Products</span><span>' + prods.length + '</span></div>');
+                prods.slice(0, 6).forEach(function (p) {
+                    var pid = Number(p.id || p.product_id || 0);
+                    var title = p.title || p.name || 'Product';
+                    var img = safeImg(p.primary_image || p.image || p.img);
+                    var price = Math.round(Number(p.effective_price || p[ch + '_price'] || p.reseller_price || p.retail_price || p.price || 0));
+                    parts.push(
+                        '<a class="dt-gs-item" href="/product.php?id=' + pid + '" onclick="dtGsCloseAll()">' +
+                            '<img class="dt-gs-thumb" src="' + esc(img) + '" alt="" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" loading="lazy">' +
+                            '<div style="min-width:0;flex:1;">' +
+                                '<div class="dt-gs-title">' + esc(title) + '</div>' +
+                                '<div class="dt-gs-sub">' + (p.sku ? 'SKU ' + esc(p.sku) + ' &bull; ' : '') + esc(p.category_name || p.category || 'Ethnic Wear') + '</div>' +
+                            '</div>' +
+                            '<span class="dt-gs-pill wa">' + (price > 0 ? '₹' + price.toLocaleString('en-IN') : 'View') + '</span>' +
+                        '</a>'
+                    );
+                });
+            }
+
+            if (matchedLinks.length) {
+                parts.push('<div class="dt-gs-group"><span>Pages</span></div><div class="dt-gs-chips">');
+                matchedLinks.forEach(function (l) {
+                    var act = l.wallet ? 'dtGsOpenWallet()' : "dtGsOpenTab('" + l.tab + "')";
+                    parts.push('<button type="button" class="dt-gs-chip" onclick="' + act + '">' + esc(l.label) + '</button>');
+                });
+                parts.push('</div>');
+            }
+
+            if (!parts.length) {
+                parts.push(
+                    '<div class="dt-gs-empty">' +
+                        (isLoadingRemote
+                            ? 'Searching live database for "<strong>' + esc(rawQuery) + '</strong>"...'
+                            : 'No results for "<strong>' + esc(rawQuery) + '</strong>". Try order #, phone, name or SKU.') +
+                    '</div>'
+                );
+            } else if (isLoadingRemote && prods.length < 3) {
+                parts.push('<div style="text-align:center;font-size:0.68rem;color:#8a681f;font-weight:700;padding:4px;">Checking live catalog...</div>');
+            }
+
+            box.innerHTML = parts.join('');
+            box.style.display = 'block';
+            bd.style.display = 'block';
+        }
+
+        function triggerLiveSearch(rawQuery) {
+            var q = String(rawQuery || '').trim();
+            lastQuery = q;
+            var dClr = document.getElementById('wsGlobalSearchClear');
+            var mClr = document.getElementById('wsMobileSearchClearBtn');
+            if (dClr) dClr.style.display = q ? 'block' : 'none';
+            if (mClr) mClr.style.display = q ? 'flex' : 'none';
+
+            if (!q) {
+                if (apiTimer) clearTimeout(apiTimer);
+                renderResults('', [], false);
+                return;
+            }
+            var qLow = q.toLowerCase();
+            if (apiCache[qLow]) {
+                renderResults(q, apiCache[qLow], false);
+                return;
+            }
+            renderResults(q, [], q.length >= 2);
+            if (q.length < 2) return;
+            if (apiTimer) clearTimeout(apiTimer);
+            apiTimer = setTimeout(function () {
+                fetch('/api/products.php?search=' + encodeURIComponent(q) + '&limit=8', {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                })
+                    .then(function (r) { return r.json().catch(function () { return null; }); })
+                    .then(function (res) {
+                        var list = (res && (Array.isArray(res.products) ? res.products : Array.isArray(res.data) ? res.data : [])) || [];
+                        apiCache[qLow] = list;
+                        if (lastQuery.toLowerCase() === qLow) {
+                            renderResults(lastQuery, list, false);
+                        }
+                    })
+                    .catch(function () {
+                        if (lastQuery.toLowerCase() === qLow) renderResults(lastQuery, [], false);
+                    });
+            }, 220);
+        }
+
+        window.dtGsCloseAll = function () {
+            hideBox();
+            if (typeof window.closeMobileSearchOverlay === 'function') window.closeMobileSearchOverlay();
+        };
+        window.dtGsOpenTab = function (tab) {
+            window.dtGsCloseAll();
+            if (typeof window.switchWsTab === 'function') window.switchWsTab(tab);
+        };
+        window.dtGsOpenWallet = function () {
+            window.dtGsCloseAll();
+            if (typeof window.openFullWalletModal === 'function') window.openFullWalletModal();
+        };
+        window.dtGsOpenCustomer = function (cid) {
+            window.dtGsCloseAll();
+            if (typeof window.openCustomerProfileModal === 'function') window.openCustomerProfileModal(cid);
+        };
+        window.dtGsOpenOrder = function (ordKey) {
+            window.dtGsCloseAll();
+            if (typeof window.switchWsTab === 'function') window.switchWsTab('orders');
+            var sInp = document.getElementById('wsOrdersSearchInput') || document.getElementById('ordersSearchInput');
+            if (sInp && ordKey) {
+                sInp.value = ordKey;
+                try { sInp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_e) {}
+            }
+            if (typeof window.openWsOrderModal === 'function' && document.getElementById('wsOrderDetailsModal')) {
+                setTimeout(function () {
+                    try { window.openWsOrderModal(ordKey); } catch (_e) {}
+                }, 60);
+            }
+        };
+
+        function installOverrides() {
+            window.openMobileSearchOverlay = function () {
+                var hdr = document.getElementById('wsMainHeader') || document.querySelector('.ws-header');
+                if (hdr) hdr.classList.add('mobile-search-active');
+                var mInp = document.getElementById('wsMobileSearchInput');
+                if (mInp) {
+                    setTimeout(function () { mInp.focus(); }, 60);
+                    renderResults(mInp.value || '', [], false);
+                }
+            };
+            window.closeMobileSearchOverlay = function () {
+                var hdr = document.getElementById('wsMainHeader') || document.querySelector('.ws-header');
+                if (hdr) hdr.classList.remove('mobile-search-active');
+                var mInp = document.getElementById('wsMobileSearchInput');
+                var dInp = document.getElementById('wsGlobalSearchInput');
+                var mClr = document.getElementById('wsMobileSearchClearBtn');
+                var dClr = document.getElementById('wsGlobalSearchClear');
+                if (mInp) mInp.value = '';
+                if (dInp) dInp.value = '';
+                if (mClr) mClr.style.display = 'none';
+                if (dClr) dClr.style.display = 'none';
+                lastQuery = '';
+                hideBox();
+            };
+            window.handleMobileSearchInput = function (val) {
+                triggerLiveSearch(val);
+            };
+            window.handleGlobalSearch = function (val) {
+                triggerLiveSearch(val);
+            };
+            window.clearMobileGlobalSearch = function () {
+                var mInp = document.getElementById('wsMobileSearchInput');
+                if (mInp) { mInp.value = ''; mInp.focus(); }
+                triggerLiveSearch('');
+            };
+            window.clearGlobalSearch = function () {
+                var dInp = document.getElementById('wsGlobalSearchInput');
+                if (dInp) { dInp.value = ''; dInp.focus(); }
+                triggerLiveSearch('');
+            };
+        }
+
+        installOverrides();
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () {
+                installOverrides();
+                setTimeout(installOverrides, 0);
+            });
+        } else {
+            setTimeout(installOverrides, 0);
+        }
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') hideBox();
+        });
+    })();
 })();

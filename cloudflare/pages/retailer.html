@@ -105,14 +105,13 @@
                     id="wsMobileSearchInput"
                     placeholder="Search orders, SKU, consignment, HSN..."
                     autocomplete="off"
-                    oninput="handleGlobalSearch(this.value); handleMobileSearchInput(this.value);"
+                    onfocus="handleGlobalSearch(this.value);"
+                    oninput="handleGlobalSearch(this.value);"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();handleGlobalSearch(this.value);}"
                     aria-label="Search dashboard items"
                 >
                 <button type="button" class="mobile-search-clear-btn" id="wsMobileSearchClearBtn" onclick="clearMobileGlobalSearch()" aria-label="Clear search">
                     <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
-                <button type="button" class="mobile-search-submit-icon-btn ws-search-action-btn" id="wsMobileSearchSubmitIconBtn" aria-label="Search">
-                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 </button>
             </div>
 
