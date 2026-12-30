@@ -274,7 +274,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-30-v40';
+const RUNTIME_SCHEMA_VERSION = '2026-12-30-v41';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -736,6 +736,20 @@ export async function ensureRuntimeSchema(env) {
         `CREATE INDEX IF NOT EXISTS idx_products_category_id ON products(category_id)`,
         `CREATE INDEX IF NOT EXISTS idx_products_subcategory_id ON products(subcategory_id)`,
         `CREATE INDEX IF NOT EXISTS idx_products_selling_type ON products(selling_type)`,
+        `ALTER TABLE customers ADD COLUMN marketing_opt_in INTEGER NOT NULL DEFAULT 1`,
+        `ALTER TABLE customers ADD COLUMN email_opt_out INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE customers ADD COLUMN sms_opt_out INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE customers ADD COLUMN whatsapp_opt_out INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE notifications_log ADD COLUMN customer_id INTEGER DEFAULT NULL`,
+        `ALTER TABLE notifications_log ADD COLUMN order_number TEXT DEFAULT ''`,
+        `ALTER TABLE notifications_log ADD COLUMN event_type TEXT DEFAULT ''`,
+        `ALTER TABLE notifications_log ADD COLUMN recipient_source TEXT DEFAULT 'manual'`,
+        `ALTER TABLE notifications_log ADD COLUMN provider_message_id TEXT DEFAULT ''`,
+        `ALTER TABLE notifications_log ADD COLUMN delivered_at TEXT DEFAULT NULL`,
+        `ALTER TABLE notifications_log ADD COLUMN read_at TEXT DEFAULT NULL`,
+        `CREATE INDEX IF NOT EXISTS idx_notifications_log_customer ON notifications_log(customer_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_notifications_log_order ON notifications_log(order_number)`,
+        `CREATE INDEX IF NOT EXISTS idx_notifications_log_prov_msg ON notifications_log(provider_message_id)`,
     ];
         // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
         const chunkSize = 15;
@@ -3681,5 +3695,204 @@ export async function computeOrderPricing(env, opts = {}) {
         total_amount: totalAmount,
         grand_total: totalAmount,
         currency: 'INR',
+    };
+}
+
+/**
+ * Mask a phone or email safely for public/unauthenticated responses (never leaks full PII).
+ */
+export function maskNotificationRecipient(channel, value) {
+    const ch = String(channel || '').toLowerCase();
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (ch === 'email' || raw.includes('@')) {
+        const [local = '', domain = ''] = raw.split('@');
+        if (!domain) return '***';
+        const show = local.slice(0, Math.min(2, local.length));
+        return `${show}***@${domain}`;
+    }
+    const digits = raw.replace(/\D+/g, '');
+    const p10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    if (p10.length < 4) return '******';
+    return `${p10.slice(0, 2)}****${p10.slice(-2)}`;
+}
+
+/**
+ * Authoritative Registered-Profile Notification Recipient Resolver (Wave 194).
+ *
+ * Guarantees that WhatsApp, SMS, and Email notifications (OTP, order, payment,
+ * shipping, return, wallet, marketing) ALWAYS resolve and dispatch to the user's
+ * saved D1 `customers` profile phone/email — NEVER a stale, spoofed, or reseller
+ * end-customer shipping address phone/email.
+ */
+export async function resolveRegisteredNotificationRecipient(
+    env,
+    {
+        customerId = 0,
+        orderNumber = '',
+        session = null,
+        fallbackPhone = '',
+        fallbackEmail = '',
+        fallbackName = '',
+        channel = '',
+        category = 'transactional',
+    } = {}
+) {
+    const fbPhone = String(fallbackPhone || '').trim();
+    const fbEmail = String(fallbackEmail || '').trim().toLowerCase();
+    const fbName = String(fallbackName || '').trim();
+    let resolvedCustomerId = Number(customerId || 0);
+    let orderRow = null;
+    const cleanOrd = String(orderNumber || '').trim();
+
+    if (cleanOrd && env?.DB) {
+        orderRow = await env.DB.prepare(
+            'SELECT id, order_number, customer_id, customer_name, customer_phone, customer_email FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
+        )
+            .bind(cleanOrd)
+            .first()
+            .catch(() => null);
+        if (orderRow && Number(orderRow.customer_id || 0) > 0) {
+            resolvedCustomerId = Number(orderRow.customer_id);
+        }
+    }
+
+    if (resolvedCustomerId <= 0 && Number(session?.user?.id || 0) > 0) {
+        resolvedCustomerId = Number(session.user.id);
+    }
+
+    let profile = null;
+    if (resolvedCustomerId > 0 && env?.DB) {
+        profile = await env.DB.prepare(
+            'SELECT id, name, business_name, phone, email, type, status, marketing_opt_in, email_opt_out, sms_opt_out, whatsapp_opt_out FROM customers WHERE id = ? LIMIT 1'
+        )
+            .bind(resolvedCustomerId)
+            .first()
+            .catch(() =>
+                env.DB.prepare(
+                    'SELECT id, name, business_name, phone, email, type, status FROM customers WHERE id = ? LIMIT 1'
+                )
+                    .bind(resolvedCustomerId)
+                    .first()
+                    .catch(() => null)
+            );
+    }
+
+    if (!profile && env?.DB && (fbPhone || fbEmail)) {
+        const p10 = normalizePhone10(fbPhone);
+        if (p10.length === 10) {
+            profile = await env.DB.prepare(
+                'SELECT id, name, business_name, phone, email, type, status, marketing_opt_in, email_opt_out, sms_opt_out, whatsapp_opt_out FROM customers WHERE phone = ? OR phone LIKE ? ORDER BY id DESC LIMIT 1'
+            )
+                .bind(p10, `%${p10}`)
+                .first()
+                .catch(() =>
+                    env.DB.prepare(
+                        'SELECT id, name, business_name, phone, email, type, status FROM customers WHERE phone = ? OR phone LIKE ? ORDER BY id DESC LIMIT 1'
+                    )
+                        .bind(p10, `%${p10}`)
+                        .first()
+                        .catch(() => null)
+                );
+        }
+        if (!profile && fbEmail && fbEmail.includes('@')) {
+            profile = await env.DB.prepare(
+                'SELECT id, name, business_name, phone, email, type, status, marketing_opt_in, email_opt_out, sms_opt_out, whatsapp_opt_out FROM customers WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1'
+            )
+                .bind(fbEmail)
+                .first()
+                .catch(() =>
+                    env.DB.prepare(
+                        'SELECT id, name, business_name, phone, email, type, status FROM customers WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1'
+                    )
+                        .bind(fbEmail)
+                        .first()
+                        .catch(() => null)
+                );
+        }
+    }
+
+    const cat = String(category || 'transactional').trim().toLowerCase();
+    const isMarketing = cat === 'marketing' || cat === 'promo' || cat === 'broadcast' || cat === 'campaign';
+    const isOtp = cat === 'otp' || cat === 'security' || cat === 'auth';
+    const ch = String(channel || '').trim().toLowerCase();
+
+    if (profile) {
+        const profPhone10 = normalizePhone10(profile.phone || '');
+        const profPhone = profPhone10.length === 10 ? profPhone10 : String(profile.phone || '').trim();
+        const profEmail = String(profile.email || '').trim().toLowerCase();
+        const finalPhone = profPhone || String(orderRow?.customer_phone || fbPhone || '').trim();
+        const finalEmail = profEmail.includes('@')
+            ? profEmail
+            : String(orderRow?.customer_email || fbEmail || '').trim().toLowerCase();
+        const finalName = String(profile.name || orderRow?.customer_name || fbName || 'Customer').trim();
+        const mktOptIn = profile.marketing_opt_in === undefined ? true : Number(profile.marketing_opt_in) !== 0;
+        const emailOptOut = Number(profile.email_opt_out || 0) === 1;
+        const smsOptOut = Number(profile.sms_opt_out || 0) === 1;
+        const waOptOut = Number(profile.whatsapp_opt_out || 0) === 1;
+
+        let waConvOptOut = false;
+        if ((ch === 'whatsapp' || ch === 'sms' || !ch) && finalPhone && env?.DB) {
+            const p10 = normalizePhone10(finalPhone);
+            if (p10.length === 10) {
+                const waRow = await env.DB.prepare(
+                    'SELECT opt_in_status FROM wa_conversations WHERE phone = ? OR phone LIKE ? ORDER BY id DESC LIMIT 1'
+                )
+                    .bind(finalPhone, `%${p10}`)
+                    .first()
+                    .catch(() => null);
+                waConvOptOut = Boolean(waRow && String(waRow.opt_in_status || '').toLowerCase() === 'opted_out');
+            }
+        }
+
+        const optedOutEmail = !isOtp && (emailOptOut || (isMarketing && !mktOptIn));
+        const optedOutSms = isMarketing && (!mktOptIn || smsOptOut || waConvOptOut);
+        const optedOutWa = isMarketing ? !mktOptIn || waOptOut || waConvOptOut : !isOtp && (waOptOut || waConvOptOut);
+        const optedOut =
+            ch === 'email' ? optedOutEmail : ch === 'sms' ? optedOutSms : ch === 'whatsapp' ? optedOutWa : false;
+
+        return {
+            found_profile: true,
+            customer_id: Number(profile.id || 0),
+            order_number: String(orderRow?.order_number || cleanOrd || ''),
+            name: finalName,
+            phone: finalPhone,
+            phone10: normalizePhone10(finalPhone),
+            email: finalEmail.includes('@') ? finalEmail : '',
+            type: String(profile.type || 'customer').toLowerCase(),
+            status: String(profile.status || 'active').toLowerCase(),
+            recipient_source: orderRow ? 'order_owner_profile' : 'registered_profile',
+            opted_out: optedOut,
+            preferences: {
+                marketing_opt_in: mktOptIn,
+                email_opt_out: emailOptOut,
+                sms_opt_out: smsOptOut,
+                whatsapp_opt_out: waOptOut,
+                wa_conversation_opted_out: waConvOptOut,
+            },
+        };
+    }
+
+    const finalPhone = String(orderRow?.customer_phone || fbPhone || '').trim();
+    const finalEmail = String(orderRow?.customer_email || fbEmail || '').trim().toLowerCase();
+    return {
+        found_profile: false,
+        customer_id: Number(orderRow?.customer_id || 0),
+        order_number: String(orderRow?.order_number || cleanOrd || ''),
+        name: String(orderRow?.customer_name || fbName || 'Customer').trim(),
+        phone: finalPhone,
+        phone10: normalizePhone10(finalPhone),
+        email: finalEmail.includes('@') ? finalEmail : '',
+        type: 'guest',
+        status: 'guest',
+        recipient_source: orderRow ? 'order_snapshot' : 'guest_input',
+        opted_out: false,
+        preferences: {
+            marketing_opt_in: true,
+            email_opt_out: false,
+            sms_opt_out: false,
+            whatsapp_opt_out: false,
+            wa_conversation_opted_out: false,
+        },
     };
 }

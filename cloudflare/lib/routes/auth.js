@@ -22,8 +22,10 @@ import {
     hashPassword,
     jsonResponse,
     logAudit,
+    maskNotificationRecipient,
     normalizePhone10,
     readRequestBody,
+    resolveRegisteredNotificationRecipient,
     signToken,
     verifyPassword,
 } from '../utils.js';
@@ -678,11 +680,25 @@ async function handleAuth(request, url, env, session) {
         const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
             .trim()
             .toLowerCase();
-        const identity = String(body.identity || body.phone || body.email || '').trim();
+        const rawIdentity = String(body.identity || body.phone || body.email || '').trim();
         const purpose = String(body.purpose || 'verification').trim().toLowerCase().slice(0, 24);
+        const resolvedRecip = await resolveRegisteredNotificationRecipient(env, {
+            customerId: Number(session?.user?.id || 0),
+            session,
+            fallbackPhone: rawIdentity.includes('@') ? '' : rawIdentity,
+            fallbackEmail: rawIdentity.includes('@') ? rawIdentity : '',
+            channel,
+            category: 'otp',
+        });
+        // Always route OTP to the saved registered profile phone/email when a profile exists
+        const identity =
+            channel === 'email'
+                ? resolvedRecip.email || rawIdentity
+                : resolvedRecip.phone || rawIdentity;
         if (!identity) {
             return jsonResponse({ success: false, message: 'Email address or 10-digit mobile number is required.' }, 400);
         }
+        const maskedTarget = maskNotificationRecipient(channel, identity);
         const ip = request.headers.get('cf-connecting-ip') || 'unknown';
         const rl = await checkRateLimit(env, `otp_send:${ip}:${identity.toLowerCase()}`, 5, 600);
         if (rl.limited) {
@@ -706,7 +722,7 @@ async function handleAuth(request, url, env, session) {
         await env.DB.prepare(
             'INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
         )
-            .bind(otpKey, JSON.stringify({ otpHash, exp: Date.now() + 600000, attempts: 0, purpose }))
+            .bind(otpKey, JSON.stringify({ otpHash, exp: Date.now() + 600000, attempts: 0, purpose, customer_id: resolvedRecip.customer_id || 0 }))
             .run();
 
         if (channel === 'email') {
@@ -720,6 +736,9 @@ async function handleAuth(request, url, env, session) {
                 html: `<div style="font-family:Inter,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e5dec9;border-radius:14px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:18px 22px;font-weight:800;font-size:18px;">${escapeHtml(otpBrand.name)}</div><div style="padding:24px;color:#181512;"><p style="margin:0 0 12px;">Namaste,</p><p style="margin:0 0 16px;">Your one-time verification code for <strong>${escapeHtml(purpose)}</strong> is:</p><div style="background:#faf5e8;border:1.5px solid #d4af37;border-radius:10px;padding:14px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#181512;">${otp}</div><p style="font-size:12px;color:#6e624d;margin:16px 0 0;">Valid for 10 minutes. Never share this OTP with anyone.</p></div></div>`,
                 text: `Your ${otpBrand.name} ${purpose} OTP is ${otp}. Valid for 10 minutes. Do not share with anyone.`,
                 eventType: 'email_otp',
+                category: 'otp',
+                customerId: resolvedRecip.customer_id,
+                recipientSource: resolvedRecip.recipient_source,
             });
             return jsonResponse(
                 {
@@ -727,9 +746,11 @@ async function handleAuth(request, url, env, session) {
                     channel: 'email',
                     provider: sendRes.provider,
                     status: sendRes.status,
+                    sent_to: maskedTarget,
+                    recipient_source: resolvedRecip.recipient_source,
                     message:
                         sendRes.status === 'sent'
-                            ? "Verification OTP sent to your email from DT Brand's."
+                            ? `Verification OTP sent to your registered email (${maskedTarget}).`
                             : sendRes.note || 'Email sending domain is not yet configured in Cloudflare.',
                 },
                 sendRes.status === 'sent' ? 200 : 422
@@ -741,6 +762,26 @@ async function handleAuth(request, url, env, session) {
                 to: identity,
                 text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
             });
+            await env.DB.prepare(
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \'\', ?, ?, ?, ?)'
+            )
+                .bind(
+                    'whatsapp',
+                    identity,
+                    waOtpRes.messageId || `otp_${purpose}`,
+                    `DT Brand's OTP (${purpose})`,
+                    `WhatsApp OTP dispatched (${purpose}).`,
+                    waOtpRes.provider || 'whatsapp_cloud',
+                    waOtpRes.status || (waOtpRes.ok ? 'sent' : 'failed'),
+                    waOtpRes.ok ? '' : String(waOtpRes.error || '').slice(0, 300),
+                    resolvedRecip.customer_id || null,
+                    `otp_${purpose}`,
+                    resolvedRecip.recipient_source,
+                    waOtpRes.messageId || '',
+                    waOtpRes.ok ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+                )
+                .run()
+                .catch(() => null);
             return jsonResponse(
                 {
                     success: waOtpRes.ok,
@@ -748,28 +789,58 @@ async function handleAuth(request, url, env, session) {
                     provider: waOtpRes.provider,
                     status: waOtpRes.status,
                     message_id: waOtpRes.messageId,
+                    sent_to: maskedTarget,
+                    recipient_source: resolvedRecip.recipient_source,
                     message: waOtpRes.ok
-                        ? "Verification OTP sent directly to your WhatsApp from DT Brand's!"
+                        ? `Verification OTP sent to your registered WhatsApp (${maskedTarget})!`
                         : waOtpRes.error || 'Meta WhatsApp Cloud API is not configured.',
                 },
                 waOtpRes.ok ? 200 : waOtpRes.httpStatus || 422
             );
         }
 
-        const smsRes = await sendSmsOtp(env, { phone: identity, otp, purpose, brandName: "DT Brand's" });
+        const smsRes = await sendSmsOtp(env, {
+            phone: identity,
+            otp,
+            purpose,
+            brandName: "DT Brand's",
+            customerId: resolvedRecip.customer_id,
+            recipientSource: resolvedRecip.recipient_source,
+        });
         if (!smsRes.success) {
             const waFallback = await sendMetaWhatsAppMessage(env, {
                 to: identity,
                 text: `DT Brand's Verification OTP for ${purpose}: ${otp}\n\nValid for 10 minutes. Never share this OTP with anyone.`,
             });
             if (waFallback.ok) {
+                await env.DB.prepare(
+                    'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, \'\', ?, \'\', ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'whatsapp',
+                        identity,
+                        waFallback.messageId || `otp_${purpose}`,
+                        `DT Brand's OTP (${purpose})`,
+                        `WhatsApp fallback OTP dispatched (${purpose}).`,
+                        'whatsapp_cloud',
+                        'sent',
+                        resolvedRecip.customer_id || null,
+                        `otp_${purpose}`,
+                        resolvedRecip.recipient_source,
+                        waFallback.messageId || '',
+                        new Date().toISOString().slice(0, 19).replace('T', ' ')
+                    )
+                    .run()
+                    .catch(() => null);
                 return jsonResponse({
                     success: true,
                     channel: 'whatsapp',
                     provider: 'whatsapp_cloud',
                     status: 'sent',
                     message_id: waFallback.messageId,
-                    message: "Verification OTP sent to your WhatsApp from DT Brand's!",
+                    sent_to: maskedTarget,
+                    recipient_source: resolvedRecip.recipient_source,
+                    message: `Verification OTP sent to your registered WhatsApp (${maskedTarget})!`,
                 });
             }
         }
@@ -780,8 +851,10 @@ async function handleAuth(request, url, env, session) {
                 provider: smsRes.provider,
                 sender_id: smsRes.sender_id,
                 status: smsRes.status,
+                sent_to: maskedTarget,
+                recipient_source: resolvedRecip.recipient_source,
                 message: smsRes.success
-                    ? `Verification OTP sent via SMS (${smsRes.sender_id}).`
+                    ? `Verification OTP sent via SMS (${smsRes.sender_id}) to ${maskedTarget}.`
                     : smsRes.note || 'SMS OTP / WhatsApp Cloud API providers are not configured yet.',
             },
             smsRes.success ? 200 : 422
@@ -792,7 +865,19 @@ async function handleAuth(request, url, env, session) {
         const channel = String(body.channel || (String(body.identity || '').includes('@') ? 'email' : 'sms'))
             .trim()
             .toLowerCase();
-        const identity = String(body.identity || body.phone || body.email || '').trim();
+        const rawIdentity = String(body.identity || body.phone || body.email || '').trim();
+        const resolvedVerify = await resolveRegisteredNotificationRecipient(env, {
+            customerId: Number(session?.user?.id || 0),
+            session,
+            fallbackPhone: rawIdentity.includes('@') ? '' : rawIdentity,
+            fallbackEmail: rawIdentity.includes('@') ? rawIdentity : '',
+            channel,
+            category: 'otp',
+        });
+        const identity =
+            channel === 'email'
+                ? resolvedVerify.email || rawIdentity
+                : resolvedVerify.phone || rawIdentity;
         const code = String(body.code || body.otp || '').trim();
         if (!identity || !/^\d{6}$/.test(code)) {
             return jsonResponse({ success: false, message: 'Identity and valid 6-digit OTP code are required.' }, 400);

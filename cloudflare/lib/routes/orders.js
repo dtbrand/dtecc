@@ -15,6 +15,7 @@ import {
     pushNotification,
     readRequestBody,
     requireAdminPermission,
+    resolveRegisteredNotificationRecipient,
     safeParseJsonArray,
     sha256Hex,
     syncResellerMarginWalletCredits,
@@ -25,6 +26,7 @@ import {
     getChunkedUploadSession,
     initChunkedUpload,
     putChunkedUploadPart,
+    sendSmsMessage,
     sendTransactionalEmail,
     storeCloudObject,
 } from '../storage.js';
@@ -874,14 +876,53 @@ async function handleOrders(request, url, env, session) {
                 )
                 .run()
                 .catch(() => null);
-            if (ord.customer_email && (status === 'dispatched' || status === 'shipped')) {
-                await sendTransactionalEmail(env, {
-                    to: ord.customer_email,
-                    subject: `Order Dispatched: ${ord.order_number}`,
-                    html: `<p>Namaste ${escapeHtml(ord.customer_name)},</p><p>Your order <strong>${escapeHtml(ord.order_number)}</strong> has been dispatched via ${escapeHtml(effCourier || 'Courier Partner')}${effAwb ? ` (AWB: ${escapeHtml(effAwb)})` : ''}.</p>`,
-                    eventType: 'order_dispatched',
-                    orderNumber: ord.order_number,
-                });
+            const ownerNotif = await resolveRegisteredNotificationRecipient(env, {
+                customerId: Number(ord.customer_id || 0),
+                orderNumber: ord.order_number,
+                fallbackPhone: ord.customer_phone,
+                fallbackEmail: ord.customer_email,
+                fallbackName: ord.customer_name,
+                category: 'transactional',
+            });
+            const stPretty = status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+            const notifyStatuses = ['confirmed', 'packed', 'dispatched', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'];
+            if (notifyStatuses.includes(status)) {
+                const trackUrl = `${url.origin}/track.php?order=${encodeURIComponent(ord.order_number)}`;
+                if (ownerNotif.email) {
+                    await sendTransactionalEmail(env, {
+                        to: ownerNotif.email,
+                        subject: `Order ${stPretty}: ${ord.order_number}`,
+                        html: `<p>Namaste ${escapeHtml(ownerNotif.name)},</p><p>Your order <strong>${escapeHtml(ord.order_number)}</strong> is now <strong>${escapeHtml(stPretty)}</strong>${effCourier ? ` via ${escapeHtml(effCourier)}` : ''}${effAwb ? ` (AWB: ${escapeHtml(effAwb)})` : ''}.</p><p><a href="${escapeHtml(trackUrl)}">Track Order</a></p>`,
+                        eventType: `order_${status}`,
+                        orderNumber: ord.order_number,
+                        customerId: ownerNotif.customer_id,
+                        recipientSource: ownerNotif.recipient_source,
+                    }).catch(() => null);
+                }
+                if (ownerNotif.phone) {
+                    const statusText = `Namaste ${ownerNotif.name}! Your DT Brand's order #${ord.order_number} is now ${stPretty}${effCourier ? ` via ${effCourier}` : ''}${effAwb ? ` (AWB: ${effAwb})` : ''}. Track: ${trackUrl}`;
+                    await sendAutoWhatsAppEvent(env, {
+                        to: ownerNotif.phone,
+                        subject: `Order ${stPretty} — ${ord.order_number}`,
+                        templateKey: `order_${status}`,
+                        text: statusText,
+                        customerId: ownerNotif.customer_id,
+                        orderNumber: ord.order_number,
+                        category: 'transactional',
+                        recipientSource: ownerNotif.recipient_source,
+                    });
+                    if (['dispatched', 'shipped', 'delivered', 'cancelled'].includes(status)) {
+                        await sendSmsMessage(env, {
+                            to: ownerNotif.phone,
+                            text: statusText,
+                            eventType: `order_${status}`,
+                            category: 'transactional',
+                            customerId: ownerNotif.customer_id,
+                            orderNumber: ord.order_number,
+                            recipientSource: ownerNotif.recipient_source,
+                        }).catch(() => null);
+                    }
+                }
             }
             await logAudit(
                 env,
@@ -2283,7 +2324,16 @@ async function handleOrders(request, url, env, session) {
             .filter((x) => x !== '')
             .join('\n');
 
-        if (customerEmail) {
+        const ordOwnerNotif = await resolveRegisteredNotificationRecipient(env, {
+            customerId: Number(session.user?.id || 0),
+            orderNumber,
+            session,
+            fallbackPhone: customerPhone,
+            fallbackEmail: customerEmail,
+            fallbackName: customerName,
+            category: 'transactional',
+        });
+        if (ordOwnerNotif.email) {
             const emailRows = orderItems
                 .slice(0, 20)
                 .map(
@@ -2292,20 +2342,35 @@ async function handleOrders(request, url, env, session) {
                 )
                 .join('');
             await sendTransactionalEmail(env, {
-                to: customerEmail,
+                to: ordOwnerNotif.email,
                 subject: upiPending ? `Payment confirmation pending — ${orderNumber}` : `Order Confirmed: ${orderNumber} — ${ordBrand.name}`,
-                html: `<div style="font-family:Inter,sans-serif;max-width:580px;margin:0 auto;border:1px solid #e5dec9;border-radius:12px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:16px 20px;font-weight:800;font-size:17px;">${escapeHtml(ordBrand.name)}</div><div style="padding:20px;color:#181512;"><p>Namaste <strong>${escapeHtml(customerName)}</strong>,</p>${upiPending ? '<p>UPI payment confirmation is pending. If debited, do not pay again.</p>' : ''}<p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> (${escapeHtml(String(paymentMethod || 'COD').toUpperCase())}).</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;"><thead><tr style="background:#faf5e8;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Amount</th></tr></thead><tbody>${emailRows}</tbody></table><div style="font-size:13px;line-height:1.7;border-top:1px solid #e5dec9;padding-top:10px;"><div>Items Subtotal: <strong>${fmtInr(pricing.subtotal)}</strong></div>${pricing.coupon_discount > 0 ? `<div style="color:#15803d;">Discount: <strong>-${fmtInr(pricing.coupon_discount)}</strong></div>` : ''}<div>Shipping: <strong>${pricing.shipping_fee > 0 ? fmtInr(pricing.shipping_fee) : 'FREE'}</strong></div>${pricing.cod_fee > 0 ? `<div>COD Fee: <strong>${fmtInr(pricing.cod_fee)}</strong></div>` : ''}${pricing.other_charges > 0 ? `<div>Other Charges: <strong>${fmtInr(pricing.other_charges)}</strong></div>` : ''}${pricing.gst_amount > 0 ? `<div style="color:#475569;">${escapeHtml(gstLineText)} (${pricing.gst_mode === 'inclusive' ? 'Included' : 'Added'})</div>` : ''}<div style="font-size:16px;margin-top:6px;">Grand Total: <strong>${fmtInr(pricing.total_amount)}</strong></div></div><p style="margin:16px 0 0;"><a href="${escapeHtml(url.origin)}/track.php?order=${encodeURIComponent(orderNumber)}" style="display:inline-block;background:#181512;color:#f8d67a;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Track Order</a></p></div></div>`,
+                html: `<div style="font-family:Inter,sans-serif;max-width:580px;margin:0 auto;border:1px solid #e5dec9;border-radius:12px;overflow:hidden;"><div style="background:#181512;color:#f8d67a;padding:16px 20px;font-weight:800;font-size:17px;">${escapeHtml(ordBrand.name)}</div><div style="padding:20px;color:#181512;"><p>Namaste <strong>${escapeHtml(ordOwnerNotif.name)}</strong>,</p>${upiPending ? '<p>UPI payment confirmation is pending. If debited, do not pay again.</p>' : ''}<p>Thank you for your order <strong>${escapeHtml(orderNumber)}</strong> (${escapeHtml(String(paymentMethod || 'COD').toUpperCase())}).</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;"><thead><tr style="background:#faf5e8;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Amount</th></tr></thead><tbody>${emailRows}</tbody></table><div style="font-size:13px;line-height:1.7;border-top:1px solid #e5dec9;padding-top:10px;"><div>Items Subtotal: <strong>${fmtInr(pricing.subtotal)}</strong></div>${pricing.coupon_discount > 0 ? `<div style="color:#15803d;">Discount: <strong>-${fmtInr(pricing.coupon_discount)}</strong></div>` : ''}<div>Shipping: <strong>${pricing.shipping_fee > 0 ? fmtInr(pricing.shipping_fee) : 'FREE'}</strong></div>${pricing.cod_fee > 0 ? `<div>COD Fee: <strong>${fmtInr(pricing.cod_fee)}</strong></div>` : ''}${pricing.other_charges > 0 ? `<div>Other Charges: <strong>${fmtInr(pricing.other_charges)}</strong></div>` : ''}${pricing.gst_amount > 0 ? `<div style="color:#475569;">${escapeHtml(gstLineText)} (${pricing.gst_mode === 'inclusive' ? 'Included' : 'Added'})</div>` : ''}<div style="font-size:16px;margin-top:6px;">Grand Total: <strong>${fmtInr(pricing.total_amount)}</strong></div></div><p style="margin:16px 0 0;"><a href="${escapeHtml(url.origin)}/track.php?order=${encodeURIComponent(orderNumber)}" style="display:inline-block;background:#181512;color:#f8d67a;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Track Order</a></p></div></div>`,
                 eventType: upiPending ? 'payment_pending' : 'order_confirmation',
                 orderNumber,
+                customerId: ordOwnerNotif.customer_id,
+                recipientSource: ordOwnerNotif.recipient_source,
             });
         }
-        if (customerPhone) {
+        if (ordOwnerNotif.phone) {
             await sendAutoWhatsAppEvent(env, {
-                to: customerPhone,
+                to: ordOwnerNotif.phone,
                 subject: upiPending ? `UPI pending — ${orderNumber}` : `Order Confirmed — ${orderNumber}`,
                 templateKey: upiPending ? 'payment_pending' : 'order_confirmation',
                 text: waBreakdown,
+                customerId: ordOwnerNotif.customer_id,
+                orderNumber,
+                category: 'transactional',
+                recipientSource: ordOwnerNotif.recipient_source,
             });
+            await sendSmsMessage(env, {
+                to: ordOwnerNotif.phone,
+                text: `DT Brand's: Order #${orderNumber} ${upiPending ? 'received (UPI confirmation pending)' : 'confirmed'} for ${fmtInr(pricing.total_amount)}. Track: ${url.origin}/track.php?order=${encodeURIComponent(orderNumber)}`,
+                eventType: upiPending ? 'payment_pending' : 'order_confirmation',
+                category: 'transactional',
+                customerId: ordOwnerNotif.customer_id,
+                orderNumber,
+                recipientSource: ordOwnerNotif.recipient_source,
+            }).catch(() => null);
         }
 
         return jsonResponse(

@@ -5584,10 +5584,34 @@ export async function handleWhatsAppWebhookEvents(env, eventData) {
                 const errMsg = String(stObj.errors?.[0]?.title || stObj.errors?.[0]?.message || '');
                 const errCode = stObj.errors?.[0]?.code ? `[#${stObj.errors[0].code}] ` : '';
                 const fullErr = `${errCode}${errMsg}`.trim().slice(0, 300);
-                await env.DB.prepare("UPDATE notifications_log SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END WHERE template_key = ?")
-                    .bind(next, fullErr, fullErr, pid)
-                    .run()
+                const nowTs = new Date().toISOString().slice(0, 19).replace('T', ' ');
+                const nlRow = await env.DB.prepare(
+                    'SELECT id, status FROM notifications_log WHERE provider_message_id = ? OR template_key = ? LIMIT 1'
+                )
+                    .bind(pid, pid)
+                    .first()
                     .catch(() => null);
+                if (nlRow) {
+                    const nlCur = String(nlRow.status || 'queued').toLowerCase();
+                    const allowNl =
+                        next === 'failed' ||
+                        !(nlCur === 'read' && ['queued', 'sent', 'delivered'].includes(next)) &&
+                            (rank[next] || 0) >= (rank[nlCur] || 0);
+                    if (allowNl) {
+                        await env.DB.prepare(
+                            `UPDATE notifications_log
+                             SET status = ?,
+                                 provider_message_id = CASE WHEN COALESCE(provider_message_id,'') = '' THEN ? ELSE provider_message_id END,
+                                 delivered_at = CASE WHEN ? IN ('delivered','read') THEN COALESCE(delivered_at, ?) ELSE delivered_at END,
+                                 read_at = CASE WHEN ? = 'read' THEN COALESCE(read_at, ?) ELSE read_at END,
+                                 error_message = CASE WHEN ? != '' THEN ? ELSE error_message END
+                             WHERE id = ?`
+                        )
+                            .bind(next, pid, next, nowTs, next, nowTs, fullErr, fullErr, Number(nlRow.id))
+                            .run()
+                            .catch(() => null);
+                    }
+                }
                 if (!row) continue;
                 const cur = String(row.delivery_status || 'queued').toLowerCase();
                 if (cur === 'read' && ['queued', 'sent', 'delivered'].includes(next)) continue;

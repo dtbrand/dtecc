@@ -84,6 +84,128 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         }
         const eventType = String(body.event || body.type || 'webhook');
 
+        if (provider === 'notifications' || provider === 'resend' || provider === 'email' || provider === 'sms') {
+            const notifSecret = String(
+                env.NOTIFICATION_WEBHOOK_SECRET ||
+                    env.RESEND_WEBHOOK_SECRET ||
+                    env.SMS_WEBHOOK_SECRET ||
+                    env.EMAIL_WEBHOOK_SECRET ||
+                    ''
+            ).trim();
+            if (!notifSecret) {
+                await env.DB.prepare(
+                    'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 503, 0, ?)'
+                )
+                    .bind(provider, eventType, rawText.slice(0, 4000))
+                    .run()
+                    .catch(() => null);
+                return jsonResponse(
+                    {
+                        success: false,
+                        verified: false,
+                        error: 'webhook_secret_not_configured',
+                        message: 'Configure NOTIFICATION_WEBHOOK_SECRET (or RESEND_WEBHOOK_SECRET / SMS_WEBHOOK_SECRET).',
+                    },
+                    503
+                );
+            }
+            const hdrSig = String(
+                request.headers.get('x-notification-signature') ||
+                    request.headers.get('x-webhook-signature') ||
+                    request.headers.get('svix-signature') ||
+                    ''
+            ).trim();
+            const hdrToken = String(
+                request.headers.get('x-webhook-secret') ||
+                    String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+            ).trim();
+            const hmacOk = hdrSig ? await verifyHmacHex(rawText, notifSecret, hdrSig.replace(/^sha256=/i, '')) : false;
+            const tokOk = Boolean(hdrToken && hdrToken === notifSecret);
+            if (!hmacOk && !tokOk) {
+                await env.DB.prepare(
+                    'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 401, 0, ?)'
+                )
+                    .bind(provider, eventType, rawText.slice(0, 4000))
+                    .run()
+                    .catch(() => null);
+                return jsonResponse(
+                    {
+                        success: false,
+                        verified: false,
+                        error: 'invalid_signature',
+                        message: 'Invalid notification webhook signature or secret.',
+                    },
+                    401
+                );
+            }
+            await env.DB.prepare(
+                'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
+            )
+                .bind(provider, eventType, rawText.slice(0, 4000))
+                .run()
+                .catch(() => null);
+
+            const nowTs = new Date().toISOString().slice(0, 19).replace('T', ' ');
+            const dlrData = body.data && typeof body.data === 'object' ? body.data : body;
+            const provMsgId = String(
+                dlrData.email_id || dlrData.message_id || dlrData.request_id || dlrData.id || ''
+            ).trim();
+            const rawStatus = String(body.type || dlrData.status || body.status || body.event || '')
+                .trim()
+                .toLowerCase();
+            let mappedStatus = '';
+            if (/bounc|reject|undeliver/.test(rawStatus)) mappedStatus = 'bounced';
+            else if (/complain|spam|unsub/.test(rawStatus)) mappedStatus = 'suppressed';
+            else if (/fail|error/.test(rawStatus)) mappedStatus = 'failed';
+            else if (/open|read/.test(rawStatus)) mappedStatus = 'read';
+            else if (/deliver/.test(rawStatus)) mappedStatus = 'delivered';
+            else if (/sent|accept/.test(rawStatus)) mappedStatus = 'sent';
+
+            const errDetail = String(dlrData.reason || dlrData.desc || dlrData.error || dlrData.bounce?.message || '').slice(0, 300);
+            let updatedLogs = 0;
+            if (provMsgId && mappedStatus) {
+                const u1 = await env.DB.prepare(
+                    `UPDATE notifications_log
+                     SET status = ?,
+                         delivered_at = CASE WHEN ? IN ('delivered','read') THEN COALESCE(delivered_at, ?) ELSE delivered_at END,
+                         read_at = CASE WHEN ? = 'read' THEN COALESCE(read_at, ?) ELSE read_at END,
+                         error_message = CASE WHEN ? != '' THEN ? ELSE error_message END
+                     WHERE provider_message_id = ? OR template_key = ?`
+                )
+                    .bind(mappedStatus, mappedStatus, nowTs, mappedStatus, nowTs, errDetail, errDetail, provMsgId, provMsgId)
+                    .run()
+                    .catch(() => ({ meta: { changes: 0 } }));
+                updatedLogs = Number(u1.meta?.changes || 0);
+                await env.DB.prepare(
+                    'UPDATE email_outbox SET status = ?, error_message = CASE WHEN ? != \'\' THEN ? ELSE error_message END WHERE provider_message_id = ?'
+                )
+                    .bind(mappedStatus, errDetail, errDetail, provMsgId)
+                    .run()
+                    .catch(() => null);
+            }
+            // Auto-suppress emails on complaint or hard bounce so future campaigns respect hygiene
+            const targetEmails = Array.isArray(dlrData.to) ? dlrData.to : dlrData.email ? [dlrData.email] : [];
+            if ((mappedStatus === 'suppressed' || mappedStatus === 'bounced') && targetEmails.length > 0) {
+                for (const em of targetEmails.slice(0, 10)) {
+                    const cleanEm = String(em || '').trim().toLowerCase();
+                    if (!cleanEm.includes('@')) continue;
+                    await env.DB.prepare('UPDATE customers SET email_opt_out = 1 WHERE LOWER(email) = ?')
+                        .bind(cleanEm)
+                        .run()
+                        .catch(() => null);
+                }
+            }
+            return jsonResponse({
+                success: true,
+                verified: true,
+                provider,
+                event_type: eventType,
+                provider_message_id: provMsgId,
+                mapped_status: mappedStatus || 'ignored',
+                updated_logs: updatedLogs,
+            });
+        }
+
         if (provider === 'razorpay') {
             const sig = request.headers.get('x-razorpay-signature') || '';
             const settingSecret = await env.DB.prepare(

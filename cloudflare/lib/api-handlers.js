@@ -35,6 +35,7 @@ import {
     normalizePhone10,
     normalizeProduct,
     pushNotification,
+    resolveRegisteredNotificationRecipient,
     resolveVariantPrice,
     findMatchingVariant,
     calculateAssortmentQuote,
@@ -1337,35 +1338,92 @@ async function handleOrders(request, url, env, session) {
     });
 }
 
-async function sendAutoWhatsAppEvent(env, { to, subject, text, templateKey }) {
+async function sendAutoWhatsAppEvent(
+    env,
+    { to, subject, text, templateKey, customerId = 0, orderNumber = '', category = 'transactional', recipientSource = 'manual' }
+) {
     try {
         const waCfg = await resolveWhatsAppCloudConfig(env);
-        if (!waCfg.configured) return null;
-        const digits = String(to || '').replace(/\D+/g, '');
+        const resolved = await resolveRegisteredNotificationRecipient(env, {
+            customerId,
+            orderNumber,
+            fallbackPhone: to,
+            channel: 'whatsapp',
+            category,
+        });
+        const finalTo = resolved.phone || to;
+        const digits = String(finalTo || '').replace(/\D+/g, '');
         const normTo = digits.length === 10 ? `91${digits}` : digits;
         if (normTo.length < 10) return null;
+        if (resolved.opted_out) {
+            await env.DB.prepare(
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )
+                .bind(
+                    'whatsapp',
+                    `+${normTo}`,
+                    templateKey || 'auto_event',
+                    String(subject || templateKey || 'Auto WhatsApp').slice(0, 120),
+                    String(text || '').slice(0, 240),
+                    'whatsapp_cloud',
+                    'suppressed',
+                    'Recipient opted out of notifications.',
+                    resolved.customer_id || null,
+                    resolved.order_number || String(orderNumber || ''),
+                    String(templateKey || 'auto_event'),
+                    resolved.recipient_source || recipientSource
+                )
+                .run()
+                .catch(() => null);
+            return null;
+        }
+        if (!waCfg.configured) return null;
         const optedOutSet = await getOptedOutPhonesSet(env);
-        if (optedOutSet.has(normTo)) return null;
+        if (optedOutSet.has(normTo) && category !== 'otp') return null;
         const sendRes = await sendMetaWhatsAppMessage(env, {
             to: normTo,
             text,
             previewUrl: true,
         });
+        const finalId = sendRes.messageId || '';
+        const nowStr = new Date().toISOString().slice(0, 19).replace('T', ' ');
         await env.DB.prepare(
-            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )
             .bind(
                 'whatsapp',
                 `+${normTo}`,
-                sendRes.messageId || templateKey || 'auto_event',
+                finalId || templateKey || 'auto_event',
                 String(subject || templateKey || 'Auto WhatsApp').slice(0, 120),
                 String(text || '').slice(0, 240),
                 sendRes.provider,
                 sendRes.status,
-                sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300)
+                sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300),
+                resolved.customer_id || null,
+                resolved.order_number || String(orderNumber || ''),
+                String(templateKey || 'auto_event'),
+                resolved.recipient_source || recipientSource,
+                finalId,
+                sendRes.ok ? nowStr : null
             )
             .run()
-            .catch(() => null);
+            .catch(() =>
+                env.DB.prepare(
+                    'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'whatsapp',
+                        `+${normTo}`,
+                        finalId || templateKey || 'auto_event',
+                        String(subject || templateKey || 'Auto WhatsApp').slice(0, 120),
+                        String(text || '').slice(0, 240),
+                        sendRes.provider,
+                        sendRes.status,
+                        sendRes.ok ? '' : String(sendRes.error || '').slice(0, 300)
+                    )
+                    .run()
+                    .catch(() => null)
+            );
         return sendRes;
     } catch {
         return null;

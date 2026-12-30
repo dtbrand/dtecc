@@ -300,6 +300,10 @@ CREATE TABLE IF NOT EXISTS customers (
     pan TEXT DEFAULT '',
     kyc_status TEXT DEFAULT 'pending',
     status TEXT DEFAULT 'active',
+    marketing_opt_in INTEGER NOT NULL DEFAULT 1,
+    email_opt_out INTEGER NOT NULL DEFAULT 0,
+    sms_opt_out INTEGER NOT NULL DEFAULT 0,
+    whatsapp_opt_out INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -631,12 +635,22 @@ CREATE TABLE IF NOT EXISTS notifications_log (
     status TEXT DEFAULT 'queued',
     mode TEXT DEFAULT 'dispatch',
     error_message TEXT DEFAULT '',
+    customer_id INTEGER DEFAULT NULL,
+    order_number TEXT DEFAULT '',
+    event_type TEXT DEFAULT '',
+    recipient_source TEXT DEFAULT 'manual',
+    provider_message_id TEXT DEFAULT '',
     retry_count INTEGER NOT NULL DEFAULT 0,
     last_retry_at TEXT DEFAULT NULL,
     queued_at TEXT DEFAULT CURRENT_TIMESTAMP,
     sent_at TEXT DEFAULT NULL,
+    delivered_at TEXT DEFAULT NULL,
+    read_at TEXT DEFAULT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_notifications_log_customer ON notifications_log(customer_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_log_order ON notifications_log(order_number);
+CREATE INDEX IF NOT EXISTS idx_notifications_log_prov_msg ON notifications_log(provider_message_id);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

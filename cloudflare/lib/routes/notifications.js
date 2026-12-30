@@ -7,8 +7,14 @@ import {
     jsonResponse,
     readRequestBody,
     requireAdminPermission,
+    resolveRegisteredNotificationRecipient,
 } from '../utils.js';
-import { getStorageStatus, sendMarketingEmailCampaign } from '../storage.js';
+import {
+    getStorageStatus,
+    sendMarketingEmailCampaign,
+    sendSmsMessage,
+    sendTransactionalEmail,
+} from '../storage.js';
 import { resolveWhatsAppCloudConfig, sendMetaWhatsAppMessage } from '../phase2-handlers.js';
 
 const ALLOWED_NOTIFICATION_PROVIDERS = {
@@ -95,6 +101,7 @@ async function handleNotifications(request, url, env, session) {
         'create',
         'delete',
         'email_marketing_send',
+        'update_preferences',
     ]);
     if (writeActions.has(action)) {
         if (request.method !== 'POST') {
@@ -123,13 +130,13 @@ async function handleNotifications(request, url, env, session) {
                 "SELECT COUNT(*) AS total, SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued FROM email_outbox"
             ).first(),
             env.DB.prepare(
-                "SELECT COUNT(*) AS total_logs, SUM(CASE WHEN LOWER(status)='sent' THEN 1 ELSE 0 END) AS sent_logs, SUM(CASE WHEN LOWER(status)='failed' THEN 1 ELSE 0 END) AS failed_logs, SUM(CASE WHEN LOWER(status)='queued' THEN 1 ELSE 0 END) AS queued_logs, SUM(CASE WHEN date(COALESCE(sent_at, created_at)) = date('now') THEN 1 ELSE 0 END) AS dispatched_today FROM notifications_log"
+                "SELECT COUNT(*) AS total_logs, SUM(CASE WHEN LOWER(status)='sent' THEN 1 ELSE 0 END) AS sent_logs, SUM(CASE WHEN LOWER(status)='delivered' THEN 1 ELSE 0 END) AS delivered_logs, SUM(CASE WHEN LOWER(status)='read' THEN 1 ELSE 0 END) AS read_logs, SUM(CASE WHEN LOWER(status) IN ('failed','bounced') THEN 1 ELSE 0 END) AS failed_logs, SUM(CASE WHEN LOWER(status)='queued' THEN 1 ELSE 0 END) AS queued_logs, SUM(CASE WHEN recipient_source IN ('registered_profile','order_owner_profile') THEN 1 ELSE 0 END) AS profile_routed_logs, SUM(CASE WHEN LOWER(channel)='whatsapp' AND LOWER(status) IN ('sent','delivered','read') THEN 1 ELSE 0 END) AS wa_sent, SUM(CASE WHEN LOWER(channel)='sms' AND LOWER(status) IN ('sent','delivered','read') THEN 1 ELSE 0 END) AS sms_sent, SUM(CASE WHEN LOWER(channel)='email' AND LOWER(status) IN ('sent','delivered','read') THEN 1 ELSE 0 END) AS email_sent, SUM(CASE WHEN date(COALESCE(sent_at, created_at)) = date('now') THEN 1 ELSE 0 END) AS dispatched_today FROM notifications_log"
             )
                 .first()
                 .catch(() => null),
         ]);
         const totL = Number(logStats?.total_logs || 0);
-        const sentL = Number(logStats?.sent_logs || 0);
+        const sentL = Number(logStats?.sent_logs || 0) + Number(logStats?.delivered_logs || 0) + Number(logStats?.read_logs || 0);
         const failL = Number(logStats?.failed_logs || 0);
         const rate = totL > 0 ? Math.round((sentL / totL) * 1000) / 10 : null;
         return jsonResponse({
@@ -139,17 +146,58 @@ async function handleNotifications(request, url, env, session) {
                 dispatched_today: Number(logStats?.dispatched_today || 0),
                 total_logged: totL,
                 sent_count: sentL,
+                delivered_count: Number(logStats?.delivered_logs || 0),
+                read_count: Number(logStats?.read_logs || 0),
                 failed_count: failL,
                 queued_count: Number(logStats?.queued_logs || outStats?.queued || 0),
+                profile_routed_count: Number(logStats?.profile_routed_logs || 0),
+                wa_sent: Number(logStats?.wa_sent || 0),
+                sms_sent: Number(logStats?.sms_sent || 0),
+                email_sent: Number(logStats?.email_sent || 0),
                 delivery_rate: rate,
+            },
+            webhook_endpoints: {
+                whatsapp: `${url.origin}/api/webhooks/whatsapp.php`,
+                notifications: `${url.origin}/api/webhooks/notifications.php`,
+                email_resend: `${url.origin}/api/webhooks/resend.php`,
+                sms_dlr: `${url.origin}/api/webhooks/sms.php`,
             },
             email_services: getStorageStatus(env),
         });
     }
+    if (action === 'update_preferences') {
+        const cid = Number(body.customer_id || 0);
+        if (cid <= 0) {
+            return jsonResponse({ success: false, message: 'Valid customer_id is required.' }, 400);
+        }
+        const mktOptIn = body.marketing_opt_in === undefined ? null : body.marketing_opt_in ? 1 : 0;
+        const emailOptOut = body.email_opt_out === undefined ? null : body.email_opt_out ? 1 : 0;
+        const smsOptOut = body.sms_opt_out === undefined ? null : body.sms_opt_out ? 1 : 0;
+        const waOptOut = body.whatsapp_opt_out === undefined ? null : body.whatsapp_opt_out ? 1 : 0;
+        const sets = [];
+        const binds = [];
+        if (mktOptIn !== null) { sets.push('marketing_opt_in = ?'); binds.push(mktOptIn); }
+        if (emailOptOut !== null) { sets.push('email_opt_out = ?'); binds.push(emailOptOut); }
+        if (smsOptOut !== null) { sets.push('sms_opt_out = ?'); binds.push(smsOptOut); }
+        if (waOptOut !== null) { sets.push('whatsapp_opt_out = ?'); binds.push(waOptOut); }
+        if (!sets.length) {
+            return jsonResponse({ success: false, message: 'At least one preference field is required.' }, 400);
+        }
+        binds.push(cid);
+        const upd = await env.DB.prepare(`UPDATE customers SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
+        if (Number(upd.meta?.changes || 0) < 1) {
+            return jsonResponse({ success: false, message: 'Customer not found.' }, 404);
+        }
+        return jsonResponse({ success: true, customer_id: cid, message: 'Notification preferences updated.' });
+    }
     if (action === 'email_marketing_status') {
         const aud = await env.DB.prepare(
-            "SELECT COUNT(*) AS cnt FROM customers WHERE status = 'active' AND email LIKE '%@%'"
-        ).first();
+            "SELECT COUNT(*) AS cnt FROM customers WHERE status = 'active' AND email LIKE '%@%' AND COALESCE(marketing_opt_in, 1) = 1 AND COALESCE(email_opt_out, 0) = 0"
+        )
+            .first()
+            .catch(() =>
+                env.DB.prepare("SELECT COUNT(*) AS cnt FROM customers WHERE status = 'active' AND email LIKE '%@%'").first()
+            );
         return jsonResponse({
             success: true,
             audience_count: Number(aud?.cnt || 0),
@@ -167,14 +215,23 @@ async function handleNotifications(request, url, env, session) {
         }
         const custRes = await env.DB.prepare(
             segment === 'all'
-                ? "SELECT email FROM customers WHERE status = 'active' AND email LIKE '%@%' LIMIT 100"
-                : "SELECT email FROM customers WHERE status = 'active' AND LOWER(type) = ? AND email LIKE '%@%' LIMIT 100"
+                ? "SELECT id, name, email FROM customers WHERE status = 'active' AND email LIKE '%@%' AND COALESCE(marketing_opt_in, 1) = 1 AND COALESCE(email_opt_out, 0) = 0 LIMIT 100"
+                : "SELECT id, name, email FROM customers WHERE status = 'active' AND LOWER(type) = ? AND email LIKE '%@%' AND COALESCE(marketing_opt_in, 1) = 1 AND COALESCE(email_opt_out, 0) = 0 LIMIT 100"
         )
             .bind(...(segment === 'all' ? [] : [segment]))
-            .all();
-        const emails = (custRes?.results || []).map((r) => r.email).filter(Boolean);
+            .all()
+            .catch(() =>
+                env.DB.prepare(
+                    segment === 'all'
+                        ? "SELECT id, name, email FROM customers WHERE status = 'active' AND email LIKE '%@%' LIMIT 100"
+                        : "SELECT id, name, email FROM customers WHERE status = 'active' AND LOWER(type) = ? AND email LIKE '%@%' LIMIT 100"
+                )
+                    .bind(...(segment === 'all' ? [] : [segment]))
+                    .all()
+            );
+        const recipients = (custRes?.results || []).filter((r) => r && r.email);
         const result = await sendMarketingEmailCampaign(env, {
-            recipients: emails,
+            recipients,
             subject,
             html,
             campaignName,
@@ -228,8 +285,28 @@ async function handleNotifications(request, url, env, session) {
         const channel = String(body.channel || 'email')
             .trim()
             .toLowerCase();
-        const to = String(body.recipient || body.to_email || '').trim();
-        const recipientName = String(body.recipient_name || 'Customer').trim();
+        const rawTo = String(body.recipient || body.to_email || '').trim();
+        const reqCustomerId = Number(body.customer_id || 0);
+        const reqOrderNum = String(body.order_number || '').trim();
+        const category = String(body.category || (String(body.template_key || '').includes('marketing') ? 'marketing' : 'transactional')).trim().toLowerCase();
+        const allowManualOverride = isTest && body.allow_override === true;
+        const resolvedRecip = await resolveRegisteredNotificationRecipient(env, {
+            customerId: reqCustomerId,
+            orderNumber: reqOrderNum,
+            fallbackPhone: channel === 'email' ? '' : rawTo,
+            fallbackEmail: channel === 'email' ? rawTo : '',
+            fallbackName: String(body.recipient_name || 'Customer').trim(),
+            channel,
+            category,
+        });
+        const to =
+            allowManualOverride && rawTo
+                ? rawTo
+                : channel === 'email'
+                  ? resolvedRecip.email || rawTo
+                  : resolvedRecip.phone || rawTo;
+        const recipientSource = allowManualOverride && rawTo ? 'manual_test_override' : resolvedRecip.recipient_source;
+        const recipientName = String(body.recipient_name || resolvedRecip.name || 'Customer').trim();
         const subject = String(body.subject || `DT Brand's ${channel.toUpperCase()} Notification`).trim();
         const content = String(body.content || body.message || '').trim();
         const templateKey = String(body.template_key || '').trim();
@@ -243,7 +320,7 @@ async function handleNotifications(request, url, env, session) {
                 400
             );
         }
-        const optOut = await isWorkerRecipientOptedOut(env, channel, to);
+        const optOut = Boolean(resolvedRecip.opted_out || (await isWorkerRecipientOptedOut(env, channel, to)));
         const provider = String(body.provider || defaultProviderForChannel(channel));
         const waCfgNotif = channel === 'whatsapp' ? await resolveWhatsAppCloudConfig(env) : null;
         const configured =
@@ -257,10 +334,10 @@ async function handleNotifications(request, url, env, session) {
         if (optOut || !configured) {
             const failStatus = optOut ? 'failed' : 'unconfigured';
             const errMsg = optOut
-                ? 'Recipient opted out of notifications (STOP suppressed).'
+                ? 'Recipient opted out of notifications (STOP/unsubscribe suppressed).'
                 : `Provider gateway credentials are not configured (${provider}).`;
             const ins = await env.DB.prepare(
-                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)'
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, customer_id, order_number, event_type, recipient_source, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)'
             )
                 .bind(
                     channel,
@@ -271,7 +348,11 @@ async function handleNotifications(request, url, env, session) {
                     provider,
                     failStatus,
                     mode,
-                    errMsg
+                    errMsg,
+                    resolvedRecip.customer_id || null,
+                    resolvedRecip.order_number || reqOrderNum,
+                    templateKey || `${channel}_${mode}`,
+                    recipientSource
                 )
                 .run()
                 .catch(() => null);
@@ -281,6 +362,9 @@ async function handleNotifications(request, url, env, session) {
                     channel,
                     provider,
                     mode,
+                    recipient: to,
+                    recipient_source: recipientSource,
+                    customer_id: resolvedRecip.customer_id || null,
                     status: failStatus,
                     log_id: Number(ins?.meta?.last_row_id || 0),
                     error: errMsg,
@@ -300,7 +384,7 @@ async function handleNotifications(request, url, env, session) {
             });
             const finalId = waSend.messageId || msgId;
             const insWa = await env.DB.prepare(
-                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )
                 .bind(
                     'whatsapp',
@@ -312,6 +396,11 @@ async function handleNotifications(request, url, env, session) {
                     waSend.status,
                     mode,
                     waSend.ok ? '' : String(waSend.error || '').slice(0, 300),
+                    resolvedRecip.customer_id || null,
+                    resolvedRecip.order_number || reqOrderNum,
+                    templateKey || `whatsapp_${mode}`,
+                    recipientSource,
+                    waSend.messageId || '',
                     now,
                     waSend.ok ? now : null
                 )
@@ -323,6 +412,8 @@ async function handleNotifications(request, url, env, session) {
                     provider: waSend.provider,
                     mode,
                     recipient: to,
+                    recipient_source: recipientSource,
+                    customer_id: resolvedRecip.customer_id || null,
                     message_id: finalId,
                     log_id: Number(insWa?.meta?.last_row_id || 0),
                     status: waSend.status,
@@ -338,9 +429,23 @@ async function handleNotifications(request, url, env, session) {
         }
 
         const ins = await env.DB.prepare(
-            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
+            'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, mode, customer_id, order_number, event_type, recipient_source, queued_at, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
         )
-            .bind(channel, to, msgId, recipientName || subject, content || templateKey, provider, 'queued', mode, now)
+            .bind(
+                channel,
+                to,
+                msgId,
+                recipientName || subject,
+                content || templateKey,
+                provider,
+                'queued',
+                mode,
+                resolvedRecip.customer_id || null,
+                resolvedRecip.order_number || reqOrderNum,
+                templateKey || `${channel}_${mode}`,
+                recipientSource,
+                now
+            )
             .run();
         return jsonResponse({
             success: true,
@@ -348,12 +453,14 @@ async function handleNotifications(request, url, env, session) {
             provider,
             mode,
             recipient: to,
+            recipient_source: recipientSource,
+            customer_id: resolvedRecip.customer_id || null,
             message_id: msgId,
             log_id: Number(ins?.meta?.last_row_id || 0),
             status: 'queued',
             queued_at: now,
             sent_at: null,
-            message: `${channel.toUpperCase()} notification queued cleanly (${mode}).`,
+            message: `${channel.toUpperCase()} notification queued cleanly (${recipientSource}).`,
         });
     }
     if (action === 'retry' || action === 'batch_retry') {
@@ -682,18 +789,30 @@ async function handleNotifications(request, url, env, session) {
 export async function processQueuedNotifications(env, { limit = 20 } = {}) {
     const cap = Math.min(50, Math.max(1, Number(limit || 20)));
     const qRows = await env.DB.prepare(
-        "SELECT id, channel, recipient, subject, content, template_key, provider FROM notifications_log WHERE LOWER(status) = 'queued' ORDER BY id ASC LIMIT ?"
+        "SELECT id, channel, recipient, subject, content, template_key, provider, customer_id, order_number, event_type FROM notifications_log WHERE LOWER(status) = 'queued' ORDER BY id ASC LIMIT ?"
     )
         .bind(cap)
         .all()
-        .catch(() => ({ results: [] }));
+        .catch(() =>
+            env.DB.prepare(
+                "SELECT id, channel, recipient, subject, content, template_key, provider FROM notifications_log WHERE LOWER(status) = 'queued' ORDER BY id ASC LIMIT ?"
+            )
+                .bind(cap)
+                .all()
+                .catch(() => ({ results: [] }))
+        );
     const rows = qRows.results || [];
-    const out = { processed: 0, sent: 0, failed: 0, unconfigured: 0, skipped: 0 };
+    const out = { processed: 0, sent: 0, failed: 0, unconfigured: 0, skipped: 0, suppressed: 0 };
     if (!rows.length) return out;
 
     const waCfg = await resolveWhatsAppCloudConfig(env).catch(() => ({ configured: false }));
-    const hasEmailCreds = Boolean(String(env?.RESEND_API_KEY || '').trim() && String(env?.EMAIL_FROM || '').trim());
-    const hasSmsCreds = Boolean(String(env?.MSG91_AUTH_KEY || '').trim() && String(env?.MSG91_TEMPLATE_ID || '').trim());
+    const hasEmailCreds = Boolean(
+        env?.EMAIL || (String(env?.RESEND_API_KEY || '').trim() && String(env?.EMAIL_FROM || '').trim())
+    );
+    const hasSmsCreds = Boolean(
+        (String(env?.MSG91_AUTH_KEY || '').trim() && String(env?.MSG91_TEMPLATE_ID || '').trim()) ||
+            String(env?.FAST2SMS_API_KEY || '').trim()
+    );
     const hasPushCreds = Boolean(String(env?.FCM_SERVER_KEY || env?.FCM_SERVICE_ACCOUNT_JSON || '').trim());
 
     for (const row of rows) {
@@ -712,10 +831,33 @@ export async function processQueuedNotifications(env, { limit = 20 } = {}) {
         }
         out.processed++;
         const ch = String(row.channel || '').trim().toLowerCase();
-        const to = String(row.recipient || '').trim();
+        const rawTo = String(row.recipient || '').trim();
         const subj = String(row.subject || "DT Brand's Update").trim();
         const text = String(row.content || row.subject || '').trim();
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const cat = String(row.event_type || row.template_key || '').toLowerCase().includes('marketing')
+            ? 'marketing'
+            : String(row.event_type || '').toLowerCase().includes('otp')
+              ? 'otp'
+              : 'transactional';
+        const resolved = await resolveRegisteredNotificationRecipient(env, {
+            customerId: Number(row.customer_id || 0),
+            orderNumber: String(row.order_number || ''),
+            fallbackPhone: ch === 'email' ? '' : rawTo,
+            fallbackEmail: ch === 'email' ? rawTo : '',
+            channel: ch,
+            category: cat,
+        });
+        const to = ch === 'email' ? resolved.email || rawTo : resolved.phone || rawTo;
+        if (resolved.opted_out || (await isWorkerRecipientOptedOut(env, ch, to))) {
+            await env.DB.prepare(
+                "UPDATE notifications_log SET status = 'suppressed', error_message = ? WHERE id = ?"
+            )
+                .bind('Suppressed due to recipient opt-out preference.', lid)
+                .run();
+            out.suppressed++;
+            continue;
+        }
 
         if (ch === 'whatsapp') {
             if (!waCfg?.configured) {
@@ -733,10 +875,17 @@ export async function processQueuedNotifications(env, { limit = 20 } = {}) {
             }));
             if (waRes?.ok) {
                 await env.DB.prepare(
-                    "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                    "UPDATE notifications_log SET status = 'sent', recipient = ?, provider_message_id = ?, sent_at = ?, error_message = '' WHERE id = ?"
                 )
-                    .bind(now, lid)
-                    .run();
+                    .bind(to, String(waRes.messageId || ''), now, lid)
+                    .run()
+                    .catch(() =>
+                        env.DB.prepare(
+                            "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                        )
+                            .bind(now, lid)
+                            .run()
+                    );
                 out.sent++;
             } else {
                 await env.DB.prepare(
@@ -750,46 +899,91 @@ export async function processQueuedNotifications(env, { limit = 20 } = {}) {
         }
 
         if (ch === 'email') {
-            if (!hasEmailCreds) {
-                await env.DB.prepare(
-                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
-                )
-                    .bind('Email provider credentials (RESEND_API_KEY / EMAIL_FROM) not configured.', lid)
-                    .run();
-                out.unconfigured++;
-                continue;
-            }
-            const emRes = await sendMarketingEmailCampaign(env, {
-                recipients: [to],
+            const emRes = await sendTransactionalEmail(env, {
+                to,
                 subject: subj,
                 html: `<p>${text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</p>`,
                 text,
-            }).catch((e) => ({ success: false, message: String(e?.message || e) }));
-            if (emRes?.success && Number(emRes.sent || 0) > 0) {
+                eventType: String(row.event_type || 'queued_email'),
+                orderNumber: String(row.order_number || ''),
+                customerId: resolved.customer_id || 0,
+                recipientSource: resolved.recipient_source,
+                skipNotifLog: true,
+            }).catch((e) => ({ success: false, status: 'failed', note: String(e?.message || e) }));
+            if (emRes?.status === 'sent') {
                 await env.DB.prepare(
-                    "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                    "UPDATE notifications_log SET status = 'sent', recipient = ?, provider_message_id = ?, sent_at = ?, error_message = '' WHERE id = ?"
                 )
-                    .bind(now, lid)
-                    .run();
+                    .bind(to, String(emRes.message_id || ''), now, lid)
+                    .run()
+                    .catch(() =>
+                        env.DB.prepare(
+                            "UPDATE notifications_log SET status = 'sent', sent_at = ?, error_message = '' WHERE id = ?"
+                        )
+                            .bind(now, lid)
+                            .run()
+                    );
                 out.sent++;
+            } else if (!hasEmailCreds || emRes?.status === 'queued') {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+                )
+                    .bind(String(emRes?.note || 'Email provider credentials not configured.').slice(0, 300), lid)
+                    .run();
+                out.unconfigured++;
             } else {
                 await env.DB.prepare(
                     "UPDATE notifications_log SET status = 'failed', error_message = ? WHERE id = ?"
                 )
-                    .bind(String(emRes?.message || 'Email dispatch failed.').slice(0, 300), lid)
+                    .bind(String(emRes?.note || emRes?.message || 'Email dispatch failed.').slice(0, 300), lid)
                     .run();
                 out.failed++;
             }
             continue;
         }
 
-        if (ch === 'sms' && !hasSmsCreds) {
-            await env.DB.prepare(
-                "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
-            )
-                .bind('SMS provider credentials (MSG91_AUTH_KEY / MSG91_TEMPLATE_ID) not configured.', lid)
-                .run();
-            out.unconfigured++;
+        if (ch === 'sms') {
+            if (!hasSmsCreds) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+                )
+                    .bind('SMS provider credentials (MSG91_AUTH_KEY / MSG91_TEMPLATE_ID or FAST2SMS_API_KEY) not configured.', lid)
+                    .run();
+                out.unconfigured++;
+                continue;
+            }
+            const smsRes = await sendSmsMessage(env, {
+                to,
+                text,
+                eventType: String(row.event_type || 'queued_sms'),
+                category: cat,
+                customerId: resolved.customer_id || 0,
+                orderNumber: String(row.order_number || ''),
+                recipientSource: resolved.recipient_source,
+                skipNotifLog: true,
+            }).catch((e) => ({ success: false, status: 'failed', note: String(e?.message || e) }));
+            if (smsRes?.success) {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'sent', recipient = ?, provider_message_id = ?, sent_at = ?, error_message = '' WHERE id = ?"
+                )
+                    .bind(to, String(smsRes.message_id || ''), now, lid)
+                    .run();
+                out.sent++;
+            } else if (smsRes?.status === 'unconfigured') {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
+                )
+                    .bind(String(smsRes.note || 'SMS gateway unconfigured.').slice(0, 300), lid)
+                    .run();
+                out.unconfigured++;
+            } else {
+                await env.DB.prepare(
+                    "UPDATE notifications_log SET status = 'failed', error_message = ? WHERE id = ?"
+                )
+                    .bind(String(smsRes?.note || smsRes?.message || 'SMS dispatch failed.').slice(0, 300), lid)
+                    .run();
+                out.failed++;
+            }
             continue;
         }
 
@@ -803,7 +997,6 @@ export async function processQueuedNotifications(env, { limit = 20 } = {}) {
             continue;
         }
 
-        // Credentials present for SMS/Push but no HTTP adapter wired yet — mark unconfigured honestly
         await env.DB.prepare(
             "UPDATE notifications_log SET status = 'unconfigured', error_message = ? WHERE id = ?"
         )

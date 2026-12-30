@@ -8,6 +8,7 @@ import {
     logAudit,
     readRequestBody,
     requireAdminPermission,
+    resolveRegisteredNotificationRecipient,
     syncResellerMarginWalletCredits,
 } from '../utils.js';
 
@@ -918,12 +919,24 @@ async function handleShipping(request, url, env, session, path) {
                 )
                 .run()
                 .catch(() => null);
-            if (ord.customer_phone) {
+            const shipNotif = await resolveRegisteredNotificationRecipient(env, {
+                customerId: Number(ord.customer_id || 0),
+                orderNumber: ord.order_number,
+                fallbackPhone: ord.customer_phone,
+                fallbackEmail: ord.customer_email,
+                fallbackName: ord.customer_name,
+                category: 'transactional',
+            });
+            if (shipNotif.phone) {
                 await sendAutoWhatsAppEvent(env, {
-                    to: ord.customer_phone,
+                    to: shipNotif.phone,
                     subject: `Order Dispatched — ${ord.order_number}`,
                     templateKey: 'order_dispatched',
-                    text: `Great news ${ord.customer_name || 'Customer'}! Your DT Brand's order #${ord.order_number} has been dispatched via Delhivery Express (AWB: ${waybill}). Track live: ${trackingUrl}`,
+                    text: `Great news ${shipNotif.name || 'Customer'}! Your DT Brand's order #${ord.order_number} has been dispatched via Delhivery Express (AWB: ${waybill}). Track live: ${trackingUrl}`,
+                    customerId: shipNotif.customer_id,
+                    orderNumber: ord.order_number,
+                    category: 'transactional',
+                    recipientSource: shipNotif.recipient_source,
                 });
             }
             return jsonResponse({

@@ -731,7 +731,19 @@ export async function resolveIntegrationConfig(env, keys = []) {
  */
 export async function sendTransactionalEmail(
     env,
-    { to, from = '', subject, html, text = '', eventType = 'transactional', orderNumber = '' }
+    {
+        to,
+        from = '',
+        subject,
+        html,
+        text = '',
+        eventType = 'transactional',
+        orderNumber = '',
+        customerId = 0,
+        recipientSource = 'manual',
+        category = 'transactional',
+        skipNotifLog = false,
+    }
 ) {
     const resendDb =
         !env?.EMAIL || !env?.EMAIL_FROM || !env?.RESEND_API_KEY
@@ -739,7 +751,8 @@ export async function sendTransactionalEmail(
             : {};
     const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
     const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
-    const cleanTo = String(to || '').trim();
+    const cleanTo = String(to || '').trim().toLowerCase();
+    const cidVal = Number(customerId || 0) > 0 ? Number(customerId) : null;
     const cleanText =
         text ||
         html
@@ -786,7 +799,13 @@ export async function sendTransactionalEmail(
                     authorization: `Bearer ${resendKey}`,
                     'content-type': 'application/json',
                 },
-                body: JSON.stringify({ from: cleanFrom, to: [cleanTo], subject, html, text: cleanText }),
+                body: JSON.stringify({
+                    from: `${brandDisplayName} <${cleanFrom}>`,
+                    to: [cleanTo],
+                    subject,
+                    html,
+                    text: cleanText,
+                }),
                 signal: AbortSignal.timeout(10000),
             });
             const data = await resp.json().catch(() => ({}));
@@ -825,19 +844,189 @@ export async function sendTransactionalEmail(
             messageId,
             errorMessage
         )
-        .run();
+        .run()
+        .catch(() => null);
 
-    await env.DB.prepare(
-        `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message)
-         VALUES ('email', ?, ?, ?, ?, ?, ?, ?)`
-    )
-        .bind(cleanTo, eventType, subject, cleanText.slice(0, 500), provider, status, errorMessage)
-        .run();
+    if (!skipNotifLog) {
+        await env.DB.prepare(
+            `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at)
+             VALUES ('email', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+            .bind(
+                cleanTo,
+                messageId || eventType,
+                subject,
+                category === 'otp' ? `Email OTP dispatched (${eventType}).` : cleanText.slice(0, 500),
+                provider,
+                status,
+                errorMessage,
+                cidVal,
+                String(orderNumber || ''),
+                String(eventType || 'transactional'),
+                String(recipientSource || 'manual'),
+                String(messageId || ''),
+                status === 'sent' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+            )
+            .run()
+            .catch(() =>
+                env.DB.prepare(
+                    `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message)
+                     VALUES ('email', ?, ?, ?, ?, ?, ?, ?)`
+                )
+                    .bind(cleanTo, eventType, subject, cleanText.slice(0, 500), provider, status, errorMessage)
+                    .run()
+                    .catch(() => null)
+            );
+    }
 
     return {
         success: status !== 'failed',
         status,
         provider,
+        message_id: messageId,
+        note: errorMessage || undefined,
+    };
+}
+
+/**
+ * Send a transactional or marketing SMS via MSG91 Flow/DLT or Fast2SMS.
+ * Never fakes `sent`: returns `unconfigured` honestly when credentials are missing.
+ */
+export async function sendSmsMessage(
+    env,
+    {
+        to,
+        text,
+        templateId = '',
+        senderId = '',
+        eventType = 'transactional_sms',
+        category = 'transactional',
+        customerId = 0,
+        orderNumber = '',
+        recipientSource = 'manual',
+        variables = {},
+        skipNotifLog = false,
+    }
+) {
+    const digits = String(to || '').replace(/\D+/g, '');
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
+    if (!phone10) {
+        return { success: false, status: 'invalid_phone', message: 'Valid 10-digit Indian mobile number required.' };
+    }
+    const mobileIntl = `91${phone10}`;
+    const msg91Db = await resolveIntegrationConfig(env, ['msg91_sms', 'sms']);
+    const fast2Db = await resolveIntegrationConfig(env, ['fast2sms', 'sms']);
+    const cleanSender = String(
+        senderId || env?.MSG91_SENDER_ID || msg91Db.sender_id || env?.FAST2SMS_SENDER_ID || fast2Db.sender_id || 'DTBRND'
+    )
+        .trim()
+        .slice(0, 6);
+    const msg91Key = String(env?.MSG91_AUTH_KEY || msg91Db.auth_key || msg91Db.api_key || '').trim();
+    const msg91Tpl = String(templateId || env?.MSG91_FLOW_TEMPLATE_ID || env?.MSG91_TEMPLATE_ID || msg91Db.template_id || '').trim();
+    const fast2Key = String(env?.FAST2SMS_API_KEY || fast2Db.api_key || '').trim();
+
+    let provider = 'sms_unconfigured';
+    let status = 'unconfigured';
+    let errorMessage = '';
+    let messageId = '';
+    const cleanText = String(text || '').trim().slice(0, 480);
+
+    if (msg91Key && msg91Tpl) {
+        provider = 'msg91_flow';
+        try {
+            const resp = await fetch('https://control.msg91.com/api/v5/flow/', {
+                method: 'POST',
+                headers: {
+                    authkey: msg91Key,
+                    'content-type': 'application/json',
+                },
+                body: JSON.stringify({
+                    template_id: msg91Tpl,
+                    sender: cleanSender,
+                    short_url: '0',
+                    mobiles: mobileIntl,
+                    message: cleanText,
+                    ...(variables && typeof variables === 'object' ? variables : {}),
+                }),
+                signal: AbortSignal.timeout(8000),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && String(data.type || '').toLowerCase() !== 'error') {
+                status = 'sent';
+                messageId = String(data.request_id || data.message || '');
+            } else {
+                status = 'failed';
+                errorMessage = String(data.message || `MSG91 HTTP ${resp.status}`);
+            }
+        } catch (err) {
+            status = 'failed';
+            errorMessage = err instanceof Error ? err.message : String(err);
+        }
+    } else if (fast2Key) {
+        provider = 'fast2sms';
+        try {
+            const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+                method: 'POST',
+                headers: {
+                    authorization: fast2Key,
+                    'content-type': 'application/json',
+                },
+                body: JSON.stringify({
+                    route: 'q',
+                    message: cleanText,
+                    numbers: phone10,
+                }),
+                signal: AbortSignal.timeout(8000),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.return === true) {
+                status = 'sent';
+                messageId = String(data.request_id || '');
+            } else {
+                status = 'failed';
+                errorMessage = String(
+                    (Array.isArray(data.message) ? data.message[0] : data.message) || `Fast2SMS HTTP ${resp.status}`
+                );
+            }
+        } catch (err) {
+            status = 'failed';
+            errorMessage = err instanceof Error ? err.message : String(err);
+        }
+    } else {
+        errorMessage =
+            'Set MSG91_AUTH_KEY + MSG91_TEMPLATE_ID (TRAI DLT) or FAST2SMS_API_KEY secret in Cloudflare Workers.';
+    }
+
+    if (!skipNotifLog) {
+        const cidVal = Number(customerId || 0) > 0 ? Number(customerId) : null;
+        await env.DB.prepare(
+            `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at)
+             VALUES ('sms', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+            .bind(
+                `+${mobileIntl}`,
+                messageId || eventType,
+                String(eventType || 'SMS Alert').slice(0, 120),
+                category === 'otp' ? `SMS OTP dispatched via ${cleanSender}.` : cleanText.slice(0, 300),
+                provider,
+                status,
+                errorMessage.slice(0, 300),
+                cidVal,
+                String(orderNumber || ''),
+                String(eventType || 'transactional_sms'),
+                String(recipientSource || 'manual'),
+                messageId,
+                status === 'sent' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+            )
+            .run()
+            .catch(() => null);
+    }
+
+    return {
+        success: status === 'sent',
+        status,
+        provider,
+        sender_id: cleanSender,
         message_id: messageId,
         note: errorMessage || undefined,
     };
@@ -851,7 +1040,7 @@ export async function sendTransactionalEmail(
  */
 export async function sendSmsOtp(
     env,
-    { phone, otp, purpose = 'verification', brandName = "DT Brand's" }
+    { phone, otp, purpose = 'verification', brandName = "DT Brand's", customerId = 0, recipientSource = 'manual' }
 ) {
     const digits = String(phone || '').replace(/\D+/g, '');
     const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
@@ -939,13 +1128,35 @@ export async function sendSmsOtp(
 
     // Never log the plaintext OTP into notifications_log
     const maskedLog = `Branded SMS OTP (${purpose}) dispatched via ${senderId}.`;
+    const cidVal = Number(customerId || 0) > 0 ? Number(customerId) : null;
     await env.DB.prepare(
-        `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message)
-         VALUES ('sms', ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at)
+         VALUES ('sms', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`
     )
-        .bind(`+${mobileIntl}`, `otp_${purpose}`, `${brandName} OTP`, maskedLog, provider, status, errorMessage)
+        .bind(
+            `+${mobileIntl}`,
+            messageId || `otp_${purpose}`,
+            `${brandName} OTP`,
+            maskedLog,
+            provider,
+            status,
+            errorMessage,
+            cidVal,
+            `otp_${purpose}`,
+            String(recipientSource || 'manual'),
+            messageId,
+            status === 'sent' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+        )
         .run()
-        .catch(() => null);
+        .catch(() =>
+            env.DB.prepare(
+                `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message)
+                 VALUES ('sms', ?, ?, ?, ?, ?, ?, ?)`
+            )
+                .bind(`+${mobileIntl}`, `otp_${purpose}`, `${brandName} OTP`, maskedLog, provider, status, errorMessage)
+                .run()
+                .catch(() => null)
+        );
 
     return {
         success: status === 'sent',
@@ -969,9 +1180,22 @@ export async function sendMarketingEmailCampaign(
         !env?.RESEND_API_KEY || !env?.EMAIL_FROM ? await resolveIntegrationConfig(env, ['resend_email', 'email']) : {};
     const cleanFrom = String(from || env?.EMAIL_FROM || resendDb.from_email || '').trim();
     const resendKey = String(env?.RESEND_API_KEY || resendDb.api_key || '').trim();
-    const validEmails = [...new Set(recipients.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    const seen = new Set();
+    const validEntries = [];
+    for (const rawItem of recipients) {
+        const isObj = rawItem && typeof rawItem === 'object';
+        const email = String(isObj ? rawItem.email || '' : rawItem || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email)) continue;
+        seen.add(email);
+        validEntries.push({
+            email,
+            customer_id: isObj && Number(rawItem.id || rawItem.customer_id || 0) > 0 ? Number(rawItem.id || rawItem.customer_id) : null,
+            name: isObj ? String(rawItem.name || '').trim() : '',
+        });
+    }
+    const validEmails = validEntries.map((x) => x.email);
 
-    if (validEmails.length === 0) {
+    if (validEntries.length === 0) {
         return { success: false, status: 'empty_audience', sent: 0, failed: 0, message: 'No valid recipient emails found.' };
     }
     if (!resendKey || !cleanFrom) {
@@ -979,7 +1203,7 @@ export async function sendMarketingEmailCampaign(
             success: false,
             status: 'unconfigured',
             provider: 'resend_marketing',
-            recipients_count: validEmails.length,
+            recipients_count: validEntries.length,
             sent: 0,
             failed: 0,
             message:
@@ -992,10 +1216,11 @@ export async function sendMarketingEmailCampaign(
     const mktBrand = await getBrandIdentity(env);
     const mktName = mktBrand.name || "DT Brand's";
     const footerHtml = `<hr style="border:none;border-top:1px solid #e5dec9;margin:24px 0;"><p style="font-size:11px;color:#6e624d;text-align:center;">${mktName.replace(/&/g, '&amp;').replace(/</g, '&lt;')} &bull; Surat &bull; To stop receiving promotional emails, reply with UNSUBSCRIBE.</p>`;
-    const fullHtml = `${html}${footerHtml}`;
-    const fullText = `${text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
 
-    for (const email of validEmails.slice(0, 100)) {
+    for (const entry of validEntries.slice(0, 100)) {
+        const email = entry.email;
+        const personalizedHtml = `${html.replace(/\{\{\s*name\s*\}\}/gi, entry.name || 'Valued Customer')}${footerHtml}`;
+        const fullText = `${(text || String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).replace(/\{\{\s*name\s*\}\}/gi, entry.name || 'Valued Customer')}\n\n--\n${mktName}, Surat. Reply UNSUBSCRIBE to opt out.`;
         let status = 'failed';
         let messageId = '';
         let errMsg = '';
@@ -1010,7 +1235,7 @@ export async function sendMarketingEmailCampaign(
                     from: `${mktName} <${cleanFrom}>`,
                     to: [email],
                     subject,
-                    html: fullHtml,
+                    html: personalizedHtml,
                     text: fullText,
                 }),
                 signal: AbortSignal.timeout(10000),
@@ -1033,7 +1258,24 @@ export async function sendMarketingEmailCampaign(
             `INSERT INTO email_outbox (to_email, from_email, subject, html_body, text_body, event_type, order_number, provider, status, provider_message_id, error_message)
              VALUES (?, ?, ?, ?, ?, 'marketing_campaign', ?, 'resend_marketing', ?, ?, ?)`
         )
-            .bind(email, cleanFrom, subject, fullHtml, fullText, campaignName, status, messageId, errMsg)
+            .bind(email, cleanFrom, subject, personalizedHtml, fullText, campaignName, status, messageId, errMsg)
+            .run()
+            .catch(() => null);
+        await env.DB.prepare(
+            `INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at)
+             VALUES ('email', ?, ?, ?, ?, 'resend_marketing', ?, ?, ?, '', 'marketing_email', 'registered_profile', ?, ?)`
+        )
+            .bind(
+                email,
+                messageId || 'marketing_email',
+                String(subject || campaignName).slice(0, 140),
+                fullText.slice(0, 300),
+                status,
+                errMsg.slice(0, 300),
+                entry.customer_id,
+                messageId,
+                status === 'sent' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+            )
             .run()
             .catch(() => null);
     }

@@ -3767,8 +3767,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 }
                 const waCfg = await resolveWhatsAppCloudConfig(env);
                 const activeCustRes = await env.DB.prepare(
-                    "SELECT id, name, phone, type FROM customers WHERE status = 'active' AND TRIM(COALESCE(phone, '')) != ''"
-                ).all();
+                    "SELECT id, name, phone, type, COALESCE(marketing_opt_in, 1) AS marketing_opt_in, COALESCE(whatsapp_opt_out, 0) AS whatsapp_opt_out FROM customers WHERE status = 'active' AND TRIM(COALESCE(phone, '')) != ''"
+                )
+                    .all()
+                    .catch(() =>
+                        env.DB.prepare(
+                            "SELECT id, name, phone, type FROM customers WHERE status = 'active' AND TRIM(COALESCE(phone, '')) != ''"
+                        ).all()
+                    );
                 const matched = filterBySegment(activeCustRes?.results || [], audience);
                 const rcptCount = matched.length;
                 const optedOutSet = await getOptedOutPhonesSet(env);
@@ -3798,7 +3804,11 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                     const digits = String(c.phone || '').replace(/\D+/g, '');
                     const normP = digits.length === 10 ? `91${digits}` : digits;
                     if (!normP) continue;
-                    if (optedOutSet.has(normP)) {
+                    if (
+                        optedOutSet.has(normP) ||
+                        (c.marketing_opt_in !== undefined && Number(c.marketing_opt_in) === 0) ||
+                        Number(c.whatsapp_opt_out || 0) === 1
+                    ) {
                         excludedOptedOut++;
                         continue;
                     }
@@ -3829,7 +3839,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                         queuedCount++;
                     }
                     await env.DB.prepare(
-                        'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                        'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \'\', ?, ?, ?, ?)'
                     )
                         .bind(
                             'whatsapp',
@@ -3839,10 +3849,31 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                             (msgText || `[Template: ${templateName}]`).slice(0, 240),
                             rowProvider,
                             rowStatus,
-                            rowError.slice(0, 300)
+                            rowError.slice(0, 300),
+                            Number(c.id || 0) || null,
+                            'marketing_whatsapp',
+                            'registered_profile',
+                            refId !== campId ? refId : '',
+                            rowStatus === 'sent' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
                         )
                         .run()
-                        .catch(() => null);
+                        .catch(() =>
+                            env.DB.prepare(
+                                'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                            )
+                                .bind(
+                                    'whatsapp',
+                                    `+${normP}`,
+                                    refId,
+                                    c.name || campTitle,
+                                    (msgText || `[Template: ${templateName}]`).slice(0, 240),
+                                    rowProvider,
+                                    rowStatus,
+                                    rowError.slice(0, 300)
+                                )
+                                .run()
+                                .catch(() => null)
+                        );
                 }
                 const finalCampStatus =
                     sentCount > 0 && failedCount === 0
