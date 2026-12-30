@@ -1802,7 +1802,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
         '/assets/css/wholesale.css?v=lc7');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc32');
+        '/assets/js/reseller.js?v=lc33');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
         '/assets/js/retailer.js?v=lc18');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,

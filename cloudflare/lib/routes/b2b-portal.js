@@ -24,10 +24,28 @@ import {
     verifyPassword,
 } from '../utils.js';
 
-function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, commRate) {
+function parseResaleMeta(notes, totalAmount) {
+    const dtCost = Math.round(Number(totalAmount || 0) * 100) / 100;
+    const noteText = String(notes || '');
+    const sellMatch = noteText.match(/(?:Resale\s+Sell|Sell)\s*:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)/i);
+    const marginMatch = noteText.match(/Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?(-?[0-9]+(?:\.[0-9]+)?)/i);
+    const parsedSell = sellMatch ? Number(sellMatch[1]) : 0;
+    const parsedMargin = marginMatch ? Number(marginMatch[1]) : null;
+    let sellPrice = 0;
+    if (Number.isFinite(parsedSell) && parsedSell > 0) {
+        sellPrice = Math.round(parsedSell * 100) / 100;
+    } else if (parsedMargin !== null && Number.isFinite(parsedMargin)) {
+        const implied = Math.round((dtCost + parsedMargin) * 100) / 100;
+        if (implied > 0) sellPrice = implied;
+    }
+    const hasSell = sellPrice > 0;
+    const profit = hasSell ? Math.round((sellPrice - dtCost) * 100) / 100 : 0;
+    return { dtCost, sellPrice, profit, hasSell };
+}
+
+function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, _commRate) {
     const ownerPhone10 = normalizePhone10(resellerUser?.phone || '');
     const ownerNameNorm = String(resellerUser?.name || '').trim().toLowerCase();
-    const rate = Number(commRate || 15) > 0 ? Number(commRate || 15) : 15;
 
     const customers = (Array.isArray(crmRows) ? crmRows : []).map((c) => {
         let parsed = null;
@@ -71,16 +89,8 @@ function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, commRate)
     };
 
     const parseOrderMargin = (o) => {
-        const noteText = String(o.notes || '');
-        const m = noteText.match(/Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)/i);
-        if (m) {
-            const parsedVal = Number(m[1]);
-            if (Number.isFinite(parsedVal) && parsedVal >= 0) return Math.round(parsedVal);
-        }
-        if (o.estimated_margin !== undefined && o.estimated_margin !== null && Number(o.estimated_margin) >= 0) {
-            return Math.round(Number(o.estimated_margin));
-        }
-        return Math.round(Number(o.total_amount || 0) * (rate / 100));
+        const meta = parseResaleMeta(o.notes, o.total_amount);
+        return meta.hasSell ? Math.round(meta.profit) : 0;
     };
 
     for (const o of Array.isArray(orders) ? orders : []) {
@@ -93,8 +103,13 @@ function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, commRate)
             shipPhone10 === ownerPhone10 &&
             (!ownerNameNorm || !shipNameNorm || shipNameNorm === ownerNameNorm);
         const isDropship = Boolean(o.is_reseller_dropship) && !matchesOwnerExactly;
+        const meta = parseResaleMeta(o.notes, o.total_amount);
 
         o.order_scope = isDropship ? 'customer' : 'self';
+        o.dt_cost = meta.dtCost;
+        o.customer_selling_price = isDropship && meta.hasSell ? meta.sellPrice : 0;
+        o.has_custom_sell_price = isDropship && meta.hasSell;
+        o.estimated_margin = isDropship && meta.hasSell ? meta.profit : 0;
         o.crm_customer_id = 0;
         o.crm_customer_name = '';
 
@@ -585,7 +600,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         if (channel === 'reseller') {
             for (const o of orders) {
                 o.channel = 'reseller';
-                o.estimated_margin = Math.round(Number(o.total_amount || 0) * (commRate / 100) * 100) / 100;
+                const rm = parseResaleMeta(o.notes, o.total_amount);
+                o.dt_cost = rm.dtCost;
+                o.customer_selling_price = rm.hasSell ? rm.sellPrice : 0;
+                o.has_custom_sell_price = rm.hasSell;
+                o.estimated_margin = rm.hasSell ? rm.profit : 0;
             }
         }
         const reconciledCrm =
@@ -636,7 +655,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         if (channel === 'reseller') {
             for (const o of orders) {
                 o.channel = 'reseller';
-                o.estimated_margin = Math.round(Number(o.total_amount || 0) * (commRate / 100) * 100) / 100;
+                const rm = parseResaleMeta(o.notes, o.total_amount);
+                o.dt_cost = rm.dtCost;
+                o.customer_selling_price = rm.hasSell ? rm.sellPrice : 0;
+                o.has_custom_sell_price = rm.hasSell;
+                o.estimated_margin = rm.hasSell ? rm.profit : 0;
             }
         }
         return jsonResponse({ success: true, count: orders.length, orders });
@@ -1401,6 +1424,69 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             { success: true, id: Number(ins.meta?.last_row_id || 0), message: 'CRM customer saved in D1.' },
             201
         );
+    }
+
+    if (action === 'update_resale_price' && channel === 'reseller') {
+        if (userId <= 0) {
+            return jsonResponse({ success: false, message: 'Authenticated reseller session required.' }, 401);
+        }
+        const orderNumber = String(body.order_number || '').trim().toUpperCase();
+        const rawPrice = Number(body.selling_price);
+        if (!orderNumber || !Number.isFinite(rawPrice) || rawPrice < 0 || rawPrice > 10000000) {
+            return jsonResponse({ success: false, message: 'Enter a valid customer selling price (₹0 – ₹1,00,00,000).' }, 400);
+        }
+        const ord = await env.DB.prepare(
+            'SELECT id, order_number, customer_id, total_amount, notes, fulfillment_status, order_state FROM orders WHERE UPPER(order_number) = ? AND customer_id = ? LIMIT 1'
+        )
+            .bind(orderNumber, userId)
+            .first();
+        if (!ord) {
+            return jsonResponse({ success: false, message: 'Order not found for your reseller account.' }, 404);
+        }
+        const stCheck = `${ord.fulfillment_status || ''} ${ord.order_state || ''}`.toLowerCase();
+        if (stCheck.includes('cancel') || stCheck.includes('return') || stCheck.includes('refund')) {
+            return jsonResponse({ success: false, message: 'Cannot update selling price on a cancelled or returned order.' }, 409);
+        }
+        const dtCost = Math.round(Number(ord.total_amount || 0) * 100) / 100;
+        const sellPrice = Math.round(rawPrice * 100) / 100;
+        const realProfit = sellPrice > 0 ? Math.round((sellPrice - dtCost) * 100) / 100 : 0;
+        const marginPct = sellPrice > 0 ? ((realProfit / sellPrice) * 100).toFixed(1) + '%' : '0.0%';
+
+        // Update resale metadata cleanly inside orders.notes without losing user notes
+        let baseNote = String(ord.notes || '')
+            .replace(/\s*\|\s*Resale\s+Sell\s*:\s*[^|]*/gi, '')
+            .replace(/,\s*Sell\s*:\s*(?:₹|Rs\.?\s*)?[0-9]+(?:\.[0-9]+)?/gi, '')
+            .replace(/,\s*Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?-?[0-9]+(?:\.[0-9]+)?/gi, '')
+            .replace(/\s*Resale\s+Sell\s*:\s*[^|]*/gi, '')
+            .trim();
+        const tag = sellPrice > 0 ? `Resale Sell: ₹${sellPrice}, Est. Margin: ₹${realProfit}` : '';
+        const nextNotes = baseNote ? (tag ? `${baseNote} | ${tag}` : baseNote) : tag;
+
+        await env.DB.prepare('UPDATE orders SET notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND customer_id = ?')
+            .bind(nextNotes, ord.id, userId)
+            .run();
+        await logAudit(
+            env,
+            `reseller:${userId}`,
+            'reseller_update_resale_price',
+            'order',
+            ord.order_number,
+            `DT Cost INR ${dtCost.toFixed(2)} | Customer Sell INR ${sellPrice.toFixed(2)} | Profit INR ${realProfit.toFixed(2)}`,
+            request
+        ).catch(() => null);
+
+        return jsonResponse({
+            success: true,
+            order_number: ord.order_number,
+            dt_cost: dtCost,
+            customer_selling_price: sellPrice,
+            has_custom_sell_price: sellPrice > 0,
+            profit: realProfit,
+            estimated_margin: realProfit,
+            margin_pct: marginPct,
+            notes: nextNotes,
+            message: sellPrice > 0 ? 'Customer selling price & real profit saved to D1.' : 'Selling price cleared.',
+        });
     }
 
     if (action === 'delete_crm_customer' && channel === 'reseller') {
