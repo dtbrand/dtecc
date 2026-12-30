@@ -625,7 +625,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf37"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf38"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;

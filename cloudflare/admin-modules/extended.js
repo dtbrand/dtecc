@@ -2475,6 +2475,128 @@
         else setTimeout(mountContactInbox, 350);
     }
 
+    // Mount Back-in-Stock Alerts Queue on /admin/inventory
+    if (String(window.location.pathname || '').indexOf('/admin/inventory') === 0) {
+        var mountStockAlerts = function () {
+            var host = document.querySelector('.adm-content');
+            if (!host || document.getElementById('dtStockAlertsCard')) return;
+            var card = document.createElement('div');
+            card.id = 'dtStockAlertsCard';
+            card.className = 'adm-card';
+            card.style.cssText = 'margin-top:20px;';
+            card.innerHTML =
+                '<div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #EAE5D9;">' +
+                '<div style="font-weight:800;font-size:14px;color:#181512;">Back-in-Stock Restock Alerts <span id="dtStockAlertsBadge" class="adm-badge gold" style="margin-left:6px;">0</span></div>' +
+                '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtStockAlertsRefresh">Refresh</button></div>' +
+                '<div class="adm-table-responsive"><table class="adm-table"><thead><tr><th>SKU / Product</th><th>Customer Contact</th><th>Role</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>' +
+                '<tbody id="dtStockAlertsBody"><tr><td colspan="5" style="text-align:center;padding:22px;color:#64748B;">Loading restock alerts...</td></tr></tbody></table></div>';
+            host.appendChild(card);
+            var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content) || '';
+            var loadAlerts = function () {
+                apiJson('/api/stock_alerts.php?action=list').then(function (data) {
+                    var tb = document.getElementById('dtStockAlertsBody');
+                    var bg = document.getElementById('dtStockAlertsBadge');
+                    if (!tb) return;
+                    var list = data && data.success && Array.isArray(data.alerts) ? data.alerts : [];
+                    var pendCnt = list.filter(function (a) { return String(a.status || 'pending').toLowerCase() === 'pending'; }).length;
+                    if (bg) bg.textContent = pendCnt + ' Pending';
+                    if (!list.length) {
+                        tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748B;">No back-in-stock requests yet.</td></tr>';
+                        return;
+                    }
+                    tb.innerHTML = list.map(function (a) {
+                        var st = String(a.status || 'pending').toLowerCase();
+                        var waPh = String(a.contact_phone || '').replace(/\D+/g, '').slice(-10);
+                        return '<tr>' +
+                            '<td><strong>' + esc(a.sku || 'PID #' + a.product_id) + '</strong><div style="font-size:11px;color:#64748B;"><a href="/admin/products/edit.php?id=' + Number(a.product_id || 0) + '" style="color:#8A681F;">Product #' + Number(a.product_id || 0) + '</a></div></td>' +
+                            '<td>' + esc(a.contact_phone || '—') + (a.contact_email ? '<div style="font-size:11px;color:#64748B;">' + esc(a.contact_email) + '</div>' : '') + '</td>' +
+                            '<td><span class="adm-badge gray">' + esc(String(a.user_role || 'guest').toUpperCase()) + '</span></td>' +
+                            '<td><span class="adm-badge ' + (st === 'notified' ? 'success' : 'amber') + '">' + esc(st.toUpperCase()) + '</span></td>' +
+                            '<td style="text-align:right;white-space:nowrap;">' +
+                            (waPh.length === 10 ? '<a href="https://wa.me/91' + waPh + '?text=' + encodeURIComponent('Good news! ' + (a.sku || 'Your requested saree') + ' is back in stock at DT Brand\'s.') + '" target="_blank" rel="noopener noreferrer" class="dt-btn dt-btn-emerald dt-btn-sm" style="margin-right:4px;text-decoration:none;">WhatsApp</a>' : '') +
+                            (st !== 'notified' ? '<button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-sa-notify="' + Number(a.id) + '" style="margin-right:4px;">Mark Notified</button>' : '') +
+                            '<button type="button" class="dt-btn dt-btn-pale dt-btn-sm" style="color:#DC2626;" data-sa-del="' + Number(a.id) + '">Delete</button></td></tr>';
+                    }).join('');
+                    tb.querySelectorAll('[data-sa-notify]').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            fetch('/api/stock_alerts.php', {
+                                method: 'POST', credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                                body: JSON.stringify({ action: 'mark_notified', id: Number(b.getAttribute('data-sa-notify')) }),
+                            })
+                                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                                .then(function (res) {
+                                    if (res.ok && res.j && res.j.success) loadAlerts();
+                                    else if (typeof window.showToast === 'function') window.showToast((res.j && res.j.message) || 'Could not update alert.', 'error');
+                                });
+                        });
+                    });
+                    tb.querySelectorAll('[data-sa-del]').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            if (!confirm('Delete this restock alert?')) return;
+                            fetch('/api/stock_alerts.php', {
+                                method: 'POST', credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                                body: JSON.stringify({ action: 'delete', id: Number(b.getAttribute('data-sa-del')) }),
+                            })
+                                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                                .then(function (res) {
+                                    if (res.ok && res.j && res.j.success) loadAlerts();
+                                    else if (typeof window.showToast === 'function') window.showToast((res.j && res.j.message) || 'Could not delete alert.', 'error');
+                                });
+                        });
+                    });
+                });
+            };
+            var rf = document.getElementById('dtStockAlertsRefresh');
+            if (rf) rf.addEventListener('click', loadAlerts);
+            loadAlerts();
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mountStockAlerts, 300); });
+        else setTimeout(mountStockAlerts, 300);
+    }
+
+    // Add Delete buttons to /admin/notifications/templates cards (wired to delete_template API)
+    if (String(window.location.pathname || '').indexOf('/admin/notifications/templates') === 0) {
+        var mountNotifTplDeletes = function () {
+            var csrf = window.DT_ADMIN_CSRF_TOKEN || window.DT_CSRF_TOKEN || (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content) || '';
+            document.querySelectorAll('button[onclick^="editTemplate("]').forEach(function (editBtn) {
+                var host = editBtn.parentElement;
+                if (!host || host.querySelector('[data-del-ntpl]')) return;
+                var raw = editBtn.getAttribute('onclick') || '';
+                var m = raw.match(/"id"\s*:\s*(\d+)/);
+                if (!m) return;
+                var tid = Number(m[1]);
+                if (!tid) return;
+                var delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                delBtn.setAttribute('data-del-ntpl', String(tid));
+                delBtn.style.color = '#DC2626';
+                delBtn.textContent = 'Delete';
+                delBtn.addEventListener('click', function () {
+                    if (!confirm('Delete this notification template permanently?')) return;
+                    fetch('/api/notifications.php', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                        body: JSON.stringify({ action: 'delete_template', id: tid }),
+                    })
+                        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                        .then(function (res) {
+                            if (res.ok && res.j && res.j.success) window.location.reload();
+                            else if (typeof window.showToast === 'function') window.showToast((res.j && res.j.message) || 'Could not delete template.', 'error');
+                        })
+                        .catch(function () {
+                            if (typeof window.showToast === 'function') window.showToast('Network error deleting template.', 'error');
+                        });
+                });
+                host.appendChild(delBtn);
+            });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mountNotifTplDeletes, 250); });
+        else setTimeout(mountNotifTplDeletes, 250);
+    }
+
     window.__dtHydratorModules = window.__dtHydratorModules || {};
     window.__dtHydratorModules.extended = function () { hydrateExtendedModules(); };
     window.__dtHydratorModules.extended();
