@@ -1794,9 +1794,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc20');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc17');
+        '/assets/js/retailer.js?v=lc18');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
-        '/assets/js/wholesale.js?v=lc15');
+        '/assets/js/wholesale.js?v=lc16');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp28');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,

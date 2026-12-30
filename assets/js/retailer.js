@@ -618,7 +618,7 @@ function _dtEscB2b(v) {
                     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px; margin-right:4px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>Dispatch: Custom Godown';
             if (dispatchTitle) dispatchTitle.textContent = ship.warehouse_name || 'Primary Godown Hub';
             if (dispatchFull)
-                dispatchFull.innerHTML = `${ship.address}<br>${ship.city || billCity}, ${ship.state || billState} - ${ship.pincode || billPin} • Ph: ${ship.receiver_phone || phone}`;
+                dispatchFull.innerHTML = `${_dtEscB2b(ship.address)}<br>${_dtEscB2b(ship.city || billCity)}, ${_dtEscB2b(ship.state || billState)} - ${_dtEscB2b(ship.pincode || billPin)} • Ph: ${_dtEscB2b(ship.receiver_phone || phone)}`;
             if (dispatchTrans)
                 dispatchTrans.textContent = 'Preferred Hub: ' + (ship.transporter || 'Surat Goods Transporter');
 
@@ -763,7 +763,7 @@ function _dtEscB2b(v) {
                     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px; margin-right:4px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>Dispatch: Custom Godown';
             if (dispatchTitle) dispatchTitle.textContent = ship.warehouse_name || 'Primary Godown Hub';
             if (dispatchFull)
-                dispatchFull.innerHTML = `${ship.address}<br>${ship.city || billCity}, ${ship.state || billState} - ${ship.pincode || billPin} • Ph: ${ship.receiver_phone || phone}`;
+                dispatchFull.innerHTML = `${_dtEscB2b(ship.address)}<br>${_dtEscB2b(ship.city || billCity)}, ${_dtEscB2b(ship.state || billState)} - ${_dtEscB2b(ship.pincode || billPin)} • Ph: ${_dtEscB2b(ship.receiver_phone || phone)}`;
             if (dispatchTrans)
                 dispatchTrans.textContent = 'Preferred Hub: ' + (ship.transporter || 'Surat Goods Transporter');
 
@@ -1163,14 +1163,14 @@ function _dtEscB2b(v) {
             // 1. Desktop Row
             var tr = document.createElement('tr');
             tr.innerHTML = `
-                    <td class="ws-order-id-cell" style="white-space:nowrap;"><span style="font-weight:800; padding:3px 9px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.35); border-radius:6px; white-space:nowrap; display:inline-block;">${o.id}</span></td>
-                    <td style="color:#6B6358; font-weight:600; font-size:0.78rem; white-space:nowrap;">${o.date}</td>
+                    <td class="ws-order-id-cell" style="white-space:nowrap;"><span style="font-weight:800; padding:3px 9px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.35); border-radius:6px; white-space:nowrap; display:inline-block;">${_dtEscB2b(o.id)}</span></td>
+                    <td style="color:#6B6358; font-weight:600; font-size:0.78rem; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
                     <td>
                         <div class="ws-prod-mini-cell">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div>
-                                <strong style="font-size:0.84rem; color:var(--ws-text-main); font-family:var(--ws-font-serif);">${o.productName}</strong>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${o.sku} • ${o.courier}</div>
+                                <strong style="font-size:0.84rem; color:var(--ws-text-main); font-family:var(--ws-font-serif);">${_dtEscB2b(o.productName)}</strong>
+                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${_dtEscB2b(o.sku)} • ${_dtEscB2b(o.courier)}</div>
                             </div>
                         </div>
                     </td>
@@ -1196,15 +1196,15 @@ function _dtEscB2b(v) {
             card.className = 'ws-mob-order-card';
             card.innerHTML = `
                     <div class="ws-mob-order-top">
-                        <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${o.id}</span>
+                        <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${_dtEscB2b(o.id)}</span>
                         ${badgeHtml}
                     </div>
                     <div class="ws-mob-order-body">
-                        <img src="${o.image}" alt="${o.productName}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div class="ws-mob-order-info">
-                            <h4 class="ws-mob-order-title">${o.productName}</h4>
-                            <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${o.date}</span> • Lot: <strong>${o.qty} Pcs</strong></div>
-                            <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? o.courier + ' (AWB: ' + o.awb + ')' : (o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
+                            <h4 class="ws-mob-order-title">${_dtEscB2b(o.productName)}</h4>
+                            <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${_dtEscB2b(o.date)}</span> • Lot: <strong>${_dtEscB2b(o.qty)} Pcs</strong></div>
+                            <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? _dtEscB2b(o.courier) + ' (AWB: ' + _dtEscB2b(o.awb) + ')' : _dtEscB2b(o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
                             <div class="ws-mob-order-price-row" style="margin-top:2px;">
                                 <span class="ws-mob-order-price">₹${Number(o.total).toLocaleString('en-IN')}</span>
                             </div>
@@ -1237,15 +1237,15 @@ function _dtEscB2b(v) {
                 card.className = 'ws-mob-order-card';
                 card.innerHTML = `
                         <div class="ws-mob-order-top">
-                            <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${o.id}</span>
+                            <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${_dtEscB2b(o.id)}</span>
                             ${badgeHtml}
                         </div>
                         <div class="ws-mob-order-body">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div class="ws-mob-order-info">
-                                <h4 class="ws-mob-order-title">${o.productName}</h4>
-                                <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${o.date}</span> • Lot: <strong>${o.qty} Pcs</strong></div>
-                                <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? o.courier + ' (AWB: ' + o.awb + ')' : (o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
+                                <h4 class="ws-mob-order-title">${_dtEscB2b(o.productName)}</h4>
+                                <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${_dtEscB2b(o.date)}</span> • Lot: <strong>${_dtEscB2b(o.qty)} Pcs</strong></div>
+                                <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? _dtEscB2b(o.courier) + ' (AWB: ' + _dtEscB2b(o.awb) + ')' : _dtEscB2b(o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
                                 <div class="ws-mob-order-price-row" style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
                                     <span class="ws-mob-order-price">₹${Number(o.total).toLocaleString('en-IN')}</span>
                                     <button type="button" class="ws-btn ws-btn-primary ws-btn-sm" style="font-weight:700; display:inline-flex; align-items:center; gap:4px;" data-order-key="${oKeyAttr}" onclick="dtOpenOrderInvoice(this)">
@@ -1886,23 +1886,23 @@ function _dtEscB2b(v) {
             // 1. Desktop Table Row
             var tr = document.createElement('tr');
             tr.innerHTML = `
-                    <td class="ws-order-id-cell" style="white-space:nowrap;">${o.id}</td>
-                    <td style="font-size:0.78rem; color:#6B6358; white-space:nowrap;">${o.date}</td>
-                    <td style="white-space:nowrap;"><span style="font-family:monospace; background:var(--ws-gold-light); color:var(--ws-gold-primary); padding:2px 6px; border-radius:4px; font-weight:700;">${o.hsn}</span></td>
+                    <td class="ws-order-id-cell" style="white-space:nowrap;">${_dtEscB2b(o.id)}</td>
+                    <td style="font-size:0.78rem; color:#6B6358; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
+                    <td style="white-space:nowrap;"><span style="font-family:monospace; background:var(--ws-gold-light); color:var(--ws-gold-primary); padding:2px 6px; border-radius:4px; font-weight:700;">${_dtEscB2b(o.hsn)}</span></td>
                     <td>
                         <div class="ws-prod-mini-cell">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div>
-                                <strong style="font-size:0.84rem; color:var(--ws-text-main);">${o.productName}</strong>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${o.sku} • ${o.courier}</div>
+                                <strong style="font-size:0.84rem; color:var(--ws-text-main);">${_dtEscB2b(o.productName)}</strong>
+                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${_dtEscB2b(o.sku)} • ${_dtEscB2b(o.courier)}</div>
                             </div>
                         </div>
                     </td>
-                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${o.qty}</strong></td>
+                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${_dtEscB2b(o.qty)}</strong></td>
                     <td style="white-space:nowrap;">₹${Number(o.subtotal).toLocaleString('en-IN')}</td>
                     <td style="color:#10B981; font-weight:700; white-space:nowrap;">₹${Number(o.tax).toLocaleString('en-IN')}</td>
                     <td style="white-space:nowrap;"><strong style="color:var(--ws-gold-primary); font-size:0.90rem;">₹${Number(o.total).toLocaleString('en-IN')}</strong></td>
-                    <td style="font-size:0.76rem; color:var(--ws-text-muted); white-space:nowrap;">${o.payment}</td>
+                    <td style="font-size:0.76rem; color:var(--ws-text-muted); white-space:nowrap;">${_dtEscB2b(o.payment)}</td>
                     <td style="white-space:nowrap;">
                         <div style="display:flex; gap:6px; white-space:nowrap;">
                             <button type="button" class="ws-btn ws-btn-primary ws-btn-sm" data-order-key="${oKeyAttr}" onclick="dtOpenOrderInvoice(this)" title="Download GST Tax Invoice PDF">
@@ -1922,10 +1922,10 @@ function _dtEscB2b(v) {
             card.innerHTML = `
                     <div class="ws-mob-rep-top">
                         <div>
-                            <span class="ws-order-id-cell" style="font-size:0.90rem;">${o.id}</span>
+                            <span class="ws-order-id-cell" style="font-size:0.90rem;">${_dtEscB2b(o.id)}</span>
                             <span style="font-size:0.72rem; color:var(--ws-text-muted); margin-left:6px; display:inline-flex; align-items:center; gap:3px;">
                                 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                <span>${o.date}</span>
+                                <span>${_dtEscB2b(o.date)}</span>
                             </span>
                         </div>
                         <span class="ws-status-badge delivered" style="font-size:0.65rem; display:inline-flex; align-items:center; gap:3px;">
@@ -1935,14 +1935,14 @@ function _dtEscB2b(v) {
                     </div>
 
                     <div class="ws-mob-rep-body">
-                        <img src="${o.image}" alt="${o.productName}" class="ws-mob-rep-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-rep-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div class="ws-mob-rep-info">
-                            <h4 style="font-size:0.88rem; font-weight:700; color:var(--ws-text-main); line-height:1.25; margin-bottom:2px;">${o.productName}</h4>
+                            <h4 style="font-size:0.88rem; font-weight:700; color:var(--ws-text-main); line-height:1.25; margin-bottom:2px;">${_dtEscB2b(o.productName)}</h4>
                             <div style="font-size:0.74rem; color:var(--ws-text-muted);">
-                                SKU: <strong>${o.sku}</strong> • HSN: <strong style="color:var(--ws-gold-primary); font-family:monospace;">${o.hsn}</strong>
+                                SKU: <strong>${_dtEscB2b(o.sku)}</strong> • HSN: <strong style="color:var(--ws-gold-primary); font-family:monospace;">${_dtEscB2b(o.hsn)}</strong>
                             </div>
                             <div style="font-size:0.76rem; font-weight:700; color:var(--ws-text-main); margin-top:2px;">
-                                Quantity Lot: <span style="color:var(--ws-gold-primary);">${o.qty} Pcs</span>
+                                Quantity Lot: <span style="color:var(--ws-gold-primary);">${_dtEscB2b(o.qty)} Pcs</span>
                             </div>
                         </div>
                     </div>
@@ -1958,7 +1958,7 @@ function _dtEscB2b(v) {
                         </div>
                         <div>
                             <span style="color:var(--ws-text-muted); font-size:0.68rem; display:block;">Payment Instrument:</span>
-                            <span style="color:var(--ws-text-sub); font-size:0.72rem; font-weight:600;">${o.payment.split('(')[0]}</span>
+                            <span style="color:var(--ws-text-sub); font-size:0.72rem; font-weight:600;">${_dtEscB2b(String(o.payment || '').split('(')[0])}</span>
                         </div>
                         <div>
                             <span style="color:var(--ws-text-muted); font-size:0.68rem; display:block;">Total Invoiced:</span>
@@ -2074,15 +2074,15 @@ function _dtEscB2b(v) {
                         var tr = document.createElement('tr');
                         tr.innerHTML = `
                                 <td>${idx + 1}</td>
-                                <td><strong>${o.id}</strong></td>
-                                <td>${o.date}</td>
-                                <td>${o.hsn}</td>
-                                <td>${o.productName}</td>
-                                <td>${o.qty} Pcs</td>
+                                <td><strong>${_dtEscB2b(o.id)}</strong></td>
+                                <td>${_dtEscB2b(o.date)}</td>
+                                <td>${_dtEscB2b(o.hsn)}</td>
+                                <td>${_dtEscB2b(o.productName)}</td>
+                                <td>${_dtEscB2b(o.qty)} Pcs</td>
                                 <td>₹${Number(o.subtotal).toLocaleString('en-IN')}</td>
                                 <td>₹${Number(o.tax).toLocaleString('en-IN')}</td>
                                 <td><strong>₹${Number(o.total).toLocaleString('en-IN')}</strong></td>
-                                <td>${o.payment}</td>
+                                <td>${_dtEscB2b(o.payment)}</td>
                             `;
                         tbody.appendChild(tr);
                     });
@@ -2156,22 +2156,18 @@ function _dtEscB2b(v) {
             ];
         });
 
-        var csvContent =
-            'data:text/csv;charset=utf-8,' +
-            [headers.join(',')]
-                .concat(
-                    rows.map(function (e) {
-                        return e.join(',');
-                    })
-                )
-                .join('\n');
-        var encodedUri = encodeURI(csvContent);
+        var csvText = '\uFEFF' + [headers.map(safeCsvCell).join(',')]
+            .concat(rows.map(function (e) { return e.join(','); }))
+            .join('\r\n');
+        var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        var blobUrl = URL.createObjectURL(blob);
         var link = document.createElement('a');
-        link.setAttribute('href', encodedUri);
+        link.setAttribute('href', blobUrl);
         link.setAttribute('download', `DT_Brands_Retailer_Report_${new Date().toISOString().slice(0, 10)}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
         window.showWsToast('CSV Spreadsheet downloaded successfully.');
     };
 
@@ -2273,12 +2269,12 @@ function _dtEscB2b(v) {
 
                     return `
                     <div style="display:flex; gap:12px; align-items:center; background:#FFFFFF; border:1.5px solid var(--ws-border); border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-                        <img src="${itImg}" alt="${itName}" style="width:64px; height:80px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(itImg)}" alt="${_dtEscB2b(itName)}" style="width:64px; height:80px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div style="flex:1; min-width:0;">
-                            <h4 style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${itName}</h4>
+                            <h4 style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_dtEscB2b(itName)}</h4>
                             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${itSku}</span>
-                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${itVariant}</span>
+                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${_dtEscB2b(itSku)}</span>
+                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${_dtEscB2b(itVariant)}</span>
                             </div>
                             <div style="display:flex; justify-content:space-between; align-items:center;">
                                 <div style="font-size:0.86rem; font-weight:800; color:var(--ws-gold-primary);">
@@ -2295,13 +2291,13 @@ function _dtEscB2b(v) {
         } else {
             itemsHtml = `
                 <div style="display:flex; gap:14px; align-items:center; background:#FFFFFF; border:1.5px solid var(--ws-border); border-radius:10px; padding:14px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,0.03);">
-                    <img src="${o.image || '/assets/images/no-image.svg'}" alt="${o.productName}" style="width:72px; height:90px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                    <img src="${_dtEscB2b(o.image || '/assets/images/no-image.svg')}" alt="${_dtEscB2b(o.productName)}" style="width:72px; height:90px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                     <div style="flex:1; min-width:0;">
-                        <h4 style="font-size:0.96rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3;">${o.productName}</h4>
+                        <h4 style="font-size:0.96rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3;">${_dtEscB2b(o.productName)}</h4>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${o.sku || 'LOT-RT'}</span>
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">HSN: ${o.hsn || '5407'}</span>
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${o.color || 'Silk Assorted'}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${_dtEscB2b(o.sku || 'LOT-RT')}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">HSN: ${_dtEscB2b(o.hsn || '5407')}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${_dtEscB2b(o.color || 'Silk Assorted')}</span>
                         </div>
                         <div style="font-size:0.88rem; font-weight:800; color:var(--ws-gold-primary);">
                             ${o.qty || 1} Pcs Lot <span style="font-size:0.76rem; font-weight:600; color:var(--ws-text-muted);">(@ ₹${Number(o.unitPrice || o.total || 0).toLocaleString('en-IN')} / Pc)</span>
