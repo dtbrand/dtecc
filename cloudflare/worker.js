@@ -1895,7 +1895,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt26');
+        '/assets/js/dt-b2b-core.js?v=wlt27');
     if (html.includes('dt-return-evidence.js')) {
         html = html.replace(/\/assets\/js\/dt-return-evidence\.js(?:\?[^"']*)?/g,
             '/assets/js/dt-return-evidence.js?v=ret2');
@@ -1903,7 +1903,7 @@ ${pdpBootstrapLines}
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
     }
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
-        '/assets/css/footer.css?v=crm45');
+        '/assets/css/footer.css?v=crm46');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
         '/assets/css/reseller.css?v=lc21');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,

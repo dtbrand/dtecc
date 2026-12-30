@@ -5673,8 +5673,12 @@
                 '<div id="dtWdOk" role="status" style="display:none;padding:8px 11px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.75rem;font-weight:700;"></div>' +
                 '<div class="dt-bk-footer-btns">' +
                 '<button type="button" class="dt-bk-btn-cancel" onclick="closeWalletWithdrawModal()">Cancel</button>' +
-                '<button type="submit" id="dtWdSubmitBtn" class="dt-bk-btn-save">Request Withdrawal</button>' +
-                '</div></div></form></div>';
+                '<button type="submit" id="dtWdSubmitBtn" class="dt-bk-btn-save" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">' +
+                '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 21h14"></path></svg>' +
+                '<span>Request Withdrawal</span></button>' +
+                '</div></div></form>' +
+                '<div id="dtWdSuccessView" class="dt-wd-success-wrap" style="display:none;"></div>' +
+                '</div>';
             wrap.addEventListener('click', function (ev) {
                 if (ev.target === wrap) window.closeWalletWithdrawModal();
             });
@@ -5725,6 +5729,10 @@
         window.openWalletWithdrawModal = function () {
             var modal = ensureWithdrawModal();
             setWdMsg('', '');
+            var formEl = document.getElementById('dtWdForm');
+            var succEl = document.getElementById('dtWdSuccessView');
+            if (formEl) formEl.style.display = 'flex';
+            if (succEl) { succEl.style.display = 'none'; succEl.innerHTML = ''; }
             var amtInp = document.getElementById('dtWdAmount');
             var noteInp = document.getElementById('dtWdNote');
             if (amtInp) amtInp.value = '';
@@ -5826,9 +5834,42 @@
                         if (typeof window.renderB2bWallet === 'function') window.renderB2bWallet();
                         if (typeof window.refreshB2bWallet === 'function') window.refreshB2bWallet();
                     }
-                    setWdMsg('', d.message || 'Withdrawal request submitted!');
                     var inp = document.getElementById('dtWdAmount');
                     if (inp) inp.value = '';
+                    // Wave 202: Show luxury animated confirmation popup with checkmark & 24-hour message
+                    var formEl = document.getElementById('dtWdForm');
+                    var succEl = document.getElementById('dtWdSuccessView');
+                    if (formEl && succEl) {
+                        var refTxt = escHtml(d.reference || reqKey);
+                        var destTxt = escHtml(d.destination || (_wdMode === 'upi' ? 'Saved UPI ID' : 'Saved Bank Account'));
+                        var modeLbl = _wdMode === 'upi' ? 'UPI Payout' : 'Bank Transfer (IMPS/NEFT)';
+                        formEl.style.display = 'none';
+                        succEl.style.display = 'flex';
+                        succEl.innerHTML =
+                            '<div class="dt-wd-check-ring" aria-hidden="true">' +
+                            '<svg class="dt-wd-check-svg" viewBox="0 0 52 52">' +
+                            '<circle class="dt-wd-check-circle" cx="26" cy="26" r="23"></circle>' +
+                            '<path class="dt-wd-check-tick" d="M15 27l7.5 7.5L38 19"></path>' +
+                            '</svg></div>' +
+                            '<h4 class="dt-wd-success-title">Withdrawal Request Submitted!</h4>' +
+                            '<div class="dt-wd-success-amt">₹' + Math.round(amt).toLocaleString('en-IN') + '</div>' +
+                            '<div class="dt-wd-success-meta">' +
+                            '<div class="dt-wd-success-row"><span>Reference ID</span><strong>' + refTxt + '</strong></div>' +
+                            '<div class="dt-wd-success-row"><span>Payout Mode</span><strong>' + modeLbl + '</strong></div>' +
+                            '<div class="dt-wd-success-row"><span>Destination</span><strong>' + destTxt + '</strong></div>' +
+                            '<div class="dt-wd-success-row"><span>Status</span><strong style="color:#059669;">Processing</strong></div>' +
+                            '</div>' +
+                            '<div class="dt-wd-24h-pill">' +
+                            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>' +
+                            '<span>Your withdrawal amount will be received in your saved Bank / UPI account within <strong>24 hours</strong>.</span>' +
+                            '</div>' +
+                            '<div class="dt-bk-footer-btns" style="width:100%;margin-top:4px;">' +
+                            '<button type="button" class="dt-bk-btn-cancel" onclick="closeWalletWithdrawModal()">View Passbook</button>' +
+                            '<button type="button" class="dt-bk-btn-save" onclick="closeWalletWithdrawModal()">Done</button>' +
+                            '</div>';
+                    } else {
+                        setWdMsg('', d.message || 'Withdrawal request submitted! Amount will be received within 24 hours.');
+                    }
                 })
                 .catch(function () {
                     if (btn) { btn.disabled = false; btn.textContent = 'Request Withdrawal'; }
