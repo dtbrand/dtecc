@@ -2098,22 +2098,18 @@ function exportReportsToCsv() {
         ];
     });
 
-    var csvContent =
-        'data:text/csv;charset=utf-8,' +
-        [headers.join(',')]
-            .concat(
-                rows.map(function (e) {
-                    return e.join(',');
-                })
-            )
-            .join('\n');
-    var encodedUri = encodeURI(csvContent);
+    var csvText = '\uFEFF' + [headers.map(safeCsvCell).join(',')]
+        .concat(rows.map(function (e) { return e.join(','); }))
+        .join('\r\n');
+    var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    var blobUrl = URL.createObjectURL(blob);
     var link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', blobUrl);
     link.setAttribute('download', `DT_Brands_Reseller_Report_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
     showWsToast('CSV Spreadsheet downloaded successfully.');
 }
 
