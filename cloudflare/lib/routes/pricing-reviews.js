@@ -601,7 +601,13 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                     avg_rating: avgVal,
                 };
             }
-            return jsonResponse({ success: true, count: enriched.length, stats, reviews: enriched });
+            return jsonResponse(
+                { success: true, count: enriched.length, stats, reviews: enriched },
+                200,
+                !session.isAdmin && request.method === 'GET'
+                    ? { 'cache-control': 'private, max-age=30, stale-while-revalidate=120' }
+                    : {}
+            );
         }
 
         const ct = String(request.headers.get('content-type') || '').toLowerCase();

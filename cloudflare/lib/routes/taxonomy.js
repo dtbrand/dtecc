@@ -501,17 +501,23 @@ export async function handleTaxonomyRoutes(request, url, env, session, path, dep
             channel: reqChannel,
             includeInactive: showAll,
         });
-        return jsonResponse({
-            success: true,
-            count: taxonomy.categories.length,
-            categories: taxonomy.categories,
-            available_categories: taxonomy.available_categories,
-            raw_categories: taxonomy.categories,
-            category_names: taxonomy.categories.map((c) => c.name),
-            subcategories: taxonomy.subcategories,
-            available_subcategories: taxonomy.available_subcategories,
-            total_available_products: taxonomy.total_available_products,
-        });
+        return jsonResponse(
+            {
+                success: true,
+                count: taxonomy.categories.length,
+                categories: taxonomy.categories,
+                available_categories: taxonomy.available_categories,
+                raw_categories: taxonomy.categories,
+                category_names: taxonomy.categories.map((c) => c.name),
+                subcategories: taxonomy.subcategories,
+                available_subcategories: taxonomy.available_subcategories,
+                total_available_products: taxonomy.total_available_products,
+            },
+            200,
+            !showAll && request.method === 'GET'
+                ? { 'cache-control': 'private, max-age=30, stale-while-revalidate=120' }
+                : {}
+        );
     }
 
     if (path === '/api/brands.php') {
