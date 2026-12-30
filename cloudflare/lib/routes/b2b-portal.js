@@ -317,7 +317,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 ? await env.DB.prepare('SELECT * FROM customers WHERE id = ? LIMIT 1').bind(userId).first()
                 : null;
         const phone10 = normalizePhone10(cust?.phone || '');
-        const [ordRes, addrRes, wallet, tickets, personalLink, taxonomy, prodRows] = await Promise.all([
+        const [ordRes, addrRes, wallet, tickets, personalLink, taxonomy, prodRows, crmRes] = await Promise.all([
             userId > 0
                 ? (phone10.length === 10
                       ? env.DB.prepare(
@@ -340,6 +340,14 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             env.DB.prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY id DESC")
                 .all()
                 .catch(() => ({ results: [] })),
+            channel === 'reseller' && userId > 0
+                ? env.DB.prepare(
+                      'SELECT id, name, phone AS mobile, phone AS whatsapp, email, city, state, pincode, address, notes, status, created_at, updated_at FROM reseller_customers WHERE reseller_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200'
+                  )
+                      .bind(userId)
+                      .all()
+                      .catch(() => ({ results: [] }))
+                : Promise.resolve({ results: [] }),
         ]);
         const orders = await enrichB2bOrders(env, ordRes.results || []);
         const liveProducts = (prodRows.results || [])
@@ -352,30 +360,24 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 o.estimated_margin = Math.round(Number(o.total_amount || 0) * (commRate / 100) * 100) / 100;
             }
         }
-        let crmCustomers = [];
-        if (channel === 'reseller' && userId > 0) {
-            const crmRes = await env.DB.prepare(
-                'SELECT id, name, phone AS mobile, phone AS whatsapp, email, city, state, pincode, address, notes, status, created_at, updated_at FROM reseller_customers WHERE reseller_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200'
-            )
-                .bind(userId)
-                .all()
-                .catch(() => ({ results: [] }));
-            crmCustomers = (crmRes.results || []).map((c) => {
-                let parsed = null;
-                try {
-                    parsed = JSON.parse(c.notes || '{}');
-                } catch {
-                    parsed = null;
-                }
-                return {
-                    ...c,
-                    id: Number(c.id),
-                    notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
-                    followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
-                    tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
-                };
-            });
-        }
+        const crmCustomers =
+            channel === 'reseller' && userId > 0
+                ? (crmRes.results || []).map((c) => {
+                      let parsed = null;
+                      try {
+                          parsed = JSON.parse(c.notes || '{}');
+                      } catch {
+                          parsed = null;
+                      }
+                      return {
+                          ...c,
+                          id: Number(c.id),
+                          notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
+                          followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
+                          tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
+                      };
+                  })
+                : [];
         const summary = computeB2bDashboardSummary(orders, cust, wallet, channel);
         return jsonResponse({
             success: true,

@@ -4675,9 +4675,18 @@ window.toggleWholesaleWishlist = toggleWholesaleWishlist;
 
         var refBtn = document.getElementById('dtRfqRefreshBtn');
         if (refBtn) refBtn.addEventListener('click', loadRfqs);
+        if (refBtn && refBtn.parentNode && !document.getElementById('dtWsExportCatBtn')) {
+            var wsExp = document.createElement('a');
+            wsExp.id = 'dtWsExportCatBtn';
+            wsExp.href = '/api/wholesale.php?action=export_catalog&format=csv';
+            wsExp.textContent = 'Export Catalog CSV';
+            wsExp.style.cssText = 'padding:6px 10px;border-radius:8px;border:1px solid #D4AF37;background:#FAF5E8;color:#8A681F;font-size:11.5px;font-weight:800;text-decoration:none;margin-right:6px;';
+            refBtn.parentNode.insertBefore(wsExp, refBtn);
+        }
         loadRfqs();
     }
 
+    document.addEventListener('dt:dashboard:refreshed', mount);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
     else setTimeout(mount, 400);
 })();

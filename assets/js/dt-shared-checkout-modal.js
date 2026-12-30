@@ -632,17 +632,24 @@
         }
         if (grandTotalEl) grandTotalEl.textContent = '₹' + grandTotal.toLocaleString('en-IN');
 
-        // Hydrate authoritative live pricing from D1 (/api/cart.php) when available
-        if (subtotal > 0 && !window._coQuoteInFlight) {
+        // Hydrate authoritative live pricing from D1 (/api/cart.php) with AbortController & retry safety
+        if (subtotal > 0) {
             var qStateEl = document.getElementById('coState');
             var qState = qStateEl ? qStateEl.value.trim() : '';
-            var qSig = [subtotal, appliedDiscountAmount, activePaymentMethod || '', qState, appliedCouponCode || ''].join('|');
-            if (window._coLastQuoteSig !== qSig) {
-                window._coLastQuoteSig = qSig;
-                window._coQuoteInFlight = true;
+            var itemSig = cart.map(function(it) {
+                return [it.id || it.product_id || '', it.variant_id || it.color || '', it.size || '', it.qty || 1].join(':');
+            }).join(',');
+            var qSig = [subtotal, appliedDiscountAmount, activePaymentMethod || '', qState, appliedCouponCode || '', itemSig].join('|');
+            if (window._coLastQuoteSig !== qSig && window._coPendingQuoteSig !== qSig) {
+                if (window._coQuoteAbort) { try { window._coQuoteAbort.abort(); } catch (_a) {} }
+                var qCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+                window._coQuoteAbort = qCtrl;
+                window._coPendingQuoteSig = qSig;
+                var qSeq = (window._coQuoteSeq = (window._coQuoteSeq || 0) + 1);
                 fetch('/api/cart.php', {
                     method: 'POST',
                     credentials: 'same-origin',
+                    signal: qCtrl ? qCtrl.signal : undefined,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action: 'summary',
@@ -651,8 +658,13 @@
                         payment_method: activePaymentMethod || '',
                         state: qState
                     })
-                }).then(function(r) { return r.json().catch(function() { return null; }); }).then(function(q) {
+                }).then(function(r) {
+                    if (!r.ok) return null;
+                    return r.json().catch(function() { return null; });
+                }).then(function(q) {
+                    if (qSeq !== window._coQuoteSeq) return;
                     if (!q || !q.success || !q.pricing) return;
+                    window._coLastQuoteSig = qSig;
                     var pr = q.pricing;
                     if (pr.free_shipping_threshold != null) FREE_SHIPPING_THRESHOLD = Number(pr.free_shipping_threshold);
                     if (pr.shipping_rate != null) STANDARD_SHIPPING_RATE = Number(pr.shipping_rate);
@@ -687,7 +699,12 @@
                             : 'Nil';
                     }
                     if (grandTotalEl) grandTotalEl.textContent = '₹' + Number(pr.total_amount || 0).toLocaleString('en-IN');
-                }).catch(function() {}).finally(function() { window._coQuoteInFlight = false; });
+                }).catch(function() {}).finally(function() {
+                    if (qSeq === window._coQuoteSeq) {
+                        window._coPendingQuoteSig = '';
+                        window._coQuoteAbort = null;
+                    }
+                });
             }
         }
     };

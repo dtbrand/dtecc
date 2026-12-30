@@ -7675,6 +7675,15 @@ window.closeWsOrderModal = closeWsOrderModal;
                       .join('')
                 : '<option value="">No single-piece products</option>';
         }
+        var hdr = card.querySelector('h3');
+        if (hdr && hdr.parentNode && !document.getElementById('dtRsExportCatBtn')) {
+            var expLink = document.createElement('a');
+            expLink.id = 'dtRsExportCatBtn';
+            expLink.href = '/api/reseller.php?action=export_catalog&format=csv';
+            expLink.textContent = 'Export Catalog CSV';
+            expLink.style.cssText = 'display:inline-block;margin-top:6px;font-size:11px;font-weight:800;color:#8A681F;text-decoration:underline;';
+            hdr.parentNode.appendChild(expLink);
+        }
 
         var form = document.getElementById('dtMarginCalcForm');
         if (form) {
@@ -7717,6 +7726,19 @@ window.closeWsOrderModal = closeWsOrderModal;
         }
     }
 
+    function refreshMcProds() {
+        var sel = document.getElementById('dtMcProd');
+        if (!sel) return mount();
+        var prods = (Array.isArray(window.allProducts) ? window.allProducts : []).filter(function (p) {
+            return p && String(p.selling_type || '').toLowerCase() !== 'full_set';
+        });
+        if (prods.length) {
+            sel.innerHTML = prods.slice(0, 200).map(function (p) {
+                return '<option value="' + (Number(p.id) || 0) + '">' + _dtEscB2b(p.name || p.title || 'SKU') + '</option>';
+            }).join('');
+        }
+    }
+    document.addEventListener('dt:dashboard:refreshed', refreshMcProds);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
     else setTimeout(mount, 400);
 })();

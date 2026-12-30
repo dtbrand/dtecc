@@ -187,7 +187,7 @@
             }
         }
 
-        var contentP = fetch('/api/content.php', { cache: 'no-store', credentials: 'same-origin' })
+        var contentP = fetch('/api/content.php', { cache: 'default', credentials: 'same-origin' })
             .then(function (r) {
                 return r.json().catch(function () {
                     return null;
@@ -210,7 +210,7 @@
                           return null;
                       });
 
-        var categoriesP = fetch('/api/categories.php', { cache: 'no-store', credentials: 'same-origin' })
+        var categoriesP = fetch('/api/categories.php', { cache: 'default', credentials: 'same-origin' })
             .then(function (r) {
                 return r.json().catch(function () {
                     return null;
@@ -374,9 +374,6 @@
 
             // 5. Hydrate Cart & Wishlist Drawers (real live categories + real related/recommended products)
             initCartWishlistEnhancer(liveProds, countByCat, activeCats);
-
-            // 6. Wire Checkout strict guest login redirect + live active payment gateways from D1
-            initCheckoutSecurityAndPayments();
         });
     }
 
@@ -1386,12 +1383,13 @@
         };
 
         applyRoleMenu(null, false);
-        fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' })
-            .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
-            })
+        var drawerAuthP =
+            window.__dtAuthSessionPromise && typeof window.__dtAuthSessionPromise.then === 'function'
+                ? window.__dtAuthSessionPromise
+                : fetch('/api/auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+                      return r.json().catch(function () { return null; });
+                  });
+        drawerAuthP
             .then(function (res) {
                 if (!res) return;
                 var u = res.authenticated && res.user ? res.user : null;

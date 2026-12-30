@@ -4920,6 +4920,7 @@ window.handleGlobalSearch = handleGlobalSearch;
         }
     }
 
+    document.addEventListener('dt:dashboard:refreshed', mount);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mount, 400); });
     else setTimeout(mount, 400);
 })();

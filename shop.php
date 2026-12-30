@@ -131,7 +131,7 @@ $__shopOriginAttr = htmlspecialchars($__shopOrigin, ENT_QUOTES, 'UTF-8');
                         <button class="hero-slide-btn dt-btn dt-btn-gold">Explore Sarees <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:4px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button>
                     </div>
                     <div class="hero-slide-img-wrap">
-                        <img src="/assets/images/product1.png" alt="Royal Silk Sarees" loading="lazy" />
+                        <img src="/assets/images/product1.png" alt="Royal Silk Sarees" fetchpriority="high" decoding="async" />
                     </div>
                 </div>
 

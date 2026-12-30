@@ -190,7 +190,7 @@ $total_products = count($products);
                     <!-- Slide 1: Primary Brand Showcase -->
                     <div class="coyu-video-slide active" data-slide-index="0">
                         <div class="coyu-video-slide-media">
-                            <img src="/assets/images/product1.png" alt="Curated Fresh Always on Trend" class="coyu-video-poster" decoding="async" />
+                            <img src="/assets/images/product1.png" alt="Curated Fresh Always on Trend" class="coyu-video-poster" fetchpriority="high" decoding="async" />
                         </div>
                         <div class="coyu-video-overlay"></div>
                         <div class="coyu-slide-content">
