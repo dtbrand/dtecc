@@ -7372,3 +7372,18 @@ body {
     background: linear-gradient(135deg, #059669 0%, #047857 100%);
     color: #ffffff;
 }
+/* ── Wave 187: Hide floating left-side notification toast pill ── */
+#toastContainer,
+.toast-container,
+#dtToastContainer,
+.dt-toast-container,
+#wsToastContainer,
+.ws-toast-container,
+.dt-toast,
+.ws-toast,
+.toast {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}

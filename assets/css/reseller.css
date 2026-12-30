@@ -11956,3 +11956,18 @@ svg.ws-smart-input-icon,
         max-width: 260px;
     }
 }
+/* ── Wave 187: Hide floating left-side notification toast pill ── */
+#toastContainer,
+.toast-container,
+#dtToastContainer,
+.dt-toast-container,
+#wsToastContainer,
+.ws-toast-container,
+.dt-toast,
+.ws-toast,
+.toast {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}

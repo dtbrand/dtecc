@@ -1802,14 +1802,16 @@ ${pdpBootstrapLines}
     } else if (html.includes('dt-b2b-core.js') || html.includes('dashOrdersList')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
     }
+    html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
+        '/assets/css/footer.css?v=crm40');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
-        '/assets/css/reseller.css?v=lc15');
+        '/assets/css/reseller.css?v=lc16');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
-        '/assets/css/retailer.css?v=lc6');
+        '/assets/css/retailer.css?v=lc7');
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
-        '/assets/css/wholesale.css?v=lc7');
+        '/assets/css/wholesale.css?v=lc8');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc35');
+        '/assets/js/reseller.js?v=lc36');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
         '/assets/js/retailer.js?v=lc18');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
