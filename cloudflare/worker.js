@@ -1795,7 +1795,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt22');
+        '/assets/js/dt-b2b-core.js?v=wlt23');
     if (html.includes('dt-return-evidence.js')) {
         html = html.replace(/\/assets\/js\/dt-return-evidence\.js(?:\?[^"']*)?/g,
             '/assets/js/dt-return-evidence.js?v=ret2');
@@ -1803,7 +1803,7 @@ ${pdpBootstrapLines}
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
     }
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
-        '/assets/css/footer.css?v=crm41');
+        '/assets/css/footer.css?v=crm42');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
         '/assets/css/reseller.css?v=lc21');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
@@ -1854,16 +1854,31 @@ ${pdpBootstrapLines}
         }
     }
 
+    const isB2bPortalPage =
+        templateName === 'reseller.html' ||
+        templateName === 'retailer.html' ||
+        templateName === 'wholesale.html';
     const headers = new Headers();
     headers.set('content-type', 'text/html; charset=utf-8');
     headers.set(
         'cache-control',
         isSavedView
             ? 'no-store'
-            : isLightInfoPage && !session.user && !session.sidNew
-              ? 'public, max-age=60, stale-while-revalidate=600'
-              : 'private, no-cache, must-revalidate'
+            : isB2bPortalPage
+              ? 'no-store, no-cache, must-revalidate, private'
+              : isLightInfoPage && !session.user && !session.sidNew
+                ? 'public, max-age=60, stale-while-revalidate=600'
+                : 'private, no-cache, must-revalidate'
     );
+    if (isB2bPortalPage) {
+        headers.set('pragma', 'no-cache');
+        headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
+        headers.set('permissions-policy', 'camera=(self), microphone=(), geolocation=()');
+        headers.set(
+            'content-security-policy',
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+        );
+    }
     headers.set('x-content-type-options', 'nosniff');
     headers.set('x-frame-options', 'SAMEORIGIN');
     headers.set('referrer-policy', 'strict-origin-when-cross-origin');

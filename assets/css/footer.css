@@ -4736,3 +4736,81 @@ body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
     color: #fef3c7 !important;
     box-shadow: 0 3px 10px rgba(29, 23, 16, 0.22) !important;
 }
+
+/* ══ Wave 196: Unified Mobile App-Like Comfort & Touch Shell (Wholesale, Retailer & Reseller) ══ */
+.ws-mobile-dock,
+.ws-dock-btn,
+.ws-nav-item,
+.ws-hdr-icon-btn,
+.ws-filter-pill,
+.ws-btn-luxury-save,
+.ws-btn-luxury-cancel,
+.ws-btn-gold,
+.ws-btn-outline {
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
+}
+.ws-sidebar,
+.ws-modal-luxury-body,
+.ws-mobile-search-bar {
+    overscroll-behavior-y: contain !important;
+}
+.ws-mobile-dock {
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    background: rgba(255, 253, 248, 0.94) !important;
+    border-top: 1.2px solid #e4d8bd !important;
+    box-shadow: 0 -6px 24px rgba(24, 21, 18, 0.08) !important;
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+}
+.ws-dock-btn {
+    min-height: 48px !important;
+    position: relative !important;
+    transition: transform 0.14s ease, color 0.16s ease !important;
+}
+.ws-dock-btn:active {
+    transform: scale(0.92) !important;
+}
+.ws-dock-btn.active {
+    color: #6b4e13 !important;
+    font-weight: 800 !important;
+}
+.ws-dock-btn.active::before {
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 26px !important;
+    height: 3px !important;
+    border-radius: 0 0 999px 999px !important;
+    background: linear-gradient(90deg, #8a681f, #d4af37, #8a681f) !important;
+}
+@media (max-width: 768px) {
+    .ws-header {
+        padding-top: env(safe-area-inset-top, 0px) !important;
+        height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    }
+    .ws-hdr-icon-btn,
+    .mobile-search-trigger-btn {
+        min-width: 40px !important;
+        min-height: 40px !important;
+    }
+    .ws-main-content,
+    .ws-content,
+    .ws-dashboard-body {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .ws-smart-input,
+    .ws-smart-textarea,
+    .ws-search-input,
+    .ws-mobile-search-input,
+    .dt-state-search-input {
+        font-size: 16px !important;
+    }
+    .ws-nav-item {
+        min-height: 44px !important;
+        padding-top: 10px !important;
+        padding-bottom: 10px !important;
+    }
+}

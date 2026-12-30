@@ -5137,4 +5137,174 @@
             if (ev.key === 'Escape') hideBox();
         });
     })();
+
+    // Wave 196: Unified Mobile-App Shell, URL Security Hygiene, Live Sync & BFCache Guard (ALL 3 B2B Portals)
+    (function initDtB2bAppShell() {
+        var SENSITIVE_PARAMS = ['phone', 'mobile', 'email', 'token', 'otp', 'password', 'pwd', 'csrf', 'auth', 'secret', 'api_key', 'session', 'sid'];
+        var ALLOWED_TABS = {
+            overview: 1,
+            orders: 1,
+            reports: 1,
+            tracking: 1,
+            support: 1,
+            customers: 1,
+            profit: 1,
+            recommendations: 1,
+            details: 1,
+            gst: 1,
+            address: 1,
+            trending: 1,
+        };
+        var lastVisibleSyncAt = Date.now();
+        var isPopHandling = false;
+
+        function scrubSensitiveUrlParams() {
+            try {
+                if (!window.history || !window.history.replaceState || !window.URLSearchParams) return;
+                var url = new URL(window.location.href);
+                var dirty = false;
+                SENSITIVE_PARAMS.forEach(function (k) {
+                    if (url.searchParams.has(k)) {
+                        url.searchParams.delete(k);
+                        dirty = true;
+                    }
+                });
+                var t = String(url.searchParams.get('tab') || '').trim().toLowerCase();
+                if (t && !ALLOWED_TABS[t]) {
+                    url.searchParams.set('tab', 'overview');
+                    dirty = true;
+                }
+                if (dirty) {
+                    var cleanUrl = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + (url.hash || '');
+                    window.history.replaceState(null, '', cleanUrl);
+                }
+            } catch {}
+        }
+
+        function closeMobileChromeOverlays() {
+            try {
+                if (typeof window.closeWsSidebar === 'function') window.closeWsSidebar();
+                if (typeof window.closeMobileSidebar === 'function') window.closeMobileSidebar();
+                var sb = document.getElementById('wsSidebar');
+                if (sb) sb.classList.remove('open', 'mobile-open', 'active');
+                var ov = document.getElementById('wsSidebarOverlay');
+                if (ov) ov.classList.remove('active', 'open');
+                document.body.classList.remove('ws-sidebar-open');
+                var gs = document.getElementById('wsGlobalSearchResults');
+                if (gs) gs.style.display = 'none';
+            } catch {}
+        }
+
+        function syncDockAriaAndUrl(tabName) {
+            try {
+                var clean = String(tabName || 'overview').trim().toLowerCase();
+                if (!ALLOWED_TABS[clean]) return;
+                document.querySelectorAll('.ws-dock-btn').forEach(function (btn) {
+                    if (btn.classList.contains('active')) btn.setAttribute('aria-current', 'page');
+                    else btn.removeAttribute('aria-current');
+                });
+                if (!isPopHandling && window.history && window.history.replaceState) {
+                    var url = new URL(window.location.href);
+                    var prev = String(url.searchParams.get('tab') || '').toLowerCase();
+                    if (prev !== clean) {
+                        if (clean === 'overview') {
+                            url.searchParams.delete('tab');
+                            url.searchParams.delete('order');
+                        } else {
+                            url.searchParams.set('tab', clean);
+                            if (clean !== 'orders') url.searchParams.delete('order');
+                        }
+                        var nextUrl = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '');
+                        window.history.replaceState({ wsTab: clean }, '', nextUrl);
+                    }
+                }
+            } catch {}
+        }
+
+        function installTabShellWrapper() {
+            var orig = window.switchWsTab;
+            if (typeof orig !== 'function' || orig.__dtWave196Wrapped) return;
+            var wrapped = function (tabName) {
+                var clean = String(tabName || 'overview').trim().toLowerCase();
+                if (!ALLOWED_TABS[clean]) clean = 'overview';
+                var ret = orig.call(this, clean);
+                closeMobileChromeOverlays();
+                syncDockAriaAndUrl(clean);
+                try {
+                    if (window.innerWidth <= 900) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                } catch {}
+                return ret;
+            };
+            wrapped.__dtWave196Wrapped = true;
+            window.switchWsTab = wrapped;
+        }
+
+        function triggerLivePortalSync(force) {
+            try {
+                var now = Date.now();
+                if (!force && now - lastVisibleSyncAt < 20000) return;
+                lastVisibleSyncAt = now;
+                if (typeof window.initResellerApp === 'function' && window.location.pathname.indexOf('reseller') !== -1) {
+                    window.initResellerApp();
+                } else if (typeof window.initRetailerApp === 'function' && window.location.pathname.indexOf('retailer') !== -1) {
+                    window.initRetailerApp();
+                } else if (typeof window.initWholesalerApp === 'function' && window.location.pathname.indexOf('wholesale') !== -1) {
+                    window.initWholesalerApp();
+                }
+            } catch {}
+        }
+
+        // BFCache zero-leak check: never show stale private CRM data after logout + Back button
+        window.addEventListener('pageshow', function (ev) {
+            if (ev && ev.persisted) {
+                fetch('/api/auth.php?action=session', { credentials: 'same-origin', cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.logged_in) {
+                            window.location.reload();
+                        } else {
+                            triggerLivePortalSync(true);
+                        }
+                    })
+                    .catch(function () {});
+            }
+        });
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                triggerLivePortalSync(false);
+            }
+        });
+        window.addEventListener('online', function () {
+            triggerLivePortalSync(true);
+        });
+        window.addEventListener('popstate', function () {
+            try {
+                var qs = new URLSearchParams(window.location.search);
+                var tab = String(qs.get('tab') || 'overview').trim().toLowerCase();
+                if (!ALLOWED_TABS[tab]) tab = 'overview';
+                if (typeof window.switchWsTab === 'function') {
+                    isPopHandling = true;
+                    window.switchWsTab(tab);
+                    isPopHandling = false;
+                }
+            } catch {
+                isPopHandling = false;
+            }
+        });
+
+        scrubSensitiveUrlParams();
+        installTabShellWrapper();
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () {
+                scrubSensitiveUrlParams();
+                installTabShellWrapper();
+                setTimeout(installTabShellWrapper, 50);
+            });
+        } else {
+            setTimeout(installTabShellWrapper, 50);
+        }
+    })();
 })();

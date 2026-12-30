@@ -1758,9 +1758,16 @@ export async function routeApiRequest(request, url, env, session, ctx) {
 }
 
 async function handleB2bPortalApi(request, url, env, session, channel) {
-    return handleB2bPortalRoutes(request, url, env, session, channel, {
+    const res = await handleB2bPortalRoutes(request, url, env, session, channel, {
         requireAdmin,
         formatAuthUser,
         normalizeCustomerType,
     });
+    if (!res) return res;
+    const h = new Headers(res.headers);
+    h.set('cache-control', 'no-store, no-cache, must-revalidate, private');
+    h.set('pragma', 'no-cache');
+    h.set('x-content-type-options', 'nosniff');
+    h.set('x-robots-tag', 'noindex, nofollow');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
