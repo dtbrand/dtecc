@@ -488,6 +488,10 @@
         pauseUpi();
         var modal = document.getElementById('checkoutBackdrop');
         if (modal) {
+            if (modal.dataset.directPayOnly === '1') {
+                delete modal.dataset.directPayOnly;
+                modal.querySelectorAll('.co-header, .co-progress-bar, .co-content-body').forEach(function(nd) { nd.style.display = ''; });
+            }
             modal.classList.remove('active');
             modal.setAttribute('aria-hidden', 'true');
             modal.setAttribute('inert', '');
@@ -504,9 +508,12 @@
     window.closeCheckoutModal = window.closeCheckout;
 
     window.closeUpiStudio = function() {
-        if (upiWatch && upiWatch.order.reviewOnly) {
+        var bd = document.getElementById('checkoutBackdrop');
+        if ((upiWatch && upiWatch.order.reviewOnly) || (bd && bd.dataset.directPayOnly === '1')) {
+            pauseUpi();
+            var upiM = document.getElementById('coUpiModalOverlay');
+            if (upiM) upiM.classList.remove('active');
             window.closeCheckout();
-            el('coUpiModalOverlay').classList.remove('active');
             return;
         }
         pauseUpi();
@@ -1093,6 +1100,49 @@
             showCoNotice((err && err.message) ? err.message : 'Unable to place order right now. Please try again.', false);
         });
     }
+
+    /* Shared bridge for B2B Quick Order: launch REAL Direct UPI / Razorpay overlay without altering unrelated cart */
+    window.dtLaunchDirectPayment = function(method, createOrderRes, orderMeta) {
+        var m = String(method || '').toLowerCase();
+        if (!createOrderRes || !createOrderRes.success || !orderMeta || !orderMeta.order_number) return false;
+        activePaymentMethod = m;
+        currentOrderData = Object.assign({ skipCartClear: true }, orderMeta, { payment_method: m });
+        var revealBackdrop = function() {
+            var bd = document.getElementById('checkoutBackdrop');
+            if (!bd) return;
+            bd.dataset.directPayOnly = '1';
+            bd.querySelectorAll('.co-header, .co-progress-bar, .co-content-body').forEach(function(nd) { nd.style.display = 'none'; });
+            bd.removeAttribute('inert');
+            bd.setAttribute('aria-hidden', 'false');
+            bd.classList.add('active');
+            if (typeof window.dtSyncBodyScrollLock === 'function') {
+                window.dtSyncBodyScrollLock();
+            } else {
+                document.body.style.overflow = 'hidden';
+            }
+        };
+        if (m === 'direct_upi') {
+            if (createOrderRes.gateway !== 'direct_upi' || !createOrderRes.data ||
+                createOrderRes.order_number !== orderMeta.order_number ||
+                !(Number(createOrderRes.amount) > 0) || createOrderRes.currency !== 'INR') {
+                return false;
+            }
+            if (!el('coUpiModalOverlay')) return false;
+            currentOrderData.amount = Number(createOrderRes.amount);
+            revealBackdrop();
+            launchUpiStudio(createOrderRes.data, currentOrderData);
+            return true;
+        }
+        if (m === 'razorpay') {
+            if (createOrderRes.gateway !== 'razorpay' || !createOrderRes.gateway_order_id) {
+                return false;
+            }
+            revealBackdrop();
+            launchRazorpayCheckout(createOrderRes, currentOrderData);
+            return true;
+        }
+        return false;
+    };
 
     /* Direct UPI. A return from an app is a reason to check the server, never a receipt. */
     var upiWatch = null;
@@ -1681,8 +1731,13 @@
         var freshCart;
         try { freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || []; }
         catch { freshCart = window.cartState || []; }
-        if (order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
+        if (order.skipCartClear || order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
             (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))) {
+            try {
+                if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
+                    window.DT_B2B.refreshDashboardLive();
+                }
+            } catch { /* ignore */ }
             if (typeof window.loadCustomerLiveOrders === 'function') {
                 var account = window.DT_LOGGED_USER || window.DT_CURRENT_USER || {};
                 window.loadCustomerLiveOrders(account.phone || account.rawPhone || '');

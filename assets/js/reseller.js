@@ -6557,11 +6557,6 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
         return;
     }
 
-    if (_qoState.paymentMethod === 'razorpay') {
-        routeQoItemsToOnlineCheckout(payload, c, shipAddress, shipCity, shipState, shipPincode);
-        return;
-    }
-
     if (!skipLossConfirm && payload.totalDtCost > 0 && payload.totalProfit < 0) {
         var msg = 'Total sell price (₹' + payload.totalCustSell.toLocaleString('en-IN') + ') is below your cost (₹' + payload.totalDtCost.toLocaleString('en-IN') + '). Place order anyway?';
         if (typeof window.dtShowConfirmModal === 'function') {
@@ -6596,9 +6591,11 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
     if (btn) {
         btn.disabled = true;
         btn.dataset.origHtml = btn.innerHTML;
-        btn.textContent = 'Placing Order...';
+        btn.textContent =
+            _qoState.paymentMethod === 'cod' ? 'Placing Order...' : 'Opening Payment...';
     }
     try {
+        var csrfTok = dtGetCsrfToken();
         var res = await fetch('/api/orders.php', {
             method: 'POST',
             credentials: 'same-origin',
@@ -6625,7 +6622,7 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
                     };
                 }),
                 idempotency_key: _qoState.attemptIdempKey,
-                csrf_token: dtGetCsrfToken(),
+                csrf_token: csrfTok,
             }),
         });
         var data = await res.json().catch(function () { return {}; });
@@ -6633,6 +6630,7 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
             showWsToast((data && data.message) || 'Could not create order. Please verify login & stock.', 'error');
             return;
         }
+        var orderNum = data.order_number;
         var orderTotal = Number((data.order && data.order.total_amount) || payload.totalDtCost || payload.totalCustSell || 0);
         var profit = payload.totalDtCost > 0 ? payload.totalProfit : Math.max(0, payload.totalCustSell - orderTotal);
         c.totalOrders = (Number(c.totalOrders) || 0) + 1;
@@ -6640,7 +6638,7 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
         c.totalProfit = (Number(c.totalProfit) || 0) + Math.max(0, profit);
         c.lastOrder = new Date().toISOString().split('T')[0];
         c.lastProductId = payload.items[0].product_id;
-        c.lastOrderNumber = data.order_number;
+        c.lastOrderNumber = orderNum;
         if (!Array.isArray(c.tags)) c.tags = [];
         if (c.tags.indexOf('REPEAT') === -1 && c.totalOrders > 1) {
             c.tags.push('REPEAT');
@@ -6651,8 +6649,51 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
         }
         _qoState.attemptSig = '';
         _qoState.attemptIdempKey = '';
+
+        // Wave 170: For Direct UPI & Online Cards, open the REAL payment overlay (exact same as Customer/Retailer/Wholesaler!)
+        if (_qoState.paymentMethod === 'direct_upi' || _qoState.paymentMethod === 'razorpay') {
+            var payRes = await fetch('/api/payment/create_order.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: dtJsonHeaders(),
+                body: JSON.stringify({
+                    order_number: orderNum,
+                    gateway: _qoState.paymentMethod,
+                    amount: orderTotal,
+                    csrf_token: csrfTok,
+                }),
+            });
+            var payData = await payRes.json().catch(function () { return {}; });
+            if (payRes.ok && payData && payData.success && typeof window.dtLaunchDirectPayment === 'function') {
+                var fullAddr = [shipAddress, shipCity, shipState].filter(Boolean).join(', ') + (shipPincode ? ' - ' + shipPincode : '');
+                var launched = window.dtLaunchDirectPayment(_qoState.paymentMethod, payData, {
+                    order_number: orderNum,
+                    amount: Number(payData.amount || orderTotal),
+                    payment_method: _qoState.paymentMethod,
+                    customer_name: c.name || 'Reseller Customer',
+                    customer_phone: phoneDigits.slice(-10),
+                    customer_email: c.email || '',
+                    address: fullAddr,
+                    note: combinedNotes,
+                    cart: payload.items.slice(),
+                    skipCartClear: true,
+                });
+                if (launched) {
+                    closeResellerQuickOrderDrawer();
+                    showWsToast(
+                        _qoState.paymentMethod === 'direct_upi'
+                            ? 'Complete UPI payment & submit UTR for #' + orderNum
+                            : 'Complete online payment for #' + orderNum
+                    );
+                    return;
+                }
+            }
+            // If gateway init failed (e.g. Razorpay keys missing), show honest error + Track/Pay option (never fake paid!)
+            showWsToast((payData && (payData.error || payData.message)) || 'Could not open payment window. Use Track / Pay Order to retry.', 'error');
+        }
+
         renderQoSuccessPanel({
-            order_number: data.order_number,
+            order_number: orderNum,
             customer_name: c.name || 'Customer',
             customer_phone: phoneDigits.slice(-10),
             items: payload.items,
@@ -6662,7 +6703,7 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
             profit: Math.max(0, profit),
             payment_method: _qoState.paymentMethod,
         });
-        showWsToast('Order #' + data.order_number + ' created live!');
+        showWsToast('Order #' + orderNum + ' created live!');
     } catch (_err) {
         showWsToast('Network error while creating order. Please retry.', 'error');
     } finally {
