@@ -305,31 +305,86 @@
         var paidAmount = isPaid ? total : 0;
         var balanceAmount = isPaid ? 0 : total;
 
-        var rawBuyerName = String(o.customer_name || buyer.name || 'Valued Buyer').trim();
-        var rawCompany = String(o.company_name || buyer.companyName || buyer.company_name || buyer.business_name || '').trim();
+        var shipName = String(o.shipping_name || o.customer_name || buyer.name || 'Valued Buyer').trim();
+        var shipPhone = cleanPhone10(o.shipping_phone || o.customer_phone || buyer.phone || '');
+        var hasOrderShipFields = Boolean(o.shipping_address || o.city || o.shipping_city || o.pincode || o.shipping_pincode);
+        var shipCity = String(o.shipping_city || o.city || (hasOrderShipFields ? '' : buyer.city || '')).trim();
+        var shipState = String(o.shipping_state || o.state || (hasOrderShipFields ? '' : buyer.state || '') || 'Gujarat').trim();
+        var shipPin = String(o.shipping_pincode || o.pincode || (hasOrderShipFields ? '' : buyer.pincode || '')).trim();
+        var shipStreet = String(o.shipping_address || buyer.address_line1 || buyer.address || '').trim();
+        var shipAddrLine = dedupeAddressParts([shipStreet, shipCity, shipState, shipPin]).join(', ') || 'Registered Delivery Address';
+
+        var isResellerDropship = Boolean(
+            o.is_reseller_dropship ||
+                (String(o.channel || '').toLowerCase() === 'reseller' &&
+                    ((buyer && buyer.phone && shipPhone && cleanPhone10(buyer.phone) !== shipPhone) ||
+                        (buyer && buyer.name && shipName && buyer.name.trim().toLowerCase() !== shipName.toLowerCase()) ||
+                        (o.billing_address && String(o.billing_address).trim() !== shipStreet)))
+        );
+
+        var rawBuyerName = isResellerDropship
+            ? String(o.billing_name || buyer.name || o.billing_firm || shipName).trim()
+            : String(o.billing_name || o.customer_name || buyer.name || shipName).trim();
+        var rawCompany = isResellerDropship
+            ? String(o.billing_firm || buyer.business_name || buyer.companyName || buyer.company_name || '').trim()
+            : String(o.billing_firm || o.company_name || buyer.companyName || buyer.company_name || buyer.business_name || '').trim();
         var showCompany = rawCompany && rawCompany.toLowerCase() !== rawBuyerName.toLowerCase() ? rawCompany : '';
 
-        var city = String(o.shipping_city || buyer.city || '').trim();
-        var state = String(o.shipping_state || buyer.state || 'Gujarat').trim();
-        var pin = String(o.shipping_pincode || buyer.pincode || '').trim();
-        var streetRaw = String(o.shipping_address || buyer.address_line1 || buyer.address || '').trim();
-        var addrLine = dedupeAddressParts([streetRaw, city, state, pin]).join(', ') || 'Registered Delivery Address';
+        var billCity = isResellerDropship
+            ? String(o.billing_city || buyer.city || '').trim()
+            : String(o.billing_city || shipCity || '').trim();
+        var billState = isResellerDropship
+            ? String(o.billing_state || buyer.state || shipState || 'Gujarat').trim()
+            : String(o.billing_state || shipState || 'Gujarat').trim();
+        var billPin = isResellerDropship
+            ? String(o.billing_pincode || buyer.pincode || '').trim()
+            : String(o.billing_pincode || shipPin || '').trim();
+        var billStreet = isResellerDropship
+            ? String(o.billing_address || buyer.address_line1 || buyer.address || '').trim()
+            : String(o.billing_address || '').trim();
+        var billAddrLine = isResellerDropship
+            ? dedupeAddressParts([billStreet, billCity, billState, billPin]).join(', ') || shipAddrLine
+            : (billStreet ? dedupeAddressParts([billStreet, billCity, billState, billPin]).join(', ') : shipAddrLine);
+        var billPhone = cleanPhone10(
+            isResellerDropship
+                ? (o.billing_phone || buyer.phone || shipPhone)
+                : (o.billing_phone || o.customer_phone || buyer.phone || shipPhone)
+        );
+        var billEmail = String(
+            isResellerDropship
+                ? (o.billing_email || buyer.email || '')
+                : (o.billing_email || o.customer_email || buyer.email || '')
+        ).trim();
+        var billGstin = String(
+            o.billing_gstin || o.customer_gstin || (isResellerDropship ? buyer.gstin || buyer.gst_number || '' : buyer.gstin || buyer.gst_number || '')
+        ).trim();
 
         var seller = getSellerSync();
         var sellerStateLower = String(seller.state || 'Gujarat').toLowerCase();
-        var buyerStateLower = state.toLowerCase();
-        var isSameState =
-            (sellerStateLower.indexOf('gujarat') !== -1 || sellerStateLower.indexOf('24') !== -1) &&
-            (buyerStateLower.indexOf('gujarat') !== -1 || buyerStateLower.indexOf('24') !== -1 || !buyerStateLower);
+        var supplyState = shipState || billState || 'Gujarat';
+        var supplyStateLower = supplyState.toLowerCase();
         var cgst = Number(o.cgst_amount || 0);
         var sgst = Number(o.sgst_amount || 0);
         var igst = Number(o.igst_amount || 0);
-        if (tax > 0 && cgst <= 0 && sgst <= 0 && igst <= 0) {
-            if (isSameState) {
+        var isSameState;
+        if (igst > 0 && cgst <= 0 && sgst <= 0) {
+            isSameState = false;
+        } else if ((cgst > 0 || sgst > 0) && igst <= 0) {
+            isSameState = true;
+        } else {
+            isSameState =
+                (sellerStateLower.indexOf('gujarat') !== -1 || sellerStateLower.indexOf('24') !== -1) &&
+                (supplyStateLower.indexOf('gujarat') !== -1 || supplyStateLower.indexOf('24') !== -1 || !supplyStateLower);
+        }
+        if (tax > 0) {
+            if (isSameState && cgst <= 0 && sgst <= 0) {
                 cgst = Math.round((tax / 2) * 100) / 100;
                 sgst = Math.round((tax - cgst) * 100) / 100;
-            } else {
+                igst = 0;
+            } else if (!isSameState && igst <= 0) {
                 igst = tax;
+                cgst = 0;
+                sgst = 0;
             }
         }
 
@@ -344,15 +399,23 @@
             balanceAmount: balanceAmount,
             awb: String(o.awb || o.tracking_number || '').trim(),
             courier: String(o.courier || o.courier_name || '').trim(),
+            isResellerDropship: isResellerDropship,
             buyerName: rawBuyerName,
             buyerCompany: showCompany,
-            buyerPhone: cleanPhone10(o.customer_phone || buyer.phone || ''),
-            buyerEmail: String(o.customer_email || buyer.email || '').trim(),
-            buyerGstin: String(o.customer_gstin || buyer.gstin || buyer.gst_number || '').trim(),
-            buyerCity: city,
-            buyerPin: pin,
-            buyerAddress: addrLine,
-            buyerState: state,
+            buyerPhone: billPhone,
+            buyerEmail: billEmail,
+            buyerGstin: billGstin,
+            buyerCity: billCity,
+            buyerPin: billPin,
+            buyerAddress: billAddrLine,
+            buyerState: billState,
+            shipName: shipName,
+            shipPhone: shipPhone,
+            shipAddress: shipAddrLine,
+            shipCity: shipCity,
+            shipState: shipState,
+            shipPin: shipPin,
+            placeOfSupply: supplyState,
             isSameState: isSameState,
             items: items,
             itemsSum: itemsSum,
@@ -537,27 +600,28 @@
             '</div></div>' +
             '<div class="dti-grid2">' +
             '<div class="dti-cell dti-cell-l">' +
-            '<div class="dti-lbl">Bill To</div>' +
+            '<div class="dti-lbl">Bill To' + (norm.isResellerDropship ? ' <span style="font-size:7.5px;background:#FAF5E8;color:#8A681F;border:1px solid #C5A859;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px;">RESELLER</span>' : '') + '</div>' +
             '<strong>' + escHtml(norm.buyerName) + '</strong><br>' +
             (norm.buyerCompany ? '<span>' + escHtml(norm.buyerCompany) + '</span><br>' : '') +
             '<span>' + escHtml(norm.buyerAddress) + '</span><br>' +
-            'Contact: <strong>' + escHtml(norm.buyerPhone ? '+91 ' + norm.buyerPhone : 'N/A') + '</strong><br>' +
+            'Contact: <strong>' + escHtml(norm.buyerPhone ? '+91 ' + norm.buyerPhone : 'N/A') + '</strong>' +
+            (norm.buyerEmail ? ' &bull; ' + escHtml(norm.buyerEmail) : '') + '<br>' +
             'GSTIN: <strong>' + escHtml(norm.buyerGstin || 'Unregistered / Exempt') + '</strong> &nbsp; State: <strong>' + escHtml(norm.buyerState) + '</strong>' +
             '</div>' +
             '<div class="dti-cell">' +
             '<div class="dti-lbl">Invoice Details</div>' +
             'No: <strong>' + escHtml(norm.orderNum) + '</strong><br>' +
             'Date: <strong>' + escHtml(norm.date) + '</strong><br>' +
-            'Place of Supply: <strong>' + escHtml(norm.buyerState) + '</strong><br>' +
+            'Place of Supply: <strong>' + escHtml(norm.placeOfSupply || norm.buyerState) + '</strong><br>' +
             'Payment: <strong>' + escHtml(norm.paymentMethod) + '</strong>' +
             (norm.awb ? '<br>AWB: <strong>' + escHtml(norm.awb) + '</strong>' : '') +
             (norm.courier ? ' (' + escHtml(norm.courier) + ')' : '') +
             '</div></div>' +
             '<div class="dti-ship">' +
-            '<div class="dti-lbl" style="margin-bottom:2px;">Ship To</div>' +
-            '<strong>' + escHtml(norm.buyerCompany || norm.buyerName) + '</strong> &mdash; ' +
-            escHtml(norm.buyerAddress) +
-            (norm.buyerPhone ? ' &bull; Ph: <strong>+91 ' + escHtml(norm.buyerPhone) + '</strong>' : '') +
+            '<div class="dti-lbl" style="margin-bottom:2px;">Ship To' + (norm.isResellerDropship ? ' <span style="font-size:7.5px;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px;">CUSTOMER</span>' : '') + '</div>' +
+            '<strong>' + escHtml(norm.shipName || norm.buyerName) + '</strong> &mdash; ' +
+            escHtml(norm.shipAddress || norm.buyerAddress) +
+            ((norm.shipPhone || norm.buyerPhone) ? ' &bull; Ph: <strong>+91 ' + escHtml(norm.shipPhone || norm.buyerPhone) + '</strong>' : '') +
             '</div>' +
             '<div style="overflow-x:auto;">' +
             '<table class="dti-tbl">' +
@@ -640,9 +704,14 @@
             '━━━━━━━━━━━━━━━━\n' +
             'Invoice No: *' + norm.orderNum + '*\n' +
             'Date: ' + norm.date + '\n' +
-            'Buyer: *' + norm.buyerName + '*' + (norm.buyerCompany ? ' (' + norm.buyerCompany + ')' : '') + '\n' +
-            'Address: ' + norm.buyerAddress + '\n' +
-            (norm.buyerPhone ? 'Phone: +91 ' + norm.buyerPhone + '\n' : '') +
+            'Bill To' + (norm.isResellerDropship ? ' (Reseller)' : '') + ': *' + norm.buyerName + '*' + (norm.buyerCompany ? ' (' + norm.buyerCompany + ')' : '') + '\n' +
+            'Billing Address: ' + norm.buyerAddress + '\n' +
+            (norm.buyerPhone ? 'Billing Ph: +91 ' + norm.buyerPhone + '\n' : '') +
+            (norm.isResellerDropship
+                ? 'Ship To (Customer): *' + (norm.shipName || norm.buyerName) + '*\n' +
+                  'Delivery Address: ' + (norm.shipAddress || norm.buyerAddress) + '\n' +
+                  ((norm.shipPhone || norm.buyerPhone) ? 'Delivery Ph: +91 ' + (norm.shipPhone || norm.buyerPhone) + '\n' : '')
+                : '') +
             '━━━━━━━━━━━━━━━━\n' +
             '*ITEMS:*\n' + itemLines + '\n' +
             '━━━━━━━━━━━━━━━━\n' +
@@ -841,7 +910,7 @@
         // Bill To | Invoice Details
         c.line(X + 318, 622, X + 318, 706, 0.09, 0.08, 0.07, 0.9);
         c.line(X, 622, X + W, 622, 0.09, 0.08, 0.07, 0.9);
-        c.text(X + 12, 692, 'BILL TO', 8, true, 0.54, 0.41, 0.12);
+        c.text(X + 12, 692, norm.isResellerDropship ? 'BILL TO (RESELLER)' : 'BILL TO', 8, true, 0.54, 0.41, 0.12);
         c.text(X + 12, 678, norm.buyerName + (norm.buyerCompany ? ' (' + norm.buyerCompany + ')' : ''), 9, true);
         var bLines = wrapLines(norm.buyerAddress, 54);
         c.text(X + 12, 665, bLines[0] || '', 8, false, 0.25, 0.23, 0.2);
@@ -852,18 +921,18 @@
         c.text(X + 328, 692, 'INVOICE DETAILS', 8, true, 0.54, 0.41, 0.12);
         c.text(X + 328, 678, 'No: ' + norm.orderNum, 8.8, true);
         c.text(X + 328, 665, 'Date: ' + norm.date, 8.3, false);
-        c.text(X + 328, 652, 'Place of Supply: ' + norm.buyerState, 8.2, false);
+        c.text(X + 328, 652, 'Place of Supply: ' + (norm.placeOfSupply || norm.buyerState), 8.2, false);
         c.text(X + 328, 639, 'Payment: ' + norm.paymentMethod, 8.2, false);
         if (norm.awb) c.text(X + 328, 628, 'AWB: ' + norm.awb, 7.8, false);
 
         // Ship To Strip (2-line wrap so phone number never clips!)
-        var shipStr = (norm.buyerCompany || norm.buyerName) + ' - ' + norm.buyerAddress + (norm.buyerPhone ? ' | Ph: +91 ' + norm.buyerPhone : '');
+        var shipStr = (norm.shipName || norm.buyerName) + ' - ' + (norm.shipAddress || norm.buyerAddress) + ((norm.shipPhone || norm.buyerPhone) ? ' | Ph: +91 ' + (norm.shipPhone || norm.buyerPhone) : '');
         var shipLines = wrapLines(shipStr, 92);
         var shipBoxH = shipLines.length > 1 ? 42 : 34;
         var shipBot = 622 - shipBoxH;
         c.rectFill(X, shipBot, W, shipBoxH, 0.99, 0.98, 0.96);
         c.line(X, shipBot, X + W, shipBot, 0.09, 0.08, 0.07, 0.9);
-        c.text(X + 12, 608, 'SHIP TO', 8, true, 0.54, 0.41, 0.12);
+        c.text(X + 12, 608, norm.isResellerDropship ? 'SHIP TO (CUSTOMER)' : 'SHIP TO', 8, true, 0.54, 0.41, 0.12);
         c.text(X + 12, 596, shipLines[0] || '', 7.8, false);
         if (shipLines[1]) c.text(X + 12, 586, shipLines[1], 7.8, false);
 

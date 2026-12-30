@@ -625,7 +625,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf41"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf42"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1790,7 +1790,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
         '/assets/js/ai-help.js?v=ai4');
     html = html.replace(/\/assets\/js\/dt-pdf-invoice\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-pdf-invoice.js?v=uni4');
+        '/assets/js/dt-pdf-invoice.js?v=uni5');
     html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,

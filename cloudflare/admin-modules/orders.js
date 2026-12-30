@@ -599,23 +599,31 @@
                         }
                     }
 
-                    // Addresses
+                    // Addresses (separate Customer SHIP TO vs Reseller BILL TO!)
+                    var shipRecName = o.shipping_name || custName;
+                    var shipRecPhone = o.shipping_phone || phone;
+                    var shipAddrLine = o.shipping_address_full || addrLine;
+                    var billRecName = o.billing_name || (o.is_reseller_dropship ? o.billing_firm : '') || custName;
+                    var billRecFirm = o.billing_firm && o.billing_firm.toLowerCase() !== billRecName.toLowerCase() ? o.billing_firm : '';
+                    var billRecPhone = o.billing_phone || (o.is_reseller_dropship ? '' : phone);
+                    var billAddrLine = o.billing_address || shipAddrLine;
                     var sRec = document.getElementById('shippingRecipientText');
-                    if (sRec) sRec.textContent = custName;
+                    if (sRec) sRec.textContent = shipRecName;
                     var sPh = document.getElementById('shippingPhoneText');
-                    if (sPh) sPh.textContent = 'TEL: ' + phone;
+                    if (sPh) sPh.textContent = 'TEL: ' + shipRecPhone;
                     var sAddr = document.getElementById('shippingAddressDisplay');
-                    if (sAddr) sAddr.textContent = addrLine;
+                    if (sAddr) sAddr.textContent = shipAddrLine;
                     var bFirm = document.getElementById('billingFirmText');
-                    if (bFirm) bFirm.textContent = custName;
+                    if (bFirm) bFirm.textContent = billRecName + (billRecFirm ? ' (' + billRecFirm + ')' : '');
                     var bGst = document.getElementById('billingGstinText');
                     if (bGst)
                         bGst.innerHTML =
+                            (o.is_reseller_dropship && billRecPhone ? 'TEL: ' + esc(billRecPhone) + ' &bull; ' : '') +
                             'GSTIN: <span style="color:#8A681F; font-weight:800; font-family:monospace;">' +
-                            esc(o.customer_gstin || 'Unregistered') +
+                            esc(o.billing_gstin || o.customer_gstin || 'Unregistered') +
                             '</span>';
                     var bAddr = document.getElementById('billingAddressDisplay');
-                    if (bAddr) bAddr.textContent = addrLine;
+                    if (bAddr) bAddr.textContent = billAddrLine;
 
                     // Live Order Lifecycle Panels: Cancel Reason, Return & Exchange RMAs, Linked Support Tickets & Audit Trail
                     var lcMount = document.getElementById('dtAdminOrderLifecyclePanels');
@@ -1166,7 +1174,7 @@
                         }
                         var sc = document.createElement('script');
                         sc.id = 'dtUniPdfScript';
-                        sc.src = '/assets/js/dt-pdf-invoice.js?v=uni3';
+                        sc.src = '/assets/js/dt-pdf-invoice.js?v=uni5';
                         sc.onload = function () {
                             if (window.DT_PDF) cb(window.DT_PDF);
                         };
@@ -1175,15 +1183,15 @@
                     if (docWrap) {
                         ensureUniInv(function (pdfApi) {
                             var buyerObj = {
-                                name: custName,
+                                name: o.billing_name || custName,
                                 company_name: o.billing_firm || o.company_name || o.business_name || '',
-                                phone: phone,
-                                email: o.customer_email || '',
+                                phone: o.billing_phone || phone,
+                                email: o.billing_email || o.customer_email || '',
                                 gstin: o.billing_gstin || o.customer_gstin || '',
-                                address: o.shipping_address || o.billing_address || '',
-                                city: o.city || o.shipping_city || '',
-                                state: o.state || o.shipping_state || '',
-                                pincode: o.pincode || o.shipping_pincode || '',
+                                address: o.billing_address || o.shipping_address || '',
+                                city: o.billing_city || o.city || o.shipping_city || '',
+                                state: o.billing_state || o.state || o.shipping_state || '',
+                                pincode: o.billing_pincode || o.pincode || o.shipping_pincode || '',
                             };
                             pdfApi.currentOrder = o;
                             pdfApi.currentBuyer = buyerObj;

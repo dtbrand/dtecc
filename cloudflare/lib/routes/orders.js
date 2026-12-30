@@ -1523,41 +1523,89 @@ async function handleOrders(request, url, env, session) {
                 .first());
         const orderNumber = canUseRequestedOrderNum ? requestedOrderNum : `DT-ORD-${randNum}`;
 
-        const ins = await env.DB.prepare(
-            `INSERT INTO orders (order_number, session_id, customer_id, customer_name, customer_phone, customer_email, shipping_address, city, state, pincode, channel, subtotal, discount, wallet_discount, taxable_amount, gst_rate, gst_mode, gst_amount, cgst_amount, sgst_amount, igst_amount, shipping_fee, cod_fee, other_charges, total_amount, coupon_code, payment_method, payment_status, fulfillment_status, utr_reference, notes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'processing', ?, ?)`
-        )
-            .bind(
-                orderNumber,
-                session.sid,
-                session.user?.id || 0,
-                customerName,
-                customerPhone,
-                customerEmail,
-                shipAddress,
-                shipCity,
-                shipState,
-                shipPincode,
-                channel,
-                pricing.subtotal,
-                pricing.coupon_discount,
-                pricing.wallet_discount,
-                pricing.taxable_amount,
-                pricing.gst_rate,
-                pricing.gst_mode,
-                pricing.gst_amount,
-                pricing.cgst_amount,
-                pricing.sgst_amount,
-                pricing.igst_amount,
-                pricing.shipping_fee,
-                pricing.cod_fee,
-                pricing.other_charges,
-                pricing.total_amount,
-                couponCode,
-                paymentMethod,
-                isDirectUpi(paymentMethod) ? '' : String(body.utr_reference || ''),
-                orderNotes
-            )
+        let billingFirm = String(body.billing_firm || '').trim();
+        let billingAddress = String(body.billing_address || '').trim();
+        let billingGstin = String(body.billing_gstin || '').trim().toUpperCase();
+        if (channel === 'reseller' && Number(session.user?.id || 0) > 0) {
+            const [resOwner, resAddr] = await Promise.all([
+                env.DB.prepare('SELECT id, name, business_name, phone, email, city, state, gstin FROM customers WHERE id = ? LIMIT 1')
+                    .bind(Number(session.user.id))
+                    .first()
+                    .catch(() => null),
+                env.DB.prepare(
+                    'SELECT address_line1, address_line2, city, state, pincode FROM addresses WHERE customer_id = ? ORDER BY is_billing_default DESC, is_default DESC, id ASC LIMIT 1'
+                )
+                    .bind(Number(session.user.id))
+                    .first()
+                    .catch(() => null),
+            ]);
+            if (resOwner) {
+                if (!billingFirm) billingFirm = String(resOwner.business_name || resOwner.name || '').trim();
+                if (!billingGstin) billingGstin = String(resOwner.gstin || '').trim().toUpperCase();
+                if (!billingAddress) {
+                    const parts = resAddr
+                        ? [resAddr.address_line1, resAddr.address_line2, resAddr.city, resAddr.state, resAddr.pincode]
+                        : [resOwner.city, resOwner.state];
+                    const seenA = new Set();
+                    billingAddress = parts
+                        .flatMap((p) => String(p || '').split(','))
+                        .map((s) => s.trim())
+                        .filter((s) => {
+                            const k = s.toLowerCase().replace(/[^a-z0-9]/g, '');
+                            if (!k || seenA.has(k)) return false;
+                            seenA.add(k);
+                            return true;
+                        })
+                        .join(', ');
+                }
+            }
+        }
+        const ordColsInfo = await env.DB.prepare('PRAGMA table_info(orders)').all().catch(() => ({ results: [] }));
+        const hasBillingCols = ['billing_address', 'billing_firm', 'billing_gstin'].every((col) =>
+            (ordColsInfo.results || []).some((r) => r.name === col)
+        );
+        const insCols =
+            'order_number, session_id, customer_id, customer_name, customer_phone, customer_email, shipping_address, city, state, pincode' +
+            (hasBillingCols ? ', billing_address, billing_firm, billing_gstin' : '') +
+            ', channel, subtotal, discount, wallet_discount, taxable_amount, gst_rate, gst_mode, gst_amount, cgst_amount, sgst_amount, igst_amount, shipping_fee, cod_fee, other_charges, total_amount, coupon_code, payment_method, payment_status, fulfillment_status, utr_reference, notes';
+        const insBinds = [
+            orderNumber,
+            session.sid,
+            session.user?.id || 0,
+            customerName,
+            customerPhone,
+            customerEmail,
+            shipAddress,
+            shipCity,
+            shipState,
+            shipPincode,
+            ...(hasBillingCols ? [billingAddress, billingFirm, billingGstin] : []),
+            channel,
+            pricing.subtotal,
+            pricing.coupon_discount,
+            pricing.wallet_discount,
+            pricing.taxable_amount,
+            pricing.gst_rate,
+            pricing.gst_mode,
+            pricing.gst_amount,
+            pricing.cgst_amount,
+            pricing.sgst_amount,
+            pricing.igst_amount,
+            pricing.shipping_fee,
+            pricing.cod_fee,
+            pricing.other_charges,
+            pricing.total_amount,
+            couponCode,
+            paymentMethod,
+            isDirectUpi(paymentMethod) ? '' : String(body.utr_reference || ''),
+            orderNotes,
+        ];
+        const insPlaceholders =
+            '?, ?, ?, ?, ?, ?, ?, ?, ?, ?' +
+            (hasBillingCols ? ', ?, ?, ?' : '') +
+            ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'processing', ?, ?";
+        const ins = await env.DB.prepare(`INSERT INTO orders (${insCols}) VALUES (${insPlaceholders})`)
+            .bind(...insBinds)
             .run();
 
         const orderId = Number(ins.meta?.last_row_id || 0);

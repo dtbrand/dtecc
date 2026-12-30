@@ -2429,6 +2429,60 @@ export async function enrichB2bOrders(env, rawOrders) {
         }
     }
 
+    const ownersById = new Map();
+    const billingAddrByOwner = new Map();
+    const ownerIds = Array.from(
+        new Set(
+            orders
+                .filter((o) => String(o.channel || '').toLowerCase() === 'reseller' || String(o.billing_address || '').trim() || String(o.billing_firm || '').trim())
+                .map((o) => Number(o.customer_id || 0))
+                .filter((cid) => Number.isFinite(cid) && cid > 0)
+        )
+    );
+    for (let i = 0; i < ownerIds.length; i += 40) {
+        const chunk = ownerIds.slice(i, i + 40);
+        const ph = chunk.map(() => '?').join(',');
+        const [ownRes, addrRes] = await Promise.all([
+            env.DB.prepare(
+                `SELECT id, name, business_name, phone, email, type, city, state, gstin FROM customers WHERE id IN (${ph})`
+            )
+                .bind(...chunk)
+                .all()
+                .catch(() => ({ results: [] })),
+            env.DB.prepare(
+                `SELECT customer_id, recipient_name, phone, address_line1, address_line2, city, state, pincode, is_billing_default, is_default
+                 FROM addresses WHERE customer_id IN (${ph})
+                 ORDER BY is_billing_default DESC, is_default DESC, id ASC`
+            )
+                .bind(...chunk)
+                .all()
+                .catch(() => ({ results: [] })),
+        ]);
+        for (const row of ownRes.results || []) {
+            ownersById.set(Number(row.id), row);
+        }
+        for (const ad of addrRes.results || []) {
+            const cid = Number(ad.customer_id);
+            if (!billingAddrByOwner.has(cid)) billingAddrByOwner.set(cid, ad);
+        }
+    }
+
+    const dedupeAddr = (parts) => {
+        const seen = new Set();
+        const out = [];
+        for (const part of parts) {
+            for (const seg of String(part || '').split(',')) {
+                const clean = seg.trim().replace(/\s+/g, ' ');
+                if (!clean) continue;
+                const key = clean.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                out.push(clean);
+            }
+        }
+        return out.join(', ');
+    };
+
     return orders
         .filter((o) => {
             const fs = String(o.fulfillment_status || o.order_status || o.status || '').trim().toLowerCase();
@@ -2471,10 +2525,15 @@ export async function enrichB2bOrders(env, rawOrders) {
                     : netGoods;
         }
         const shipStateLower = String(ord.state || ord.shipping_state || '').toLowerCase();
-        const isIntraState = !shipStateLower || shipStateLower.includes('gujarat') || shipStateLower.includes('24');
         let cgstAmount = Number(ord.cgst_amount ?? 0);
         let sgstAmount = Number(ord.sgst_amount ?? 0);
         let igstAmount = Number(ord.igst_amount ?? 0);
+        const isIntraState =
+            igstAmount > 0 && cgstAmount <= 0 && sgstAmount <= 0
+                ? false
+                : (cgstAmount > 0 || sgstAmount > 0) && igstAmount <= 0
+                  ? true
+                  : !shipStateLower || shipStateLower.includes('gujarat') || shipStateLower.includes('24');
         if (tax > 0 && cgstAmount <= 0 && sgstAmount <= 0 && igstAmount <= 0) {
             if (isIntraState) {
                 cgstAmount = Math.round((tax / 2) * 100) / 100;
@@ -2483,6 +2542,64 @@ export async function enrichB2bOrders(env, rawOrders) {
                 igstAmount = tax;
             }
         }
+        const ownerRow = ownersById.get(Number(ord.customer_id || 0)) || null;
+        const ownerAddr = billingAddrByOwner.get(Number(ord.customer_id || 0)) || null;
+        const isResellerOrd =
+            String(ord.channel || '').toLowerCase() === 'reseller' ||
+            String(ownerRow?.type || '').toLowerCase() === 'reseller';
+        const ownerSavedAddrLine = ownerAddr
+            ? dedupeAddr([
+                  ownerAddr.address_line1,
+                  ownerAddr.address_line2,
+                  ownerAddr.city,
+                  ownerAddr.state,
+                  ownerAddr.pincode,
+              ])
+            : ownerRow
+              ? dedupeAddr([ownerRow.city, ownerRow.state])
+              : '';
+        const shipPhone10 = normalizePhone10(ord.customer_phone || '');
+        const ownerPhone10 = normalizePhone10(ownerRow?.phone || '');
+        const shipNameNorm = String(ord.customer_name || '').trim().toLowerCase();
+        const ownerNameNorm = String(ownerRow?.name || '').trim().toLowerCase();
+        const isResellerDropship =
+            isResellerOrd &&
+            Boolean(
+                String(ord.billing_address || '').trim() ||
+                    String(ord.billing_firm || '').trim() ||
+                    (ownerRow &&
+                        ((shipPhone10 && ownerPhone10 && shipPhone10 !== ownerPhone10) ||
+                            (shipNameNorm && ownerNameNorm && shipNameNorm !== ownerNameNorm)))
+            );
+        const shipCityOut = String(ord.city || ord.shipping_city || '').trim();
+        const shipStateOut = String(ord.state || ord.shipping_state || '').trim();
+        const shipPinOut = String(ord.pincode || ord.shipping_pincode || '').trim();
+        const shipAddrFull = dedupeAddr([ord.shipping_address, shipCityOut, shipStateOut, shipPinOut]);
+        const resolvedBillName = isResellerDropship
+            ? String(ownerRow?.name || ord.billing_firm || ord.customer_name || '').trim()
+            : String(ord.customer_name || ownerRow?.name || '').trim();
+        const resolvedBillFirm = String(
+            ord.billing_firm || (isResellerOrd ? ownerRow?.business_name || '' : '')
+        ).trim();
+        const resolvedBillPhone = String(
+            isResellerDropship && ownerRow?.phone ? ownerRow.phone : ord.customer_phone || ''
+        ).trim();
+        const resolvedBillEmail = String(
+            isResellerDropship && ownerRow?.email ? ownerRow.email : ord.customer_email || ''
+        ).trim();
+        const resolvedBillGstin = String(
+            ord.billing_gstin || (isResellerOrd ? ownerRow?.gstin || '' : '')
+        ).trim();
+        const resolvedBillAddr = String(
+            ord.billing_address || (isResellerDropship ? ownerSavedAddrLine : '') || shipAddrFull || ''
+        ).trim();
+        const resolvedBillCity = isResellerDropship
+            ? String(ownerAddr?.city || ownerRow?.city || '').trim()
+            : shipCityOut;
+        const resolvedBillState = isResellerDropship
+            ? String(ownerAddr?.state || ownerRow?.state || shipStateOut || '').trim()
+            : shipStateOut;
+        const resolvedBillPin = isResellerDropship ? String(ownerAddr?.pincode || '').trim() : shipPinOut;
         const discount = couponDisc;
         if (subtotal <= 0 && total > 0) {
             subtotal = Math.max(0, Math.round((total - (gstMode === 'exclusive' ? tax : 0) - shippingFee - codFee - otherCharges + couponDisc + walletDisc) * 100) / 100);
@@ -2595,6 +2712,22 @@ export async function enrichB2bOrders(env, rawOrders) {
             db_id: oid,
             id: orderNumber,
             order_number: orderNumber,
+            is_reseller_dropship: isResellerDropship,
+            shipping_name: String(ord.customer_name || '').trim(),
+            shipping_phone: String(ord.customer_phone || '').trim(),
+            shipping_city: shipCityOut,
+            shipping_state: shipStateOut,
+            shipping_pincode: shipPinOut,
+            shipping_address_full: shipAddrFull,
+            billing_name: resolvedBillName,
+            billing_firm: resolvedBillFirm,
+            billing_phone: resolvedBillPhone,
+            billing_email: resolvedBillEmail,
+            billing_gstin: resolvedBillGstin,
+            billing_address: resolvedBillAddr,
+            billing_city: resolvedBillCity,
+            billing_state: resolvedBillState,
+            billing_pincode: resolvedBillPin,
             delivered_at: deliveredAtRaw,
             delivered_at_display: deliveredAtRaw ? formatReadableOrderDate(deliveredAtRaw) : '',
             can_cancel: canCancelOrder,
