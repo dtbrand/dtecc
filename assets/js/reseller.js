@@ -5349,9 +5349,10 @@ function openAddCustomerModal(editId) {
             if (formEmail) formEmail.value = c.email || '';
             if (formAddress) formAddress.value = c.address || '';
             if (formCity) formCity.value = c.city || '';
-            if (formState) formState.value = c.state || '';
+            if (formState) formState.value = normalizeIndiaStateName(c.state || '');
             if (formPincode) formPincode.value = c.pincode || '';
             if (formTags) formTags.value = (c.tags || []).join(', ');
+            if (formNotes) formNotes.value = c.notes || '';
         }
     } else {
         if (title) title.innerHTML = '<span>Add New Customer</span>';
@@ -5458,6 +5459,7 @@ function toggleCustTagChip(chipEl, tagName) {
         currentTags.push(tagUpper);
     }
     input.value = currentTags.join(', ');
+    handleSmartInputChange(input);
     syncCustTagChips();
 }
 
@@ -5497,21 +5499,265 @@ function insertCustNotePrompt(promptText) {
     notes.focus();
 }
 
+// Wave 193: All 28 Indian States + 8 Union Territories with Searchable Scrolling Picker
+var DT_INDIA_STATES = [
+    { name: 'Andhra Pradesh', code: 'AP', gst: '37', type: 'state', aliases: ['ap', 'seemandhra', 'vizag', 'vijayawada', 'amaravati'] },
+    { name: 'Arunachal Pradesh', code: 'AR', gst: '12', type: 'state', aliases: ['ar', 'itanagar'] },
+    { name: 'Assam', code: 'AS', gst: '18', type: 'state', aliases: ['as', 'guwahati', 'dispur'] },
+    { name: 'Bihar', code: 'BR', gst: '10', type: 'state', aliases: ['br', 'patna'] },
+    { name: 'Chhattisgarh', code: 'CG', gst: '22', type: 'state', aliases: ['cg', 'chattisgarh', 'raipur'] },
+    { name: 'Goa', code: 'GA', gst: '30', type: 'state', aliases: ['ga', 'panaji'] },
+    { name: 'Gujarat', code: 'GJ', gst: '24', type: 'state', aliases: ['gj', 'gujrat', 'surat', 'ahmedabad', 'vadodara', 'rajkot'] },
+    { name: 'Haryana', code: 'HR', gst: '06', type: 'state', aliases: ['hr', 'gurgaon', 'gurugram', 'faridabad', 'panipat'] },
+    { name: 'Himachal Pradesh', code: 'HP', gst: '02', type: 'state', aliases: ['hp', 'shimla', 'manali'] },
+    { name: 'Jharkhand', code: 'JH', gst: '20', type: 'state', aliases: ['jh', 'ranchi', 'jamshedpur'] },
+    { name: 'Karnataka', code: 'KA', gst: '29', type: 'state', aliases: ['ka', 'karnatak', 'bengaluru', 'bangalore', 'mysuru', 'mysore'] },
+    { name: 'Kerala', code: 'KL', gst: '32', type: 'state', aliases: ['kl', 'kochi', 'cochin', 'thiruvananthapuram', 'trivandrum'] },
+    { name: 'Madhya Pradesh', code: 'MP', gst: '23', type: 'state', aliases: ['mp', 'indore', 'bhopal', 'gwalior', 'jabalpur', 'ujjain'] },
+    { name: 'Maharashtra', code: 'MH', gst: '27', type: 'state', aliases: ['mh', 'maharastra', 'mumbai', 'pune', 'nagpur', 'nashik', 'thane'] },
+    { name: 'Manipur', code: 'MN', gst: '14', type: 'state', aliases: ['mn', 'imphal'] },
+    { name: 'Meghalaya', code: 'ML', gst: '17', type: 'state', aliases: ['ml', 'shillong'] },
+    { name: 'Mizoram', code: 'MZ', gst: '15', type: 'state', aliases: ['mz', 'aizawl'] },
+    { name: 'Nagaland', code: 'NL', gst: '13', type: 'state', aliases: ['nl', 'kohima', 'dimapur'] },
+    { name: 'Odisha', code: 'OD', gst: '21', type: 'state', aliases: ['od', 'or', 'orissa', 'bhubaneswar', 'cuttack'] },
+    { name: 'Punjab', code: 'PB', gst: '03', type: 'state', aliases: ['pb', 'ludhiana', 'amritsar', 'jalandhar', 'patiala'] },
+    { name: 'Rajasthan', code: 'RJ', gst: '08', type: 'state', aliases: ['rj', 'rajsthan', 'rajashthan', 'rajastan', 'jaipur', 'jodhpur', 'udaipur', 'kota'] },
+    { name: 'Sikkim', code: 'SK', gst: '11', type: 'state', aliases: ['sk', 'gangtok'] },
+    { name: 'Tamil Nadu', code: 'TN', gst: '33', type: 'state', aliases: ['tn', 'tamilnadu', 'chennai', 'madras', 'coimbatore', 'madurai'] },
+    { name: 'Telangana', code: 'TS', gst: '36', type: 'state', aliases: ['ts', 'tg', 'telengana', 'hyderabad', 'warangal'] },
+    { name: 'Tripura', code: 'TR', gst: '16', type: 'state', aliases: ['tr', 'agartala'] },
+    { name: 'Uttar Pradesh', code: 'UP', gst: '09', type: 'state', aliases: ['up', 'lucknow', 'kanpur', 'noida', 'agra', 'varanasi', 'prayagraj'] },
+    { name: 'Uttarakhand', code: 'UK', gst: '05', type: 'state', aliases: ['uk', 'ua', 'uttranchal', 'uttaranchal', 'dehradun', 'haridwar'] },
+    { name: 'West Bengal', code: 'WB', gst: '19', type: 'state', aliases: ['wb', 'bengal', 'kolkata', 'calcutta', 'siliguri', 'howrah'] },
+    { name: 'Andaman and Nicobar Islands', code: 'AN', gst: '35', type: 'ut', aliases: ['an', 'andaman', 'nicobar', 'port blair'] },
+    { name: 'Chandigarh', code: 'CH', gst: '04', type: 'ut', aliases: ['ch', 'chandigarh'] },
+    { name: 'Dadra and Nagar Haveli and Daman and Diu', code: 'DN', gst: '26', type: 'ut', aliases: ['dn', 'dd', 'dnh', 'daman', 'diu', 'dadra', 'silvassa'] },
+    { name: 'Delhi', code: 'DL', gst: '07', type: 'ut', aliases: ['dl', 'new delhi', 'ncr', 'delhi ncr'] },
+    { name: 'Jammu and Kashmir', code: 'JK', gst: '01', type: 'ut', aliases: ['jk', 'j&k', 'jammu', 'kashmir', 'srinagar'] },
+    { name: 'Ladakh', code: 'LA', gst: '38', type: 'ut', aliases: ['la', 'leh', 'kargil'] },
+    { name: 'Lakshadweep', code: 'LD', gst: '31', type: 'ut', aliases: ['ld', 'kavaratti'] },
+    { name: 'Puducherry', code: 'PY', gst: '34', type: 'ut', aliases: ['py', 'pondicherry', 'pondi'] },
+];
+
+var _dtStatePickerTargetId = 'custFormState';
+var _dtStatePickerGroup = 'all';
+var _dtStatePickerQuery = '';
+
+function normalizeIndiaStateName(raw) {
+    var val = String(raw || '').trim();
+    if (!val) return '';
+    var low = val.toLowerCase().replace(/\s+/g, ' ');
+    for (var i = 0; i < DT_INDIA_STATES.length; i++) {
+        var st = DT_INDIA_STATES[i];
+        if (st.name.toLowerCase() === low || st.code.toLowerCase() === low || st.gst === low) return st.name;
+        if (st.aliases && st.aliases.indexOf(low) > -1) return st.name;
+    }
+    return val;
+}
+
+function renderIndiaStateList() {
+    var listEl = document.getElementById('dtIndiaStateList');
+    if (!listEl) return;
+    var targetInput = document.getElementById(_dtStatePickerTargetId);
+    var currentVal = normalizeIndiaStateName(targetInput ? targetInput.value : '').toLowerCase();
+    var q = String(_dtStatePickerQuery || '').trim().toLowerCase();
+
+    var matches = DT_INDIA_STATES.filter(function (st) {
+        if (_dtStatePickerGroup !== 'all' && st.type !== _dtStatePickerGroup) return false;
+        if (!q) return true;
+        if (st.name.toLowerCase().indexOf(q) > -1) return true;
+        if (st.code.toLowerCase().indexOf(q) > -1) return true;
+        if (st.gst.indexOf(q) > -1) return true;
+        return st.aliases.some(function (a) {
+            return a.indexOf(q) > -1;
+        });
+    });
+
+    if (!matches.length) {
+        listEl.innerHTML = '<div class="dt-state-empty">No matching Indian state or UT found for "' + _dtEscB2b(q) + '"</div>';
+        return;
+    }
+
+    var html = [];
+    var states = matches.filter(function (s) { return s.type === 'state'; });
+    var uts = matches.filter(function (s) { return s.type === 'ut'; });
+
+    function appendOption(st) {
+        var sel = st.name.toLowerCase() === currentVal;
+        var safeName = _dtEscB2b(st.name);
+        var checkSvg = sel
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fde68a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+            : '';
+        html.push(
+            '<button type="button" class="dt-state-option' + (sel ? ' is-selected' : '') + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" onclick="selectIndiaState(\'' + st.name.replace(/'/g, "\\'") + '\')">' +
+                '<span class="dt-state-option-left">' +
+                    '<span class="dt-state-code-badge">' + st.code + '</span>' +
+                    '<span class="dt-state-name-text">' + safeName + '</span>' +
+                '</span>' +
+                '<span class="dt-state-option-right">' +
+                    '<span class="dt-state-type-tag">' + (st.type === 'ut' ? 'UT' : 'State') + ' · ' + st.gst + '</span>' +
+                    checkSvg +
+                '</span>' +
+            '</button>'
+        );
+    }
+
+    if (states.length) {
+        if (!q && _dtStatePickerGroup === 'all') {
+            html.push('<div class="dt-state-group-label">Indian States (' + states.length + ')</div>');
+        }
+        states.forEach(appendOption);
+    }
+    if (uts.length) {
+        if (!q && _dtStatePickerGroup === 'all') {
+            html.push('<div class="dt-state-group-label">Union Territories (' + uts.length + ')</div>');
+        }
+        uts.forEach(appendOption);
+    }
+
+    listEl.innerHTML = html.join('');
+    var selectedBtn = listEl.querySelector('.dt-state-option.is-selected');
+    if (selectedBtn && !q) {
+        try {
+            selectedBtn.scrollIntoView({ block: 'center' });
+        } catch (e) {}
+    }
+}
+
+function openIndiaStatePicker(targetInputId) {
+    _dtStatePickerTargetId = targetInputId || 'custFormState';
+    _dtStatePickerGroup = 'all';
+    _dtStatePickerQuery = '';
+    var sheet = document.getElementById('dtIndiaStatePickerSheet');
+    if (!sheet) return;
+    var searchInput = document.getElementById('dtIndiaStateSearch');
+    var clearBtn = document.getElementById('dtIndiaStateSearchClear');
+    if (searchInput) searchInput.value = '';
+    if (clearBtn) clearBtn.classList.remove('visible');
+    sheet.querySelectorAll('[data-state-group]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-state-group') === 'all');
+    });
+    var target = document.getElementById(_dtStatePickerTargetId);
+    if (target) target.setAttribute('aria-expanded', 'true');
+    sheet.classList.add('active');
+    renderIndiaStateList();
+    setTimeout(function () {
+        if (searchInput) searchInput.focus();
+    }, 120);
+}
+
+function closeIndiaStatePicker() {
+    var sheet = document.getElementById('dtIndiaStatePickerSheet');
+    if (sheet) sheet.classList.remove('active');
+    var target = document.getElementById(_dtStatePickerTargetId);
+    if (target) target.setAttribute('aria-expanded', 'false');
+}
+
+function filterIndiaStates(val) {
+    _dtStatePickerQuery = String(val || '');
+    var clearBtn = document.getElementById('dtIndiaStateSearchClear');
+    if (clearBtn) clearBtn.classList.toggle('visible', _dtStatePickerQuery.trim().length > 0);
+    renderIndiaStateList();
+}
+
+function clearIndiaStateSearch() {
+    var searchInput = document.getElementById('dtIndiaStateSearch');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+    }
+    filterIndiaStates('');
+}
+
+function setIndiaStateGroupFilter(group, btnEl) {
+    _dtStatePickerGroup = group || 'all';
+    var sheet = document.getElementById('dtIndiaStatePickerSheet');
+    if (sheet) {
+        sheet.querySelectorAll('[data-state-group]').forEach(function (b) {
+            b.classList.toggle('active', b === btnEl || b.getAttribute('data-state-group') === _dtStatePickerGroup);
+        });
+    }
+    renderIndiaStateList();
+}
+
+function selectIndiaState(stateName) {
+    var target = document.getElementById(_dtStatePickerTargetId);
+    if (target) {
+        target.value = stateName;
+        handleSmartInputChange(target);
+        try {
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (e) {}
+    }
+    closeIndiaStatePicker();
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var sheet = document.getElementById('dtIndiaStatePickerSheet');
+        if (sheet && sheet.classList.contains('active')) {
+            e.stopPropagation();
+            closeIndiaStatePicker();
+        }
+    }
+});
+
 function handleSmartPinAutoFill(pinVal) {
     var cleanPin = (pinVal || '').trim();
-    if (cleanPin.length === 6) {
-        var cityInput = document.getElementById('custFormCity');
-        var stateInput = document.getElementById('custFormState');
-        if (cleanPin.startsWith('395') || cleanPin.startsWith('394')) {
-            if (cityInput && !cityInput.value) cityInput.value = 'Surat';
-            if (stateInput && !stateInput.value) stateInput.value = 'Gujarat';
-        } else if (cleanPin.startsWith('380') || cleanPin.startsWith('382')) {
-            if (cityInput && !cityInput.value) cityInput.value = 'Ahmedabad';
-            if (stateInput && !stateInput.value) stateInput.value = 'Gujarat';
-        } else if (cleanPin.startsWith('400')) {
-            if (cityInput && !cityInput.value) cityInput.value = 'Mumbai';
-            if (stateInput && !stateInput.value) stateInput.value = 'Maharashtra';
-        }
+    if (cleanPin.length !== 6) return;
+    var cityInput = document.getElementById('custFormCity');
+    var stateInput = document.getElementById('custFormState');
+    var p3 = cleanPin.slice(0, 3);
+    var p2 = cleanPin.slice(0, 2);
+    var city = '';
+    var state = '';
+    if (p3 === '395' || p3 === '394') { city = 'Surat'; state = 'Gujarat'; }
+    else if (p3 === '380' || p3 === '382') { city = 'Ahmedabad'; state = 'Gujarat'; }
+    else if (p3 === '390' || p3 === '391') { city = 'Vadodara'; state = 'Gujarat'; }
+    else if (p3 === '360') { city = 'Rajkot'; state = 'Gujarat'; }
+    else if (p3 === '302' || p3 === '303') { city = 'Jaipur'; state = 'Rajasthan'; }
+    else if (p3 === '342') { city = 'Jodhpur'; state = 'Rajasthan'; }
+    else if (p3 === '313') { city = 'Udaipur'; state = 'Rajasthan'; }
+    else if (p3 === '110') { city = 'New Delhi'; state = 'Delhi'; }
+    else if (p3 === '400' || p3 === '401') { city = 'Mumbai'; state = 'Maharashtra'; }
+    else if (p3 === '411' || p3 === '412') { city = 'Pune'; state = 'Maharashtra'; }
+    else if (p3 === '560') { city = 'Bengaluru'; state = 'Karnataka'; }
+    else if (p3 === '600') { city = 'Chennai'; state = 'Tamil Nadu'; }
+    else if (p3 === '500') { city = 'Hyderabad'; state = 'Telangana'; }
+    else if (p3 === '700') { city = 'Kolkata'; state = 'West Bengal'; }
+    else if (p3 === '226') { city = 'Lucknow'; state = 'Uttar Pradesh'; }
+    else if (p3 === '201') { city = 'Noida'; state = 'Uttar Pradesh'; }
+    else if (p3 === '452') { city = 'Indore'; state = 'Madhya Pradesh'; }
+    else if (p3 === '462') { city = 'Bhopal'; state = 'Madhya Pradesh'; }
+    else if (p3 === '800') { city = 'Patna'; state = 'Bihar'; }
+    else if (p2 === '30' || p2 === '31' || p2 === '32' || p2 === '33' || p2 === '34') state = 'Rajasthan';
+    else if (p2 === '36' || p2 === '37' || p2 === '38' || p2 === '39') state = 'Gujarat';
+    else if (p2 === '40' || p2 === '41' || p2 === '42' || p2 === '43' || p2 === '44') state = 'Maharashtra';
+    else if (p2 === '45' || p2 === '46' || p2 === '47' || p2 === '48') state = 'Madhya Pradesh';
+    else if (p2 === '50') state = 'Telangana';
+    else if (p2 === '51' || p2 === '52' || p2 === '53') state = 'Andhra Pradesh';
+    else if (p2 === '56' || p2 === '57' || p2 === '58' || p2 === '59') state = 'Karnataka';
+    else if (p2 === '60' || p2 === '61' || p2 === '62' || p2 === '63' || p2 === '64') state = 'Tamil Nadu';
+    else if (p2 === '67' || p2 === '68' || p2 === '69') state = 'Kerala';
+    else if (p2 === '70' || p2 === '71' || p2 === '72' || p2 === '73' || p2 === '74') state = 'West Bengal';
+    else if (p2 === '14' || p2 === '15' || p2 === '16') state = 'Punjab';
+    else if (p2 === '12' || p2 === '13') state = 'Haryana';
+    else if (p2 === '20' || p2 === '21' || p2 === '22' || p2 === '23' || p2 === '24' || p2 === '25' || p2 === '26' || p2 === '27' || p2 === '28') state = 'Uttar Pradesh';
+    else if (p2 === '75' || p2 === '76' || p2 === '77') state = 'Odisha';
+    else if (p2 === '78') state = 'Assam';
+    else if (p2 === '80' || p2 === '81' || p2 === '82' || p2 === '84' || p2 === '85') state = 'Bihar';
+    else if (p2 === '83') state = 'Jharkhand';
+    else if (p2 === '49') state = 'Chhattisgarh';
+    else if (p2 === '18' || p2 === '19') state = 'Jammu and Kashmir';
+    else if (p2 === '17') state = 'Himachal Pradesh';
+
+    if (city && cityInput && !cityInput.value.trim()) {
+        cityInput.value = city;
+        handleSmartInputChange(cityInput);
+    }
+    if (state && stateInput && !stateInput.value.trim()) {
+        stateInput.value = state;
+        handleSmartInputChange(stateInput);
     }
 }
 
@@ -8720,6 +8966,13 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.syncCustTagChips = syncCustTagChips;
     window.insertCustNotePrompt = insertCustNotePrompt;
     window.handleSmartPinAutoFill = handleSmartPinAutoFill;
+    window.openIndiaStatePicker = openIndiaStatePicker;
+    window.closeIndiaStatePicker = closeIndiaStatePicker;
+    window.filterIndiaStates = filterIndiaStates;
+    window.clearIndiaStateSearch = clearIndiaStateSearch;
+    window.setIndiaStateGroupFilter = setIndiaStateGroupFilter;
+    window.selectIndiaState = selectIndiaState;
+    window.normalizeIndiaStateName = normalizeIndiaStateName;
     window.handleSmartInputChange = handleSmartInputChange;
     window.clearSmartInput = clearSmartInput;
     window.openResellerQuickOrderDrawer = openResellerQuickOrderDrawer;

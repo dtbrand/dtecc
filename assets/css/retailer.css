@@ -437,30 +437,39 @@ body {
 }
 
 /* 1-Tap Clear Button positioned next to the Animated Right Icon */
-.ws-luxury-search-clear,
-.ws-input-clear-btn {
+.ws-luxury-search-clear {
     z-index: 3;
     position: absolute;
     right: 36px !important;
     top: 50%;
     transform: translateY(-50%);
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: #e8e0d0;
-    color: #69562a;
-    border: none;
+    background: #efe7d4;
+    color: #6b5322;
+    border: 1px solid #dfd2b5;
     cursor: pointer;
     display: none;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
-    font-weight: 800;
+    padding: 0;
+    line-height: 0;
     transition: all 0.18s ease;
 }
-.ws-luxury-search-clear:hover,
-.ws-input-clear-btn:hover {
+.ws-luxury-search-clear svg {
+    position: static !important;
+    transform: none !important;
+    width: 11px !important;
+    height: 11px !important;
+    display: block !important;
+    stroke: currentColor !important;
+    stroke-width: 2.6 !important;
+    pointer-events: none !important;
+}
+.ws-luxury-search-clear:hover {
     background: var(--ws-gold-primary, #8a681f);
+    border-color: var(--ws-gold-primary, #8a681f);
     color: #ffffff;
 }
 
