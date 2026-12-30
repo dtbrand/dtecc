@@ -653,7 +653,7 @@ await check('V2-04', 'moveAllWishlistToBag has ZERO blanket clear in shared draw
         assert.equal(/action:\s*['"]clear['"]/.test(sFn), false);
         assert.match(sFn, /needsSize/);
     } else {
-        assert.match(shopHtml, /<script src="\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"]*)?"><\/script>/);
+        assert.match(shopHtml, /<script src="\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"]*)?"(?:\s+defer)?><\/script>/);
     }
 });
 

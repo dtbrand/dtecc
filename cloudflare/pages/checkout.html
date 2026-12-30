@@ -443,7 +443,7 @@ window.DT_SAVED_ADDRESSES = [];
 <!-- ════════════════════════════════════════════════════
      CHECKOUT CONTROLLER SCRIPT
 ════════════════════════════════════════════════════ -->
-<script src="/assets/js/dt-shared-checkout-modal.js?v=ex1"></script>
+<script src="/assets/js/dt-shared-checkout-modal.js?v=ex1" defer></script>
 
 <script>
 // On standalone checkout page, enforce login gate (matching modal openCheckout) so guests cannot deduct stock & fail 401 on payment
@@ -509,7 +509,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<link rel="stylesheet" href="/assets/css/dt-shared-cart-drawer.css?v=ex2">
+<link rel="stylesheet" href="/assets/css/dt-shared-cart-drawer.css?v=ex2" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/dt-shared-cart-drawer.css?v=ex2"></noscript>
 
 <!-- ════════════ CART DRAWER MODAL ════════════ -->
 <div class="cart-drawer-backdrop" id="cartDrawerModal" aria-hidden="true" role="dialog" aria-label="Shopping Cart Drawer" inert>
@@ -546,8 +546,8 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
-<script src="/assets/js/dt-shared-cart-drawer.js?v=ex2"></script>
-<link rel="stylesheet" href="/assets/css/dt-shared-wishlist-drawer.css?v=ex2">
+<script src="/assets/js/dt-shared-cart-drawer.js?v=ex2" defer></script>
+<link rel="stylesheet" href="/assets/css/dt-shared-wishlist-drawer.css?v=ex2" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/assets/css/dt-shared-wishlist-drawer.css?v=ex2"></noscript>
 
 <!-- ════════════ WISHLIST DRAWER MODAL ════════════ -->
 <div class="wishlist-drawer-backdrop" id="wishlistDrawerModal" aria-hidden="true" role="dialog" aria-label="Wishlist Drawer" inert>
@@ -569,7 +569,7 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
-<script src="/assets/js/dt-shared-wishlist-drawer.js?v=ex2"></script>
+<script src="/assets/js/dt-shared-wishlist-drawer.js?v=ex2" defer></script>
 <script src="/assets/js/dt-cart-sync.js?v=role11" defer></script>
 
 </body>
