@@ -351,7 +351,12 @@
             body: JSON.stringify(payload),
         })
             .then(function (r) {
-                return r.json();
+                return r.json().catch(function () { return null; }).then(function (data) {
+                    if (!r.ok) {
+                        return { success: false, message: (data && (data.message || data.error)) || ('Server error (' + r.status + ') updating link.') };
+                    }
+                    return data;
+                });
             })
             .then(function (res) {
                 if (btn) {

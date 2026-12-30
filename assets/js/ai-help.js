@@ -830,7 +830,7 @@
         if (!_catalogCache) {
             grid.innerHTML = '<div class="dtcc-empty" style="grid-column:1/-1;">Loading live DT Brand\'s catalogue...</div>';
             try {
-                var res = await fetch('/api/products.php?limit=24', { credentials: 'same-origin', cache: 'no-store' });
+                var res = await fetch('/api/products.php?limit=24', { credentials: 'same-origin', cache: 'default' });
                 var data = await res.json().catch(function () { return null; });
                 _catalogCache = (data && Array.isArray(data.products)) ? data.products : [];
             } catch {

@@ -250,7 +250,7 @@
             var isAct = inStk && defaultColor && c.toLowerCase().trim() === defaultColor.toLowerCase().trim();
             if (cImg) {
                 return '<button type="button" class="pdp-color-btn pdp-color-photo-btn' + (isAct ? ' active' : '') + (!inStk ? ' is-oos' : '') + '" data-color="' + escQv(c) + '" data-color-img="' + escQv(cImg) + '" title="' + escQv(c) + (!inStk ? ' (Out of stock)' : '') + '" aria-label="' + escQv(c) + '" aria-disabled="' + (inStk ? 'false' : 'true') + '">' +
-                    '<img src="' + escQv(cImg) + '" alt="' + escQv(c) + '" onerror="this.style.display=\'none\';this.parentNode.style.backgroundColor=\'' + escQv(hex) + '\';" loading="lazy" />' +
+                    '<img src="' + escQv(cImg) + '" alt="' + escQv(c) + '" onerror="this.onerror=null;this.style.display=\'none\';this.parentNode.style.backgroundColor=\'' + escQv(hex) + '\';" loading="lazy" />' +
                     (!inStk ? '<span class="qv-color-oos-tag" aria-hidden="true">OUT</span>' : '') +
                 '</button>';
             }

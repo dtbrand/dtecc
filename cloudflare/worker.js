@@ -1493,7 +1493,7 @@ ${pdpBootstrapLines}
         const pdpHeroSlidesHtml = pdpImgs
             .map(
                 (src, idx) =>
-                    `<div class="pdp-slide" data-idx="${idx}"><img src="${escapeHtml(src)}" alt="${escapeHtml(String(pdpProduct.title || pdpProduct.name || "DT Brand's Product"))} - View ${idx + 1}" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy"'} /></div>`
+                    `<div class="pdp-slide" data-idx="${idx}"><img src="${escapeHtml(src)}" alt="${escapeHtml(String(pdpProduct.title || pdpProduct.name || "DT Brand's Product"))} - View ${idx + 1}" width="800" height="800" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ' loading="lazy"'} /></div>`
             )
             .join('');
         const pdpMainImg = pdpImgs[0] || '/assets/images/no-image.svg';
@@ -1510,7 +1510,7 @@ ${pdpBootstrapLines}
                 const rpImg = String(rp.image || rp.primary_image || '/assets/images/no-image.svg');
                 const rpTitle = String(rp.title || rp.name || 'Saree');
                 const rpCat = String(rp.category || rp.category_name || '');
-                return `<a href="/product.php?id=${Number(rp.id)}" class="pdp-rel-card" data-product-id="${Number(rp.id)}"><div class="pdp-rel-img-wrap"><div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div><img src="${escapeHtml(rpImg)}" alt="${escapeHtml(rpTitle)}" loading="lazy" decoding="async" /></div><div class="pdp-rel-body">${rpDisc > 0 ? `<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">${rpDisc}% OFF</span></div>` : ''}<h3 class="pdp-rel-title">${escapeHtml(rpTitle)}</h3><div class="pdp-rel-price-row"><span class="pdp-rel-price">₹${rpPrice.toLocaleString('en-IN')}</span>${rpMrp > rpPrice ? `<span class="pdp-rel-mrp">₹${rpMrp.toLocaleString('en-IN')}</span>` : ''}</div></div></a>`;
+                return `<a href="/product.php?id=${Number(rp.id)}" class="pdp-rel-card" data-product-id="${Number(rp.id)}"><div class="pdp-rel-img-wrap"><div class="pdp-rel-avail-tag"><span class="pdp-rel-avail-dot"></span><span>Available</span></div><img src="${escapeHtml(rpImg)}" alt="${escapeHtml(rpTitle)}" width="800" height="800" loading="lazy" decoding="async" /></div><div class="pdp-rel-body">${rpDisc > 0 ? `<div class="pdp-rel-cat-row"><span class="pdp-rel-disc-pill">${rpDisc}% OFF</span></div>` : ''}<h3 class="pdp-rel-title">${escapeHtml(rpTitle)}</h3><div class="pdp-rel-price-row"><span class="pdp-rel-price">₹${rpPrice.toLocaleString('en-IN')}</span>${rpMrp > rpPrice ? `<span class="pdp-rel-mrp">₹${rpMrp.toLocaleString('en-IN')}</span>` : ''}</div></div></a>`;
             })
             .join('');
 
@@ -1768,7 +1768,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi13');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-quick-view.js?v=ex5');
+        '/assets/js/dt-shared-quick-view.js?v=ex6');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-drawer-helpers.js?v=dh2');
     html = html.replace(/\/assets\/js\/dt-shared-hd-download\.js(?:\?[^"']*)?/g,
@@ -1788,7 +1788,11 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
         '/assets/js/header.js?v=hdr4');
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
-        '/assets/js/ai-help.js?v=ai3');
+        '/assets/js/ai-help.js?v=ai4');
+    html = html.replace(/\/assets\/js\/dt-pdf-invoice\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-pdf-invoice.js?v=uni4');
+    html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
+        '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-b2b-core.js?v=wlt18');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,

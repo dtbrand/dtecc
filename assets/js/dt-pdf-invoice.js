@@ -131,11 +131,9 @@
             return Promise.resolve(cachedSeller);
         }
         if (!sellerPromise) {
-            sellerPromise = fetch('/api/content.php', { cache: 'no-store', credentials: 'same-origin' })
+            sellerPromise = fetch('/api/content.php', { cache: 'default', credentials: 'same-origin' })
                 .then(function (r) {
-                    return r.json().catch(function () {
-                        return null;
-                    });
+                    return r.ok ? r.json().catch(function () { return null; }) : null;
                 })
                 .then(function (res) {
                     var pc = res && res.public_contact ? res.public_contact : null;
