@@ -801,25 +801,42 @@ body.qv-modal-open #dtMobileBottomNav {
 .m-perk-item { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--mid-text, #5A5348); font-weight: 500; }
 .m-perk-item svg { width: 14px; height: 14px; stroke: var(--dark-gold, #8A681F); fill: none; stroke-width: 2; flex-shrink: 0; }
 
-/* ── Product Details & Size Chart Backdrop & Content ── */
+/* ── Product Details & Size Chart Backdrop & Content (Wave 199: Zero-Leak Mobile Sheet) ── */
 .product-details-backdrop {
-    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(24, 20, 16, 0.80); backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 1000002 !important; opacity: 0; visibility: hidden;
-    pointer-events: none;
-    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1); padding: 12px;
+    position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+    background: rgba(15, 12, 8, 0.78) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important;
+    display: none !important; align-items: flex-end !important; justify-content: center !important;
+    z-index: 1000050 !important; opacity: 0 !important; visibility: hidden !important;
+    pointer-events: none !important;
+    transition: opacity 0.24s ease, visibility 0.24s ease !important; padding: 0 !important;
 }
-.product-details-backdrop.active { opacity: 1; visibility: visible; pointer-events: auto; }
+.product-details-backdrop.active { display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
 
 .product-details-content {
-    background: linear-gradient(180deg, #FFFFFF 0%, #FAF6EE 100%); width: 100%; max-width: 600px;
-    border-radius: 16px; border: 1.5px solid rgba(138,104,31,0.35);
-    border-top: 4px solid var(--dark-gold, #8A681F);
-    box-shadow: 0 24px 48px rgba(0,0,0,0.3); overflow: hidden;
-    transform: translateY(24px) scale(0.96); transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    background: linear-gradient(175deg, #fffdf9 0%, #f8f2e4 100%) !important; width: 100% !important; max-width: 600px !important;
+    max-height: 90dvh !important; display: flex !important; flex-direction: column !important;
+    border-radius: 22px 22px 0 0 !important; border: 1.5px solid rgba(212,175,55,0.6) !important; border-bottom: none !important;
+    box-shadow: 0 -18px 50px rgba(0,0,0,0.42) !important; overflow: hidden !important;
+    transform: translateY(24px) !important; transition: transform 0.24s ease !important;
 }
-.product-details-backdrop.active .product-details-content { transform: translateY(0) scale(1); }
+.product-details-backdrop.active .product-details-content { transform: translateY(0) !important; }
+@media (min-width: 640px) {
+    .product-details-backdrop { align-items: center !important; padding: 18px !important; }
+    .product-details-content { border-radius: 22px !important; border-bottom: 1.5px solid rgba(212,175,55,0.6) !important; max-height: 88dvh !important; }
+}
+.pd-body { flex: 1 !important; min-height: 0 !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; }
+.pd-action-footer {
+    flex-shrink: 0 !important; display: grid !important; grid-template-columns: 1fr 1.35fr !important; gap: 8px !important;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #fffaf0 !important; border-top: 1px solid #e7dcc4 !important;
+}
+.pd-action-btn {
+    min-height: 44px !important; border-radius: 999px !important; font-size: 0.8rem !important; font-weight: 800 !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 6px !important;
+    text-decoration: none !important; cursor: pointer !important; border: none !important; touch-action: manipulation !important;
+}
+.pd-action-btn.secondary { background: #fffdf8 !important; border: 1.3px solid #d9ccb0 !important; color: #4a3e2c !important; }
+.pd-action-btn.primary { background: linear-gradient(135deg, #1d1710 0%, #5c4316 55%, #9a701e 100%) !important; border: 1.2px solid #d4af37 !important; color: #fef3c7 !important; }
 
 .pd-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 2px solid var(--dark-gold, #8A681F); background: #FFFFFF; }
 .pd-title { font-family: var(--font-serif, 'Cinzel', serif); font-size: clamp(1rem, 2.5vw, 1.25rem); color: var(--dark-gold, #8A681F); font-weight: 700; margin: 0; }

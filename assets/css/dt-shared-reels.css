@@ -192,31 +192,36 @@ body.reels-open .dt-ai-launcher {
     flex-shrink: 0;
 }
 .reels-icon-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: rgba(18, 15, 11, 0.58);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.34);
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    border-radius: 50% !important;
+    background: rgba(18, 15, 11, 0.78) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border: 1.4px solid rgba(212, 175, 55, 0.65) !important;
+    color: #fef3c7 !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease !important;
 }
-.reels-icon-btn:active { transform: scale(0.92); }
+.reels-icon-btn:active { transform: scale(0.92) !important; }
 .reels-icon-btn:hover {
-    background: rgba(197, 160, 40, 0.85);
-    border-color: #f8de88;
+    background: rgba(138, 104, 31, 0.92) !important;
+    border-color: #fde68a !important;
+    color: #ffffff !important;
 }
 .reels-icon-btn svg {
-    width: 17px;
-    height: 17px;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    fill: none;
+    width: 17px !important;
+    height: 17px !important;
+    stroke: #fef3c7 !important;
+    stroke-width: 2.3 !important;
+    fill: none !important;
+    display: block !important;
 }
 
 /* Vertical Snap Track (Instagram feel) */

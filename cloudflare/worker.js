@@ -1867,7 +1867,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-checkout-modal.js?v=upi17');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-quick-view.js?v=ex6');
+        '/assets/js/dt-shared-quick-view.js?v=ex7');
+    html = html.replace(/\/assets\/css\/dt-shared-quick-view\.css(?:\?[^"']*)?/g,
+        '/assets/css/dt-shared-quick-view.css?v=qv5');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-drawer-helpers.js?v=dh2');
     html = html.replace(/\/assets\/js\/dt-shared-hd-download\.js(?:\?[^"']*)?/g,
@@ -1901,7 +1903,7 @@ ${pdpBootstrapLines}
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
     }
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
-        '/assets/css/footer.css?v=crm43');
+        '/assets/css/footer.css?v=crm44');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
         '/assets/css/reseller.css?v=lc21');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
@@ -1921,7 +1923,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-footer-live.js?v=fl3');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
-        '/assets/css/dt-shared-reels.css?v=v4b');
+        '/assets/css/dt-shared-reels.css?v=v4c');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd19" defer></script>');
     } else {

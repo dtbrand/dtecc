@@ -1211,7 +1211,133 @@
             '<div class="pd-guide-note"><strong>Fit Tip:</strong> Measure around the fullest part of your bust &amp; waist comfortably. Between sizes? Pick one size up for relaxed ethnic comfort.</div>';
     }
 
-    /* Full Product Details & Size Chart Modal Controller */
+    /* Full Product Details & Size Chart Modal Controller (Wave 199: Real D1 Mapping + Zero Fake Defaults) */
+    function renderProductDetailsDom(modal, p, activeSize) {
+        var mergedHexMap = Object.assign({}, colorHexMap, p.color_hex_map || {});
+        var prodTitle = p.name || p.title || 'Product Details';
+        var effPrice = Number(resolveQvPrice(p) || p.price || p.sale_price || p.reseller_price || p.wholesale_price || p.retailer_price || p.mrp || 0);
+        var mrpVal = Number(p.mrp || p.old_price || 0);
+        var discPct = mrpVal > effPrice && effPrice > 0 ? Math.round(((mrpVal - effPrice) / mrpVal) * 100) : Number(p.discount || 0);
+
+        var titleEl = document.getElementById('pdTitle');
+        if (titleEl) titleEl.textContent = prodTitle;
+        var catEl = document.getElementById('pdCategory');
+        if (catEl) {
+            catEl.textContent = (p.category_name || p.category || 'Ethnic Wear') + ' • DT Brand\'s' + (p.sku ? (' • ' + p.sku) : '');
+        }
+        var imgEl = document.getElementById('pdImg');
+        var heroImg = p.primary_image || p.image || (Array.isArray(p.images) && p.images[0]) || '/assets/images/no-image.svg';
+        if (imgEl) {
+            imgEl.src = heroImg;
+            imgEl.alt = prodTitle;
+        }
+        var priceEl = document.getElementById('pdPrice');
+        if (priceEl) priceEl.textContent = effPrice > 0 ? ('₹' + Number(effPrice).toLocaleString('en-IN')) : 'Price on Request';
+
+        var oldPriceEl = document.getElementById('pdOldPrice');
+        if (oldPriceEl) {
+            if (mrpVal > effPrice && effPrice > 0) {
+                oldPriceEl.textContent = '₹' + Number(mrpVal).toLocaleString('en-IN');
+                oldPriceEl.style.display = 'inline';
+            } else {
+                oldPriceEl.style.display = 'none';
+            }
+        }
+
+        var discountEl = document.getElementById('pdDiscountVal');
+        if (discountEl) {
+            if (discPct > 0) {
+                discountEl.textContent = discPct + '% OFF';
+                discountEl.style.display = 'inline-block';
+            } else {
+                discountEl.textContent = 'Atelier Direct';
+                discountEl.style.display = effPrice > 0 ? 'inline-block' : 'none';
+            }
+        }
+
+        // Real variants-first extraction so Colors & Sizes never contradict specs!
+        var activeVars = Array.isArray(p.variants)
+            ? p.variants.filter(function(v) { return v && String(v.status || 'active').toLowerCase() === 'active'; })
+            : [];
+        var varSizes = [];
+        var varColors = [];
+        activeVars.forEach(function(v) {
+            var s = String(v.size_name || v.size || '').trim();
+            var c = String(v.color_name || v.color || '').trim();
+            if (s && varSizes.indexOf(s) === -1) varSizes.push(s);
+            if (c && varColors.indexOf(c) === -1) varColors.push(c);
+        });
+        var szs = varSizes.length ? varSizes : parseQvList(p.sizes || p.size, ['Free Size']);
+        var cols = varColors.length ? varColors : parseQvList(p.colors || p.color, []);
+
+        var sizesWrap = document.getElementById('pdSizesWrap');
+        if (sizesWrap) {
+            sizesWrap.innerHTML = szs.map(function(s) { return '<span class="pd-size-pill">' + escQv(s) + '</span>'; }).join('');
+        }
+
+        var colorsWrap = document.getElementById('pdColorsWrap');
+        if (colorsWrap) {
+            if (cols.length) {
+                colorsWrap.parentElement.style.display = '';
+                colorsWrap.innerHTML = cols.map(function(c) {
+                    var hex = mergedHexMap[c] || '#8A681F';
+                    return '<span class="pd-size-pill" style="display:inline-flex; align-items:center; gap:5px;"><span style="width:8px; height:8px; border-radius:50%; background:' + escQv(hex) + '; display:inline-block; border:1px solid rgba(0,0,0,0.2);"></span>' + escQv(c) + '</span>';
+                }).join('');
+            } else {
+                colorsWrap.parentElement.style.display = 'none';
+            }
+        }
+
+        var chartBox = document.getElementById('pdSizeChartBox');
+        var chartWrap = document.getElementById('pdSizeChartTableWrap');
+        if (chartWrap) {
+            var chartHtml = buildSizeChartHtml(p, activeSize);
+            chartWrap.innerHTML = chartHtml;
+            if (chartBox) chartBox.style.display = chartHtml && chartHtml.trim() ? '' : 'none';
+        }
+
+        var descEl = document.getElementById('pdFullDesc');
+        if (descEl) {
+            var rawDesc = String(p.description || '').replace(/^\s*(<br\s*\/?>|\n|\r)+/gi, '').trim();
+            var formattedDesc = formatQvFullDescription(rawDesc);
+            descEl.innerHTML = formattedDesc;
+            var descBox = descEl.closest ? descEl.closest('.pd-desc-box') : null;
+            if (descBox) descBox.style.display = rawDesc ? '' : 'none';
+        }
+
+        var fabricTxt = String(p.fabric || '').trim();
+        var fabValEl = document.getElementById('pdFabricVal');
+        if (fabValEl) fabValEl.textContent = fabricTxt || 'Pure Blend';
+        var specFabEl = document.getElementById('pdSpecFabric');
+        if (specFabEl) specFabEl.textContent = (fabricTxt || '—') + (p.weave ? (' (' + p.weave + ')') : '');
+        var specColEl = document.getElementById('pdSpecColor');
+        if (specColEl) specColEl.textContent = cols.length ? cols.join(', ') : '—';
+        var specCatEl = document.getElementById('pdSpecCategory');
+        if (specCatEl) specCatEl.textContent = p.category_name || p.category || 'Ethnic Wear';
+        var stk = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock === false ? 0 : (Number(p.stock_qty) || 0));
+        var stkEl = document.getElementById('pdStockVal');
+        if (stkEl) {
+            stkEl.textContent = stk > 0 ? ('In Stock (' + stk + ' units ready)') : (p.in_stock === false ? 'Out of Stock' : 'Available on Order');
+        }
+
+        // Sticky mobile action footer (View Product + WhatsApp Share)
+        var contentBox = modal.querySelector('.product-details-content');
+        if (contentBox) {
+            var footer = modal.querySelector('#pdActionFooter');
+            if (!footer) {
+                footer = document.createElement('div');
+                footer.id = 'pdActionFooter';
+                footer.className = 'pd-action-footer';
+                contentBox.appendChild(footer);
+            }
+            var pdUrl = p.id ? ('/product.php?id=' + encodeURIComponent(p.id)) : '/shop.php';
+            var waText = encodeURIComponent('Check out ' + prodTitle + (effPrice > 0 ? (' — ₹' + Number(effPrice).toLocaleString('en-IN')) : '') + '\n' + window.location.origin + pdUrl);
+            footer.innerHTML =
+                '<a class="pd-action-btn secondary" href="https://wa.me/?text=' + waText + '" target="_blank" rel="noopener noreferrer">Share WhatsApp</a>' +
+                '<a class="pd-action-btn primary" href="' + pdUrl + '">Open Full Product</a>';
+        }
+    }
+
     window.openProductDetails = function(id, activeSize) {
         var modal = document.getElementById('productDetailsModal');
         if (!modal) return;
@@ -1224,71 +1350,31 @@
             p = products.find(function(x) { return x && (Number(x.id) === Number(id) || String(x.id) === String(id) || String(x.sku) === String(id)); });
         }
         if (!p) p = window.currentQVProduct;
-        if (!p) return;
+        if (!p && !id) return;
 
-        var mergedHexMap = Object.assign({}, colorHexMap, p.color_hex_map || {});
-        var prodTitle = p.name || p.title || 'Product Details';
-        var effPrice = resolveQvPrice(p);
-        var mrpVal = Number(p.mrp || p.old_price || 0);
-        var discPct = mrpVal > effPrice ? Math.round(((mrpVal - effPrice) / mrpVal) * 100) : Number(p.discount || 0);
-
-        document.getElementById('pdTitle').textContent = prodTitle;
-        document.getElementById('pdCategory').textContent = (p.category_name || p.category || 'Ethnic Wear') + ' • DT Brand\'s Luxury' + (p.sku ? (' • ' + p.sku) : '');
-        document.getElementById('pdImg').src = p.primary_image || p.image || '/assets/images/no-image.svg';
-        document.getElementById('pdPrice').textContent = '₹' + Number(effPrice).toLocaleString('en-IN');
-
-        var oldPriceEl = document.getElementById('pdOldPrice');
-        if (mrpVal > effPrice) {
-            oldPriceEl.textContent = '₹' + Number(mrpVal).toLocaleString('en-IN');
-            oldPriceEl.style.display = 'inline';
-        } else {
-            oldPriceEl.style.display = 'none';
+        var targetId = (p && p.id) || (typeof id !== 'object' ? id : '');
+        if (p) {
+            renderProductDetailsDom(modal, p, activeSize);
         }
-
-        var discountEl = document.getElementById('pdDiscountVal');
-        if (discPct > 0) {
-            discountEl.textContent = discPct + '% OFF';
-            discountEl.style.display = 'inline-block';
-        } else {
-            discountEl.textContent = 'Best Luxury Price';
-        }
-
-        var sizesWrap = document.getElementById('pdSizesWrap');
-        if (sizesWrap) {
-            var szs = parseQvList(p.sizes || p.size, ['Free Size']);
-            sizesWrap.innerHTML = szs.map(function(s) { return '<span class="pd-size-pill">' + escQv(s) + '</span>'; }).join('');
-        }
-
-        var colorsWrap = document.getElementById('pdColorsWrap');
-        var cols = parseQvList(p.colors || p.color, ['Signature Gold']);
-        if (colorsWrap) {
-            colorsWrap.innerHTML = cols.map(function(c) {
-                var hex = mergedHexMap[c] || '#8A681F';
-                return '<span class="pd-size-pill" style="display:inline-flex; align-items:center; gap:5px;"><span style="width:8px; height:8px; border-radius:50%; background:' + escQv(hex) + '; display:inline-block; border:1px solid rgba(0,0,0,0.2);"></span>' + escQv(c) + '</span>';
-            }).join('');
-        }
-
-        var chartWrap = document.getElementById('pdSizeChartTableWrap');
-        if (chartWrap) {
-            chartWrap.innerHTML = buildSizeChartHtml(p, activeSize);
-        }
-
-        var descEl = document.getElementById('pdFullDesc');
-        if (descEl) {
-            descEl.innerHTML = formatQvFullDescription(p.description || '');
-        }
-
-        document.getElementById('pdFabricVal').textContent = p.fabric || 'Pure Silk';
-        document.getElementById('pdSpecFabric').textContent = (p.fabric || 'Pure Silk') + (p.weave ? (' (' + p.weave + ')') : '');
-        document.getElementById('pdSpecColor').textContent = cols.join(', ');
-        document.getElementById('pdSpecCategory').textContent = p.category_name || p.category || 'Ethnic Wear';
-        var stk = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock === false ? 0 : 20);
-        document.getElementById('pdStockVal').textContent = stk > 0 ? ('In Stock (' + stk + ' units ready to ship)') : 'Out of Stock';
-
         modal.removeAttribute('inert');
         modal.classList.add('active');
         modal.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
+
+        // Always hydrate fresh from D1 if product missing, price is 0, or variants/description empty
+        if (targetId && (!p || !resolveQvPrice(p) || !p.description || !Array.isArray(p.variants) || !p.variants.length)) {
+            fetch('/api/products.php?id=' + encodeURIComponent(targetId), { credentials: 'same-origin' })
+                .then(function(r) { return r.json().catch(function() { return null; }); })
+                .then(function(res) {
+                    if (res && res.success && res.product) {
+                        upsertCatalogCache(res.product);
+                        if (modal.classList.contains('active')) {
+                            renderProductDetailsDom(modal, res.product, activeSize);
+                        }
+                    }
+                })
+                .catch(function() {});
+        }
     };
 
     window.closeProductDetails = function() {

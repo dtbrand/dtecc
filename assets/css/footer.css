@@ -3548,7 +3548,13 @@ body:has(#smartShareOverlay.active) .dt-ai-launcher {
     margin-right: 3px;
 }
 
-/* Elevate Size Chart / Product Details Modal */
+/* Elevate Size Chart / Product Details Modal (Wave 199: Hard-hide when inactive to prevent lazy-CSS leak!) */
+#productDetailsModal:not(.active),
+#reelsModalOverlay:not(.open) {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
 #productDetailsModal .pd-modal-card,
 #productDetailsModal .pd-card,
 #productDetailsModal > div {
