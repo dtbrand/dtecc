@@ -4431,10 +4431,15 @@ function syncCrmCustomerToDb(custObj) {
                 custObj.id = res.id;
                 if (typeof renderCrmCustomers === 'function') renderCrmCustomers();
                 if (typeof updateCrmCounts === 'function') updateCrmCounts();
+            } else if (res && res.success === false && typeof showWsToast === 'function') {
+                showWsToast((res.error || res.message || 'Could not sync customer to database.'), 'error');
             }
             return res;
         })
         .catch(function () {
+            if (typeof showWsToast === 'function') {
+                showWsToast('Network issue — customer change could not sync to D1. Please retry.', 'error');
+            }
             return null;
         });
 }
@@ -4777,67 +4782,71 @@ function openCustomerProfileModal(custId) {
     var aov = liveOrdCount > 0 ? Math.round(liveSpend / liveOrdCount) : 0;
 
     if (hero) {
+        var placeTxt = [c.city, c.state].filter(Boolean).join(', ');
         hero.innerHTML = `
-                    <div style="display:flex; align-items:center; gap:14px;">
-                        <div class="crm-avatar-lg">${_dtEscB2b(String(c.name || '?').charAt(0))}</div>
-                        <div>
-                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                <h2 style="margin:0; font-size:1.15rem; font-weight:900; color:var(--ws-text-main);">${_dtEscB2b(c.name)}</h2>
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 200px;">
+                        <div class="crm-avatar-lg">${_dtEscB2b(String(c.name || '?').charAt(0).toUpperCase())}</div>
+                        <div style="min-width:0; flex:1;">
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <h2 style="margin:0; font-size:1.08rem; font-weight:900; color:var(--ws-text-main);">${_dtEscB2b(c.name)}</h2>
                                 ${tagsHtml}
                             </div>
-                            <div style="font-size:0.75rem; color:var(--ws-text-muted); margin-top:3px;">
-                                ${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b([c.city, c.state].filter(Boolean).join(', ') || '—')} &bull; ${_dtEscB2b(c.email || 'N/A')}
+                            <div style="font-size:0.74rem; color:var(--ws-text-muted); margin-top:3px; word-break:break-word;">
+                                ${_dtEscB2b(c.mobile)}${placeTxt ? ' &bull; ' + _dtEscB2b(placeTxt) : ''}${c.email ? ' &bull; ' + _dtEscB2b(c.email) : ''}
                             </div>
                         </div>
                     </div>
-                    <div style="display:flex; gap:16px; background:#FFFFFF; padding:10px 16px; border-radius:10px; border:1px solid var(--ws-border);">
-                        <div style="text-align:center;">
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted); font-weight:700;">TOTAL SPEND</div>
-                            <div style="font-size:1.05rem; font-weight:900; color:var(--ws-gold-primary);">₹${Math.round(liveSpend).toLocaleString('en-IN')}</div>
+                    <div class="crm-hero-kpi-strip">
+                        <div class="crm-hero-kpi-cell">
+                            <div style="font-size:0.60rem; color:var(--ws-text-muted); font-weight:800; letter-spacing:0.03em;">TOTAL SPEND</div>
+                            <div style="font-size:0.98rem; font-weight:900; color:var(--ws-gold-primary);">₹${Math.round(liveSpend).toLocaleString('en-IN')}</div>
                         </div>
-                        <div style="text-align:center; border-left:1px solid var(--ws-border); padding-left:14px;">
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted); font-weight:700;">PROFIT EARNED</div>
-                            <div style="font-size:1.05rem; font-weight:900; color:#047857;">₹${Math.round(liveProfit).toLocaleString('en-IN')}</div>
+                        <div class="crm-hero-kpi-cell">
+                            <div style="font-size:0.60rem; color:var(--ws-text-muted); font-weight:800; letter-spacing:0.03em;">PROFIT</div>
+                            <div style="font-size:0.98rem; font-weight:900; color:#047857;">₹${Math.round(liveProfit).toLocaleString('en-IN')}</div>
                         </div>
-                        <div style="text-align:center; border-left:1px solid var(--ws-border); padding-left:14px;">
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted); font-weight:700;">AOV (${liveOrdCount})</div>
-                            <div style="font-size:1.05rem; font-weight:800; color:var(--ws-text-main);">₹${aov.toLocaleString('en-IN')}</div>
+                        <div class="crm-hero-kpi-cell">
+                            <div style="font-size:0.60rem; color:var(--ws-text-muted); font-weight:800; letter-spacing:0.03em;">AOV (${liveOrdCount})</div>
+                            <div style="font-size:0.98rem; font-weight:800; color:var(--ws-text-main);">₹${aov.toLocaleString('en-IN')}</div>
                         </div>
                     </div>
                 `;
     }
 
     if (ribbon) {
+        var telSafe = dtPhone10(c.mobile || c.whatsapp || '');
+        var cidNum = Number(c.id) || 0;
         ribbon.innerHTML = `
-                    <button class="crm-btn-action wa" onclick="sendCustomerWhatsAppMessage(${c.id})" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                        <span>WhatsApp Customer</span>
-                    </button>
-                    <a href="tel:${c.mobile}" class="crm-btn-action" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-                        <span>Call</span>
-                    </a>
-                    <button class="crm-btn-action primary" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(${c.id});" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        <span>New Order</span>
-                    </button>
-                    <button class="crm-btn-action" onclick="openRepeatOrderModal(${c.id})">
-                        Repeat Order
-                    </button>
-                    <button class="crm-btn-action" onclick="openAddNoteModal(${c.id})" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                        <span>Add Note</span>
-                    </button>
-                    <button class="crm-btn-action" onclick="openScheduleFollowupModal(${c.id})" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                        <span>Add Follow-up</span>
-                    </button>
-                    <button class="crm-btn-action" onclick="openAddCustomerModal(${c.id})" style="display:inline-flex; align-items:center; gap:5px;">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                        <span>Edit Customer</span>
-                    </button>
+                    <div class="crm-action-row-primary">
+                        <button type="button" class="crm-btn-action wa" onclick="sendCustomerWhatsAppMessage(${cidNum})">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                            <span>WhatsApp</span>
+                        </button>
+                        <a href="tel:${telSafe ? '+91' + telSafe : ''}" class="crm-btn-action">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                            <span>Call</span>
+                        </a>
+                        <button type="button" class="crm-btn-action primary" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(${cidNum});">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                            <span>New Order</span>
+                        </button>
+                    </div>
+                    <div class="crm-action-row-tools">
+                        <button type="button" class="crm-btn-action" onclick="closeCustomerProfileModal(); viewCustomerOrdersInTab(${cidNum});">Orders</button>
+                        <button type="button" class="crm-btn-action" onclick="shareCatalogToCustomer(${cidNum})">Catalog</button>
+                        <button type="button" class="crm-btn-action" onclick="exportCustomerReport(${cidNum})">Report</button>
+                        <button type="button" class="crm-btn-action" onclick="openRepeatOrderModal(${cidNum})">Repeat</button>
+                        <button type="button" class="crm-btn-action" onclick="openAddNoteModal(${cidNum})">+ Note</button>
+                        <button type="button" class="crm-btn-action" onclick="openScheduleFollowupModal(${cidNum})">Follow-up</button>
+                        <button type="button" class="crm-btn-action" onclick="openAddCustomerModal(${cidNum})">Edit</button>
+                        <button type="button" class="crm-btn-action danger" onclick="deleteCrmCustomer(${cidNum})">Delete</button>
+                    </div>
                 `;
     }
+
+    // Reset active sub-tab back to Order History cleanly on every open
+    var firstTabBtn = document.querySelector('#crmProfileNav .crm-profile-tab');
+    switchProfileTab('orders', firstTabBtn);
 
     // Update badge counts
     var notesBadge = document.getElementById('profNotesBadge');
@@ -5031,10 +5040,130 @@ function renderProfileLedgerTab(c) {
             `;
 }
 
+function deleteCrmCustomer(custId) {
+    var customers = getResellerCustomers();
+    var c = customers.find(function (x) { return String(x.id) === String(custId); });
+    if (!c) return;
+    var doDel = function () {
+        fetch('/api/reseller.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: dtJsonHeaders(),
+            body: JSON.stringify({
+                action: 'delete_crm_customer',
+                csrf_token: dtGetCsrfToken(),
+                id: Number(c._dbId || c.id || 0),
+            }),
+        })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+            .then(function (resp) {
+                if (!resp.ok || !resp.body || resp.body.success !== true) {
+                    throw new Error((resp.body && (resp.body.error || resp.body.message)) || 'Delete failed.');
+                }
+                window.resellerCrmContacts = getResellerCustomers().filter(function (x) {
+                    return String(x.id) !== String(custId);
+                });
+                closeCustomerProfileModal();
+                renderCrmCustomers();
+                updateCrmCounts();
+                if (typeof filterOrdersTable === 'function') filterOrdersTable();
+                if (typeof renderFollowupsTable === 'function') renderFollowupsTable();
+                if (typeof populateRecommendationSelect === 'function') populateRecommendationSelect();
+                showWsToast('Customer "' + c.name + '" deleted from D1.');
+            })
+            .catch(function (err) {
+                showWsToast((err && err.message) || 'Could not delete customer.', 'error');
+            });
+    };
+    if (typeof window.dtShowConfirmModal === 'function') {
+        window.dtShowConfirmModal('Delete "' + c.name + '" from your CRM directory? Past order invoices remain safe in D1.', doDel, {
+            title: 'Delete Customer',
+            okText: 'Delete',
+        });
+    } else if (window.confirm('Delete "' + c.name + '" from your CRM directory?')) {
+        doDel();
+    }
+}
+window.deleteCrmCustomer = deleteCrmCustomer;
+
+function shareCatalogToCustomer(custId) {
+    var c = getResellerCustomers().find(function (x) { return String(x.id) === String(custId); });
+    if (!c) return;
+    var phone = dtNormalizeWaPhone(c.whatsapp || c.mobile);
+    if (!phone) {
+        showWsToast('Add a valid WhatsApp number first.', 'error');
+        return;
+    }
+    var senderName = (window.b2bUser && window.b2bUser.name) || 'Your Boutique Partner';
+    var linkUrl =
+        (window.dtPersonalLink && window.dtPersonalLink.url) ||
+        (window.DT_PERSONAL_LINK && window.DT_PERSONAL_LINK.url) ||
+        window.location.origin + '/shop.php';
+    var msg =
+        'Namaste ' + c.name + ' ji!\n\n' +
+        "Browse our latest luxury silk & festive saree catalogue here:\n" +
+        linkUrl + '\n\n' +
+        'Message me your favourite design & colour to book right away!\n— ' + senderName;
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+}
+window.shareCatalogToCustomer = shareCatalogToCustomer;
+
+function exportCustomerReport(custId) {
+    var c = getResellerCustomers().find(function (x) { return String(x.id) === String(custId); });
+    if (!c) return;
+    var custOrders = getOrdersForCrmCustomer(c);
+    if (!custOrders.length) {
+        showWsToast('No orders recorded yet for ' + c.name + ' to export.', 'error');
+        return;
+    }
+    if (window.DT_PDF && typeof window.DT_PDF.downloadReportPdf === 'function') {
+        try {
+            window.DT_PDF.downloadReportPdf(
+                custOrders,
+                { name: c.name, phone: c.mobile, email: c.email || '' },
+                c.name + ' — Order Statement',
+                dtLocalTodayStr()
+            );
+            showWsToast('Customer PDF statement downloaded!');
+            return;
+        } catch {}
+    }
+    var csv = '\uFEFFOrder,Date,Items,Qty,Total,Status\n';
+    custOrders.forEach(function (o) {
+        csv += [o.order_number || o.id, o.date || '', o.productName || '', o.qty || o.items_count || 1, o.total_amount || o.total || 0, o.status || '']
+            .map(safeCsvCell).join(',') + '\n';
+    });
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch {} }, 4000);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'Customer_Statement_' + String(c.name || 'buyer').replace(/[^a-z0-9]+/gi, '_') + '.csv';
+    a.click();
+    showWsToast('Customer statement CSV downloaded!');
+}
+window.exportCustomerReport = exportCustomerReport;
+
+function deleteCustomerNote(custId, noteId) {
+    var customers = getResellerCustomers();
+    var c = customers.find(function (x) { return String(x.id) === String(custId); });
+    if (!c || !Array.isArray(c.notes)) return;
+    c.notes = c.notes.filter(function (n) { return String(n.id) !== String(noteId); });
+    saveResellerCustomers(customers, c);
+    renderProfileNotesTab(c);
+    renderProfileTimelineTab(c);
+    var nb = document.getElementById('profNotesBadge');
+    if (nb) nb.textContent = c.notes.length;
+    showWsToast('Note removed.');
+}
+window.deleteCustomerNote = deleteCustomerNote;
+
 function renderProfileNotesTab(c) {
     var container = document.getElementById('profNotesList');
     if (!container) return;
-    var notes = c.notes || [];
+    var notes = Array.isArray(c.notes) ? c.notes : [];
+    var nb = document.getElementById('profNotesBadge');
+    if (nb) nb.textContent = notes.length;
     if (notes.length === 0) {
         container.innerHTML =
             '<div style="text-align:center; color:var(--ws-text-muted); padding:20px;">No notes yet. Click "+ Add Note" to create one.</div>';
@@ -5043,9 +5172,12 @@ function renderProfileNotesTab(c) {
     container.innerHTML = notes
         .map(function (n) {
             return `
-                    <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 14px;">
-                        <div style="font-size:0.80rem; color:var(--ws-text-main); font-weight:600; line-height:1.4;">${n.text}</div>
-                        <div style="font-size:0.68rem; color:var(--ws-text-muted); margin-top:4px;">${n.date || 'Recently'} &bull; By: <strong>${n.creator || 'Reseller'}</strong></div>
+                    <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:0.80rem; color:var(--ws-text-main); font-weight:600; line-height:1.45; word-break:break-word;">${_dtEscB2b(n.text || '')}</div>
+                            <div style="font-size:0.68rem; color:var(--ws-text-muted); margin-top:4px;">${_dtEscB2b(n.date || 'Recently')} &bull; By: <strong>${_dtEscB2b(n.creator || 'Reseller')}</strong></div>
+                        </div>
+                        <button type="button" onclick="deleteCustomerNote(${Number(c.id) || 0}, ${Number(n.id) || 0})" title="Delete note" aria-label="Delete note" style="background:#FEF2F2; border:1px solid #FECACA; color:#DC2626; border-radius:6px; padding:4px 7px; font-size:0.70rem; font-weight:800; cursor:pointer; flex-shrink:0;">&times;</button>
                     </div>
                 `;
         })
@@ -5055,7 +5187,9 @@ function renderProfileNotesTab(c) {
 function renderProfileFollowupsTab(c) {
     var container = document.getElementById('profFollowupsList');
     if (!container) return;
-    var fList = c.followups || [];
+    var fList = Array.isArray(c.followups) ? c.followups : [];
+    var fb = document.getElementById('profFollowupsBadge');
+    if (fb) fb.textContent = fList.length;
     if (fList.length === 0) {
         container.innerHTML =
             '<div style="text-align:center; color:var(--ws-text-muted); padding:20px;">No scheduled follow-ups. Click "+ Add Follow-up" to schedule one.</div>';
@@ -5063,13 +5197,18 @@ function renderProfileFollowupsTab(c) {
     }
     container.innerHTML = fList
         .map(function (f) {
+            var isDone = String(f.status || '').toLowerCase() === 'completed';
             return `
-                    <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                        <div>
-                            <div style="font-size:0.82rem; font-weight:800; color:var(--ws-text-main);">${_dtEscB2b(f.note)}</div>
-                            <div style="font-size:0.70rem; color:var(--ws-text-muted); margin-top:2px;">${_dtEscB2b(f.date || '')} at ${_dtEscB2b(f.time || '')} &bull; Status: <span class="crm-tag crm-tag-followup">${_dtEscB2b(f.status || 'Pending')}</span></div>
+                    <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:0.82rem; font-weight:800; color:var(--ws-text-main); word-break:break-word;">${_dtEscB2b(f.note || '')}</div>
+                            <div style="font-size:0.70rem; color:var(--ws-text-muted); margin-top:2px;">${_dtEscB2b(f.date || '')} at ${_dtEscB2b(f.time || '')} &bull; <span class="crm-tag" style="${isDone ? 'background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;' : 'background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;'}">${_dtEscB2b(f.status || 'Pending')}</span></div>
                         </div>
-                        <button class="ws-btn ws-btn-secondary ws-btn-sm" onclick="markFollowupCompleted(${c.id}, ${f.id})">Mark Done</button>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <button type="button" class="ws-btn ws-btn-sm" style="background:#16A34A;color:#fff;padding:4px 9px;font-size:0.70rem;" onclick="sendCustomerWhatsAppFollowup(${Number(c.id) || 0}, '${_dtEscB2b(String(f.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">WA</button>
+                            ${!isDone ? `<button type="button" class="ws-btn ws-btn-secondary ws-btn-sm" onclick="markFollowupCompleted(${Number(c.id) || 0}, ${Number(f.id) || 0})">Mark Done</button>` : ''}
+                            <button type="button" onclick="deleteFollowupTask(${Number(c.id) || 0}, ${Number(f.id) || 0})" title="Delete follow-up" aria-label="Delete follow-up" style="background:#FEF2F2;border:1px solid #FECACA;color:#DC2626;border-radius:6px;padding:4px 7px;font-size:0.70rem;font-weight:800;cursor:pointer;">&times;</button>
+                        </div>
                     </div>
                 `;
         })
@@ -5079,25 +5218,45 @@ function renderProfileFollowupsTab(c) {
 function renderProfileTimelineTab(c) {
     var container = document.getElementById('profTimelineList');
     if (!container) return;
-    var custOrders = activeOrdersList.filter(function (o) {
-        return (
-            (o.phone && c.mobile && String(o.phone).indexOf(String(c.mobile).slice(-10)) !== -1) ||
-            (o.customer_name && o.customer_name.toLowerCase() === c.name.toLowerCase())
-        );
+    var events = [];
+    getOrdersForCrmCustomer(c).forEach(function (o) {
+        events.push({
+            sort: String(o.created_at || o.date || ''),
+            title: 'Order #' + (o.order_number || o.id) + ' (' + (o.status || 'Confirmed') + ')',
+            meta: (o.date || o.created_at || 'Recently') + ' • ' + Number(o.items_count || o.qty || 1) + ' Pcs • ₹' + Number(o.total_amount || o.total || 0).toLocaleString('en-IN'),
+            color: '#047857',
+        });
     });
-    if (custOrders.length === 0) {
+    (Array.isArray(c.followups) ? c.followups : []).forEach(function (f) {
+        events.push({
+            sort: String(f.date || ''),
+            title: 'Follow-up: ' + (f.note || 'Reminder'),
+            meta: (f.date || '') + (f.time ? ' ' + f.time : '') + ' • ' + (f.status || 'Pending'),
+            color: '#B45309',
+        });
+    });
+    (Array.isArray(c.notes) ? c.notes : []).forEach(function (n) {
+        events.push({
+            sort: String(n.date || ''),
+            title: 'Note: ' + (n.text || ''),
+            meta: (n.date || 'Recently') + ' • ' + (n.creator || 'Reseller'),
+            color: '#8A681F',
+        });
+    });
+    events.sort(function (a, b) { return b.sort.localeCompare(a.sort); });
+    if (events.length === 0) {
         container.innerHTML =
-            '<div style="text-align:center; color:var(--ws-text-muted); padding:30px;">No customer order timeline recorded yet.</div>';
+            '<div style="text-align:center; color:var(--ws-text-muted); padding:30px;">No customer activity recorded yet.</div>';
         return;
     }
-    container.innerHTML = custOrders
-        .map(function (o) {
+    container.innerHTML = events
+        .map(function (ev) {
             return `
                     <div class="crm-timeline-item">
-                        <div class="crm-timeline-dot" style="display:flex;align-items:center;justify-content:center;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                        <div class="crm-timeline-dot" style="background:${ev.color};display:flex;align-items:center;justify-content:center;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
                         <div class="crm-timeline-content">
-                            <div class="crm-timeline-title">Order #${o.order_number || o.id} (${o.status || 'Confirmed'})</div>
-                            <div class="crm-timeline-time">${o.date || o.created_at || 'Recently'} &bull; ${o.items_count || 1} Pcs</div>
+                            <div class="crm-timeline-title">${_dtEscB2b(ev.title)}</div>
+                            <div class="crm-timeline-time">${_dtEscB2b(ev.meta)}</div>
                         </div>
                     </div>
                 `;
@@ -5124,7 +5283,7 @@ function openAddCustomerModal(editId) {
     if (editId) {
         var customers = getResellerCustomers();
         var c = customers.find(function (x) {
-            return x.id === editId;
+            return String(x.id) === String(editId);
         });
         if (c) {
             if (title) title.innerHTML = '<span>Edit Customer Profile</span>';
@@ -5318,20 +5477,49 @@ function handleSaveCustomerSubmit() {
     var pincode = document.getElementById('custFormPincode').value.trim();
     var tagsRaw = document.getElementById('custFormTags').value.trim();
     var tags = tagsRaw
-        ? tagsRaw.split(',').map(function (t) {
-              return t.trim().toUpperCase();
-          })
+        ? tagsRaw
+              .split(',')
+              .map(function (t) { return t.trim().toUpperCase(); })
+              .filter(Boolean)
         : ['NEW'];
+    if (!tags.length) tags = ['NEW'];
     var notesText = document.getElementById('custFormNotes')
         ? document.getElementById('custFormNotes').value.trim()
         : '';
 
+    var mobile10 = dtPhone10(mobile);
+    if (!name || name.length < 2) {
+        showWsToast('Please enter customer full name.', 'error');
+        return;
+    }
+    if (mobile10.length !== 10) {
+        showWsToast('Please enter a valid 10-digit mobile number.', 'error');
+        return;
+    }
+    if (pincode && !/^\d{6}$/.test(pincode)) {
+        showWsToast('Pincode must be exactly 6 digits.', 'error');
+        return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showWsToast('Please enter a valid email address.', 'error');
+        return;
+    }
+
     var customers = getResellerCustomers();
+    var dup = customers.find(function (x) {
+        return dtPhone10(x.mobile || x.whatsapp) === mobile10 && String(x.id) !== String(formId || '');
+    });
+    if (dup) {
+        showWsToast('A customer with mobile ' + mobile10 + ' already exists (' + dup.name + ').', 'error');
+        return;
+    }
+    mobile = mobile10;
+    whatsapp = dtPhone10(whatsapp) || mobile10;
 
     var editedCust = null;
     if (formId) {
         var c = customers.find(function (x) {
-            return Number(x.id) === Number(formId);
+            return String(x.id) === String(formId);
         });
         if (c) {
             c.name = name;
@@ -5388,6 +5576,10 @@ function handleSaveCustomerSubmit() {
     }
 
     saveResellerCustomers(customers, editedCust);
+    if (currentActiveProfileCustomer && editedCust && String(currentActiveProfileCustomer.id) === String(editedCust.id)) {
+        openCustomerProfileModal(editedCust.id);
+    }
+    if (typeof filterOrdersTable === 'function') filterOrdersTable();
     closeAddCustomerModal();
 
     // Refresh Quick Order customer dropdown & check if quick order is active
@@ -7053,7 +7245,7 @@ function handleSaveNoteSubmit() {
 
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return String(x.id) === String(custId);
     });
     if (c) {
         if (!c.notes) c.notes = [];
@@ -7064,8 +7256,9 @@ function handleSaveNoteSubmit() {
             creator: window.b2bProfile && window.b2bProfile.name ? window.b2bProfile.name : 'Reseller Partner',
         });
         saveResellerCustomers(customers, c);
-        if (currentActiveProfileCustomer && currentActiveProfileCustomer.id === custId) {
+        if (currentActiveProfileCustomer && String(currentActiveProfileCustomer.id) === String(custId)) {
             renderProfileNotesTab(c);
+            renderProfileTimelineTab(c);
         }
     }
 
@@ -7186,6 +7379,10 @@ function handleSaveFollowupSubmit() {
 
     closeScheduleFollowupModal();
     renderFollowupsTable();
+    if (currentActiveProfileCustomer && c && String(currentActiveProfileCustomer.id) === String(c.id)) {
+        renderProfileFollowupsTab(c);
+        renderProfileTimelineTab(c);
+    }
     showWsToast('Follow-up task scheduled for ' + (c ? c.name : 'Customer') + '!');
 }
 
@@ -7201,6 +7398,10 @@ function markFollowupCompleted(custId, fId) {
         if (f) f.status = 'Completed';
         saveResellerCustomers(customers, c);
         renderFollowupsTable();
+        if (currentActiveProfileCustomer && String(currentActiveProfileCustomer.id) === String(c.id)) {
+            renderProfileFollowupsTab(c);
+            renderProfileTimelineTab(c);
+        }
         showWsToast('Follow-up marked as completed!');
     }
 }
@@ -7217,6 +7418,10 @@ function deleteFollowupTask(custId, fId) {
             });
             saveResellerCustomers(customers, c);
             renderFollowupsTable();
+            if (currentActiveProfileCustomer && String(currentActiveProfileCustomer.id) === String(c.id)) {
+                renderProfileFollowupsTab(c);
+                renderProfileTimelineTab(c);
+            }
             showWsToast('Follow-up reminder removed.');
         }
     };

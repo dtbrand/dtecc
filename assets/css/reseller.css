@@ -5790,24 +5790,43 @@ body {
     background: linear-gradient(135deg, #faf6ee 0%, #ffffff 100%);
     border: 1.5px solid var(--ws-gold-border);
     border-radius: 14px;
-    padding: 18px 20px;
-    margin-bottom: 18px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 12px;
+}
+.crm-hero-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    background: #ffffff;
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--ws-border);
+    width: 100%;
+    box-sizing: border-box;
+}
+.crm-hero-kpi-cell {
+    text-align: center;
+    min-width: 0;
+}
+.crm-hero-kpi-cell + .crm-hero-kpi-cell {
+    border-left: 1px solid var(--ws-border);
+    padding-left: 6px;
 }
 .crm-avatar-lg {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background: linear-gradient(135deg, #8a681f 0%, #b45309 100%);
     color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.35rem;
+    font-size: 1.2rem;
     font-weight: 800;
     border: 2px solid #ffffff;
     box-shadow: 0 4px 12px rgba(138, 104, 31, 0.25);
@@ -5815,24 +5834,38 @@ body {
 }
 .crm-action-ribbon {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
-    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.crm-action-row-primary {
+    display: grid;
+    grid-template-columns: 1.2fr 0.9fr 1.2fr;
+    gap: 7px;
+}
+.crm-action-row-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
 }
 .crm-btn-action {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    font-size: 0.76rem;
+    justify-content: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
     font-weight: 700;
-    border-radius: 8px;
+    border-radius: 9px;
     border: 1.2px solid var(--ws-border);
     background: #ffffff;
     color: var(--ws-text-main);
     cursor: pointer;
     transition: all 0.2s ease;
     text-decoration: none;
+    white-space: nowrap;
+    box-sizing: border-box;
 }
 .crm-btn-action:hover {
     border-color: var(--ws-gold-primary);
@@ -5845,37 +5878,116 @@ body {
     border-color: transparent;
 }
 .crm-btn-action.wa {
-    background: #25d366;
+    background: #16a34a;
     color: #ffffff;
     border-color: transparent;
+}
+.crm-btn-action.danger {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fca5a5;
+}
+.crm-btn-action.danger:hover {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #b91c1c;
 }
 
 .crm-profile-nav {
     display: flex;
     gap: 6px;
     border-bottom: 1.5px solid var(--ws-border);
-    padding-bottom: 8px;
-    margin-bottom: 16px;
+    padding: 0 2px 9px;
+    margin-bottom: 14px;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+}
+.crm-profile-nav::-webkit-scrollbar {
+    display: none;
 }
 .crm-profile-tab {
-    padding: 6px 14px;
+    padding: 7px 13px;
     border-radius: 20px;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--ws-text-sub);
     cursor: pointer;
     white-space: nowrap;
-    border: 1px solid transparent;
+    border: 1px solid #e7e1d5;
+    background: #faf8f4;
     transition: all 0.2s ease;
+    scroll-snap-align: start;
+    flex-shrink: 0;
 }
 .crm-profile-tab:hover {
-    background: #faf8f4;
+    background: #f5edd6;
     color: var(--ws-gold-primary);
 }
 .crm-profile-tab.active {
     background: var(--ws-gold-primary);
     color: #ffffff;
+    border-color: var(--ws-gold-primary);
+    box-shadow: 0 2px 8px rgba(138, 104, 31, 0.22);
+}
+
+#resellerCustomerProfileModal.ws-modal-overlay {
+    z-index: 2000400 !important;
+}
+@media (min-width: 769px) {
+    .crm-hero-kpi-strip {
+        width: auto;
+        min-width: 280px;
+        padding: 10px 14px;
+    }
+    .crm-action-row-tools {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+}
+@media (max-width: 768px) {
+    #resellerCustomerProfileModal.ws-modal-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+    #resellerCustomerProfileModal .ws-modal-box {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 92dvh !important;
+        max-height: 92dvh !important;
+        border-radius: 18px 18px 0 0 !important;
+        margin: 0 !important;
+    }
+    #resellerCustomerProfileModal .ws-modal-body {
+        padding: 12px 12px calc(24px + env(safe-area-inset-bottom)) !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    #resellerCustomerProfileModal .ws-catalog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    .crm-profile-hero {
+        padding: 12px;
+        gap: 10px;
+    }
+    .crm-btn-action {
+        font-size: 0.70rem;
+        padding: 6px 6px;
+        min-height: 38px;
+    }
+    #resellerAddCustomerModal .ws-modal-box {
+        max-height: 92dvh !important;
+        width: 100% !important;
+        border-radius: 18px 18px 0 0 !important;
+    }
+    #resellerAddCustomerModal .ws-modal-luxury-body {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        max-height: calc(92dvh - 140px) !important;
+    }
 }
 
 .crm-timeline {
