@@ -157,10 +157,28 @@
         var coinsToNext = remCoins === 0 && totalCoins > 0 ? coinsRate : coinsRate - remCoins;
 
         // Sync top modal cards & dashboard strips accurately (fixing stale "Worth ₹0"!)
+        var isResellerWlt = Boolean(wallet.is_reseller) || Number(wallet.reseller_margin_credited || 0) > 0 || Number(wallet.reseller_margin_pending || 0) > 0;
+        var marginCredited = Number(wallet.reseller_margin_credited || 0);
+        var marginPending = Number(wallet.reseller_margin_pending || 0);
         var mBal = document.getElementById('fullModalWalletBal');
         var mCoins = document.getElementById('fullModalCoinsBal');
         if (mBal) mBal.textContent = '₹' + Math.round(availBal).toLocaleString('en-IN');
         if (mCoins) mCoins.textContent = totalCoins.toLocaleString('en-IN') + ' Coins';
+        var balCard = document.querySelector('#wsFullWalletModal .ws-full-wallet-card:not(.coin)');
+        if (balCard && isResellerWlt) {
+            var oldMSub = balCard.querySelector('.dt-bal-margin-sub');
+            if (!oldMSub) {
+                oldMSub = document.createElement('div');
+                oldMSub.className = 'dt-bal-margin-sub';
+                oldMSub.style.cssText = 'font-size:0.65rem;font-weight:700;margin-top:4px;line-height:1.35;';
+                balCard.appendChild(oldMSub);
+            }
+            oldMSub.innerHTML =
+                '<span style="color:#047857;">Margin Credited: ₹' + Math.round(marginCredited).toLocaleString('en-IN') + '</span>' +
+                (marginPending > 0
+                    ? '<br><span style="color:#B45309;">Pending Delivery: ₹' + Math.round(marginPending).toLocaleString('en-IN') + '</span>'
+                    : '');
+        }
         var dashBal = document.getElementById('walletAvailableBalance');
         var dashCoins = document.getElementById('walletTotalCoins');
         if (dashBal) dashBal.textContent = '₹' + Math.round(availBal).toLocaleString('en-IN');
@@ -198,13 +216,22 @@
                 container.parentNode.insertBefore(extraWrap, container.previousElementSibling || container);
             }
             if (extraWrap) {
-                var pills = [
-                    ['all', 'All'],
-                    ['coins', 'Silk Coins'],
-                    ['wallet', 'Wallet Cash'],
-                    ['order', 'Orders'],
-                    ['pending', 'Pending'],
-                ];
+                var pills = isResellerWlt
+                    ? [
+                          ['all', 'All'],
+                          ['margin', 'Margin'],
+                          ['coins', 'Silk Coins'],
+                          ['wallet', 'Wallet Cash'],
+                          ['order', 'Orders'],
+                          ['pending', 'Pending'],
+                      ]
+                    : [
+                          ['all', 'All'],
+                          ['coins', 'Silk Coins'],
+                          ['wallet', 'Wallet Cash'],
+                          ['order', 'Orders'],
+                          ['pending', 'Pending'],
+                      ];
                 var pillHtml = pills
                     .map(function (p) {
                         var act = activeWalletFilter === p[0];
@@ -229,15 +256,25 @@
                     '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">SPEND</div><div style="font-size:0.86rem;font-weight:900;color:#8A681F;">₹' +
                     Math.round(lifeSpend).toLocaleString('en-IN') +
                     '</div></div>' +
-                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">PENDING</div><div style="font-size:0.86rem;font-weight:900;color:#B45309;">₹' +
-                    Math.round(pendingPayout).toLocaleString('en-IN') +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">' +
+                    (isResellerWlt ? 'MARGIN' : 'PENDING') +
+                    '</div><div style="font-size:0.86rem;font-weight:900;color:' +
+                    (isResellerWlt ? '#047857' : '#B45309') +
+                    ';">₹' +
+                    Math.round(isResellerWlt ? marginCredited : pendingPayout).toLocaleString('en-IN') +
                     '</div></div>' +
-                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">VALUE</div><div style="font-size:0.86rem;font-weight:900;color:#15803D;">₹' +
-                    coinsWorth.toFixed(2) +
+                    '<div style="background:rgba(255,255,255,0.84);border:1px solid rgba(197,168,89,0.32);border-radius:11px;padding:7px 5px;text-align:center;"><div style="font-size:0.54rem;font-weight:800;color:#8A7349;letter-spacing:0.06em;">' +
+                    (isResellerWlt ? 'IN TRANSIT' : 'VALUE') +
+                    '</div><div style="font-size:0.86rem;font-weight:900;color:' +
+                    (isResellerWlt ? '#B45309' : '#15803D') +
+                    ';">₹' +
+                    (isResellerWlt ? Math.round(marginPending).toLocaleString('en-IN') : coinsWorth.toFixed(2)) +
                     '</div></div>' +
                     '</div>' +
                     '<div style="background:linear-gradient(135deg,#18130E,#2E2417);color:#FAF5E8;border:1px solid rgba(212,175,55,0.55);border-radius:12px;padding:9px 12px;margin-bottom:11px;font-size:0.69rem;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
-                    '<span><strong style="color:#F6DC84;">Earn 1 Silk Coin per ₹100</strong> spent on verified orders &bull; <strong>50 Coins = ₹1</strong> instant value</span>' +
+                    (isResellerWlt
+                        ? '<span><strong style="color:#86EFAC;">Reseller Margin auto-credits</strong> into Wallet on Delivery &bull; <strong>50 Silk Coins = ₹1</strong></span>'
+                        : '<span><strong style="color:#F6DC84;">Earn 1 Silk Coin per ₹100</strong> spent on verified orders &bull; <strong>50 Coins = ₹1</strong> instant value</span>') +
                     '<span style="background:rgba(34,197,94,0.18);color:#86EFAC;border:1px solid rgba(34,197,94,0.4);padding:2px 8px;border-radius:999px;font-weight:800;font-size:0.6rem;">LIVE D1 SYNC</span>' +
                     '</div>' +
                     '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">' +
@@ -308,39 +345,62 @@
                 var cat = String(t.category || 'wallet');
                 var type = String(t.transaction_type || t.type || '').toLowerCase();
                 var isCoin = cat === 'coins' || type === 'coin_earned';
+                var isMargin = cat === 'margin' || type === 'reseller_margin';
+                var isMarginRev = type === 'margin_reversal';
                 var isOrder = cat === 'order' || type === 'order_debit';
-                var isCredit = isCoin || type === 'credit' || type === 'topup_credit' || type === 'refund';
+                var isCredit = isCoin || isMargin || type === 'credit' || type === 'topup_credit' || type === 'refund';
                 var dt = formatPassbookDate(t.created_at);
                 var stText = String(t.status || 'completed').toUpperCase();
-                var badgeBg = isCoin
-                    ? '#FEF3C7'
-                    : isCredit
+                var badgeBg = isMarginRev
+                    ? '#FEE2E2'
+                    : isMargin
                       ? '#DCFCE7'
-                      : stText === 'PENDING'
+                      : isCoin
                         ? '#FEF3C7'
-                        : '#F3EFE6';
-                var badgeColor = isCoin
-                    ? '#92400E'
-                    : isCredit
-                      ? '#15803D'
-                      : stText === 'PENDING'
-                        ? '#B45309'
-                        : '#4B443A';
+                        : isCredit
+                          ? '#DCFCE7'
+                          : stText === 'PENDING'
+                            ? '#FEF3C7'
+                            : '#F3EFE6';
+                var badgeColor = isMarginRev
+                    ? '#991B1B'
+                    : isMargin
+                      ? '#065F46'
+                      : isCoin
+                        ? '#92400E'
+                        : isCredit
+                          ? '#15803D'
+                          : stText === 'PENDING'
+                            ? '#B45309'
+                            : '#4B443A';
                 var amtHtml = isCoin
                     ? '<strong style="color:#B45309;font-size:0.84rem;">+' +
                       Number(t.coins || 0).toLocaleString('en-IN') +
                       ' Coins</strong><div style="font-size:0.64rem;color:#15803D;font-weight:700;">Worth ₹' +
                       Number(t.amount || 0).toFixed(2) +
                       '</div>'
-                    : '<strong style="color:' +
-                      (isCredit ? '#15803D' : isOrder ? '#181512' : '#B91C1C') +
-                      ';font-size:0.82rem;">' +
-                      (isCredit ? '+' : '-') +
-                      '₹' +
-                      Number(t.amount || 0).toLocaleString('en-IN') +
-                      '</strong>';
-                var labelTxt = isCoin ? 'SILK COIN' : isOrder ? 'ORDER' : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
+                    : isMargin
+                      ? '<strong style="color:#047857;font-size:0.86rem;">+₹' +
+                        Number(t.amount || 0).toLocaleString('en-IN') +
+                        '</strong><div style="font-size:0.62rem;color:#065F46;font-weight:700;">In Wallet</div>'
+                      : '<strong style="color:' +
+                        (isCredit ? '#15803D' : isOrder ? '#181512' : '#B91C1C') +
+                        ';font-size:0.82rem;">' +
+                        (isCredit ? '+' : '-') +
+                        '₹' +
+                        Number(t.amount || 0).toLocaleString('en-IN') +
+                        '</strong>';
+                var labelTxt = isMarginRev
+                    ? 'MARGIN REVERSAL'
+                    : isMargin
+                      ? 'RESELLER MARGIN'
+                      : isCoin
+                        ? 'SILK COIN'
+                        : isOrder
+                          ? 'ORDER'
+                          : type.replace(/_/g, ' ').toUpperCase() || 'ENTRY';
                 var note = t.reference_note || t.description || t.reference || 'Ledger Entry';
+                var subDesc = isMargin && t.description && t.description !== note ? '<div style="font-size:0.63rem;color:#065F46;font-weight:700;margin-top:2px;">' + esc(t.description) + '</div>' : '';
                 var iconSvg = isCoin
                     ? '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#FEF3C7,#FDE68A);border:1px solid rgba(217,119,6,0.4);color:#92400E;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9h5M9.5 12h4M11 9v7"></path></svg></div>'
                     : isOrder
@@ -355,6 +415,7 @@
                     '<div style="font-size:0.78rem;font-weight:800;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
                     esc(note) +
                     '</div>' +
+                    subDesc +
                     '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:0.66rem;color:#6B6255;">' +
                     '<span>' +
                     esc(dt) +

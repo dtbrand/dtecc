@@ -1795,7 +1795,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt20');
+        '/assets/js/dt-b2b-core.js?v=wlt21');
     if (html.includes('dt-return-evidence.js')) {
         html = html.replace(/\/assets\/js\/dt-return-evidence\.js(?:\?[^"']*)?/g,
             '/assets/js/dt-return-evidence.js?v=ret2');

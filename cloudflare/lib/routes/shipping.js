@@ -8,6 +8,7 @@ import {
     logAudit,
     readRequestBody,
     requireAdminPermission,
+    syncResellerMarginWalletCredits,
 } from '../utils.js';
 
 export async function handleShippingRoutes(request, url, env, session, path, deps) {
@@ -647,6 +648,12 @@ async function handleShipping(request, url, env, session, path) {
                         .bind(mappedFulfill, ord.id)
                         .run()
                         .catch(() => null);
+                    if (
+                        Number(ord.customer_id || 0) > 0 &&
+                        (mappedFulfill === 'delivered' || mappedFulfill === 'returned')
+                    ) {
+                        await syncResellerMarginWalletCredits(env, Number(ord.customer_id)).catch(() => null);
+                    }
                 }
                 await env.DB.prepare('UPDATE shipments SET status = ? WHERE awb_number = ?')
                     .bind(liveStatus || 'in_transit', awb)

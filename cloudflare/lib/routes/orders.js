@@ -17,6 +17,7 @@ import {
     requireAdminPermission,
     safeParseJsonArray,
     sha256Hex,
+    syncResellerMarginWalletCredits,
 } from '../utils.js';
 import { directUpiAdminSummary, directUpiTracking, isDirectUpi, ownsPayment } from '../direct-upi.js';
 import {
@@ -826,6 +827,12 @@ async function handleOrders(request, url, env, session) {
                 .bind(status, cleanTracking, courier, isDirectUpi(ord.payment_method) ? null : payStatus, ord.id)
                 .run();
             if (
+                Number(ord.customer_id || 0) > 0 &&
+                ['delivered', 'completed', 'cancelled', 'returned', 'refunded'].includes(status.toLowerCase())
+            ) {
+                await syncResellerMarginWalletCredits(env, Number(ord.customer_id)).catch(() => null);
+            }
+            if (
                 effAwb ||
                 ['packed', 'dispatched', 'shipped', 'in_transit', 'out_for_delivery', 'delivered'].includes(
                     status.toLowerCase()
@@ -1556,6 +1563,17 @@ async function handleOrders(request, url, env, session) {
                     .run();
             }
             await logAudit(env, session.admin.email, 'return_update', 'return', id, `Status -> ${status}`, request);
+            if (existing.order_number && ['restocked', 'refunded', 'completed'].includes(status.toLowerCase())) {
+                const retOrd = await env.DB.prepare(
+                    'SELECT customer_id FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
+                )
+                    .bind(existing.order_number)
+                    .first()
+                    .catch(() => null);
+                if (Number(retOrd?.customer_id || 0) > 0) {
+                    await syncResellerMarginWalletCredits(env, Number(retOrd.customer_id)).catch(() => null);
+                }
+            }
             return jsonResponse({
                 success: true,
                 id,
@@ -1622,10 +1640,11 @@ async function handleOrders(request, url, env, session) {
             }
             let count = 0;
             let skippedUpi = 0;
+            const syncCids = new Set();
             for (const rawKey of body.order_ids) {
                 const k = String(rawKey).trim();
                 const ord = await env.DB.prepare(
-                    'SELECT id, payment_method, payment_status FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+                    'SELECT id, customer_id, payment_method, payment_status FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
                 )
                     .bind(Number(k) || -1, k)
                     .first();
@@ -1642,7 +1661,13 @@ async function handleOrders(request, url, env, session) {
                 await env.DB.prepare('UPDATE orders SET fulfillment_status = ? WHERE id = ?')
                     .bind(status, ord.id)
                     .run();
+                if (status === 'delivered' && Number(ord.customer_id || 0) > 0) {
+                    syncCids.add(Number(ord.customer_id));
+                }
                 count++;
+            }
+            for (const sCid of syncCids) {
+                await syncResellerMarginWalletCredits(env, sCid).catch(() => null);
             }
             await logAudit(
                 env,

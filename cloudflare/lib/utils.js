@@ -1965,6 +1965,222 @@ export async function ensurePersonalLinkForUser(env, userRow, origin = '') {
     return formatPersonalLink(existing, origin);
 }
 
+function parseResellerOrderSaleMeta(notes, totalAmount) {
+    const dtCost = Math.round(Number(totalAmount || 0) * 100) / 100;
+    const noteText = String(notes || '');
+    const sellMatch = noteText.match(/(?:Resale\s+Sell|Sell)\s*:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)/i);
+    const marginMatch = noteText.match(/Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?(-?[0-9]+(?:\.[0-9]+)?)/i);
+    const parsedSell = sellMatch ? Number(sellMatch[1]) : 0;
+    const parsedMargin = marginMatch ? Number(marginMatch[1]) : null;
+    let sellPrice = 0;
+    if (Number.isFinite(parsedSell) && parsedSell > 0) {
+        sellPrice = Math.round(parsedSell * 100) / 100;
+    } else if (parsedMargin !== null && Number.isFinite(parsedMargin)) {
+        const implied = Math.round((dtCost + parsedMargin) * 100) / 100;
+        if (implied > 0) sellPrice = implied;
+    }
+    const hasSell = sellPrice > 0;
+    const profit = hasSell ? Math.round((sellPrice - dtCost) * 100) / 100 : 0;
+    return { dtCost, sellPrice, profit, hasSell };
+}
+
+function isOrderResellerDropship(ord, ownerRow) {
+    const shipPhone10 = normalizePhone10(ord?.customer_phone || '');
+    const ownerPhone10 = normalizePhone10(ownerRow?.phone || '');
+    const shipNameNorm = String(ord?.customer_name || '').trim().toLowerCase();
+    const ownerNameNorm = String(ownerRow?.name || '').trim().toLowerCase();
+    const matchesOwnerExactly =
+        ownerPhone10.length === 10 &&
+        shipPhone10 === ownerPhone10 &&
+        (!ownerNameNorm || !shipNameNorm || shipNameNorm === ownerNameNorm);
+    if (matchesOwnerExactly) return false;
+    const hasDistinctPhone = Boolean(shipPhone10 && ownerPhone10 && shipPhone10 !== ownerPhone10);
+    const hasDistinctName = Boolean(shipNameNorm && ownerNameNorm && shipNameNorm !== ownerNameNorm);
+    const hasResaleTag = /(?:Resale\s+Sell|Est\.?\s*Margin)\s*:/i.test(String(ord?.notes || ''));
+    return hasDistinctPhone || hasDistinctName || hasResaleTag;
+}
+
+/**
+ * Idempotently credits real delivered reseller dropship margins into D1 `wallets` & `wallet_transactions`,
+ * and automatically reverses them if a previously credited order is later cancelled/returned/refunded.
+ */
+export async function syncResellerMarginWalletCredits(env, customerId) {
+    const cid = Number(customerId || 0);
+    const result = { credited_now: 0, reversed_now: 0, total_credited: 0, total_pending: 0, credited_orders: 0 };
+    if (cid <= 0 || !env?.DB) return result;
+    await ensureB2bAndLinkSchema(env);
+
+    const ownerRow = await env.DB.prepare('SELECT id, type, name, phone FROM customers WHERE id = ? LIMIT 1')
+        .bind(cid)
+        .first()
+        .catch(() => null);
+    if (!ownerRow) return result;
+
+    const ownerType = String(ownerRow.type || '').toLowerCase();
+    const ordRes = await env.DB.prepare(
+        "SELECT id, order_number, channel, customer_name, customer_phone, total_amount, fulfillment_status, order_state, notes, created_at FROM orders WHERE customer_id = ? AND (LOWER(COALESCE(channel, '')) = 'reseller' OR ? = 'reseller') ORDER BY id DESC LIMIT 200"
+    )
+        .bind(cid, ownerType)
+        .all()
+        .catch(() => ({ results: [] }));
+    const orders = ordRes.results || [];
+    if (orders.length === 0) return result;
+
+    const txRes = await env.DB.prepare(
+        "SELECT id, reference, type, transaction_type, amount, status FROM wallet_transactions WHERE customer_id = ? AND (LOWER(COALESCE(type, '')) IN ('reseller_margin', 'margin_reversal') OR reference LIKE 'MARGIN-%')"
+    )
+        .bind(cid)
+        .all()
+        .catch(() => ({ results: [] }));
+    const creditedByRef = new Map();
+    const reversedRefs = new Set();
+    for (const tx of txRes.results || []) {
+        const ref = String(tx.reference || '').toUpperCase();
+        const tp = String(tx.type || tx.transaction_type || '').toLowerCase();
+        if (tp === 'reseller_margin' || (ref.startsWith('MARGIN-') && !ref.startsWith('MARGIN-REV-'))) {
+            creditedByRef.set(ref, Number(tx.amount || 0));
+        } else if (tp === 'margin_reversal' || ref.startsWith('MARGIN-REV-')) {
+            reversedRefs.add(ref);
+        }
+    }
+
+    let ensuredWallet = false;
+    const ensureWallet = async () => {
+        if (ensuredWallet) return;
+        await env.DB.prepare(
+            'INSERT OR IGNORE INTO wallets (customer_id, balance, pending_payout, lifetime_earned) VALUES (?, 0, 0, 0)'
+        )
+            .bind(cid)
+            .run()
+            .catch(() => null);
+        ensuredWallet = true;
+    };
+
+    for (const o of orders) {
+        if (ownerType !== 'reseller' && String(o.channel || '').toLowerCase() !== 'reseller') continue;
+        if (!isOrderResellerDropship(o, ownerRow)) continue;
+
+        const ordNum = String(o.order_number || `ORD-${o.id}`).trim().toUpperCase();
+        const creditRef = `MARGIN-${ordNum}`;
+        const revRef = `MARGIN-REV-${ordNum}`;
+        const stLow = String(o.fulfillment_status || o.order_state || '').trim().toLowerCase();
+        const ordStateLow = String(o.order_state || '').trim().toLowerCase();
+        const isDelivered = stLow === 'delivered' || stLow === 'completed';
+        const isReversedStatus =
+            stLow.includes('cancel') ||
+            stLow.includes('return') ||
+            stLow.includes('refund') ||
+            ordStateLow.includes('cancel') ||
+            ordStateLow.includes('return') ||
+            ordStateLow.includes('refund');
+
+        const meta = parseResellerOrderSaleMeta(o.notes, o.total_amount);
+
+        // 1. Reverse margin if a previously credited order later got cancelled / returned / refunded
+        if (isReversedStatus && creditedByRef.has(creditRef) && !reversedRefs.has(revRef)) {
+            const origAmt = Math.max(0, Math.round(Number(creditedByRef.get(creditRef) || 0) * 100) / 100);
+            if (origAmt > 0) {
+                await ensureWallet();
+                const revDesc = `Margin Reversal on #${ordNum} (Order ${stLow.toUpperCase()})`;
+                const revIns = await env.DB.prepare(
+                    `INSERT INTO wallet_transactions (customer_id, order_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status)
+                     SELECT ?, ?, 'margin_reversal', 'margin_reversal', ?, 0, ?, ?, ?, 'completed'
+                     WHERE NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE customer_id = ? AND reference = ?)`
+                )
+                    .bind(cid, Number(o.id), origAmt, revRef, revDesc, revDesc, cid, revRef)
+                    .run()
+                    .catch(() => null);
+                if (revIns?.meta?.changes > 0) {
+                    await env.DB.prepare(
+                        'UPDATE wallets SET balance = MAX(0, ROUND(balance - ?, 2)), lifetime_earned = MAX(0, ROUND(lifetime_earned - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                    )
+                        .bind(origAmt, origAmt, cid)
+                        .run()
+                        .catch(() => null);
+                    const wAfter = await env.DB.prepare('SELECT balance FROM wallets WHERE customer_id = ? LIMIT 1')
+                        .bind(cid)
+                        .first()
+                        .catch(() => null);
+                    if (wAfter) {
+                        await env.DB.prepare(
+                            'UPDATE wallet_transactions SET balance_after = ? WHERE id = ?'
+                        )
+                            .bind(Number(wAfter.balance || 0), Number(revIns.meta.last_row_id || 0))
+                            .run()
+                            .catch(() => null);
+                    }
+                    reversedRefs.add(revRef);
+                    result.reversed_now += origAmt;
+                }
+            }
+            continue;
+        }
+
+        // 2. Credit real margin once delivered (only real custom Sell > DT Cost, ZERO fake guessing)
+        if (isDelivered && meta.hasSell && meta.profit > 0) {
+            if (!creditedByRef.has(creditRef)) {
+                await ensureWallet();
+                const profit = Math.round(meta.profit * 100) / 100;
+                const refNote = `Reseller Margin on #${ordNum}`;
+                const desc = `Sell ₹${Math.round(meta.sellPrice).toLocaleString('en-IN')} − Cost ₹${Math.round(meta.dtCost).toLocaleString('en-IN')}`;
+                const ins = await env.DB.prepare(
+                    `INSERT INTO wallet_transactions (customer_id, order_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status)
+                     SELECT ?, ?, 'reseller_margin', 'reseller_margin', ?, 0, ?, ?, ?, 'completed'
+                     WHERE NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE customer_id = ? AND reference = ?)`
+                )
+                    .bind(cid, Number(o.id), profit, creditRef, refNote, desc, cid, creditRef)
+                    .run()
+                    .catch(() => null);
+                if (ins?.meta?.changes > 0) {
+                    await env.DB.prepare(
+                        'UPDATE wallets SET balance = ROUND(balance + ?, 2), lifetime_earned = ROUND(lifetime_earned + ?, 2), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                    )
+                        .bind(profit, profit, cid)
+                        .run()
+                        .catch(() => null);
+                    const wAfter = await env.DB.prepare('SELECT balance FROM wallets WHERE customer_id = ? LIMIT 1')
+                        .bind(cid)
+                        .first()
+                        .catch(() => null);
+                    if (wAfter) {
+                        await env.DB.prepare(
+                            'UPDATE wallet_transactions SET balance_after = ? WHERE id = ?'
+                        )
+                            .bind(Number(wAfter.balance || 0), Number(ins.meta.last_row_id || 0))
+                            .run()
+                            .catch(() => null);
+                    }
+                    await pushNotification(env, {
+                        customer_id: cid,
+                        type: 'wallet',
+                        title: `₹${Math.round(profit).toLocaleString('en-IN')} Margin Credited`,
+                        message: `Order #${ordNum} delivered! Your real margin (₹${Math.round(profit).toLocaleString('en-IN')}) is now in your Gold Wallet.`,
+                        link: '/reseller.php',
+                    }).catch(() => null);
+                    creditedByRef.set(creditRef, profit);
+                    result.credited_now += profit;
+                }
+            }
+        } else if (!isReversedStatus && !isDelivered && meta.hasSell && meta.profit > 0) {
+            // 3. Track pending-delivery margin honestly (NOT spendable until delivered)
+            result.total_pending += meta.profit;
+        }
+    }
+
+    for (const [ref, amt] of creditedByRef.entries()) {
+        const revKey = ref.replace(/^MARGIN-/, 'MARGIN-REV-');
+        if (!reversedRefs.has(revKey) && amt > 0) {
+            result.total_credited += amt;
+            result.credited_orders += 1;
+        }
+    }
+    result.total_credited = Math.round(result.total_credited * 100) / 100;
+    result.total_pending = Math.round(result.total_pending * 100) / 100;
+    result.credited_now = Math.round(result.credited_now * 100) / 100;
+    result.reversed_now = Math.round(result.reversed_now * 100) / 100;
+    return result;
+}
+
 export async function getWalletForCustomer(env, customerId) {
     const cid = Number(customerId || 0);
     const COINS_PER_RUPEE = 50;
@@ -1984,14 +2200,24 @@ export async function getWalletForCustomer(env, customerId) {
         coins_to_next_rupee: COINS_PER_RUPEE,
         lifetime_spend: 0,
         verified_orders_count: 0,
+        is_reseller: false,
+        reseller_margin_credited: 0,
+        reseller_margin_pending: 0,
+        reseller_margin_orders_count: 0,
         transactions: [],
         coin_events: [],
         passbook: [],
     };
     if (cid <= 0) return empty;
     await ensureB2bAndLinkSchema(env);
+    // Auto-reconcile delivered reseller dropship margins into D1 wallets before reading balance/passbook
+    const marginSync = await syncResellerMarginWalletCredits(env, cid).catch(() => ({
+        total_credited: 0,
+        total_pending: 0,
+        credited_orders: 0,
+    }));
     const custRow = await env.DB.prepare(
-        'SELECT credit_limit, outstanding_balance, phone FROM customers WHERE id = ? LIMIT 1'
+        'SELECT type, credit_limit, outstanding_balance, phone FROM customers WHERE id = ? LIMIT 1'
     )
         .bind(cid)
         .first()
@@ -2019,20 +2245,24 @@ export async function getWalletForCustomer(env, customerId) {
             .catch(() => ({ results: [] })),
     ]);
 
-    const txRows = (txRes.results || []).map((r) => ({
-        id: Number(r.id),
-        category: 'wallet',
-        order_id: r.order_id ? Number(r.order_id) : null,
-        type: r.type || r.transaction_type || 'credit',
-        transaction_type: r.transaction_type || r.type || 'credit',
-        amount: Number(r.amount || 0),
-        balance_after: Number(r.balance_after || 0),
-        reference: r.reference || '',
-        reference_note: r.reference_note || r.description || r.reference || 'Wallet Ledger Entry',
-        description: r.description || r.reference_note || r.reference || 'Wallet Ledger Entry',
-        status: r.status || 'completed',
-        created_at: r.created_at || '',
-    }));
+    const txRows = (txRes.results || []).map((r) => {
+        const tp = String(r.transaction_type || r.type || 'credit').toLowerCase();
+        const isMarginEntry = tp === 'reseller_margin' || tp === 'margin_reversal';
+        return {
+            id: Number(r.id),
+            category: isMarginEntry ? 'margin' : 'wallet',
+            order_id: r.order_id ? Number(r.order_id) : null,
+            type: r.type || r.transaction_type || 'credit',
+            transaction_type: r.transaction_type || r.type || 'credit',
+            amount: Number(r.amount || 0),
+            balance_after: Number(r.balance_after || 0),
+            reference: r.reference || '',
+            reference_note: r.reference_note || r.description || r.reference || 'Wallet Ledger Entry',
+            description: r.description || r.reference_note || r.reference || 'Wallet Ledger Entry',
+            status: r.status || 'completed',
+            created_at: r.created_at || '',
+        };
+    });
 
     const ordersList = ordRes.results || [];
     let lifetimeSpend = 0;
@@ -2120,6 +2350,10 @@ export async function getWalletForCustomer(env, customerId) {
         coins_to_next_rupee: coinsToNext,
         lifetime_spend: Math.round(lifetimeSpend * 100) / 100,
         verified_orders_count: verifiedOrdersCount,
+        is_reseller: String(custRow?.type || '').toLowerCase() === 'reseller' || marginSync.total_credited > 0 || marginSync.total_pending > 0,
+        reseller_margin_credited: Number(marginSync.total_credited || 0),
+        reseller_margin_pending: Number(marginSync.total_pending || 0),
+        reseller_margin_orders_count: Number(marginSync.credited_orders || 0),
         transactions: txRows,
         coin_events: coinEvents,
         passbook,
