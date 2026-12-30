@@ -1850,6 +1850,7 @@
                     lgData = res[1];
                 var logs = lgData && Array.isArray(lgData.logs) ? lgData.logs : [];
                 var stats = stData && stData.stats ? stData.stats : {};
+                var webhooks = stData && stData.webhook_endpoints ? stData.webhook_endpoints : {};
                 var nkpis = document.querySelectorAll('.dt-notif-kpi-card .adm-kpi-val');
                 if (nkpis[0]) nkpis[0].textContent = String(stats.dispatched_today || logs.length || 0);
                 if (nkpis[1])
@@ -1859,13 +1860,66 @@
                             : logs.length > 0
                               ? Math.round(
                                     (logs.filter(function (l) {
-                                        return String(l.status || '').toLowerCase() === 'sent';
+                                        var s0 = String(l.status || '').toLowerCase();
+                                        return s0 === 'sent' || s0 === 'delivered' || s0 === 'read';
                                     }).length /
                                         logs.length) *
                                         100
                                 ) + '%'
                               : '—';
                 if (nkpis[2]) nkpis[2].textContent = String(stats.failed_count || 0);
+                if (!document.getElementById('dtNotifWebhookBar')) {
+                    var anchorTbl = document.querySelector('.adm-table');
+                    var anchorWrap = (anchorTbl && (anchorTbl.closest('.adm-card') || anchorTbl.parentNode)) || document.querySelector('main');
+                    if (anchorWrap && anchorWrap.parentNode) {
+                        var bar = document.createElement('div');
+                        bar.id = 'dtNotifWebhookBar';
+                        bar.style.cssText = 'margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fffdf8;border:1.2px solid #e5d8ba;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;';
+                        var whUrl = webhooks.notifications || (window.location.origin + '/api/webhooks/notifications.php');
+                        var waWh = webhooks.whatsapp || (window.location.origin + '/api/webhooks/whatsapp.php');
+                        bar.innerHTML =
+                            '<div style="display:flex;flex-direction:column;gap:4px;min-width:220px;flex:1;">' +
+                            '<div style="font-weight:800;color:#181512;">Live Registered-Profile Routing &amp; Delivery Webhooks ' +
+                            dtBadge('PROFILE ' + Number(stats.profile_routed_count || 0), 'success') + ' ' +
+                            dtBadge('DELIVERED ' + Number(stats.delivered_count || 0), 'gold') + ' ' +
+                            dtBadge('READ ' + Number(stats.read_count || 0), 'gold') + '</div>' +
+                            '<div style="color:#5c4d35;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+                            '<span>WA: <b>' + Number(stats.wa_sent || 0) + '</b></span>' +
+                            '<span>SMS: <b>' + Number(stats.sms_sent || 0) + '</b></span>' +
+                            '<span>Email: <b>' + Number(stats.email_sent || 0) + '</b></span>' +
+                            '<span>Queued: <b>' + Number(stats.queued_count || 0) + '</b></span>' +
+                            '<code style="background:#f5eedf;padding:2px 6px;border-radius:5px;">' + esc(whUrl) + '</code>' +
+                            '<code style="background:#f5eedf;padding:2px 6px;border-radius:5px;">' + esc(waWh) + '</code>' +
+                            '</div></div>' +
+                            '<button type="button" id="dtNotifProcessQueueBtn" style="padding:8px 14px;border-radius:9px;border:1px solid #d4af37;background:linear-gradient(135deg,#1d1710,#6e521b);color:#fef3c7;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;">Process Queue Now</button>';
+                        anchorWrap.parentNode.insertBefore(bar, anchorWrap);
+                        var pqBtn = document.getElementById('dtNotifProcessQueueBtn');
+                        if (pqBtn) {
+                            pqBtn.addEventListener('click', function () {
+                                pqBtn.disabled = true;
+                                pqBtn.textContent = 'Draining...';
+                                var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                                var headers = { 'Content-Type': 'application/json' };
+                                if (csrfMeta && csrfMeta.content) headers['X-CSRF-Token'] = csrfMeta.content;
+                                fetch('/api/notifications.php', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: headers,
+                                    body: JSON.stringify({ action: 'process_queue', limit: 25 }),
+                                })
+                                    .then(function (r) { return r.json(); })
+                                    .then(function (d) {
+                                        pqBtn.textContent = 'Done: ' + Number(d.sent || 0) + ' sent / ' + Number(d.unconfigured || 0) + ' uncfg';
+                                        setTimeout(function () { window.location.reload(); }, 900);
+                                    })
+                                    .catch(function () {
+                                        pqBtn.disabled = false;
+                                        pqBtn.textContent = 'Retry Queue Drain';
+                                    });
+                            });
+                        }
+                    }
+                }
                 var nBody = document.querySelector('.adm-table tbody');
                 if (
                     nBody &&
@@ -1880,7 +1934,8 @@
                     var filt = logs;
                     if (path.indexOf('/failed') !== -1)
                         filt = logs.filter(function (l) {
-                            return String(l.status || '').toLowerCase() === 'failed';
+                            var fs = String(l.status || '').toLowerCase();
+                            return fs === 'failed' || fs === 'bounced' || fs === 'suppressed';
                         });
                     else if (path.indexOf('/email') !== -1)
                         filt = logs.filter(function (l) {
@@ -1901,28 +1956,39 @@
                               .slice(0, 50)
                               .map(function (l) {
                                   var st = String(l.status || 'sent').toLowerCase();
+                                  var src = String(l.recipient_source || 'manual').toLowerCase();
+                                  var srcLabel = src === 'order_owner_profile' ? 'ORDER OWNER' : src === 'registered_profile' ? 'PROFILE' : src === 'guest_input' ? 'GUEST' : src.toUpperCase();
+                                  var dlrInfo = l.read_at
+                                      ? 'Read ' + String(l.read_at).slice(11, 16)
+                                      : l.delivered_at
+                                        ? 'Delivered ' + String(l.delivered_at).slice(11, 16)
+                                        : l.provider_message_id
+                                          ? String(l.provider_message_id).slice(0, 14)
+                                          : 'D1 Logged';
                                   return (
                                       '<tr><td>' +
                                       dtBadge(String(l.channel || 'email').toUpperCase(), 'gold') +
+                                      '<div style="margin-top:3px;">' + dtBadge(srcLabel, src.indexOf('profile') !== -1 ? 'success' : 'slate') + '</div>' +
                                       '</td><td><strong>' +
                                       esc(l.recipient_name || l.recipient || 'Buyer') +
                                       '</strong><div><code>' +
                                       esc(l.recipient || '—') +
-                                      '</code></div></td><td>' +
+                                      '</code>' + (l.order_number ? ' <small style="color:#8a681f;font-weight:700;">#' + esc(l.order_number) + '</small>' : '') + '</div></td><td>' +
+                                      (l.event_type ? '<div style="font-size:10px;font-weight:800;color:#8a681f;text-transform:uppercase;">' + esc(l.event_type) + '</div>' : '') +
                                       esc((l.content || l.message || l.subject || 'Notification').slice(0, 90)) +
                                       '</td><td>' +
                                       dtBadge(
                                           st.toUpperCase(),
-                                          st === 'failed'
+                                          st === 'failed' || st === 'bounced' || st === 'suppressed'
                                               ? 'danger'
-                                              : st === 'queued' || st === 'pending' || st === 'unconfigured'
+                                              : st === 'queued' || st === 'pending' || st === 'unconfigured' || st === 'processing'
                                                 ? 'amber'
                                                 : 'success'
                                       ) +
                                       '</td><td>' +
                                       esc((l.sent_at || l.created_at || '').slice(0, 16)) +
-                                      '</td><td style="text-align:right;">' +
-                                      esc(l.latency_ms ? l.latency_ms + 'ms' : 'D1 Logged') +
+                                      '</td><td style="text-align:right;font-size:11px;color:#475569;">' +
+                                      esc(dlrInfo) +
                                       '</td></tr>'
                                   );
                               })

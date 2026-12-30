@@ -971,13 +971,46 @@ async function handleAuth(request, url, env, session) {
                     subject: "DT Brand's Password Reset Verification Code",
                     html: `<p>Namaste ${escapeHtml(row.name || 'Member')},</p><p>Your 6-digit verification code to reset your DT Brand's account password is: <strong style="font-size:18px;letter-spacing:3px;">${code}</strong></p><p>This code expires in 15 minutes.</p>`,
                     eventType: 'password_reset',
+                    category: 'otp',
+                    customerId: Number(row.id || 0),
+                    recipientSource: 'registered_profile',
                 });
             }
             if (row.phone && String(row.phone).replace(/\D+/g, '').length >= 10) {
-                await sendMetaWhatsAppMessage(env, {
+                const waResetRes = await sendMetaWhatsAppMessage(env, {
                     to: row.phone,
                     text: `Namaste ${row.name || 'Member'},\n\nYour DT Brand's password reset code is: ${code}\n\nValid for 15 minutes. Never share this code with anyone.`,
-                }).catch(() => null);
+                }).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+                await env.DB.prepare(
+                    'INSERT INTO notifications_log (channel, recipient, template_key, subject, content, provider, status, error_message, customer_id, order_number, event_type, recipient_source, provider_message_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \'\', ?, ?, ?, ?)'
+                )
+                    .bind(
+                        'whatsapp',
+                        row.phone,
+                        waResetRes?.messageId || 'password_reset',
+                        "DT Brand's Password Reset",
+                        'Password reset code dispatched (masked).',
+                        waResetRes?.provider || 'whatsapp_cloud',
+                        waResetRes?.status || (waResetRes?.ok ? 'sent' : 'unconfigured'),
+                        waResetRes?.ok ? '' : String(waResetRes?.error || '').slice(0, 300),
+                        Number(row.id || 0) || null,
+                        'password_reset',
+                        'registered_profile',
+                        waResetRes?.messageId || '',
+                        waResetRes?.ok ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null
+                    )
+                    .run()
+                    .catch(() => null);
+                if (!waResetRes?.ok) {
+                    await sendSmsOtp(env, {
+                        phone: row.phone,
+                        otp: code,
+                        purpose: 'password_reset',
+                        brandName: "DT Brand's",
+                        customerId: Number(row.id || 0),
+                        recipientSource: 'registered_profile',
+                    }).catch(() => null);
+                }
             }
         }
         return jsonResponse({
@@ -1141,6 +1174,63 @@ async function handleAuth(request, url, env, session) {
 
     if (!session.user) {
         return jsonResponse({ success: false, message: 'Please sign in to perform this action.' }, 401);
+    }
+
+    if (action === 'get_notification_preferences') {
+        const row = await env.DB.prepare(
+            'SELECT id, phone, email, marketing_opt_in, email_opt_out, sms_opt_out, whatsapp_opt_out FROM customers WHERE id = ? LIMIT 1'
+        )
+            .bind(Number(session.user.id))
+            .first()
+            .catch(() => null);
+        if (!row) return jsonResponse({ success: false, message: 'Account not found.' }, 404);
+        return jsonResponse({
+            success: true,
+            registered_phone: maskNotificationRecipient('sms', row.phone || ''),
+            registered_email: maskNotificationRecipient('email', row.email || ''),
+            preferences: {
+                marketing_opt_in: Number(row.marketing_opt_in ?? 1) !== 0,
+                email_opt_out: Number(row.email_opt_out || 0) === 1,
+                sms_opt_out: Number(row.sms_opt_out || 0) === 1,
+                whatsapp_opt_out: Number(row.whatsapp_opt_out || 0) === 1,
+            },
+        });
+    }
+
+    if (action === 'update_notification_preferences') {
+        if (request.method !== 'POST') {
+            return jsonResponse({ success: false, message: 'POST required.' }, 405);
+        }
+        const mktOptIn = body.marketing_opt_in === undefined ? null : body.marketing_opt_in ? 1 : 0;
+        const emailOptOut = body.email_opt_out === undefined ? null : body.email_opt_out ? 1 : 0;
+        const smsOptOut = body.sms_opt_out === undefined ? null : body.sms_opt_out ? 1 : 0;
+        const waOptOut = body.whatsapp_opt_out === undefined ? null : body.whatsapp_opt_out ? 1 : 0;
+        const sets = [];
+        const binds = [];
+        if (mktOptIn !== null) { sets.push('marketing_opt_in = ?'); binds.push(mktOptIn); }
+        if (emailOptOut !== null) { sets.push('email_opt_out = ?'); binds.push(emailOptOut); }
+        if (smsOptOut !== null) { sets.push('sms_opt_out = ?'); binds.push(smsOptOut); }
+        if (waOptOut !== null) { sets.push('whatsapp_opt_out = ?'); binds.push(waOptOut); }
+        if (!sets.length) {
+            return jsonResponse({ success: false, message: 'At least one preference toggle is required.' }, 400);
+        }
+        binds.push(Number(session.user.id));
+        await env.DB.prepare(`UPDATE customers SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
+        const updated = await env.DB.prepare(
+            'SELECT marketing_opt_in, email_opt_out, sms_opt_out, whatsapp_opt_out FROM customers WHERE id = ? LIMIT 1'
+        )
+            .bind(Number(session.user.id))
+            .first();
+        return jsonResponse({
+            success: true,
+            preferences: {
+                marketing_opt_in: Number(updated?.marketing_opt_in ?? 1) !== 0,
+                email_opt_out: Number(updated?.email_opt_out || 0) === 1,
+                sms_opt_out: Number(updated?.sms_opt_out || 0) === 1,
+                whatsapp_opt_out: Number(updated?.whatsapp_opt_out || 0) === 1,
+            },
+            message: 'Notification preferences saved to your registered profile.',
+        });
     }
 
     if (action === 'update_profile') {
