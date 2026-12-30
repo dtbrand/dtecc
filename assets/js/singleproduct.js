@@ -2059,11 +2059,14 @@
                             mediaHtml =
                                 '<div class="pdp-live-rev-media">' +
                                 photos
+                                    .filter(function (u) {
+                                        return /^(?:\/(?!\/)|https?:\/\/)/i.test(String(u || '').trim());
+                                    })
                                     .map(function (u) {
                                         return (
                                             '<a href="' +
                                             escRevHtml(u) +
-                                            '" target="_blank" rel="noopener"><img src="' +
+                                            '" target="_blank" rel="noopener noreferrer"><img src="' +
                                             escRevHtml(u) +
                                             '" alt="Customer photo" loading="lazy" /></a>'
                                         );

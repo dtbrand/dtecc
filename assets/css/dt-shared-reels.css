@@ -583,7 +583,6 @@ body.reels-open .dt-ai-launcher {
     border: 2.5px solid rgba(216, 230, 255, 0.25);
     border-top-color: #FFDB7C;
     border-bottom-color: #D8E6FF;
-    animation: dtV4ReelSpin 1.1s linear infinite;
     pointer-events: none;
     position: absolute;
     top: 50%;
@@ -595,6 +594,7 @@ body.reels-open .dt-ai-launcher {
 }
 .reel-slide.is-buffering .reel-buffer-ring.dt-v4-ring {
     opacity: 1;
+    animation: dtV4ReelSpin 1.1s linear infinite;
 }
 @keyframes dtV4ReelSpin {
     to { transform: rotate(-360deg); }

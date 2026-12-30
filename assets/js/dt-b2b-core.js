@@ -1920,14 +1920,21 @@
                 liveSyncInFlight = false;
             });
         };
+        var lastFocusRefreshTs = Date.now();
+        var runFocusCheck = function () {
+            if (Date.now() - lastFocusRefreshTs < 20000) return;
+            lastFocusRefreshTs = Date.now();
+            runCheck(true);
+        };
         liveSyncTimer = setInterval(function () {
+            lastFocusRefreshTs = Date.now();
             runCheck(true);
         }, 60000);
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') runCheck(true);
+            if (document.visibilityState === 'visible') runFocusCheck();
         });
         window.addEventListener('focus', function () {
-            runCheck(true);
+            runFocusCheck();
         });
     }
 
@@ -3164,7 +3171,7 @@
                         if (defBill.city) window.b2bUser.city = defBill.city;
                         if (defBill.state) window.b2bUser.state = defBill.state;
                         if (defBill.pincode) window.b2bUser.pincode = defBill.pincode;
-                        if (defBill.recipient_name) {
+                        if (defBill.recipient_name && !window.b2bUser.business_name && !window.b2bUser.company_name) {
                             window.b2bUser.companyName = defBill.recipient_name;
                             window.b2bUser.company_name = defBill.recipient_name;
                         }

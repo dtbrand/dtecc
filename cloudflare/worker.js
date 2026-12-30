@@ -1790,7 +1790,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
         '/assets/js/ai-help.js?v=ai3');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt16');
+        '/assets/js/dt-b2b-core.js?v=wlt17');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc16');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
@@ -1798,13 +1798,13 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
         '/assets/js/wholesale.js?v=lc13');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
-        '/assets/js/singleproduct.js?v=pdp27');
+        '/assets/js/singleproduct.js?v=pdp28');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-reels.js?v=v4f');
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-footer-live.js?v=fl2');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
-        '/assets/css/dt-shared-reels.css?v=v4a');
+        '/assets/css/dt-shared-reels.css?v=v4b');
     if (!html.includes('dt-storefront-live.js')) {
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-storefront-live.js?v=spd19" defer></script>');
     } else {

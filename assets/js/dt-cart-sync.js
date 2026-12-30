@@ -432,13 +432,12 @@
             if (prev && prev !== idInfo.partition) {
                 var wasLoggedIn = prev.indexOf(':guest:') === -1;
                 var nowGuest = idInfo.uid === 'guest';
-                var accountSwitched = prev.split(':')[1] !== idInfo.uid && !wasLoggedIn ? false : prev.split(':')[1] !== idInfo.uid;
+                var prevUid = prev.split(':')[1] || '';
+                var accountSwitched = wasLoggedIn && !nowGuest && prevUid !== idInfo.uid;
                 if ((wasLoggedIn && nowGuest) || accountSwitched) {
                     // Logout or switch between two different accounts: clear sensitive cached mirrors & private SW HTML cache
                     localStorage.removeItem(WISH_KEY);
-                    if (wasLoggedIn && nowGuest) {
-                        localStorage.removeItem(CART_KEY);
-                    }
+                    localStorage.removeItem(CART_KEY);
                     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
                         navigator.serviceWorker.controller.postMessage({ type: 'DT_SW_PURGE_PRIVATE' });
                     }
@@ -2061,14 +2060,20 @@
         var idx = list.findIndex(function (x) {
             return parseInt(x.id || x.product_id, 10) === pid;
         });
-        var item = idx >= 0 ? list.splice(idx, 1)[0] : findProduct(pid);
-        writeJsonList(WISH_KEY, list);
-        if (item) {
-            if (typeof window.dtSmartAdd === 'function') {
-                window.dtSmartAdd(item);
-            } else {
-                window.dtAddToCart(item, { qty: 1, openDrawer: true });
-            }
+        var item = idx >= 0 ? list[idx] : findProduct(pid);
+        if (!item) return;
+        var added = true;
+        if (typeof window.dtSmartAdd === 'function') {
+            var res = window.dtSmartAdd(item);
+            if (res === false) added = false;
+        } else {
+            var addRes = window.dtAddToCart(item, { qty: 1, openDrawer: true });
+            if (addRes === false) added = false;
+        }
+        if (!added) return;
+        if (idx >= 0) {
+            list.splice(idx, 1);
+            writeJsonList(WISH_KEY, list);
         }
         dtSyncBadges();
         syncWishlistWithServer('remove', pid, null);

@@ -1031,7 +1031,7 @@
         if (typeof window.syncMobileFilterUI === 'function') window.syncMobileFilterUI();
     }
 
-    if (sfMin) {
+    if (sfMin && sfMax) {
         sfMin.addEventListener('input', updateSfRange);
         sfMax.addEventListener('input', updateSfRange);
     }
