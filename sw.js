@@ -9,10 +9,10 @@
  * - Generous deadlines (10s online / 8s Save-Data) eliminate false-offline screens on normal 2-6s mobile loads.
  * - Safe upgrade: retires only obsolete `dt-brands-*` caches; leaves drafts & unrelated caches untouched.
  */
-const SHELL_CACHE = 'dt-brands-shell-v18';
-const MEDIA_CACHE = 'dt-brands-media-v18';
-const HTML_CACHE = 'dt-brands-html-v18';
-const VIEWS_CACHE = 'dt-brands-views-v18';
+const SHELL_CACHE = 'dt-brands-shell-v19';
+const MEDIA_CACHE = 'dt-brands-media-v19';
+const HTML_CACHE = 'dt-brands-html-v19';
+const VIEWS_CACHE = 'dt-brands-views-v19';
 const VALID_CACHES = [SHELL_CACHE, MEDIA_CACHE, HTML_CACHE, VIEWS_CACHE];
 
 const MAX_MEDIA_ENTRIES = 240;
@@ -521,12 +521,14 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    // 1. NEVER cache API calls, admin pages, logout, payment callbacks, or sw.js
+    // 1. NEVER intercept API calls, admin pages, logout, payment callbacks, sw.js, or private/portal routes
+    // (direct browser navigation guarantees zero wrong-page flash / stale fallback bounce)
     if (
         url.pathname.startsWith('/api/') ||
         url.pathname.startsWith('/admin') ||
         url.pathname === '/sw.js' ||
         /logout/i.test(url.pathname) ||
+        /^\/(reseller|retailer|wholesale|account|cart|checkout|track|wishlist)(\.php|\.html|\/|$)/i.test(url.pathname) ||
         isSignedOrPrivateUrl(url)
     ) {
         return;

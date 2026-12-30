@@ -1209,7 +1209,105 @@ function stripElementById(html, id, tagName = 'div') {
     return out;
 }
 
+function applyServerSideInitialTab(html, templateName, url) {
+    try {
+        const rawTab = String(url?.searchParams?.get('tab') || '').trim().toLowerCase();
+        if (!rawTab) return html;
+        if (templateName === 'reseller.html' || templateName === 'retailer.html' || templateName === 'wholesale.html') {
+            const allowed = new Set([
+                'orders', 'reports', 'tracking', 'support', 'customers', 'profit',
+                'recommendations', 'details', 'gst', 'address', 'trending',
+            ]);
+            if (!allowed.has(rawTab)) return html;
+            const cap = rawTab.charAt(0).toUpperCase() + rawTab.slice(1);
+            const targetPaneRe = new RegExp(`(<section\\s+class="ws-tab-pane)"(\\s+id="tabPane${cap}")`);
+            if (!targetPaneRe.test(html)) return html;
+            // Swap active tab pane directly on Frame 1
+            html = html
+                .replace('<section class="ws-tab-pane active" id="tabPaneOverview">', '<section class="ws-tab-pane" id="tabPaneOverview">')
+                .replace(targetPaneRe, '$1 active"$2');
+            // Swap active mobile dock button if a matching dock button exists
+            const targetDockRe = new RegExp(`(class="ws-dock-btn)(" id="dockBtn${cap}")`);
+            if (targetDockRe.test(html)) {
+                html = html
+                    .replace('class="ws-dock-btn active" id="dockBtnOverview"', 'class="ws-dock-btn" id="dockBtnOverview"')
+                    .replace(targetDockRe, '$1 active$2 aria-current="page"');
+            } else {
+                html = html.replace('class="ws-dock-btn active" id="dockBtnOverview"', 'class="ws-dock-btn" id="dockBtnOverview"');
+            }
+            // Swap active sidebar nav item
+            html = html
+                .replace('<a class="ws-nav-item active" onclick="switchWsTab(\'overview\')">', '<a class="ws-nav-item" onclick="switchWsTab(\'overview\')">')
+                .replace(
+                    new RegExp(`<a class="ws-nav-item" onclick="switchWsTab\\('${rawTab}'\\)">`),
+                    `<a class="ws-nav-item active" onclick="switchWsTab('${rawTab}')">`
+                );
+            return html;
+        }
+        if (templateName === 'account.html') {
+            if (rawTab === 'register') {
+                return html
+                    .replace('class="dt-btn ac-pill-btn active" id="tabBtnLogin" role="tab" aria-selected="true"', 'class="dt-btn ac-pill-btn" id="tabBtnLogin" role="tab" aria-selected="false"')
+                    .replace('class="dt-btn ac-pill-btn" id="tabBtnRegister" role="tab" aria-selected="false"', 'class="dt-btn ac-pill-btn active" id="tabBtnRegister" role="tab" aria-selected="true"')
+                    .replace('<form id="loginForm" class="ac-form-pane active"', '<form id="loginForm" class="ac-form-pane"')
+                    .replace('<form id="registerForm" class="ac-form-pane"', '<form id="registerForm" class="ac-form-pane active"');
+            }
+            if (rawTab === 'forgot') {
+                return html
+                    .replace('<form id="loginForm" class="ac-form-pane active"', '<form id="loginForm" class="ac-form-pane"')
+                    .replace('<form id="forgotForm" class="ac-form-pane"', '<form id="forgotForm" class="ac-form-pane active"');
+            }
+        }
+    } catch {
+        // Non-fatal: keep original HTML if pattern differs
+    }
+    return html;
+}
+
 async function servePageTemplate(url, env, session, templateName, extraOptions = {}) {
+    // Wave 197: Direct HTTP 302 redirect for authenticated /account.php (zero login/dashboard flash!)
+    if (templateName === 'account.html' && !extraOptions.isSavedView && session?.user) {
+        const stay = url.searchParams.get('stay');
+        const view = url.searchParams.get('view');
+        const upiRev = url.searchParams.get('upi_review');
+        const rawTab = String(url.searchParams.get('tab') || '').toLowerCase();
+        const loggedOut = url.searchParams.get('logged_out') === '1';
+        const reqRedir = String(url.searchParams.get('redirect') || '').trim();
+        if (reqRedir && /^\/(?!\/|\\)/.test(reqRedir) && !/login|logout/i.test(reqRedir)) {
+            return new Response(null, {
+                status: 302,
+                headers: {
+                    location: new URL(reqRedir, url.origin).toString(),
+                    'cache-control': 'no-store, private',
+                },
+            });
+        }
+        const stayOnAccount =
+            stay === '1' ||
+            view === 'profile' ||
+            Boolean(upiRev) ||
+            loggedOut ||
+            ['orders', 'login', 'register', 'forgot'].includes(rawTab);
+        if (!stayOnAccount) {
+            const roleDest =
+                session.userRole === 'wholesale'
+                    ? '/wholesale.php'
+                    : session.userRole === 'retailer'
+                      ? '/retailer.php'
+                      : session.userRole === 'reseller'
+                        ? '/reseller.php'
+                        : '';
+            if (roleDest) {
+                return new Response(null, {
+                    status: 302,
+                    headers: {
+                        location: new URL(roleDest, url.origin).toString(),
+                        'cache-control': 'no-store, private',
+                    },
+                });
+            }
+        }
+    }
     const isPortalAuthorized =
         templateName === 'wholesale.html'
             ? session.isAdmin || session.userRole === 'wholesale'
@@ -1852,6 +1950,10 @@ ${pdpBootstrapLines}
         } else if (html.toLowerCase().includes('</body>')) {
             html = injectBeforeFirstTag(html, '</body>', b2bScript);
         }
+    }
+
+    if (!isSavedView) {
+        html = applyServerSideInitialTab(html, templateName, url);
     }
 
     const isB2bPortalPage =
