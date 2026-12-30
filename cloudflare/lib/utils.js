@@ -274,7 +274,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-30-v41';
+const RUNTIME_SCHEMA_VERSION = '2026-12-30-v42';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -750,6 +750,17 @@ export async function ensureRuntimeSchema(env) {
         `CREATE INDEX IF NOT EXISTS idx_notifications_log_customer ON notifications_log(customer_id)`,
         `CREATE INDEX IF NOT EXISTS idx_notifications_log_order ON notifications_log(order_number)`,
         `CREATE INDEX IF NOT EXISTS idx_notifications_log_prov_msg ON notifications_log(provider_message_id)`,
+        `ALTER TABLE customers ADD COLUMN bank_account_holder TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_name TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_account_number TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_ifsc TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_branch TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_upi_id TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_account_type TEXT DEFAULT 'savings'`,
+        `ALTER TABLE customers ADD COLUMN bank_kyc_status TEXT DEFAULT 'not_submitted'`,
+        `ALTER TABLE customers ADD COLUMN bank_kyc_note TEXT DEFAULT ''`,
+        `ALTER TABLE customers ADD COLUMN bank_kyc_submitted_at TEXT DEFAULT NULL`,
+        `ALTER TABLE customers ADD COLUMN bank_kyc_verified_at TEXT DEFAULT NULL`,
     ];
         // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
         const chunkSize = 15;

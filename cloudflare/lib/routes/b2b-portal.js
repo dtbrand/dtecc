@@ -1058,6 +1058,129 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         return jsonResponse({ success: true, wallet: await getWalletForCustomer(env, userId) });
     }
 
+    if (action === 'get_bank_kyc') {
+        if (userId <= 0) {
+            return jsonResponse({ success: false, message: 'Authentication required to view Bank KYC.' }, 401);
+        }
+        const row = await env.DB.prepare(
+            'SELECT id, name, business_name, pan, gstin, bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_branch, bank_upi_id, bank_account_type, bank_kyc_status, bank_kyc_note, bank_kyc_submitted_at, bank_kyc_verified_at FROM customers WHERE id = ? LIMIT 1'
+        )
+            .bind(userId)
+            .first()
+            .catch(() => null);
+        if (!row) return jsonResponse({ success: false, message: 'Partner account not found.' }, 404);
+        const rawAcct = String(row.bank_account_number || '').replace(/\D+/g, '');
+        const last4 = rawAcct.length >= 4 ? rawAcct.slice(-4) : '';
+        const maskedAcct = rawAcct.length >= 4 ? `${'•'.repeat(Math.max(4, rawAcct.length - 4))}${last4}` : '';
+        return jsonResponse({
+            success: true,
+            bank_kyc: {
+                has_bank: Boolean(rawAcct && row.bank_ifsc),
+                bank_account_holder: String(row.bank_account_holder || row.business_name || row.name || ''),
+                bank_name: String(row.bank_name || ''),
+                account_masked: maskedAcct,
+                account_last4: last4,
+                bank_ifsc: String(row.bank_ifsc || ''),
+                bank_branch: String(row.bank_branch || ''),
+                bank_upi_id: String(row.bank_upi_id || ''),
+                bank_account_type: String(row.bank_account_type || 'savings').toLowerCase() === 'current' ? 'current' : 'savings',
+                pan: String(row.pan || ''),
+                gstin: String(row.gstin || ''),
+                bank_kyc_status: String(row.bank_kyc_status || 'not_submitted').toLowerCase(),
+                bank_kyc_note: String(row.bank_kyc_note || ''),
+                bank_kyc_submitted_at: row.bank_kyc_submitted_at || null,
+                bank_kyc_verified_at: row.bank_kyc_verified_at || null,
+            },
+        });
+    }
+
+    if (action === 'save_bank_kyc') {
+        if (userId <= 0) {
+            return jsonResponse({ success: false, message: 'Authentication required to update Bank KYC.' }, 401);
+        }
+        const existing = await env.DB.prepare(
+            'SELECT id, bank_account_number, pan FROM customers WHERE id = ? LIMIT 1'
+        )
+            .bind(userId)
+            .first()
+            .catch(() => null);
+        if (!existing) return jsonResponse({ success: false, message: 'Partner account not found.' }, 404);
+
+        const holder = String(body.bank_account_holder || body.account_holder || '').trim().slice(0, 120);
+        const bankName = String(body.bank_name || '').trim().slice(0, 100);
+        const acctRaw = String(body.bank_account_number || body.account_number || '').replace(/\s+/g, '');
+        const acctConfirm = String(body.confirm_account_number || '').replace(/\s+/g, '');
+        const ifsc = String(body.bank_ifsc || body.ifsc || '').trim().toUpperCase();
+        const branch = String(body.bank_branch || body.branch || '').trim().slice(0, 100);
+        const upi = String(body.bank_upi_id || body.upi_id || '').trim().slice(0, 80);
+        const acctType = String(body.bank_account_type || 'savings').trim().toLowerCase() === 'current' ? 'current' : 'savings';
+        const pan = String(body.pan || existing.pan || '').trim().toUpperCase();
+
+        if (holder.length < 2) {
+            return jsonResponse({ success: false, message: 'Please enter valid Account Holder Name.' }, 400);
+        }
+        if (bankName.length < 2) {
+            return jsonResponse({ success: false, message: 'Please enter valid Bank Name.' }, 400);
+        }
+        let finalAcct = String(existing.bank_account_number || '').replace(/\D+/g, '');
+        if (acctRaw) {
+            if (!/^\d{9,18}$/.test(acctRaw)) {
+                return jsonResponse({ success: false, message: 'Account Number must be 9 to 18 digits.' }, 400);
+            }
+            if (acctConfirm && acctConfirm !== acctRaw) {
+                return jsonResponse({ success: false, message: 'Account Number and Confirm Account Number do not match.' }, 400);
+            }
+            finalAcct = acctRaw;
+        }
+        if (!/^\d{9,18}$/.test(finalAcct)) {
+            return jsonResponse({ success: false, message: 'Valid 9–18 digit Bank Account Number is required.' }, 400);
+        }
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid 11-character Indian IFSC Code (e.g. HDFC0001234).' }, 400);
+        }
+        if (upi && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/.test(upi)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid UPI ID (e.g. name@okaxis).' }, 400);
+        }
+        if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid 10-character PAN number.' }, 400);
+        }
+
+        const nowTs = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        // Users can NEVER self-verify: status is always reset to 'pending' for admin verification
+        await env.DB.prepare(
+            `UPDATE customers
+             SET bank_account_holder = ?, bank_name = ?, bank_account_number = ?, bank_ifsc = ?,
+                 bank_branch = ?, bank_upi_id = ?, bank_account_type = ?, pan = ?,
+                 bank_kyc_status = 'pending', bank_kyc_note = '',
+                 bank_kyc_submitted_at = ?, bank_kyc_verified_at = NULL
+             WHERE id = ?`
+        )
+            .bind(holder, bankName, finalAcct, ifsc, branch, upi, acctType, pan, nowTs, userId)
+            .run();
+
+        const last4 = finalAcct.slice(-4);
+        return jsonResponse({
+            success: true,
+            bank_kyc: {
+                has_bank: true,
+                bank_account_holder: holder,
+                bank_name: bankName,
+                account_masked: `${'•'.repeat(Math.max(4, finalAcct.length - 4))}${last4}`,
+                account_last4: last4,
+                bank_ifsc: ifsc,
+                bank_branch: branch,
+                bank_upi_id: upi,
+                bank_account_type: acctType,
+                pan,
+                bank_kyc_status: 'pending',
+                bank_kyc_note: '',
+                bank_kyc_submitted_at: nowTs,
+                bank_kyc_verified_at: null,
+            },
+            message: 'Bank KYC saved securely and submitted for verification!',
+        });
+    }
+
     if (action === 'wallet_topup_request' || action === 'wallet_withdraw_request') {
         if (userId <= 0)
             return jsonResponse({ success: false, error: 'Wallet requires an active partner account.' }, 401);

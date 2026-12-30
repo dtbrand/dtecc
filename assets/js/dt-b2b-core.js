@@ -5307,4 +5307,292 @@
             setTimeout(installTabShellWrapper, 50);
         }
     })();
+
+    // Wave 198: Unified Wallet Submenu + Bank KYC Full-Screen Modal (ALL 3 B2B Portals)
+    (function initDtWalletAndBankKyc() {
+        function getPortalApiBase() {
+            var p = String(window.location.pathname || '').toLowerCase();
+            if (p.indexOf('wholesale') !== -1) return '/api/wholesale.php';
+            if (p.indexOf('retailer') !== -1) return '/api/retailer.php';
+            return '/api/reseller.php';
+        }
+        function getCsrfToken() {
+            if (window.DT_CSRF_TOKEN) return String(window.DT_CSRF_TOKEN);
+            var m = document.querySelector('meta[name="csrf-token"]');
+            return m ? String(m.getAttribute('content') || '') : '';
+        }
+        function escHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        window.toggleWsWalletSubmenu = function (triggerEl) {
+            var grp = document.getElementById('wsWalletMenuGroup');
+            if (!grp && triggerEl && triggerEl.closest) grp = triggerEl.closest('.ws-nav-group');
+            if (!grp) return;
+            var isOpen = grp.classList.toggle('open');
+            var parentBtn = triggerEl || grp.querySelector('.ws-nav-parent');
+            if (parentBtn) parentBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        };
+
+        function ensureBankKycModal() {
+            var existing = document.getElementById('dtBankKycModal');
+            if (existing) return existing;
+            var wrap = document.createElement('div');
+            wrap.id = 'dtBankKycModal';
+            wrap.className = 'dt-bk-overlay';
+            wrap.setAttribute('role', 'dialog');
+            wrap.setAttribute('aria-modal', 'true');
+            wrap.setAttribute('aria-labelledby', 'dtBkTitle');
+            wrap.innerHTML =
+                '<div class="dt-bk-box">' +
+                '<div class="dt-bk-header">' +
+                '<div><h3 class="dt-bk-title" id="dtBkTitle">Bank Account &amp; KYC</h3>' +
+                '<div class="dt-bk-sub">Verified payout bank &amp; UPI details for Wallet withdrawals</div></div>' +
+                '<button type="button" class="dt-bk-close" aria-label="Close Bank KYC" onclick="closeBankKycModal()">' +
+                '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+                '</button></div>' +
+                '<form id="dtBankKycForm" style="display:flex;flex-direction:column;flex:1;min-height:0;" onsubmit="event.preventDefault();submitBankKycForm();">' +
+                '<div class="dt-bk-body">' +
+                '<div class="dt-bk-status-card" id="dtBkStatusCard">' +
+                '<div><div style="font-size:0.78rem;font-weight:800;color:#181512;" id="dtBkStatusTitle">Loading Bank KYC...</div>' +
+                '<div style="font-size:0.72rem;color:#5c4d35;margin-top:2px;" id="dtBkStatusSub">Checking saved payout bank profile</div></div>' +
+                '<span class="dt-bk-badge" id="dtBkStatusBadge" style="background:#f3ebdc;color:#6b5322;">LOADING</span>' +
+                '</div>' +
+                '<div class="dt-bk-section">' +
+                '<div><label class="dt-bk-label" for="dtBkHolder">Account Holder Name *</label>' +
+                '<input id="dtBkHolder" class="dt-bk-input" type="text" placeholder="Exact name as per bank passbook" required></div>' +
+                '<div><label class="dt-bk-label" for="dtBkBankName">Bank Name *</label>' +
+                '<input id="dtBkBankName" class="dt-bk-input" type="text" placeholder="e.g. HDFC Bank, SBI, ICICI" required>' +
+                '<div class="dt-bk-bank-chips">' +
+                ['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Bank of Baroda', 'PNB'].map(function (b) {
+                    return '<button type="button" class="dt-bk-chip" onclick="var i=document.getElementById(\'dtBkBankName\');if(i){i.value=\'' + b + '\';i.focus();}">' + b + '</button>';
+                }).join('') +
+                '</div></div>' +
+                '<div class="dt-bk-grid-2">' +
+                '<div><label class="dt-bk-label" for="dtBkAcct">Account Number *</label>' +
+                '<input id="dtBkAcct" class="dt-bk-input" type="tel" inputmode="numeric" maxlength="18" placeholder="9–18 digit account number" oninput="this.value=this.value.replace(/\\D/g,\'\')"></div>' +
+                '<div><label class="dt-bk-label" for="dtBkAcctConfirm">Confirm Account Number</label>' +
+                '<input id="dtBkAcctConfirm" class="dt-bk-input" type="tel" inputmode="numeric" maxlength="18" placeholder="Re-enter to verify" oninput="this.value=this.value.replace(/\\D/g,\'\')"></div>' +
+                '</div>' +
+                '<div class="dt-bk-grid-2">' +
+                '<div><label class="dt-bk-label" for="dtBkIfsc">IFSC Code *</label>' +
+                '<input id="dtBkIfsc" class="dt-bk-input" type="text" maxlength="11" placeholder="e.g. HDFC0001234" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,\'\')" required></div>' +
+                '<div><label class="dt-bk-label" for="dtBkBranch">Branch Name (Optional)</label>' +
+                '<input id="dtBkBranch" class="dt-bk-input" type="text" placeholder="e.g. Ring Road, Surat"></div>' +
+                '</div>' +
+                '<div><label class="dt-bk-label">Account Type</label>' +
+                '<div class="ws-segmented-control" id="dtBkTypeCtrl">' +
+                '<button type="button" class="ws-seg-btn active" data-bk-type="savings" onclick="setBankKycType(\'savings\')">Savings</button>' +
+                '<button type="button" class="ws-seg-btn" data-bk-type="current" onclick="setBankKycType(\'current\')">Current</button>' +
+                '</div></div>' +
+                '<div class="dt-bk-grid-2">' +
+                '<div><label class="dt-bk-label" for="dtBkUpi">UPI ID (Optional)</label>' +
+                '<input id="dtBkUpi" class="dt-bk-input" type="text" placeholder="e.g. name@okaxis"></div>' +
+                '<div><label class="dt-bk-label" for="dtBkPan">PAN Number (Optional)</label>' +
+                '<input id="dtBkPan" class="dt-bk-input" type="text" maxlength="10" placeholder="ABCDE1234F" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,\'\')"></div>' +
+                '</div>' +
+                '<div style="font-size:0.71rem;color:#6e624d;line-height:1.4;">Your account number is stored securely and shown masked after saving. Changes trigger admin re-verification before payouts.</div>' +
+                '</div></div>' +
+                '<div class="dt-bk-footer">' +
+                '<div id="dtBkErr" role="alert" style="display:none;padding:8px 11px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:0.75rem;font-weight:700;"></div>' +
+                '<div id="dtBkOk" role="status" style="display:none;padding:8px 11px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.75rem;font-weight:700;"></div>' +
+                '<div class="dt-bk-footer-btns">' +
+                '<button type="button" class="dt-bk-btn-cancel" onclick="closeBankKycModal()">Cancel</button>' +
+                '<button type="submit" id="dtBkSaveBtn" class="dt-bk-btn-save">Save &amp; Submit KYC</button>' +
+                '</div></div></form></div>';
+            wrap.addEventListener('click', function (ev) {
+                if (ev.target === wrap) window.closeBankKycModal();
+            });
+            document.body.appendChild(wrap);
+            return wrap;
+        }
+
+        var _bkType = 'savings';
+        var _bkHasSaved = false;
+
+        window.setBankKycType = function (t) {
+            _bkType = t === 'current' ? 'current' : 'savings';
+            var ctrl = document.getElementById('dtBkTypeCtrl');
+            if (!ctrl) return;
+            ctrl.querySelectorAll('.ws-seg-btn').forEach(function (b) {
+                b.classList.toggle('active', b.getAttribute('data-bk-type') === _bkType);
+            });
+        };
+
+        function paintBankKycStatus(data) {
+            var card = document.getElementById('dtBkStatusCard');
+            var title = document.getElementById('dtBkStatusTitle');
+            var sub = document.getElementById('dtBkStatusSub');
+            var badge = document.getElementById('dtBkStatusBadge');
+            if (!card || !title || !sub || !badge) return;
+            var st = String((data && data.bank_kyc_status) || 'not_submitted').toLowerCase();
+            card.classList.remove('is-verified', 'is-pending', 'is-rejected');
+            if (st === 'verified') {
+                card.classList.add('is-verified');
+                badge.textContent = 'VERIFIED';
+                badge.style.cssText = 'background:#10b981;color:#fff;';
+                title.textContent = 'Bank KYC Verified for Payouts';
+            } else if (st === 'pending') {
+                card.classList.add('is-pending');
+                badge.textContent = 'PENDING';
+                badge.style.cssText = 'background:#d97706;color:#fff;';
+                title.textContent = 'Pending Admin Verification';
+            } else if (st === 'rejected') {
+                card.classList.add('is-rejected');
+                badge.textContent = 'REJECTED';
+                badge.style.cssText = 'background:#dc2626;color:#fff;';
+                title.textContent = 'Action Required — Re-submit Bank KYC';
+            } else {
+                badge.textContent = 'NOT SUBMITTED';
+                badge.style.cssText = 'background:#f3ebdc;color:#6b5322;';
+                title.textContent = 'Add Bank Account for Fast Payouts';
+            }
+            if (data && data.has_bank) {
+                sub.textContent = data.bank_name + ' ' + (data.account_masked || '') + ' · IFSC ' + (data.bank_ifsc || '') + (data.bank_kyc_note ? ' — ' + data.bank_kyc_note : '');
+            } else {
+                sub.textContent = 'Submit your bank account or UPI ID to enable wallet withdrawals.';
+            }
+        }
+
+        function setBkMsg(err, ok) {
+            var eEl = document.getElementById('dtBkErr');
+            var oEl = document.getElementById('dtBkOk');
+            if (eEl) { eEl.textContent = err || ''; eEl.style.display = err ? 'block' : 'none'; }
+            if (oEl) { oEl.textContent = ok || ''; oEl.style.display = ok ? 'block' : 'none'; }
+        }
+
+        window.openBankKycModal = function () {
+            var modal = ensureBankKycModal();
+            setBkMsg('', '');
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            fetch(getPortalApiBase() + '?action=get_bank_kyc&_t=' + Date.now(), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            })
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (d) {
+                    if (!d || !d.success || !d.bank_kyc) {
+                        setBkMsg((d && d.message) || 'Please sign in to manage Bank KYC.', '');
+                        return;
+                    }
+                    var bk = d.bank_kyc;
+                    _bkHasSaved = Boolean(bk.has_bank);
+                    paintBankKycStatus(bk);
+                    var h = document.getElementById('dtBkHolder');
+                    var bn = document.getElementById('dtBkBankName');
+                    var ac = document.getElementById('dtBkAcct');
+                    var acc = document.getElementById('dtBkAcctConfirm');
+                    var ifsc = document.getElementById('dtBkIfsc');
+                    var br = document.getElementById('dtBkBranch');
+                    var upi = document.getElementById('dtBkUpi');
+                    var pan = document.getElementById('dtBkPan');
+                    if (h) h.value = bk.bank_account_holder || '';
+                    if (bn) bn.value = bk.bank_name || '';
+                    if (ac) {
+                        ac.value = '';
+                        ac.placeholder = bk.has_bank ? 'Saved: ' + bk.account_masked + ' (leave blank to keep)' : '9–18 digit account number';
+                    }
+                    if (acc) acc.value = '';
+                    if (ifsc) ifsc.value = bk.bank_ifsc || '';
+                    if (br) br.value = bk.bank_branch || '';
+                    if (upi) upi.value = bk.bank_upi_id || '';
+                    if (pan) pan.value = bk.pan || '';
+                    window.setBankKycType(bk.bank_account_type || 'savings');
+                })
+                .catch(function () {
+                    setBkMsg('Could not load Bank KYC right now. Please try again.', '');
+                });
+        };
+
+        window.closeBankKycModal = function () {
+            var modal = document.getElementById('dtBankKycModal');
+            if (modal) modal.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.submitBankKycForm = function () {
+            var btn = document.getElementById('dtBkSaveBtn');
+            var holder = String((document.getElementById('dtBkHolder') || {}).value || '').trim();
+            var bankName = String((document.getElementById('dtBkBankName') || {}).value || '').trim();
+            var acct = String((document.getElementById('dtBkAcct') || {}).value || '').trim();
+            var acctConf = String((document.getElementById('dtBkAcctConfirm') || {}).value || '').trim();
+            var ifsc = String((document.getElementById('dtBkIfsc') || {}).value || '').trim().toUpperCase();
+            var branch = String((document.getElementById('dtBkBranch') || {}).value || '').trim();
+            var upi = String((document.getElementById('dtBkUpi') || {}).value || '').trim();
+            var pan = String((document.getElementById('dtBkPan') || {}).value || '').trim().toUpperCase();
+
+            setBkMsg('', '');
+            if (holder.length < 2 || bankName.length < 2) {
+                setBkMsg('Enter Account Holder Name and Bank Name.', '');
+                return;
+            }
+            if (!_bkHasSaved && !/^\d{9,18}$/.test(acct)) {
+                setBkMsg('Enter a valid 9–18 digit Bank Account Number.', '');
+                return;
+            }
+            if (acct && (!/^\d{9,18}$/.test(acct) || (acctConf && acct !== acctConf))) {
+                setBkMsg('Check Account Number & Confirm Account Number (must match, 9–18 digits).', '');
+                return;
+            }
+            if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+                setBkMsg('Enter a valid 11-character Indian IFSC code (e.g. HDFC0001234).', '');
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+            var hdrs = { 'Content-Type': 'application/json' };
+            var csrf = getCsrfToken();
+            if (csrf) hdrs['X-CSRF-Token'] = csrf;
+            fetch(getPortalApiBase(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: hdrs,
+                body: JSON.stringify({
+                    action: 'save_bank_kyc',
+                    bank_account_holder: holder,
+                    bank_name: bankName,
+                    bank_account_number: acct,
+                    confirm_account_number: acctConf,
+                    bank_ifsc: ifsc,
+                    bank_branch: branch,
+                    bank_upi_id: upi,
+                    bank_account_type: _bkType,
+                    pan: pan,
+                }),
+            })
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (d) {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Submit KYC'; }
+                    if (!d || !d.success) {
+                        setBkMsg((d && d.message) || 'Could not save Bank KYC.', '');
+                        return;
+                    }
+                    _bkHasSaved = true;
+                    paintBankKycStatus(d.bank_kyc);
+                    var ac = document.getElementById('dtBkAcct');
+                    var acc = document.getElementById('dtBkAcctConfirm');
+                    if (ac && d.bank_kyc) {
+                        ac.value = '';
+                        ac.placeholder = 'Saved: ' + d.bank_kyc.account_masked + ' (leave blank to keep)';
+                    }
+                    if (acc) acc.value = '';
+                    setBkMsg('', d.message || 'Bank KYC saved securely!');
+                })
+                .catch(function () {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Submit KYC'; }
+                    setBkMsg('Network error saving Bank KYC. Please retry.', '');
+                });
+        };
+
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+                var m = document.getElementById('dtBankKycModal');
+                if (m && m.classList.contains('active')) window.closeBankKycModal();
+            }
+        });
+    })();
 })();

@@ -4814,3 +4814,272 @@ body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
         padding-bottom: 10px !important;
     }
 }
+
+/* ══ Wave 198: Wallet Expandable Submenu & Full-Screen Bank KYC Modal (ALL 3 B2B Portals) ══ */
+.ws-nav-group {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+.ws-nav-parent {
+    display: flex !important;
+    align-items: center !important;
+    cursor: pointer !important;
+}
+.ws-nav-parent .ws-nav-chevron {
+    margin-left: auto !important;
+    width: 15px !important;
+    height: 15px !important;
+    stroke: currentColor !important;
+    fill: none !important;
+    stroke-width: 2.3 !important;
+    transition: transform 0.22s ease !important;
+    flex-shrink: 0 !important;
+}
+.ws-nav-group.open > .ws-nav-parent .ws-nav-chevron {
+    transform: rotate(180deg) !important;
+}
+.ws-nav-group.open > .ws-nav-parent {
+    background: rgba(212, 175, 55, 0.14) !important;
+    color: #5c4312 !important;
+}
+.ws-nav-submenu {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 0 0 18px !important;
+    max-height: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    transition: max-height 0.24s ease, opacity 0.2s ease, padding 0.2s ease !important;
+}
+.ws-nav-group.open > .ws-nav-submenu {
+    max-height: 180px !important;
+    opacity: 1 !important;
+    padding: 4px 0 6px 18px !important;
+}
+.ws-nav-subitem {
+    position: relative !important;
+    font-size: 0.82rem !important;
+    padding: 9px 12px !important;
+    margin: 2px 0 !important;
+    border-radius: 10px !important;
+    border-left: 2px solid #e3d5b2 !important;
+    min-height: 40px !important;
+    cursor: pointer !important;
+}
+.ws-nav-subitem:hover,
+.ws-nav-subitem:active {
+    border-left-color: #8a681f !important;
+    background: #fff9eb !important;
+    color: #1d1710 !important;
+}
+#dtBankKycModal.dt-bk-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2000480 !important;
+    background: rgba(15, 12, 8, 0.74) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    display: none !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    padding: 0 !important;
+}
+#dtBankKycModal.dt-bk-overlay.active {
+    display: flex !important;
+}
+.dt-bk-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    background: #fffdf8 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+@media (min-width: 640px) {
+    #dtBankKycModal.dt-bk-overlay {
+        align-items: center !important;
+        padding: 18px !important;
+    }
+    .dt-bk-box {
+        max-width: 560px !important;
+        height: auto !important;
+        max-height: 92dvh !important;
+        border-radius: 22px !important;
+        border: 1.5px solid #d4af37 !important;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42) !important;
+    }
+}
+.dt-bk-header {
+    flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: max(14px, env(safe-area-inset-top, 14px)) 16px 13px !important;
+    background: linear-gradient(135deg, #1d1710 0%, #352713 65%, #241b10 100%) !important;
+    border-bottom: 2px solid rgba(212, 175, 55, 0.55) !important;
+}
+.dt-bk-title {
+    margin: 0 !important;
+    font-family: 'Cinzel', Georgia, serif !important;
+    font-size: 1rem !important;
+    font-weight: 800 !important;
+    color: #fef3c7 !important;
+}
+.dt-bk-sub {
+    font-size: 0.7rem !important;
+    color: #e5d8b8 !important;
+    margin-top: 2px !important;
+}
+.dt-bk-close {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    border: 1.5px solid rgba(212, 175, 55, 0.65) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #fef3c7 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+.dt-bk-close:hover,
+.dt-bk-close:active {
+    background: rgba(212, 175, 55, 0.28) !important;
+    transform: rotate(90deg) !important;
+}
+.dt-bk-body {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: contain !important;
+    padding: 14px 14px 18px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+}
+.dt-bk-status-card {
+    padding: 11px 13px !important;
+    border-radius: 13px !important;
+    border: 1.2px solid #e5d8ba !important;
+    background: #fffaf0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+}
+.dt-bk-status-card.is-verified { background: #ecfdf5 !important; border-color: #6ee7b7 !important; }
+.dt-bk-status-card.is-pending { background: #fffbeb !important; border-color: #fcd34d !important; }
+.dt-bk-status-card.is-rejected { background: #fef2f2 !important; border-color: #fca5a5 !important; }
+.dt-bk-badge {
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 0.65rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+}
+.dt-bk-section {
+    padding: 13px !important;
+    border-radius: 14px !important;
+    border: 1.2px solid #e7dec9 !important;
+    background: #ffffff !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+}
+.dt-bk-label {
+    display: block !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    color: #4b3f2e !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    margin-bottom: 4px !important;
+}
+.dt-bk-input {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    min-height: 44px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+    border: 1.3px solid #dfd3b8 !important;
+    background: #fdfbf6 !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #181512 !important;
+    outline: none !important;
+}
+.dt-bk-input:focus {
+    border-color: #8a681f !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
+}
+.dt-bk-grid-2 {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 9px !important;
+}
+@media (max-width: 480px) {
+    .dt-bk-grid-2 { grid-template-columns: 1fr !important; }
+}
+.dt-bk-bank-chips {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    gap: 6px !important;
+    padding-top: 6px !important;
+}
+.dt-bk-bank-chips::-webkit-scrollbar { display: none !important; }
+.dt-bk-chip {
+    flex: 0 0 auto !important;
+    padding: 5px 11px !important;
+    border-radius: 999px !important;
+    border: 1px solid #dfd3b8 !important;
+    background: #fffaf0 !important;
+    color: #5c4312 !important;
+    font-size: 0.7rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+}
+.dt-bk-footer {
+    flex-shrink: 0 !important;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #fffaf0 !important;
+    border-top: 1px solid #e7dcc4 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+.dt-bk-footer-btns {
+    display: grid !important;
+    grid-template-columns: 1fr 1.6fr !important;
+    gap: 9px !important;
+}
+.dt-bk-btn-cancel {
+    min-height: 46px !important;
+    border-radius: 999px !important;
+    border: 1.3px solid #d9ccb0 !important;
+    background: #fffdf8 !important;
+    color: #4a3e2c !important;
+    font-weight: 800 !important;
+    font-size: 0.85rem !important;
+    cursor: pointer !important;
+}
+.dt-bk-btn-save {
+    min-height: 46px !important;
+    border-radius: 999px !important;
+    border: 1.2px solid #d4af37 !important;
+    background: linear-gradient(135deg, #1d1710 0%, #5c4316 52%, #9a701e 100%) !important;
+    color: #fef3c7 !important;
+    font-weight: 800 !important;
+    font-size: 0.86rem !important;
+    cursor: pointer !important;
+}

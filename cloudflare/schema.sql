@@ -304,6 +304,17 @@ CREATE TABLE IF NOT EXISTS customers (
     email_opt_out INTEGER NOT NULL DEFAULT 0,
     sms_opt_out INTEGER NOT NULL DEFAULT 0,
     whatsapp_opt_out INTEGER NOT NULL DEFAULT 0,
+    bank_account_holder TEXT DEFAULT '',
+    bank_name TEXT DEFAULT '',
+    bank_account_number TEXT DEFAULT '',
+    bank_ifsc TEXT DEFAULT '',
+    bank_branch TEXT DEFAULT '',
+    bank_upi_id TEXT DEFAULT '',
+    bank_account_type TEXT DEFAULT 'savings',
+    bank_kyc_status TEXT DEFAULT 'not_submitted',
+    bank_kyc_note TEXT DEFAULT '',
+    bank_kyc_submitted_at TEXT DEFAULT NULL,
+    bank_kyc_verified_at TEXT DEFAULT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

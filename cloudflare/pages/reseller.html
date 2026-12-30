@@ -339,6 +339,31 @@
                     </li>
                 </ul>
 
+                <div class="ws-nav-category">FINANCE &amp; PAYOUTS</div>
+                <ul class="ws-nav-list">
+                    <li class="ws-nav-group" id="wsWalletMenuGroup">
+                        <a class="ws-nav-item ws-nav-parent" role="button" tabindex="0" aria-expanded="false" onclick="toggleWsWalletSubmenu(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleWsWalletSubmenu(this);}">
+                            <svg viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4z"></path></svg>
+                            <span>Wallet</span>
+                            <svg class="ws-nav-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </a>
+                        <ul class="ws-nav-submenu" id="wsWalletSubmenu">
+                            <li>
+                                <a class="ws-nav-item ws-nav-subitem" onclick="if(typeof openFullWalletModal==='function')openFullWalletModal();if(typeof closeWsSidebar==='function')closeWsSidebar();">
+                                    <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                                    <span>Wallet</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="ws-nav-item ws-nav-subitem" onclick="if(typeof openBankKycModal==='function')openBankKycModal();if(typeof closeWsSidebar==='function')closeWsSidebar();">
+                                    <svg viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M12 3l9 7H3l9-7z"></path><path d="M5 10v11M9 10v11M15 10v11M19 10v11"></path></svg>
+                                    <span>Bank KYC</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+
                 <div class="ws-nav-category">SETTINGS</div>
                 <ul class="ws-nav-list">
                     <li>
