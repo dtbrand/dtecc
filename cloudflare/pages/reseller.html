@@ -3405,7 +3405,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <div style="background:#FAF8F4; padding:10px 14px; border-radius:10px; margin-bottom:14px; border:1.5px solid #D4AF37;">
                     <div style="font-size:0.75rem; color:#64748B; font-weight:700;">Amount Payable:</div>
                     <div style="font-size:1.4rem; font-weight:900; color:#111827;" id="coUpiModalAmount">₹0</div>
-                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #KLN-000000</div>
+                    <div style="font-size:0.75rem; color:#8A681F; font-weight:800;" id="coUpiModalOrderNum">Order #DT-ORD-000000</div>
                 </div>
 
                 <!-- Desktop Dynamic QR Section with Laser Ray -->
@@ -3457,7 +3457,7 @@ window.DT_SAVED_ADDRESSES = [];
                 <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <h2 style="font-family:'Cinzel', serif; font-size:1.45rem; font-weight:800; color:var(--co-gold-primary); margin:0 0 6px;">Order Placed Successfully!</h2>
-            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#KLN-847291</div>
+            <div style="display:inline-block; padding:4px 14px; border-radius:20px; background:#FAF5E8; color:#8A681F; font-size:0.84rem; font-weight:900; border:1px solid #D4AF37; margin-bottom:12px;" id="coSuccessOrderId">#DT-ORD-000000</div>
             <p style="font-size:0.86rem; color:#475569; max-width:400px; line-height:1.5; margin:0 0 20px;" id="coSuccessDesc">
                 Thank you for choosing DT Brand's &amp; Jai Hanuman Tex. Your order invoice has been generated and queued for priority dispatch.
             </p>
@@ -4199,12 +4199,12 @@ window.DT_SAVED_ADDRESSES = [];
                         </div>
                     </div>
 
-                    <!-- Step 3: Payment Method (Matches Real Checkout Page!) -->
+                    <!-- Step 3: Saved Delivery Info + Optional Order Note (Payment uses the REAL Checkout Modal!) -->
                     <div class="ws-smart-form-section" id="qoDeliverySection">
                         <div class="ws-smart-section-header" style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="ws-smart-section-title">
-                                <svg width="13" height="13" viewBox="0 0 24 24" stroke="#8A681F" fill="none" stroke-width="2.5" style="width:13px!important;height:13px!important;display:inline-block!important;flex-shrink:0!important;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                3. Payment Method
+                                <svg width="13" height="13" viewBox="0 0 24 24" stroke="#8A681F" fill="none" stroke-width="2.5" style="width:13px!important;height:13px!important;display:inline-block!important;flex-shrink:0!important;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                                3. Delivery &amp; Checkout
                             </span>
                             <button type="button" class="ws-qo-addr-toggle-btn" id="qoAddrToggleBtn" style="display:none;" onclick="toggleQoAddressEditor()">Change Address</button>
                         </div>
@@ -4216,7 +4216,7 @@ window.DT_SAVED_ADDRESSES = [];
                         </div>
 
                         <!-- Address Inputs (AUTO-HIDDEN when saved customer already has an address) -->
-                        <div id="qoAddrFieldsWrap" style="display:none; margin-bottom:10px;">
+                        <div id="qoAddrFieldsWrap" style="display:none; margin-bottom:8px;">
                             <label class="ws-smart-label" for="qoShippingAddress">Street / House / Area Address <span style="color:#EF4444;">*</span></label>
                             <div class="ws-smart-input-wrap">
                                 <svg class="ws-smart-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;position:absolute!important;left:11px!important;top:12px!important;display:inline-block!important;pointer-events:none!important;flex-shrink:0!important;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
@@ -4238,51 +4238,11 @@ window.DT_SAVED_ADDRESSES = [];
                             </div>
                         </div>
 
-                        <!-- Real Checkout Style Payment Cards -->
-                        <div class="ws-qo-pay-list" role="radiogroup" aria-label="Payment method">
-                            <button type="button" class="ws-qo-pay-card selected" data-qo-pay="direct_upi" onclick="selectQoPaymentMethod('direct_upi')">
-                                <span class="ws-qo-pay-radio"></span>
-                                <span class="ws-qo-pay-ico upi">
-                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-                                </span>
-                                <span class="ws-qo-pay-info">
-                                    <span class="ws-qo-pay-head">
-                                        <strong>Instant UPI / Apps / QR</strong>
-                                        <span class="ws-qo-pay-tag rec">Recommended (0% Fee)</span>
-                                    </span>
-                                    <span class="ws-qo-pay-desc">GPay, PhonePe, Paytm, CRED or dynamic QR / UTR</span>
-                                </span>
-                            </button>
-
-                            <button type="button" class="ws-qo-pay-card" data-qo-pay="razorpay" onclick="selectQoPaymentMethod('razorpay')">
-                                <span class="ws-qo-pay-radio"></span>
-                                <span class="ws-qo-pay-ico cards">
-                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                                </span>
-                                <span class="ws-qo-pay-info">
-                                    <span class="ws-qo-pay-head">
-                                        <strong>Credit / Debit Cards &amp; NetBanking</strong>
-                                        <span class="ws-qo-pay-tag">50+ Banks</span>
-                                    </span>
-                                    <span class="ws-qo-pay-desc">Visa, Mastercard, RuPay, NetBanking, Wallets &amp; EMI</span>
-                                </span>
-                            </button>
-
-                            <button type="button" class="ws-qo-pay-card" data-qo-pay="cod" onclick="selectQoPaymentMethod('cod')">
-                                <span class="ws-qo-pay-radio"></span>
-                                <span class="ws-qo-pay-ico cod">
-                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
-                                </span>
-                                <span class="ws-qo-pay-info">
-                                    <span class="ws-qo-pay-head">
-                                        <strong>Cash on Delivery (COD)</strong>
-                                    </span>
-                                    <span class="ws-qo-pay-desc">Pay in cash upon doorstep courier delivery</span>
-                                </span>
-                            </button>
+                        <div style="font-size:0.71rem; color:#475569; font-weight:600; background:#FAF8F4; border:1px dashed #D4AF37; border-radius:9px; padding:8px 10px; line-height:1.35; margin-bottom:8px;">
+                            Next step opens the <strong>exact same Checkout Payment Page</strong> with <strong>Instant UPI / QR</strong>, <strong>Cards &amp; NetBanking (Razorpay)</strong>, <strong>COD</strong>, <strong>WhatsApp</strong>, coupon, GST &amp; live shipping.
                         </div>
 
-                        <div style="margin-top:8px;">
+                        <div>
                             <input type="text" id="qoOrderNote" class="ws-smart-input ws-qo-plain-input" style="height:38px !important; font-size:0.78rem !important;" placeholder="Optional order note (gift wrap, dispatch instruction...)" maxlength="240">
                         </div>
                     </div>
@@ -4291,8 +4251,8 @@ window.DT_SAVED_ADDRESSES = [];
                 <div class="ws-modal-luxury-footer ws-qo-footer-clean">
                     <button type="button" class="ws-btn-luxury-cancel" onclick="closeResellerQuickOrderDrawer()">Cancel</button>
                     <button type="submit" class="ws-btn-luxury-save ws-qo-btn-confirm" id="qoSubmitOrderBtn">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px!important;height:15px!important;display:inline-block!important;flex-shrink:0!important;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        <span>Buy Now</span>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px!important;height:15px!important;display:inline-block!important;flex-shrink:0!important;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                        <span>Proceed to Checkout &amp; Pay</span>
                     </button>
                 </div>
             </form>

@@ -10,6 +10,7 @@
     var coActiveOrderNumber = null;
     var coActiveIdempotencyKey = null;
     var coSelectedAddressId = null;
+    var coCustomSession = null;
     window.coActiveOrderNumber = null;
 
     var BRAND_WHATSAPP_NUMBER = '917046363528';
@@ -83,6 +84,7 @@
     }
 
     function readCartSafe() {
+        if (coCustomSession && Array.isArray(coCustomSession.items)) return coCustomSession.items;
         if (Array.isArray(window.cartState)) return window.cartState;
         try {
             var parsed = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
@@ -136,19 +138,26 @@
             .catch(function() { return null; });
     }
 
-    /* Global open/close triggers */
-    window.openCheckout = function() {
+    /* Global open/close triggers — supports optional customOpts so B2B Quick Order reuses this EXACT checkout module! */
+    window.openCheckout = function(customOpts) {
         var modal = document.getElementById('checkoutBackdrop');
         if (!modal) return;
         if (typeof window.closeCartDrawer === 'function') window.closeCartDrawer();
         if (typeof window.closeWishlistDrawer === 'function') window.closeWishlistDrawer();
         if (typeof window.closeQV === 'function') window.closeQV();
 
+        var isCustom = Boolean(customOpts && Array.isArray(customOpts.items) && customOpts.items.length > 0);
+        coCustomSession = isCustom ? customOpts : null;
+
         var cart = [];
-        try {
-            cart = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]') || [];
-        } catch { cart = window.cartState || []; }
-        window.cartState = cart;
+        if (isCustom) {
+            cart = customOpts.items.slice();
+        } else {
+            try {
+                cart = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]') || [];
+            } catch { cart = window.cartState || []; }
+            window.cartState = cart;
+        }
 
         if (!cart || cart.length === 0) {
             showCoNotice('Your shopping bag is empty! Add items to checkout.', false);
@@ -176,13 +185,47 @@
         }
 
         coUserEditedFields = {};
+        if (isCustom) {
+            appliedDiscountAmount = 0;
+            appliedCouponCode = '';
+            coActiveOrderNumber = null;
+            coActiveIdempotencyKey = null;
+            coOrderAttemptSig = '';
+            coSelectedAddressId = null;
+        }
         var successOverlay = document.getElementById('coSuccessOverlay');
         if (successOverlay) successOverlay.classList.remove('active');
         var upiOverlay = document.getElementById('coUpiModalOverlay');
         if (upiOverlay) upiOverlay.classList.remove('active');
 
         window.renderCheckoutItems();
-        syncCheckoutAuthUser(false, true);
+        syncCheckoutAuthUser(false, !isCustom);
+        if (isCustom && customOpts.customer) {
+            var cObj = customOpts.customer;
+            var manualForm = document.getElementById('coManualAddressForm');
+            if (manualForm) manualForm.style.display = 'block';
+            var saveRow = document.getElementById('coSaveAddressRow');
+            if (saveRow && customOpts.skipSaveAddress) saveRow.style.display = 'none';
+            var setCoVal = function(id, val, markEdited) {
+                var field = document.getElementById(id);
+                if (field && val != null && String(val).trim() !== '') {
+                    field.value = String(val).trim();
+                    if (markEdited) coUserEditedFields[id] = true;
+                }
+            };
+            setCoVal('coFullName', cObj.name, true);
+            setCoVal('coWhatsApp', String(cObj.phone || cObj.mobile || '').replace(/\D+/g, '').slice(-10), true);
+            setCoVal('coEmail', cObj.email || '', true);
+            setCoVal('coAddress', cObj.address || '', true);
+            setCoVal('coCity', cObj.city || '', true);
+            if (cObj.state) {
+                setCoStateValue(cObj.state);
+                coUserEditedFields.coState = true;
+            }
+            setCoVal('coPincode', String(cObj.pincode || '').replace(/\D+/g, '').slice(0, 6), true);
+            setCoVal('coNote', customOpts.note || '', true);
+            window.renderCheckoutItems();
+        }
         refreshCheckoutFromSql();
         modal.removeAttribute('inert');
         modal.setAttribute('aria-hidden', 'false');
@@ -485,6 +528,7 @@
             currentOrderData = null;
             coActiveOrderNumber = window.coActiveOrderNumber = null;
         }
+        coCustomSession = null;
         pauseUpi();
         var modal = document.getElementById('checkoutBackdrop');
         if (modal) {
@@ -944,10 +988,10 @@
 
         var coCsrfTok = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
 
-        // Auto-save delivery address to customer profile if enabled
+        // Auto-save delivery address to customer profile if enabled (never overwrite personal book with reseller end-customer)
         var saveRow = document.getElementById('coSaveAddressRow');
         var saveCheckbox = document.getElementById('coSaveAddressCheckbox');
-        if (saveRow && saveRow.style.display !== 'none' && saveCheckbox && saveCheckbox.checked && window.DT_LOGGED_USER) {
+        if (!(coCustomSession && coCustomSession.skipSaveAddress) && saveRow && saveRow.style.display !== 'none' && saveCheckbox && saveCheckbox.checked && window.DT_LOGGED_USER) {
             var makeDef = (!window.DT_SAVED_ADDRESSES || window.DT_SAVED_ADDRESSES.length === 0) ? 1 : 0;
             fetch('/api/auth.php', {
                 method: 'POST',
@@ -1080,7 +1124,10 @@
                 customer_email: email,
                 address: `${address}, ${city}, ${state} - ${pincode}`,
                 note: note,
-                cart: cart.slice(), cartKey: cartKey(cart)
+                cart: cart.slice(),
+                cartKey: cartKey(cart),
+                skipCartClear: Boolean(coCustomSession && coCustomSession.skipCartClear),
+                onComplete: coCustomSession && typeof coCustomSession.onComplete === 'function' ? coCustomSession.onComplete : null
             };
 
             if (activePaymentMethod === 'direct_upi' && data.gateway === 'direct_upi' && data.success && data.data &&
@@ -1731,6 +1778,13 @@
         var freshCart;
         try { freshCart = JSON.parse(localStorage.getItem('dtbrands_cart') || 'null') || window.cartState || []; }
         catch { freshCart = window.cartState || []; }
+        // Run optional B2B Quick Order completion hook (updates CRM stats in D1 & refreshes portal live)
+        try {
+            if (typeof order.onComplete === 'function') {
+                order.onComplete(orderNum, order);
+            }
+        } catch { /* CRM hook failure must not break checkout success screen */ }
+
         if (order.skipCartClear || order.reviewOnly || (order.cartKey && (cartKey(freshCart) !== order.cartKey ||
             (Array.isArray(window.cartState) && cartKey(window.cartState) !== order.cartKey)))) {
             try {
