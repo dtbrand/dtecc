@@ -9543,6 +9543,17 @@ svg.ws-smart-input-icon,
     letter-spacing: 0;
     font-size: 0.72rem;
 }
+.ws-qo-var-label strong.is-pick-hint {
+    color: #b45309;
+    font-weight: 800;
+}
+.ws-qo-variant-block.is-missing {
+    background: #fef2f2;
+    border-radius: 9px;
+    padding: 8px;
+    border: 1.5px solid #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+}
 /* Colour Photo Swatch Cards (Myntra/Meesho style with crisp legibility!) */
 .ws-qo-photo-swatches {
     display: flex;
