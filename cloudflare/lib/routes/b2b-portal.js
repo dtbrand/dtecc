@@ -392,6 +392,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                           notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
                           followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
                           tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
+                          totalOrders: Number(parsed?.totalOrders || 0),
+                          totalPurchase: Number(parsed?.totalPurchase || 0),
+                          totalProfit: Number(parsed?.totalProfit || 0),
+                          lastOrder: parsed?.lastOrder ? String(parsed.lastOrder) : '',
+                          lastProductId: Number(parsed?.lastProductId || 0),
+                          lastOrderNumber: parsed?.lastOrderNumber ? String(parsed.lastOrderNumber) : '',
                       };
                   })
                 : [];

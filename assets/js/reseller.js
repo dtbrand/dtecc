@@ -4235,7 +4235,14 @@ window.addEventListener('storage', function (e) {
 
 function getResellerCustomers() {
     if (Array.isArray(window.resellerCrmContacts)) {
-        return window.resellerCrmContacts;
+        return window.resellerCrmContacts.map(function (c) {
+            if (c && typeof c === 'object') {
+                c.totalOrders = Number(c.totalOrders ?? c.total_orders ?? 0) || 0;
+                c.totalPurchase = Number(c.totalPurchase ?? c.total_purchase ?? c.lifetime_spend ?? 0) || 0;
+                c.totalProfit = Number(c.totalProfit ?? c.total_profit ?? 0) || 0;
+            }
+            return c;
+        });
     }
     return [];
 }
@@ -4261,6 +4268,12 @@ function syncCrmCustomerToDb(custObj) {
             tags: Array.isArray(custObj.tags) ? custObj.tags : ['REGULAR'],
             notes: Array.isArray(custObj.notes) ? custObj.notes : [],
             followups: Array.isArray(custObj.followups) ? custObj.followups : [],
+            totalOrders: Number(custObj.totalOrders || 0) || 0,
+            totalPurchase: Number(custObj.totalPurchase || 0) || 0,
+            totalProfit: Number(custObj.totalProfit || 0) || 0,
+            lastOrder: custObj.lastOrder ? String(custObj.lastOrder) : '',
+            lastProductId: Number(custObj.lastProductId || 0) || 0,
+            lastOrderNumber: custObj.lastOrderNumber ? String(custObj.lastOrderNumber) : '',
         }),
     })
         .then(function (r) {
@@ -4447,9 +4460,9 @@ function renderCrmCustomers() {
                         <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(c.pincode)}</div>
                     </td>
                     <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${tagsHtml}</div></td>
-                    <td style="text-align:right; font-weight:800;">${c.totalOrders}</td>
-                    <td style="text-align:right; font-weight:800; color:var(--ws-text-main);">₹${Number(c.totalPurchase).toLocaleString('en-IN')}</td>
-                    <td style="text-align:right; font-weight:900; color:#047857;">₹${Number(c.totalProfit).toLocaleString('en-IN')}</td>
+                    <td style="text-align:right; font-weight:800;">${Number(c.totalOrders) || 0}</td>
+                    <td style="text-align:right; font-weight:800; color:var(--ws-text-main);">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</td>
+                    <td style="text-align:right; font-weight:900; color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</td>
                     <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap; padding:12px 14px;">${c.lastOrder || 'N/A'}</td>
                     <td style="text-align:center; padding:12px 14px; white-space:nowrap;">
                         <div class="crm-action-btn-group">
@@ -4488,15 +4501,15 @@ function renderCrmCustomers() {
                     <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; background:#FAF8F4; padding:8px; border-radius:8px; text-align:center; margin-bottom:10px;">
                         <div>
                             <div style="font-size:0.65rem; color:var(--ws-text-muted);">Orders</div>
-                            <div style="font-weight:800; font-size:0.80rem;">${c.totalOrders}</div>
+                            <div style="font-weight:800; font-size:0.80rem;">${Number(c.totalOrders) || 0}</div>
                         </div>
                         <div>
                             <div style="font-size:0.65rem; color:var(--ws-text-muted);">Total Spend</div>
-                            <div style="font-weight:800; font-size:0.80rem;">₹${Number(c.totalPurchase).toLocaleString('en-IN')}</div>
+                            <div style="font-weight:800; font-size:0.80rem;">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</div>
                         </div>
                         <div>
                             <div style="font-size:0.65rem; color:var(--ws-text-muted);">Profit</div>
-                            <div style="font-weight:900; font-size:0.80rem; color:#047857;">₹${Number(c.totalProfit).toLocaleString('en-IN')}</div>
+                            <div style="font-weight:900; font-size:0.80rem; color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</div>
                         </div>
                     </div>
                     <div style="display:flex; gap:6px;">
@@ -5199,13 +5212,10 @@ function handleSaveCustomerSubmit() {
     }
 }
 
-// 10. Quick Order Flow (Wave 166: Variants, Color/Size, Qty Stepper, Margin, Add to Bag, Buy Now, Real D1 API)
+// 10. Quick Order Flow (Wave 167: Multi-Product, Colour Photo Swatches, Visible Address, Direct Buy Now, Real D1 API)
 var _qoState = {
-    product: null,
-    variants: [],
-    selectedColor: '',
-    selectedSize: '',
-    selectedVariant: null,
+    items: [], // [{ uid, product, variants, selectedColor, selectedSize, selectedVariant, qty, sellPrice }]
+    nextUid: 1,
     paymentMethod: 'cod',
     submitting: false,
     attemptSig: '',
@@ -5213,7 +5223,8 @@ var _qoState = {
     lastOrder: null,
 };
 
-function qoProductCost(p) {
+function qoProductCost(p, variant) {
+    if (variant && Number(variant.price) > 0) return Number(variant.price);
     if (!p) return 0;
     return Number(p.effective_price ?? p.price ?? p.reseller_price ?? p.wholesale_price ?? 0);
 }
@@ -5229,6 +5240,12 @@ function safeQoImg(url) {
     if (!s || /^javascript:/i.test(s) || /^vbscript:/i.test(s)) return '/assets/images/no-image.svg';
     if (/^(\/|https?:\/\/|data:image\/)/i.test(s)) return s;
     return '/assets/images/no-image.svg';
+}
+
+function hasRealQoImg(url) {
+    var s = String(url || '').trim();
+    if (!s || /no-image\.svg/i.test(s)) return false;
+    return /^(\/|https?:\/\/|data:image\/)/i.test(s);
 }
 
 function getQoCatalogProducts() {
@@ -5249,14 +5266,13 @@ function getQoMinQty(p) {
     return Math.max(1, parseInt(p.moq_single || 1, 10) || 1);
 }
 
-function getQoMaxStock() {
-    var v = _qoState.selectedVariant;
-    var p = _qoState.product;
-    if (v && v.stock_qty !== null && v.stock_qty !== undefined) {
-        return Math.max(0, parseInt(v.stock_qty, 10) || 0);
+function getQoItemMaxStock(it) {
+    if (!it) return 0;
+    if (it.selectedVariant && it.selectedVariant.stock_qty !== null && it.selectedVariant.stock_qty !== undefined) {
+        return Math.max(0, parseInt(it.selectedVariant.stock_qty, 10) || 0);
     }
-    if (p && p.stock_qty !== null && p.stock_qty !== undefined) {
-        return Math.max(0, parseInt(p.stock_qty, 10) || 0);
+    if (it.product && it.product.stock_qty !== null && it.product.stock_qty !== undefined) {
+        return Math.max(0, parseInt(it.product.stock_qty, 10) || 0);
     }
     return 999;
 }
@@ -5268,11 +5284,42 @@ function setQoFormVisibility(showSuccess) {
     if (panel) panel.style.display = showSuccess ? 'block' : 'none';
 }
 
+function showQoProductSearch() {
+    var box = document.getElementById('qoProdSearchRow');
+    var addMore = document.getElementById('qoAddMoreProdBtn');
+    var cancelBtn = document.getElementById('qoProdSearchCancelBtn');
+    var input = document.getElementById('qoProductSearchInput');
+    if (box) box.style.display = 'flex';
+    if (addMore) addMore.style.display = 'none';
+    if (cancelBtn) cancelBtn.style.display = _qoState.items.length > 0 ? 'inline-flex' : 'none';
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    handleQoProductSearchInput('');
+}
+
+function hideQoProductSearch() {
+    var box = document.getElementById('qoProdSearchRow');
+    var results = document.getElementById('qoProductSearchResults');
+    var addMore = document.getElementById('qoAddMoreProdBtn');
+    var cancelBtn = document.getElementById('qoProdSearchCancelBtn');
+    if (results) results.style.display = 'none';
+    if (cancelBtn) cancelBtn.style.display = 'none';
+    if (_qoState.items.length > 0) {
+        if (box) box.style.display = 'none';
+        if (addMore) addMore.style.display = 'inline-flex';
+    } else {
+        if (box) box.style.display = 'flex';
+        if (addMore) addMore.style.display = 'none';
+    }
+}
+
 function openResellerQuickOrderDrawer(prefillCustId, prefillProdId) {
     var modal = document.getElementById('resellerQuickOrderDrawer');
     var custSelect = document.getElementById('qoCustomerSelect');
-    var prodSelect = document.getElementById('qoProductSelect');
     setQoFormVisibility(false);
+    _qoState.items = [];
     _qoState.submitting = false;
     _qoState.attemptSig = '';
     _qoState.attemptIdempKey = '';
@@ -5306,45 +5353,17 @@ function openResellerQuickOrderDrawer(prefillCustId, prefillProdId) {
                 .join('');
     }
 
-    var prods = getQoCatalogProducts();
-    if (prodSelect) {
-        prodSelect.innerHTML =
-            '<option value="">-- Choose Product --</option>' +
-            prods
-                .map(function (p) {
-                    var pid = Number(p.id) || 0;
-                    var oCost = qoProductCost(p);
-                    var oMrp = qoProductMrp(p);
-                    return (
-                        '<option value="' +
-                        pid +
-                        '" data-cost="' +
-                        oCost +
-                        '" data-mrp="' +
-                        oMrp +
-                        '" ' +
-                        (pid === Number(prefillProdId) ? 'selected' : '') +
-                        '>' +
-                        _dtEscB2b(p.name || p.title || 'Product') +
-                        (oCost > 0 ? ' (Cost: ₹' + oCost.toLocaleString('en-IN') + ')' : ' (Cost: on request)') +
-                        '</option>'
-                    );
-                })
-                .join('');
-    }
-
-    // Customer selection state
     if (prefillCustId) {
         selectQoCustomer(prefillCustId);
     } else {
         resetQoCustomerSelection();
     }
 
-    // Product selection state
     if (prefillProdId) {
-        selectQoProduct(prefillProdId);
+        addQoProduct(prefillProdId);
     } else {
-        resetQoProductSelection();
+        renderQoItemsList();
+        hideQoProductSearch();
     }
 
     if (modal) modal.classList.add('active');
@@ -5389,26 +5408,20 @@ function handleQoCustomerSearchInput(query) {
             .map(function (c) {
                 var initials = (c.name || 'C')
                     .split(' ')
-                    .map(function (w) {
-                        return w[0];
-                    })
+                    .map(function (w) { return w[0]; })
                     .slice(0, 2)
                     .join('')
                     .toUpperCase();
                 var tagHtml =
                     c.tags && c.tags.length > 0 ? '<span class="ws-qo-item-tag">' + _dtEscB2b(c.tags[0]) + '</span>' : '';
-                return `
-                        <div class="ws-qo-autocomplete-item" onclick="selectQoCustomer(${Number(c.id) || 0})">
-                            <div class="ws-qo-item-left">
-                                <div class="ws-qo-item-avatar">${_dtEscB2b(initials)}</div>
-                                <div>
-                                    <div class="ws-qo-item-name">${_dtEscB2b(c.name)}</div>
-                                    <div class="ws-qo-item-sub">${_dtEscB2b(c.mobile || c.whatsapp || 'N/A')} &bull; ${_dtEscB2b(c.city || 'Surat')}</div>
-                                </div>
-                            </div>
-                            <div>${tagHtml}</div>
-                        </div>
-                    `;
+                return (
+                    '<div class="ws-qo-autocomplete-item" onclick="selectQoCustomer(' + (Number(c.id) || 0) + ')">' +
+                    '<div class="ws-qo-item-left">' +
+                    '<div class="ws-qo-item-avatar">' + _dtEscB2b(initials) + '</div>' +
+                    '<div><div class="ws-qo-item-name">' + _dtEscB2b(c.name) + '</div>' +
+                    '<div class="ws-qo-item-sub">' + _dtEscB2b(c.mobile || c.whatsapp || 'N/A') + ' &bull; ' + _dtEscB2b(c.city || 'Surat') + '</div></div>' +
+                    '</div><div>' + tagHtml + '</div></div>'
+                );
             })
             .join('');
     }
@@ -5433,8 +5446,7 @@ function clearQoCustomerSearch() {
 }
 
 function selectQoCustomer(custId) {
-    var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
+    var c = getResellerCustomers().find(function (x) {
         return Number(x.id) === Number(custId);
     });
     if (!c) return;
@@ -5450,26 +5462,20 @@ function selectQoCustomer(custId) {
     var name = document.getElementById('qoSelectedCustName');
     var phone = document.getElementById('qoSelectedCustPhone');
     var city = document.getElementById('qoSelectedCustCity');
-    var locMeta = document.getElementById('qoCustomerLocMeta');
     var resultsBox = document.getElementById('qoCustomerSearchResults');
 
     if (resultsBox) resultsBox.style.display = 'none';
-
-    if (avatar)
+    if (avatar) {
         avatar.textContent = (c.name || 'C')
             .split(' ')
-            .map(function (w) {
-                return w[0];
-            })
+            .map(function (w) { return w[0]; })
             .slice(0, 2)
             .join('')
             .toUpperCase();
-    if (name) name.textContent = c.name;
-    if (phone) phone.textContent = c.mobile || c.whatsapp || '';
-    if (city) city.textContent = [c.city || '', c.state || ''].filter(Boolean).join(', ') || 'Location not set';
-    if (locMeta) {
-        locMeta.textContent = [c.city, c.state, c.pincode].filter(Boolean).join(' • ');
     }
+    if (name) name.textContent = c.name || 'Customer';
+    if (phone) phone.textContent = c.mobile || c.whatsapp || '';
+    if (city) city.textContent = [c.city || '', c.state || '', c.pincode || ''].filter(Boolean).join(', ') || 'Location not set';
 
     if (searchRow) searchRow.style.display = 'none';
     if (card) card.style.display = 'flex';
@@ -5478,34 +5484,31 @@ function selectQoCustomer(custId) {
 function resetQoCustomerSelection() {
     var select = document.getElementById('qoCustomerSelect');
     if (select) select.value = '';
-
     var searchRow = document.getElementById('qoCustSearchRow');
     var card = document.getElementById('qoSelectedCustCard');
     var input = document.getElementById('qoCustomerSearchInput');
-    var locMeta = document.getElementById('qoCustomerLocMeta');
-
     if (card) card.style.display = 'none';
     if (searchRow) searchRow.style.display = 'flex';
-    if (locMeta) locMeta.textContent = '';
     if (input) input.value = '';
     clearQoCustomerSearch();
 }
 
 function handleQoCustomerChange(custId) {
-    var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
+    var c = getResellerCustomers().find(function (x) {
         return Number(x.id) === Number(custId);
     });
-    var addr = document.getElementById('qoShippingAddress');
-    if (c && addr) {
-        var street = String(c.address || '').trim();
-        var tail = [c.city, c.state].filter(Boolean).join(', ');
-        if (c.pincode) tail = tail ? tail + ' - ' + c.pincode : String(c.pincode);
-        addr.value = [street, tail].filter(Boolean).join(', ');
-    }
+    if (!c) return;
+    var addrEl = document.getElementById('qoShippingAddress');
+    var cityEl = document.getElementById('qoShipCity');
+    var stateEl = document.getElementById('qoShipState');
+    var pinEl = document.getElementById('qoShipPincode');
+    if (addrEl) addrEl.value = String(c.address || '').trim();
+    if (cityEl) cityEl.value = String(c.city || '').trim();
+    if (stateEl) stateEl.value = String(c.state || '').trim();
+    if (pinEl) pinEl.value = String(c.pincode || '').trim();
 }
 
-// Product SKU & Name Search Handler Suite
+// Product Search & Multi-Item Builder
 function handleQoProductSearchInput(query) {
     var clearBtn = document.getElementById('qoProductSearchClearBtn');
     var resultsBox = document.getElementById('qoProductSearchResults');
@@ -5527,9 +5530,7 @@ function handleQoProductSearchInput(query) {
     if (matches.length === 0) {
         resultsBox.innerHTML =
             '<div style="padding:12px; text-align:center; color:var(--ws-text-muted); font-size:0.78rem;">' +
-            'No product found matching "<strong>' +
-            _dtEscB2b(rawQ) +
-            '</strong>"</div>';
+            'No product found matching "<strong>' + _dtEscB2b(rawQ) + '</strong>"</div>';
     } else {
         resultsBox.innerHTML = matches
             .map(function (p) {
@@ -5539,22 +5540,22 @@ function handleQoProductSearchInput(query) {
                 var sku = p.sku || '';
                 var cat = p.category || '';
                 var vars = getQoVariants(p);
-                var varTag = vars.length > 0 ? ' &bull; ' + vars.length + ' options' : '';
-                return `
-                        <div class="ws-qo-prod-item" onclick="selectQoProduct(${Number(p.id) || 0})">
-                            <div class="ws-qo-prod-item-left">
-                                <img src="${_dtEscB2b(img)}" alt="${_dtEscB2b(p.name || '')}" class="ws-qo-prod-item-thumb" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
-                                <div>
-                                    <div class="ws-qo-prod-item-title">${_dtEscB2b(p.name || p.title || 'Product')}</div>
-                                    <div class="ws-qo-prod-item-sub">${sku ? `<span class="ws-qo-prod-item-sku">SKU: ${_dtEscB2b(sku)}</span>` : ''}${cat ? ` &bull; ${_dtEscB2b(cat)}` : ''}${varTag}</div>
-                                </div>
-                            </div>
-                            <div class="ws-qo-prod-item-price">
-                                <div>${cost > 0 ? '₹' + cost.toLocaleString('en-IN') : 'On request'}</div>
-                                ${mrp > cost && cost > 0 ? `<div style="font-size:0.62rem; color:var(--ws-text-muted); font-weight:600; text-decoration:line-through;">MRP ₹${mrp.toLocaleString('en-IN')}</div>` : ''}
-                            </div>
-                        </div>
-                    `;
+                var varTag = vars.length > 0 ? ' &bull; ' + vars.length + ' colour photos' : '';
+                return (
+                    '<div class="ws-qo-prod-item" onclick="addQoProduct(' + (Number(p.id) || 0) + ')">' +
+                    '<div class="ws-qo-prod-item-left">' +
+                    '<img src="' + _dtEscB2b(img) + '" alt="' + _dtEscB2b(p.name || '') + '" class="ws-qo-prod-item-thumb" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">' +
+                    '<div><div class="ws-qo-prod-item-title">' + _dtEscB2b(p.name || p.title || 'Product') + '</div>' +
+                    '<div class="ws-qo-prod-item-sub">' +
+                    (sku ? '<span class="ws-qo-prod-item-sku">SKU: ' + _dtEscB2b(sku) + '</span>' : '') +
+                    (cat ? ' &bull; ' + _dtEscB2b(cat) : '') +
+                    varTag +
+                    '</div></div></div>' +
+                    '<div class="ws-qo-prod-item-price">' +
+                    '<div>' + (cost > 0 ? '₹' + cost.toLocaleString('en-IN') : 'On request') + '</div>' +
+                    (mrp > cost && cost > 0 ? '<div style="font-size:0.62rem;color:var(--ws-text-muted);font-weight:600;text-decoration:line-through;">MRP ₹' + mrp.toLocaleString('en-IN') + '</div>' : '') +
+                    '</div></div>'
+                );
             })
             .join('');
     }
@@ -5578,298 +5579,355 @@ function clearQoProductSearch() {
     if (resultsBox) resultsBox.style.display = 'none';
 }
 
-function renderQoVariantSelectors(p) {
-    var section = document.getElementById('qoVariantSection');
-    var colorWrap = document.getElementById('qoColorPickerWrap');
-    var colorRow = document.getElementById('qoColorSwatches');
-    var colorLabel = document.getElementById('qoActiveColorLabel');
-    var sizeWrap = document.getElementById('qoSizePickerWrap');
-    var sizeRow = document.getElementById('qoSizePills');
-    var sizeLabel = document.getElementById('qoActiveSizeLabel');
-    if (!section) return;
-
-    var vars = _qoState.variants || [];
-    var hexMap = (p && p.color_hex_map && typeof p.color_hex_map === 'object') ? p.color_hex_map : {};
-
-    var colors = [];
-    var sizes = [];
-    if (vars.length > 0) {
-        vars.forEach(function (v) {
-            var c = String(v.color_name || v.color || '').trim();
-            var s = String(v.size_name || v.size || '').trim();
-            if (c && colors.indexOf(c) === -1) colors.push(c);
-            if (s && sizes.indexOf(s) === -1) sizes.push(s);
-        });
-    } else if (p) {
-        (Array.isArray(p.colors) ? p.colors : []).forEach(function (c) {
-            var cs = String(c || '').trim();
-            if (cs && colors.indexOf(cs) === -1) colors.push(cs);
-        });
-        (Array.isArray(p.sizes) ? p.sizes : []).forEach(function (s) {
-            var ss = String(s || '').trim();
-            if (ss && sizes.indexOf(ss) === -1) sizes.push(ss);
-        });
-    }
-
-    if (colors.length === 0 && sizes.length === 0) {
-        section.style.display = 'none';
-        return;
-    }
-
-    section.style.display = 'flex';
-    if (colorWrap && colorRow) {
-        if (colors.length > 0) {
-            colorWrap.style.display = 'block';
-            if (colorLabel) colorLabel.textContent = _qoState.selectedColor || 'Select colour';
-            colorRow.innerHTML = colors
-                .map(function (cName) {
-                    var matchingVars = vars.filter(function (v) {
-                        return String(v.color_name || v.color || '').trim().toLowerCase() === cName.toLowerCase();
-                    });
-                    var anyStock = vars.length === 0 || matchingVars.some(function (v) {
-                        return (parseInt(v.stock_qty, 10) || 0) > 0;
-                    });
-                    var hex = (matchingVars[0] && matchingVars[0].color_hex) || hexMap[cName] || '#d4af37';
-                    var active = _qoState.selectedColor.toLowerCase() === cName.toLowerCase();
-                    return (
-                        '<button type="button" class="ws-qo-swatch' +
-                        (active ? ' active' : '') +
-                        '" data-qo-color="' +
-                        _dtEscB2b(cName) +
-                        '"' +
-                        (!anyStock ? ' disabled title="Out of stock"' : '') +
-                        '>' +
-                        '<span class="ws-qo-swatch-dot" style="background:' +
-                        _dtEscB2b(/^#[0-9a-f]{3,8}$/i.test(String(hex)) ? hex : '#d4af37') +
-                        ';"></span>' +
-                        '<span>' +
-                        _dtEscB2b(cName) +
-                        '</span></button>'
-                    );
-                })
-                .join('');
-            colorRow.querySelectorAll('[data-qo-color]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    selectQoColor(btn.getAttribute('data-qo-color') || '');
-                });
-            });
-        } else {
-            colorWrap.style.display = 'none';
-            colorRow.innerHTML = '';
-        }
-    }
-
-    if (sizeWrap && sizeRow) {
-        if (sizes.length > 0) {
-            sizeWrap.style.display = 'block';
-            if (sizeLabel) sizeLabel.textContent = _qoState.selectedSize || 'Select size';
-            sizeRow.innerHTML = sizes
-                .map(function (sName) {
-                    var matchingVars = vars.filter(function (v) {
-                        var vSize = String(v.size_name || v.size || '').trim().toLowerCase();
-                        var vColor = String(v.color_name || v.color || '').trim().toLowerCase();
-                        var colorOk = !_qoState.selectedColor || colors.length === 0 || vColor === _qoState.selectedColor.toLowerCase();
-                        return vSize === sName.toLowerCase() && colorOk;
-                    });
-                    var anyStock = vars.length === 0 || matchingVars.some(function (v) {
-                        return (parseInt(v.stock_qty, 10) || 0) > 0;
-                    });
-                    var active = _qoState.selectedSize.toLowerCase() === sName.toLowerCase();
-                    return (
-                        '<button type="button" class="ws-qo-size-pill' +
-                        (active ? ' active' : '') +
-                        '" data-qo-size="' +
-                        _dtEscB2b(sName) +
-                        '"' +
-                        (!anyStock ? ' disabled title="Unavailable for selected colour"' : '') +
-                        '>' +
-                        _dtEscB2b(sName) +
-                        '</button>'
-                    );
-                })
-                .join('');
-            sizeRow.querySelectorAll('[data-qo-size]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    selectQoSize(btn.getAttribute('data-qo-size') || '');
-                });
-            });
-        } else {
-            sizeWrap.style.display = 'none';
-            sizeRow.innerHTML = '';
-        }
-    }
-}
-
-function applyQoVariant(variant, p) {
-    _qoState.selectedVariant = variant || null;
-    if (variant) {
-        _qoState.selectedColor = String(variant.color_name || variant.color || _qoState.selectedColor || '').trim();
-        _qoState.selectedSize = String(variant.size_name || variant.size || _qoState.selectedSize || '').trim();
-    }
-
-    var varIdEl = document.getElementById('qoVariantId');
-    var colorEl = document.getElementById('qoSelectedColor');
-    var sizeEl = document.getElementById('qoSelectedSize');
-    if (varIdEl) varIdEl.value = variant && variant.id ? String(variant.id) : '';
-    if (colorEl) colorEl.value = _qoState.selectedColor || '';
-    if (sizeEl) sizeEl.value = _qoState.selectedSize || '';
-
-    var img = document.getElementById('qoSelectedProdImg');
-    var sku = document.getElementById('qoSelectedProdSku');
-    var costText = document.getElementById('qoSelectedProdCost');
-    var mrpText = document.getElementById('qoSelectedProdMrp');
-    var stockBadge = document.getElementById('qoSelectedStockBadge');
-    var varSummary = document.getElementById('qoSelectedVariantSummary');
-    var costEl = document.getElementById('qoCostPrice');
-    var mrpChip = document.getElementById('qoMarginMrpChip');
-    var stockHint = document.getElementById('qoStockHint');
-
-    var cost = variant && Number(variant.price) > 0 ? Number(variant.price) : qoProductCost(p);
-    var mrp = qoProductMrp(p, variant);
-    var imgSrc = safeQoImg((variant && variant.image) || (p && (p.image || p.primary_image)));
-    var skuText = (variant && variant.sku) || (p && p.sku) || '';
-    var maxStock = getQoMaxStock();
-    var minQty = getQoMinQty(p);
-
-    if (img) img.src = imgSrc;
-    if (sku) sku.textContent = skuText ? 'SKU: ' + skuText : '';
-    if (costText) costText.textContent = cost > 0 ? '₹' + cost.toLocaleString('en-IN') : 'on request';
-    if (mrpText) mrpText.textContent = mrp > 0 ? '₹' + mrp.toLocaleString('en-IN') : 'not set';
-    if (costEl) costEl.value = cost > 0 ? cost : '';
-    if (mrpChip) {
-        if (mrp > cost && cost > 0) {
-            mrpChip.style.display = 'inline-flex';
-            mrpChip.textContent = 'MRP ₹' + mrp.toLocaleString('en-IN');
-        } else {
-            mrpChip.style.display = 'none';
-        }
-    }
-
-    if (stockBadge) {
-        stockBadge.classList.remove('is-low', 'is-oos');
-        if (maxStock <= 0) {
-            stockBadge.textContent = 'Out of Stock';
-            stockBadge.classList.add('is-oos');
-        } else if (maxStock <= 5) {
-            stockBadge.textContent = 'Low Stock: ' + maxStock + ' left';
-            stockBadge.classList.add('is-low');
-        } else {
-            stockBadge.textContent = maxStock + ' in stock';
-        }
-    }
-    if (varSummary) {
-        var bits = [];
-        if (_qoState.selectedColor) bits.push(_qoState.selectedColor);
-        if (_qoState.selectedSize) bits.push(_qoState.selectedSize);
-        varSummary.textContent = bits.join(' / ');
-    }
-    if (stockHint) {
-        var hintBits = [];
-        if (minQty > 1) hintBits.push('MOQ: ' + minQty);
-        hintBits.push(maxStock > 0 ? 'Max: ' + maxStock + ' pcs' : 'Currently unavailable');
-        stockHint.textContent = hintBits.join(' • ');
-    }
-
-    var qtyNow = Math.max(minQty, parseInt((document.getElementById('qoQuantity') || {}).value, 10) || minQty);
-    if (maxStock > 0 && qtyNow > maxStock) qtyNow = maxStock;
-    syncQoQty(qtyNow, true);
-
-    renderQoVariantSelectors(p);
-    calculateQoProfit();
-}
-
-function selectQoColor(colorName) {
-    var p = _qoState.product;
+function addQoProduct(prodId) {
+    var p = getQoCatalogProducts().find(function (x) {
+        return Number(x.id) === Number(prodId);
+    });
     if (!p) return;
-    _qoState.selectedColor = String(colorName || '').trim();
-    var vars = _qoState.variants || [];
+    var vars = getQoVariants(p);
+    // Pick first in-stock active variant not already chosen in another line item if possible
+    var usedVids = _qoState.items.map(function (it) { return it.selectedVariant ? Number(it.selectedVariant.id) : 0; });
+    var initialVar = null;
     if (vars.length > 0) {
-        var exact = vars.find(function (v) {
+        initialVar =
+            vars.find(function (v) { return (parseInt(v.stock_qty, 10) || 0) > 0 && usedVids.indexOf(Number(v.id)) === -1; }) ||
+            vars.find(function (v) { return (parseInt(v.stock_qty, 10) || 0) > 0; }) ||
+            vars[0];
+    }
+    var selColor = initialVar
+        ? String(initialVar.color_name || initialVar.color || '').trim()
+        : (Array.isArray(p.colors) && p.colors[0] ? String(p.colors[0]).trim() : '');
+    var selSize = initialVar
+        ? String(initialVar.size_name || initialVar.size || '').trim()
+        : (Array.isArray(p.sizes) && p.sizes[0] ? String(p.sizes[0]).trim() : '');
+    var cost = qoProductCost(p, initialVar);
+    var mrp = qoProductMrp(p, initialVar);
+
+    _qoState.items.push({
+        uid: _qoState.nextUid++,
+        product: p,
+        variants: vars,
+        selectedColor: selColor,
+        selectedSize: selSize,
+        selectedVariant: initialVar,
+        qty: getQoMinQty(p),
+        sellPrice: mrp > cost && cost > 0 ? String(mrp) : '',
+    });
+
+    renderQoItemsList();
+    hideQoProductSearch();
+}
+
+function selectQoProduct(prodId) {
+    // Backwards-compatible alias
+    addQoProduct(prodId);
+}
+
+function resetQoProductSelection() {
+    _qoState.items = [];
+    renderQoItemsList();
+    showQoProductSearch();
+}
+
+function removeQoItem(uid) {
+    _qoState.items = _qoState.items.filter(function (it) {
+        return Number(it.uid) !== Number(uid);
+    });
+    renderQoItemsList();
+    if (_qoState.items.length === 0) {
+        hideQoProductSearch();
+    }
+}
+
+function selectQoItemColor(uid, colorName) {
+    var it = _qoState.items.find(function (x) { return Number(x.uid) === Number(uid); });
+    if (!it) return;
+    it.selectedColor = String(colorName || '').trim();
+    if (it.variants.length > 0) {
+        var exact = it.variants.find(function (v) {
             return (
-                String(v.color_name || v.color || '').trim().toLowerCase() === _qoState.selectedColor.toLowerCase() &&
-                String(v.size_name || v.size || '').trim().toLowerCase() === String(_qoState.selectedSize || '').toLowerCase() &&
+                String(v.color_name || v.color || '').trim().toLowerCase() === it.selectedColor.toLowerCase() &&
+                String(v.size_name || v.size || '').trim().toLowerCase() === String(it.selectedSize || '').toLowerCase() &&
                 (parseInt(v.stock_qty, 10) || 0) > 0
             );
         });
         var fallback =
             exact ||
-            vars.find(function (v) {
+            it.variants.find(function (v) {
                 return (
-                    String(v.color_name || v.color || '').trim().toLowerCase() === _qoState.selectedColor.toLowerCase() &&
+                    String(v.color_name || v.color || '').trim().toLowerCase() === it.selectedColor.toLowerCase() &&
                     (parseInt(v.stock_qty, 10) || 0) > 0
                 );
             }) ||
-            vars.find(function (v) {
-                return String(v.color_name || v.color || '').trim().toLowerCase() === _qoState.selectedColor.toLowerCase();
+            it.variants.find(function (v) {
+                return String(v.color_name || v.color || '').trim().toLowerCase() === it.selectedColor.toLowerCase();
             }) ||
             null;
-        applyQoVariant(fallback, p);
-    } else {
-        applyQoVariant(null, p);
-    }
-}
-
-function selectQoSize(sizeName) {
-    var p = _qoState.product;
-    if (!p) return;
-    _qoState.selectedSize = String(sizeName || '').trim();
-    var vars = _qoState.variants || [];
-    if (vars.length > 0) {
-        var exact = vars.find(function (v) {
-            return (
-                String(v.size_name || v.size || '').trim().toLowerCase() === _qoState.selectedSize.toLowerCase() &&
-                (!_qoState.selectedColor ||
-                    String(v.color_name || v.color || '').trim().toLowerCase() === _qoState.selectedColor.toLowerCase())
-            );
-        });
-        applyQoVariant(exact || _qoState.selectedVariant, p);
-    } else {
-        applyQoVariant(null, p);
-    }
-}
-
-function syncQoQty(val, silent) {
-    var p = _qoState.product;
-    var minQty = getQoMinQty(p);
-    var maxStock = getQoMaxStock();
-    var n = Math.floor(Number(val) || minQty);
-    if (n < minQty) n = minQty;
-    if (maxStock > 0 && n > maxStock) {
-        n = maxStock;
-        if (!silent && typeof showWsToast === 'function') {
-            showWsToast('Only ' + maxStock + ' pcs available for this option.', 'error');
+        it.selectedVariant = fallback;
+        if (fallback) {
+            it.selectedColor = String(fallback.color_name || fallback.color || it.selectedColor).trim();
+            it.selectedSize = String(fallback.size_name || fallback.size || '').trim();
         }
     }
-    var q1 = document.getElementById('qoQuantity');
-    var q2 = document.getElementById('qoQtySelected');
-    if (q1) q1.value = String(n);
-    if (q2) q2.value = String(n);
+    var maxS = getQoItemMaxStock(it);
+    if (maxS > 0 && it.qty > maxS) it.qty = maxS;
+    renderQoItemsList();
+}
+
+function selectQoItemSize(uid, sizeName) {
+    var it = _qoState.items.find(function (x) { return Number(x.uid) === Number(uid); });
+    if (!it) return;
+    it.selectedSize = String(sizeName || '').trim();
+    if (it.variants.length > 0) {
+        var exact = it.variants.find(function (v) {
+            return (
+                String(v.size_name || v.size || '').trim().toLowerCase() === it.selectedSize.toLowerCase() &&
+                (!it.selectedColor ||
+                    String(v.color_name || v.color || '').trim().toLowerCase() === it.selectedColor.toLowerCase())
+            );
+        });
+        if (exact) it.selectedVariant = exact;
+    }
+    var maxS = getQoItemMaxStock(it);
+    if (maxS > 0 && it.qty > maxS) it.qty = maxS;
+    renderQoItemsList();
+}
+
+function setQoItemQty(uid, val, silent) {
+    var it = _qoState.items.find(function (x) { return Number(x.uid) === Number(uid); });
+    if (!it) return;
+    var minQ = getQoMinQty(it.product);
+    var maxS = getQoItemMaxStock(it);
+    var n = Math.floor(Number(val) || minQ);
+    if (n < minQ) n = minQ;
+    if (maxS > 0 && n > maxS) {
+        n = maxS;
+        if (!silent && typeof showWsToast === 'function') {
+            showWsToast('Only ' + maxS + ' pcs available for this option.', 'error');
+        }
+    }
+    it.qty = n;
+    var inp = document.getElementById('qoItemQty_' + uid);
+    if (inp) inp.value = String(n);
+    updateQoItemProfitBar(it);
     calculateQoProfit();
 }
 
-function stepQoQty(delta) {
-    var qEl = document.getElementById('qoQtySelected') || document.getElementById('qoQuantity');
-    var cur = Math.floor(Number((qEl && qEl.value) || 1));
-    syncQoQty(cur + Number(delta || 0));
+function stepQoItemQty(uid, delta) {
+    var it = _qoState.items.find(function (x) { return Number(x.uid) === Number(uid); });
+    if (!it) return;
+    setQoItemQty(uid, (Number(it.qty) || 1) + Number(delta || 0));
 }
 
-function applyQoMarginPreset(type, val) {
-    var cost = Number((document.getElementById('qoCostPrice') || {}).value) || 0;
-    var mrp = qoProductMrp(_qoState.product, _qoState.selectedVariant);
-    var sellEl = document.getElementById('qoSellingPrice');
-    if (!sellEl) return;
-    if (cost <= 0 && type !== 'mrp') {
-        showWsToast('Select a priced product first.', 'error');
+function setQoItemSellPrice(uid, val) {
+    var it = _qoState.items.find(function (x) { return Number(x.uid) === Number(uid); });
+    if (!it) return;
+    it.sellPrice = String(val == null ? '' : val).trim();
+    updateQoItemProfitBar(it);
+    calculateQoProfit();
+}
+
+function updateQoItemProfitBar(it) {
+    var bar = document.getElementById('qoItemProfit_' + it.uid);
+    if (!bar) return;
+    var cost = qoProductCost(it.product, it.selectedVariant);
+    var sell = it.sellPrice !== '' ? Number(it.sellPrice) || 0 : 0;
+    var qty = Math.max(1, Number(it.qty) || 1);
+    bar.classList.remove('is-pos', 'is-loss');
+    if (sell <= 0) {
+        bar.innerHTML = '<span>Enter customer sell price</span><span>Total: ₹0</span>';
         return;
     }
-    var next = 0;
-    if (type === 'flat') next = Math.round(cost + Number(val || 0));
-    else if (type === 'pct') next = Math.round(cost * (1 + Number(val || 0) / 100));
-    else if (type === 'mrp') next = Math.round(mrp);
-    if (next > 0) {
-        sellEl.value = String(next);
-        calculateQoProfit();
+    var lineTotal = qty * sell;
+    var lineProfit = qty * (sell - cost);
+    if (cost > 0 && sell < cost) {
+        bar.classList.add('is-loss');
+        bar.innerHTML = '<span>Loss: -₹' + Math.abs(lineProfit).toLocaleString('en-IN') + '</span><span>Total: ₹' + lineTotal.toLocaleString('en-IN') + '</span>';
+    } else {
+        bar.classList.add('is-pos');
+        bar.innerHTML = '<span>Profit: ₹' + lineProfit.toLocaleString('en-IN') + '</span><span>Total: ₹' + lineTotal.toLocaleString('en-IN') + '</span>';
     }
+}
+
+function renderQoItemsList() {
+    var listEl = document.getElementById('qoItemsList');
+    var badgeEl = document.getElementById('qoItemsCountBadge');
+    var headerAdd = document.getElementById('qoHeaderAddBtn');
+    var addMore = document.getElementById('qoAddMoreProdBtn');
+    if (badgeEl) {
+        badgeEl.textContent = String(_qoState.items.length);
+        badgeEl.style.display = _qoState.items.length > 0 ? 'inline-flex' : 'none';
+    }
+    if (headerAdd) headerAdd.style.display = _qoState.items.length > 0 ? 'inline-flex' : 'none';
+    if (addMore && _qoState.items.length > 0) {
+        var box = document.getElementById('qoProdSearchRow');
+        addMore.style.display = box && box.style.display === 'flex' ? 'none' : 'inline-flex';
+    } else if (addMore) {
+        addMore.style.display = 'none';
+    }
+
+    if (!listEl) {
+        calculateQoProfit();
+        return;
+    }
+    if (_qoState.items.length === 0) {
+        listEl.innerHTML = '';
+        calculateQoProfit();
+        return;
+    }
+
+    listEl.innerHTML = _qoState.items
+        .map(function (it, idx) {
+            var p = it.product;
+            var v = it.selectedVariant;
+            var vars = it.variants || [];
+            var cost = qoProductCost(p, v);
+            var mrp = qoProductMrp(p, v);
+            var imgSrc = safeQoImg((v && v.image) || p.image || p.primary_image);
+            var skuText = (v && v.sku) || p.sku || '';
+            var maxStock = getQoItemMaxStock(it);
+            var stockCls = maxStock <= 0 ? 'is-oos' : maxStock <= 5 ? 'is-low' : '';
+            var stockTxt = maxStock <= 0 ? 'Out of Stock' : maxStock <= 5 ? 'Low: ' + maxStock : maxStock + ' in stock';
+            var hexMap = (p && p.color_hex_map && typeof p.color_hex_map === 'object') ? p.color_hex_map : {};
+
+            // Collect unique colours & sizes with real variant photos!
+            var colors = [];
+            var sizes = [];
+            if (vars.length > 0) {
+                vars.forEach(function (vr) {
+                    var cn = String(vr.color_name || vr.color || '').trim();
+                    var sn = String(vr.size_name || vr.size || '').trim();
+                    if (cn && colors.indexOf(cn) === -1) colors.push(cn);
+                    if (sn && sizes.indexOf(sn) === -1) sizes.push(sn);
+                });
+            } else {
+                (Array.isArray(p.colors) ? p.colors : []).forEach(function (cn) {
+                    var s = String(cn || '').trim();
+                    if (s && colors.indexOf(s) === -1) colors.push(s);
+                });
+                (Array.isArray(p.sizes) ? p.sizes : []).forEach(function (sn) {
+                    var s = String(sn || '').trim();
+                    if (s && sizes.indexOf(s) === -1) sizes.push(s);
+                });
+            }
+
+            var swatchesHtml = '';
+            if (colors.length > 0) {
+                swatchesHtml =
+                    '<div class="ws-qo-var-label"><span>Colour Photo</span><strong>' + _dtEscB2b(it.selectedColor || 'Select') + '</strong></div>' +
+                    '<div class="ws-qo-photo-swatches">' +
+                    colors
+                        .map(function (cName) {
+                            var matchVars = vars.filter(function (vr) {
+                                return String(vr.color_name || vr.color || '').trim().toLowerCase() === cName.toLowerCase();
+                            });
+                            var anyStock = vars.length === 0 || matchVars.some(function (vr) { return (parseInt(vr.stock_qty, 10) || 0) > 0; });
+                            var varWithImg = matchVars.find(function (vr) { return hasRealQoImg(vr.image); });
+                            var photoUrl = varWithImg ? safeQoImg(varWithImg.image) : '';
+                            var hex = (matchVars[0] && matchVars[0].color_hex) || hexMap[cName] || '#d4af37';
+                            var safeHex = /^#[0-9a-f]{3,8}$/i.test(String(hex)) ? hex : '#d4af37';
+                            var active = String(it.selectedColor || '').toLowerCase() === cName.toLowerCase();
+                            var visual = photoUrl
+                                ? '<img src="' + _dtEscB2b(photoUrl) + '" alt="' + _dtEscB2b(cName) + '" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">'
+                                : '<span class="ws-qo-photo-swatch-fallback" style="background:' + _dtEscB2b(safeHex) + ';"></span>';
+                            return (
+                                '<button type="button" class="ws-qo-photo-swatch' + (active ? ' active' : '') + '"' +
+                                ' data-qo-uid="' + it.uid + '" data-qo-color="' + _dtEscB2b(cName) + '"' +
+                                (!anyStock ? ' disabled title="Out of stock"' : ' title="' + _dtEscB2b(cName) + '"') + '>' +
+                                visual +
+                                (!anyStock ? '<span class="ws-qo-oos-tag">OUT</span>' : '') +
+                                '<span class="ws-qo-photo-swatch-name">' + _dtEscB2b(cName) + '</span>' +
+                                '</button>'
+                            );
+                        })
+                        .join('') +
+                    '</div>';
+            }
+
+            var sizesHtml = '';
+            if (sizes.length > 0) {
+                sizesHtml =
+                    '<div class="ws-qo-var-label" style="margin-top:6px;"><span>Size</span><strong>' + _dtEscB2b(it.selectedSize || 'Select') + '</strong></div>' +
+                    '<div class="ws-qo-size-row">' +
+                    sizes
+                        .map(function (sName) {
+                            var matchVars = vars.filter(function (vr) {
+                                var vs = String(vr.size_name || vr.size || '').trim().toLowerCase();
+                                var vc = String(vr.color_name || vr.color || '').trim().toLowerCase();
+                                return vs === sName.toLowerCase() && (!it.selectedColor || colors.length === 0 || vc === it.selectedColor.toLowerCase());
+                            });
+                            var anyStock = vars.length === 0 || matchVars.some(function (vr) { return (parseInt(vr.stock_qty, 10) || 0) > 0; });
+                            var active = String(it.selectedSize || '').toLowerCase() === sName.toLowerCase();
+                            return (
+                                '<button type="button" class="ws-qo-size-pill' + (active ? ' active' : '') + '"' +
+                                ' data-qo-uid="' + it.uid + '" data-qo-size="' + _dtEscB2b(sName) + '"' +
+                                (!anyStock ? ' disabled' : '') + '>' + _dtEscB2b(sName) + '</button>'
+                            );
+                        })
+                        .join('') +
+                    '</div>';
+            }
+
+            var sellNum = it.sellPrice !== '' ? Number(it.sellPrice) || 0 : 0;
+            var lineTotal = sellNum > 0 ? it.qty * sellNum : 0;
+            var lineProfit = sellNum > 0 ? it.qty * (sellNum - cost) : 0;
+            var pBarCls = sellNum <= 0 ? '' : (cost > 0 && sellNum < cost ? 'is-loss' : 'is-pos');
+            var pBarHtml =
+                sellNum <= 0
+                    ? '<span>Enter customer sell price</span><span>Total: ₹0</span>'
+                    : cost > 0 && sellNum < cost
+                      ? '<span>Loss: -₹' + Math.abs(lineProfit).toLocaleString('en-IN') + '</span><span>Total: ₹' + lineTotal.toLocaleString('en-IN') + '</span>'
+                      : '<span>Profit: ₹' + lineProfit.toLocaleString('en-IN') + '</span><span>Total: ₹' + lineTotal.toLocaleString('en-IN') + '</span>';
+
+            return (
+                '<div class="ws-qo-item-card" data-qo-item="' + it.uid + '">' +
+                '<div class="ws-qo-item-top">' +
+                '<div class="ws-qo-item-main">' +
+                '<img src="' + _dtEscB2b(imgSrc) + '" alt="' + _dtEscB2b(p.name || '') + '" class="ws-qo-item-photo" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">' +
+                '<div style="min-width:0;flex:1;">' +
+                '<div class="ws-qo-prod-name-row"><span class="ws-qo-item-idx">#' + (idx + 1) + '</span>' +
+                '<span class="ws-qo-prod-name">' + _dtEscB2b(p.name || p.title || 'Product') + '</span></div>' +
+                '<div class="ws-qo-prod-pricing-snippet">' +
+                (skuText ? 'SKU: <strong>' + _dtEscB2b(skuText) + '</strong> &bull; ' : '') +
+                'MRP: <strong>' + (mrp > 0 ? '₹' + mrp.toLocaleString('en-IN') : 'N/A') + '</strong></div>' +
+                '<div class="ws-qo-stock-meta"><span class="ws-qo-stock-badge ' + stockCls + '">' + _dtEscB2b(stockTxt) + '</span>' +
+                (it.selectedColor || it.selectedSize
+                    ? '<span class="ws-qo-variant-summary">' + _dtEscB2b([it.selectedColor, it.selectedSize].filter(Boolean).join(' / ')) + '</span>'
+                    : '') +
+                '</div></div></div>' +
+                '<button type="button" class="ws-qo-item-remove" onclick="removeQoItem(' + it.uid + ')" title="Remove item" aria-label="Remove item">&times;</button>' +
+                '</div>' +
+                (swatchesHtml || sizesHtml ? '<div class="ws-qo-variant-block">' + swatchesHtml + sizesHtml + '</div>' : '') +
+                '<div class="ws-qo-item-controls">' +
+                '<div><span class="ws-qo-ctrl-lbl">Qty</span>' +
+                '<div class="ws-qo-stepper">' +
+                '<button type="button" class="ws-qo-step-btn" onclick="stepQoItemQty(' + it.uid + ',-1)" aria-label="Decrease">&minus;</button>' +
+                '<input type="number" id="qoItemQty_' + it.uid + '" class="ws-qo-step-input" min="1" value="' + it.qty + '" inputmode="numeric" oninput="setQoItemQty(' + it.uid + ', this.value)">' +
+                '<button type="button" class="ws-qo-step-btn" onclick="stepQoItemQty(' + it.uid + ',1)" aria-label="Increase">+</button>' +
+                '</div></div>' +
+                '<div><span class="ws-qo-ctrl-lbl">Cost / Pc</span>' +
+                '<input type="number" class="ws-qo-mini-input" value="' + (cost > 0 ? cost : '') + '" readonly placeholder="—"></div>' +
+                '<div><span class="ws-qo-ctrl-lbl">Sell / Pc *</span>' +
+                '<input type="number" id="qoItemSell_' + it.uid + '" class="ws-qo-mini-input" min="1" step="1" value="' + _dtEscB2b(it.sellPrice) + '" placeholder="Enter ₹" oninput="setQoItemSellPrice(' + it.uid + ', this.value)"></div>' +
+                '</div>' +
+                '<div id="qoItemProfit_' + it.uid + '" class="ws-qo-item-profit-bar ' + pBarCls + '">' + pBarHtml + '</div>' +
+                '</div>'
+            );
+        })
+        .join('');
+
+    listEl.querySelectorAll('[data-qo-color]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            selectQoItemColor(btn.getAttribute('data-qo-uid'), btn.getAttribute('data-qo-color'));
+        });
+    });
+    listEl.querySelectorAll('[data-qo-size]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            selectQoItemSize(btn.getAttribute('data-qo-uid'), btn.getAttribute('data-qo-size'));
+        });
+    });
+
+    calculateQoProfit();
 }
 
 function selectQoPaymentMethod(method) {
@@ -5887,126 +5945,15 @@ function selectQoPaymentMethod(method) {
         if (labelSpan) {
             labelSpan.textContent =
                 m === 'razorpay'
-                    ? 'Proceed to Online Checkout'
+                    ? 'Buy Now (Online Pay)'
                     : m === 'direct_upi'
-                      ? 'Create Order & Pay UPI'
-                      : 'Confirm & Create Order';
+                      ? 'Buy Now (Direct UPI)'
+                      : 'Buy Now (COD)';
         }
     }
 }
 
-function selectQoProduct(prodId) {
-    var prods = getQoCatalogProducts();
-    var p = prods.find(function (x) {
-        return Number(x.id) === Number(prodId);
-    });
-    if (!p) return;
-
-    var select = document.getElementById('qoProductSelect');
-    if (select) select.value = p.id;
-
-    _qoState.product = p;
-    _qoState.variants = getQoVariants(p);
-    _qoState.selectedColor = '';
-    _qoState.selectedSize = '';
-    _qoState.selectedVariant = null;
-
-    var searchRow = document.getElementById('qoProdSearchRow');
-    var card = document.getElementById('qoSelectedProductCard');
-    var qtyRow = document.getElementById('qoSelectedQtyRow');
-    var marginChips = document.getElementById('qoMarginChips');
-    var name = document.getElementById('qoSelectedProdName');
-    var resultsBox = document.getElementById('qoProductSearchResults');
-    var sellEl = document.getElementById('qoSellingPrice');
-
-    if (resultsBox) resultsBox.style.display = 'none';
-    if (name) name.textContent = p.name || p.title || 'Product';
-
-    // Pick first in-stock active variant automatically so variant_id is always valid
-    var initialVar = null;
-    if (_qoState.variants.length > 0) {
-        initialVar =
-            _qoState.variants.find(function (v) {
-                return (parseInt(v.stock_qty, 10) || 0) > 0;
-            }) || _qoState.variants[0];
-    } else {
-        if (Array.isArray(p.colors) && p.colors.length > 0) _qoState.selectedColor = String(p.colors[0]).trim();
-        if (Array.isArray(p.sizes) && p.sizes.length > 0) _qoState.selectedSize = String(p.sizes[0]).trim();
-    }
-
-    var cost = initialVar && Number(initialVar.price) > 0 ? Number(initialVar.price) : qoProductCost(p);
-    var mrp = qoProductMrp(p, initialVar);
-    if (sellEl) {
-        sellEl.value = mrp > cost && cost > 0 ? String(mrp) : '';
-    }
-
-    applyQoVariant(initialVar, p);
-
-    if (searchRow) searchRow.style.display = 'none';
-    if (card) card.style.display = 'flex';
-    if (qtyRow) qtyRow.style.display = 'flex';
-    if (marginChips) marginChips.style.display = cost > 0 ? 'flex' : 'none';
-}
-
-function resetQoProductSelection() {
-    var select = document.getElementById('qoProductSelect');
-    if (select) select.value = '';
-    _qoState.product = null;
-    _qoState.variants = [];
-    _qoState.selectedColor = '';
-    _qoState.selectedSize = '';
-    _qoState.selectedVariant = null;
-
-    var varIdEl = document.getElementById('qoVariantId');
-    var colorEl = document.getElementById('qoSelectedColor');
-    var sizeEl = document.getElementById('qoSelectedSize');
-    if (varIdEl) varIdEl.value = '';
-    if (colorEl) colorEl.value = '';
-    if (sizeEl) sizeEl.value = '';
-
-    var searchRow = document.getElementById('qoProdSearchRow');
-    var card = document.getElementById('qoSelectedProductCard');
-    var varSec = document.getElementById('qoVariantSection');
-    var qtyRow = document.getElementById('qoSelectedQtyRow');
-    var marginChips = document.getElementById('qoMarginChips');
-    var input = document.getElementById('qoProductSearchInput');
-    var costEl = document.getElementById('qoCostPrice');
-    var sellEl = document.getElementById('qoSellingPrice');
-    if (costEl) costEl.value = '';
-    if (sellEl) sellEl.value = '';
-    if (varSec) varSec.style.display = 'none';
-    if (qtyRow) qtyRow.style.display = 'none';
-    if (marginChips) marginChips.style.display = 'none';
-    if (card) card.style.display = 'none';
-    if (searchRow) searchRow.style.display = 'flex';
-    if (input) input.value = '';
-    calculateQoProfit();
-    clearQoProductSearch();
-}
-
-function handleQoProductChange(prodId) {
-    if (!prodId) {
-        resetQoProductSelection();
-        return;
-    }
-    var prods = getQoCatalogProducts();
-    var p = prods.find(function (x) {
-        return Number(x.id) === Number(prodId);
-    });
-    if (p) {
-        selectQoProduct(p.id);
-    }
-}
-
 function calculateQoProfit() {
-    var qtyEl = document.getElementById('qoQuantity');
-    var costEl = document.getElementById('qoCostPrice');
-    var sellEl = document.getElementById('qoSellingPrice');
-    var qty = Math.max(1, Math.floor(Number((qtyEl && qtyEl.value) || 1)));
-    var cost = Number((costEl && costEl.value) || 0);
-    var sellRaw = sellEl ? String(sellEl.value || '').trim() : '';
-    var sell = sellRaw !== '' ? Number(sellRaw) || 0 : 0;
-
     var card = document.getElementById('qoProfitSummaryCard');
     var elProfit = document.getElementById('qoProfitCalculated');
     var elTotal = document.getElementById('qoTotalOrderVal');
@@ -6014,17 +5961,53 @@ function calculateQoProfit() {
     var elHint = document.getElementById('qoProfitHint');
     var elBill = document.getElementById('qoDtBillSubline');
 
-    var dtBill = qty * cost;
-    if (elBill) {
-        elBill.textContent =
-            cost > 0
-                ? "DT Brand's bill: ₹" + dtBill.toLocaleString('en-IN') + ' (' + qty + ' × ₹' + cost.toLocaleString('en-IN') + ') + GST/shipping'
-                : "Select a product to see DT Brand's trade cost";
-    }
-
     if (card) card.classList.remove('is-neutral', 'is-loss');
 
-    if (sell <= 0) {
+    if (_qoState.items.length === 0) {
+        if (card) card.classList.add('is-neutral');
+        if (elProfit) elProfit.textContent = '₹0';
+        if (elTotal) elTotal.textContent = '₹0';
+        if (elPct) elPct.style.display = 'none';
+        if (elHint) elHint.textContent = 'Add a product to calculate margin';
+        if (elBill) elBill.textContent = "Select a product to see DT Brand's trade cost";
+        return;
+    }
+
+    var totalQty = 0;
+    var totalDtBill = 0;
+    var totalCustBill = 0;
+    var totalProfit = 0;
+    var pricedCount = 0;
+    var costForPriced = 0;
+
+    _qoState.items.forEach(function (it) {
+        var q = Math.max(1, Number(it.qty) || 1);
+        var cost = qoProductCost(it.product, it.selectedVariant);
+        var sell = it.sellPrice !== '' ? Number(it.sellPrice) || 0 : 0;
+        totalQty += q;
+        totalDtBill += q * cost;
+        if (sell > 0) {
+            pricedCount++;
+            totalCustBill += q * sell;
+            totalProfit += q * (sell - cost);
+            costForPriced += q * cost;
+        }
+    });
+
+    if (elBill) {
+        elBill.textContent =
+            "DT Brand's bill: ₹" +
+            totalDtBill.toLocaleString('en-IN') +
+            ' (' +
+            _qoState.items.length +
+            ' item' +
+            (_qoState.items.length > 1 ? 's' : '') +
+            ', ' +
+            totalQty +
+            ' pcs) + GST/shipping';
+    }
+
+    if (pricedCount === 0) {
         if (card) card.classList.add('is-neutral');
         if (elProfit) elProfit.textContent = '₹0';
         if (elTotal) elTotal.textContent = '₹0';
@@ -6033,21 +6016,18 @@ function calculateQoProfit() {
         return;
     }
 
-    var totalOrder = qty * sell;
-    var totalProfit = qty * (sell - cost);
-    var pct = cost > 0 ? Math.round(((sell - cost) / cost) * 100) : 0;
+    if (elTotal) elTotal.textContent = '₹' + totalCustBill.toLocaleString('en-IN');
 
-    if (elTotal) elTotal.textContent = '₹' + totalOrder.toLocaleString('en-IN');
-
-    if (cost > 0 && sell < cost) {
+    if (totalProfit < 0) {
         if (card) card.classList.add('is-loss');
         if (elProfit) elProfit.textContent = '-₹' + Math.abs(totalProfit).toLocaleString('en-IN');
         if (elPct) elPct.style.display = 'none';
-        if (elHint) elHint.textContent = 'Below your cost price (₹' + cost.toLocaleString('en-IN') + '/pc) — you will lose money';
+        if (elHint) elHint.textContent = 'Below your total cost — please check sell prices';
     } else {
+        var pct = costForPriced > 0 ? Math.round((totalProfit / costForPriced) * 100) : 0;
         if (elProfit) elProfit.textContent = '₹' + totalProfit.toLocaleString('en-IN');
         if (elPct) {
-            if (cost > 0 && pct > 0) {
+            if (pct > 0) {
                 elPct.style.display = 'inline-flex';
                 elPct.textContent = '+' + pct + '%';
             } else {
@@ -6056,169 +6036,11 @@ function calculateQoProfit() {
         }
         if (elHint) {
             elHint.textContent =
-                cost > 0
-                    ? '₹' + (sell - cost).toLocaleString('en-IN') + ' profit per piece × ' + qty + ' pcs'
-                    : 'Total customer bill for ' + qty + ' pcs';
+                pricedCount < _qoState.items.length
+                    ? 'Calculated for ' + pricedCount + ' of ' + _qoState.items.length + ' items'
+                    : 'Total net margin across ' + totalQty + ' pcs';
         }
     }
-}
-
-function getQoSelectionSnapshot() {
-    var prodSel = document.getElementById('qoProductSelect');
-    var prodId = Number((prodSel && prodSel.value) || 0);
-    var p = _qoState.product || getQoCatalogProducts().find(function (x) { return Number(x.id) === prodId; }) || null;
-    if (!p) return { ok: false, message: 'Please select a product from the catalog.' };
-    var vars = getQoVariants(p);
-    var variant = _qoState.selectedVariant || null;
-    if (vars.length > 0 && !variant) {
-        return { ok: false, message: 'Please select a colour / size option.' };
-    }
-    var maxStock = getQoMaxStock();
-    if (maxStock <= 0) {
-        return { ok: false, message: 'Selected option is currently out of stock.' };
-    }
-    var minQty = getQoMinQty(p);
-    var qty = Math.max(minQty, Math.floor(Number((document.getElementById('qoQuantity') || {}).value) || minQty));
-    if (qty > maxStock) {
-        return { ok: false, message: 'Only ' + maxStock + ' pcs available in stock for this option.' };
-    }
-    var cost = variant && Number(variant.price) > 0 ? Number(variant.price) : qoProductCost(p);
-    var color = String((variant && (variant.color_name || variant.color)) || _qoState.selectedColor || '').trim();
-    var size = String((variant && (variant.size_name || variant.size)) || _qoState.selectedSize || '').trim();
-    var sku = String((variant && variant.sku) || p.sku || '').trim();
-    var image = safeQoImg((variant && variant.image) || p.image || p.primary_image);
-    return {
-        ok: true,
-        product: p,
-        product_id: Number(p.id),
-        variant: variant,
-        variant_id: variant && variant.id ? Number(variant.id) : null,
-        color: color,
-        size: size,
-        sku: sku,
-        image: image,
-        qty: qty,
-        unit_price: cost,
-    };
-}
-
-function addQoSelectionToCart(openDrawer) {
-    var snap = getQoSelectionSnapshot();
-    if (!snap.ok) {
-        showWsToast(snap.message, 'error');
-        return null;
-    }
-    var prodPayload = Object.assign({}, snap.product, {
-        id: snap.product_id,
-        product_id: snap.product_id,
-        variant_id: snap.variant_id,
-        sku: snap.sku,
-        image: snap.image,
-        price: snap.unit_price,
-        effective_price: snap.unit_price,
-        color: snap.color || snap.product.color || '',
-        size: snap.size || snap.product.size || '',
-    });
-    if (typeof window.dtAddToCart === 'function') {
-        var added = window.dtAddToCart(prodPayload, {
-            qty: snap.qty,
-            variant_id: snap.variant_id,
-            color: snap.color || 'Standard',
-            size: snap.size || 'Free Size',
-            sku: snap.sku,
-            image: snap.image,
-            lot_type: 'single',
-            openDrawer: !!openDrawer,
-        });
-        if (added === false) return null;
-    } else if (typeof window.addToCart === 'function') {
-        window.addToCart(prodPayload, snap.size || 'Free Size', snap.color || 'Standard', snap.qty);
-    } else {
-        try {
-            var raw = localStorage.getItem('dtbrands_cart');
-            var cart = raw ? JSON.parse(raw) : [];
-            if (!Array.isArray(cart)) cart = [];
-            var existing = cart.find(function (it) {
-                if (snap.variant_id && Number(it.variant_id) === snap.variant_id) return true;
-                return Number(it.product_id || it.id) === snap.product_id && String(it.color || '') === snap.color && String(it.size || '') === snap.size;
-            });
-            if (existing) {
-                existing.qty = (Number(existing.qty) || 0) + snap.qty;
-            } else {
-                cart.push({
-                    id: snap.product_id,
-                    product_id: snap.product_id,
-                    variant_id: snap.variant_id,
-                    sku: snap.sku,
-                    name: snap.product.name || snap.product.title || 'Product',
-                    price: snap.unit_price,
-                    qty: snap.qty,
-                    image: snap.image,
-                    color: snap.color || 'Standard',
-                    size: snap.size || 'Free Size',
-                    selling_type: 'single_piece',
-                    product_type: 'single_piece',
-                });
-            }
-            localStorage.setItem('dtbrands_cart', JSON.stringify(cart));
-            window.cartState = cart;
-            if (typeof window.renderCart === 'function') window.renderCart();
-            if (openDrawer && typeof window.openCartDrawer === 'function') window.openCartDrawer();
-        } catch (_e) {
-            showWsToast('Could not save item to bag.', 'error');
-            return null;
-        }
-    }
-    if (typeof updateWholesaleCartBadge === 'function') updateWholesaleCartBadge();
-    return snap;
-}
-
-function handleQoAddToBag() {
-    var snap = addQoSelectionToCart(true);
-    if (!snap) return;
-    closeResellerQuickOrderDrawer();
-    showWsToast('Added ' + snap.qty + '× ' + (snap.product.name || 'item') + (snap.color ? ' (' + snap.color + (snap.size ? ' / ' + snap.size : '') + ')' : '') + ' to bag!');
-}
-
-function handleQoBuyNow(forceMethod) {
-    var snap = addQoSelectionToCart(false);
-    if (!snap) return;
-    var custId = Number((document.getElementById('qoCustomerSelect') || {}).value || 0);
-    var c = getResellerCustomers().find(function (x) { return Number(x.id) === custId; }) || null;
-    var addrText = String((document.getElementById('qoShippingAddress') || {}).value || '').trim();
-    closeResellerQuickOrderDrawer();
-    if (typeof window.openCheckoutModal !== 'function') {
-        window.location.href = '/checkout.php';
-        return;
-    }
-    window.openCheckoutModal();
-    setTimeout(function () {
-        var manualForm = document.getElementById('coManualAddressForm');
-        if (c && manualForm && manualForm.style.display === 'none' && typeof window.coToggleNewAddress === 'function') {
-            window.coToggleNewAddress();
-        }
-        var setVal = function (id, val) {
-            var el = document.getElementById(id);
-            if (el && val) {
-                el.value = String(val);
-                el.dispatchEvent(new Event('input', { bubbles: true }));
-                el.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        };
-        if (c) {
-            setVal('coFullName', c.name || '');
-            setVal('coWhatsApp', String(c.mobile || c.phone || '').replace(/\D+/g, '').slice(-10));
-            setVal('coEmail', c.email || '');
-            setVal('coAddress', addrText || c.address || '');
-            setVal('coCity', c.city || '');
-            setVal('coState', c.state || '');
-            setVal('coPincode', c.pincode || '');
-        }
-        var targetMethod = forceMethod || _qoState.paymentMethod;
-        if (targetMethod && typeof window.selectPaymentMethod === 'function') {
-            window.selectPaymentMethod(targetMethod);
-        }
-    }, 80);
 }
 
 function escResellerHtml(val) {
@@ -6249,35 +6071,157 @@ function getResellerRepeatProduct(cust, origOrderId) {
     return { product: prods[0] || null, matchedFromOrder: false, orderNumber: '' };
 }
 
+function collectQoValidatedPayload() {
+    if (_qoState.items.length === 0) {
+        return { ok: false, message: 'Please add at least one product to the order.' };
+    }
+    var reqItems = [];
+    var totalQty = 0;
+    var totalDtCost = 0;
+    var totalCustSell = 0;
+    for (var i = 0; i < _qoState.items.length; i++) {
+        var it = _qoState.items[i];
+        var p = it.product;
+        var v = it.selectedVariant;
+        var label = '#' + (i + 1) + ' ' + (p.name || 'Product');
+        if (it.variants.length > 0 && !v) {
+            return { ok: false, message: 'Please select a colour/size for ' + label + '.' };
+        }
+        var maxS = getQoItemMaxStock(it);
+        if (maxS <= 0) {
+            return { ok: false, message: label + ' selected option is out of stock.' };
+        }
+        var qty = Math.max(getQoMinQty(p), Math.floor(Number(it.qty) || 1));
+        if (qty > maxS) {
+            return { ok: false, message: 'Only ' + maxS + ' pcs in stock for ' + label + '.' };
+        }
+        var sell = it.sellPrice !== '' ? Number(it.sellPrice) || 0 : 0;
+        if (sell <= 0) {
+            return { ok: false, message: 'Please enter Customer Sell Price for ' + label + '.' };
+        }
+        var cost = qoProductCost(p, v);
+        totalQty += qty;
+        totalDtCost += qty * cost;
+        totalCustSell += qty * sell;
+        reqItems.push({
+            product_id: Number(p.id),
+            variant_id: v && v.id ? Number(v.id) : undefined,
+            color: String((v && (v.color_name || v.color)) || it.selectedColor || '').trim() || undefined,
+            size: String((v && (v.size_name || v.size)) || it.selectedSize || '').trim() || undefined,
+            sku: String((v && v.sku) || p.sku || '').trim(),
+            name: p.name || p.title || 'Product',
+            image: safeQoImg((v && v.image) || p.image || p.primary_image),
+            quantity: qty,
+            quoted_unit_price: cost > 0 ? cost : undefined,
+            sell_price: sell,
+            cost_price: cost,
+        });
+    }
+    return {
+        ok: true,
+        items: reqItems,
+        totalQty: totalQty,
+        totalDtCost: totalDtCost,
+        totalCustSell: totalCustSell,
+        totalProfit: totalCustSell - totalDtCost,
+    };
+}
+
+function routeQoItemsToOnlineCheckout(payload, c, shipAddress, shipCity, shipState, shipPincode) {
+    payload.items.forEach(function (it) {
+        var prodPayload = {
+            id: it.product_id,
+            product_id: it.product_id,
+            variant_id: it.variant_id || null,
+            sku: it.sku,
+            name: it.name,
+            title: it.name,
+            image: it.image,
+            price: it.cost_price,
+            effective_price: it.cost_price,
+            color: it.color || 'Standard',
+            size: it.size || 'Free Size',
+            selling_type: 'single_piece',
+            product_type: 'single_piece',
+        };
+        if (typeof window.dtAddToCart === 'function') {
+            window.dtAddToCart(prodPayload, {
+                qty: it.quantity,
+                variant_id: it.variant_id || null,
+                color: it.color || 'Standard',
+                size: it.size || 'Free Size',
+                sku: it.sku,
+                image: it.image,
+                lot_type: 'single',
+                openDrawer: false,
+            });
+        } else if (typeof window.addToCart === 'function') {
+            window.addToCart(prodPayload, it.size || 'Free Size', it.color || 'Standard', it.quantity);
+        }
+    });
+    if (typeof updateWholesaleCartBadge === 'function') updateWholesaleCartBadge();
+    closeResellerQuickOrderDrawer();
+    if (typeof window.openCheckoutModal !== 'function') {
+        window.location.href = '/checkout.php';
+        return;
+    }
+    window.openCheckoutModal();
+    setTimeout(function () {
+        var manualForm = document.getElementById('coManualAddressForm');
+        if (manualForm && manualForm.style.display === 'none' && typeof window.coToggleNewAddress === 'function') {
+            window.coToggleNewAddress();
+        }
+        var setVal = function (id, val) {
+            var el = document.getElementById(id);
+            if (el && val) {
+                el.value = String(val);
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        };
+        setVal('coFullName', c.name || '');
+        setVal('coWhatsApp', String(c.mobile || c.phone || '').replace(/\D+/g, '').slice(-10));
+        setVal('coEmail', c.email || '');
+        setVal('coAddress', shipAddress || c.address || '');
+        setVal('coCity', shipCity || c.city || '');
+        setVal('coState', shipState || c.state || '');
+        setVal('coPincode', shipPincode || c.pincode || '');
+        if (typeof window.selectPaymentMethod === 'function') {
+            window.selectPaymentMethod('razorpay');
+        }
+    }, 80);
+}
+
 function renderQoSuccessPanel(info) {
     var panel = document.getElementById('qoSuccessPanel');
     if (!panel) return;
     _qoState.lastOrder = info;
-    var variantLabel = [info.color, info.size].filter(Boolean).join(' / ') || 'Standard';
     var payLabel = info.payment_method === 'direct_upi' ? 'Direct UPI (Pending UTR)' : 'Cash on Delivery (COD)';
+    var itemsSummary = (info.items || [])
+        .map(function (it) {
+            var v = [it.color, it.size].filter(Boolean).join(' / ');
+            return _dtEscB2b(it.quantity + '× ' + it.name + (v ? ' (' + v + ')' : ''));
+        })
+        .join('<br>');
     panel.innerHTML =
         '<div class="ws-qo-success-icon">&#10003;</div>' +
         '<h4 class="ws-qo-success-title">Order Created Successfully!</h4>' +
         '<div style="font-size:0.78rem; color:#57534e;">Saved live to database for ' + _dtEscB2b(info.customer_name) + '</div>' +
-        '<div class="ws-qo-success-orderno">' +
-            '<span>#' + _dtEscB2b(info.order_number) + '</span>' +
-            '<button type="button" onclick="copyQoOrderNumber()" style="border:none;background:#1e1b18;color:#ffdb7c;border-radius:999px;padding:2px 8px;font-size:0.65rem;font-weight:800;cursor:pointer;">Copy</button>' +
-        '</div>' +
+        '<div class="ws-qo-success-orderno"><span>#' + _dtEscB2b(info.order_number) + '</span>' +
+        '<button type="button" onclick="copyQoOrderNumber()" style="border:none;background:#1e1b18;color:#ffdb7c;border-radius:999px;padding:2px 8px;font-size:0.65rem;font-weight:800;cursor:pointer;">Copy</button></div>' +
         '<div class="ws-qo-success-grid">' +
-            '<div>Product<strong>' + _dtEscB2b(info.product_name) + '</strong></div>' +
-            '<div>Option / Qty<strong>' + _dtEscB2b(variantLabel) + ' &times; ' + Number(info.qty || 1) + '</strong></div>' +
-            '<div>DT Bill Total<strong>₹' + Number(info.order_total || 0).toLocaleString('en-IN') + '</strong></div>' +
-            '<div>Est. Your Profit<strong style="color:#047857;">₹' + Number(info.profit || 0).toLocaleString('en-IN') + '</strong></div>' +
-            '<div style="grid-column:1/-1;">Payment Mode<strong>' + _dtEscB2b(payLabel) + '</strong></div>' +
-        '</div>' +
+        '<div style="grid-column:1/-1;">Items (' + Number(info.total_qty || 1) + ' pcs)<strong>' + itemsSummary + '</strong></div>' +
+        '<div>DT Bill Total<strong>₹' + Number(info.order_total || 0).toLocaleString('en-IN') + '</strong></div>' +
+        '<div>Est. Your Profit<strong style="color:#047857;">₹' + Number(info.profit || 0).toLocaleString('en-IN') + '</strong></div>' +
+        '<div style="grid-column:1/-1;">Payment Mode<strong>' + _dtEscB2b(payLabel) + '</strong></div></div>' +
         (info.payment_method === 'direct_upi'
-            ? '<div style="font-size:0.72rem;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:8px 10px;margin-bottom:10px;">Tap <strong>Track / Pay Order</strong> below to complete Direct UPI payment or submit UTR.</div>'
+            ? '<div style="font-size:0.72rem;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:8px 10px;margin-bottom:10px;">Tap <strong>Track / Pay Order</strong> to complete Direct UPI payment or submit UTR.</div>'
             : '') +
         '<div class="ws-qo-success-actions">' +
-            '<button type="button" class="ws-qo-btn-bag" style="background:#ecfdf5;border-color:#059669;color:#065f46;" onclick="sendQoOrderWhatsApp()">WhatsApp Customer</button>' +
-            '<a class="ws-qo-btn-buynow" style="text-decoration:none;" href="/track.php?order=' + encodeURIComponent(info.order_number) + '" target="_blank" rel="noopener">Track / Pay Order</a>' +
-            '<button type="button" class="ws-btn-luxury-cancel" onclick="resetQoForNewOrder()">+ New Order</button>' +
-            '<button type="button" class="ws-btn-luxury-save ws-qo-btn-confirm" onclick="closeResellerQuickOrderDrawer()">Done</button>' +
+        '<button type="button" class="ws-qo-act-wa" onclick="sendQoOrderWhatsApp()">WhatsApp Customer</button>' +
+        '<a class="ws-qo-act-track" href="/track.php?order=' + encodeURIComponent(info.order_number) + '" target="_blank" rel="noopener">Track / Pay Order</a>' +
+        '<button type="button" class="ws-btn-luxury-cancel" onclick="resetQoForNewOrder()">+ New Order</button>' +
+        '<button type="button" class="ws-btn-luxury-save ws-qo-btn-confirm" onclick="closeResellerQuickOrderDrawer()">Done</button>' +
         '</div>';
     setQoFormVisibility(true);
 }
@@ -6308,13 +6252,15 @@ function sendQoOrderWhatsApp() {
         showWsToast('No valid mobile number for this customer.', 'error');
         return;
     }
-    var variantLabel = [info.color, info.size].filter(Boolean).join(' / ');
+    var lines = (info.items || []).map(function (it) {
+        var v = [it.color, it.size].filter(Boolean).join(' / ');
+        return '• ' + it.quantity + '× ' + it.name + (v ? ' (' + v + ')' : '');
+    }).join('\n');
     var text =
         'Namaste ' + info.customer_name + '!\n' +
         'Your order *#' + info.order_number + '* has been confirmed.\n\n' +
-        '*Item:* ' + info.product_name + (variantLabel ? ' (' + variantLabel + ')' : '') + '\n' +
-        '*Qty:* ' + info.qty + ' pcs\n' +
-        '*Customer Total:* ₹' + Number(info.customer_total || info.order_total || 0).toLocaleString('en-IN') + '\n' +
+        lines + '\n\n' +
+        '*Total:* ₹' + Number(info.customer_total || info.order_total || 0).toLocaleString('en-IN') + '\n' +
         '*Payment:* ' + (info.payment_method === 'direct_upi' ? 'Direct UPI' : 'Cash on Delivery (COD)') + '\n' +
         '*Track:* ' + window.location.origin + '/track.php?order=' + encodeURIComponent(info.order_number);
     window.open('https://api.whatsapp.com/send?phone=91' + phone + '&text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
@@ -6322,92 +6268,82 @@ function sendQoOrderWhatsApp() {
 
 async function handleQuickOrderSubmit(skipLossConfirm) {
     if (_qoState.submitting) return;
-    if (_qoState.paymentMethod === 'razorpay') {
-        handleQoBuyNow('razorpay');
-        return;
-    }
-
     var custSel = document.getElementById('qoCustomerSelect');
-    var sellEl = document.getElementById('qoSellingPrice');
     var addrEl = document.getElementById('qoShippingAddress');
+    var cityEl = document.getElementById('qoShipCity');
+    var stateEl = document.getElementById('qoShipState');
+    var pinEl = document.getElementById('qoShipPincode');
     var noteEl = document.getElementById('qoOrderNote');
     var btn = document.getElementById('qoSubmitOrderBtn');
 
     var custId = Number((custSel && custSel.value) || 0);
-    var sell = Number((sellEl && sellEl.value) || 0);
-    var shipAddress = String((addrEl && addrEl.value) || '').trim();
-    var userNote = String((noteEl && noteEl.value) || '').trim();
-
     var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
-        return Number(x.id) === custId;
-    });
+    var c = customers.find(function (x) { return Number(x.id) === custId; });
     if (!c) {
         showWsToast('Please select a valid customer first.', 'error');
         return;
-    }
-    var snap = getQoSelectionSnapshot();
-    if (!snap.ok) {
-        showWsToast(snap.message, 'error');
-        return;
-    }
-    if (sell <= 0) {
-        showWsToast('Please enter a valid Customer Sell Price per piece.', 'error');
-        if (sellEl) sellEl.focus();
-        return;
-    }
-    if (!skipLossConfirm && snap.unit_price > 0 && sell < snap.unit_price) {
-        var msg = 'Customer price (₹' + sell.toLocaleString('en-IN') + ') is below your cost (₹' + snap.unit_price.toLocaleString('en-IN') + '). Create order anyway?';
-        if (typeof window.dtShowConfirmModal === 'function') {
-            window.dtShowConfirmModal(msg, function () { handleQuickOrderSubmit(true); }, {
-                title: 'Below Cost Warning',
-                okText: 'Create Anyway',
-            });
-            return;
-        }
     }
     var phoneDigits = String(c.mobile || c.phone || '').replace(/\D+/g, '');
     if (phoneDigits.length < 10) {
         showWsToast('Customer must have a valid 10-digit mobile number.', 'error');
         return;
     }
-    if (!shipAddress) {
-        shipAddress = [c.address, c.city, c.state, c.pincode].filter(Boolean).join(', ');
+    var payload = collectQoValidatedPayload();
+    if (!payload.ok) {
+        showWsToast(payload.message, 'error');
+        return;
     }
+
+    var shipAddress = String((addrEl && addrEl.value) || '').trim() || String(c.address || '').trim();
+    var shipCity = String((cityEl && cityEl.value) || '').trim() || String(c.city || '').trim();
+    var shipState = String((stateEl && stateEl.value) || '').trim() || String(c.state || '').trim();
+    var shipPincode = String((pinEl && pinEl.value) || '').replace(/\D+/g, '').slice(0, 6) || String(c.pincode || '').trim();
     if (!shipAddress) {
-        showWsToast('Please enter a delivery shipping address.', 'error');
+        showWsToast('Please enter the delivery street address.', 'error');
         if (addrEl) addrEl.focus();
         return;
     }
 
+    if (_qoState.paymentMethod === 'razorpay') {
+        routeQoItemsToOnlineCheckout(payload, c, shipAddress, shipCity, shipState, shipPincode);
+        return;
+    }
+
+    if (!skipLossConfirm && payload.totalDtCost > 0 && payload.totalProfit < 0) {
+        var msg = 'Total sell price (₹' + payload.totalCustSell.toLocaleString('en-IN') + ') is below your cost (₹' + payload.totalDtCost.toLocaleString('en-IN') + '). Place order anyway?';
+        if (typeof window.dtShowConfirmModal === 'function') {
+            window.dtShowConfirmModal(msg, function () { handleQuickOrderSubmit(true); }, {
+                title: 'Below Cost Warning',
+                okText: 'Buy Anyway',
+            });
+            return;
+        }
+    }
+
     var sig = [
         custId,
-        snap.product_id,
-        snap.variant_id || 0,
-        snap.color,
-        snap.size,
-        snap.qty,
         _qoState.paymentMethod,
         shipAddress,
+        shipCity,
+        shipPincode,
+        payload.items.map(function (it) { return it.product_id + ':' + (it.variant_id || 0) + ':' + it.quantity; }).join(','),
     ].join('|');
     if (_qoState.attemptSig !== sig || !_qoState.attemptIdempKey) {
         _qoState.attemptSig = sig;
         _qoState.attemptIdempKey = 'rqo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     }
 
-    var marginPerPc = Math.max(0, sell - snap.unit_price);
+    var userNote = String((noteEl && noteEl.value) || '').trim();
     var combinedNotes = [
-        'Reseller CRM Quick Order (Sell: ₹' + sell + '/pc, Margin: ₹' + marginPerPc + '/pc)',
+        'Reseller Quick Order (' + payload.items.length + ' items, Sell: ₹' + payload.totalCustSell + ', Est. Margin: ₹' + Math.max(0, payload.totalProfit) + ')',
         userNote,
-    ]
-        .filter(Boolean)
-        .join(' | ');
+    ].filter(Boolean).join(' | ');
 
     _qoState.submitting = true;
     if (btn) {
         btn.disabled = true;
         btn.dataset.origHtml = btn.innerHTML;
-        btn.textContent = 'Creating Order...';
+        btn.textContent = 'Placing Order...';
     }
     try {
         var res = await fetch('/api/orders.php', {
@@ -6420,37 +6356,37 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
                 customer_phone: phoneDigits.slice(-10),
                 customer_email: c.email || '',
                 shipping_address: shipAddress,
-                city: c.city || '',
-                state: c.state || '',
-                pincode: c.pincode || '',
+                city: shipCity,
+                state: shipState,
+                pincode: shipPincode,
                 payment_method: _qoState.paymentMethod,
                 notes: combinedNotes,
-                items: [
-                    {
-                        product_id: snap.product_id,
-                        variant_id: snap.variant_id || undefined,
-                        color: snap.color || undefined,
-                        size: snap.size || undefined,
-                        quantity: snap.qty,
-                        quoted_unit_price: snap.unit_price > 0 ? snap.unit_price : undefined,
-                    },
-                ],
+                items: payload.items.map(function (it) {
+                    return {
+                        product_id: it.product_id,
+                        variant_id: it.variant_id,
+                        color: it.color,
+                        size: it.size,
+                        quantity: it.quantity,
+                        quoted_unit_price: it.quoted_unit_price,
+                    };
+                }),
                 idempotency_key: _qoState.attemptIdempKey,
                 csrf_token: dtGetCsrfToken(),
             }),
         });
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok || !data.success || !data.order_number) {
-            showWsToast((data && data.message) || 'Could not create order. Please sign in and verify stock.', 'error');
+            showWsToast((data && data.message) || 'Could not create order. Please verify login & stock.', 'error');
             return;
         }
-        var orderTotal = Number((data.order && data.order.total_amount) || snap.qty * (snap.unit_price || sell || 0));
-        var profit = snap.unit_price > 0 ? snap.qty * (sell - snap.unit_price) : Math.max(0, snap.qty * sell - orderTotal);
+        var orderTotal = Number((data.order && data.order.total_amount) || payload.totalDtCost || payload.totalCustSell || 0);
+        var profit = payload.totalDtCost > 0 ? payload.totalProfit : Math.max(0, payload.totalCustSell - orderTotal);
         c.totalOrders = (Number(c.totalOrders) || 0) + 1;
         c.totalPurchase = (Number(c.totalPurchase) || 0) + orderTotal;
         c.totalProfit = (Number(c.totalProfit) || 0) + Math.max(0, profit);
         c.lastOrder = new Date().toISOString().split('T')[0];
-        c.lastProductId = snap.product_id;
+        c.lastProductId = payload.items[0].product_id;
         c.lastOrderNumber = data.order_number;
         if (!Array.isArray(c.tags)) c.tags = [];
         if (c.tags.indexOf('REPEAT') === -1 && c.totalOrders > 1) {
@@ -6466,12 +6402,10 @@ async function handleQuickOrderSubmit(skipLossConfirm) {
             order_number: data.order_number,
             customer_name: c.name || 'Customer',
             customer_phone: phoneDigits.slice(-10),
-            product_name: snap.product.name || snap.product.title || 'Product',
-            color: snap.color,
-            size: snap.size,
-            qty: snap.qty,
+            items: payload.items,
+            total_qty: payload.totalQty,
             order_total: orderTotal,
-            customer_total: snap.qty * sell,
+            customer_total: payload.totalCustSell,
             profit: Math.max(0, profit),
             payment_method: _qoState.paymentMethod,
         });
@@ -8327,14 +8261,16 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.resetQoProductSelection = resetQoProductSelection;
     window.handleQoProductChange = handleQoProductChange;
     window.calculateQoProfit = calculateQoProfit;
-    window.selectQoColor = selectQoColor;
-    window.selectQoSize = selectQoSize;
-    window.stepQoQty = stepQoQty;
-    window.syncQoQty = syncQoQty;
-    window.applyQoMarginPreset = applyQoMarginPreset;
+    window.showQoProductSearch = showQoProductSearch;
+    window.hideQoProductSearch = hideQoProductSearch;
+    window.addQoProduct = addQoProduct;
+    window.removeQoItem = removeQoItem;
+    window.selectQoItemColor = selectQoItemColor;
+    window.selectQoItemSize = selectQoItemSize;
+    window.setQoItemQty = setQoItemQty;
+    window.stepQoItemQty = stepQoItemQty;
+    window.setQoItemSellPrice = setQoItemSellPrice;
     window.selectQoPaymentMethod = selectQoPaymentMethod;
-    window.handleQoAddToBag = handleQoAddToBag;
-    window.handleQoBuyNow = handleQoBuyNow;
     window.resetQoForNewOrder = resetQoForNewOrder;
     window.copyQoOrderNumber = copyQoOrderNumber;
     window.sendQoOrderWhatsApp = sendQoOrderWhatsApp;
