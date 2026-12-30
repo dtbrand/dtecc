@@ -648,7 +648,13 @@ export async function handleContentRoutes(request, url, env, session, path, deps
                 if (pr.status === 'active') placements[pl].active += cnt;
                 else placements[pl].inactive += cnt;
             }
-            return jsonResponse({ success: true, banners: bRes.results || [], banner_placements: placements });
+            return jsonResponse(
+                { success: true, banners: bRes.results || [], banner_placements: placements },
+                200,
+                !showAllContent && request.method === 'GET'
+                    ? { 'cache-control': 'private, max-age=30, stale-while-revalidate=120' }
+                    : {}
+            );
         }
         const [
             banners,
@@ -764,25 +770,31 @@ export async function handleContentRoutes(request, url, env, session, path, deps
             if (pl === 'hero' || pl === 'slider' || pl === '') placementCounts.hero += cnt;
             else if (placementCounts[pl] !== undefined) placementCounts[pl] += cnt;
         }
-        return jsonResponse({
-            success: true,
-            hero_banners: heroOnlyBanners,
-            shop_banners: shopOnlyBanners,
-            signature_banners: sigOnlyBanners,
-            banners: bannerRows,
-            configured_placements: configuredPlacements,
-            placement_counts: placementCounts,
-            announcements: announcements.results || [],
-            collections: collections.results || [],
-            categories: categories.results || [],
-            homepage_sections: sections.results || [],
-            social_channels: socials.results || [],
-            seo: seo.results || [],
-            share_templates: templates.results || [],
-            navigation_items: navItems,
-            merchandising: merchMap,
-            public_contact: publicContact,
-        });
+        return jsonResponse(
+            {
+                success: true,
+                hero_banners: heroOnlyBanners,
+                shop_banners: shopOnlyBanners,
+                signature_banners: sigOnlyBanners,
+                banners: bannerRows,
+                configured_placements: configuredPlacements,
+                placement_counts: placementCounts,
+                announcements: announcements.results || [],
+                collections: collections.results || [],
+                categories: categories.results || [],
+                homepage_sections: sections.results || [],
+                social_channels: socials.results || [],
+                seo: seo.results || [],
+                share_templates: templates.results || [],
+                navigation_items: navItems,
+                merchandising: merchMap,
+                public_contact: publicContact,
+            },
+            200,
+            !showAllContent && request.method === 'GET'
+                ? { 'cache-control': 'private, max-age=30, stale-while-revalidate=120' }
+                : {}
+        );
     }
     return null;
 }

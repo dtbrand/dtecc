@@ -1213,7 +1213,9 @@
                     }
                 }
             })
-            .catch(function () {});
+            .catch(function (err) {
+                if (typeof console !== 'undefined' && console.warn) console.warn('[DT Admin Catalogue]', (err && err.message) || err);
+            });
     }
 
 

@@ -380,7 +380,9 @@
                     bulkGrp.appendChild(bCsv);
                 }
             })
-            .catch(function () {});
+            .catch(function (err) {
+                if (typeof console !== 'undefined' && console.warn) console.warn('[DT Admin Orders]', (err && err.message) || err);
+            });
     }
 
     function hydrateOrderDetailAndDocs() {
