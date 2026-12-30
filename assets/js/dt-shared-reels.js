@@ -315,6 +315,19 @@
         return allowRelative ? /^(\/|https?:\/\/|data:video\/)/i.test(s) : /^https?:\/\//i.test(s);
     }
 
+    function normalizeEmbedUrl(raw) {
+        var s = String(raw || '').trim();
+        var ytWatch = s.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,15})/i);
+        if (ytWatch && ytWatch[1]) {
+            return 'https://www.youtube.com/embed/' + encodeURIComponent(ytWatch[1]) + '?rel=0&playsinline=1';
+        }
+        var ig = s.match(/instagram\.com\/(reel|p)\/([A-Za-z0-9_-]+)/i);
+        if (ig && ig[1] && ig[2]) {
+            return 'https://www.instagram.com/' + ig[1].toLowerCase() + '/' + encodeURIComponent(ig[2]) + '/embed/';
+        }
+        return s;
+    }
+
     function extractProductVideos(p) {
         if (!p) return [];
         var list = [];
@@ -324,16 +337,22 @@
                 var src = String(item.src || item.url || item.video || item.embed || item.link || '').trim();
                 var kind = item.kind || (item.embed ? 'embed' : (defaultKind || 'video'));
                 var ok = kind === 'embed' ? isValidReelMediaUrl(src, false) : isValidReelMediaUrl(src, true);
-                if (ok && !list.some(function(x) { return x.src === src; })) {
-                    list.push({ kind: kind, src: src });
+                if (ok) {
+                    var finalSrc = kind === 'embed' ? normalizeEmbedUrl(src) : src;
+                    if (!list.some(function(x) { return x.src === finalSrc; })) {
+                        list.push({ kind: kind, src: finalSrc });
+                    }
                 }
             } else if (typeof item === 'string') {
                 var s = item.trim();
                 var isEmbed = /youtube|youtu\.be|vimeo|instagram\.com\/reel|instagram\.com\/p\/|fb\.watch/i.test(s);
                 var kind2 = isEmbed ? 'embed' : (defaultKind || 'video');
                 var ok2 = kind2 === 'embed' ? isValidReelMediaUrl(s, false) : isValidReelMediaUrl(s, true);
-                if (ok2 && !list.some(function(x) { return x.src === s; })) {
-                    list.push({ kind: kind2, src: s });
+                if (ok2) {
+                    var finalSrc2 = kind2 === 'embed' ? normalizeEmbedUrl(s) : s;
+                    if (!list.some(function(x) { return x.src === finalSrc2; })) {
+                        list.push({ kind: kind2, src: finalSrc2 });
+                    }
                 }
             }
         };

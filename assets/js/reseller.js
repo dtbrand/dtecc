@@ -741,7 +741,7 @@ function renderAddressBookData(user) {
                 '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px; margin-right:4px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>Dispatch: Custom Godown';
         if (dispatchTitle) dispatchTitle.textContent = ship.warehouse_name || 'Primary Godown Hub';
         if (dispatchFull)
-            dispatchFull.innerHTML = `${ship.address}<br>${ship.city || billCity}, ${ship.state || billState} - ${ship.pincode || billPin} • Ph: ${ship.receiver_phone || phone}`;
+            dispatchFull.innerHTML = `${_dtEscB2b(ship.address)}<br>${_dtEscB2b(ship.city || billCity)}, ${_dtEscB2b(ship.state || billState)} - ${_dtEscB2b(ship.pincode || billPin)} • Ph: ${_dtEscB2b(ship.receiver_phone || phone)}`;
         if (dispatchTrans)
             dispatchTrans.textContent = 'Preferred Hub: ' + (ship.transporter || 'Surat Goods Transporter');
 
@@ -1142,13 +1142,13 @@ function renderOrdersView(orders) {
         var tr = document.createElement('tr');
         tr.innerHTML = `
                     <td class="ws-order-id-cell" style="white-space:nowrap;"><span style="font-weight:800; padding:3px 9px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.35); border-radius:6px; white-space:nowrap; display:inline-block;">${o.id}</span></td>
-                    <td style="color:#6B6358; font-weight:600; font-size:0.78rem; white-space:nowrap;">${o.date}</td>
+                    <td style="color:#6B6358; font-weight:600; font-size:0.78rem; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
                     <td>
                         <div class="ws-prod-mini-cell">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div>
-                                <strong style="font-size:0.84rem; color:var(--ws-text-main); font-family:var(--ws-font-serif);">${o.productName}</strong>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${o.sku} • ${o.courier}</div>
+                                <strong style="font-size:0.84rem; color:var(--ws-text-main); font-family:var(--ws-font-serif);">${_dtEscB2b(o.productName)}</strong>
+                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${_dtEscB2b(o.sku)} • ${_dtEscB2b(o.courier)}</div>
                             </div>
                         </div>
                     </td>
@@ -1174,15 +1174,15 @@ function renderOrdersView(orders) {
         card.className = 'ws-mob-order-card';
         card.innerHTML = `
                     <div class="ws-mob-order-top">
-                        <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${o.id}</span>
+                        <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${_dtEscB2b(o.id)}</span>
                         ${badgeHtml}
                     </div>
                     <div class="ws-mob-order-body">
-                        <img src="${o.image}" alt="${o.productName}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div class="ws-mob-order-info">
-                            <h4 class="ws-mob-order-title">${o.productName}</h4>
-                            <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${o.date}</span> • Lot: <strong>${o.qty} Pcs</strong></div>
-                            <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? o.courier + ' (AWB: ' + o.awb + ')' : (o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
+                            <h4 class="ws-mob-order-title">${_dtEscB2b(o.productName)}</h4>
+                            <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${_dtEscB2b(o.date)}</span> • Lot: <strong>${_dtEscB2b(o.qty)} Pcs</strong></div>
+                            <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? _dtEscB2b(o.courier) + ' (AWB: ' + _dtEscB2b(o.awb) + ')' : _dtEscB2b(o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
                             <div class="ws-mob-order-price-row" style="margin-top:2px;">
                                 <span class="ws-mob-order-price">₹${Number(o.total).toLocaleString('en-IN')}</span>
                             </div>
@@ -1215,15 +1215,15 @@ function renderOrdersView(orders) {
             card.className = 'ws-mob-order-card';
             card.innerHTML = `
                         <div class="ws-mob-order-top">
-                            <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${o.id}</span>
+                            <span class="ws-order-id-cell" style="font-size:0.84rem; font-weight:800; padding:2px 7px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.3); border-radius:6px;">${_dtEscB2b(o.id)}</span>
                             ${badgeHtml}
                         </div>
                         <div class="ws-mob-order-body">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-order-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div class="ws-mob-order-info">
-                                <h4 class="ws-mob-order-title">${o.productName}</h4>
-                                <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${o.date}</span> • Lot: <strong>${o.qty} Pcs</strong></div>
-                                <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? o.courier + ' (AWB: ' + o.awb + ')' : (o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
+                                <h4 class="ws-mob-order-title">${_dtEscB2b(o.productName)}</h4>
+                                <div class="ws-mob-order-meta"><span style="color:#B45309; font-weight:700;">${_dtEscB2b(o.date)}</span> • Lot: <strong>${_dtEscB2b(o.qty)} Pcs</strong></div>
+                                <div class="ws-mob-order-meta">${o.awb && String(o.awb).trim() ? _dtEscB2b(o.courier) + ' (AWB: ' + _dtEscB2b(o.awb) + ')' : _dtEscB2b(o.courier || 'DT Dispatch Queue') + ' • Awaiting AWB'}</div>
                                 <div class="ws-mob-order-price-row" style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
                                     <span class="ws-mob-order-price">₹${Number(o.total).toLocaleString('en-IN')}</span>
                                     <button type="button" class="ws-btn ws-btn-primary ws-btn-sm" style="font-weight:700; display:inline-flex; align-items:center; gap:4px;" data-order-key="${oKeyAttr}" onclick="dtOpenOrderInvoice(this)">
@@ -1835,22 +1835,22 @@ function renderReportsView(orders) {
         var tr = document.createElement('tr');
         tr.innerHTML = `
                     <td class="ws-order-id-cell" style="white-space:nowrap;">${o.id}</td>
-                    <td style="font-size:0.78rem; color:#6B6358; white-space:nowrap;">${o.date}</td>
-                    <td style="white-space:nowrap;"><span style="font-family:monospace; background:var(--ws-gold-light); color:var(--ws-gold-primary); padding:2px 6px; border-radius:4px; font-weight:700;">${o.hsn}</span></td>
+                    <td style="font-size:0.78rem; color:#6B6358; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
+                    <td style="white-space:nowrap;"><span style="font-family:monospace; background:var(--ws-gold-light); color:var(--ws-gold-primary); padding:2px 6px; border-radius:4px; font-weight:700;">${_dtEscB2b(o.hsn)}</span></td>
                     <td>
                         <div class="ws-prod-mini-cell">
-                            <img src="${o.image}" alt="${o.productName}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-prod-mini-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                             <div>
-                                <strong style="font-size:0.84rem; color:var(--ws-text-main);">${o.productName}</strong>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${o.sku} • ${o.courier}</div>
+                                <strong style="font-size:0.84rem; color:var(--ws-text-main);">${_dtEscB2b(o.productName)}</strong>
+                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">SKU: ${_dtEscB2b(o.sku)} • ${_dtEscB2b(o.courier)}</div>
                             </div>
                         </div>
                     </td>
-                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${o.qty}</strong></td>
+                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${_dtEscB2b(o.qty)}</strong></td>
                     <td style="white-space:nowrap;">₹${Number(o.subtotal).toLocaleString('en-IN')}</td>
                     <td style="color:#10B981; font-weight:700; white-space:nowrap;">₹${Number(o.tax).toLocaleString('en-IN')}</td>
                     <td style="white-space:nowrap;"><strong style="color:var(--ws-gold-primary); font-size:0.90rem;">₹${Number(o.total).toLocaleString('en-IN')}</strong></td>
-                    <td style="font-size:0.76rem; color:var(--ws-text-muted); white-space:nowrap;">${o.payment}</td>
+                    <td style="font-size:0.76rem; color:var(--ws-text-muted); white-space:nowrap;">${_dtEscB2b(o.payment)}</td>
                     <td style="white-space:nowrap;">
                         <div style="display:flex; gap:6px; white-space:nowrap;">
                             <button type="button" class="ws-btn ws-btn-primary ws-btn-sm" data-order-key="${oKeyAttr}" onclick="dtOpenOrderInvoice(this)" title="Download GST Tax Invoice PDF">
@@ -2147,18 +2147,18 @@ function renderTicketsView() {
         card.innerHTML = `
                     <div class="ws-ticket-head">
                         <div style="display:flex; align-items:center; gap:6px;">
-                            <strong class="ws-order-id-cell" style="font-size:0.86rem;">Ticket #${t.id}</strong>
-                            <span style="font-size:0.70rem; color:var(--ws-text-muted);">• Ref: <strong>${t.orderId}</strong></span>
+                            <strong class="ws-order-id-cell" style="font-size:0.86rem;">Ticket #${_dtEscB2b(t.id)}</strong>
+                            <span style="font-size:0.70rem; color:var(--ws-text-muted);">• Ref: <strong>${_dtEscB2b(t.orderId)}</strong></span>
                         </div>
                         <span style="font-size:0.70rem; font-weight:800; color:${statusColor}; background:${statusBg}; border:1px solid ${statusBorder}; padding:2px 8px; border-radius:12px; display:inline-flex; align-items:center;">
-                            ${isResolved ? t.status : '<span class="ws-pulse-dot"></span> ' + t.status}
+                            ${isResolved ? _dtEscB2b(t.status) : '<span class="ws-pulse-dot"></span> ' + _dtEscB2b(t.status)}
                         </span>
                     </div>
-                    <div style="font-size:0.82rem; font-weight:700; color:var(--ws-text-main); margin:4px 0 2px;">${t.category}</div>
-                    <p style="font-size:0.78rem; color:var(--ws-text-sub); margin:0; line-height:1.4; background:#FAF8F4; padding:8px 10px; border-radius:6px; border:1px solid var(--ws-border);">"${t.message}"</p>
+                    <div style="font-size:0.82rem; font-weight:700; color:var(--ws-text-main); margin:4px 0 2px;">${_dtEscB2b(t.category)}</div>
+                    <p style="font-size:0.78rem; color:var(--ws-text-sub); margin:0; line-height:1.4; background:#FAF8F4; padding:8px 10px; border-radius:6px; border:1px solid var(--ws-border);">"${_dtEscB2b(t.message)}"</p>
                     <div style="font-size:0.72rem; color:var(--ws-text-muted); margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>${t.date}</span>
-                        <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20following%20up%20on%20Wholesaler%20Ticket%20%23${t.id}" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                        <span>${_dtEscB2b(t.date)}</span>
+                        <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20following%20up%20on%20Wholesaler%20Ticket%20%23${encodeURIComponent(String(t.id || ''))}" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.979-.275-.1-.475-.15-.675.15-.2.3-.775.979-.95 1.179-.175.2-.35.225-.65.075-.3-.15-1.267-.467-2.414-1.49-1.049-.935-1.758-2.09-1.963-2.44-.205-.35-.022-.54.128-.69.135-.135.301-.35.451-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.675-1.628-.925-2.228-.244-.585-.492-.505-.675-.515-.175-.01-.375-.01-.575-.01-.2 0-.525.075-.8.375s-1.05 1.028-1.05 2.505 1.075 2.905 1.225 3.105c.15.2 2.115 3.23 5.125 4.53 3.01 1.3 3.01.867 3.56.817.55-.05 1.78-.727 2.03-1.428.25-.7.25-1.3.175-1.428-.075-.128-.275-.203-.575-.353z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.662 1.435 5.176L2 22l4.981-1.307C8.423 21.536 10.155 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18c-1.63 0-3.14-.492-4.407-1.336l-.316-.209-2.955.775.789-2.88-.228-.363C3.965 14.675 3.5 13.385 3.5 12c0-4.687 3.813-8.5 8.5-8.5s8.5 3.813 8.5 8.5-3.813 8.5-8.5 8.5z"/></svg>
                             <span>WhatsApp Followup</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </a>
@@ -4438,17 +4438,17 @@ function renderCrmCustomers() {
                     <td>
                         <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" onclick="openCustomerProfileModal(${c.id})">
                             <div style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #8A681F, #D4AF37); color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.80rem;">
-                                ${c.name.charAt(0)}
+                                ${_dtEscB2b(String(c.name || '?').charAt(0))}
                             </div>
                             <div>
-                                <div style="font-weight:800; font-size:0.84rem; color:var(--ws-text-main);">${c.name}</div>
-                                <div style="font-size:0.70rem; color:var(--ws-text-muted);">${c.mobile} &bull; ${c.email || 'No email'}</div>
+                                <div style="font-weight:800; font-size:0.84rem; color:var(--ws-text-main);">${_dtEscB2b(c.name)}</div>
+                                <div style="font-size:0.70rem; color:var(--ws-text-muted);">${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b(c.email || 'No email')}</div>
                             </div>
                         </div>
                     </td>
                     <td>
-                        <div style="font-size:0.78rem; font-weight:700;">${c.city}, ${c.state}</div>
-                        <div style="font-size:0.68rem; color:var(--ws-text-muted);">${c.pincode}</div>
+                        <div style="font-size:0.78rem; font-weight:700;">${_dtEscB2b(c.city)}, ${_dtEscB2b(c.state)}</div>
+                        <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(c.pincode)}</div>
                     </td>
                     <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${tagsHtml}</div></td>
                     <td style="text-align:right; font-weight:800;">${c.totalOrders}</td>
@@ -4479,11 +4479,11 @@ function renderCrmCustomers() {
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                         <div style="display:flex; align-items:center; gap:8px;" onclick="openCustomerProfileModal(${c.id})">
                             <div style="width:36px; height:36px; border-radius:50%; background:var(--ws-gold-primary); color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:800;">
-                                ${c.name.charAt(0)}
+                                ${_dtEscB2b(String(c.name || '?').charAt(0))}
                             </div>
                             <div>
-                                <div style="font-weight:800; font-size:0.86rem;">${c.name}</div>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">${c.mobile} &bull; ${c.city}</div>
+                                <div style="font-weight:800; font-size:0.86rem;">${_dtEscB2b(c.name)}</div>
+                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b(c.city)}</div>
                             </div>
                         </div>
                         <button class="ws-btn ws-btn-sm" onclick="sendCustomerWhatsAppMessage(${c.id})" style="background:#25D366; color:#FFF; padding:5px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="display:inline-block; vertical-align:middle;"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg><span>WhatsApp</span></button>
@@ -4588,14 +4588,14 @@ function openCustomerProfileModal(custId) {
     if (hero) {
         hero.innerHTML = `
                     <div style="display:flex; align-items:center; gap:14px;">
-                        <div class="crm-avatar-lg">${c.name.charAt(0)}</div>
+                        <div class="crm-avatar-lg">${_dtEscB2b(String(c.name || '?').charAt(0))}</div>
                         <div>
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <h2 style="margin:0; font-size:1.15rem; font-weight:900; color:var(--ws-text-main);">${c.name}</h2>
+                                <h2 style="margin:0; font-size:1.15rem; font-weight:900; color:var(--ws-text-main);">${_dtEscB2b(c.name)}</h2>
                                 ${tagsHtml}
                             </div>
                             <div style="font-size:0.75rem; color:var(--ws-text-muted); margin-top:3px;">
-                                ${c.mobile} &bull; ${c.city}, ${c.state} &bull; ${c.email || 'N/A'}
+                                ${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b(c.city)}, ${_dtEscB2b(c.state)} &bull; ${_dtEscB2b(c.email || 'N/A')}
                             </div>
                         </div>
                     </div>
@@ -4746,8 +4746,8 @@ function renderProfileRecommendedTab(c) {
             var rImg = p.image || '/assets/images/no-image.svg';
             return `
                     <div class="ws-product-card" style="padding:10px;">
-                        <img src="${rImg}" alt="${p.name || ''}" style="width:100%; height:130px; object-fit:cover; border-radius:6px; margin-bottom:6px;">
-                        <div style="font-weight:800; font-size:0.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name || ''}</div>
+                        <img src="${_dtEscB2b(rImg)}" alt="${_dtEscB2b(p.name || '')}" style="width:100%; height:130px; object-fit:cover; border-radius:6px; margin-bottom:6px;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <div style="font-weight:800; font-size:0.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_dtEscB2b(p.name || '')}</div>
                         <div style="font-size:0.78rem; font-weight:900; color:var(--ws-gold-primary); margin-top:2px;">${rCost > 0 ? '₹' + rCost.toLocaleString('en-IN') : 'Price on request'}</div>
                         <button class="ws-btn ws-btn-primary ws-btn-sm" style="width:100%; margin-top:6px; font-size:0.68rem; padding:4px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(${c.id});">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
@@ -4843,8 +4843,8 @@ function renderProfileFollowupsTab(c) {
             return `
                     <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
                         <div>
-                            <div style="font-size:0.82rem; font-weight:800; color:var(--ws-text-main);">${f.note}</div>
-                            <div style="font-size:0.70rem; color:var(--ws-text-muted); margin-top:2px;">${f.date || ''} at ${f.time || ''} &bull; Status: <span class="crm-tag crm-tag-followup">${f.status || 'Pending'}</span></div>
+                            <div style="font-size:0.82rem; font-weight:800; color:var(--ws-text-main);">${_dtEscB2b(f.note)}</div>
+                            <div style="font-size:0.70rem; color:var(--ws-text-muted); margin-top:2px;">${_dtEscB2b(f.date || '')} at ${_dtEscB2b(f.time || '')} &bull; Status: <span class="crm-tag crm-tag-followup">${_dtEscB2b(f.status || 'Pending')}</span></div>
                         </div>
                         <button class="ws-btn ws-btn-secondary ws-btn-sm" onclick="markFollowupCompleted(${c.id}, ${f.id})">Mark Done</button>
                     </div>
@@ -5331,14 +5331,14 @@ function handleQoCustomerSearchInput(query) {
                     .join('')
                     .toUpperCase();
                 var tagHtml =
-                    c.tags && c.tags.length > 0 ? '<span class="ws-qo-item-tag">' + c.tags[0] + '</span>' : '';
+                    c.tags && c.tags.length > 0 ? '<span class="ws-qo-item-tag">' + _dtEscB2b(c.tags[0]) + '</span>' : '';
                 return `
-                        <div class="ws-qo-autocomplete-item" onclick="selectQoCustomer(${c.id})">
+                        <div class="ws-qo-autocomplete-item" onclick="selectQoCustomer(${Number(c.id) || 0})">
                             <div class="ws-qo-item-left">
-                                <div class="ws-qo-item-avatar">${initials}</div>
+                                <div class="ws-qo-item-avatar">${_dtEscB2b(initials)}</div>
                                 <div>
-                                    <div class="ws-qo-item-name">${c.name}</div>
-                                    <div class="ws-qo-item-sub">${c.mobile || c.whatsapp || 'N/A'} &bull; ${c.city || 'Surat'}</div>
+                                    <div class="ws-qo-item-name">${_dtEscB2b(c.name)}</div>
+                                    <div class="ws-qo-item-sub">${_dtEscB2b(c.mobile || c.whatsapp || 'N/A')} &bull; ${_dtEscB2b(c.city || 'Surat')}</div>
                                 </div>
                             </div>
                             <div>${tagHtml}</div>
@@ -5478,10 +5478,10 @@ function handleQoProductSearchInput(query) {
                 return `
                         <div class="ws-qo-prod-item" onclick="selectQoProduct(${p.id})">
                             <div class="ws-qo-prod-item-left">
-                                <img src="${img}" alt="${p.name || ''}" class="ws-qo-prod-item-thumb">
+                                <img src="${_dtEscB2b(img)}" alt="${_dtEscB2b(p.name || '')}" class="ws-qo-prod-item-thumb" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                                 <div>
-                                    <div class="ws-qo-prod-item-title">${p.name || 'Product'}</div>
-                                    <div class="ws-qo-prod-item-sub">${sku ? `<span class="ws-qo-prod-item-sku">SKU: ${sku}</span>` : ''}${cat ? ` &bull; ${cat}` : ''}</div>
+                                    <div class="ws-qo-prod-item-title">${_dtEscB2b(p.name || 'Product')}</div>
+                                    <div class="ws-qo-prod-item-sub">${sku ? `<span class="ws-qo-prod-item-sku">SKU: ${_dtEscB2b(sku)}</span>` : ''}${cat ? ` &bull; ${_dtEscB2b(cat)}` : ''}</div>
                                 </div>
                             </div>
                             <div class="ws-qo-prod-item-price">
@@ -6145,8 +6145,8 @@ function renderDashboardCrmWidgets() {
                     return `
                             <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center;">
                                 <div>
-                                    <div style="font-weight:800; font-size:0.78rem;">${item.customer.name}</div>
-                                    <div style="font-size:0.68rem; color:var(--ws-text-muted);">${item.task.note} &bull; <strong>${item.task.date}</strong></div>
+                                    <div style="font-weight:800; font-size:0.78rem;">${_dtEscB2b(item.customer.name)}</div>
+                                    <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(item.task.note)} &bull; <strong>${_dtEscB2b(item.task.date)}</strong></div>
                                 </div>
                                 <button class="ws-btn ws-btn-sm" onclick="sendCustomerWhatsAppMessage(${item.customer.id})" style="background:#15803D; color:#FFF; padding:2px 8px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px;">
                                     <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>

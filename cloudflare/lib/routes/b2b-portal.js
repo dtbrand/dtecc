@@ -338,10 +338,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             userId > 0
                 ? (phone10.length === 10
                       ? env.DB.prepare(
-                            "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                            "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 250"
                         ).bind(userId, `%${phone10}`)
                       : env.DB.prepare(
-                            "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                            "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 250"
                         ).bind(userId)
                   ).all()
                 : Promise.resolve({ results: [] }),
@@ -426,10 +426,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const ordRes = await (
             phone10.length === 10
                 ? env.DB.prepare(
-                      "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                      "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 250"
                   ).bind(userId, `%${phone10}`)
                 : env.DB.prepare(
-                      "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                      "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 250"
                   ).bind(userId)
         ).all();
         const orders = await enrichB2bOrders(env, ordRes.results || []);

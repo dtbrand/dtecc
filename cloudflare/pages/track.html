@@ -634,9 +634,34 @@
             .replace(/"/g, '&quot;');
     }
 
+    function safeHttpUrl(u) {
+        var s = String(u || '').trim();
+        return /^https?:\/\//i.test(s) ? s : '';
+    }
+    function safeImgUrl(u) {
+        var s = String(u || '').trim();
+        return (/^https?:\/\//i.test(s) || (s.charAt(0) === '/' && s.charAt(1) !== '/')) ? s : '/assets/images/no-image.svg';
+    }
+    function buildCourierTrackUrl(cName, awbNo) {
+        if (!awbNo) return '';
+        var enc = encodeURIComponent(awbNo);
+        var low = String(cName || '').toLowerCase();
+        if (low.indexOf('bluedart') !== -1 || low.indexOf('blue dart') !== -1) return 'https://www.bluedart.com/tracking?trackFor=0&trackNo=' + enc;
+        if (low.indexOf('dtdc') !== -1) return 'https://www.dtdc.in/trace.asp?strCnno=' + enc;
+        if (low.indexOf('xpressbees') !== -1) return 'https://www.xpressbees.com/shipment/tracking?awbNo=' + enc;
+        if (low.indexOf('ecom') !== -1) return 'https://ecomexpress.in/tracking/?awb_field=' + enc;
+        if (low.indexOf('ekart') !== -1) return 'https://ekartlogistics.com/track/' + enc;
+        if (low.indexOf('india post') !== -1 || low.indexOf('speed post') !== -1) return 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
+        if (low.indexOf('shadowfax') !== -1) return 'https://tracker.shadowfax.in/#/track/' + enc;
+        if (low.indexOf('shiprocket') !== -1) return 'https://shiprocket.co/tracking/' + enc;
+        if (low.indexOf('delhivery') !== -1) return 'https://www.delhivery.com/track/package/' + enc;
+        return '';
+    }
+
     function stageFromStatus(status) {
         var st = String(status || 'processing').toLowerCase().trim();
-        if (st.indexOf('cancel') !== -1 || st.indexOf('return') !== -1 || st.indexOf('refund') !== -1) return 0;
+        if (st.indexOf('cancel') !== -1 || st.indexOf('return') !== -1 || st.indexOf('refund') !== -1 || st.indexOf('rto') !== -1) return 0;
+        if (st.indexOf('undeliver') !== -1 || st.indexOf('out_for_delivery') !== -1 || st.indexOf('out for delivery') !== -1) return 4;
         if (st.indexOf('deliver') !== -1) return 5;
         if (st.indexOf('dispatch') !== -1 || st.indexOf('ship') !== -1 || st.indexOf('transit') !== -1) return 4;
         if (st.indexOf('pack') !== -1) return 3;
@@ -698,7 +723,7 @@
         var dateLabel = order.created_at_display || (order.created_at ? new Date(String(order.created_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
         var courierName = order.courier_name || order.courier || '';
         var awb = order.tracking_number || order.awb_number || order.awb || '';
-        var trackingUrl = order.tracking_url || (awb ? ('https://www.delhivery.com/track/package/' + encodeURIComponent(awb)) : '');
+        var trackingUrl = safeHttpUrl(order.tracking_url) || buildCourierTrackUrl(courierName, awb);
         var shipEvents = Array.isArray(order.shipment_events) ? order.shipment_events : [];
         var eventsHtml = shipEvents.length > 0
             ? ('<div style="margin-top:16px;background:#FAF8F4;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;">' +
@@ -713,7 +738,7 @@
             : '';
         var items = Array.isArray(order.items) ? order.items : [];
         var itemsRows = items.length ? items.map(function (it) {
-            var img = it.image || it.img || it.primary_image || '/assets/images/no-image.svg';
+            var img = safeImgUrl(it.image || it.img || it.primary_image || '/assets/images/no-image.svg');
             var title = it.product_title || it.title || 'Ethnic Silk Saree';
             var qty = Number(it.quantity || it.qty || 1);
             var price = Number(it.unit_price || it.price || 0);
@@ -732,7 +757,7 @@
         cardWrap.innerHTML =
             '<div class="track-card">' +
             '  <div class="order-meta-ribbon">' +
-            '    <div class="order-meta-item"><div class="label">Order Number</div><div class="value">' + esc(ordNo) + '</div></div>' +
+            '    <div class="order-meta-item"><div class="label">Order Number</div><div class="value" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>' + esc(ordNo) + '</span><button type="button" data-copy-text="' + esc(ordNo) + '" data-copy-label="Order ID" style="font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #D9C487;background:#FAF6EA;color:#6E5116;cursor:pointer;">Copy</button></div></div>' +
             '    <div class="order-meta-item"><div class="label">Placed On</div><div class="value">' + esc(dateLabel) + '</div></div>' +
             '    <div class="order-meta-item"><div class="label">Total Amount</div><div class="value"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg><span>' + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span></div></div>' +
             '    <div class="order-meta-item"><div class="label">Payment</div><div class="value">' + esc(payLabel) + '</div></div>' +
@@ -748,7 +773,10 @@
             '      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>' +
             '      <div><div style="font-size:0.78rem;font-weight:700;color:#1E40AF;">COURIER &amp; WAYBILL</div><div style="font-size:0.95rem;font-weight:800;color:#1E3A8A;">' + courierHeading + '</div></div>' +
             '    </div>' +
+            '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            (awb ? ('<button type="button" class="courier-btn" data-copy-text="' + esc(awb) + '" data-copy-label="AWB" style="background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;cursor:pointer;">Copy AWB</button>') : '') +
             (trackingUrl ? ('<a href="' + esc(trackingUrl) + '" target="_blank" rel="noopener noreferrer" class="courier-btn"><span>Direct Courier Tracking</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>') : '') +
+            '    </div>' +
             '  </div>' +
             eventsHtml) : '') +
             '  <h4 style="margin:24px 0 10px;font-size:0.95rem;font-weight:800;color:#181512;">Items in this Package</h4>' +
@@ -764,6 +792,40 @@
     var activeLookupPhone = '';
     var trackPollTimer = null;
     var lookupVersion = 0;
+    var trackAbortCtrl = null;
+
+    function stopTrackPolling() {
+        if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+    }
+    window.addEventListener('pagehide', stopTrackPolling);
+
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-copy-text]') : null;
+        if (!btn) return;
+        var text = btn.getAttribute('data-copy-text') || '';
+        var label = btn.getAttribute('data-copy-label') || 'Text';
+        if (!text) return;
+        var orig = btn.textContent;
+        function done() {
+            btn.textContent = label + ' Copied!';
+            setTimeout(function () { btn.textContent = orig; }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(function () {});
+        } else {
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                done();
+            } catch (_e) {}
+        }
+    });
 
     async function lookupOrder(ordNo, phone, quiet) {
         var alertEl = document.getElementById('dtTrackDynamicAlert');
@@ -771,25 +833,34 @@
         if (!quiet && cardWrap) cardWrap.innerHTML = '';
         if (!quiet && alertEl) alertEl.style.display = 'none';
         if (!ordNo || (!phone && phone !== null)) return;
+        if (trackAbortCtrl) { try { trackAbortCtrl.abort(); } catch (_a) {} }
+        trackAbortCtrl = typeof AbortController === 'function' ? new AbortController() : null;
         var version = ++lookupVersion;
         activeLookupOrd = ordNo;
         activeLookupPhone = phone;
+        var submitBtn = document.querySelector('#trackOrderForm button[type="submit"]');
+        if (!quiet && submitBtn) submitBtn.disabled = true;
         try {
             var identity = phone === null ? '&action=track_upi' : '&phone=' + encodeURIComponent(phone);
             var res = await fetch('/api/orders.php?order_number=' + encodeURIComponent(ordNo) + identity + '&_t=' + Date.now(),
-                { cache: 'no-store', credentials: 'same-origin' });
+                { cache: 'no-store', credentials: 'same-origin', signal: trackAbortCtrl ? trackAbortCtrl.signal : undefined });
             var data = await res.json();
             if (version !== lookupVersion) return;
             if (res.ok && data && data.success && data.order && String(data.order.order_number).toUpperCase() === ordNo.toUpperCase()) {
                 renderDynamicOrder(data.order);
-                if (!trackPollTimer) {
+                var stNow = stageFromStatus(data.order.fulfillment_status || data.order.status);
+                var ordClosed = ['cancelled','canceled','expired','returned','refunded'].indexOf(String(data.order.order_state || '').toLowerCase()) !== -1;
+                if (stNow === 0 || stNow === 5 || ordClosed) {
+                    stopTrackPolling();
+                } else if (!trackPollTimer) {
                     trackPollTimer = setInterval(function () {
-                        if (document.visibilityState === 'visible' && activeLookupOrd) {
+                        if (navigator.onLine !== false && document.visibilityState === 'visible' && activeLookupOrd) {
                             lookupOrder(activeLookupOrd, activeLookupPhone, true);
                         }
                     }, 15000);
                 }
             } else if (phone === null && [401,403,404].includes(res.status)) {
+                stopTrackPolling();
                 activeLookupOrd = '';
                 if (cardWrap) cardWrap.innerHTML = '';
                 if (alertEl) {
@@ -798,15 +869,19 @@
                     alertEl.style.display = 'flex';
                 }
             } else if (!quiet && alertEl) {
+                stopTrackPolling();
                 alertEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><span>' + esc((data && data.message) || 'No order found matching that Order Number and Mobile Number.') + '</span>';
                 alertEl.style.display = 'flex';
             }
         } catch (err) {
+            if (err && err.name === 'AbortError') return;
             if (version !== lookupVersion) return;
             if (!quiet && alertEl) {
                 alertEl.textContent = 'Unable to connect to tracking server. Please try again.';
                 alertEl.style.display = 'flex';
             }
+        } finally {
+            if (!quiet && submitBtn) submitBtn.disabled = false;
         }
     }
 
