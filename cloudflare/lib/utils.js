@@ -2333,9 +2333,16 @@ export async function enrichB2bOrders(env, rawOrders) {
         const chunk = ids.slice(i, i + 45);
         const placeholders = chunk.map(() => '?').join(',');
         const itemsRes = await env.DB.prepare(
-            `SELECT oi.*, p.primary_image, p.category_name, p.fabric, p.sku AS prod_sku
+            `SELECT oi.*, p.primary_image, p.category_name, p.fabric, p.sku AS prod_sku,
+                    pv.image AS variant_image,
+                    (SELECT pv2.image FROM product_variants pv2
+                     WHERE pv2.product_id = oi.product_id
+                       AND LOWER(TRIM(COALESCE(pv2.color_name, ''))) = LOWER(TRIM(COALESCE(oi.variant_color, '')))
+                       AND TRIM(COALESCE(pv2.image, '')) != ''
+                     ORDER BY pv2.id ASC LIMIT 1) AS color_match_image
              FROM order_items oi
              LEFT JOIN products p ON p.id = oi.product_id
+             LEFT JOIN product_variants pv ON pv.id = oi.variant_id
              WHERE oi.order_id IN (${placeholders})
              ORDER BY oi.id ASC`
         )
@@ -2349,7 +2356,9 @@ export async function enrichB2bOrders(env, rawOrders) {
             const q = Math.max(1, Number(it.quantity || it.qty || 1));
             const uPrice = Number(it.unit_price ?? it.price ?? 0);
             const tPrice = Number(it.total_price ?? it.amount ?? uPrice * q);
-            const img = it.primary_image || it.image || '/assets/images/placeholder-product.svg';
+            const varImg = String(it.variant_image || it.color_match_image || '').trim();
+            const itemImg = String(it.image || '').trim();
+            const img = varImg || itemImg || it.primary_image || '/assets/images/placeholder-product.svg';
             const title = it.product_title || it.title || it.name || 'Designer Ethnic Garment';
             itemsByOrder.get(oid).push({
                 ...it,
@@ -2372,6 +2381,7 @@ export async function enrichB2bOrders(env, rawOrders) {
                 variant_size: it.variant_size || it.size || 'Free Size',
                 category: it.category_name || 'Ethnic Wear',
                 fabric: it.fabric || '',
+                variant_image: varImg || itemImg || '',
                 primary_image: img,
                 img,
                 image: img,

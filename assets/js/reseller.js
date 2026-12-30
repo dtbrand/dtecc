@@ -4923,40 +4923,110 @@ function renderProfileOrdersTab(c) {
         .join('');
 }
 
+function dtResolveVariantPhoto(pid, colorName, fallbackImg) {
+    var colLow = String(colorName || '').trim().toLowerCase();
+    var allProds = Array.isArray(window.allProducts) ? window.allProducts : [];
+    var prod = allProds.find(function (p) { return Number(p.id) === Number(pid); });
+    if (prod && Array.isArray(prod.variants) && prod.variants.length) {
+        if (colLow && colLow !== 'standard') {
+            var exact = prod.variants.find(function (v) {
+                var vc = String(v.color_name || v.color || '').trim().toLowerCase();
+                return vc === colLow && v.image && String(v.image).trim();
+            });
+            if (exact) return String(exact.image).trim();
+        }
+    }
+    return String(fallbackImg || (prod && prod.image) || '/assets/images/no-image.svg').trim();
+}
+
 function renderProfileProductsTab(c) {
     var container = document.getElementById('profProductsList');
     if (!container) return;
-    var items = Array.isArray(c.purchased_products) && c.purchased_products.length > 0
-        ? c.purchased_products
-        : (function () {
-              var map = {};
-              getOrdersForCrmCustomer(c).forEach(function (o) {
-                  var dStr = String(o.date || o.created_at || '').split(' ')[0];
-                  (Array.isArray(o.items) ? o.items : []).forEach(function (it) {
-                      var title = String(it.product_title || it.title || it.name || 'Saree').trim();
-                      var k = String(it.product_id || title);
-                      if (!map[k]) map[k] = { product_id: Number(it.product_id || 0), title: title, image: it.primary_image || it.image || '', qty: 0, total_spend: 0, last_date: dStr };
-                      map[k].qty += Math.max(1, Number(it.quantity || it.qty || 1));
-                      map[k].total_spend += Number(it.total_price || it.amount || 0);
-                  });
-              });
-              return Object.keys(map).map(function (k) { return map[k]; });
-          })();
+    container.className = 'crm-trending-grid';
+    var map = {};
+    var addEntry = function (pid, title, color, size, sku, img, qty, spend, lastDate) {
+        var key = (Number(pid) || title.toLowerCase()) + '::' + String(color || '').toLowerCase() + '::' + String(size || '').toLowerCase();
+        var bestImg = dtResolveVariantPhoto(pid, color, img);
+        if (!map[key]) {
+            map[key] = {
+                product_id: Number(pid || 0),
+                title: title,
+                color: String(color || '').trim(),
+                size: String(size || '').trim(),
+                sku: String(sku || '').trim(),
+                image: bestImg,
+                qty: 0,
+                total_spend: 0,
+                last_date: lastDate || '',
+            };
+        }
+        if ((!map[key].image || map[key].image.indexOf('no-image') !== -1) && bestImg) map[key].image = bestImg;
+        map[key].qty += Math.max(1, Number(qty || 1));
+        map[key].total_spend += Number(spend || 0);
+        if (lastDate && (!map[key].last_date || lastDate > map[key].last_date)) map[key].last_date = lastDate;
+    };
+    var liveOrders = getOrdersForCrmCustomer(c);
+    if (liveOrders.length > 0) {
+        liveOrders.forEach(function (o) {
+            var dStr = String(o.created_at || o.date || '').split(' ')[0];
+            (Array.isArray(o.items) ? o.items : []).forEach(function (it) {
+                addEntry(
+                    it.product_id,
+                    String(it.product_title || it.title || it.name || 'Saree').trim(),
+                    it.variant_color || it.color || '',
+                    it.variant_size || it.size || '',
+                    it.sku || '',
+                    it.variant_image || it.image || it.primary_image || '',
+                    it.quantity || it.qty || 1,
+                    it.total_price || it.amount || 0,
+                    dStr
+                );
+            });
+        });
+    } else if (Array.isArray(c.purchased_products)) {
+        c.purchased_products.forEach(function (it) {
+            addEntry(it.product_id, it.title || 'Saree', it.color || '', it.size || '', it.sku || '', it.image || '', it.qty || 1, it.total_spend || 0, it.last_date || '');
+        });
+    }
+    var items = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.qty - a.qty; });
     if (!items.length) {
         container.innerHTML =
-            '<div style="grid-column:1 / -1; padding:22px; text-align:center; border:1px dashed var(--ws-border); border-radius:8px; background:#FAF8F4; color:var(--ws-text-muted); font-size:0.8rem;">' +
+            '<div style="grid-column:1 / -1; padding:26px 16px; text-align:center; border:1px dashed var(--ws-border); border-radius:12px; background:#FAF8F4; color:var(--ws-text-muted); font-size:0.80rem;">' +
             'No customer-shipped sarees recorded for <strong>' + _dtEscB2b(c.name || 'this customer') + '</strong> yet.</div>';
         return;
     }
+    var cidNum = Number(c.id) || 0;
     container.innerHTML = items
         .map(function (it) {
+            var showColor = it.color && it.color.toLowerCase() !== 'standard';
+            var showSize = it.size && it.size.toLowerCase() !== 'free size';
             return (
-                '<div class="ws-product-card" style="padding:10px;">' +
-                '<img src="' + _dtEscB2b(it.image || '/assets/images/no-image.svg') + '" alt="' + _dtEscB2b(it.title) + '" style="width:100%; height:110px; object-fit:cover; border-radius:6px; margin-bottom:6px;" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">' +
-                '<div style="font-weight:800; font-size:0.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + _dtEscB2b(it.title) + '</div>' +
-                '<div style="font-size:0.72rem; color:#047857; font-weight:800; margin-top:2px;">Bought ' + Number(it.qty || 1) + ' pcs &bull; ₹' + Math.round(Number(it.total_spend || 0)).toLocaleString('en-IN') + '</div>' +
-                '<div style="font-size:0.66rem; color:var(--ws-text-muted);">Last: ' + _dtEscB2b(it.last_date || '—') + '</div>' +
-                '</div>'
+                '<article class="crm-trend-card">' +
+                    '<div class="crm-trend-img-wrap">' +
+                        '<img src="' + _dtEscB2b(it.image || '/assets/images/no-image.svg') + '" alt="' + _dtEscB2b(it.title) + '" class="crm-trend-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">' +
+                        '<span class="crm-trend-badge-tl">' + Number(it.qty || 1) + ' ' + (Number(it.qty || 1) === 1 ? 'PC' : 'PCS') + ' BOUGHT</span>' +
+                        (showColor ? '<span class="crm-trend-badge-tr" style="background:rgba(138,104,31,0.92);">' + _dtEscB2b(it.color) + '</span>' : '') +
+                    '</div>' +
+                    '<div class="crm-trend-body">' +
+                        '<h4 class="crm-trend-title" title="' + _dtEscB2b(it.title) + '">' + _dtEscB2b(it.title) + '</h4>' +
+                        '<div class="crm-trend-pills">' +
+                            (showColor ? '<span class="crm-trend-pill">' + _dtEscB2b(it.color) + '</span>' : '') +
+                            (it.size ? '<span class="crm-trend-pill size">' + _dtEscB2b(it.size) + '</span>' : '') +
+                            (!showColor && !showSize && it.sku ? '<span class="crm-trend-pill size">' + _dtEscB2b(it.sku) + '</span>' : '') +
+                        '</div>' +
+                        '<div class="crm-trend-price-row">' +
+                            '<span class="crm-trend-price">₹' + Math.round(Number(it.total_spend || 0)).toLocaleString('en-IN') + '</span>' +
+                            '<span class="crm-trend-meta">' + _dtEscB2b(it.last_date || '') + '</span>' +
+                        '</div>' +
+                        '<div class="crm-trend-actions">' +
+                            '<button type="button" class="crm-trend-btn-order" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(' + cidNum + ', ' + (Number(it.product_id) || 0) + ');">' +
+                                '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>' +
+                                '<span>Reorder</span>' +
+                            '</button>' +
+                            (it.product_id ? '<button type="button" class="crm-trend-btn-wa" onclick="pitchProductToCustomerWhatsApp(' + cidNum + ', ' + Number(it.product_id) + ')" title="Share on WhatsApp" aria-label="Share on WhatsApp"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg></button>' : '') +
+                        '</div>' +
+                    '</div>' +
+                '</article>'
             );
         })
         .join('');
@@ -4965,33 +5035,55 @@ function renderProfileProductsTab(c) {
 function renderProfileRecommendedTab(c) {
     var container = document.getElementById('profRecommendedList');
     if (!container) return;
+    container.className = 'crm-trending-grid';
     var prods = (window.allProducts || [])
         .filter(function (p) {
             return p && String(p.selling_type || '').toLowerCase() !== 'full_set' && p.is_purchasable !== false;
         })
-        .slice(0, 4);
+        .slice(0, 8);
     if (!prods.length) {
         container.innerHTML =
-            '<div style="grid-column:1 / -1; padding:22px; text-align:center; border:1px dashed var(--ws-border);' +
-            ' border-radius:8px; background:#FAF8F4; color:var(--ws-text-muted); font-size:0.8rem;">' +
-            'No products are in the catalogue yet.</div>';
+            '<div style="grid-column:1 / -1; padding:22px; text-align:center; border:1px dashed var(--ws-border); border-radius:12px; background:#FAF8F4; color:var(--ws-text-muted); font-size:0.80rem;">No products are in the catalogue yet.</div>';
         return;
     }
+    var cidNum = Number(c.id) || 0;
     container.innerHTML = prods
         .map(function (p) {
             var rCost = Number(p.effective_price ?? p.price ?? p.reseller_price ?? p.wholesale_price ?? 0);
+            var mrp = Number(p.retail_price || p.mrp || 0);
+            var margin = rCost > 0 && mrp > rCost ? Math.round(mrp - rCost) : 0;
             var rImg = p.image || '/assets/images/no-image.svg';
-            return `
-                    <div class="ws-product-card" style="padding:10px;">
-                        <img src="${_dtEscB2b(rImg)}" alt="${_dtEscB2b(p.name || '')}" style="width:100%; height:130px; object-fit:cover; border-radius:6px; margin-bottom:6px;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
-                        <div style="font-weight:800; font-size:0.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_dtEscB2b(p.name || '')}</div>
-                        <div style="font-size:0.78rem; font-weight:900; color:var(--ws-gold-primary); margin-top:2px;">${rCost > 0 ? '₹' + rCost.toLocaleString('en-IN') : 'Price on request'}</div>
-                        <button class="ws-btn ws-btn-primary ws-btn-sm" style="width:100%; margin-top:6px; font-size:0.68rem; padding:4px; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(${c.id});">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                            <span>Create Order</span>
-                        </button>
-                    </div>
-                `;
+            var catLbl = String(p.category || p.fabric || '').trim();
+            var varCount = Array.isArray(p.variants) ? p.variants.filter(function (v) { return v && v.color_name; }).length : 0;
+            return (
+                '<article class="crm-trend-card">' +
+                    '<div class="crm-trend-img-wrap">' +
+                        '<img src="' + _dtEscB2b(rImg) + '" alt="' + _dtEscB2b(p.name || '') + '" class="crm-trend-img" loading="lazy" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';">' +
+                        (catLbl ? '<span class="crm-trend-badge-tl">' + _dtEscB2b(catLbl) + '</span>' : '') +
+                        (margin > 0 ? '<span class="crm-trend-badge-tr">+₹' + margin.toLocaleString('en-IN') + '</span>' : '') +
+                    '</div>' +
+                    '<div class="crm-trend-body">' +
+                        '<h4 class="crm-trend-title" title="' + _dtEscB2b(p.name || '') + '">' + _dtEscB2b(p.name || '') + '</h4>' +
+                        '<div class="crm-trend-pills">' +
+                            (p.fabric ? '<span class="crm-trend-pill">' + _dtEscB2b(p.fabric) + '</span>' : '') +
+                            (varCount > 1 ? '<span class="crm-trend-pill size">' + varCount + ' Colours</span>' : '') +
+                        '</div>' +
+                        '<div class="crm-trend-price-row">' +
+                            '<span class="crm-trend-price">' + (rCost > 0 ? '₹' + rCost.toLocaleString('en-IN') : 'On Req') + '</span>' +
+                            (mrp > rCost ? '<span class="crm-trend-mrp">₹' + mrp.toLocaleString('en-IN') + '</span>' : '') +
+                        '</div>' +
+                        '<div class="crm-trend-actions">' +
+                            '<button type="button" class="crm-trend-btn-order" onclick="closeCustomerProfileModal(); openResellerQuickOrderDrawer(' + cidNum + ', ' + (Number(p.id) || 0) + ');">' +
+                                '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>' +
+                                '<span>Order</span>' +
+                            '</button>' +
+                            '<button type="button" class="crm-trend-btn-wa" onclick="pitchProductToCustomerWhatsApp(' + cidNum + ', ' + (Number(p.id) || 0) + ')" title="Pitch on WhatsApp" aria-label="Pitch on WhatsApp">' +
+                                '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>' +
+                            '</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</article>'
+            );
         })
         .join('');
 }

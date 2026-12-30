@@ -136,16 +136,24 @@ function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, commRate)
         for (const it of Array.isArray(o.items) ? o.items : []) {
             const pid = Number(it.product_id || 0);
             const title = String(it.product_title || it.title || it.name || 'Saree').trim();
-            const key = pid > 0 ? String(pid) : title.toLowerCase();
+            const color = String(it.variant_color || it.color || '').trim();
+            const size = String(it.variant_size || it.size || '').trim();
+            const sku = String(it.sku || '').trim();
+            const varPhoto = String(it.variant_image || it.image || it.primary_image || '').trim();
+            const key = `${pid > 0 ? pid : title.toLowerCase()}::${color.toLowerCase()}::${size.toLowerCase()}`;
             if (!matched.lastProductId && pid > 0) matched.lastProductId = pid;
             const prev = matched._prodMap.get(key) || {
                 product_id: pid,
                 title,
-                image: String(it.primary_image || it.image || ''),
+                color,
+                size,
+                sku,
+                image: varPhoto,
                 qty: 0,
                 total_spend: 0,
                 last_date: ordDateRaw,
             };
+            if (!prev.image && varPhoto) prev.image = varPhoto;
             prev.qty += Math.max(1, Number(it.quantity || it.qty || 1));
             prev.total_spend = Math.round((prev.total_spend + Number(it.total_price || it.amount || 0)) * 100) / 100;
             if (ordDateRaw && (!prev.last_date || ordDateRaw > prev.last_date)) prev.last_date = ordDateRaw;
