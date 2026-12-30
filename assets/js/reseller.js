@@ -7891,6 +7891,13 @@ function exportCustomersCSV() {
 }
 
 var currentProfitFilter = 'all';
+var currentProfitSearch = '';
+
+function handleProfitSearch(val) {
+    currentProfitSearch = String(val || '').trim().toLowerCase();
+    renderProfitLedger();
+}
+window.handleProfitSearch = handleProfitSearch;
 
 function dtFormatReadableDate(raw) {
     if (!raw) return 'Today';
@@ -8196,6 +8203,7 @@ function renderProfitLedger() {
     var weekTotal = 0;
     var pendingTotal = 0;
     var cntCust = 0, cntSelf = 0, cntNeedsPrice = 0;
+    var totalCustSales = 0, totalDtCost = 0, totalNetProfit = 0;
 
     var allProfitData = orders.map(function (o) {
         var ordNumClean = String(o.order_number || o.id || '').replace(/^#/, '');
@@ -8229,6 +8237,9 @@ function renderProfitLedger() {
 
         // KPIs strictly count REAL customer resale profit (excludes self-orders, cancelled & unset prices)
         if (!isCancelled && !calc.isSelf && calc.hasSellPrice) {
+            totalCustSales += sell;
+            totalDtCost += cost;
+            totalNetProfit += profit;
             if (isDelivered) {
                 realizedTotal += profit;
             } else {
@@ -8263,31 +8274,60 @@ function renderProfitLedger() {
 
     setProfitKpis(realizedTotal, monthTotal, weekTotal, pendingTotal);
 
-    // Mount clean Profit Center Filter Bar once
     var tableWrap = tbody.closest('.ws-table-container');
-    var pBar = document.getElementById('wsProfitFilterBar');
-    if (!pBar && tableWrap && tableWrap.parentNode) {
-        pBar = document.createElement('div');
-        pBar.id = 'wsProfitFilterBar';
-        pBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;align-items:center;';
-        tableWrap.parentNode.insertBefore(pBar, tableWrap);
+    var mountParent = tableWrap && tableWrap.parentNode;
+
+    // Executive Dark Gold Margin Summary Strip
+    var sumStrip = document.getElementById('wsProfitSummaryStrip');
+    if (!sumStrip && mountParent) {
+        sumStrip = document.createElement('div');
+        sumStrip.id = 'wsProfitSummaryStrip';
+        sumStrip.className = 'ws-profit-summary-strip';
+        mountParent.insertBefore(sumStrip, tableWrap);
     }
-    if (pBar) {
-        var fpCss = function (active) {
-            return 'cursor:pointer;font-size:0.72rem;font-weight:800;padding:6px 11px;border-radius:999px;border:1.2px solid ' +
-                (active ? '#8A681F;background:#FAF5E8;color:#785912;' : '#E2DDD1;background:#FFFFFF;color:#574D3F;');
+    if (sumStrip) {
+        var avgMargin = totalCustSales > 0 ? ((totalNetProfit / totalCustSales) * 100).toFixed(1) + '%' : '0.0%';
+        sumStrip.innerHTML =
+            '<div class="ws-profit-sum-cell"><div class="ws-profit-sum-lbl">Customer Sales</div><div class="ws-profit-sum-val">₹' + Math.round(totalCustSales).toLocaleString('en-IN') + '</div></div>' +
+            '<div class="ws-profit-sum-cell"><div class="ws-profit-sum-lbl">DT Bill Cost</div><div class="ws-profit-sum-val">₹' + Math.round(totalDtCost).toLocaleString('en-IN') + '</div></div>' +
+            '<div class="ws-profit-sum-cell"><div class="ws-profit-sum-lbl">Avg Margin</div><div class="ws-profit-sum-val gold">' + avgMargin + '</div></div>';
+    }
+
+    // Scrollable Filter Pills + Live Search Toolbar
+    var pTool = document.getElementById('wsProfitToolbar');
+    if (!pTool && mountParent) {
+        pTool = document.createElement('div');
+        pTool.id = 'wsProfitToolbar';
+        pTool.className = 'ws-profit-toolbar';
+        pTool.innerHTML =
+            '<div class="ws-profit-pills" id="wsProfitPills"></div>' +
+            '<div class="ws-profit-search-wrap">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>' +
+                '<input type="search" id="wsProfitSearchInput" class="ws-profit-search" placeholder="Search order # or customer..." oninput="handleProfitSearch(this.value)">' +
+            '</div>';
+        mountParent.insertBefore(pTool, tableWrap);
+    }
+    var pPills = document.getElementById('wsProfitPills');
+    if (pPills) {
+        var pillBtn = function (key, label, cnt) {
+            return '<button type="button" class="ws-profit-pill' + (currentProfitFilter === key ? ' is-active' : '') + '" onclick="setProfitFilter(\'' + key + '\')">' +
+                '<span>' + label + '</span><span class="ws-profit-pill-cnt">' + cnt + '</span></button>';
         };
-        pBar.innerHTML =
-            '<button type="button" style="' + fpCss(currentProfitFilter === 'all') + '" onclick="setProfitFilter(\'all\')">All (' + allProfitData.length + ')</button>' +
-            '<button type="button" style="' + fpCss(currentProfitFilter === 'customer') + '" onclick="setProfitFilter(\'customer\')">Customer Resale (' + cntCust + ')</button>' +
-            '<button type="button" style="' + fpCss(currentProfitFilter === 'needs_price') + '" onclick="setProfitFilter(\'needs_price\')">Set Price (' + cntNeedsPrice + ')</button>' +
-            '<button type="button" style="' + fpCss(currentProfitFilter === 'self') + '" onclick="setProfitFilter(\'self\')">My Self Orders (' + cntSelf + ')</button>';
+        pPills.innerHTML =
+            pillBtn('all', 'All', allProfitData.length) +
+            pillBtn('customer', 'Customer Resale', cntCust) +
+            pillBtn('needs_price', 'Set Price', cntNeedsPrice) +
+            pillBtn('self', 'Self Orders', cntSelf);
     }
 
     var profitData = allProfitData.filter(function (it) {
-        if (currentProfitFilter === 'customer') return !it.isSelf;
-        if (currentProfitFilter === 'self') return it.isSelf;
-        if (currentProfitFilter === 'needs_price') return !it.isSelf && !it.isCancelled && !it.hasSellPrice;
+        if (currentProfitFilter === 'customer' && it.isSelf) return false;
+        if (currentProfitFilter === 'self' && !it.isSelf) return false;
+        if (currentProfitFilter === 'needs_price' && (it.isSelf || it.isCancelled || it.hasSellPrice)) return false;
+        if (currentProfitSearch) {
+            var hay = (it.id + ' ' + it.cust + ' ' + it.status + ' ' + it.date).toLowerCase();
+            if (hay.indexOf(currentProfitSearch) === -1) return false;
+        }
         return true;
     });
 
@@ -8317,12 +8357,13 @@ function renderProfitLedger() {
                           ? 'color:#991B1B; background:#FEE2E2; border:1px solid #FCA5A5;'
                           : 'color:#047857; background:#ECFDF5; border:1px solid #A7F3D0;';
                   var scopePill = item.isSelf
-                      ? '<span style="margin-left:5px;font-size:0.62rem;font-weight:800;padding:1px 6px;border-radius:999px;background:#FAF5E8;color:#8A681F;border:1px solid #DFC994;">SELF</span>'
-                      : '<span style="margin-left:5px;font-size:0.62rem;font-weight:800;padding:1px 6px;border-radius:999px;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;">CUSTOMER</span>';
+                      ? '<span class="ws-profit-scope self" style="margin-left:5px;">SELF</span>'
+                      : '<span class="ws-profit-scope cust" style="margin-left:5px;">CUSTOMER</span>';
+                  var invBtn = '<button type="button" class="ws-profit-btn-inv" style="min-height:28px;padding:0 8px;font-size:0.68rem;" data-order-key="' + _dtEscB2b(item.ordNumClean) + '" onclick="dtOpenOrderInvoice(this)">Invoice</button>';
                   var actionBtn =
                       !item.isSelf && !item.isCancelled
-                          ? '<button type="button" class="ws-btn ws-btn-secondary ws-btn-sm" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')" style="font-size:0.70rem;padding:4px 9px;font-weight:800;">' + (item.hasSellPrice ? 'Edit Price' : '+ Set Price') + '</button>'
-                          : '<span style="color:#94A3B8;font-size:0.72rem;">—</span>';
+                          ? '<button type="button" class="ws-profit-btn-edit' + (!item.hasSellPrice ? ' is-primary' : '') + '" style="flex:0 0 auto;min-height:28px;padding:0 9px;font-size:0.68rem;" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')">' + (item.hasSellPrice ? 'Edit Price' : '+ Set Price') + '</button>'
+                          : '';
                   return `
                     <tr>
                         <td style="white-space:nowrap; font-weight:800; color:var(--ws-gold-primary);">${_dtEscB2b(item.id)}</td>
@@ -8334,16 +8375,16 @@ function renderProfitLedger() {
                         <td style="text-align:center; white-space:nowrap;"><span style="font-weight:900; font-size:0.74rem; padding:2px 7px; border-radius:6px; ${marginCls}">${_dtEscB2b(item.margin)}</span></td>
                         <td style="text-align:center; white-space:nowrap;"><span class="crm-tag" style="${statusCls}">${_dtEscB2b(item.status)}</span></td>
                         <td style="text-align:center; font-size:0.75rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap;">${_dtEscB2b(item.date)}</td>
-                        <td style="text-align:center; white-space:nowrap;">${actionBtn}</td>
+                        <td style="text-align:center; white-space:nowrap;"><div style="display:inline-flex;gap:5px;">${invBtn}${actionBtn}</div></td>
                     </tr>
                 `;
               })
               .join('')
         : '<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--ws-text-muted);">No matching orders in this filter.</td></tr>';
 
-    // 2. Mobile Responsive Cards (airy luxury cards with live Edit Sell Price!)
+    // 2. Mobile Responsive Luxury Cards
     if (mobList) {
-        mobList.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
+        mobList.className = 'ws-mobile-orders-list ws-profit-cards-list';
         mobList.innerHTML = profitData.length
             ? profitData
                   .map(function (item) {
@@ -8352,47 +8393,56 @@ function renderProfitLedger() {
                           : item.isDelivered
                             ? 'background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;'
                             : 'background:#FEF3C7; color:#B45309; border:1px solid #FCD34D;';
+                      var cardState = item.isSelf
+                          ? ''
+                          : !item.hasSellPrice
+                            ? ' is-pending-price'
+                            : item.profit < 0
+                              ? ' is-loss'
+                              : ' is-profit';
                       var scopeTag = item.isSelf
-                          ? '<span style="font-size:0.62rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#FAF5E8;color:#8A681F;border:1px solid #DFC994;">MY SELF ORDER</span>'
-                          : '<span style="font-size:0.62rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;">CUSTOMER RESALE</span>';
-                      var borderAccent = item.isSelf ? '#D4AF37' : item.hasSellPrice && item.profit >= 0 ? '#16A34A' : '#F59E0B';
+                          ? '<span class="ws-profit-scope self">SELF ORDER</span>'
+                          : '<span class="ws-profit-scope cust">FOR: ' + _dtEscB2b(item.cust) + '</span>';
                       return `
-                        <div style="background:#FFFFFF; border:1.2px solid #E7DEC9; border-left:4px solid ${borderAccent}; border-radius:12px; padding:12px 13px; box-shadow:0 3px 10px rgba(24,21,18,0.05);">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                    <strong style="color:var(--ws-gold-primary); font-size:0.86rem;">${_dtEscB2b(item.id)}</strong>
+                        <article class="ws-profit-card${cardState}">
+                            <div class="ws-profit-card-top">
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <span class="ws-profit-ord-id">${_dtEscB2b(item.id)}</span>
                                     ${scopeTag}
                                 </div>
                                 <span class="crm-tag" style="${statusCls}">${_dtEscB2b(item.status)}</span>
                             </div>
-                            <div style="font-weight:800; font-size:0.88rem; color:var(--ws-text-main);">${_dtEscB2b(item.cust)}</div>
-                            <div style="font-size:0.73rem; color:var(--ws-text-muted); margin-bottom:9px;">Qty: <strong>${_dtEscB2b(item.qty)}</strong> &bull; Date: <strong>${_dtEscB2b(item.date)}</strong></div>
-                            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; background:#FAF8F4; border:1px solid #EADBBE; border-radius:9px; padding:9px 6px; text-align:center; gap:4px;">
-                                <div>
-                                    <div style="font-size:0.62rem; color:var(--ws-text-muted); font-weight:700;">Customer Sell</div>
-                                    <div style="font-weight:800; font-size:0.82rem; color:${item.hasSellPrice ? '#181512' : '#B45309'};">${item.isSelf ? '—' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : 'Not Set'}</div>
+                            <div class="ws-profit-cust-row">
+                                <div class="ws-profit-cust-name">${_dtEscB2b(item.cust)}</div>
+                            </div>
+                            <div class="ws-profit-meta">${_dtEscB2b(item.qty)} &bull; ${_dtEscB2b(item.date)}</div>
+                            <div class="ws-profit-metrics">
+                                <div class="ws-profit-m-cell">
+                                    <div class="ws-profit-m-lbl">DT Bill Cost</div>
+                                    <div class="ws-profit-m-val" style="color:#475569;">₹${item.cost.toLocaleString('en-IN')}</div>
                                 </div>
-                                <div style="border-left:1px solid #EADBBE; border-right:1px solid #EADBBE;">
-                                    <div style="font-size:0.62rem; color:var(--ws-text-muted); font-weight:700;">DT Bill Cost</div>
-                                    <div style="font-weight:700; font-size:0.82rem; color:#475569;">₹${item.cost.toLocaleString('en-IN')}</div>
+                                <div class="ws-profit-m-cell">
+                                    <div class="ws-profit-m-lbl">Customer Sell</div>
+                                    <div class="ws-profit-m-val" style="color:${item.hasSellPrice ? '#181512' : '#B45309'};">${item.isSelf ? '—' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : 'Not Set'}</div>
                                 </div>
-                                <div>
-                                    <div style="font-size:0.62rem; color:var(--ws-text-muted); font-weight:700;">Net Profit${item.hasSellPrice ? ' (' + _dtEscB2b(item.margin) + ')' : ''}</div>
-                                    <div style="font-weight:900; font-size:0.84rem;">${fmtProfitSigned(item)}</div>
+                                <div class="ws-profit-m-cell">
+                                    <div class="ws-profit-m-lbl">Profit${item.hasSellPrice ? ' (' + _dtEscB2b(item.margin) + ')' : ''}</div>
+                                    <div class="ws-profit-m-val">${fmtProfitSigned(item)}</div>
                                 </div>
                             </div>
-                            ${
-                                !item.isSelf && !item.isCancelled
-                                    ? '<button type="button" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')" style="margin-top:9px;width:100%;min-height:36px;border-radius:8px;border:1.2px solid #D4AF37;background:' + (item.hasSellPrice ? '#FAF5E8' : 'linear-gradient(135deg,#8A681F,#5E4613)') + ';color:' + (item.hasSellPrice ? '#785912' : '#FFFFFF') + ';font-size:0.75rem;font-weight:800;cursor:pointer;">' + (item.hasSellPrice ? 'Edit Customer Selling Price' : '+ Set Customer Selling Price to Track Profit') + '</button>'
-                                    : item.isSelf
-                                      ? '<div style="margin-top:7px;font-size:0.69rem;color:#64748B;text-align:center;font-weight:600;">Personal purchase — excluded from resale profit KPIs.</div>'
-                                      : ''
-                            }
-                        </div>
+                            <div class="ws-profit-actions">
+                                <button type="button" class="ws-profit-btn-inv" data-order-key="${_dtEscB2b(item.ordNumClean)}" onclick="dtOpenOrderInvoice(this)">Invoice</button>
+                                ${
+                                    !item.isSelf && !item.isCancelled
+                                        ? '<button type="button" class="ws-profit-btn-edit' + (!item.hasSellPrice ? ' is-primary' : '') + '" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')">' + (item.hasSellPrice ? 'Edit Sell Price' : '+ Set Sell Price') + '</button>'
+                                        : ''
+                                }
+                            </div>
+                        </article>
                     `;
                   })
                   .join('')
-            : '<div style="text-align:center;padding:24px;color:var(--ws-text-muted);">No matching orders in this filter.</div>';
+            : '<div style="text-align:center;padding:28px 16px;background:#fff;border:1px dashed #DFD5BD;border-radius:12px;color:#64748B;font-size:0.82rem;">No matching orders found.</div>';
     }
 }
 
