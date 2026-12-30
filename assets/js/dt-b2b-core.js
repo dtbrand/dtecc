@@ -5395,14 +5395,14 @@
                 '<div><label class="dt-bk-label" for="dtBkPan">PAN Number (Optional)</label>' +
                 '<input id="dtBkPan" class="dt-bk-input" type="text" maxlength="10" placeholder="ABCDE1234F" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,\'\')"></div>' +
                 '</div>' +
-                '<div style="font-size:0.71rem;color:#6e624d;line-height:1.4;">Your account number is stored securely and shown masked after saving. Changes trigger admin re-verification before payouts.</div>' +
+                '<div style="font-size:0.71rem;color:#6e624d;line-height:1.4;">Your account number is stored securely and shown masked after saving. Valid details are auto-verified immediately — no admin approval required.</div>' +
                 '</div></div>' +
                 '<div class="dt-bk-footer">' +
                 '<div id="dtBkErr" role="alert" style="display:none;padding:8px 11px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:0.75rem;font-weight:700;"></div>' +
                 '<div id="dtBkOk" role="status" style="display:none;padding:8px 11px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.75rem;font-weight:700;"></div>' +
                 '<div class="dt-bk-footer-btns">' +
                 '<button type="button" class="dt-bk-btn-cancel" onclick="closeBankKycModal()">Cancel</button>' +
-                '<button type="submit" id="dtBkSaveBtn" class="dt-bk-btn-save">Save &amp; Submit KYC</button>' +
+                '<button type="submit" id="dtBkSaveBtn" class="dt-bk-btn-save">Save &amp; Verify KYC</button>' +
                 '</div></div></form></div>';
             wrap.addEventListener('click', function (ev) {
                 if (ev.target === wrap) window.closeBankKycModal();
@@ -5435,7 +5435,7 @@
                 card.classList.add('is-verified');
                 badge.textContent = 'VERIFIED';
                 badge.style.cssText = 'background:#10b981;color:#fff;';
-                title.textContent = 'Bank KYC Verified for Payouts';
+                title.textContent = 'Bank KYC Auto-Verified';
             } else if (st === 'pending') {
                 card.classList.add('is-pending');
                 badge.textContent = 'PENDING';
@@ -5566,7 +5566,7 @@
             })
                 .then(function (r) { return r.json().catch(function () { return null; }); })
                 .then(function (d) {
-                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Submit KYC'; }
+                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Verify KYC'; }
                     if (!d || !d.success) {
                         setBkMsg((d && d.message) || 'Could not save Bank KYC.', '');
                         return;
@@ -5583,7 +5583,7 @@
                     setBkMsg('', d.message || 'Bank KYC saved securely!');
                 })
                 .catch(function () {
-                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Submit KYC'; }
+                    if (btn) { btn.disabled = false; btn.textContent = 'Save & Verify KYC'; }
                     setBkMsg('Network error saving Bank KYC. Please retry.', '');
                 });
         };

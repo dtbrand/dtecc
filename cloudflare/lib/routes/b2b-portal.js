@@ -1146,16 +1146,18 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         }
 
         const nowTs = new Date().toISOString().slice(0, 19).replace('T', ' ');
-        // Users can NEVER self-verify: status is always reset to 'pending' for admin verification
+        // Auto-verify immediately once all strict server-side format validations pass (no admin approval wait required).
+        // Client-supplied bank_kyc_status is always ignored.
+        const autoNote = 'Auto-verified on save after format validation.';
         await env.DB.prepare(
             `UPDATE customers
              SET bank_account_holder = ?, bank_name = ?, bank_account_number = ?, bank_ifsc = ?,
                  bank_branch = ?, bank_upi_id = ?, bank_account_type = ?, pan = ?,
-                 bank_kyc_status = 'pending', bank_kyc_note = '',
-                 bank_kyc_submitted_at = ?, bank_kyc_verified_at = NULL
+                 bank_kyc_status = 'verified', bank_kyc_note = ?,
+                 bank_kyc_submitted_at = ?, bank_kyc_verified_at = ?
              WHERE id = ?`
         )
-            .bind(holder, bankName, finalAcct, ifsc, branch, upi, acctType, pan, nowTs, userId)
+            .bind(holder, bankName, finalAcct, ifsc, branch, upi, acctType, pan, autoNote, nowTs, nowTs, userId)
             .run();
 
         const last4 = finalAcct.slice(-4);
@@ -1172,12 +1174,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 bank_upi_id: upi,
                 bank_account_type: acctType,
                 pan,
-                bank_kyc_status: 'pending',
-                bank_kyc_note: '',
+                bank_kyc_status: 'verified',
+                bank_kyc_note: autoNote,
                 bank_kyc_submitted_at: nowTs,
-                bank_kyc_verified_at: null,
+                bank_kyc_verified_at: nowTs,
             },
-            message: 'Bank KYC saved securely and submitted for verification!',
+            message: 'Bank KYC saved & auto-verified instantly!',
         });
     }
 
