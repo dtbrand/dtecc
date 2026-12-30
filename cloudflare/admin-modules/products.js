@@ -7,6 +7,11 @@
     var C = window.__dtHydratorCore;
     if (!C) return;
     var esc = C.esc, escJs = C.escJs, inr = C.inr, RUPEE_SVG = C.RUPEE_SVG, qParam = C.qParam, apiJson = C.apiJson, path = C.path;
+    function dtWarnProd(err) {
+        if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[DT Admin Products]', path, (err && err.message) || err || 'request failed');
+        }
+    }
 
     function hydrateProductsStudioSuite() {
         var path = (window.location.pathname || '').toLowerCase();
@@ -530,7 +535,7 @@
                         window.filterWpProducts(uStatus, null);
                     else if (uSearch && typeof window.searchWpProducts === 'function') window.searchWpProducts(uSearch);
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             };
             window.dtReloadProductsHub = loadProductsHub;
             loadProductsHub();
@@ -780,7 +785,7 @@
                         if (typeof window.updateGoogleSeoPreview === 'function') window.updateGoogleSeoPreview();
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -900,7 +905,7 @@
                             .join('');
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1088,7 +1093,7 @@
                             : '<div style="grid-column:1/-1;padding:28px;text-align:center;color:#646970;">No product qualifies for this list yet.</div>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1239,7 +1244,7 @@
                             : '<tr><td colspan="7" style="padding:24px;text-align:center;color:#64748B;">No categories yet.</td></tr>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1288,7 +1293,7 @@
                     }
                     setById('catBannerPreviewNote', banUrl || 'No banner set. Recommended 1200 x 400 px.');
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1371,7 +1376,7 @@
                             : '<tr><td colspan="9" style="padding:24px;text-align:center;color:#64748B;">No products assigned to this category yet.</td></tr>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1472,7 +1477,7 @@
                             : '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748B;">No subcategories yet.</td></tr>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1719,7 +1724,7 @@
                         }
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1803,7 +1808,7 @@
                             : '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748B;">No brands yet.</td></tr>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1867,7 +1872,7 @@
                             : esc(String(b.initials || (b.name || 'DT').slice(0, 2)).toUpperCase());
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -1957,7 +1962,7 @@
                               .join('')
                         : '<tr><td colspan="6" style="padding:24px;text-align:center;color:#64748B;">No attributes defined yet.</td></tr>';
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -2048,7 +2053,7 @@
                             });
                     };
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -2155,7 +2160,7 @@
                 });
             };
 
-            window.dtReloadVariantsMatrix().catch(function () {});
+            window.dtReloadVariantsMatrix().catch(dtWarnProd);
             return;
         }
 
@@ -2223,7 +2228,7 @@
                             : '<div style="grid-column:1/-1;padding:32px;text-align:center;color:#64748B;border:1.5px dashed #D4AF37;border-radius:8px;">No media uploaded yet. Click <strong>Upload Media</strong> to add the first file.</div>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -2373,7 +2378,7 @@
                             : '<tr><td colspan="7" style="padding:24px;text-align:center;color:#64748B;">No reviews found.</td></tr>';
                     }
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
             return;
         }
 
@@ -2389,7 +2394,7 @@
                     setById('expAllSkusTag', prods.length + ' SKUs');
                     setById('expLowStockTag', 'Low Stock (' + lowCnt + ')');
                 })
-                .catch(function () {});
+                .catch(dtWarnProd);
         }
     }
 
