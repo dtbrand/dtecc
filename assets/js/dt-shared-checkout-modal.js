@@ -201,6 +201,17 @@
         var upiOverlay = document.getElementById('coUpiModalOverlay');
         if (upiOverlay) upiOverlay.classList.remove('active');
 
+        // Release stale UPI watch when opening a DIFFERENT cart, a Quick Order, or after previous UTR was already submitted
+        if (upiWatch) {
+            var incomingKey = cartKey(cart);
+            var isDifferentCart = isCustom || (upiWatch.order && upiWatch.order.cartKey && incomingKey !== upiWatch.order.cartKey);
+            var alreadySubmittedUtr = upiWatch.state === 'under_review' || upiWatch.state === 'hold';
+            if (isDifferentCart || alreadySubmittedUtr || (upiWatch.order && upiWatch.order.reviewOnly)) {
+                forgetUpi();
+            }
+        }
+        setPlaceOrderButtonState(false, activePaymentMethod);
+
         window.renderCheckoutItems();
         syncCheckoutAuthUser(false, !isCustom);
         if (isCustom && customOpts.customer) {
@@ -598,13 +609,14 @@
     window.openCheckoutModal = window.openCheckout;
 
     window.closeCheckout = function() {
-        if (upiWatch && upiWatch.order.reviewOnly) {
+        if (upiWatch && (upiWatch.order.reviewOnly || upiWatch.state === 'under_review' || upiWatch.state === 'hold')) {
             forgetUpi();
             currentOrderData = null;
             coActiveOrderNumber = window.coActiveOrderNumber = null;
         }
         coCustomSession = null;
         pauseUpi();
+        setPlaceOrderButtonState(false, activePaymentMethod);
         var modal = document.getElementById('checkoutBackdrop');
         if (modal) {
             if (modal.dataset.directPayOnly === '1') {
@@ -628,8 +640,12 @@
 
     window.closeUpiStudio = function() {
         var bd = document.getElementById('checkoutBackdrop');
-        if ((upiWatch && upiWatch.order.reviewOnly) || (bd && bd.dataset.directPayOnly === '1')) {
-            pauseUpi();
+        if ((upiWatch && (upiWatch.order.reviewOnly || upiWatch.state === 'under_review' || upiWatch.state === 'hold')) || (bd && bd.dataset.directPayOnly === '1')) {
+            if (upiWatch && (upiWatch.order.reviewOnly || upiWatch.state === 'under_review' || upiWatch.state === 'hold')) {
+                forgetUpi();
+            } else {
+                pauseUpi();
+            }
             var upiM = document.getElementById('coUpiModalOverlay');
             if (upiM) upiM.classList.remove('active');
             window.closeCheckout();
