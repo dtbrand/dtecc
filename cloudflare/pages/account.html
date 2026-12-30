@@ -3509,6 +3509,29 @@
     (function() {
         'use strict';
 
+        function escAcHtml(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function safeAcImg(u) {
+            var s = String(u || '').trim();
+            return (/^https?:\/\//i.test(s) || (s.charAt(0) === '/' && s.charAt(1) !== '/'))
+                ? s
+                : '/assets/images/placeholder-product.svg';
+        }
+        function safeAcJsonArr(key) {
+            try {
+                var parsed = JSON.parse(localStorage.getItem(key) || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_e) {
+                return [];
+            }
+        }
+
         var ALL_WORLD_COUNTRIES = [
             {
                 code: 'in', name: 'India', flagImg: 'https://flagcdn.com/w40/in.png', dial: '+91', digits: 10,
@@ -3894,8 +3917,8 @@
                 }
 
                 // Update Bag / Saved Counts
-                var cart = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
-                var wish = JSON.parse(localStorage.getItem('dtbrands_wishlist') || '[]');
+                var cart = safeAcJsonArr('dtbrands_cart');
+                var wish = safeAcJsonArr('dtbrands_wishlist');
                 var cEl = document.getElementById('dashCartCount');
                 var wEl = document.getElementById('dashWishCount');
                 if (cEl) cEl.textContent = cart.reduce(function(s, i){ return s + (i.qty||1); }, 0);
@@ -4010,6 +4033,7 @@
                         if (typeof window.checkUserAuth === 'function') window.checkUserAuth();
                         return null;
                     }
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
                     return res.json();
                 })
                 .then(function(data) {
@@ -4061,31 +4085,31 @@
 
                         if (items.length > 0) {
                             items.forEach(function(it) {
-                                var title = String(it.product_title || it.product_name || it.name || 'Handloom Ethnic Silk Saree').replace(/</g, '&lt;');
-                                var thumb = it.img || it.image || it.primary_image || '/assets/images/placeholder-product.svg';
+                                var title = escAcHtml(it.product_title || it.product_name || it.name || 'Handloom Ethnic Silk Saree');
+                                var thumb = escAcHtml(safeAcImg(it.img || it.image || it.primary_image));
                                 var varText = [];
-                                if (it.sku) varText.push('SKU: ' + it.sku);
-                                if (it.variant_color) varText.push('Color: ' + it.variant_color);
-                                if (it.variant_size) varText.push('Size: ' + it.variant_size);
-                                var qty = it.quantity || it.qty || 1;
+                                if (it.sku) varText.push('SKU: ' + escAcHtml(it.sku));
+                                if (it.variant_color) varText.push('Color: ' + escAcHtml(it.variant_color));
+                                if (it.variant_size) varText.push('Size: ' + escAcHtml(it.variant_size));
+                                var qty = Math.max(0, Number(it.quantity || it.qty || 1) || 1);
                                 var price = parseFloat(it.unit_price || it.price || 0).toLocaleString('en-IN');
 
-                                itemsHtml += '<div style="display:flex; align-items:center; gap:12px; margin-bottom:8px; border-bottom:1px dashed rgba(0,0,0,0.06); padding-bottom:8px;"><img src="' + thumb + '" alt="' + title + '" class="order-thumb" onerror="this.src=\'/assets/images/placeholder-product.svg\';" decoding="async" loading="lazy"><div style="flex:1;"><div style="font-weight:800; color:#111827; font-size:0.88rem;">' + title + '</div><div style="font-size:0.75rem; color:#64748B; margin-top:2px;">' + (varText.length ? varText.join(' • ') + ' • ' : '') + 'Qty: ' + qty + ' • ₹' + price + '</div></div></div>';
+                                itemsHtml += '<div style="display:flex; align-items:center; gap:12px; margin-bottom:8px; border-bottom:1px dashed rgba(0,0,0,0.06); padding-bottom:8px;"><img src="' + thumb + '" alt="' + title + '" class="order-thumb" onerror="this.onerror=null;this.src=\'/assets/images/placeholder-product.svg\';" decoding="async" loading="lazy"><div style="flex:1;"><div style="font-weight:800; color:#111827; font-size:0.88rem;">' + title + '</div><div style="font-size:0.75rem; color:#64748B; margin-top:2px;">' + (varText.length ? varText.join(' • ') + ' • ' : '') + 'Qty: ' + qty + ' • ₹' + price + '</div></div></div>';
                             });
                         } else {
-                            itemsHtml = '<div style="display:flex; align-items:center; gap:12px;"><img src="/assets/images/placeholder-product.svg" alt="Order Item" class="order-thumb" decoding="async" loading="lazy"><div><div style="font-weight:800; color:#111827;">' + String(ord.productName || ('Order #' + ordNum)).replace(/</g, '&lt;') + '</div><div style="font-size:0.75rem; color:#64748B; margin-top:2px;">Qty: ' + (ord.qty || 1) + '</div></div></div>';
+                            itemsHtml = '<div style="display:flex; align-items:center; gap:12px;"><img src="/assets/images/placeholder-product.svg" alt="Order Item" class="order-thumb" decoding="async" loading="lazy"><div><div style="font-weight:800; color:#111827;">' + escAcHtml(ord.productName || ('Order #' + ordNum)) + '</div><div style="font-size:0.75rem; color:#64748B; margin-top:2px;">Qty: ' + Math.max(0, Number(ord.qty || 1) || 1) + '</div></div></div>';
                         }
 
                         html += '<div class="order-box">' +
                             '<div class="order-top">' +
                                 '<div>' +
-                                    '<span class="order-id">Order #' + String(ordNum).replace(/</g, '&lt;') + '</span>' +
-                                    '<div style="font-size:0.74rem; color:#64748B; margin-top:2px;">Placed on ' + created + ' • ' + String(payLabel).replace(/</g, '&lt;') + '</div>' +
+                                    '<span class="order-id">Order #' + escAcHtml(ordNum) + '</span>' +
+                                    '<div style="font-size:0.74rem; color:#64748B; margin-top:2px;">Placed on ' + escAcHtml(created) + ' • ' + escAcHtml(payLabel) + '</div>' +
                                 '</div>' +
-                                '<span class="order-status-badge ' + stClass + '">' + stLabel + '</span>' +
+                                '<span class="order-status-badge ' + escAcHtml(stClass) + '">' + escAcHtml(stLabel) + '</span>' +
                             '</div>' +
                             '<div>' + itemsHtml + '</div>' +
-                            (ord.tracking_number ? ('<div style="background:#FAF8F4; border:1px solid #E2DFD7; border-radius:6px; padding:6px 10px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin:8px 0;"><span style="color:#64748B;">Courier: <strong style="color:#181512;">' + String(ord.courier_name || ord.courier || 'Courier Partner').replace(/</g, '&lt;') + '</strong></span><span style="font-family:monospace; font-weight:700; color:#8A681F;">AWB: ' + String(ord.tracking_number).replace(/</g, '&lt;') + '</span></div>') : '') +
+                            (ord.tracking_number ? ('<div style="background:#FAF8F4; border:1px solid #E2DFD7; border-radius:6px; padding:6px 10px; font-size:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin:8px 0;"><span style="color:#64748B;">Courier: <strong style="color:#181512;">' + escAcHtml(ord.courier_name || ord.courier || 'Courier Partner') + '</strong></span><span style="font-family:monospace; font-weight:700; color:#8A681F;">AWB: ' + escAcHtml(ord.tracking_number) + '</span></div>') : '') +
                             '<div style="margin-top:10px; padding-top:10px; border-top:1.5px solid #F1ECE1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
                                 '<div style="font-size:0.88rem; font-weight:700; color:#111827;">' +
                                     'Total: <span style="color:#8A681F; font-size:1.05rem; font-weight:800;">₹' + amount + '</span>' +
@@ -4110,7 +4134,7 @@
                                         '<span>WhatsApp</span>' +
                                     '</a>' +
                                     ((['pending', 'processing', 'unfulfilled'].indexOf(st) !== -1) ? (
-                                        '<button type="button" onclick="window.cancelCustomerOrder(\'' + String(ordNum).replace(/'/g, '') + '\', this)" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer; color:#B91C1C; border-color:#FECACA; background:#FEF2F2;">' +
+                                        '<button type="button" data-cancel-order="' + escAcHtml(ordNum) + '" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:700; border-radius:8px; cursor:pointer; color:#B91C1C; border-color:#FECACA; background:#FEF2F2;">' +
                                             '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>' +
                                             '<span>Cancel</span>' +
                                         '</button>'
@@ -4121,6 +4145,14 @@
                     });
 
                     listEl.innerHTML = html;
+                    if (!listEl.__dtCancelDelegated) {
+                        listEl.__dtCancelDelegated = true;
+                        listEl.addEventListener('click', function(ev) {
+                            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-cancel-order]') : null;
+                            if (!btn || typeof window.cancelCustomerOrder !== 'function') return;
+                            window.cancelCustomerOrder(btn.getAttribute('data-cancel-order') || '', btn);
+                        });
+                    }
                 })
                 .catch(function(err) {
                     dtCustPollInFlight = false;
@@ -4431,7 +4463,12 @@
                 credentials: 'same-origin',
                 body: params
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + '). Please try again.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 if (btn) btn.disabled = false;
                 showAccountNotice(data.message || 'Verification code requested.', data && data.success ? 'success' : 'error');
@@ -4465,7 +4502,12 @@
                 credentials: 'same-origin',
                 body: params
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + '). Please try again.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 if (btn) btn.disabled = false;
                 if (data && data.success) {
@@ -4517,7 +4559,12 @@
                     gstin: gstin
                 })
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + '). Please try again.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 if (btn) btn.disabled = false;
                 if (data && data.success && (data.pending_approval || (data.status && String(data.status).toLowerCase() !== 'active') || (data.user && data.user.status && String(data.user.status).toLowerCase() !== 'active'))) {
@@ -4559,7 +4606,12 @@
                     new_password: nw
                 })
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + '). Please try again.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 if (btn) btn.disabled = false;
                 if (data && data.success) {
@@ -4596,7 +4648,10 @@
             var box = document.getElementById('dashAddressesList');
             if (!box) return;
             fetch('/api/auth.php?action=get_addresses', { credentials: 'same-origin' })
-                .then(function(res) { return res.json(); })
+                .then(function(res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
                 .then(function(data) {
                     if (!data || !data.success) {
                         box.innerHTML = '<div style="padding:16px; text-align:center; color:#64748B; font-size:0.82rem;">Sign in to manage delivery addresses.</div>';
@@ -4613,8 +4668,8 @@
                         return '<div style="background:#FAF8F4; border:1.5px solid ' + (isDef ? '#D4AF37' : '#EAE5D9') + '; border-radius:10px; padding:12px 14px;">' +
                             '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">' +
                                 '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
-                                    '<strong style="font-size:0.86rem; color:#111827;">' + String(a.recipient_name || 'Recipient').replace(/</g, '&lt;') + '</strong>' +
-                                    '<span style="font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#F5ECCE; color:#705114; text-transform:uppercase;">' + String(a.label || a.address_type || 'Shipping').replace(/</g, '&lt;') + '</span>' +
+                                    '<strong style="font-size:0.86rem; color:#111827;">' + escAcHtml(a.recipient_name || 'Recipient') + '</strong>' +
+                                    '<span style="font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#F5ECCE; color:#705114; text-transform:uppercase;">' + escAcHtml(a.label || a.address_type || 'Shipping') + '</span>' +
                                     (isDef ? '<span style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:999px; background:#DCFCE7; color:#15803D;">DEFAULT</span>' : '') +
                                 '</div>' +
                                 '<div style="display:flex; gap:6px;">' +
@@ -4623,10 +4678,10 @@
                                 '</div>' +
                             '</div>' +
                             '<div style="font-size:0.78rem; color:#334155; line-height:1.45;">' +
-                                String(a.address_line1 || '').replace(/</g, '&lt;') +
-                                (a.address_line2 ? ', ' + String(a.address_line2).replace(/</g, '&lt;') : '') +
-                                '<br>' + String(a.city || '').replace(/</g, '&lt;') + ', ' + String(a.state || '').replace(/</g, '&lt;') + ' - ' + String(a.pincode || '').replace(/</g, '&lt;') +
-                                (a.phone ? ' • Phone: ' + String(a.phone).replace(/</g, '&lt;') : '') +
+                                escAcHtml(a.address_line1 || '') +
+                                (a.address_line2 ? ', ' + escAcHtml(a.address_line2) : '') +
+                                '<br>' + escAcHtml(a.city || '') + ', ' + escAcHtml(a.state || '') + ' - ' + escAcHtml(a.pincode || '') +
+                                (a.phone ? ' • Phone: ' + escAcHtml(a.phone) : '') +
                             '</div>' +
                         '</div>';
                     }).join('');
@@ -4659,7 +4714,12 @@
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
                 body: JSON.stringify(payload)
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + '). Please try again.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 if (btn) btn.disabled = false;
                 if (data && data.success) {
@@ -4685,25 +4745,48 @@
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
                 body: JSON.stringify({ action: 'set_default_address', address_id: id, type: 'shipping', csrf_token: window.DT_CSRF_TOKEN || '' })
             })
-            .then(function(res) { return res.json(); })
+            .then(function(res) {
+                return res.json().catch(function() { return null; }).then(function(data) {
+                    if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + ') updating address.') };
+                    return data;
+                });
+            })
             .then(function(data) {
                 loadCustomerAddresses();
                 showAccountNotice((data && data.message) || 'Default address updated.', data && data.success ? 'success' : 'error');
+            })
+            .catch(function() {
+                showAccountNotice('Network error updating default address.', 'error');
             });
         };
 
         window.handleDeleteAddress = function(id) {
-            fetch('/api/auth.php?action=delete_address', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
-                body: JSON.stringify({ action: 'delete_address', address_id: id, csrf_token: window.DT_CSRF_TOKEN || '' })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                loadCustomerAddresses();
-                showAccountNotice((data && data.message) || 'Address removed.', data && data.success ? 'success' : 'error');
-            });
+            var doDelete = function() {
+                fetch('/api/auth.php?action=delete_address', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.DT_CSRF_TOKEN || '' },
+                    body: JSON.stringify({ action: 'delete_address', address_id: id, csrf_token: window.DT_CSRF_TOKEN || '' })
+                })
+                .then(function(res) {
+                    return res.json().catch(function() { return null; }).then(function(data) {
+                        if (!res.ok) return { success: false, message: (data && data.message) || ('Server error (' + res.status + ') deleting address.') };
+                        return data;
+                    });
+                })
+                .then(function(data) {
+                    loadCustomerAddresses();
+                    showAccountNotice((data && data.message) || 'Address removed.', data && data.success ? 'success' : 'error');
+                })
+                .catch(function() {
+                    showAccountNotice('Network error deleting address.', 'error');
+                });
+            };
+            if (typeof window.dtShowConfirmModal === 'function') {
+                window.dtShowConfirmModal('Remove this saved delivery address?', doDelete, { title: 'Delete Address' });
+            } else if (window.confirm('Remove this saved delivery address?')) {
+                doDelete();
+            }
         };
 
         window.handleLogoutClick = function() {
@@ -4835,7 +4918,7 @@
             checkUserAuth();
 
             fetch('/api/auth.php?action=session', { credentials: 'same-origin' })
-                .then(function(res) { return res.json(); })
+                .then(function(res) { return res.ok ? res.json().catch(function() { return null; }) : null; })
                 .then(function(data) {
                     if (data && data.csrf_token) {
                         window.DT_CSRF_TOKEN = data.csrf_token;
