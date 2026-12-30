@@ -1143,10 +1143,35 @@
                                     inr(z.free_above != null ? z.free_above : z.free_threshold || 0) +
                                     '</td><td>' +
                                     dtBadge(z.est_days || z.sla || '2–4 Days', 'gold') +
-                                    '</td><td style="text-align:right;"><a href="/admin/shipping/rates.php" class="dt-btn dt-btn-pale dt-btn-sm">Edit Rates</a></td></tr>'
+                                    '</td><td style="text-align:right;white-space:nowrap;"><a href="/admin/shipping/rates.php" class="dt-btn dt-btn-pale dt-btn-sm" style="margin-right:4px;">Edit Rates</a><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-del-zone="' +
+                                    esc(z.id) +
+                                    '" style="color:#DC2626;">Delete</button></td></tr>'
                                 );
                             })
                             .join('');
+                        zBody.querySelectorAll('[data-del-zone]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                var zid = Number(btn.getAttribute('data-del-zone') || 0);
+                                if (!zid || !confirm('Delete this shipping zone permanently?')) return;
+                                fetch('/api/shipping.php', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ action: 'delete_zone', id: zid }),
+                                })
+                                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                                    .then(function (res) {
+                                        if (res.ok && res.j && res.j.success) {
+                                            window.location.reload();
+                                        } else if (typeof window.showToast === 'function') {
+                                            window.showToast((res.j && res.j.message) || 'Could not delete zone.', 'error');
+                                        }
+                                    })
+                                    .catch(function () {
+                                        if (typeof window.showToast === 'function') window.showToast('Network error deleting zone.', 'error');
+                                    });
+                            });
+                        });
                     }
                 });
             } else if (path.indexOf('/rates') !== -1) {
@@ -1638,15 +1663,101 @@
                                               String(cp.status || 'active').toUpperCase(),
                                               cp.status === 'active' ? 'success' : 'gray'
                                           ) +
-                                          '</td><td><div style="display:flex;gap:6px;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="navigator.clipboard.writeText(\'' +
+                                          '</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" onclick="navigator.clipboard.writeText(\'' +
                                           escJs(cp.code) +
-                                          '\');">Copy</button><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-del-cp="' +
+                                          '\');">Copy</button><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-toggle-cp="' +
+                                          esc(cp.id) +
+                                          '" data-next-st="' +
+                                          (String(cp.status || 'active').toLowerCase() === 'active' ? 'inactive' : 'active') +
+                                          '">' +
+                                          (String(cp.status || 'active').toLowerCase() === 'active' ? 'Pause' : 'Activate') +
+                                          '</button><button type="button" class="dt-btn dt-btn-gold dt-btn-sm" data-edit-cp="' +
+                                          esc(cp.id) +
+                                          '">Edit</button><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-del-cp="' +
                                           esc(cp.id) +
                                           '" style="color:#DC2626;">Delete</button></div></td></tr>'
                                       );
                                   })
                                   .join('')
                             : '<tr><td colspan="6" style="text-align:center;padding:28px;color:#64748B;">No promo coupons in D1 yet.</td></tr>';
+                        mBody.querySelectorAll('[data-toggle-cp]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                var cid = Number(btn.getAttribute('data-toggle-cp') || 0);
+                                var nxt = btn.getAttribute('data-next-st') || 'inactive';
+                                fetch('/api/coupons.php', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ action: 'toggle', id: cid, status: nxt }),
+                                })
+                                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                                    .then(function (res) {
+                                        if (res.ok && res.j && res.j.success) window.location.reload();
+                                        else if (typeof window.showToast === 'function') window.showToast((res.j && res.j.message) || 'Could not update coupon status.', 'error');
+                                    })
+                                    .catch(function () {
+                                        if (typeof window.showToast === 'function') window.showToast('Network error updating coupon.', 'error');
+                                    });
+                            });
+                        });
+                        mBody.querySelectorAll('[data-edit-cp]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                var cid = Number(btn.getAttribute('data-edit-cp') || 0);
+                                var cur = cps.find(function (x) { return Number(x.id) === cid; });
+                                if (!cur) return;
+                                var oldM = document.getElementById('dtEditCouponModal');
+                                if (oldM) oldM.remove();
+                                var m = document.createElement('div');
+                                m.id = 'dtEditCouponModal';
+                                m.className = 'dt-modal-backdrop';
+                                m.style.cssText = 'position:fixed;inset:0;background:rgba(24,21,18,0.62);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;';
+                                m.innerHTML =
+                                    '<div class="dt-modal-dialog" style="background:#fff;border:1.5px solid #D4AF37;border-radius:12px;width:100%;max-width:440px;padding:18px;box-shadow:0 20px 44px rgba(0,0,0,0.3);">' +
+                                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><strong style="font-size:15px;">Edit Coupon ' + esc(cur.code) + '</strong><button type="button" id="dtEditCpClose" style="border:none;background:none;font-size:20px;cursor:pointer;">&times;</button></div>' +
+                                    '<form id="dtEditCpForm" style="display:grid;gap:10px;font-size:12.5px;">' +
+                                    '<label>Code<input name="code" required value="' + esc(cur.code || '') + '" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"></label>' +
+                                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+                                    '<label>Type<select name="discount_type" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"><option value="percentage"' + (cur.discount_type === 'percentage' ? ' selected' : '') + '>Percentage %</option><option value="flat"' + (cur.discount_type !== 'percentage' ? ' selected' : '') + '>Flat ₹</option></select></label>' +
+                                    '<label>Value<input name="discount_value" type="number" min="0" step="0.01" required value="' + esc(cur.discount_value || 0) + '" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"></label></div>' +
+                                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+                                    '<label>Min Order ₹<input name="min_order_value" type="number" min="0" value="' + esc(cur.min_order_value || 0) + '" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"></label>' +
+                                    '<label>Usage Limit<input name="usage_limit" type="number" min="0" value="' + esc(cur.usage_limit || 0) + '" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"></label></div>' +
+                                    '<label>Expires At (YYYY-MM-DD HH:MM:SS)<input name="expires_at" value="' + esc(cur.expires_at || '') + '" style="width:100%;padding:7px;border:1px solid #D1D5DB;border-radius:6px;"></label>' +
+                                    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;"><button type="button" class="dt-btn dt-btn-pale dt-btn-sm" id="dtEditCpCancel">Cancel</button><button type="submit" class="dt-btn dt-btn-gold dt-btn-sm">Save Changes</button></div>' +
+                                    '</form></div>';
+                                document.body.appendChild(m);
+                                var closeM = function () { m.remove(); };
+                                document.getElementById('dtEditCpClose').addEventListener('click', closeM);
+                                document.getElementById('dtEditCpCancel').addEventListener('click', closeM);
+                                document.getElementById('dtEditCpForm').addEventListener('submit', function (ev) {
+                                    ev.preventDefault();
+                                    var fd = new FormData(ev.target);
+                                    fetch('/api/coupons.php', {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            action: 'update',
+                                            id: cid,
+                                            code: String(fd.get('code') || '').trim().toUpperCase(),
+                                            discount_type: fd.get('discount_type'),
+                                            discount_value: Number(fd.get('discount_value') || 0),
+                                            min_order_value: Number(fd.get('min_order_value') || 0),
+                                            usage_limit: Number(fd.get('usage_limit') || 0) || null,
+                                            expires_at: String(fd.get('expires_at') || '').trim() || null,
+                                        }),
+                                    })
+                                        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                                        .then(function (res) {
+                                            if (res.ok && res.j && res.j.success) window.location.reload();
+                                            else if (typeof window.showToast === 'function') window.showToast((res.j && res.j.message) || 'Could not update coupon.', 'error');
+                                        })
+                                        .catch(function () {
+                                            if (typeof window.showToast === 'function') window.showToast('Network error saving coupon.', 'error');
+                                        });
+                                });
+                            });
+                        });
                         mBody.querySelectorAll('[data-del-cp]').forEach(function (btn) {
                             btn.addEventListener('click', function () {
                                 if (!confirm('Delete this coupon permanently?')) return;

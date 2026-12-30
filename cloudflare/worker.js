@@ -395,6 +395,8 @@ async function handleAdminRoutes(request, url, env, session) {
                 'x-content-type-options': 'nosniff',
                 'referrer-policy': 'strict-origin-when-cross-origin',
                 'strict-transport-security': 'max-age=31536000; includeSubDomains',
+                'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+                'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'",
             },
         });
     }
@@ -623,7 +625,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf36"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf37"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
