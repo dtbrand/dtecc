@@ -561,6 +561,13 @@
                                       '</td>' +
                                       '<td>' +
                                       esc(r.reason || 'Quality / Size Exchange') +
+                                      (Array.isArray(r.evidence) && r.evidence.length > 0
+                                          ? '<div style="margin-top:4px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #86EFAC;">' +
+                                            r.evidence.filter(function (x) { return x && x.slot !== 'unboxing_video'; }).length +
+                                            ' Photos &bull; ' +
+                                            r.evidence.filter(function (x) { return x && x.slot === 'unboxing_video'; }).length +
+                                            ' Video</span></div>'
+                                          : '') +
                                       '</td>' +
                                       '<td><strong>' +
                                       inr(r.refund_amount || 0) +

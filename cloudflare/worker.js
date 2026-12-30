@@ -5,6 +5,7 @@
 
 import { buildAdminDashboardPayload, buildAdminSidebarCounts, invalidateAdminDashboardCache } from './lib/admin-data.js';
 import { routeApiRequest } from './lib/api-handlers.js';
+import { isDirectUpi, ownsPayment } from './lib/direct-upi.js';
 import { renderThemeHeadInjection, runScheduledAudit } from './lib/phase2-handlers.js';
 import { processQueuedNotifications } from './lib/routes/notifications.js';
 import { getStorageStatus, readCloudObject, readCloudObjectRange, sendTransactionalEmail } from './lib/storage.js';
@@ -625,7 +626,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf42"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf43"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -1794,7 +1795,13 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-personal-link\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-personal-link.js?v=pl2');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt18');
+        '/assets/js/dt-b2b-core.js?v=wlt19');
+    if (html.includes('dt-return-evidence.js')) {
+        html = html.replace(/\/assets\/js\/dt-return-evidence\.js(?:\?[^"']*)?/g,
+            '/assets/js/dt-return-evidence.js?v=ret1');
+    } else if (html.includes('dt-b2b-core.js') || html.includes('dashOrdersList')) {
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret1" defer></script>');
+    }
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
         '/assets/css/reseller.css?v=lc15');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
@@ -2084,12 +2091,43 @@ export default {
                 if (/^(backups|private|kyc)\//i.test(fileKey)) {
                     return jsonResponse({ success: false, message: 'Forbidden.' }, 403);
                 }
+                const isReturnEvidence = /^returns\//i.test(fileKey);
+                if (isReturnEvidence) {
+                    const mSession = await getSessionContext(request, env);
+                    if (!mSession?.isAdmin) {
+                        if (!mSession?.user) {
+                            return jsonResponse({ success: false, message: 'Sign in required.' }, 401);
+                        }
+                        const parts = fileKey.split('/');
+                        const ordFolder = String(parts[1] || '').trim().toUpperCase();
+                        if (!ordFolder) {
+                            return jsonResponse({ success: false, message: 'Forbidden.' }, 403);
+                        }
+                        const ordRow = await env.DB.prepare(
+                            'SELECT id, customer_id, customer_phone, payment_method, session_id FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+                        )
+                            .bind(ordFolder)
+                            .first()
+                            .catch(() => null);
+                        if (!ordRow) {
+                            return jsonResponse({ success: false, message: 'Not found.' }, 404);
+                        }
+                        const uPhone = normalizePhone10(mSession.user.phone);
+                        const isOwner = isDirectUpi(ordRow.payment_method)
+                            ? ownsPayment(mSession, ordRow)
+                            : Number(ordRow.customer_id) === Number(mSession.user.id) ||
+                              (uPhone.length === 10 && normalizePhone10(ordRow.customer_phone) === uPhone);
+                        if (!isOwner) {
+                            return jsonResponse({ success: false, message: 'Forbidden.' }, 403);
+                        }
+                    }
+                }
                 const isHead = request.method === 'HEAD';
                 const rangeHeader = request.headers.get('range');
-                // Fast Cloudflare Edge Cache for full non-Range photo GETs (massive 2G/3G/4G speedup worldwide)
+                // Fast Cloudflare Edge Cache for full non-Range public photo GETs (never edge-cache private return evidence)
                 const isVideoExt = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(fileKey);
                 const edgeCache =
-                    !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
+                    !isReturnEvidence && !isHead && !rangeHeader && !isVideoExt && typeof caches !== 'undefined' && caches.default
                         ? caches.default
                         : null;
                 if (edgeCache) {
@@ -2133,7 +2171,9 @@ export default {
                         .replace(/[^a-zA-Z0-9._-]/g, '_') || 'download';
                 const headers = {
                     'content-type': isSafeInline ? rawType : 'application/octet-stream',
-                    'cache-control': 'public, max-age=31536000, immutable',
+                    'cache-control': isReturnEvidence
+                        ? 'private, max-age=3600'
+                        : 'public, max-age=31536000, immutable',
                     'accept-ranges': 'bytes',
                     'x-content-type-options': 'nosniff',
                 };

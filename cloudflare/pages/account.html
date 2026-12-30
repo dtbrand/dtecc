@@ -4139,6 +4139,15 @@
                                             '<span>Cancel</span>' +
                                         '</button>'
                                     ) : '') +
+                                    ((ord.active_return && ord.has_active_return) ? (
+                                        '<button type="button" data-view-ret-idx="' + idx + '" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:800; border-radius:8px; cursor:pointer; color:#065F46; border-color:#6EE7B7; background:#ECFDF5;">' +
+                                            '<span>' + escAcHtml(ord.active_return.rma_number || 'RMA') + ' • ' + escAcHtml(String(ord.active_return.status || 'requested').toUpperCase()) + '</span>' +
+                                        '</button>'
+                                    ) : ((st === 'delivered' || st === 'completed') && ord.return_window_open !== false) ? (
+                                        '<button type="button" data-ret-order-idx="' + idx + '" class="dt-btn-pale" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:0.75rem; font-weight:800; border-radius:8px; cursor:pointer; color:#065F46; border-color:#6EE7B7; background:#ECFDF5;">' +
+                                            '<span>Return / Exchange</span>' +
+                                        '</button>'
+                                    ) : '') +
                                 '</div>' +
                             '</div>' +
                         '</div>';
@@ -4148,9 +4157,28 @@
                     if (!listEl.__dtCancelDelegated) {
                         listEl.__dtCancelDelegated = true;
                         listEl.addEventListener('click', function(ev) {
-                            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-cancel-order]') : null;
-                            if (!btn || typeof window.cancelCustomerOrder !== 'function') return;
-                            window.cancelCustomerOrder(btn.getAttribute('data-cancel-order') || '', btn);
+                            var cancelBtn = ev.target && ev.target.closest ? ev.target.closest('[data-cancel-order]') : null;
+                            if (cancelBtn && typeof window.cancelCustomerOrder === 'function') {
+                                window.cancelCustomerOrder(cancelBtn.getAttribute('data-cancel-order') || '', cancelBtn);
+                                return;
+                            }
+                            var retBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ret-order-idx]') : null;
+                            if (retBtn && typeof window.dtOpenReturnEvidenceModal === 'function') {
+                                var rOrd = (window.DT_CUSTOMER_ORDERS || [])[Number(retBtn.getAttribute('data-ret-order-idx'))];
+                                if (rOrd) {
+                                    window.dtOpenReturnEvidenceModal(rOrd, {
+                                        onSubmitted: function () {
+                                            window.loadCustomerLiveOrders(phone || '');
+                                        },
+                                    });
+                                }
+                                return;
+                            }
+                            var pvBtn = ev.target && ev.target.closest ? ev.target.closest('[data-view-ret-idx]') : null;
+                            if (pvBtn && typeof window.dtOpenReturnProofViewer === 'function') {
+                                var pOrd = (window.DT_CUSTOMER_ORDERS || [])[Number(pvBtn.getAttribute('data-view-ret-idx'))];
+                                if (pOrd && pOrd.active_return) window.dtOpenReturnProofViewer(pOrd.active_return);
+                            }
                         });
                     }
                 })
@@ -6104,6 +6132,7 @@ window.DT_SAVED_ADDRESSES = [];
     <script src="/assets/js/dt-footer-live.js?v=suc17" defer></script>
 </footer>
     <script src="/assets/js/dt-pdf-invoice.js?v=uni3" defer></script>
+    <script src="/assets/js/dt-return-evidence.js?v=ret1" defer></script>
     <script>
     window.openCustomerOrderInvoice = function(idx, directPdf) {
         var list = Array.isArray(window.DT_CUSTOMER_ORDERS) ? window.DT_CUSTOMER_ORDERS : [];

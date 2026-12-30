@@ -663,15 +663,42 @@
                                     '<a href="/admin/orders/returns.php" style="font-size:12px;font-weight:800;color:#047857;text-decoration:none;">Manage RMAs &rarr;</a></div>' +
                                     oReturns
                                         .map(function (r) {
+                                            var evArr = Array.isArray(r.evidence) ? r.evidence : [];
+                                            var evPhotos = evArr.filter(function (x) { return x && x.slot !== 'unboxing_video'; });
+                                            var evVids = evArr.filter(function (x) { return x && x.slot === 'unboxing_video'; });
+                                            var evHtml = '';
+                                            if (evPhotos.length > 0 || evVids.length > 0) {
+                                                evHtml = '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #A7F3D0;">';
+                                                if (evPhotos.length > 0) {
+                                                    evHtml += '<div style="font-size:11px;font-weight:800;color:#065F46;text-transform:uppercase;margin-bottom:6px;">Uploaded Photos (' + evPhotos.length + ')</div>' +
+                                                        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px;">' +
+                                                        evPhotos.map(function (p) {
+                                                            return '<a href="' + esc(p.url || '') + '" target="_blank" rel="noopener noreferrer" style="display:block;border:1px solid #A7F3D0;border-radius:8px;overflow:hidden;text-decoration:none;background:#F8FAFC;">' +
+                                                                '<img src="' + esc(p.url || '') + '" alt="' + esc(p.label || p.slot) + '" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;" loading="lazy">' +
+                                                                '<div style="padding:4px 6px;font-size:10.5px;font-weight:700;color:#065F46;background:#ECFDF5;">' + esc(p.label || p.slot) + '</div></a>';
+                                                        }).join('') + '</div>';
+                                                }
+                                                if (evVids.length > 0) {
+                                                    evHtml += '<div style="font-size:11px;font-weight:800;color:#065F46;text-transform:uppercase;margin-bottom:5px;">Opening / Unboxing Video</div>' +
+                                                        evVids.map(function (v) {
+                                                            return '<video controls playsinline preload="metadata" src="' + esc(v.url || '') + '" style="width:100%;max-height:280px;border-radius:9px;background:#0f0d0a;border:1px solid #6EE7B7;display:block;"></video>' +
+                                                                '<div style="margin-top:4px;font-size:11px;color:#475569;">' + esc(v.label || 'Opening Video') +
+                                                                ' &bull; <a href="' + esc(v.url || '') + '" target="_blank" rel="noopener noreferrer" style="color:#047857;font-weight:700;">Open Full Video &rarr;</a></div>';
+                                                        }).join('');
+                                                }
+                                                evHtml += '</div>';
+                                            }
                                             return (
-                                                '<div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12.5px;">' +
+                                                '<div style="background:#FFFFFF;border:1px solid #A7F3D0;border-radius:8px;padding:10px 12px;margin-top:6px;font-size:12.5px;">' +
                                                 '<strong>RMA-' +
                                                 (1000 + Number(r.id || 0)) +
                                                 '</strong> &bull; <span style="text-transform:uppercase;font-weight:800;color:#065F46;">' +
                                                 esc(r.status || 'requested') +
-                                                '</span><div style="color:#334155;margin-top:2px;">' +
+                                                '</span>' +
+                                                (evArr.length > 0 ? ' &bull; <span style="font-size:11px;font-weight:800;color:#047857;background:#D1FAE5;padding:1px 6px;border-radius:999px;">' + evPhotos.length + 'P + ' + evVids.length + 'V Proofs</span>' : '') +
+                                                '<div style="color:#334155;margin-top:3px;">' +
                                                 esc(r.reason || '') +
-                                                '</div></div>'
+                                                '</div>' + evHtml + '</div>'
                                             );
                                         })
                                         .join('') +

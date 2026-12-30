@@ -274,7 +274,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-29-v39';
+const RUNTIME_SCHEMA_VERSION = '2026-12-30-v40';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -394,6 +394,8 @@ export async function ensureRuntimeSchema(env) {
         "ALTER TABLE curated_collections ADD COLUMN end_date TEXT DEFAULT ''",
         "ALTER TABLE returns ADD COLUMN qc_status TEXT DEFAULT 'pending'",
         "ALTER TABLE returns ADD COLUMN notes TEXT DEFAULT ''",
+        "ALTER TABLE returns ADD COLUMN request_type TEXT DEFAULT 'Return'",
+        "ALTER TABLE returns ADD COLUMN evidence_json TEXT DEFAULT '[]'",
         "ALTER TABLE categories ADD COLUMN short_desc TEXT DEFAULT ''",
         'ALTER TABLE categories ADD COLUMN parent_id INTEGER DEFAULT 0',
         'ALTER TABLE categories ADD COLUMN is_featured INTEGER DEFAULT 0',
@@ -2391,6 +2393,7 @@ export async function enrichB2bOrders(env, rawOrders) {
 
     const shipmentsByOrd = new Map();
     const shipLogsByOrd = new Map();
+    const returnsByOrd = new Map();
     const orderNums = Array.from(
         new Set(
             orders
@@ -2405,12 +2408,16 @@ export async function enrichB2bOrders(env, rawOrders) {
     for (let i = 0; i < orderNums.length; i += 40) {
         const chunk = orderNums.slice(i, i + 40);
         const ph = chunk.map(() => '?').join(',');
-        const [shipRes, logRes] = await Promise.all([
+        const [shipRes, logRes, retRes] = await Promise.all([
             env.DB.prepare(`SELECT * FROM shipments WHERE UPPER(order_number) IN (${ph}) ORDER BY id DESC`)
                 .bind(...chunk)
                 .all()
                 .catch(() => ({ results: [] })),
             env.DB.prepare(`SELECT * FROM shipping_audit_logs WHERE UPPER(order_number) IN (${ph}) ORDER BY id ASC`)
+                .bind(...chunk)
+                .all()
+                .catch(() => ({ results: [] })),
+            env.DB.prepare(`SELECT * FROM returns WHERE UPPER(order_number) IN (${ph}) ORDER BY id DESC`)
                 .bind(...chunk)
                 .all()
                 .catch(() => ({ results: [] })),
@@ -2420,6 +2427,28 @@ export async function enrichB2bOrders(env, rawOrders) {
                 .trim()
                 .toUpperCase();
             if (key && !shipmentsByOrd.has(key)) shipmentsByOrd.set(key, sh);
+        }
+        for (const rr of retRes.results || []) {
+            const key = String(rr.order_number || '')
+                .trim()
+                .toUpperCase();
+            if (!key || returnsByOrd.has(key)) continue;
+            let evArr = [];
+            try {
+                const p = JSON.parse(rr.evidence_json || '[]');
+                if (Array.isArray(p)) evArr = p;
+            } catch {}
+            returnsByOrd.set(key, {
+                id: Number(rr.id || 0),
+                rma_number: `RMA-${1000 + Number(rr.id || 0)}`,
+                request_type: rr.request_type || (String(rr.reason || '').toLowerCase().startsWith('exchange') ? 'Exchange' : 'Return'),
+                status: rr.status || 'requested',
+                reason: rr.reason || '',
+                refund_amount: Number(rr.refund_amount || 0),
+                evidence: evArr,
+                evidence_count: evArr.length,
+                created_at: rr.created_at || '',
+            });
         }
         for (const lg of logRes.results || []) {
             const key = String(lg.order_number || '')
@@ -2731,11 +2760,16 @@ export async function enrichB2bOrders(env, rawOrders) {
             }
         }
 
+        const activeRet = returnsByOrd.get(String(orderNumber || '').toUpperCase()) || null;
         return {
             ...ord,
             db_id: oid,
             id: orderNumber,
             order_number: orderNumber,
+            active_return: activeRet,
+            has_active_return: Boolean(
+                activeRet && !['rejected', 'cancelled'].includes(String(activeRet.status || '').toLowerCase())
+            ),
             is_reseller_dropship: isResellerDropship,
             shipping_name: String(ord.customer_name || '').trim(),
             shipping_phone: String(ord.customer_phone || '').trim(),

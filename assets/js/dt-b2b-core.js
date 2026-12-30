@@ -4245,6 +4245,23 @@
     }
 
     function renderOrderActionButton(o, channel, compact) {
+        if (o && o.active_return && o.has_active_return) {
+            var ar = o.active_return;
+            var evCnt = Array.isArray(ar.evidence) ? ar.evidence.length : Number(ar.evidence_count || 0);
+            var pCnt = Array.isArray(ar.evidence) ? ar.evidence.filter(function (x) { return x && x.slot !== 'unboxing_video'; }).length : 0;
+            var vCnt = Array.isArray(ar.evidence) ? ar.evidence.filter(function (x) { return x && x.slot === 'unboxing_video'; }).length : 0;
+            var oKeyR = esc(String(o.order_number || o.id || '').trim());
+            var proofLbl = evCnt > 0 ? pCnt + 'P+' + vCnt + 'V' : String(ar.status || 'OPEN').toUpperCase();
+            return (
+                '<button type="button" class="dt-ord-act-btn is-return' +
+                (compact ? ' is-compact' : '') +
+                '" style="background:#ecfdf5;border-color:#16a34a;color:#065f46;" data-order-key="' +
+                oKeyR +
+                '" onclick="event.stopPropagation();window.dtViewOrderReturnProofs(this)">' +
+                '<span>' + esc(ar.rma_number || 'RMA') + '</span>' +
+                '<em class="dt-ord-act-hint">' + esc(proofLbl) + '</em></button>'
+            );
+        }
         var act = getOrderLifecycleAction(o);
         var oKeyAttr = esc(act.orderKey || '');
         var chAttr = esc(channel || detectChannel());
@@ -4454,6 +4471,19 @@
     function openOrderReturnModal(orderObj, channel) {
         closeLifecycleModal();
         if (!orderObj) return;
+        var act = getOrderLifecycleAction(orderObj);
+        if (typeof window.dtOpenReturnEvidenceModal === 'function') {
+            window.dtOpenReturnEvidenceModal(orderObj, {
+                hint: act.hint || '',
+                onSubmitted: function (resData) {
+                    refreshDashboardLive(channel || detectChannel(), { quiet: false });
+                    if (resData && resData.ticket_code && typeof window.switchWsTab === 'function') {
+                        window.switchWsTab('support');
+                    }
+                },
+            });
+            return;
+        }
         var ordNo = String(orderObj.order_number || orderObj.id || '').trim();
         var act = getOrderLifecycleAction(orderObj);
         var reqType = 'Return';
@@ -4570,6 +4600,17 @@
                 });
         });
     }
+
+    window.dtViewOrderReturnProofs = function (btnEl) {
+        if (!btnEl) return;
+        var key = btnEl.getAttribute('data-order-key') || '';
+        var ord = getOrderByKey(key);
+        if (ord && ord.active_return && typeof window.dtOpenReturnProofViewer === 'function') {
+            window.dtOpenReturnProofViewer(ord.active_return);
+        } else if (typeof window.showWsToast === 'function') {
+            window.showWsToast('Return proof details not available yet.', 'error');
+        }
+    };
 
     window.dtHandleOrderLifecycle = function (btnEl, kind) {
         if (!btnEl) return;

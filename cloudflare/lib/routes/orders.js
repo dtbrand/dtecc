@@ -19,7 +19,87 @@ import {
     sha256Hex,
 } from '../utils.js';
 import { directUpiAdminSummary, directUpiTracking, isDirectUpi, ownsPayment } from '../direct-upi.js';
-import { sendTransactionalEmail } from '../storage.js';
+import {
+    completeChunkedUpload,
+    getChunkedUploadSession,
+    initChunkedUpload,
+    putChunkedUploadPart,
+    sendTransactionalEmail,
+    storeCloudObject,
+} from '../storage.js';
+
+const RETURN_EVIDENCE_SLOTS = ['parcel_label', 'product_full', 'defect_detail', 'unboxing_video'];
+const RETURN_SLOT_LABELS = {
+    parcel_label: 'Packed Parcel + Label',
+    product_full: 'Full Product Photo',
+    defect_detail: 'Damage / Size / Color Photo',
+    unboxing_video: 'Opening / Unboxing Video',
+};
+const RETURN_PHOTO_MAX_BYTES = 10 * 1024 * 1024; // 10 MB per photo
+const RETURN_VIDEO_MAX_BYTES = 60 * 1024 * 1024; // 60 MB per unboxing video
+const RETURN_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB chunks for slow-net mobile video uploads
+
+function detectEvidenceMime(u8, expectVideo) {
+    if (!u8 || u8.byteLength < 12) return null;
+    if (!expectVideo) {
+        // JPEG: FF D8 FF
+        if (u8[0] === 0xff && u8[1] === 0xd8 && u8[2] === 0xff) {
+            return { mime: 'image/jpeg', ext: 'jpg' };
+        }
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if (u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4e && u8[3] === 0x47) {
+            return { mime: 'image/png', ext: 'png' };
+        }
+        // WebP: RIFF....WEBP
+        if (
+            u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46 &&
+            u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50
+        ) {
+            return { mime: 'image/webp', ext: 'webp' };
+        }
+        return null;
+    }
+    // WebM/MKV: 1A 45 DF A3
+    if (u8[0] === 0x1a && u8[1] === 0x45 && u8[2] === 0xdf && u8[3] === 0xa3) {
+        return { mime: 'video/webm', ext: 'webm' };
+    }
+    // MP4 / MOV: 'ftyp' at offset 4
+    if (u8[4] === 0x66 && u8[5] === 0x74 && u8[6] === 0x79 && u8[7] === 0x70) {
+        const brand = String.fromCharCode(u8[8], u8[9], u8[10], u8[11]).toLowerCase();
+        if (brand.startsWith('qt')) return { mime: 'video/quicktime', ext: 'mov' };
+        return { mime: 'video/mp4', ext: 'mp4' };
+    }
+    return null;
+}
+
+function parseEvidenceList(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (!raw || typeof raw !== 'string') return [];
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function safeOrdFolder(orderNumber) {
+    return String(orderNumber || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '');
+}
+
+function randomHex16() {
+    const b = new Uint8Array(8);
+    crypto.getRandomValues(b);
+    return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function ensureReturnEvidenceColumns(env) {
+    await env.DB.prepare("ALTER TABLE returns ADD COLUMN request_type TEXT DEFAULT 'Return'").run().catch(() => null);
+    await env.DB.prepare("ALTER TABLE returns ADD COLUMN evidence_json TEXT DEFAULT '[]'").run().catch(() => null);
+}
 
 export async function handleOrderRoutes(request, url, env, session, deps) {
     const {
@@ -247,7 +327,10 @@ async function handleOrders(request, url, env, session) {
                     customer_orders_count: Number(cntRes?.cnt || customerMeta?.total_orders || 1),
                     notes_arr: parsedNotes.length > 0 ? parsedNotes : ord.notes ? [String(ord.notes)] : [],
                     items: enrichedItems,
-                    returns: linkedReturnsRes.results || [],
+                    returns: (linkedReturnsRes.results || []).map((r) => {
+                        const ev = parseEvidenceList(r.evidence_json);
+                        return { ...r, rma_number: `RMA-${1000 + Number(r.id || 0)}`, evidence: ev, evidence_count: ev.length };
+                    }),
                     support_tickets: linkedTicketsRes.results || [],
                     audit_logs: session.isAdmin ? mergedAuditLogs.slice(0, 30) : linkedAuditRes.results || [],
                     ...(session.isAdmin ? { payment_tx: payTxRes || null, payment_review: paymentReview || null } : {}),
@@ -291,7 +374,16 @@ async function handleOrders(request, url, env, session) {
                  LEFT JOIN orders o ON UPPER(r.order_number) = UPPER(o.order_number)
                  ORDER BY r.id DESC LIMIT 200`
             ).all();
-            const rList = retRes.results || [];
+            const rList = (retRes.results || []).map((rr) => {
+                const ev = parseEvidenceList(rr.evidence_json);
+                return {
+                    ...rr,
+                    rma_number: `RMA-${1000 + Number(rr.id || 0)}`,
+                    request_type: rr.request_type || (String(rr.reason || '').toLowerCase().startsWith('exchange') ? 'Exchange' : 'Return'),
+                    evidence: ev,
+                    evidence_count: ev.length,
+                };
+            });
             const rStats = { total: rList.length, requested: 0, approved: 0, restocked: 0, rejected: 0, completed: 0, pending: 0 };
             for (const rr of rList) {
                 const st = String(rr.status || 'requested').toLowerCase();
@@ -355,8 +447,263 @@ async function handleOrders(request, url, env, session) {
     }
 
     if (request.method === 'POST') {
+        const ctHeader = String(request.headers.get('content-type') || '').toLowerCase();
+        const urlAction = String(url.searchParams.get('action') || '').trim();
+
+        // Real multipart evidence upload for Return & Exchange (handled before readRequestBody consumes stream)
+        if (ctHeader.includes('multipart/form-data') && (urlAction === 'return_upload_evidence' || urlAction === 'return_upload_part')) {
+            if (!session.isAdmin) {
+                if (!session.user) {
+                    return jsonResponse({ success: false, error: 'unauthorized', message: 'Sign in required to upload proof.' }, 401);
+                }
+            }
+            let formData;
+            try {
+                formData = await request.formData();
+            } catch {
+                return jsonResponse({ success: false, message: 'Invalid multipart upload payload.' }, 400);
+            }
+            const csrfToken = String(formData.get('csrf_token') || request.headers.get('x-csrf-token') || '').trim();
+            if (!session.isAdmin) {
+                const clonedReq = new Request(request.url, {
+                    method: 'POST',
+                    headers: {
+                        ...Object.fromEntries(request.headers.entries()),
+                        'x-csrf-token': csrfToken,
+                    },
+                });
+                const csrfErr = await verifyAdminCsrf(clonedReq, url, env, session);
+                if (csrfErr) return csrfErr;
+            }
+            const orderKey = String(formData.get('order_id') || formData.get('order_number') || '').trim();
+            if (!orderKey) return jsonResponse({ success: false, message: 'Order ID is required.' }, 400);
+            const ord = await env.DB.prepare(
+                'SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+            )
+                .bind(Number(orderKey) || -1, orderKey)
+                .first();
+            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (!session.isAdmin) {
+                const uPhone = normalizePhone10(session.user.phone);
+                const ownerMatch = isDirectUpi(ord.payment_method)
+                    ? ownsPayment(session, ord)
+                    : Number(ord.customer_id) === Number(session.user.id) ||
+                      (uPhone.length === 10 && normalizePhone10(ord.customer_phone) === uPhone);
+                if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+                const curFul = String(ord.fulfillment_status || ord.order_status || '').trim().toLowerCase();
+                if (curFul !== 'delivered' && curFul !== 'completed') {
+                    return jsonResponse({ success: false, message: 'Proof upload is available only after delivery.' }, 409);
+                }
+            }
+            const ordFolder = safeOrdFolder(ord.order_number);
+
+            if (urlAction === 'return_upload_part') {
+                const uploadId = String(formData.get('upload_id') || '').trim();
+                const chunkIndex = Number(formData.get('chunk_index'));
+                const chunkFile = formData.get('chunk') || formData.get('file');
+                if (!uploadId || !Number.isInteger(chunkIndex) || chunkIndex < 0 || !chunkFile || typeof chunkFile.arrayBuffer !== 'function') {
+                    return jsonResponse({ success: false, message: 'upload_id, chunk_index and chunk file are required.' }, 400);
+                }
+                const upSess = await getChunkedUploadSession(env, uploadId);
+                if (!upSess) {
+                    return jsonResponse({ success: false, message: 'Upload session expired. Please retry.' }, 404);
+                }
+                if (!String(upSess.fileKey || '').startsWith(`returns/${ordFolder}/`)) {
+                    return jsonResponse({ success: false, message: 'Upload session does not match this order.' }, 403);
+                }
+                if (!session.isAdmin && String(upSess.uploadedBy || '') !== `user:${session.user.id}`) {
+                    return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+                }
+                const chunkBytes = new Uint8Array(await chunkFile.arrayBuffer());
+                if (chunkIndex === 0) {
+                    const detected = detectEvidenceMime(chunkBytes, true);
+                    if (!detected) {
+                        return jsonResponse({ success: false, message: 'Invalid video file. Please upload a clear MP4, WebM or MOV video.' }, 415);
+                    }
+                }
+                try {
+                    const partRes = await putChunkedUploadPart(env, upSess, chunkIndex, chunkBytes);
+                    return jsonResponse({ success: true, ...partRes });
+                } catch (err) {
+                    return jsonResponse({ success: false, message: err?.message || 'Chunk upload failed.' }, 400);
+                }
+            }
+
+            // Single-shot upload for photos (<=10MB) and short videos (<=6MB)
+            const slot = String(formData.get('slot') || '').trim().toLowerCase();
+            if (!RETURN_EVIDENCE_SLOTS.includes(slot)) {
+                return jsonResponse({ success: false, message: 'Invalid proof slot.' }, 400);
+            }
+            const fileObj = formData.get('file');
+            if (!fileObj || typeof fileObj.arrayBuffer !== 'function') {
+                return jsonResponse({ success: false, message: 'Please attach a photo or video file.' }, 400);
+            }
+            const expectVideo = slot === 'unboxing_video';
+            const maxBytes = expectVideo ? RETURN_VIDEO_MAX_BYTES : RETURN_PHOTO_MAX_BYTES;
+            if (Number(fileObj.size || 0) <= 0) {
+                return jsonResponse({ success: false, message: 'Selected file is empty.' }, 400);
+            }
+            if (Number(fileObj.size || 0) > maxBytes) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message: expectVideo
+                            ? 'Opening video must be under 60 MB.'
+                            : 'Each photo must be under 10 MB.',
+                    },
+                    413
+                );
+            }
+            const bytes = new Uint8Array(await fileObj.arrayBuffer());
+            if (bytes.byteLength > maxBytes) {
+                return jsonResponse({ success: false, message: 'File exceeds allowed limit.' }, 413);
+            }
+            const detected = detectEvidenceMime(bytes, expectVideo);
+            if (!detected) {
+                return jsonResponse(
+                    {
+                        success: false,
+                        message: expectVideo
+                            ? 'Invalid video format. Please select MP4, WebM, or MOV video.'
+                            : 'Invalid image format. Please select a clear JPG, PNG, or WebP photo.',
+                    },
+                    415
+                );
+            }
+            const fileKey = `returns/${ordFolder}/${slot}-${randomHex16()}.${detected.ext}`;
+            const origName = String(fileObj.name || `${slot}.${detected.ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+            const stored = await storeCloudObject(env, {
+                fileKey,
+                filename: origName,
+                bytes,
+                contentType: detected.mime,
+                uploadedBy: session.isAdmin ? `admin:${session.admin?.email || 'admin'}` : `user:${session.user.id}`,
+            });
+            return jsonResponse({
+                success: true,
+                slot,
+                label: RETURN_SLOT_LABELS[slot],
+                file_key: stored.file_key,
+                url: stored.url,
+                content_type: stored.content_type,
+                size_bytes: stored.size_bytes,
+                filename: stored.filename,
+                storage_backend: stored.storage_backend,
+            });
+        }
+
         const body = await readRequestBody(request);
-        const action = String(body.action || 'create').trim();
+        const action = String(body.action || urlAction || 'create').trim();
+
+        if (action === 'return_upload_init') {
+            if (!session.isAdmin) {
+                const csrfErr = await verifyAdminCsrf(request, url, env, session);
+                if (csrfErr) return csrfErr;
+                if (!session.user) {
+                    return jsonResponse({ success: false, error: 'unauthorized', message: 'Sign in required.' }, 401);
+                }
+            }
+            const orderKey = String(body.order_id || body.order_number || '').trim();
+            const slot = String(body.slot || 'unboxing_video').trim().toLowerCase();
+            const totalSize = Number(body.total_size || 0);
+            const rawMime = String(body.content_type || 'video/mp4').split(';')[0].trim().toLowerCase();
+            if (!orderKey) return jsonResponse({ success: false, message: 'Order ID required.' }, 400);
+            if (slot !== 'unboxing_video') return jsonResponse({ success: false, message: 'Chunked upload is for opening video.' }, 400);
+            const allowedVideoMimes = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+            const ext = allowedVideoMimes[rawMime];
+            if (!ext) {
+                return jsonResponse({ success: false, message: 'Please upload MP4, WebM or MOV video.' }, 415);
+            }
+            if (!Number.isFinite(totalSize) || totalSize <= 0 || totalSize > RETURN_VIDEO_MAX_BYTES) {
+                return jsonResponse({ success: false, message: 'Opening video must be between 1 byte and 60 MB.' }, 413);
+            }
+            const ord = await env.DB.prepare(
+                'SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+            )
+                .bind(Number(orderKey) || -1, orderKey)
+                .first();
+            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (!session.isAdmin) {
+                const uPhone = normalizePhone10(session.user.phone);
+                const ownerMatch = isDirectUpi(ord.payment_method)
+                    ? ownsPayment(session, ord)
+                    : Number(ord.customer_id) === Number(session.user.id) ||
+                      (uPhone.length === 10 && normalizePhone10(ord.customer_phone) === uPhone);
+                if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            const ordFolder = safeOrdFolder(ord.order_number);
+            const totalChunks = Math.ceil(totalSize / RETURN_CHUNK_BYTES);
+            const fileKey = `returns/${ordFolder}/unboxing_video-${randomHex16()}.${ext}`;
+            const origName = String(body.filename || `opening-video.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+            const upSess = await initChunkedUpload(env, {
+                fileKey,
+                filename: origName,
+                contentType: rawMime,
+                totalSize,
+                totalChunks,
+                chunkSize: RETURN_CHUNK_BYTES,
+                uploadedBy: session.isAdmin ? `admin:${session.admin?.email || 'admin'}` : `user:${session.user.id}`,
+            });
+            return jsonResponse({
+                success: true,
+                upload_id: upSess.uploadId,
+                file_key: upSess.fileKey,
+                chunk_size: RETURN_CHUNK_BYTES,
+                total_chunks: totalChunks,
+                storage_backend: upSess.backend,
+            });
+        }
+
+        if (action === 'return_upload_complete') {
+            if (!session.isAdmin) {
+                const csrfErr = await verifyAdminCsrf(request, url, env, session);
+                if (csrfErr) return csrfErr;
+                if (!session.user) {
+                    return jsonResponse({ success: false, error: 'unauthorized', message: 'Sign in required.' }, 401);
+                }
+            }
+            const uploadId = String(body.upload_id || '').trim();
+            const orderKey = String(body.order_id || body.order_number || '').trim();
+            if (!uploadId || !orderKey) {
+                return jsonResponse({ success: false, message: 'upload_id and order_id are required.' }, 400);
+            }
+            const ord = await env.DB.prepare(
+                'SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1'
+            )
+                .bind(Number(orderKey) || -1, orderKey)
+                .first();
+            if (!ord) return jsonResponse({ success: false, message: 'Order not found.' }, 404);
+            if (!session.isAdmin) {
+                const uPhone = normalizePhone10(session.user.phone);
+                const ownerMatch = isDirectUpi(ord.payment_method)
+                    ? ownsPayment(session, ord)
+                    : Number(ord.customer_id) === Number(session.user.id) ||
+                      (uPhone.length === 10 && normalizePhone10(ord.customer_phone) === uPhone);
+                if (!ownerMatch) return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            const upSess = await getChunkedUploadSession(env, uploadId);
+            if (!upSess) {
+                return jsonResponse({ success: false, message: 'Upload session expired or not found.' }, 404);
+            }
+            const ordFolder = safeOrdFolder(ord.order_number);
+            if (!String(upSess.fileKey || '').startsWith(`returns/${ordFolder}/`)) {
+                return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            if (!session.isAdmin && String(upSess.uploadedBy || '') !== `user:${session.user.id}`) {
+                return jsonResponse({ success: false, message: 'Access denied.' }, 403);
+            }
+            try {
+                const stored = await completeChunkedUpload(env, upSess);
+                return jsonResponse({
+                    success: true,
+                    slot: 'unboxing_video',
+                    label: RETURN_SLOT_LABELS.unboxing_video,
+                    ...stored,
+                });
+            } catch (err) {
+                return jsonResponse({ success: false, message: err?.message || 'Could not finalize video upload.' }, 400);
+            }
+        }
 
         if (action === 'update_status') {
             const deny = requireAdmin(session, 'update order status');
@@ -767,12 +1114,60 @@ async function handleOrders(request, url, env, session) {
                     message: `A ${reqType} request (RMA-${1000 + Number(existingRma.id)}) is already active for this order.`,
                 });
             }
+            const ordFolder = safeOrdFolder(ord.order_number);
+            const rawEvidence = Array.isArray(body.evidence) ? body.evidence : parseEvidenceList(body.evidence_json);
+            const cleanEvidence = [];
+            const seenSlots = new Set();
+            for (const ev of rawEvidence) {
+                if (!ev || typeof ev !== 'object') continue;
+                const sl = String(ev.slot || '').trim().toLowerCase();
+                const fk = String(ev.file_key || '').trim();
+                if (!RETURN_EVIDENCE_SLOTS.includes(sl)) continue;
+                // Strict IDOR guard: file_key MUST live inside this exact order's private returns/<ORD>/ prefix
+                if (
+                    !fk ||
+                    fk.includes('..') ||
+                    !fk.startsWith(`returns/${ordFolder}/`) ||
+                    !/^[A-Za-z0-9/_.-]+$/.test(fk)
+                ) {
+                    return jsonResponse({ success: false, message: 'Invalid evidence file reference.' }, 400);
+                }
+                if (seenSlots.has(sl)) continue;
+                seenSlots.add(sl);
+                cleanEvidence.push({
+                    slot: sl,
+                    label: RETURN_SLOT_LABELS[sl] || sl,
+                    file_key: fk,
+                    url: `/media/${encodeURIComponent(fk)}`,
+                    content_type: String(ev.content_type || (sl === 'unboxing_video' ? 'video/mp4' : 'image/jpeg')).slice(0, 60),
+                    size_bytes: Math.max(0, Number(ev.size_bytes || 0)),
+                    filename: String(ev.filename || '').replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 80),
+                });
+            }
+            if (!session.isAdmin) {
+                const missingSlots = RETURN_EVIDENCE_SLOTS.filter((sl) => !seenSlots.has(sl));
+                if (missingSlots.length > 0) {
+                    const missingLabels = missingSlots.map((sl) => RETURN_SLOT_LABELS[sl]).join(', ');
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'missing_evidence',
+                            missing_slots: missingSlots,
+                            message: `Please upload all required proofs first: ${missingLabels}.`,
+                        },
+                        400
+                    );
+                }
+            }
+            await ensureReturnEvidenceColumns(env);
+            const evJson = JSON.stringify(cleanEvidence);
+            const evNote = cleanEvidence.length > 0 ? ` [${cleanEvidence.filter((e) => e.slot !== 'unboxing_video').length} Photos + ${cleanEvidence.filter((e) => e.slot === 'unboxing_video').length} Opening Video]` : '';
             const fullReason = `${reqType}: ${reasonRaw}${noteRaw ? ' — ' + noteRaw : ''}`.slice(0, 500);
             const refundAmt = reqType === 'Return' ? Math.max(0, Number(ord.total_amount || 0)) : 0;
             const ins = await env.DB.prepare(
-                'INSERT INTO returns (order_number, customer_phone, reason, refund_amount, status) VALUES (?, ?, ?, ?, ?)'
+                'INSERT INTO returns (order_number, customer_phone, reason, refund_amount, status, request_type, evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?)'
             )
-                .bind(ord.order_number, String(ord.customer_phone || session.user?.phone || ''), fullReason, refundAmt, 'requested')
+                .bind(ord.order_number, String(ord.customer_phone || session.user?.phone || ''), fullReason, refundAmt, 'requested', reqType, evJson)
                 .run();
             const rid = Number(ins.meta?.last_row_id || 0);
             const rmaNumber = `RMA-${1000 + rid}`;
@@ -788,7 +1183,7 @@ async function handleOrders(request, url, env, session) {
                 const tIns = await env.DB.prepare(
                     "INSERT INTO support_tickets (ticket_code, customer_id, channel, order_number, category, message, status) VALUES (?, ?, ?, ?, 'Return & Exchange', ?, 'In Progress')"
                 )
-                    .bind(tmpCode, cid, normCh, ord.order_number, `[${rmaNumber}] ${fullReason}`)
+                    .bind(tmpCode, cid, normCh, ord.order_number, `[${rmaNumber}] ${fullReason}${evNote}`)
                     .run()
                     .catch(() => null);
                 const tid = Number(tIns?.meta?.last_row_id || 0);
@@ -801,7 +1196,7 @@ async function handleOrders(request, url, env, session) {
                     await env.DB.prepare(
                         "INSERT INTO support_messages (ticket_id, sender_role, sender_id, sender_name, message, is_internal, delivery_status) VALUES (?, 'customer', ?, ?, ?, 0, 'received')"
                     )
-                        .bind(tid, cid, String(session.user?.name || ord.customer_name || 'Partner'), `[${rmaNumber}] ${fullReason}`)
+                        .bind(tid, cid, String(session.user?.name || ord.customer_name || 'Partner'), `[${rmaNumber}] ${fullReason}${evNote}`)
                         .run()
                         .catch(() => {});
                 }
@@ -812,13 +1207,13 @@ async function handleOrders(request, url, env, session) {
                 'return_request',
                 'return',
                 rid,
-                `${rmaNumber} for ${ord.order_number}: ${fullReason}`,
+                `${rmaNumber} for ${ord.order_number}: ${fullReason}${evNote}`,
                 request
             );
             await pushNotification(env, {
                 type: 'alert',
                 title: `New ${reqType} Request (${rmaNumber})`,
-                message: `Order #${ord.order_number} (${ord.customer_name || 'Partner'}) — ${fullReason}`,
+                message: `Order #${ord.order_number} (${ord.customer_name || 'Partner'}) — ${fullReason}${evNote}`,
                 link: `/admin/orders/returns.php`,
             });
             if (cid > 0) {
