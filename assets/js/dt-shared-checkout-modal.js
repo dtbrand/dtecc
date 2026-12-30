@@ -120,6 +120,9 @@
                             var nextAddrSig = JSON.stringify(window.DT_SAVED_ADDRESSES || []);
                             var manualForm = document.getElementById('coManualAddressForm');
                             var userAddingManual = !!(manualForm && manualForm.style.display === 'block' && Object.keys(coUserEditedFields).length > 0);
+                            if (coCustomSession && coCustomSession.customer) {
+                                return true;
+                            }
                             if (nextUserSig !== prevUserSig || nextAddrSig !== prevAddrSig) {
                                 syncCheckoutAuthUser(true, !userAddingManual && nextAddrSig !== prevAddrSig);
                             }
@@ -202,10 +205,11 @@
         syncCheckoutAuthUser(false, !isCustom);
         if (isCustom && customOpts.customer) {
             var cObj = customOpts.customer;
-            var manualForm = document.getElementById('coManualAddressForm');
-            if (manualForm) manualForm.style.display = 'block';
-            var saveRow = document.getElementById('coSaveAddressRow');
-            if (saveRow && customOpts.skipSaveAddress) saveRow.style.display = 'none';
+            var cPhone = String(cObj.phone || cObj.mobile || '').replace(/\D+/g, '').slice(-10);
+            var cPin = String(cObj.pincode || '').replace(/\D+/g, '').slice(0, 6);
+            var cAddr = String(cObj.address || '').trim();
+            var cCity = String(cObj.city || '').trim();
+            var cState = String(cObj.state || '').trim();
             var setCoVal = function(id, val, markEdited) {
                 var field = document.getElementById(id);
                 if (field && val != null && String(val).trim() !== '') {
@@ -214,16 +218,30 @@
                 }
             };
             setCoVal('coFullName', cObj.name, true);
-            setCoVal('coWhatsApp', String(cObj.phone || cObj.mobile || '').replace(/\D+/g, '').slice(-10), true);
+            setCoVal('coWhatsApp', cPhone, true);
             setCoVal('coEmail', cObj.email || '', true);
-            setCoVal('coAddress', cObj.address || '', true);
-            setCoVal('coCity', cObj.city || '', true);
-            if (cObj.state) {
-                setCoStateValue(cObj.state);
+            setCoVal('coAddress', cAddr, true);
+            setCoVal('coCity', cCity, true);
+            if (cState) {
+                setCoStateValue(cState);
                 coUserEditedFields.coState = true;
             }
-            setCoVal('coPincode', String(cObj.pincode || '').replace(/\D+/g, '').slice(0, 6), true);
+            setCoVal('coPincode', cPin, true);
             setCoVal('coNote', customOpts.note || '', true);
+
+            // Render ONLY the selected CRM customer's single clean card (hide reseller's own saved cards & editable form!)
+            renderQuickOrderCustomerCard(cObj, cPhone, cAddr, cCity, cState, cPin);
+            var hasCompleteAddr = Boolean(cAddr && cPin.length >= 6);
+            var manualForm = document.getElementById('coManualAddressForm');
+            if (manualForm) manualForm.style.display = hasCompleteAddr ? 'none' : 'block';
+            var saveRow = document.getElementById('coSaveAddressRow');
+            if (saveRow) saveRow.style.display = 'none';
+            var newBtn = document.getElementById('coNewAddressBtn');
+            var newTxt = document.getElementById('coNewAddressBtnText');
+            var newIco = document.getElementById('coNewAddressBtnIcon');
+            if (newBtn) newBtn.style.display = 'inline-flex';
+            if (newTxt) newTxt.textContent = hasCompleteAddr ? 'Edit Address' : 'Done Editing';
+            if (newIco) newIco.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
             window.renderCheckoutItems();
         }
         refreshCheckoutFromSql();
@@ -313,6 +331,41 @@
         if (shouldRenderAddrs !== false) {
             renderCustomerAddresses();
         }
+    }
+
+    function renderQuickOrderCustomerCard(cObj, cPhone, cAddr, cCity, cState, cPin) {
+        var savedSec = document.getElementById('coSavedAddressesSection');
+        var countPill = document.getElementById('coSavedCountPill');
+        var grid = document.getElementById('coSavedAddressesGrid');
+        if (!savedSec || !grid) return;
+        var loc = [cCity, cState].filter(Boolean).join(', ') + (cPin ? ' - ' + cPin : '');
+        savedSec.style.display = 'block';
+        if (countPill) countPill.textContent = 'CUSTOMER';
+        grid.innerHTML =
+            '<div class="co-address-card selected" data-qo-cust-card="1">' +
+                '<div class="co-address-card-top">' +
+                    '<div class="co-address-card-recipient">' +
+                        '<span class="co-address-radio"><span class="co-address-radio-inner"></span></span>' +
+                        '<span>' + escapeHtml(cObj.name || 'Customer') + '</span>' +
+                    '</div>' +
+                    '<div class="co-address-badges">' +
+                        '<span class="co-addr-badge default">CUSTOMER</span>' +
+                        '<span class="co-addr-badge shipping">DELIVER TO</span>' +
+                    '</div>' +
+                '</div>' +
+                (cPhone
+                    ? '<div class="co-address-card-phone">' +
+                        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>' +
+                        '<span>+91 ' + escapeHtml(cPhone) + '</span>' +
+                      '</div>'
+                    : '') +
+                '<div class="co-address-card-body">' + escapeHtml(cAddr || 'Enter delivery address') + '</div>' +
+                (loc ? '<div class="co-address-card-loc">' + escapeHtml(loc) + '</div>' : '') +
+                '<div class="co-address-card-selected-bar">' +
+                    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
+                    '<span>Selected for Delivery</span>' +
+                '</div>' +
+            '</div>';
     }
 
     function renderCustomerAddresses() {
@@ -457,6 +510,28 @@
     window.coToggleNewAddress = function() {
         var manualForm = document.getElementById('coManualAddressForm');
         var isFormVisible = manualForm && manualForm.style.display === 'block';
+
+        // In Reseller Quick Order mode, toggle editing the customer's address without clearing it or leaking reseller addresses
+        if (coCustomSession && coCustomSession.customer) {
+            var qTxt = document.getElementById('coNewAddressBtnText');
+            var saveR = document.getElementById('coSaveAddressRow');
+            if (saveR) saveR.style.display = 'none';
+            if (isFormVisible) {
+                var cObj = coCustomSession.customer;
+                cObj.address = (document.getElementById('coAddress') || {}).value || cObj.address || '';
+                cObj.city = (document.getElementById('coCity') || {}).value || cObj.city || '';
+                cObj.state = (document.getElementById('coState') || {}).value || cObj.state || '';
+                cObj.pincode = String((document.getElementById('coPincode') || {}).value || cObj.pincode || '').replace(/\D+/g, '').slice(0, 6);
+                renderQuickOrderCustomerCard(cObj, String(cObj.phone || cObj.mobile || '').replace(/\D+/g, '').slice(-10), cObj.address, cObj.city, cObj.state, cObj.pincode);
+                if (manualForm) manualForm.style.display = 'none';
+                if (qTxt) qTxt.textContent = 'Edit Address';
+                window.renderCheckoutItems();
+            } else {
+                if (manualForm) manualForm.style.display = 'block';
+                if (qTxt) qTxt.textContent = 'Done Editing';
+            }
+            return;
+        }
 
         var grid = document.getElementById('coSavedAddressesGrid');
         if (isFormVisible) {
