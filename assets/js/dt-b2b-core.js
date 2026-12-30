@@ -165,19 +165,40 @@
         if (mBal) mBal.textContent = '₹' + Math.round(availBal).toLocaleString('en-IN');
         if (mCoins) mCoins.textContent = totalCoins.toLocaleString('en-IN') + ' Coins';
         var balCard = document.querySelector('#wsFullWalletModal .ws-full-wallet-card:not(.coin)');
-        if (balCard && isResellerWlt) {
-            var oldMSub = balCard.querySelector('.dt-bal-margin-sub');
-            if (!oldMSub) {
-                oldMSub = document.createElement('div');
-                oldMSub.className = 'dt-bal-margin-sub';
-                oldMSub.style.cssText = 'font-size:0.65rem;font-weight:700;margin-top:4px;line-height:1.35;';
-                balCard.appendChild(oldMSub);
+        if (balCard) {
+            if (isResellerWlt) {
+                var oldMSub = balCard.querySelector('.dt-bal-margin-sub');
+                if (!oldMSub) {
+                    oldMSub = document.createElement('div');
+                    oldMSub.className = 'dt-bal-margin-sub';
+                    oldMSub.style.cssText = 'font-size:0.65rem;font-weight:700;margin-top:4px;line-height:1.35;';
+                    balCard.appendChild(oldMSub);
+                }
+                oldMSub.innerHTML =
+                    '<span style="color:#047857;">Margin Credited: ₹' + Math.round(marginCredited).toLocaleString('en-IN') + '</span>' +
+                    (pendingPayout > 0
+                        ? '<br><span style="color:#1D4ED8;">Payout Hold: ₹' + Math.round(pendingPayout).toLocaleString('en-IN') + '</span>'
+                        : '') +
+                    (marginPending > 0
+                        ? '<br><span style="color:#B45309;">Pending Delivery: ₹' + Math.round(marginPending).toLocaleString('en-IN') + '</span>'
+                        : '');
             }
-            oldMSub.innerHTML =
-                '<span style="color:#047857;">Margin Credited: ₹' + Math.round(marginCredited).toLocaleString('en-IN') + '</span>' +
-                (marginPending > 0
-                    ? '<br><span style="color:#B45309;">Pending Delivery: ₹' + Math.round(marginPending).toLocaleString('en-IN') + '</span>'
-                    : '');
+            var withdrawableBal = Math.max(0, Math.round((bal - pendingPayout) * 100) / 100);
+            var wBtnWrap = balCard.querySelector('.dt-wlt-withdraw-row');
+            if (!wBtnWrap) {
+                wBtnWrap = document.createElement('div');
+                wBtnWrap.className = 'dt-wlt-withdraw-row';
+                balCard.appendChild(wBtnWrap);
+            }
+            wBtnWrap.innerHTML =
+                '<button type="button" class="dt-wlt-withdraw-btn' + (withdrawableBal < 10 ? ' is-low' : '') + '" onclick="event.stopPropagation();if(typeof window.openWalletWithdrawModal===\'function\')window.openWalletWithdrawModal();">' +
+                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline>' +
+                '<path d="M5 21h14a2 2 0 0 0 2-2v-3"></path><path d="M3 16v3a2 2 0 0 0 2 2"></path>' +
+                '</svg>' +
+                '<span>Withdraw Amount</span>' +
+                '<span class="dt-wlt-withdraw-amt">₹' + Math.floor(withdrawableBal).toLocaleString('en-IN') + '</span>' +
+                '</button>';
         }
         var dashBal = document.getElementById('walletAvailableBalance');
         var dashCoins = document.getElementById('walletTotalCoins');
@@ -5590,9 +5611,229 @@
 
         document.addEventListener('keydown', function (ev) {
             if (ev.key === 'Escape') {
+                var wm = document.getElementById('dtWalletWithdrawModal');
+                if (wm && wm.classList.contains('active')) {
+                    window.closeWalletWithdrawModal();
+                    return;
+                }
                 var m = document.getElementById('dtBankKycModal');
                 if (m && m.classList.contains('active')) window.closeBankKycModal();
             }
         });
+
+        // Wave 201: Full-Screen Withdraw Amount Sheet (real D1 lock + Bank KYC auto-link + instant sync)
+        var _wdMode = 'bank';
+        var _wdWithdrawable = 0;
+        var _wdHasBank = false;
+        var _wdHasUpi = false;
+
+        function ensureWithdrawModal() {
+            var el = document.getElementById('dtWalletWithdrawModal');
+            if (el) return el;
+            var wrap = document.createElement('div');
+            wrap.id = 'dtWalletWithdrawModal';
+            wrap.className = 'dt-bk-overlay';
+            wrap.setAttribute('role', 'dialog');
+            wrap.setAttribute('aria-modal', 'true');
+            wrap.setAttribute('aria-labelledby', 'dtWdTitle');
+            wrap.innerHTML =
+                '<div class="dt-bk-box" style="max-width:500px;">' +
+                '<div class="dt-bk-header">' +
+                '<div><h3 class="dt-bk-title" id="dtWdTitle">Withdraw Amount</h3>' +
+                '<div class="dt-bk-sub">Direct payout to your verified Bank / UPI account</div></div>' +
+                '<button type="button" class="dt-bk-close" aria-label="Close Withdraw" onclick="closeWalletWithdrawModal()">' +
+                '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+                '</button></div>' +
+                '<form id="dtWdForm" style="display:flex;flex-direction:column;flex:1;min-height:0;" onsubmit="event.preventDefault();submitWalletWithdrawForm();">' +
+                '<div class="dt-bk-body">' +
+                '<div class="dt-wd-balance-grid">' +
+                '<div><span class="dt-wd-bal-lbl">WALLET</span><span class="dt-wd-bal-val" id="dtWdBalTotal">₹0</span></div>' +
+                '<div><span class="dt-wd-bal-lbl">IN HOLD</span><span class="dt-wd-bal-val" id="dtWdBalHold" style="color:#b45309;">₹0</span></div>' +
+                '<div><span class="dt-wd-bal-lbl">WITHDRAWABLE</span><span class="dt-wd-bal-val" id="dtWdBalAvail" style="color:#047857;">₹0</span></div>' +
+                '</div>' +
+                '<div class="dt-bk-status-card" id="dtWdDestCard">' +
+                '<div style="min-width:0;flex:1;"><div style="font-size:0.76rem;font-weight:800;color:#181512;" id="dtWdDestTitle">Checking Bank KYC...</div>' +
+                '<div style="font-size:0.71rem;color:#5c4d35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="dtWdDestSub">Loading saved payout destination</div></div>' +
+                '<button type="button" class="dt-bk-chip" onclick="closeWalletWithdrawModal();openBankKycModal();" id="dtWdDestBtn">Manage</button>' +
+                '</div>' +
+                '<div class="dt-bk-section">' +
+                '<div><label class="dt-bk-label">Payout Method</label>' +
+                '<div class="ws-segmented-control" id="dtWdModeCtrl">' +
+                '<button type="button" class="ws-seg-btn active" data-wd-mode="bank" onclick="setWithdrawMode(\'bank\')">Bank (IMPS/NEFT)</button>' +
+                '<button type="button" class="ws-seg-btn" data-wd-mode="upi" onclick="setWithdrawMode(\'upi\')">UPI Payout</button>' +
+                '</div></div>' +
+                '<div><label class="dt-bk-label" for="dtWdAmount">Amount to Withdraw (₹) *</label>' +
+                '<input id="dtWdAmount" class="dt-bk-input" type="number" inputmode="decimal" min="10" step="1" placeholder="Enter amount (min ₹10)" required>' +
+                '<div class="dt-bk-bank-chips" id="dtWdQuickPills"></div></div>' +
+                '<div><label class="dt-bk-label" for="dtWdNote">Note (Optional)</label>' +
+                '<input id="dtWdNote" class="dt-bk-input" type="text" maxlength="100" placeholder="e.g. Monthly margin payout"></div>' +
+                '</div></div>' +
+                '<div class="dt-bk-footer">' +
+                '<div id="dtWdErr" role="alert" style="display:none;padding:8px 11px;border-radius:9px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:0.75rem;font-weight:700;"></div>' +
+                '<div id="dtWdOk" role="status" style="display:none;padding:8px 11px;border-radius:9px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;font-size:0.75rem;font-weight:700;"></div>' +
+                '<div class="dt-bk-footer-btns">' +
+                '<button type="button" class="dt-bk-btn-cancel" onclick="closeWalletWithdrawModal()">Cancel</button>' +
+                '<button type="submit" id="dtWdSubmitBtn" class="dt-bk-btn-save">Request Withdrawal</button>' +
+                '</div></div></form></div>';
+            wrap.addEventListener('click', function (ev) {
+                if (ev.target === wrap) window.closeWalletWithdrawModal();
+            });
+            document.body.appendChild(wrap);
+            return wrap;
+        }
+
+        function setWdMsg(err, ok) {
+            var e = document.getElementById('dtWdErr');
+            var o = document.getElementById('dtWdOk');
+            if (e) { e.textContent = err || ''; e.style.display = err ? 'block' : 'none'; }
+            if (o) { o.textContent = ok || ''; o.style.display = ok ? 'block' : 'none'; }
+        }
+
+        window.setWithdrawMode = function (mode) {
+            _wdMode = mode === 'upi' ? 'upi' : 'bank';
+            var ctrl = document.getElementById('dtWdModeCtrl');
+            if (ctrl) {
+                ctrl.querySelectorAll('.ws-seg-btn').forEach(function (b) {
+                    b.classList.toggle('active', b.getAttribute('data-wd-mode') === _wdMode);
+                });
+            }
+        };
+
+        function paintWithdrawBalance(wallet) {
+            var bal = Number((wallet && wallet.balance) || 0);
+            var hold = Number((wallet && wallet.pending_payout) || 0);
+            _wdWithdrawable = Math.max(0, Math.round((bal - hold) * 100) / 100);
+            var bt = document.getElementById('dtWdBalTotal');
+            var bh = document.getElementById('dtWdBalHold');
+            var ba = document.getElementById('dtWdBalAvail');
+            if (bt) bt.textContent = '₹' + Math.round(bal).toLocaleString('en-IN');
+            if (bh) bh.textContent = '₹' + Math.round(hold).toLocaleString('en-IN');
+            if (ba) ba.textContent = '₹' + Math.floor(_wdWithdrawable).toLocaleString('en-IN');
+            var qWrap = document.getElementById('dtWdQuickPills');
+            if (qWrap) {
+                var cands = [100, 200, 500, 1000, 2000].filter(function (v) { return v <= _wdWithdrawable; });
+                var html = cands.map(function (v) {
+                    return '<button type="button" class="dt-bk-chip" onclick="var i=document.getElementById(\'dtWdAmount\');if(i)i.value=\'' + v + '\';">₹' + v.toLocaleString('en-IN') + '</button>';
+                }).join('');
+                if (_wdWithdrawable >= 10) {
+                    html += '<button type="button" class="dt-bk-chip" style="background:#1d1710;color:#fef3c7;border-color:#d4af37;" onclick="var i=document.getElementById(\'dtWdAmount\');if(i)i.value=\'' + Math.floor(_wdWithdrawable) + '\';">Max ₹' + Math.floor(_wdWithdrawable).toLocaleString('en-IN') + '</button>';
+                }
+                qWrap.innerHTML = html;
+            }
+        }
+
+        window.openWalletWithdrawModal = function () {
+            var modal = ensureWithdrawModal();
+            setWdMsg('', '');
+            var amtInp = document.getElementById('dtWdAmount');
+            var noteInp = document.getElementById('dtWdNote');
+            if (amtInp) amtInp.value = '';
+            if (noteInp) noteInp.value = '';
+            paintWithdrawBalance(window.b2bWallet || {});
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            var base = getPortalApiBase();
+            Promise.all([
+                fetch(base + '?action=get_wallet&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return null; }); }),
+                fetch(base + '?action=get_bank_kyc&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return null; }); }),
+            ]).then(function (res) {
+                var wRes = res[0];
+                var bRes = res[1];
+                if (wRes && wRes.success && wRes.wallet) {
+                    window.b2bWallet = wRes.wallet;
+                    paintWithdrawBalance(wRes.wallet);
+                    if (typeof window.renderB2bWallet === 'function') window.renderB2bWallet();
+                }
+                var card = document.getElementById('dtWdDestCard');
+                var title = document.getElementById('dtWdDestTitle');
+                var sub = document.getElementById('dtWdDestSub');
+                var btn = document.getElementById('dtWdDestBtn');
+                var bk = bRes && bRes.success && bRes.bank_kyc ? bRes.bank_kyc : null;
+                _wdHasBank = Boolean(bk && bk.has_bank);
+                _wdHasUpi = Boolean(bk && bk.bank_upi_id);
+                if (card && title && sub) {
+                    card.classList.remove('is-verified', 'is-pending', 'is-rejected');
+                    if (_wdHasBank || _wdHasUpi) {
+                        card.classList.add('is-verified');
+                        title.textContent = (bk.bank_name || 'Verified Payout') + ' • ' + (bk.bank_kyc_status === 'verified' ? 'VERIFIED' : String(bk.bank_kyc_status || '').toUpperCase());
+                        sub.textContent = (_wdHasBank ? (bk.account_masked + ' · ' + bk.bank_ifsc) : '') + (_wdHasUpi ? ((_wdHasBank ? ' · ' : '') + 'UPI ' + bk.bank_upi_id) : '');
+                        if (btn) btn.textContent = 'Change';
+                    } else {
+                        card.classList.add('is-pending');
+                        title.textContent = 'Bank KYC Not Added Yet';
+                        sub.textContent = 'Add your Bank Account or UPI ID to withdraw funds.';
+                        if (btn) btn.textContent = 'Add KYC';
+                    }
+                }
+            }).catch(function () {});
+        };
+
+        window.closeWalletWithdrawModal = function () {
+            var modal = document.getElementById('dtWalletWithdrawModal');
+            if (modal) modal.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.submitWalletWithdrawForm = function () {
+            var btn = document.getElementById('dtWdSubmitBtn');
+            var amt = Math.round(Number((document.getElementById('dtWdAmount') || {}).value || 0) * 100) / 100;
+            var note = String((document.getElementById('dtWdNote') || {}).value || '').trim();
+            setWdMsg('', '');
+            if (!Number.isFinite(amt) || amt < 10) {
+                setWdMsg('Minimum withdrawal amount is ₹10.', '');
+                return;
+            }
+            if (amt > _wdWithdrawable) {
+                setWdMsg('Insufficient withdrawable balance (Max ₹' + Math.floor(_wdWithdrawable).toLocaleString('en-IN') + ').', '');
+                return;
+            }
+            if (_wdMode === 'bank' && !_wdHasBank) {
+                setWdMsg('Please add your Bank Account & IFSC in Wallet → Bank KYC first.', '');
+                return;
+            }
+            if (_wdMode === 'upi' && !_wdHasUpi) {
+                setWdMsg('Please save your UPI ID in Wallet → Bank KYC first.', '');
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
+            var reqKey = 'WLT-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+            var hdrs = { 'Content-Type': 'application/json' };
+            var csrf = getCsrfToken();
+            if (csrf) hdrs['X-CSRF-Token'] = csrf;
+            fetch(getPortalApiBase(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: hdrs,
+                body: JSON.stringify({
+                    action: 'wallet_withdraw_request',
+                    amount: amt,
+                    payout_mode: _wdMode,
+                    note: note,
+                    client_request_id: reqKey,
+                }),
+            })
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (d) {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Request Withdrawal'; }
+                    if (!d || !d.success) {
+                        setWdMsg((d && (d.message || d.error)) || 'Could not submit withdrawal request.', '');
+                        return;
+                    }
+                    if (d.wallet) {
+                        window.b2bWallet = d.wallet;
+                        paintWithdrawBalance(d.wallet);
+                        if (typeof window.renderB2bWallet === 'function') window.renderB2bWallet();
+                        if (typeof window.refreshB2bWallet === 'function') window.refreshB2bWallet();
+                    }
+                    setWdMsg('', d.message || 'Withdrawal request submitted!');
+                    var inp = document.getElementById('dtWdAmount');
+                    if (inp) inp.value = '';
+                })
+                .catch(function () {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Request Withdrawal'; }
+                    setWdMsg('Network error submitting withdrawal. Please retry.', '');
+                });
+        };
     })();
 })();

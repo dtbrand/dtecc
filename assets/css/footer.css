@@ -5089,3 +5089,86 @@ body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
     font-size: 0.86rem !important;
     cursor: pointer !important;
 }
+/* Wave 201: Stylish Withdraw Amount Button inside Available Balance Card + Balance Grid */
+.dt-wlt-withdraw-row {
+    margin-top: 9px !important;
+    width: 100% !important;
+}
+.dt-wlt-withdraw-btn {
+    width: 100% !important;
+    min-height: 36px !important;
+    padding: 6px 11px !important;
+    border-radius: 999px !important;
+    border: 1.2px solid #d4af37 !important;
+    background: linear-gradient(135deg, #1d1710 0%, #5c4316 55%, #9a701e 100%) !important;
+    color: #fef3c7 !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    cursor: pointer !important;
+    box-shadow: 0 4px 12px rgba(29, 23, 16, 0.22) !important;
+    transition: transform 0.14s ease, filter 0.16s ease !important;
+    touch-action: manipulation !important;
+    white-space: nowrap !important;
+}
+.dt-wlt-withdraw-btn:hover,
+.dt-wlt-withdraw-btn:active {
+    filter: brightness(1.08) !important;
+    transform: scale(0.97) !important;
+}
+.dt-wlt-withdraw-btn svg {
+    width: 14px !important;
+    height: 14px !important;
+    stroke: #fde68a !important;
+    flex-shrink: 0 !important;
+}
+.dt-wlt-withdraw-btn.is-low {
+    background: #f5efe2 !important;
+    border-color: #d9cbb0 !important;
+    color: #6b5a3c !important;
+    box-shadow: none !important;
+}
+.dt-wlt-withdraw-btn.is-low svg {
+    stroke: #8a681f !important;
+}
+.dt-wlt-withdraw-amt {
+    padding: 1px 7px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    color: #fde68a !important;
+    font-size: 0.66rem !important;
+    font-weight: 900 !important;
+}
+.dt-wlt-withdraw-btn.is-low .dt-wlt-withdraw-amt {
+    background: rgba(138, 104, 31, 0.12) !important;
+    color: #6b5322 !important;
+}
+.dt-wd-balance-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+}
+.dt-wd-balance-grid > div {
+    background: #ffffff !important;
+    border: 1.2px solid #e7dec9 !important;
+    border-radius: 12px !important;
+    padding: 9px 6px !important;
+    text-align: center !important;
+}
+.dt-wd-bal-lbl {
+    display: block !important;
+    font-size: 0.58rem !important;
+    font-weight: 800 !important;
+    color: #8a7349 !important;
+    letter-spacing: 0.05em !important;
+}
+.dt-wd-bal-val {
+    display: block !important;
+    font-size: 0.94rem !important;
+    font-weight: 900 !important;
+    color: #181512 !important;
+    margin-top: 2px !important;
+}

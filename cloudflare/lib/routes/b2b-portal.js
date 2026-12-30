@@ -19,10 +19,12 @@ import {
     normalizeProduct,
     pushNotification,
     readRequestBody,
+    resolveRegisteredNotificationRecipient,
     resolveVariantPrice,
     submitWalletRequest,
     verifyPassword,
 } from '../utils.js';
+import { sendTransactionalEmail } from '../storage.js';
 
 function parseResaleMeta(notes, totalAmount) {
     const dtCost = Math.round(Number(totalAmount || 0) * 100) / 100;
@@ -1186,25 +1188,144 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     if (action === 'wallet_topup_request' || action === 'wallet_withdraw_request') {
         if (userId <= 0)
             return jsonResponse({ success: false, error: 'Wallet requires an active partner account.' }, 401);
-        const amount = Number(body.amount || 0);
+        const amount = Math.round(Number(body.amount || 0) * 100) / 100;
         const kind = action === 'wallet_withdraw_request' ? 'withdraw' : 'topup';
+        if (!Number.isFinite(amount) || amount <= 0) {
+            return jsonResponse({ success: false, error: 'invalid_amount', message: 'Please enter a valid positive amount.' }, 400);
+        }
+        if (kind === 'withdraw' && (amount < 10 || amount > 500000)) {
+            return jsonResponse(
+                { success: false, error: 'invalid_amount', message: 'Withdrawal amount must be between ₹10 and ₹5,00,000.' },
+                400
+            );
+        }
+        const payoutMode = String(body.payout_mode || body.mode || 'bank').trim().toLowerCase() === 'upi' ? 'upi' : 'bank';
+        const clientReqId = String(body.client_request_id || body.idempotency_key || '').trim().slice(0, 64);
+        let destSummary = '';
+
+        if (kind === 'withdraw') {
+            const bkRow = await env.DB.prepare(
+                'SELECT bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_upi_id, bank_kyc_status FROM customers WHERE id = ? LIMIT 1'
+            )
+                .bind(userId)
+                .first()
+                .catch(() => null);
+            const rawAcct = String(bkRow?.bank_account_number || '').replace(/\D+/g, '');
+            const ifsc = String(bkRow?.bank_ifsc || '').trim().toUpperCase();
+            const upi = String(bkRow?.bank_upi_id || '').trim();
+            if (payoutMode === 'upi') {
+                if (!upi || !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/.test(upi)) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'bank_kyc_required',
+                            message: 'Please save a valid UPI ID in Wallet → Bank KYC before requesting a UPI payout.',
+                        },
+                        422
+                    );
+                }
+                destSummary = `UPI ${upi}`;
+            } else {
+                if (rawAcct.length < 9 || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            error: 'bank_kyc_required',
+                            message: 'Please save your Bank Account & IFSC in Wallet → Bank KYC before withdrawing.',
+                        },
+                        422
+                    );
+                }
+                destSummary = `${String(bkRow?.bank_name || 'Bank').trim()} ••••${rawAcct.slice(-4)} · ${ifsc}`;
+            }
+        }
+
         const extRef = String(body.reference || body.utr || body.transaction_id || '').trim();
-        const baseNote = String(
-            body.note ||
-                (kind === 'topup'
-                    ? `${channel.toUpperCase()} wallet top-up via ${String(body.channel || 'UPI/RTGS').toUpperCase()}`
-                    : `${channel.toUpperCase()} bank payout withdrawal request`)
-        ).trim();
+        const userNote = String(body.note || '').trim().slice(0, 120);
+        const baseNote =
+            kind === 'topup'
+                ? userNote || `${channel.toUpperCase()} wallet top-up via ${String(body.channel || 'UPI/RTGS').toUpperCase()}`
+                : `${channel.toUpperCase()} payout → ${destSummary}${userNote ? ` | ${userNote}` : ''}`;
         const note = extRef && !baseNote.includes(extRef) ? `${baseNote} (${extRef})` : baseNote;
-        const wRes = await submitWalletRequest(env, userId, kind, amount, note);
-        if (!wRes.success) return jsonResponse(wRes, 400);
+        const wRes = await submitWalletRequest(env, userId, kind, amount, note, clientReqId);
+        if (!wRes.success) return jsonResponse({ ...wRes, message: wRes.error }, 400);
+
+        // Live in-app bell, audit log, registered-profile email alert & optional signed payout webhook
+        if (kind === 'withdraw' && !wRes.duplicate) {
+            const refCode = String(wRes.reference || '');
+            await pushNotification(env, {
+                customer_id: userId,
+                type: 'wallet',
+                title: `Payout Request ₹${amount.toLocaleString('en-IN')}`,
+                message: `Ref #${refCode} locked for ${destSummary}.`,
+                link: `/${channel}.php`,
+            }).catch(() => null);
+            await logAudit(
+                env,
+                session.user?.email || session.user?.phone || `customer:${userId}`,
+                'wallet_withdraw_request',
+                'wallet',
+                refCode || String(userId),
+                `₹${amount} -> ${destSummary}`,
+                request
+            ).catch(() => null);
+
+            const ownerRecip = await resolveRegisteredNotificationRecipient(env, {
+                customerId: userId,
+                session,
+                category: 'transactional',
+            }).catch(() => null);
+            if (ownerRecip?.email) {
+                await sendTransactionalEmail(env, {
+                    to: ownerRecip.email,
+                    subject: `Wallet Payout Request ₹${amount.toLocaleString('en-IN')} — ${refCode}`,
+                    html: `<p>Namaste ${String(ownerRecip.name || 'Partner').replace(/</g, '&lt;')},</p><p>Your payout withdrawal request of <strong>₹${amount.toLocaleString('en-IN')}</strong> (Ref: <strong>${refCode}</strong>) to <strong>${destSummary.replace(/</g, '&lt;')}</strong> has been received and locked from your wallet balance.</p>`,
+                    eventType: 'wallet_withdraw_request',
+                    customerId: userId,
+                    recipientSource: ownerRecip.recipient_source,
+                }).catch(() => null);
+            }
+
+            const whUrl = String(env.WALLET_WEBHOOK_URL || '').trim();
+            if (whUrl && /^https:\/\//i.test(whUrl)) {
+                try {
+                    const whPayload = JSON.stringify({
+                        event: 'wallet.withdraw_requested',
+                        reference: refCode,
+                        channel,
+                        customer_id: userId,
+                        amount,
+                        payout_mode: payoutMode,
+                        destination_masked: destSummary,
+                        timestamp: new Date().toISOString(),
+                    });
+                    const whHeaders = { 'content-type': 'application/json' };
+                    const whSec = String(env.WALLET_WEBHOOK_SECRET || env.NOTIFICATION_WEBHOOK_SECRET || '').trim();
+                    if (whSec) {
+                        const enc = new TextEncoder();
+                        const key = await crypto.subtle.importKey('raw', enc.encode(whSec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                        const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(whPayload));
+                        whHeaders['x-dt-signature'] = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+                    }
+                    await fetch(whUrl, { method: 'POST', headers: whHeaders, body: whPayload, signal: AbortSignal.timeout(6000) }).catch(() => null);
+                } catch {
+                    // Non-blocking outbound webhook
+                }
+            }
+        }
+
         return jsonResponse({
             success: true,
+            reference: wRes.reference || '',
+            duplicate: Boolean(wRes.duplicate),
+            destination: destSummary || undefined,
             wallet: wRes.wallet,
             message:
                 kind === 'topup'
                     ? `Wallet top-up request ₹${amount.toLocaleString('en-IN')} recorded for verification.`
-                    : `Payout withdrawal request ₹${amount.toLocaleString('en-IN')} submitted cleanly.`,
+                    : wRes.duplicate
+                      ? `Payout request already submitted (Ref: ${wRes.reference}).`
+                      : `Payout request ₹${amount.toLocaleString('en-IN')} submitted (${destSummary}) · Ref ${wRes.reference}`,
         });
     }
 

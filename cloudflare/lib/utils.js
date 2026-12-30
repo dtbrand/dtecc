@@ -2385,7 +2385,7 @@ export async function getWalletForCustomer(env, customerId) {
     };
 }
 
-export async function submitWalletRequest(env, customerId, kind, amount, note = '') {
+export async function submitWalletRequest(env, customerId, kind, amount, note = '', clientRef = '') {
     const cid = Number(customerId || 0);
     const amt = Math.round(Number(amount || 0) * 100) / 100;
     if (cid <= 0 || !Number.isFinite(amt) || amt <= 0) {
@@ -2397,6 +2397,26 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
     )
         .bind(cid)
         .run();
+
+    // Idempotency guard: prevent accidental double-tap withdrawal on slow mobile networks
+    const cleanRef = String(clientRef || '').trim().slice(0, 64);
+    if (cleanRef && kind === 'withdraw') {
+        const dup = await env.DB.prepare(
+            "SELECT id, reference, amount, status FROM wallet_transactions WHERE customer_id = ? AND reference = ? LIMIT 1"
+        )
+            .bind(cid, cleanRef)
+            .first()
+            .catch(() => null);
+        if (dup) {
+            return {
+                success: true,
+                duplicate: true,
+                reference: dup.reference,
+                wallet: await getWalletForCustomer(env, cid),
+            };
+        }
+    }
+
     const w = await env.DB.prepare('SELECT balance, pending_payout FROM wallets WHERE customer_id = ? LIMIT 1')
         .bind(cid)
         .first();
@@ -2406,7 +2426,7 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
     let txType = 'credit';
     let refNote = String(note || '').trim();
     if (kind === 'withdraw') {
-        const withdrawable = Math.max(0, balance - pending);
+        const withdrawable = Math.max(0, Math.round((balance - pending) * 100) / 100);
         if (amt > withdrawable) {
             return {
                 success: false,
@@ -2427,14 +2447,14 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
         if (!refNote) refNote = 'Prepaid wallet recharge request (awaiting payment verification)';
     }
 
-    const refCode = `WLT-${Date.now().toString(36).toUpperCase()}`;
+    const refCode = cleanRef || `WLT-${Date.now().toString(36).toUpperCase()}`;
     await env.DB.prepare(
         "INSERT INTO wallet_transactions (customer_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
     )
         .bind(cid, txType, txType, amt, balance, refCode, refNote, refNote)
         .run();
 
-    return { success: true, wallet: await getWalletForCustomer(env, cid) };
+    return { success: true, reference: refCode, wallet: await getWalletForCustomer(env, cid) };
 }
 
 export async function getTicketsForCustomer(env, customerId, channel = '') {
