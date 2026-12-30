@@ -24,6 +24,143 @@ import {
     verifyPassword,
 } from '../utils.js';
 
+function reconcileResellerCrmWithOrders(crmRows, orders, resellerUser, commRate) {
+    const ownerPhone10 = normalizePhone10(resellerUser?.phone || '');
+    const ownerNameNorm = String(resellerUser?.name || '').trim().toLowerCase();
+    const rate = Number(commRate || 15) > 0 ? Number(commRate || 15) : 15;
+
+    const customers = (Array.isArray(crmRows) ? crmRows : []).map((c) => {
+        let parsed = null;
+        try {
+            parsed = JSON.parse(c.notes || '{}');
+        } catch {
+            parsed = null;
+        }
+        return {
+            ...c,
+            id: Number(c.id),
+            notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
+            followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
+            tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
+            totalOrders: 0,
+            totalPurchase: 0,
+            totalProfit: 0,
+            lastOrder: '',
+            lastProductId: 0,
+            lastOrderNumber: '',
+            matched_order_numbers: [],
+            purchased_products: [],
+            _prodMap: new Map(),
+        };
+    });
+
+    const byPhone10 = new Map();
+    const byNameNorm = new Map();
+    for (const c of customers) {
+        const p10 = normalizePhone10(c.whatsapp || c.mobile || c.phone || '');
+        if (p10.length === 10 && !byPhone10.has(p10)) byPhone10.set(p10, c);
+        const nm = String(c.name || '').trim().toLowerCase();
+        if (nm && !byNameNorm.has(nm)) byNameNorm.set(nm, c);
+    }
+
+    const orderStats = {
+        total_orders: 0,
+        customer_orders_count: 0,
+        self_orders_count: 0,
+        unmatched_customer_orders_count: 0,
+    };
+
+    const parseOrderMargin = (o) => {
+        const noteText = String(o.notes || '');
+        const m = noteText.match(/Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)/i);
+        if (m) {
+            const parsedVal = Number(m[1]);
+            if (Number.isFinite(parsedVal) && parsedVal >= 0) return Math.round(parsedVal);
+        }
+        if (o.estimated_margin !== undefined && o.estimated_margin !== null && Number(o.estimated_margin) >= 0) {
+            return Math.round(Number(o.estimated_margin));
+        }
+        return Math.round(Number(o.total_amount || 0) * (rate / 100));
+    };
+
+    for (const o of Array.isArray(orders) ? orders : []) {
+        const stLow = String(o.fulfillment_status || o.status || '').toLowerCase();
+        const isCancelled = stLow.includes('cancel') || stLow.includes('return') || stLow.includes('refund');
+        const shipPhone10 = normalizePhone10(o.shipping_phone || o.customer_phone || '');
+        const shipNameNorm = String(o.shipping_name || o.customer_name || '').trim().toLowerCase();
+        const matchesOwnerExactly =
+            ownerPhone10.length === 10 &&
+            shipPhone10 === ownerPhone10 &&
+            (!ownerNameNorm || !shipNameNorm || shipNameNorm === ownerNameNorm);
+        const isDropship = Boolean(o.is_reseller_dropship) && !matchesOwnerExactly;
+
+        o.order_scope = isDropship ? 'customer' : 'self';
+        o.crm_customer_id = 0;
+        o.crm_customer_name = '';
+
+        if (!isCancelled) orderStats.total_orders++;
+        if (!isDropship) {
+            if (!isCancelled) orderStats.self_orders_count++;
+            continue;
+        }
+        if (!isCancelled) orderStats.customer_orders_count++;
+
+        let matched = null;
+        if (shipPhone10.length === 10 && shipPhone10 !== ownerPhone10 && byPhone10.has(shipPhone10)) {
+            matched = byPhone10.get(shipPhone10);
+        } else if (shipNameNorm && shipNameNorm !== ownerNameNorm && byNameNorm.has(shipNameNorm)) {
+            matched = byNameNorm.get(shipNameNorm);
+        }
+        if (!matched) {
+            if (!isCancelled) orderStats.unmatched_customer_orders_count++;
+            continue;
+        }
+
+        o.crm_customer_id = matched.id;
+        o.crm_customer_name = String(matched.name || '');
+
+        if (isCancelled) continue;
+
+        const ordAmt = Number(o.total_amount || o.total || 0);
+        const ordProfit = parseOrderMargin(o);
+        const ordDateRaw = String(o.created_at || o.date || '').split(' ')[0];
+        const ordNum = String(o.order_number || o.id || '');
+        matched.totalOrders += 1;
+        matched.totalPurchase = Math.round((matched.totalPurchase + ordAmt) * 100) / 100;
+        matched.totalProfit = Math.round((matched.totalProfit + ordProfit) * 100) / 100;
+        if (ordNum) matched.matched_order_numbers.push(ordNum);
+        if (!matched.lastOrder || (ordDateRaw && ordDateRaw > matched.lastOrder)) {
+            matched.lastOrder = ordDateRaw;
+            matched.lastOrderNumber = ordNum;
+        }
+        for (const it of Array.isArray(o.items) ? o.items : []) {
+            const pid = Number(it.product_id || 0);
+            const title = String(it.product_title || it.title || it.name || 'Saree').trim();
+            const key = pid > 0 ? String(pid) : title.toLowerCase();
+            if (!matched.lastProductId && pid > 0) matched.lastProductId = pid;
+            const prev = matched._prodMap.get(key) || {
+                product_id: pid,
+                title,
+                image: String(it.primary_image || it.image || ''),
+                qty: 0,
+                total_spend: 0,
+                last_date: ordDateRaw,
+            };
+            prev.qty += Math.max(1, Number(it.quantity || it.qty || 1));
+            prev.total_spend = Math.round((prev.total_spend + Number(it.total_price || it.amount || 0)) * 100) / 100;
+            if (ordDateRaw && (!prev.last_date || ordDateRaw > prev.last_date)) prev.last_date = ordDateRaw;
+            matched._prodMap.set(key, prev);
+        }
+    }
+
+    for (const c of customers) {
+        c.purchased_products = Array.from(c._prodMap.values()).sort((a, b) => b.qty - a.qty);
+        delete c._prodMap;
+    }
+
+    return { crmCustomers: customers, orderStats };
+}
+
 export async function handleB2bPortalRoutes(request, url, env, session, channel, deps) {
     const { requireAdmin, formatAuthUser, normalizeCustomerType } = deps;
     return handleB2bPortalApi(request, url, env, session, channel);
@@ -443,30 +580,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 o.estimated_margin = Math.round(Number(o.total_amount || 0) * (commRate / 100) * 100) / 100;
             }
         }
-        const crmCustomers =
+        const reconciledCrm =
             channel === 'reseller' && userId > 0
-                ? (crmRes.results || []).map((c) => {
-                      let parsed = null;
-                      try {
-                          parsed = JSON.parse(c.notes || '{}');
-                      } catch {
-                          parsed = null;
-                      }
-                      return {
-                          ...c,
-                          id: Number(c.id),
-                          notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
-                          followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
-                          tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
-                          totalOrders: Number(parsed?.totalOrders || 0),
-                          totalPurchase: Number(parsed?.totalPurchase || 0),
-                          totalProfit: Number(parsed?.totalProfit || 0),
-                          lastOrder: parsed?.lastOrder ? String(parsed.lastOrder) : '',
-                          lastProductId: Number(parsed?.lastProductId || 0),
-                          lastOrderNumber: parsed?.lastOrderNumber ? String(parsed.lastOrderNumber) : '',
-                      };
-                  })
-                : [];
+                ? reconcileResellerCrmWithOrders(crmRes.results || [], orders, cust, commRate)
+                : { crmCustomers: [], orderStats: { total_orders: orders.length, customer_orders_count: 0, self_orders_count: orders.length, unmatched_customer_orders_count: 0 } };
+        const crmCustomers = reconciledCrm.crmCustomers;
         const summary = computeB2bDashboardSummary(orders, cust, wallet, channel);
         return jsonResponse({
             success: true,
@@ -481,6 +599,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             tickets,
             personal_link: personalLink,
             crm_customers: crmCustomers,
+            reseller_order_stats: reconciledCrm.orderStats,
             categories: taxonomy.categories,
             available_categories: taxonomy.available_categories,
             subcategories: taxonomy.subcategories,
@@ -1185,36 +1304,33 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     }
 
     if (action === 'get_crm_customers' && channel === 'reseller') {
-        const crmRes =
-            userId > 0
-                ? await env.DB.prepare(
-                      'SELECT id, name, phone AS mobile, phone AS whatsapp, email, city, state, pincode, address, notes, status, created_at, updated_at FROM reseller_customers WHERE reseller_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200'
-                  )
-                      .bind(userId)
-                      .all()
-                : { results: [] };
-        const customers = (crmRes.results || []).map((c) => {
-            let parsed = null;
-            try {
-                parsed = JSON.parse(c.notes || '{}');
-            } catch {
-                parsed = null;
-            }
-            return {
-                ...c,
-                id: Number(c.id),
-                notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
-                followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
-                tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
-                totalOrders: Number(parsed?.totalOrders || 0),
-                totalPurchase: Number(parsed?.totalPurchase || 0),
-                totalProfit: Number(parsed?.totalProfit || 0),
-                lastOrder: parsed?.lastOrder ? String(parsed.lastOrder) : '',
-                lastProductId: Number(parsed?.lastProductId || 0),
-                lastOrderNumber: parsed?.lastOrderNumber ? String(parsed.lastOrderNumber) : '',
-            };
-        });
-        return jsonResponse({ success: true, customers });
+        if (userId <= 0) {
+            return jsonResponse({ success: true, customers: [], order_stats: { total_orders: 0, customer_orders_count: 0, self_orders_count: 0, unmatched_customer_orders_count: 0 } });
+        }
+        const [crmRes, ownerRow, ordRes] = await Promise.all([
+            env.DB.prepare(
+                'SELECT id, name, phone AS mobile, phone AS whatsapp, email, city, state, pincode, address, notes, status, created_at, updated_at FROM reseller_customers WHERE reseller_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200'
+            )
+                .bind(userId)
+                .all(),
+            env.DB.prepare('SELECT id, name, phone, commission_rate FROM customers WHERE id = ? LIMIT 1')
+                .bind(userId)
+                .first()
+                .catch(() => null),
+            env.DB.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 250')
+                .bind(userId)
+                .all()
+                .catch(() => ({ results: [] })),
+        ]);
+        const enrichedOrders = await enrichB2bOrders(env, ordRes.results || []);
+        const commRate = Number(ownerRow?.commission_rate || 15) || 15;
+        const { crmCustomers, orderStats } = reconcileResellerCrmWithOrders(
+            crmRes.results || [],
+            enrichedOrders,
+            ownerRow || cust,
+            commRate
+        );
+        return jsonResponse({ success: true, customers: crmCustomers, order_stats: orderStats });
     }
 
     if (action === 'save_crm_customer' && channel === 'reseller') {

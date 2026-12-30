@@ -2562,19 +2562,33 @@ export async function enrichB2bOrders(env, rawOrders) {
         const ownerPhone10 = normalizePhone10(ownerRow?.phone || '');
         const shipNameNorm = String(ord.customer_name || '').trim().toLowerCase();
         const ownerNameNorm = String(ownerRow?.name || '').trim().toLowerCase();
-        const isResellerDropship =
-            isResellerOrd &&
-            Boolean(
-                String(ord.billing_address || '').trim() ||
-                    String(ord.billing_firm || '').trim() ||
-                    (ownerRow &&
-                        ((shipPhone10 && ownerPhone10 && shipPhone10 !== ownerPhone10) ||
-                            (shipNameNorm && ownerNameNorm && shipNameNorm !== ownerNameNorm)))
-            );
         const shipCityOut = String(ord.city || ord.shipping_city || '').trim();
         const shipStateOut = String(ord.state || ord.shipping_state || '').trim();
         const shipPinOut = String(ord.pincode || ord.shipping_pincode || '').trim();
         const shipAddrFull = dedupeAddr([ord.shipping_address, shipCityOut, shipStateOut, shipPinOut]);
+        const billAddrNorm = String(ord.billing_address || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+        const shipAddrNorm = String(shipAddrFull || ord.shipping_address || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+        const sameAsOwnerIdentity = Boolean(
+            ownerRow &&
+                (!shipPhone10 || !ownerPhone10 || shipPhone10 === ownerPhone10) &&
+                (!shipNameNorm || !ownerNameNorm || shipNameNorm === ownerNameNorm)
+        );
+        const addrClearlyDifferent = Boolean(
+            billAddrNorm && shipAddrNorm && billAddrNorm !== shipAddrNorm && !sameAsOwnerIdentity
+        );
+        const isResellerDropship =
+            isResellerOrd &&
+            Boolean(
+                ownerRow
+                    ? (shipPhone10 && ownerPhone10 && shipPhone10 !== ownerPhone10) ||
+                          (shipNameNorm && ownerNameNorm && shipNameNorm !== ownerNameNorm) ||
+                          addrClearlyDifferent
+                    : String(ord.billing_address || '').trim() || String(ord.billing_firm || '').trim()
+            );
         const resolvedBillName = isResellerDropship
             ? String(ownerRow?.name || ord.billing_firm || ord.customer_name || '').trim()
             : String(ord.customer_name || ownerRow?.name || '').trim();
