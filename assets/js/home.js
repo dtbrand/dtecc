@@ -1031,9 +1031,17 @@
         if (typeof window.syncMobileFilterUI === 'function') window.syncMobileFilterUI();
     }
 
+    var _sfRangeTimer = null;
+    function updateSfRangeDebounced() {
+        var ctx = this;
+        clearTimeout(_sfRangeTimer);
+        _sfRangeTimer = setTimeout(function () {
+            updateSfRange.call(ctx);
+        }, 120);
+    }
     if (sfMin && sfMax) {
-        sfMin.addEventListener('input', updateSfRange);
-        sfMax.addEventListener('input', updateSfRange);
+        sfMin.addEventListener('input', updateSfRangeDebounced);
+        sfMax.addEventListener('input', updateSfRangeDebounced);
     }
 
     /* Price Preset Chips click */

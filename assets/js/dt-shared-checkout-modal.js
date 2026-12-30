@@ -82,11 +82,22 @@
         if (txtEl) txtEl.textContent = label;
     }
 
+    function readCartSafe() {
+        if (Array.isArray(window.cartState)) return window.cartState;
+        try {
+            var parsed = JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_e) {
+            return [];
+        }
+    }
+    var coOrderAttemptSig = '';
+
     function refreshCheckoutFromSql() {
         var prevUserSig = JSON.stringify(window.DT_LOGGED_USER || null);
         var prevAddrSig = JSON.stringify(window.DT_SAVED_ADDRESSES || []);
         return fetch('/api/auth.php?action=me', { credentials: 'same-origin' })
-            .then(function(r) { return r.json().catch(function() { return null; }); })
+            .then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
             .then(function(meRes) {
                 if (!meRes || !meRes.success) return null;
                 if (meRes.csrf_token) window.DT_CSRF_TOKEN = meRes.csrf_token;
@@ -95,7 +106,7 @@
                     window.DT_CURRENT_USER = meRes.user;
                     window.DT_CUSTOMER_PROFILE = meRes.user;
                     return fetch('/api/auth.php?action=get_addresses', { credentials: 'same-origin' })
-                        .then(function(r2) { return r2.json().catch(function() { return null; }); })
+                        .then(function(r2) { return r2.ok ? r2.json().catch(function() { return null; }) : null; })
                         .then(function(addrRes) {
                             if (addrRes && addrRes.success && Array.isArray(addrRes.addresses)) {
                                 window.DT_SAVED_ADDRESSES = addrRes.addresses;
@@ -525,7 +536,7 @@
         var countEl = document.getElementById('coItemCount');
         if (!listContainer) return;
 
-        var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
+        var cart = readCartSafe();
         var totalQty = cart.reduce(function(sum, item) { return sum + (item.qty || 1); }, 0);
         if (countEl) countEl.textContent = totalQty;
 
@@ -729,7 +740,7 @@
             return;
         }
 
-        var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
+        var cart = readCartSafe();
         var subtotal = cart.reduce(function(sum, item) {
             var priceNum = parseFloat(String(item.price || '0').replace(/[^0-9.]/g, '')) || 0;
             return sum + (priceNum * (parseInt(item.qty || item.quantity || 1, 10) || 1));
@@ -839,7 +850,7 @@
         if (!address) { showCoNotice('Please enter your Delivery Address.', false); document.getElementById('coAddress').focus(); return; }
         if (!pincode || pincode.length < 6) { showCoNotice('Please enter a valid 6-digit Pincode.', false); document.getElementById('coPincode').focus(); return; }
 
-        var cart = window.cartState || JSON.parse(localStorage.getItem('dtbrands_cart') || '[]');
+        var cart = readCartSafe();
         if (cart.length === 0) { showCoNotice('Your bag is empty.', false); return; }
 
         // IMMEDIATE IN-FLIGHT LOCK: Prevent rapid double-clicks from creating duplicate orders
@@ -853,7 +864,17 @@
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
 
-        // Reuse active session order number & idempotency key if user switches gateways or retries, otherwise generate fresh
+        // Reuse active session order number & idempotency key ONLY when items/address/coupon are unchanged
+        var nextAttemptSig = JSON.stringify({
+            items: cartKey(cart),
+            coupon: appliedCouponCode || '',
+            addr: [address, pincode, city, state, whatsApp].join('|')
+        });
+        if (coActiveOrderNumber && coOrderAttemptSig && coOrderAttemptSig !== nextAttemptSig) {
+            coActiveOrderNumber = null;
+            coActiveIdempotencyKey = null;
+        }
+        coOrderAttemptSig = nextAttemptSig;
         if (!coActiveOrderNumber) {
             var range = 900000;
             var maxUint32 = 0x100000000; // 2^32
@@ -932,7 +953,7 @@
                     is_default: makeDef,
                     is_default_shipping: makeDef
                 })
-            }).then(function(r) { return r.json(); }).then(function(res) {
+            }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; }).then(function(res) {
                 if (res && res.addresses) {
                     window.DT_SAVED_ADDRESSES = res.addresses;
                     if (Array.isArray(window.b2bAddresses)) {

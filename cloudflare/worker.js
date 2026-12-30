@@ -1766,7 +1766,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported storefront surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi11');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi12');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-quick-view.js?v=ex5');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
@@ -1782,9 +1782,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
-        '/assets/js/home.js?v=quick34');
+        '/assets/js/home.js?v=quick35');
     html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
-        '/assets/js/shop.js?v=shop21');
+        '/assets/js/shop.js?v=shop22');
     html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
         '/assets/js/header.js?v=hdr4');
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,

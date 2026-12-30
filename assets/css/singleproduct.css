@@ -1472,6 +1472,12 @@ button {
     padding: 0;
     -webkit-tap-highlight-color: transparent;
 }
+@media (max-width: 767px) {
+    .pdp-color-btn {
+        width: 34px;
+        height: 34px;
+    }
+}
 .pdp-color-btn:hover {
     outline-color: var(--dark-gold, #8a681f);
     outline-width: 2px;

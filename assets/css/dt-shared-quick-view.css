@@ -264,8 +264,8 @@ body.qv-modal-open #dtMobileBottomNav {
     .qv-arrow {
         opacity: 0.85;
         pointer-events: auto;
-        width: 32px;
-        height: 32px;
+        width: 38px;
+        height: 38px;
     }
     .qv-arrow svg {
         width: 14px;

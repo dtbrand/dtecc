@@ -609,7 +609,7 @@ input[type=range].mf-range::-moz-range-thumb {
 }
 .sheet-title { font-family: var(--font-serif); font-size: 0.9rem; font-weight: 600; color: var(--dark-text); letter-spacing: 0.08em; }
 .sheet-close-btn {
-    width: 28px; height: 28px; border-radius: 50%;
+    width: 38px; height: 38px; border-radius: 50%;
     border: 1px solid var(--soft-platinum); background: var(--off-white);
     display: flex; align-items: center; justify-content: center;
     color: var(--mid-text); cursor: pointer; transition: all var(--transition);
