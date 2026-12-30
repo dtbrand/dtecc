@@ -4882,7 +4882,7 @@ body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
 .dt-bk-overlay {
     position: fixed !important;
     inset: 0 !important;
-    z-index: 2000600 !important;
+    z-index: 3000500 !important;
     background: rgba(15, 12, 8, 0.78) !important;
     backdrop-filter: blur(7px) !important;
     -webkit-backdrop-filter: blur(7px) !important;

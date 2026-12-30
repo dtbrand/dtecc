@@ -58,7 +58,7 @@ function minifyCssSafe(css) {
         // Restore required space before open paren in media/supports queries & calc operators
         .replace(/\band\(/gi, 'and (')
         .replace(/\bor\(/gi, 'or (')
-        .replace(/\bnot\(/gi, 'not (');
+        .replace(/(?<!:)\bnot\(/gi, 'not (');
     out = out.replace(/__DT_TOK_(\d+)__/g, (_, i) => tokens[Number(i)]);
     return out.trim();
 }

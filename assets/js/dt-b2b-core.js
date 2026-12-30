@@ -5490,6 +5490,11 @@
             var modal = ensureBankKycModal();
             setBkMsg('', '');
             modal.classList.add('active');
+            modal.style.setProperty('display', 'flex', 'important');
+            modal.style.setProperty('opacity', '1', 'important');
+            modal.style.setProperty('visibility', 'visible', 'important');
+            modal.style.setProperty('pointer-events', 'auto', 'important');
+            modal.style.setProperty('z-index', '3000500', 'important');
             document.body.style.overflow = 'hidden';
             fetch(getPortalApiBase() + '?action=get_bank_kyc&_t=' + Date.now(), {
                 credentials: 'same-origin',
@@ -5532,8 +5537,16 @@
 
         window.closeBankKycModal = function () {
             var modal = document.getElementById('dtBankKycModal');
-            if (modal) modal.classList.remove('active');
-            document.body.style.overflow = '';
+            if (modal) {
+                modal.classList.remove('active');
+                modal.style.removeProperty('display');
+                modal.style.removeProperty('opacity');
+                modal.style.removeProperty('visibility');
+                modal.style.removeProperty('pointer-events');
+                modal.style.removeProperty('z-index');
+            }
+            var wltOpen = document.getElementById('wsFullWalletModal');
+            document.body.style.overflow = wltOpen && wltOpen.classList.contains('active') ? 'hidden' : '';
         };
 
         window.submitBankKycForm = function () {
@@ -5739,6 +5752,11 @@
             if (noteInp) noteInp.value = '';
             paintWithdrawBalance(window.b2bWallet || {});
             modal.classList.add('active');
+            modal.style.setProperty('display', 'flex', 'important');
+            modal.style.setProperty('opacity', '1', 'important');
+            modal.style.setProperty('visibility', 'visible', 'important');
+            modal.style.setProperty('pointer-events', 'auto', 'important');
+            modal.style.setProperty('z-index', '3000500', 'important');
             document.body.style.overflow = 'hidden';
 
             var base = getPortalApiBase();
@@ -5779,8 +5797,16 @@
 
         window.closeWalletWithdrawModal = function () {
             var modal = document.getElementById('dtWalletWithdrawModal');
-            if (modal) modal.classList.remove('active');
-            document.body.style.overflow = '';
+            if (modal) {
+                modal.classList.remove('active');
+                modal.style.removeProperty('display');
+                modal.style.removeProperty('opacity');
+                modal.style.removeProperty('visibility');
+                modal.style.removeProperty('pointer-events');
+                modal.style.removeProperty('z-index');
+            }
+            var wltOpen = document.getElementById('wsFullWalletModal');
+            document.body.style.overflow = wltOpen && wltOpen.classList.contains('active') ? 'hidden' : '';
         };
 
         window.submitWalletWithdrawForm = function () {
