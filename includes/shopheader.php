@@ -1733,25 +1733,36 @@ if (typeof window.closeWishlistDrawer !== 'function') {
         }
     }
 
+    var lastSuggFetchKey = '';
+    var lastSuggFetchAt = 0;
+    function fetchSuggestionsCoalesced(q, cat, isMob) {
+        var key = (isMob ? 'm:' : 'd:') + String(cat || 'All') + '|' + String(q || '');
+        var now = Date.now();
+        if (key === lastSuggFetchKey && now - lastSuggFetchAt < 400) return;
+        lastSuggFetchKey = key;
+        lastSuggFetchAt = now;
+        fetchSuggestions(q, cat, isMob);
+    }
+
     /* Desktop Events */
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             var q = searchInput.value.trim();
-            performSearch('desktop', false);
             clearTimeout(searchDebounceTimer);
             searchDebounceTimer = setTimeout(function () {
-                fetchSuggestions(q, (searchCat ? searchCat.value : 'All'), false);
-            }, 120);
+                performSearch('desktop', false);
+                fetchSuggestionsCoalesced(q, (searchCat ? searchCat.value : 'All'), false);
+            }, 180);
         });
 
         searchInput.addEventListener('focus', function() {
             var q = searchInput.value.trim();
-            fetchSuggestions(q, (searchCat ? searchCat.value : 'All'), false);
+            fetchSuggestionsCoalesced(q, (searchCat ? searchCat.value : 'All'), false);
         });
 
         searchInput.addEventListener('click', function() {
             var q = searchInput.value.trim();
-            fetchSuggestions(q, (searchCat ? searchCat.value : 'All'), false);
+            fetchSuggestionsCoalesced(q, (searchCat ? searchCat.value : 'All'), false);
         });
 
         searchInput.addEventListener('keyup', function(e) {
@@ -1864,18 +1875,18 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             var q = mobileSearchInput.value.trim();
             if (header) header.classList.add('mobile-search-active');
             document.body.classList.add('mobile-search-open');
-            performSearch('mobile', false);
             clearTimeout(searchDebounceTimer);
             searchDebounceTimer = setTimeout(function () {
-                fetchSuggestions(q, currentMobileCat, true);
-            }, 100);
+                performSearch('mobile', false);
+                fetchSuggestionsCoalesced(q, currentMobileCat, true);
+            }, 180);
         });
 
         mobileSearchInput.addEventListener('focus', function() {
             if (header) header.classList.add('mobile-search-active');
             document.body.classList.add('mobile-search-open');
             var q = mobileSearchInput.value.trim();
-            fetchSuggestions(q, currentMobileCat, true);
+            fetchSuggestionsCoalesced(q, currentMobileCat, true);
         });
 
         mobileSearchInput.addEventListener('click', function(e) {
@@ -1883,7 +1894,7 @@ if (typeof window.closeWishlistDrawer !== 'function') {
             if (header) header.classList.add('mobile-search-active');
             document.body.classList.add('mobile-search-open');
             var q = mobileSearchInput.value.trim();
-            fetchSuggestions(q, currentMobileCat, true);
+            fetchSuggestionsCoalesced(q, currentMobileCat, true);
         });
 
         mobileSearchInput.addEventListener('keyup', function(e) {

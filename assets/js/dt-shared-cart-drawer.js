@@ -308,7 +308,22 @@
                     window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return escCd(String(w)); }).join('<br>') +
                     '</div>';
             }
-            wrap.innerHTML = srvWarnHtml + html;
+            var freeShipThresh = Number(window.DT_CART_SERVER_VALIDATION && window.DT_CART_SERVER_VALIDATION.free_shipping_threshold);
+            if (!Number.isFinite(freeShipThresh) || freeShipThresh <= 0) freeShipThresh = 1999;
+            var freeShipRemain = Math.max(0, Math.round(freeShipThresh - totalPrice));
+            var freeShipPct = Math.min(100, Math.max(0, Math.round((totalPrice / freeShipThresh) * 100)));
+            var freeShipHtml = totalPrice > 0
+                ? '<div class="cd-free-ship-bar" style="background:' + (freeShipRemain === 0 ? '#ECFDF5;border:1px solid #A7F3D0;color:#065F46' : '#FAF6EA;border:1px solid #E5D4A1;color:#6E5116') + ';border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:12px;font-weight:700;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">' +
+                        '<span>' + (freeShipRemain === 0 ? 'Unlocked FREE Express Shipping!' : 'Add ₹' + freeShipRemain.toLocaleString('en-IN') + ' more for FREE Shipping') + '</span>' +
+                        '<span style="font-size:11px;opacity:0.85;">' + freeShipPct + '%</span>' +
+                    '</div>' +
+                    '<div style="height:5px;background:rgba(138,104,31,0.16);border-radius:999px;overflow:hidden;">' +
+                        '<div style="height:100%;width:' + freeShipPct + '%;background:' + (freeShipRemain === 0 ? '#10B981' : 'linear-gradient(90deg,#C5A028,#8A681F)') + ';border-radius:999px;transition:width 0.25s ease;"></div>' +
+                    '</div>' +
+                  '</div>'
+                : '';
+            wrap.innerHTML = freeShipHtml + srvWarnHtml + html;
         }
 
         if (totalValEl) totalValEl.textContent = '₹' + Math.round(totalPrice).toLocaleString('en-IN');

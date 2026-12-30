@@ -767,7 +767,14 @@
         if (custId) qs.set('customer_id', custId);
 
         fetch('/api/coupons.php?' + qs.toString(), { credentials: 'same-origin' })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                return r.json().catch(function() { return null; }).then(function(data) {
+                    if (!r.ok) {
+                        return { success: false, message: (data && (data.message || data.error)) || 'Coupon validation failed.' };
+                    }
+                    return data;
+                });
+            })
             .then(function(res) {
                 if (res && res.success && Number(res.discount) > 0) {
                     appliedDiscountAmount = Math.round(Number(res.discount));
@@ -1028,6 +1035,7 @@
             currentOrderData = {
                 order_number: orderNum,
                 amount: grandTotal,
+                payment_method: activePaymentMethod,
                 customer_name: fullName,
                 customer_phone: whatsApp,
                 customer_email: email,
@@ -1241,9 +1249,10 @@
             if (!window.confirm('Show the QR only if the previous attempt was not debited. Continue?')) return;
             this.disabled = true;
             try {
+                var reopenCsrf = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
                 var res = await fetch('/api/payment/create_order.php', {
-                    method: 'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json' },
-                    body: JSON.stringify({ order_number:w.order.order_number, gateway:'direct_upi' })
+                    method: 'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json', 'X-CSRF-Token': reopenCsrf },
+                    body: JSON.stringify({ order_number:w.order.order_number, gateway:'direct_upi', csrf_token: reopenCsrf })
                 });
                 var result = await res.json();
                 if (w !== upiWatch || !w.open || w.state !== 'awaiting_utr') return;
@@ -1490,6 +1499,7 @@
                     }
                 },
                 handler: function(response) {
+                    showCoNotice('Verifying payment for order ' + order.order_number + '...', true);
                     var rzpVerifyCsrf = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
                     fetch('/api/payment/verify.php', {
                         method: 'POST',
@@ -1516,6 +1526,14 @@
                 }
             };
             var rzp = new window.Razorpay(options);
+            if (typeof rzp.on === 'function') {
+                rzp.on('payment.failed', function(resp) {
+                    coIsPlacingOrder = false;
+                    setPlaceOrderButtonState(false, activePaymentMethod);
+                    var errDesc = (resp && resp.error && resp.error.description) ? String(resp.error.description) : 'Payment failed or was cancelled.';
+                    showCoNotice(errDesc + ' Order ' + order.order_number + ' is saved—you can retry safely.', false);
+                });
+            }
             rzp.open();
         }
 

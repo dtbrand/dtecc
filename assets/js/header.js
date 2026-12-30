@@ -128,15 +128,19 @@
                             (q ? 'MATCHING PRODUCTS' : 'FEATURED ENSEMBLES') +
                             '</div>';
                         data.products.forEach(function (p) {
+                            var rawUrl = String((p && p.url) || '').trim();
+                            var safeUrl = (/^https?:\/\//i.test(rawUrl) || (rawUrl.charAt(0) === '/' && rawUrl.charAt(1) !== '/')) ? rawUrl : '#';
+                            var rawImg = String((p && p.image) || '').trim();
+                            var safeImg = (/^https?:\/\//i.test(rawImg) || (rawImg.charAt(0) === '/' && rawImg.charAt(1) !== '/')) ? rawImg : '/assets/images/no-image.svg';
                             html +=
                                 '<a href="' +
-                                escHdrHtml(p.url) +
+                                escHdrHtml(safeUrl) +
                                 '" class="dt-suggestion-item">' +
                                 '<img src="' +
-                                escHdrHtml(p.image || '/assets/images/no-image.svg') +
+                                escHdrHtml(safeImg) +
                                 '" class="dt-suggestion-thumb" alt="' +
                                 escHdrHtml(p.name) +
-                                '" />' +
+                                '" onerror="this.onerror=null;this.src=\'/assets/images/no-image.svg\';" />' +
                                 '<div style="flex:1; overflow:hidden;">' +
                                 '<div style="font-weight:700; font-size:0.82rem; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">' +
                                 escHdrHtml(p.name) +

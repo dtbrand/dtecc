@@ -4098,7 +4098,9 @@ function setTopupAmount(amount, btn) {
     }
 }
 
+var _resellerWalletTopupBusy = false;
 function handleProcessWalletTopup() {
+    if (_resellerWalletTopupBusy) return;
     var input = document.getElementById('wsTopupAmountInput');
     var amount = Number(input ? input.value : 0);
     if (!amount || amount < 1000) {
@@ -4107,7 +4109,7 @@ function handleProcessWalletTopup() {
     }
     var channelEl = document.querySelector('input[name="topupChannel"]:checked');
     var channel = channelEl ? channelEl.value : 'rtgs';
-    closeWalletTopupModal();
+    _resellerWalletTopupBusy = true;
 
     fetch('/api/reseller.php', {
         method: 'POST',
@@ -4121,10 +4123,14 @@ function handleProcessWalletTopup() {
         }),
     })
         .then(function (r) {
-            return r.json();
+            return r.json().catch(function () { return null; }).then(function (data) {
+                if (!r.ok) return { success: false, error: (data && (data.error || data.message)) || 'Server error (' + r.status + ').' };
+                return data;
+            });
         })
         .then(function (res) {
             if (res && res.success) {
+                closeWalletTopupModal();
                 if (res.wallet) window.b2bWallet = res.wallet;
                 if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
                     window.DT_B2B.refreshDashboardLive('reseller');
@@ -4139,6 +4145,9 @@ function handleProcessWalletTopup() {
         })
         .catch(function () {
             showWsToast('Unable to reach server for wallet recharge.', 'error');
+        })
+        .finally(function () {
+            _resellerWalletTopupBusy = false;
         });
 }
 
@@ -7380,39 +7389,40 @@ function exportSelectedCustomersCSV() {
         'Total Purchase (INR)',
         'Total Profit (INR)',
     ];
+    function safeCsvCell(v) {
+        var s = String(v == null ? '' : v);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
+    }
     var rows = selected.map(function (c) {
         return [
             c.id,
-            '"' + (c.name || '').replace(/"/g, '""') + '"',
+            c.name || '',
             c.mobile || '',
             c.whatsapp || '',
             c.email || '',
-            '"' + (c.city || '') + '"',
-            '"' + (c.state || '') + '"',
+            c.city || '',
+            c.state || '',
             c.pincode || '',
-            '"' + (c.tags || []).join('; ') + '"',
+            (c.tags || []).join('; '),
             c.totalOrders || 0,
             c.totalPurchase || 0,
             c.totalProfit || 0,
-        ];
+        ].map(safeCsvCell);
     });
 
-    var csvContent =
-        'data:text/csv;charset=utf-8,' +
-        [headers.join(',')]
-            .concat(
-                rows.map(function (e) {
-                    return e.join(',');
-                })
-            )
-            .join('\n');
-    var encodedUri = encodeURI(csvContent);
+    var csvText = '\uFEFF' + [headers.map(safeCsvCell).join(',')]
+        .concat(rows.map(function (e) { return e.join(','); }))
+        .join('\r\n');
+    var blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    var blobUrl = URL.createObjectURL(blob);
     var link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', blobUrl);
     link.setAttribute('download', 'reseller_selected_customers_' + new Date().toISOString().slice(0, 10) + '.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
     showWsToast(' Exported ' + selected.length + ' selected customers to CSV!');
 }
 window.exportSelectedCustomersCSV = exportSelectedCustomersCSV;

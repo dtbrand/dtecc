@@ -595,6 +595,32 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         <?php
         $courierName = !empty($order['courier_name']) ? $order['courier_name'] : 'Delhivery Logistics';
         $trackingNo  = !empty($order['tracking_number']) ? $order['tracking_number'] : ($order['awb_number'] ?? '');
+        $courierLower = strtolower($courierName);
+        $ssrTrackUrl = '';
+        if (!empty($order['tracking_url']) && preg_match('#^https?://#i', $order['tracking_url'])) {
+            $ssrTrackUrl = $order['tracking_url'];
+        } elseif (!empty($trackingNo)) {
+            $encAwb = urlencode($trackingNo);
+            if (strpos($courierLower, 'bluedart') !== false || strpos($courierLower, 'blue dart') !== false) {
+                $ssrTrackUrl = 'https://www.bluedart.com/tracking?trackFor=0&trackNo=' . $encAwb;
+            } elseif (strpos($courierLower, 'dtdc') !== false) {
+                $ssrTrackUrl = 'https://www.dtdc.in/trace.asp?strCnno=' . $encAwb;
+            } elseif (strpos($courierLower, 'xpressbees') !== false) {
+                $ssrTrackUrl = 'https://www.xpressbees.com/shipment/tracking?awbNo=' . $encAwb;
+            } elseif (strpos($courierLower, 'ecom') !== false) {
+                $ssrTrackUrl = 'https://ecomexpress.in/tracking/?awb_field=' . $encAwb;
+            } elseif (strpos($courierLower, 'ekart') !== false) {
+                $ssrTrackUrl = 'https://ekartlogistics.com/track/' . $encAwb;
+            } elseif (strpos($courierLower, 'india post') !== false || strpos($courierLower, 'speed post') !== false) {
+                $ssrTrackUrl = 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
+            } elseif (strpos($courierLower, 'shadowfax') !== false) {
+                $ssrTrackUrl = 'https://tracker.shadowfax.in/#/track/' . $encAwb;
+            } elseif (strpos($courierLower, 'shiprocket') !== false) {
+                $ssrTrackUrl = 'https://shiprocket.co/tracking/' . $encAwb;
+            } elseif (strpos($courierLower, 'delhivery') !== false) {
+                $ssrTrackUrl = 'https://www.delhivery.com/track/package/' . $encAwb;
+            }
+        }
         ?>
         <div class="courier-box">
             <div class="courier-left">
@@ -606,12 +632,17 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
                     </div>
                 </div>
             </div>
-            <?php if (!empty($trackingNo)): ?>
-            <a href="https://www.delhivery.com/track/package/<?= urlencode($trackingNo) ?>" target="_blank" rel="noopener noreferrer" class="courier-btn">
-                <span>Direct Courier Tracking</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            </a>
-            <?php endif; ?>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <?php if (!empty($trackingNo)): ?>
+                <button type="button" class="courier-btn" data-copy-text="<?= htmlspecialchars($trackingNo, ENT_QUOTES) ?>" data-copy-label="AWB" style="background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;cursor:pointer;">Copy AWB</button>
+                <?php endif; ?>
+                <?php if (!empty($ssrTrackUrl)): ?>
+                <a href="<?= htmlspecialchars($ssrTrackUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener noreferrer" class="courier-btn">
+                    <span>Direct Courier Tracking</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                </a>
+                <?php endif; ?>
+            </div>
         </div>
 
         <!-- Items Ordered -->
@@ -747,7 +778,22 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         var dateLabel = order.created_at_display || (order.created_at ? new Date(String(order.created_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
         var courierName = order.courier_name || order.courier || '';
         var awb = order.tracking_number || order.awb_number || order.awb || '';
-        var trackingUrl = safeHttpUrl(order.tracking_url) || (awb ? ('https://www.delhivery.com/track/package/' + encodeURIComponent(awb)) : '');
+        function buildCourierTrackUrl(cName, awbNo) {
+            if (!awbNo) return '';
+            var enc = encodeURIComponent(awbNo);
+            var low = String(cName || '').toLowerCase();
+            if (low.indexOf('bluedart') !== -1 || low.indexOf('blue dart') !== -1) return 'https://www.bluedart.com/tracking?trackFor=0&trackNo=' + enc;
+            if (low.indexOf('dtdc') !== -1) return 'https://www.dtdc.in/trace.asp?strCnno=' + enc;
+            if (low.indexOf('xpressbees') !== -1) return 'https://www.xpressbees.com/shipment/tracking?awbNo=' + enc;
+            if (low.indexOf('ecom') !== -1) return 'https://ecomexpress.in/tracking/?awb_field=' + enc;
+            if (low.indexOf('ekart') !== -1) return 'https://ekartlogistics.com/track/' + enc;
+            if (low.indexOf('india post') !== -1 || low.indexOf('speed post') !== -1) return 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
+            if (low.indexOf('shadowfax') !== -1) return 'https://tracker.shadowfax.in/#/track/' + enc;
+            if (low.indexOf('shiprocket') !== -1) return 'https://shiprocket.co/tracking/' + enc;
+            if (low.indexOf('delhivery') !== -1) return 'https://www.delhivery.com/track/package/' + enc;
+            return '';
+        }
+        var trackingUrl = safeHttpUrl(order.tracking_url) || buildCourierTrackUrl(courierName, awb);
         var shipEvents = Array.isArray(order.shipment_events) ? order.shipment_events : [];
         var eventsHtml = shipEvents.length > 0
             ? ('<div style="margin-top:16px;background:#FAF8F4;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;">' +
@@ -781,7 +827,7 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         cardWrap.innerHTML =
             '<div class="track-card">' +
             '  <div class="order-meta-ribbon">' +
-            '    <div class="order-meta-item"><div class="label">Order Number</div><div class="value">' + esc(ordNo) + '</div></div>' +
+            '    <div class="order-meta-item"><div class="label">Order Number</div><div class="value" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>' + esc(ordNo) + '</span><button type="button" data-copy-text="' + esc(ordNo) + '" data-copy-label="Order ID" style="font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #D9C487;background:#FAF6EA;color:#6E5116;cursor:pointer;">Copy</button></div></div>' +
             '    <div class="order-meta-item"><div class="label">Placed On</div><div class="value">' + esc(dateLabel) + '</div></div>' +
             '    <div class="order-meta-item"><div class="label">Total Amount</div><div class="value"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg><span>' + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span></div></div>' +
             '    <div class="order-meta-item"><div class="label">Payment</div><div class="value">' + esc(payLabel) + '</div></div>' +
@@ -795,7 +841,10 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
             '      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>' +
             '      <div><div style="font-size:0.78rem;font-weight:700;color:#1E40AF;">COURIER &amp; WAYBILL</div><div style="font-size:0.95rem;font-weight:800;color:#1E3A8A;">' + courierHeading + '</div></div>' +
             '    </div>' +
+            '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            (awb ? ('<button type="button" class="courier-btn" data-copy-text="' + esc(awb) + '" data-copy-label="AWB" style="background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;cursor:pointer;">Copy AWB</button>') : '') +
             (trackingUrl ? ('<a href="' + esc(trackingUrl) + '" target="_blank" rel="noopener noreferrer" class="courier-btn"><span>Direct Courier Tracking</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>') : '') +
+            '    </div>' +
             '  </div>' +
             eventsHtml +
             '  <h4 style="margin:24px 0 10px;font-size:0.95rem;font-weight:800;color:#181512;">Items in this Package</h4>' +
@@ -817,6 +866,36 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
     }
     window.addEventListener('pagehide', stopTrackPolling);
+
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-copy-text]') : null;
+        if (!btn) return;
+        var text = btn.getAttribute('data-copy-text') || '';
+        var label = btn.getAttribute('data-copy-label') || 'Text';
+        if (!text) return;
+        var orig = btn.textContent;
+        function done() {
+            btn.textContent = label + ' Copied!';
+            setTimeout(function () { btn.textContent = orig; }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(function () {
+                if (typeof window.showToast === 'function') window.showToast(label + ': ' + text);
+            });
+        } else {
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                done();
+            } catch (_e) {}
+        }
+    });
 
     async function lookupOrder(ordNo, phone, quiet) {
         var alertEl = document.getElementById('dtTrackDynamicAlert');
@@ -896,9 +975,19 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         var qs = new URLSearchParams(window.location.search);
         var qOrd = (qs.get('order_number') || qs.get('order') || '').trim();
         var qPh = (qs.get('phone') || '').trim();
+        if (qs.get('upi') === '1') {
+            var tcUpi = document.querySelector('.track-container');
+            if (tcUpi && !document.getElementById('dtUpiReviewHint')) {
+                var hint = document.createElement('div');
+                hint.id = 'dtUpiReviewHint';
+                hint.style.cssText = 'margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#FFF8DF;border:1px solid #E5C86B;color:#513708;font-size:0.84rem;font-weight:700;';
+                hint.textContent = 'Direct UPI Review: Enter your Order Number and mobile number below to view your payment verification and UTR review status.';
+                tcUpi.insertBefore(hint, tcUpi.firstChild);
+            }
+        }
         if (qOrd && ordInp && !ordInp.value.trim()) ordInp.value = qOrd;
         if (qPh && phInp && !phInp.value.trim()) phInp.value = qPh;
-        if (qOrd && qPh && !document.querySelector('.order-meta-ribbon')) {
+        if (qOrd && qPh && !document.querySelector('.order-meta-ribbon') && !document.querySelector('.track-alert-error')) {
             lookupOrder(qOrd, qPh);
         } else {
             // Auto-fill signed-in user's phone, auto-track their order, and show direct link to their CRM Orders tab

@@ -2053,9 +2053,9 @@
                         return (
                             '<button type="button" class="dt-sup-chip' +
                             (b2bTicketFilter === f.key ? ' is-active' : '') +
-                            '" onclick="window.dtFilterTickets(\'' +
-                            f.key +
-                            '\')">' +
+                            '" data-ticket-filter="' +
+                            esc(f.key) +
+                            '">' +
                             esc(f.lbl) +
                             '</button>'
                         );
@@ -2230,11 +2230,11 @@
                     '<div class="dt-sup-messages">' +
                     threadHtml +
                     '</div>' +
-                    '<form class="dt-sup-reply-form" onsubmit="window.dtReplyTicket(event, ' +
+                    '<form class="dt-sup-reply-form" data-ticket-db-id="' +
                     Number(t.db_id || 0) +
-                    ', \'' +
+                    '" data-ticket-code="' +
                     esc(t.id || '') +
-                    '\')">' +
+                    '">' +
                     '<textarea class="dt-sup-reply-input" rows="2" required placeholder="' +
                     (isResolved ? 'Reply to reopen this ticket...' : 'Type your follow-up message to Concierge...') +
                     '"></textarea>' +
@@ -2243,11 +2243,11 @@
                     sendIcon +
                     '<span>Send Reply</span></button>' +
                     (!isResolved
-                        ? '<button type="button" class="dt-sup-btn-resolve" onclick="window.dtResolveTicket(' +
+                        ? '<button type="button" class="dt-sup-btn-resolve" data-ticket-action="resolve" data-ticket-db-id="' +
                           Number(t.db_id || 0) +
-                          ', \'' +
+                          '" data-ticket-code="' +
                           esc(t.id || '') +
-                          '\')">' +
+                          '">' +
                           checkIcon +
                           '<span>Mark Resolved</span></button>'
                         : '') +
@@ -2255,9 +2255,9 @@
                     '</form>' +
                     '</div>' +
                     '<div class="dt-sup-card-foot">' +
-                    '<button type="button" class="dt-sup-toggle-btn" onclick="window.dtToggleTicketThread(\'' +
+                    '<button type="button" class="dt-sup-toggle-btn" data-ticket-action="toggle" data-ticket-key="' +
                     esc(tidKey) +
-                    '\')">' +
+                    '">' +
                     (isExpanded ? 'Hide Conversation' : 'View Thread & Reply') +
                     '</button>' +
                     '<a href="' +
@@ -2271,6 +2271,40 @@
                 );
             })
             .join('');
+
+        if (filterHost && !filterHost.__dtTicketFilterBound) {
+            filterHost.__dtTicketFilterBound = true;
+            filterHost.addEventListener('click', function (ev) {
+                var chip = ev.target && ev.target.closest ? ev.target.closest('[data-ticket-filter]') : null;
+                if (!chip) return;
+                window.dtFilterTickets(chip.getAttribute('data-ticket-filter') || 'all');
+            });
+        }
+        if (!list.__dtTicketDelegated) {
+            list.__dtTicketDelegated = true;
+            list.addEventListener('click', function (ev) {
+                var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ticket-action]') : null;
+                if (!btn) return;
+                var act = btn.getAttribute('data-ticket-action');
+                if (act === 'toggle') {
+                    window.dtToggleTicketThread(btn.getAttribute('data-ticket-key') || '');
+                } else if (act === 'resolve') {
+                    window.dtResolveTicket(
+                        Number(btn.getAttribute('data-ticket-db-id') || 0),
+                        btn.getAttribute('data-ticket-code') || ''
+                    );
+                }
+            });
+            list.addEventListener('submit', function (ev) {
+                var form = ev.target && ev.target.closest ? ev.target.closest('.dt-sup-reply-form') : null;
+                if (!form) return;
+                window.dtReplyTicket(
+                    ev,
+                    Number(form.getAttribute('data-ticket-db-id') || 0),
+                    form.getAttribute('data-ticket-code') || ''
+                );
+            });
+        }
 
         // Restore in-progress reply drafts & scroll open threads to latest message
         list.querySelectorAll('.ws-ticket-card[data-ticket-key]').forEach(function (card) {
@@ -2305,9 +2339,20 @@
             body: JSON.stringify(payload),
         })
             .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') sending reply.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .catch(function () {
                 if (callbacks && typeof callbacks.onError === 'function') {
@@ -2344,9 +2389,20 @@
             body: JSON.stringify(payload),
         })
             .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') updating ticket.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .catch(function () {
                 if (callbacks && typeof callbacks.onError === 'function') {
@@ -2440,9 +2496,20 @@
             body: JSON.stringify(payload),
         })
             .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') creating support ticket.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .catch(function () {
                 if (callbacks && typeof callbacks.onError === 'function') {
@@ -2478,7 +2545,20 @@
             }),
         })
             .then(function (r) {
-                return r.json();
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') requesting credit boost.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .then(function (res) {
                 if (res && res.success) {
@@ -3109,7 +3189,20 @@
             cache: 'no-store',
         })
             .then(function (r) {
-                return r.json();
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') requesting credit boost.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .then(function (res) {
                 if (!res || !res.success) return res;
@@ -3723,7 +3816,20 @@
             cache: 'no-store',
         })
             .then(function (r) {
-                return r.json();
+                return r
+                    .json()
+                    .catch(function () {
+                        return null;
+                    })
+                    .then(function (data) {
+                        if (!r.ok) {
+                            return {
+                                success: false,
+                                message: (data && (data.message || data.error)) || 'Server error (' + r.status + ') requesting credit boost.',
+                            };
+                        }
+                        return data;
+                    });
             })
             .then(function (res) {
                 if (!res || !res.success) return res;

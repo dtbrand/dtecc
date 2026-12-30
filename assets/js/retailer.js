@@ -4131,7 +4131,9 @@ function _dtEscB2b(v) {
         }
     };
 
+    var _retailerWalletTopupBusy = false;
     window.handleProcessWalletTopup = function () {
+        if (_retailerWalletTopupBusy) return;
         var input = document.getElementById('wsTopupAmountInput');
         var amount = Number(input ? input.value : 0);
         if (!amount || amount < 1000) {
@@ -4141,7 +4143,7 @@ function _dtEscB2b(v) {
         }
         var channelEl = document.querySelector('input[name="topupChannel"]:checked');
         var channel = channelEl ? channelEl.value : 'rtgs';
-        window.closeWalletTopupModal();
+        _retailerWalletTopupBusy = true;
 
         fetch('/api/retailer.php', {
             method: 'POST',
@@ -4155,10 +4157,14 @@ function _dtEscB2b(v) {
             }),
         })
             .then(function (r) {
-                return r.json();
+                return r.json().catch(function () { return null; }).then(function (data) {
+                    if (!r.ok) return { success: false, error: (data && (data.error || data.message)) || 'Server error (' + r.status + ').' };
+                    return data;
+                });
             })
             .then(function (res) {
                 if (res && res.success) {
+                    window.closeWalletTopupModal();
                     if (res.wallet) window.b2bWallet = res.wallet;
                     if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
                         window.DT_B2B.refreshDashboardLive('retailer');
@@ -4177,6 +4183,9 @@ function _dtEscB2b(v) {
             })
             .catch(function () {
                 window.showWsToast('Unable to reach server for wallet recharge.', 'error');
+            })
+            .finally(function () {
+                _retailerWalletTopupBusy = false;
             });
     };
 

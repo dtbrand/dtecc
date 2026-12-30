@@ -4572,7 +4572,14 @@ window.toggleWholesaleWishlist = toggleWholesaleWishlist;
 
         function loadRfqs() {
             fetch('/api/wholesale.php?action=get_rfqs', { credentials: 'same-origin' })
-                .then(function (r) { return r.json().catch(function () { return {}; }); })
+                .then(function (r) {
+                    return r.json().catch(function () { return {}; }).then(function (d) {
+                        if (!r.ok) {
+                            throw new Error((d && (d.message || d.error)) || 'HTTP ' + r.status);
+                        }
+                        return d;
+                    });
+                })
                 .then(function (d) {
                     var tb = document.getElementById('dtRfqListBody');
                     if (!tb) return;
@@ -4593,7 +4600,12 @@ window.toggleWholesaleWishlist = toggleWholesaleWishlist;
                               .join('')
                         : '<tr><td colspan="5" style="padding:12px;text-align:center;color:#6B5D45;">No RFQ quotes submitted yet.</td></tr>';
                 })
-                .catch(function () {});
+                .catch(function (err) {
+                    var tb = document.getElementById('dtRfqListBody');
+                    if (tb) {
+                        tb.innerHTML = '<tr><td colspan="5" style="padding:12px;text-align:center;color:#B91C1C;font-weight:600;">Could not load RFQ quotes (' + _dtEscB2b((err && err.message) || 'network error') + '). Please retry.</td></tr>';
+                    }
+                });
         }
 
         var calcBtn = document.getElementById('dtRfqCalcBtn');

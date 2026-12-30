@@ -11,6 +11,19 @@
     var _warmedSlideIdx = -1;
     var _userPausedMap = Object.create(null);
     var _MAX_STALL_RETRIES = 3;
+    var _renderedEntries = [];
+
+    function findReelProduct(pId) {
+        var key = String(pId || '');
+        if (!key) return null;
+        var hit = getLiveCatalog().find(function(x) { return String(x && x.id) === key; });
+        if (hit) return hit;
+        for (var i = 0; i < _renderedEntries.length; i++) {
+            var ep = _renderedEntries[i] && _renderedEntries[i].product;
+            if (ep && String(ep.id) === key) return ep;
+        }
+        return null;
+    }
 
     function getNetworkProfile(connOverride) {
         var conn = connOverride !== undefined ? connOverride : (typeof navigator !== 'undefined' && (navigator.connection || navigator.mozConnection || navigator.webkitConnection));
@@ -430,6 +443,7 @@
         }
 
         totalReelSlides = allReelEntries.length;
+        _renderedEntries = allReelEntries.slice();
         var safeStart = (typeof startIdx === 'number' && startIdx >= 0 && startIdx < allReelEntries.length) ? startIdx : 0;
 
         track.innerHTML = allReelEntries.map(function(entry, idx) {
@@ -721,8 +735,10 @@
                 var ov = document.getElementById('reelsModalOverlay');
                 if (!ov || !ov.classList.contains('open')) return;
                 var curSize = Number(video.dataset.dtCurSize || 0);
-                // If already playing original MP4 without lower variant and only buffering, keep downloading calmly!
+                // If already playing original MP4 without lower variant and only buffering past stall timeout, offer retry calmly instead of infinite spin.
                 if (!fromError && curSize <= 0) {
+                    setBuf(false);
+                    showRetry(true);
                     return;
                 }
                 var retries = parseInt(video.dataset.dtRetries || '0', 10) || 0;
@@ -748,6 +764,12 @@
                 if (video._dtStallTimer) clearTimeout(video._dtStallTimer);
                 video._dtStallTimer = setTimeout(function() { triggerRecovery(false); }, 6000);
             });
+            video.addEventListener('stalled', function() {
+                if (video.dataset.dtAttached !== '1' || video.paused || video.readyState >= 3) return;
+                setBuf(true);
+                if (video._dtStallTimer) clearTimeout(video._dtStallTimer);
+                video._dtStallTimer = setTimeout(function() { triggerRecovery(false); }, 6000);
+            });
             video.addEventListener('loadstart', function() {
                 if (video.dataset.dtAttached === '1' && video.readyState < 2) setBuf(true);
             });
@@ -756,9 +778,16 @@
                 showRetry(false);
                 if (video._dtStallTimer) { clearTimeout(video._dtStallTimer); video._dtStallTimer = null; }
             });
-            video.addEventListener('canplay', function() { setBuf(false); });
-            video.addEventListener('loadeddata', function() { setBuf(false); });
+            video.addEventListener('canplay', function() {
+                setBuf(false);
+                if (video._dtStallTimer) { clearTimeout(video._dtStallTimer); video._dtStallTimer = null; }
+            });
+            video.addEventListener('loadeddata', function() {
+                setBuf(false);
+                if (video._dtStallTimer) { clearTimeout(video._dtStallTimer); video._dtStallTimer = null; }
+            });
             video.addEventListener('pause', function() {
+                if (video._dtStallTimer) { clearTimeout(video._dtStallTimer); video._dtStallTimer = null; }
                 if (_userPausedMap[idx]) setBuf(false);
             });
             video.addEventListener('error', function() {
@@ -887,7 +916,7 @@
                     playSlide(entry.target);
                     var idx = parseInt(entry.target.dataset.index || '0', 10) || 0;
                     updateCounter(idx);
-                    var p = getLiveCatalog().find(function(x) { return String(x && x.id) === String(entry.target.dataset.productId); });
+                    var p = findReelProduct(entry.target.dataset.productId);
                     if (p) recordWatchedProduct(p);
                 }
             });
@@ -905,14 +934,15 @@
                 video.addEventListener('click', function() {
                     var now = Date.now();
                     if (now - lastTap < 290) {
+                        var pId = slide.dataset.productId;
+                        var p = findReelProduct(pId);
+                        if (!p) return;
                         if (heartPop) {
                             heartPop.classList.add('active');
                             setTimeout(function() { heartPop.classList.remove('active'); }, 620);
                         }
-                        var pId = slide.dataset.productId;
-                        var p = getLiveCatalog().find(function(x) { return String(x && x.id) === String(pId); });
                         // Double-tap ALWAYS likes (never accidentally removes an existing save)
-                        if (p && !getWishStateFor(p.id)) {
+                        if (!getWishStateFor(p.id)) {
                             if (typeof window.dtToggleWishlist === 'function') window.dtToggleWishlist(p);
                             else if (typeof window.toggleWishlistProduct === 'function') window.toggleWishlistProduct(p);
                         }
@@ -947,7 +977,7 @@
             if (wishAction) {
                 wishAction.addEventListener('click', function() {
                     var pId = slide.dataset.productId;
-                    var p = getLiveCatalog().find(function(x) { return String(x && x.id) === String(pId); });
+                    var p = findReelProduct(pId);
                     if (!p) return;
                     var added;
                     if (typeof window.dtToggleWishlist === 'function') {

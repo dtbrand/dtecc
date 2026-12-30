@@ -77,8 +77,10 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         if (!targetPhone) {
             return jsonResponse({ success: true, kyc_status: 'unverified', is_verified: false, tier: null });
         }
-        const cust = await env.DB.prepare('SELECT id, kyc_status, status, tier FROM customers WHERE phone = ? LIMIT 1')
-            .bind(targetPhone)
+        const cust = await env.DB.prepare(
+            'SELECT id, kyc_status, status, tier FROM customers WHERE phone = ? OR phone = ? OR phone = ? LIMIT 1'
+        )
+            .bind(targetPhone, `+91${targetPhone}`, `91${targetPhone}`)
             .first();
         return jsonResponse({
             success: true,
@@ -221,12 +223,19 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const pan = String(body.pan || '')
             .trim()
             .toUpperCase();
+        if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+            return jsonResponse({ success: false, message: 'Please enter a valid 10-character PAN.' }, 400);
+        }
         const city = String(body.city || '').trim();
         const state = String(body.state || '').trim();
         if (!name || phone.length < 10) {
             return jsonResponse({ success: false, error: 'Customer name and valid 10-digit phone required' }, 400);
         }
-        const existing = await env.DB.prepare('SELECT id FROM customers WHERE phone = ? LIMIT 1').bind(phone).first();
+        const existing = await env.DB.prepare(
+            'SELECT id FROM customers WHERE phone = ? OR phone = ? OR phone = ? LIMIT 1'
+        )
+            .bind(phone, `+91${phone}`, `91${phone}`)
+            .first();
         if (existing) {
             if (!session.isAdmin && Number(existing.id) !== Number(session.user?.id || 0)) {
                 return jsonResponse(
@@ -268,19 +277,22 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             const nextStatus = String(body.status || 'Resolved').trim() || 'Resolved';
             if (!replyText) return jsonResponse({ success: false, message: 'Reply text is required.' }, 400);
             if (tid > 0) {
-                await env.DB.prepare(
+                const upd = await env.DB.prepare(
                     'UPDATE support_tickets SET admin_reply = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
                 )
                     .bind(replyText, nextStatus, tid)
                     .run();
-            } else if (cid > 0) {
+                if (Number(upd.meta?.changes || 0) === 0) {
+                    return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+                }
+            } else if (cid > 0 && body.allow_bulk === true) {
                 await env.DB.prepare(
                     'UPDATE support_tickets SET admin_reply = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
                 )
                     .bind(replyText, nextStatus, cid)
                     .run();
             } else {
-                return jsonResponse({ success: false, message: 'ticket_id or customer_id required.' }, 400);
+                return jsonResponse({ success: false, message: 'ticket_id is required (or pass allow_bulk: true with customer_id).' }, 400);
             }
             const tickets = cid > 0 ? await getTicketsForCustomer(env, cid) : [];
             return jsonResponse({ success: true, message: 'Support ticket reply updated.', tickets });
@@ -289,9 +301,14 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             const tid = Number(body.ticket_id || body.id || 0);
             const cid = Number(body.customer_id || 0);
             if (tid > 0) {
-                await env.DB.prepare('DELETE FROM support_tickets WHERE id = ?').bind(tid).run();
-            } else if (cid > 0) {
+                const del = await env.DB.prepare('DELETE FROM support_tickets WHERE id = ?').bind(tid).run();
+                if (Number(del.meta?.changes || 0) === 0) {
+                    return jsonResponse({ success: false, message: 'Support ticket not found.' }, 404);
+                }
+            } else if (cid > 0 && body.allow_bulk === true) {
                 await env.DB.prepare('DELETE FROM support_tickets WHERE customer_id = ?').bind(cid).run();
+            } else if (!body.cleanup_orphans) {
+                return jsonResponse({ success: false, message: 'ticket_id is required (or pass allow_bulk: true with customer_id).' }, 400);
             }
             if (body.cleanup_orphans) {
                 await env.DB.prepare('DELETE FROM support_tickets WHERE customer_id NOT IN (SELECT id FROM customers)')
@@ -667,6 +684,14 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                     .catch(() => {});
             }
         }
+        if (editId > 0) {
+            const ownAddr = await env.DB.prepare('SELECT id FROM addresses WHERE id = ? AND customer_id = ? LIMIT 1')
+                .bind(editId, userId)
+                .first();
+            if (!ownAddr) {
+                return jsonResponse({ success: false, message: 'Address not found.' }, 404);
+            }
+        }
         const cntRow = await env.DB.prepare('SELECT COUNT(*) AS c FROM addresses WHERE customer_id = ?')
             .bind(userId)
             .first();
@@ -919,6 +944,20 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 notes
             )
             .run();
+        await Promise.allSettled([
+            pushNotification(env, {
+                type: 'rfq',
+                title: `New Wholesale RFQ #${quoteNo}`,
+                message: `${String(body.company_name || session.user?.business_name || session.user?.name || 'Wholesale Partner')} requested ${totalPieces} pcs (~₹${grandTotal.toLocaleString('en-IN')})`,
+                link: '/admin/orders/rfq.php',
+            }),
+            logAudit(env, session.user?.id || 0, 'wholesale_rfq_submitted', `quotations:${Number(ins.meta?.last_row_id || 0)}`, {
+                quote_number: quoteNo,
+                total_pieces: totalPieces,
+                estimated_total: Math.round(estSubtotal * 100) / 100,
+                final_quoted_amount: grandTotal,
+            }),
+        ]);
         return jsonResponse({
             success: true,
             quotation: {
@@ -1095,6 +1134,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
                 followups: Array.isArray(parsed?.followups) ? parsed.followups : [],
                 tags: Array.isArray(parsed?.tags) ? parsed.tags : ['Regular'],
+                totalOrders: Number(parsed?.totalOrders || 0),
+                totalPurchase: Number(parsed?.totalPurchase || 0),
+                totalProfit: Number(parsed?.totalProfit || 0),
+                lastOrder: parsed?.lastOrder ? String(parsed.lastOrder) : '',
+                lastProductId: Number(parsed?.lastProductId || 0),
+                lastOrderNumber: parsed?.lastOrderNumber ? String(parsed.lastOrderNumber) : '',
             };
         });
         return jsonResponse({ success: true, customers });
@@ -1112,9 +1157,15 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             tags: Array.isArray(body.tags) ? body.tags : ['Regular'],
             notes: Array.isArray(body.notes) ? body.notes : [],
             followups: Array.isArray(body.followups) ? body.followups : [],
+            totalOrders: Math.max(0, Math.floor(Number(body.totalOrders || 0) || 0)),
+            totalPurchase: Math.max(0, Number(body.totalPurchase || 0) || 0),
+            totalProfit: Math.max(0, Number(body.totalProfit || 0) || 0),
+            lastOrder: String(body.lastOrder || '').slice(0, 32),
+            lastProductId: Math.max(0, Math.floor(Number(body.lastProductId || 0) || 0)),
+            lastOrderNumber: String(body.lastOrderNumber || '').slice(0, 64),
         });
         if (custId > 0) {
-            await env.DB.prepare(
+            const upd = await env.DB.prepare(
                 'UPDATE reseller_customers SET name = ?, phone = ?, email = ?, city = ?, state = ?, pincode = ?, address = ?, notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND reseller_id = ?'
             )
                 .bind(
@@ -1130,6 +1181,9 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                     userId
                 )
                 .run();
+            if (Number(upd.meta?.changes || 0) === 0) {
+                return jsonResponse({ success: false, error: 'CRM customer not found.' }, 404);
+            }
             return jsonResponse({ success: true, id: custId, message: 'CRM customer updated cleanly in D1.' });
         }
         const ins = await env.DB.prepare(
@@ -1157,9 +1211,12 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const custId = Number(body.id || 0);
         if (userId <= 0 || custId <= 0)
             return jsonResponse({ success: false, error: 'Valid CRM customer ID required.' }, 400);
-        await env.DB.prepare('DELETE FROM reseller_customers WHERE id = ? AND reseller_id = ?')
+        const del = await env.DB.prepare('DELETE FROM reseller_customers WHERE id = ? AND reseller_id = ?')
             .bind(custId, userId)
             .run();
+        if (Number(del.meta?.changes || 0) === 0) {
+            return jsonResponse({ success: false, error: 'CRM contact not found.' }, 404);
+        }
         return jsonResponse({ success: true, message: 'CRM contact deleted.' });
     }
 
