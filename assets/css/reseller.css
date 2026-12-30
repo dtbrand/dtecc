@@ -9377,6 +9377,457 @@ svg.ws-smart-input-icon,
     }
 }
 
+/* Wave 166: Next-Level Reseller Quick Order (Variants, Stepper, Margin, Payment, Success) */
+.ws-qo-stock-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+.ws-qo-stock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.63rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+.ws-qo-stock-badge.is-low {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+}
+.ws-qo-stock-badge.is-oos {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+.ws-qo-variant-summary {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #57534e;
+}
+.ws-qo-variant-section {
+    background: #fffdf8;
+    border: 1px solid rgba(212, 175, 55, 0.28);
+    border-radius: 10px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ws-qo-var-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #78716c;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 5px;
+}
+.ws-qo-var-label strong {
+    color: #1e1b18;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.72rem;
+}
+.ws-qo-swatch-row,
+.ws-qo-size-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.ws-qo-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1.5px solid #e5dcc8;
+    background: #ffffff;
+    color: #1e1b18;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.ws-qo-swatch:hover:not(:disabled) {
+    border-color: #b48a2c;
+    background: #fefaf0;
+}
+.ws-qo-swatch.active {
+    border-color: #8a681f;
+    background: #fef3c7;
+    color: #5a420e;
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+.ws-qo-swatch:disabled,
+.ws-qo-size-pill:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+.ws-qo-swatch-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+    flex-shrink: 0;
+}
+.ws-qo-size-pill {
+    min-width: 44px;
+    min-height: 36px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1.5px solid #e5dcc8;
+    background: #ffffff;
+    color: #1e1b18;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.ws-qo-size-pill.active {
+    border-color: #8a681f;
+    background: #1e1b18;
+    color: #ffdb7c;
+}
+.ws-qo-qty-stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #faf7f0;
+    border: 1px solid #ece3cf;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 4px;
+}
+.ws-qo-stepper-title {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #1e1b18;
+}
+.ws-qo-stepper-hint {
+    font-size: 0.65rem;
+    color: #78716c;
+    font-weight: 600;
+}
+.ws-qo-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1.5px solid #d6c8a8;
+    border-radius: 9px;
+    background: #ffffff;
+    overflow: hidden;
+}
+.ws-qo-step-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: #faf6ec;
+    color: #1e1b18;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.ws-qo-step-btn:active {
+    background: #f0e4c6;
+}
+.ws-qo-step-input {
+    width: 48px;
+    height: 36px;
+    border: none;
+    border-left: 1px solid #ece3cf;
+    border-right: 1px solid #ece3cf;
+    text-align: center;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #1e1b18;
+    background: #ffffff;
+}
+.ws-qo-margin-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.ws-qo-chip-label {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #78716c;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+.ws-qo-margin-chip {
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid #d4af37;
+    background: #fffbeb;
+    color: #7a5812;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.ws-qo-margin-chip:hover {
+    background: #fef3c7;
+}
+.ws-qo-margin-chip.ws-qo-chip-mrp {
+    border-color: #059669;
+    background: #ecfdf5;
+    color: #047857;
+}
+.ws-qo-profit-card {
+    border-radius: 12px;
+    padding: 11px 14px;
+    border: 1.5px solid #a7f3d0;
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.1);
+}
+.ws-qo-profit-card.is-neutral {
+    border-color: #e5dcc8;
+    background: linear-gradient(135deg, #faf8f4 0%, #f3efe6 100%);
+    box-shadow: none;
+}
+.ws-qo-profit-card.is-loss {
+    border-color: #fca5a5;
+    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.12);
+}
+.ws-qo-profit-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+.ws-qo-profit-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.66rem;
+    color: #065f46;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+}
+.ws-qo-profit-card.is-neutral .ws-qo-profit-eyebrow {
+    color: #57534e;
+}
+.ws-qo-profit-card.is-loss .ws-qo-profit-eyebrow {
+    color: #991b1b;
+}
+.ws-qo-margin-pct {
+    background: #047857;
+    color: #ffffff;
+    font-size: 0.6rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-weight: 800;
+}
+.ws-qo-profit-val {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #047857;
+    font-family: var(--ws-font-serif, serif);
+    line-height: 1.2;
+}
+.ws-qo-profit-card.is-neutral .ws-qo-profit-val {
+    color: #57534e;
+}
+.ws-qo-profit-card.is-loss .ws-qo-profit-val {
+    color: #b91c1c;
+}
+.ws-qo-total-val {
+    font-size: 1.22rem;
+    font-weight: 900;
+    color: #1f2937;
+    font-family: var(--ws-font-serif, serif);
+    line-height: 1.2;
+}
+.ws-qo-profit-hint {
+    font-size: 0.65rem;
+    color: #57534e;
+    font-weight: 600;
+    margin-top: 2px;
+}
+.ws-qo-profit-card.is-loss .ws-qo-profit-hint {
+    color: #b91c1c;
+}
+.ws-qo-bill-subline {
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(0, 0, 0, 0.12);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #44403c;
+}
+.ws-qo-pay-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #57534e;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin: 10px 0 5px;
+}
+.ws-qo-pay-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+.ws-qo-pay-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 6px 5px;
+    border-radius: 10px;
+    border: 1.5px solid #e5dcc8;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.ws-qo-pay-pill.active {
+    border-color: #059669;
+    background: #ecfdf5;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+}
+.ws-qo-pay-title {
+    font-size: 0.74rem;
+    font-weight: 900;
+    color: #1e1b18;
+}
+.ws-qo-pay-pill.active .ws-qo-pay-title {
+    color: #065f46;
+}
+.ws-qo-pay-sub {
+    font-size: 0.59rem;
+    font-weight: 700;
+    color: #78716c;
+    text-align: center;
+}
+.ws-qo-footer-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.ws-qo-footer-secondary,
+.ws-qo-footer-primary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+}
+.ws-qo-footer-primary {
+    grid-template-columns: 0.75fr 1.55fr;
+}
+.ws-qo-btn-bag,
+.ws-qo-btn-buynow {
+    min-height: 40px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    border: 1.5px solid #d4af37;
+}
+.ws-qo-btn-bag {
+    background: #fffbeb;
+    color: #7a5812;
+}
+.ws-qo-btn-buynow {
+    background: #1e1b18;
+    border-color: #1e1b18;
+    color: #ffdb7c;
+}
+.ws-qo-btn-confirm {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    border-color: #059669 !important;
+    min-height: 42px;
+    justify-content: center;
+}
+.ws-qo-success-panel {
+    padding: 20px 18px 22px;
+    text-align: center;
+    overflow-y: auto;
+}
+.ws-qo-success-icon {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    margin: 0 auto 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    font-weight: 900;
+}
+.ws-qo-success-title {
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: #1e1b18;
+    margin: 0 0 4px;
+}
+.ws-qo-success-orderno {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #fef3c7;
+    color: #78350f;
+    border: 1px solid #fde68a;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.82rem;
+    font-weight: 900;
+    margin: 6px 0 12px;
+}
+.ws-qo-success-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    background: #faf8f4;
+    border: 1px solid #ece3cf;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 0.74rem;
+}
+.ws-qo-success-grid strong {
+    display: block;
+    color: #1e1b18;
+    font-size: 0.84rem;
+}
+.ws-qo-success-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+.ws-qo-success-actions .ws-qo-full {
+    grid-column: 1 / -1;
+}
+
 /* ==========================================================================
    Honest-empty states for catalogue cards.
    .card-img-empty  - the placeholder SVG shown when a product has no photo;

@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
-    <link rel="stylesheet" href="/assets/css/reseller.css?v=lc5">
+    <link rel="stylesheet" href="/assets/css/reseller.css?v=lc6">
     <style>
         body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
     </style>
@@ -4048,7 +4048,11 @@ window.DT_SAVED_ADDRESSES = [];
                 </div>
                 <button type="button" class="ws-modal-luxury-close" onclick="closeResellerQuickOrderDrawer()" title="Close">&times;</button>
             </div>
-            <form onsubmit="event.preventDefault(); handleQuickOrderSubmit();" style="display:flex; flex-direction:column; height:100%;">
+            <form id="qoOrderForm" onsubmit="event.preventDefault(); handleQuickOrderSubmit();" style="display:flex; flex-direction:column; height:100%; min-height:0;">
+                <input type="hidden" id="qoVariantId" value="">
+                <input type="hidden" id="qoSelectedColor" value="">
+                <input type="hidden" id="qoSelectedSize" value="">
+                <input type="hidden" id="qoPaymentMethod" value="cod">
                 <div class="ws-modal-luxury-body">
                     <!-- Step 1: Customer Selection with Smart Search & + New Customer Button -->
                     <div class="ws-smart-form-section">
@@ -4109,17 +4113,17 @@ window.DT_SAVED_ADDRESSES = [];
                         </select>
                     </div>
 
-                    <!-- Step 2: Product & Quantity with Smart SKU/Name Search -->
+                    <!-- Step 2: Product, Variant (Color/Size) & Quantity -->
                     <div class="ws-smart-form-section">
                         <div class="ws-smart-section-header" style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="ws-smart-section-title">
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="#8A681F" fill="none" stroke-width="2.5" style="width:13px!important;height:13px!important;display:inline-block!important;flex-shrink:0!important;"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                                2. Product Selection & Quantity
+                                2. Product, Variant &amp; Quantity
                             </span>
                             <span class="ws-qo-hint" style="font-size:0.70rem; color:var(--ws-text-muted);">Search by SKU or Title</span>
                         </div>
 
-                        <!-- Product Search Input & Quantity Stepper Row -->
+                        <!-- Product Search Input & Initial Qty Row -->
                         <div class="ws-qo-prod-search-row" id="qoProdSearchRow">
                             <div class="ws-qo-search-wrap" style="flex:1;">
                                 <svg class="ws-qo-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#8A681F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -4136,20 +4140,16 @@ window.DT_SAVED_ADDRESSES = [];
                                 </div>
                             </div>
                             <div class="ws-qo-qty-wrap">
-                                <label class="ws-qo-qty-label">Qty</label>
-                                <input type="number" id="qoQuantity" class="ws-smart-input ws-qo-qty-input" min="1" value="1" required oninput="calculateQoProfit()" placeholder="Qty">
+                                <label class="ws-qo-qty-label" for="qoQuantity">Qty</label>
+                                <input type="number" id="qoQuantity" class="ws-smart-input ws-qo-qty-input" min="1" value="1" required oninput="syncQoQty(this.value)" placeholder="Qty">
                             </div>
                         </div>
 
                         <!-- Selected Product Active Card (Shown when a product is selected) -->
                         <div class="ws-qo-selected-prod-card" id="qoSelectedProductCard" style="display:none;">
                             <div class="ws-qo-selected-prod-left">
-                                <!-- These placeholders showed a real-looking product (product1.png,
-                                     "Pure Kanjivaram Silk Saree", SKU JHT-101, cost Rs 1,399 /
-                                     MRP Rs 3,499). The card is only ever shown after a product is
-                                     picked, so it now starts blank and JS fills in the real row. -->
                                 <img src="/assets/images/no-image.svg" alt="" class="ws-qo-prod-img" id="qoSelectedProdImg" decoding="async" loading="lazy" width="600" height="800">
-                                <div>
+                                <div style="min-width:0;">
                                     <div class="ws-qo-prod-name-row">
                                         <span class="ws-qo-prod-name" id="qoSelectedProdName"></span>
                                         <span class="ws-qo-prod-sku" id="qoSelectedProdSku"></span>
@@ -4157,12 +4157,47 @@ window.DT_SAVED_ADDRESSES = [];
                                     <div class="ws-qo-prod-pricing-snippet" id="qoSelectedProdPricing">
                                         Cost: <strong id="qoSelectedProdCost">—</strong> &bull; MRP: <strong id="qoSelectedProdMrp">—</strong>
                                     </div>
+                                    <div class="ws-qo-stock-meta">
+                                        <span class="ws-qo-stock-badge" id="qoSelectedStockBadge">Checking stock...</span>
+                                        <span class="ws-qo-variant-summary" id="qoSelectedVariantSummary"></span>
+                                    </div>
                                 </div>
                             </div>
                             <button type="button" class="ws-qo-btn-change-cust" onclick="resetQoProductSelection()" title="Change Product">
                                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                 <span>Change</span>
                             </button>
+                        </div>
+
+                        <!-- Dynamic Color & Size Variant Selector -->
+                        <div class="ws-qo-variant-section" id="qoVariantSection" style="display:none;">
+                            <div id="qoColorPickerWrap" style="display:none;">
+                                <div class="ws-qo-var-label">
+                                    <span>Colour</span>
+                                    <strong id="qoActiveColorLabel">—</strong>
+                                </div>
+                                <div class="ws-qo-swatch-row" id="qoColorSwatches"></div>
+                            </div>
+                            <div id="qoSizePickerWrap" style="display:none;">
+                                <div class="ws-qo-var-label">
+                                    <span>Size</span>
+                                    <strong id="qoActiveSizeLabel">—</strong>
+                                </div>
+                                <div class="ws-qo-size-row" id="qoSizePills"></div>
+                            </div>
+                        </div>
+
+                        <!-- Always-Visible Quantity Stepper (Shown once product is selected) -->
+                        <div class="ws-qo-qty-stepper-row" id="qoSelectedQtyRow" style="display:none;">
+                            <div>
+                                <div class="ws-qo-stepper-title">Quantity (Pieces)</div>
+                                <div class="ws-qo-stepper-hint" id="qoStockHint">Ready to dispatch</div>
+                            </div>
+                            <div class="ws-qo-stepper" role="group" aria-label="Quantity stepper">
+                                <button type="button" class="ws-qo-step-btn" onclick="stepQoQty(-1)" aria-label="Decrease quantity">&minus;</button>
+                                <input type="number" id="qoQtySelected" class="ws-qo-step-input" min="1" value="1" inputmode="numeric" aria-label="Order quantity" oninput="syncQoQty(this.value)">
+                                <button type="button" class="ws-qo-step-btn" onclick="stepQoQty(1)" aria-label="Increase quantity">+</button>
+                            </div>
                         </div>
 
                         <!-- Underlying Synchronized Product Select -->
@@ -4173,57 +4208,110 @@ window.DT_SAVED_ADDRESSES = [];
                         <!-- Price & Margins Grid -->
                         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:8px;" class="ws-smart-grid-2">
                             <div>
-                                <label class="ws-smart-label">Reseller Cost / Pc</label>
+                                <label class="ws-smart-label" for="qoCostPrice">Reseller Cost / Pc</label>
                                 <div class="ws-smart-input-wrap">
                                     <svg class="ws-smart-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;position:absolute!important;left:11px!important;top:50%!important;transform:translateY(-50%)!important;display:inline-block!important;pointer-events:none!important;flex-shrink:0!important;"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v12M8 10h8"></path></svg>
                                     <input type="number" id="qoCostPrice" class="ws-smart-input" readonly style="background:#F3F4F6 !important;">
                                 </div>
                             </div>
                             <div>
-                                <label class="ws-smart-label">Customer Price / Pc <span style="color:#EF4444;">*</span></label>
+                                <label class="ws-smart-label" for="qoSellingPrice">Customer Price / Pc <span style="color:#EF4444;">*</span></label>
                                 <div class="ws-smart-input-wrap">
                                     <svg class="ws-smart-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;position:absolute!important;left:11px!important;top:50%!important;transform:translateY(-50%)!important;display:inline-block!important;pointer-events:none!important;flex-shrink:0!important;"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v12M8 10h8"></path></svg>
-                                    <input type="number" id="qoSellingPrice" class="ws-smart-input" required oninput="calculateQoProfit()" placeholder="Enter sell price">
+                                    <input type="number" id="qoSellingPrice" class="ws-smart-input" min="1" step="1" required oninput="calculateQoProfit()" placeholder="Enter sell price">
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Step 3: Margin & Profit Live Preview -->
-                    <div style="background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%); border:1.5px solid #A7F3D0; border-radius:12px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 8px rgba(16,185,129,0.1);">
-                        <div>
-                            <div style="font-size:0.70rem; color:#065F46; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">Calculated Net Profit</div>
-                            <div style="font-size:1.25rem; font-weight:900; color:#047857; font-family:var(--ws-font-serif, serif);" id="qoProfitCalculated">₹0.00</div>
-                        </div>
-                        <div style="text-align:right;">
-                            <div style="font-size:0.70rem; color:#065F46; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">Total Order Value</div>
-                            <div style="font-size:1.25rem; font-weight:900; color:#1F2937; font-family:var(--ws-font-serif, serif);" id="qoTotalOrderVal">₹0.00</div>
+                        <!-- 1-Tap Quick Margin Chips -->
+                        <div class="ws-qo-margin-chips" id="qoMarginChips" style="display:none;">
+                            <span class="ws-qo-chip-label">Quick margin:</span>
+                            <button type="button" class="ws-qo-margin-chip" onclick="applyQoMarginPreset('flat', 200)">+₹200</button>
+                            <button type="button" class="ws-qo-margin-chip" onclick="applyQoMarginPreset('flat', 300)">+₹300</button>
+                            <button type="button" class="ws-qo-margin-chip" onclick="applyQoMarginPreset('flat', 500)">+₹500</button>
+                            <button type="button" class="ws-qo-margin-chip" onclick="applyQoMarginPreset('pct', 20)">+20%</button>
+                            <button type="button" class="ws-qo-margin-chip ws-qo-chip-mrp" id="qoMarginMrpChip" style="display:none;" onclick="applyQoMarginPreset('mrp', 0)">Use MRP</button>
                         </div>
                     </div>
 
-                    <!-- Step 4: Shipping Address -->
+                    <!-- Margin & Profit Live Preview -->
+                    <div class="ws-qo-profit-card is-neutral" id="qoProfitSummaryCard">
+                        <div class="ws-qo-profit-top">
+                            <div>
+                                <div class="ws-qo-profit-eyebrow">
+                                    <span>Calculated Net Profit</span>
+                                    <span class="ws-qo-margin-pct" id="qoMarginPctBadge" style="display:none;"></span>
+                                </div>
+                                <div class="ws-qo-profit-val" id="qoProfitCalculated">₹0</div>
+                                <div class="ws-qo-profit-hint" id="qoProfitHint">Enter customer sell price to calculate margin</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div class="ws-qo-profit-eyebrow" style="justify-content:flex-end;">Customer Total</div>
+                                <div class="ws-qo-total-val" id="qoTotalOrderVal">₹0</div>
+                            </div>
+                        </div>
+                        <div class="ws-qo-bill-subline" id="qoDtBillSubline">Select a product to see DT Brand's trade cost</div>
+                    </div>
+
+                    <!-- Step 3: Shipping Address, Payment Mode & Note -->
                     <div class="ws-smart-form-section">
-                        <div class="ws-smart-section-header">
+                        <div class="ws-smart-section-header" style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="ws-smart-section-title">
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="#8A681F" fill="none" stroke-width="2.5" style="width:13px!important;height:13px!important;display:inline-block!important;flex-shrink:0!important;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path></svg>
-                                3. Delivery / Shipping Destination
+                                3. Delivery &amp; Payment Mode
                             </span>
+                            <span class="ws-qo-hint" id="qoCustomerLocMeta" style="font-size:0.68rem; color:var(--ws-text-muted);"></span>
                         </div>
                         <div class="ws-smart-input-wrap">
                             <svg class="ws-smart-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;position:absolute!important;left:11px!important;top:12px!important;display:inline-block!important;pointer-events:none!important;flex-shrink:0!important;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-                            <textarea id="qoShippingAddress" class="ws-smart-textarea" style="height:55px;" required placeholder="Customer shipping address..."></textarea>
+                            <textarea id="qoShippingAddress" class="ws-smart-textarea" style="height:54px;" required placeholder="Customer shipping address..."></textarea>
+                        </div>
+
+                        <div class="ws-qo-pay-label">Payment Method</div>
+                        <div class="ws-qo-pay-pills" role="radiogroup" aria-label="Payment method">
+                            <button type="button" class="ws-qo-pay-pill active" data-qo-pay="cod" onclick="selectQoPaymentMethod('cod')">
+                                <span class="ws-qo-pay-title">COD</span>
+                                <span class="ws-qo-pay-sub">Cash on Delivery</span>
+                            </button>
+                            <button type="button" class="ws-qo-pay-pill" data-qo-pay="direct_upi" onclick="selectQoPaymentMethod('direct_upi')">
+                                <span class="ws-qo-pay-title">Direct UPI</span>
+                                <span class="ws-qo-pay-sub">Pay via QR / UTR</span>
+                            </button>
+                            <button type="button" class="ws-qo-pay-pill" data-qo-pay="razorpay" onclick="selectQoPaymentMethod('razorpay')">
+                                <span class="ws-qo-pay-title">Online</span>
+                                <span class="ws-qo-pay-sub">Checkout Pay Now</span>
+                            </button>
+                        </div>
+
+                        <div style="margin-top:8px;">
+                            <input type="text" id="qoOrderNote" class="ws-smart-input" style="padding-left:12px !important; height:38px !important; font-size:0.78rem !important;" placeholder="Optional order note (gift wrap, dispatch instruction...)" maxlength="240">
                         </div>
                     </div>
                 </div>
 
-                <div class="ws-modal-luxury-footer">
-                    <button type="button" class="ws-btn-luxury-cancel" onclick="closeResellerQuickOrderDrawer()">Cancel</button>
-                    <button type="submit" class="ws-btn-luxury-save" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important; border-color:#059669 !important;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px!important;height:15px!important;display:inline-block!important;flex-shrink:0!important;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        Confirm & Create Order
-                    </button>
+                <div class="ws-modal-luxury-footer ws-qo-footer-stack">
+                    <div class="ws-qo-footer-secondary">
+                        <button type="button" class="ws-qo-btn-bag" id="qoAddToBagBtn" onclick="handleQoAddToBag()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                            <span>Add to Bag</span>
+                        </button>
+                        <button type="button" class="ws-qo-btn-buynow" id="qoBuyNowBtn" onclick="handleQoBuyNow()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                            <span>Buy Now</span>
+                        </button>
+                    </div>
+                    <div class="ws-qo-footer-primary">
+                        <button type="button" class="ws-btn-luxury-cancel" onclick="closeResellerQuickOrderDrawer()">Cancel</button>
+                        <button type="submit" class="ws-btn-luxury-save ws-qo-btn-confirm" id="qoSubmitOrderBtn">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:15px!important;height:15px!important;display:inline-block!important;flex-shrink:0!important;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            <span>Confirm &amp; Create Order</span>
+                        </button>
+                    </div>
                 </div>
             </form>
+
+            <!-- Live Order Success Panel (Swapped in after real D1 201 creation) -->
+            <div id="qoSuccessPanel" class="ws-qo-success-panel" style="display:none;"></div>
         </div>
     </div>
 
