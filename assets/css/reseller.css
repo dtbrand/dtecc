@@ -713,13 +713,19 @@ body {
     color: #a8a29e;
     padding: 10px 16px 4px;
 }
+.ws-nav-category:not(:first-child) {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(212, 175, 55, 0.18);
+}
 .ws-nav-list {
     list-style: none;
+    margin: 0;
     padding: 4px 8px;
     display: flex;
     flex-direction: column;
     gap: 3px;
-    flex: 1;
+    flex: 0 0 auto;
 }
 .ws-nav-item {
     display: flex;
@@ -5180,12 +5186,13 @@ body {
         left: 0;
         bottom: 0;
         height: 100vh;
-        max-height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
         width: clamp(270px, 80vw, 320px);
         background: #ffffff;
         transform: translateX(-100%);
         box-shadow: 8px 0 35px rgba(20, 17, 14, 0.35);
-        z-index: 2000;
+        z-index: 10050;
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -5195,6 +5202,9 @@ body {
     }
     .ws-sidebar-close-btn {
         display: flex;
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0;
     }
     .ws-sidebar-backdrop {
         position: fixed;
@@ -5202,10 +5212,11 @@ body {
         left: 0;
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
         background: rgba(20, 17, 14, 0.65);
         -webkit-backdrop-filter: blur(5px);
         backdrop-filter: blur(5px);
-        z-index: 1999;
+        z-index: 10040;
         display: none;
         pointer-events: none;
     }
@@ -5217,7 +5228,7 @@ body {
         padding-bottom: 12px;
     }
     .ws-sidebar-footer {
-        padding-bottom: calc(68px + env(safe-area-inset-bottom));
+        padding-bottom: calc(14px + env(safe-area-inset-bottom));
     }
     .ws-mobile-dock {
         display: flex;
@@ -7000,11 +7011,12 @@ body {
 
 .ws-nav-list {
     list-style: none;
+    margin: 0;
     padding: 4px 10px 4px 15px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    flex: 1;
+    gap: 3px;
+    flex: 0 0 auto;
 }
 
 .ws-nav-item {

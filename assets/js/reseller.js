@@ -4233,6 +4233,25 @@ window.addEventListener('storage', function (e) {
            RESELLER CRM, CUSTOMERS & OPERATIONS ENGINE
         ════════════════════════════════════════════════════════════ */
 
+function dtLocalTodayStr() {
+    var d = new Date();
+    return (
+        d.getFullYear() +
+        '-' +
+        String(d.getMonth() + 1).padStart(2, '0') +
+        '-' +
+        String(d.getDate()).padStart(2, '0')
+    );
+}
+
+function dtNormalizeWaPhone(raw) {
+    var digits = String(raw || '').replace(/[^0-9]/g, '');
+    if (digits.length === 10) return '91' + digits;
+    if (digits.length === 11 && digits.charAt(0) === '0') return '91' + digits.slice(1);
+    if (digits.length === 12 && digits.indexOf('91') === 0) return digits;
+    return digits.length >= 10 ? '91' + digits.slice(-10) : '';
+}
+
 function getResellerCustomers() {
     if (Array.isArray(window.resellerCrmContacts)) {
         return window.resellerCrmContacts.map(function (c) {
@@ -4378,6 +4397,10 @@ function switchWsTab(tabName) {
                 cleanName === 'reports' ||
                 cleanName === 'support' ||
                 cleanName === 'overview' ||
+                cleanName === 'customers' ||
+                cleanName === 'profit' ||
+                cleanName === 'followups' ||
+                cleanName === 'recommendations' ||
                 cleanName === 'details' ||
                 cleanName === 'gst' ||
                 cleanName === 'address')
@@ -4456,14 +4479,14 @@ function renderCrmCustomers() {
                         </div>
                     </td>
                     <td>
-                        <div style="font-size:0.78rem; font-weight:700;">${_dtEscB2b(c.city)}, ${_dtEscB2b(c.state)}</div>
-                        <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(c.pincode)}</div>
+                        <div style="font-size:0.78rem; font-weight:700;">${_dtEscB2b([c.city, c.state].filter(Boolean).join(', ') || '—')}</div>
+                        <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(c.pincode || '')}</div>
                     </td>
                     <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${tagsHtml}</div></td>
                     <td style="text-align:right; font-weight:800;">${Number(c.totalOrders) || 0}</td>
                     <td style="text-align:right; font-weight:800; color:var(--ws-text-main);">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</td>
                     <td style="text-align:right; font-weight:900; color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</td>
-                    <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap; padding:12px 14px;">${c.lastOrder || 'N/A'}</td>
+                    <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap; padding:12px 14px;">${_dtEscB2b(c.lastOrder || 'N/A')}</td>
                     <td style="text-align:center; padding:12px 14px; white-space:nowrap;">
                         <div class="crm-action-btn-group">
                             <button class="crm-btn-view" onclick="openCustomerProfileModal(${c.id})" title="View Customer Profile" aria-label="View Customer Profile">
@@ -4543,11 +4566,32 @@ function updateCrmCounts() {
     var elVip = document.getElementById('crmVipCustomersCount');
     var elRate = document.getElementById('crmRepeatRateVal');
     var elNav = document.getElementById('navCustomersCount');
+    var elDueKpi = document.getElementById('crmFollowupsDueVal');
+    var elDueNav = document.getElementById('navFollowupsDueBadge');
+
+    var todayStr = dtLocalTodayStr();
+    var dueToday = 0;
+    customers.forEach(function (c) {
+        (c.followups || []).forEach(function (f) {
+            if (f && f.status !== 'Completed' && f.date && String(f.date) <= todayStr) {
+                dueToday++;
+            }
+        });
+    });
 
     if (elTotal) elTotal.textContent = total;
     if (elVip) elVip.textContent = vip;
     if (elRate) elRate.textContent = rate;
     if (elNav) elNav.textContent = total;
+    if (elDueKpi) elDueKpi.textContent = dueToday;
+    if (elDueNav) {
+        if (dueToday > 0) {
+            elDueNav.textContent = dueToday;
+            elDueNav.style.display = 'inline-flex';
+        } else {
+            elDueNav.style.display = 'none';
+        }
+    }
 }
 
 // 6. Customer Search & Tag Filters
@@ -6882,18 +6926,16 @@ function openScheduleFollowupModal(prefillCustId) {
             '<option value="">-- Choose Buyer Profile --</option>' +
             customers
                 .map(function (c) {
+                    var metaParts = [c.mobile, c.city].filter(Boolean).map(_dtEscB2b).join(' &bull; ');
                     return (
                         '<option value="' +
-                        c.id +
+                        _dtEscB2b(c.id) +
                         '" ' +
-                        (c.id === prefillCustId ? 'selected' : '') +
+                        (String(c.id) === String(prefillCustId) ? 'selected' : '') +
                         '>' +
-                        c.name +
-                        ' (' +
-                        c.mobile +
-                        ' &bull; ' +
-                        (c.city || 'Surat') +
-                        ')</option>'
+                        _dtEscB2b(c.name) +
+                        (metaParts ? ' (' + metaParts + ')' : '') +
+                        '</option>'
                     );
                 })
                 .join('');
@@ -6966,7 +7008,7 @@ function handleSaveFollowupSubmit() {
 
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return String(x.id) === String(custId);
     });
     if (c) {
         if (!c.followups) c.followups = [];
@@ -6988,11 +7030,11 @@ function handleSaveFollowupSubmit() {
 function markFollowupCompleted(custId, fId) {
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return String(x.id) === String(custId);
     });
     if (c && c.followups) {
         var f = c.followups.find(function (x) {
-            return x.id === fId;
+            return String(x.id) === String(fId);
         });
         if (f) f.status = 'Completed';
         saveResellerCustomers(customers, c);
@@ -7005,11 +7047,11 @@ function deleteFollowupTask(custId, fId) {
     var doDelete = function () {
         var customers = getResellerCustomers();
         var c = customers.find(function (x) {
-            return x.id === custId;
+            return String(x.id) === String(custId);
         });
         if (c && c.followups) {
             c.followups = c.followups.filter(function (x) {
-                return x.id !== fId;
+                return String(x.id) !== String(fId);
             });
             saveResellerCustomers(customers, c);
             renderFollowupsTable();
@@ -7029,11 +7071,11 @@ function deleteFollowupTask(custId, fId) {
 function sendCustomerWhatsAppFollowup(custId, customTaskNote) {
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return String(x.id) === String(custId);
     });
     if (!c) return;
 
-    var phone = (c.whatsapp || c.mobile || '').replace(/[^0-9]/g, '');
+    var phone = dtNormalizeWaPhone(c.whatsapp || c.mobile);
     if (!phone) {
         showWsToast('WhatsApp number not found for ' + c.name, 'error');
         return;
@@ -7050,7 +7092,7 @@ function sendCustomerWhatsAppFollowup(custId, customTaskNote) {
         (window.b2bProfile && window.b2bProfile.name ? window.b2bProfile.name : 'Your Trusted Partner') +
         " (DT Brand's Reseller)";
 
-    var url = 'https://wa.me/91' + phone + '?text=' + encodeURIComponent(text);
+    var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
     window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -7105,13 +7147,21 @@ function renderDashboardCrmWidgets() {
         rContainer.innerHTML = opps
             .slice(0, 3)
             .map(function (c) {
+                var daysText = 'Ready for reorder follow-up';
+                if (c.lastOrder) {
+                    var parsedLast = Date.parse(String(c.lastOrder).replace(' ', 'T'));
+                    if (!isNaN(parsedLast)) {
+                        var daysAgo = Math.max(0, Math.floor((Date.now() - parsedLast) / 86400000));
+                        daysText = daysAgo === 0 ? 'Last order was today' : 'Last order was ' + daysAgo + ' day' + (daysAgo === 1 ? '' : 's') + ' ago';
+                    }
+                }
                 return `
                         <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center;">
                             <div>
-                                <div style="font-weight:800; font-size:0.78rem;">${c.name} &bull; Reorder Cycle ${c.reorderCycleDays || 30} Days</div>
-                                <div style="font-size:0.68rem; color:#B45309; font-weight:700;">Last order was 28 days ago</div>
+                                <div style="font-weight:800; font-size:0.78rem;">${_dtEscB2b(c.name)} &bull; Reorder Cycle ${Number(c.reorderCycleDays) || 30} Days</div>
+                                <div style="font-size:0.68rem; color:#B45309; font-weight:700;">${_dtEscB2b(daysText)}</div>
                             </div>
-                            <button class="ws-btn ws-btn-primary ws-btn-sm" onclick="openRepeatOrderModal(${c.id})" style="padding:2px 8px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px;">
+                            <button class="ws-btn ws-btn-primary ws-btn-sm" onclick="openRepeatOrderModal(${Number(c.id) || 0})" style="padding:2px 8px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px;">
                                 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
                                 <span>Reorder</span>
                             </button>
@@ -7320,11 +7370,15 @@ function handleGlobalSearch(query) {
 function sendCustomerWhatsAppMessage(custId) {
     var customers = getResellerCustomers();
     var c = customers.find(function (x) {
-        return x.id === custId;
+        return String(x.id) === String(custId);
     });
     if (!c) return;
 
-    var phone = c.whatsapp || c.mobile;
+    var phone = dtNormalizeWaPhone(c.whatsapp || c.mobile);
+    if (!phone) {
+        showWsToast('WhatsApp number not found for ' + c.name, 'error');
+        return;
+    }
     var senderName = (window.b2bUser && window.b2bUser.name) || 'Reseller Partner';
     var text = `Namaste ${c.name} ji 🙏,
 
@@ -7334,7 +7388,7 @@ Would you like me to share the latest catalog?
 
 Warm regards,
 ${senderName} (Reseller Partner)`;
-    var url = 'https://api.whatsapp.com/send?phone=91' + phone + '&text=' + encodeURIComponent(text);
+    var url = 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(text);
     window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -7434,8 +7488,8 @@ function openResellerNotificationsModal() {
                 .map(function (o) {
                     return `
                             <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px; margin-bottom:8px;">
-                                <div style="font-weight:800; font-size:0.78rem; color:var(--ws-text-main);">Order #${o.order_number || o.id}: ${o.status || 'Processing'}</div>
-                                <div style="font-size:0.70rem; color:var(--ws-text-muted);">${o.date || o.created_at || ''} &bull; Total: ₹${Number(o.total_amount || o.total || 0).toLocaleString('en-IN')}</div>
+                                <div style="font-weight:800; font-size:0.78rem; color:var(--ws-text-main);">Order #${_dtEscB2b(o.order_number || o.id)}: ${_dtEscB2b(o.status || 'Processing')}</div>
+                                <div style="font-size:0.70rem; color:var(--ws-text-muted);">${_dtEscB2b(o.date || o.created_at || '')} &bull; Total: ₹${Number(o.total_amount || o.total || 0).toLocaleString('en-IN')}</div>
                             </div>
                         `;
                 })
@@ -7517,7 +7571,11 @@ function renderProfitLedger() {
         var parsedTs = rawDate ? Date.parse(String(rawDate).replace(' ', 'T')) : NaN;
         var isCancelled =
             stLower.indexOf('cancel') !== -1 || stLower.indexOf('return') !== -1 || stLower.indexOf('refund') !== -1;
-        var isDelivered = stLower.indexOf('deliver') !== -1 || stLower.indexOf('confirm') !== -1;
+        var isDelivered = !isCancelled && stLower.indexOf('deliver') !== -1;
+        if (isCancelled) {
+            profit = 0;
+            margin = '0.0%';
+        }
 
         if (!isCancelled) {
             if (isDelivered) {
@@ -7543,30 +7601,45 @@ function renderProfitLedger() {
             profit: profit,
             margin: margin,
             status: status,
+            isCancelled: isCancelled,
+            isDelivered: isDelivered,
             date: date,
         };
     });
 
     setProfitKpis(realizedTotal, monthTotal, weekTotal, pendingTotal);
 
+    var fmtProfitSigned = function (val, isCan) {
+        if (isCan) return '<span style="color:#94A3B8;">₹0</span>';
+        var n = Math.round(Number(val) || 0);
+        if (n < 0) return '<span style="color:#DC2626;">-₹' + Math.abs(n).toLocaleString('en-IN') + '</span>';
+        return '<span style="color:#047857;">+₹' + n.toLocaleString('en-IN') + '</span>';
+    };
+
     // 1. Desktop Table
     tbody.innerHTML = profitData
         .map(function (item) {
-            var isDel = item.status.toLowerCase() === 'delivered';
-            var statusCls = isDel
-                ? 'background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;'
-                : 'background:#FEF3C7; color:#B45309; border:1px solid #FCD34D;';
+            var statusCls = item.isCancelled
+                ? 'background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5;'
+                : item.isDelivered
+                  ? 'background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;'
+                  : 'background:#FEF3C7; color:#B45309; border:1px solid #FCD34D;';
+            var marginCls = item.isCancelled
+                ? 'color:#64748B; background:#F1F5F9; border:1px solid #CBD5E1;'
+                : item.profit < 0
+                  ? 'color:#991B1B; background:#FEE2E2; border:1px solid #FCA5A5;'
+                  : 'color:#047857; background:#ECFDF5; border:1px solid #A7F3D0;';
             return `
                     <tr>
-                        <td style="white-space:nowrap; font-weight:800; color:var(--ws-gold-primary);">${item.id}</td>
-                        <td style="white-space:nowrap; font-weight:700; color:var(--ws-text-main);">${item.cust}</td>
-                        <td style="text-align:center; white-space:nowrap;"><span style="background:#FAF5E8; color:#8A681F; font-weight:800; font-size:0.78rem; padding:3px 8px; border-radius:6px; border:1px solid #DFC994;">${item.qty}</span></td>
+                        <td style="white-space:nowrap; font-weight:800; color:var(--ws-gold-primary);">${_dtEscB2b(item.id)}</td>
+                        <td style="white-space:nowrap; font-weight:700; color:var(--ws-text-main);">${_dtEscB2b(item.cust)}</td>
+                        <td style="text-align:center; white-space:nowrap;"><span style="background:#FAF5E8; color:#8A681F; font-weight:800; font-size:0.78rem; padding:3px 8px; border-radius:6px; border:1px solid #DFC994;">${_dtEscB2b(item.qty)}</span></td>
                         <td style="text-align:right; font-weight:800; white-space:nowrap;">₹${item.sell.toLocaleString('en-IN')}</td>
                         <td style="text-align:right; color:var(--ws-text-muted); white-space:nowrap;">₹${item.cost.toLocaleString('en-IN')}</td>
-                        <td style="text-align:right; font-weight:900; color:#047857; white-space:nowrap;">+₹${item.profit.toLocaleString('en-IN')}</td>
-                        <td style="text-align:center; white-space:nowrap;"><span style="font-weight:900; font-size:0.76rem; color:#047857; background:#ECFDF5; padding:2px 6px; border-radius:4px; border:1px solid #A7F3D0;">${item.margin}</span></td>
-                        <td style="text-align:center; white-space:nowrap;"><span class="crm-tag" style="${statusCls}">${item.status}</span></td>
-                        <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap;">${item.date}</td>
+                        <td style="text-align:right; font-weight:900; white-space:nowrap;">${fmtProfitSigned(item.profit, item.isCancelled)}</td>
+                        <td style="text-align:center; white-space:nowrap;"><span style="font-weight:900; font-size:0.76rem; padding:2px 6px; border-radius:4px; ${marginCls}">${_dtEscB2b(item.margin)}</span></td>
+                        <td style="text-align:center; white-space:nowrap;"><span class="crm-tag" style="${statusCls}">${_dtEscB2b(item.status)}</span></td>
+                        <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap;">${_dtEscB2b(item.date)}</td>
                     </tr>
                 `;
         })
@@ -7576,18 +7649,19 @@ function renderProfitLedger() {
     if (mobList) {
         mobList.innerHTML = profitData
             .map(function (item) {
-                var isDel = item.status.toLowerCase() === 'delivered';
-                var statusCls = isDel
-                    ? 'background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;'
-                    : 'background:#FEF3C7; color:#B45309; border:1px solid #FCD34D;';
+                var statusCls = item.isCancelled
+                    ? 'background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5;'
+                    : item.isDelivered
+                      ? 'background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;'
+                      : 'background:#FEF3C7; color:#B45309; border:1px solid #FCD34D;';
                 return `
                         <div class="ws-mobile-order-card" style="border-left:4.5px solid var(--ws-gold-primary);">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                                <strong style="color:var(--ws-gold-primary); font-size:0.86rem;">${item.id}</strong>
-                                <span class="crm-tag" style="${statusCls}">${item.status}</span>
+                                <strong style="color:var(--ws-gold-primary); font-size:0.86rem;">${_dtEscB2b(item.id)}</strong>
+                                <span class="crm-tag" style="${statusCls}">${_dtEscB2b(item.status)}</span>
                             </div>
-                            <div style="font-weight:800; font-size:0.86rem; color:var(--ws-text-main);">${item.cust}</div>
-                            <div style="font-size:0.74rem; color:var(--ws-text-muted); margin-bottom:8px;">Quantity: <strong>${item.qty}</strong> &bull; Date: <strong>${item.date}</strong></div>
+                            <div style="font-weight:800; font-size:0.86rem; color:var(--ws-text-main);">${_dtEscB2b(item.cust)}</div>
+                            <div style="font-size:0.74rem; color:var(--ws-text-muted); margin-bottom:8px;">Quantity: <strong>${_dtEscB2b(item.qty)}</strong> &bull; Date: <strong>${_dtEscB2b(item.date)}</strong></div>
                             <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; background:#FAF8F4; border:1px solid #EADBBE; border-radius:8px; padding:8px; text-align:center;">
                                 <div>
                                     <div style="font-size:0.65rem; color:var(--ws-text-muted);">Selling Price</div>
@@ -7598,8 +7672,8 @@ function renderProfitLedger() {
                                     <div style="font-weight:700; font-size:0.80rem; color:var(--ws-text-muted);">₹${item.cost.toLocaleString('en-IN')}</div>
                                 </div>
                                 <div>
-                                    <div style="font-size:0.65rem; color:var(--ws-text-muted);">Net Profit (${item.margin})</div>
-                                    <div style="font-weight:900; font-size:0.82rem; color:#047857;">+₹${item.profit.toLocaleString('en-IN')}</div>
+                                    <div style="font-size:0.65rem; color:var(--ws-text-muted);">Net Profit (${_dtEscB2b(item.margin)})</div>
+                                    <div style="font-weight:900; font-size:0.82rem;">${fmtProfitSigned(item.profit, item.isCancelled)}</div>
                                 </div>
                             </div>
                         </div>
@@ -7675,7 +7749,7 @@ function renderFollowupsTable() {
 
     var customers = getResellerCustomers();
     var allFollowups = [];
-    var todayStr = new Date().toISOString().split('T')[0];
+    var todayStr = dtLocalTodayStr();
 
     var countTotal = 0;
     var countPending = 0;
@@ -7717,7 +7791,9 @@ function renderFollowupsTable() {
     if (elPillTod) elPillTod.textContent = countToday;
     if (elPillComp) elPillComp.textContent = countCompleted;
 
-    // 3. Sync Sidebar Nav Due Badge
+    // 3. Sync Sidebar Nav Due Badge & Customers KPI
+    var elDueKpiSync = document.getElementById('crmFollowupsDueVal');
+    if (elDueKpiSync) elDueKpiSync.textContent = countToday;
     var navDueBadge = document.getElementById('navFollowupsDueBadge');
     if (navDueBadge) {
         if (countToday > 0) {
@@ -7813,48 +7889,48 @@ function renderFollowupsTable() {
                                         </div>
                                         <div class="ws-followup-time-tag">
                                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                            <span>${item.task.time || '11:00 AM'}</span>
+                                            <span>${_dtEscB2b(item.task.time || '11:00 AM')}</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="ws-followup-cust-name" onclick="openCustomerProfileModal(${item.customer.id})" title="View Customer Profile">
-                                        <div class="ws-followup-avatar-initial">${(item.customer.name || 'C').charAt(0)}</div>
+                                    <div class="ws-followup-cust-name" onclick="openCustomerProfileModal(${Number(item.customer.id) || 0})" title="View Customer Profile">
+                                        <div class="ws-followup-avatar-initial">${_dtEscB2b((item.customer.name || 'C').charAt(0))}</div>
                                         <div>
-                                            <div style="font-weight:800; color:#1E293B;">${item.customer.name}</div>
-                                            <div style="font-size:0.68rem; color:#7D7162; font-weight:600;">${item.customer.city || 'Surat'}</div>
+                                            <div style="font-weight:800; color:#1E293B;">${_dtEscB2b(item.customer.name)}</div>
+                                            <div style="font-size:0.68rem; color:#7D7162; font-weight:600;">${_dtEscB2b(item.customer.city || '—')}</div>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
                                     <div style="font-size:0.78rem; font-weight:700; color:#1E293B; display:flex; align-items:center; gap:5px;">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-                                        <span>${item.customer.mobile}</span>
+                                        <span>${_dtEscB2b(item.customer.mobile || '—')}</span>
                                     </div>
                                 </td>
                                 <td>
                                     <div class="ws-followup-note-card">
-                                        ${item.task.note}
+                                        ${_dtEscB2b(item.task.note || '')}
                                     </div>
                                 </td>
                                 <td style="text-align:center;">${statusBadgeHtml}</td>
                                 <td style="text-align:center;">
                                     <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap;">
-                                        <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${item.customer.id}, '${(item.task.note || '').replace(/'/g, "\\'")}')" title="Send WhatsApp Message">
+                                        <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${Number(item.customer.id) || 0}, '${_dtEscB2b(String(item.task.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" title="Send WhatsApp Message">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                             <span>WhatsApp</span>
                                         </button>
                                         ${
                                             !isCompleted
                                                 ? `
-                                            <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${item.customer.id}, ${item.task.id})" title="Mark as Done">
+                                            <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Mark as Done">
                                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                                 <span>Done</span>
                                             </button>
                                         `
                                                 : ''
                                         }
-                                        <button type="button" class="ws-btn-action-icon danger" onclick="deleteFollowupTask(${item.customer.id}, ${item.task.id})" title="Delete Reminder" style="background:transparent; border:none; color:#DC2626; cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center;">
+                                        <button type="button" class="ws-btn-action-icon danger" onclick="deleteFollowupTask(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Delete Reminder" style="background:transparent; border:none; color:#DC2626; cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                         </button>
                                     </div>
@@ -7898,31 +7974,31 @@ function renderFollowupsTable() {
                                 <div class="ws-mobile-followup-top">
                                     <span class="ws-mobile-followup-due">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                        <span>${dueBadge} &bull; ${item.task.time || '11:00 AM'}</span>
+                                        <span>${_dtEscB2b(dueBadge)} &bull; ${_dtEscB2b(item.task.time || '11:00 AM')}</span>
                                     </span>
                                     <span style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:6px; ${isCompleted ? 'background:#DCFCE7; color:#15803D;' : isDueToday ? 'background:#FFE4E6; color:#E11D48;' : 'background:#FEF3C7; color:#B45309;'}">
-                                        ${item.task.status}
+                                        ${_dtEscB2b(item.task.status)}
                                     </span>
                                 </div>
-                                <div class="ws-mobile-followup-cust" onclick="openCustomerProfileModal(${item.customer.id})">
-                                    <div class="ws-followup-avatar-initial">${(item.customer.name || 'C').charAt(0)}</div>
+                                <div class="ws-mobile-followup-cust" onclick="openCustomerProfileModal(${Number(item.customer.id) || 0})">
+                                    <div class="ws-followup-avatar-initial">${_dtEscB2b((item.customer.name || 'C').charAt(0))}</div>
                                     <div>
-                                        <div style="font-weight:800; font-size:0.90rem; color:#1E293B;">${item.customer.name}</div>
-                                        <div style="font-size:0.72rem; color:#7D7162; font-weight:600;">Tel: ${item.customer.mobile} &bull; ${item.customer.city || 'Surat'}</div>
+                                        <div style="font-weight:800; font-size:0.90rem; color:#1E293B;">${_dtEscB2b(item.customer.name)}</div>
+                                        <div style="font-size:0.72rem; color:#7D7162; font-weight:600;">Tel: ${_dtEscB2b(item.customer.mobile || '—')} &bull; ${_dtEscB2b(item.customer.city || '—')}</div>
                                     </div>
                                 </div>
                                 <div class="ws-mobile-followup-note">
-                                    ${item.task.note}
+                                    ${_dtEscB2b(item.task.note || '')}
                                 </div>
                                 <div class="ws-mobile-followup-actions">
-                                    <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${item.customer.id}, '${(item.task.note || '').replace(/'/g, "\\'")}')">
+                                    <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${Number(item.customer.id) || 0}, '${_dtEscB2b(String(item.task.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                         <span>WhatsApp Chat</span>
                                     </button>
                                     ${
                                         !isCompleted
                                             ? `
-                                        <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${item.customer.id}, ${item.task.id})">
+                                        <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                             <span>Mark Done</span>
                                         </button>
@@ -7934,6 +8010,9 @@ function renderFollowupsTable() {
                                         </button>
                                     `
                                     }
+                                    <button type="button" class="ws-btn-action-icon danger" onclick="deleteFollowupTask(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Delete Reminder" aria-label="Delete Reminder" style="background:#FEF2F2; border:1px solid #FECACA; color:#DC2626; cursor:pointer; padding:6px 9px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    </button>
                                 </div>
                             </div>
                         `;
@@ -7953,13 +8032,34 @@ function populateRecommendationSelect() {
         '<option value="">-- Choose Customer --</option>' +
         customers
             .map(function (c) {
-                var vipTag = c.tags && c.tags.length > 0 ? ' [' + c.tags.slice(0, 2).join(', ') + ']' : '';
-                return '<option value="' + c.id + '">' + c.name + ' (' + c.city + vipTag + ')</option>';
+                var meta = [];
+                if (String(c.city || '').trim()) meta.push(String(c.city).trim());
+                if (Array.isArray(c.tags) && c.tags.length > 0) meta.push('[' + c.tags.slice(0, 2).join(', ') + ']');
+                return (
+                    '<option value="' +
+                    _dtEscB2b(c.id) +
+                    '">' +
+                    _dtEscB2b(c.name) +
+                    (meta.length ? ' (' + _dtEscB2b(meta.join(' ')) + ')' : '') +
+                    '</option>'
+                );
             })
             .join('');
     if (customers.length > 0) {
         select.value = customers[0].id;
         generateCustomerRecommendations(customers[0].id);
+    } else {
+        var insightBar = document.getElementById('recommendationCustomerInsightBar');
+        var grid = document.getElementById('recommendationsProductGrid');
+        if (insightBar) insightBar.innerHTML = '';
+        if (grid) {
+            grid.innerHTML =
+                '<div style="grid-column:1/-1; text-align:center; padding:32px 16px; color:var(--ws-text-muted);">' +
+                '<div style="font-weight:800; font-size:0.92rem; color:#1E293B; margin-bottom:6px;">No CRM customers added yet</div>' +
+                '<div style="font-size:0.78rem; margin-bottom:12px;">Add a buyer in Customers CRM to unlock tailored saree recommendations &amp; 1-tap WhatsApp pitches.</div>' +
+                '<button type="button" class="ws-btn ws-btn-primary ws-btn-sm" onclick="switchWsTab(\'customers\')">+ Open Customers CRM</button>' +
+                '</div>';
+        }
     }
 }
 window.populateRecommendationSelect = populateRecommendationSelect;
@@ -8082,17 +8182,17 @@ function generateCustomerRecommendations(custId) {
             return `
                     <article class="ws-rec-card">
                         <div class="ws-rec-img-wrap">
-                            <img src="${imgUrl}" alt="${p.name}" class="ws-rec-img" loading="lazy">
-                            ${catName ? `<span class="ws-rec-badge-cat">${catName}</span>` : ''}
+                            <img src="${_dtEscB2b(imgUrl)}" alt="${_dtEscB2b(p.name)}" class="ws-rec-img" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                            ${catName ? `<span class="ws-rec-badge-cat">${_dtEscB2b(catName)}</span>` : ''}
                         </div>
                         <div class="ws-rec-card-body">
                             <div>
-                                <h3 class="ws-rec-card-title" title="${p.name}">${p.name}</h3>
+                                <h3 class="ws-rec-card-title" title="${_dtEscB2b(p.name)}">${_dtEscB2b(p.name)}</h3>
                                 ${
                                     craft
                                         ? `<div class="ws-rec-card-craft">
                                     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--ws-gold-primary)" stroke-width="2"><path d="M20.38 3.46L16 2 12 5.5 8 2l-4.38 1.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path></svg>
-                                    <span>${craft}</span>
+                                    <span>${_dtEscB2b(craft)}</span>
                                 </div>`
                                         : ''
                                 }
@@ -8117,11 +8217,11 @@ function generateCustomerRecommendations(custId) {
                                 </div>
 
                                 <div class="ws-rec-actions-row">
-                                    <button class="ws-rec-btn-create-order" onclick="openResellerQuickOrderDrawer(${c.id}, ${p.id})" title="Create Order for ${c.name}">
+                                    <button class="ws-rec-btn-create-order" onclick="openResellerQuickOrderDrawer(${Number(c.id) || 0}, ${Number(p.id) || 0})" title="Create Order for ${_dtEscB2b(c.name)}">
                                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                                         <span>Order</span>
                                     </button>
-                                    <button class="ws-rec-btn-wa-pitch" onclick="pitchProductToCustomerWhatsApp(${c.id}, ${p.id})" title="Pitch ${p.name} to ${c.name} on WhatsApp" aria-label="Pitch on WhatsApp">
+                                    <button class="ws-rec-btn-wa-pitch" onclick="pitchProductToCustomerWhatsApp(${Number(c.id) || 0}, ${Number(p.id) || 0})" title="Pitch ${_dtEscB2b(p.name)} to ${_dtEscB2b(c.name)} on WhatsApp" aria-label="Pitch on WhatsApp">
                                         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
                                     </button>
                                 </div>

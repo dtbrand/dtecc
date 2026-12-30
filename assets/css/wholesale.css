@@ -6025,11 +6025,12 @@ body {
 
 .ws-nav-list {
     list-style: none;
+    margin: 0;
     padding: 4px 10px 4px 15px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    flex: 1;
+    gap: 3px;
+    flex: 0 0 auto;
 }
 
 .ws-nav-item {
