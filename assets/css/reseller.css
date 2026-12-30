@@ -11946,3 +11946,44 @@ svg.ws-smart-input-icon,
     border-radius: 999px !important;
     justify-content: center !important;
 }
+
+/* ── Wave 192: Crisp Horizontal Multi-Button Slider Polish ── */
+.ws-filter-pills,
+.ws-1line-scroll,
+.ws-profit-pills,
+.crm-profile-nav,
+#wsOrderScopeBar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-snap-type: x proximity !important;
+    scrollbar-width: none !important;
+    padding: 3px 2px 5px !important;
+}
+.ws-filter-pills::-webkit-scrollbar,
+.ws-1line-scroll::-webkit-scrollbar,
+.ws-profit-pills::-webkit-scrollbar,
+.crm-profile-nav::-webkit-scrollbar,
+#wsOrderScopeBar::-webkit-scrollbar {
+    display: none !important;
+}
+.ws-filter-pills > .ws-filter-pill,
+.ws-profit-pills > .ws-profit-pill,
+.crm-profile-nav > .crm-profile-tab,
+#wsOrderScopeBar > button {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease !important;
+}
+.ws-filter-pills > .ws-filter-pill:active,
+.ws-profit-pills > .ws-profit-pill:active,
+.crm-profile-nav > .crm-profile-tab:active,
+#wsOrderScopeBar > button:active {
+    transform: scale(0.96) !important;
+}

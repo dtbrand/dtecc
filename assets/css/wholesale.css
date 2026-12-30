@@ -7387,3 +7387,32 @@ body {
     opacity: 0 !important;
     pointer-events: none !important;
 }
+
+/* ── Wave 192: Crisp Horizontal Multi-Button Slider Polish ── */
+.ws-filter-pills,
+.ws-1line-scroll {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-snap-type: x proximity !important;
+    scrollbar-width: none !important;
+    padding: 3px 2px 5px !important;
+}
+.ws-filter-pills::-webkit-scrollbar,
+.ws-1line-scroll::-webkit-scrollbar {
+    display: none !important;
+}
+.ws-filter-pills > .ws-filter-pill {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease !important;
+}
+.ws-filter-pills > .ws-filter-pill:active {
+    transform: scale(0.96) !important;
+}

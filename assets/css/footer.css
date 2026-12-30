@@ -4575,3 +4575,164 @@ body.dt-in-footer:not(.dt-ai-open) .dt-ai-launcher {
 .dt-dw-live-card .dt-dw-full-btn:active {
     transform: scale(0.96) !important;
 }
+
+/* ══ Wave 192: Unified Luxury Multi-Button Horizontal Slider System (ALL 20 Pages) ══ */
+.ws-filter-pills,
+.ws-1line-scroll,
+.ws-profit-pills,
+.crm-profile-nav,
+#wsOrderScopeBar,
+.rec-filter-pills-bar,
+.reviews-tab-nav,
+.home-cat-nav-scroll,
+.dt-gs-chips {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-snap-type: x proximity !important;
+    scroll-behavior: smooth !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+    padding: 3px 2px 5px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+.ws-filter-pills::-webkit-scrollbar,
+.ws-1line-scroll::-webkit-scrollbar,
+.ws-profit-pills::-webkit-scrollbar,
+.crm-profile-nav::-webkit-scrollbar,
+#wsOrderScopeBar::-webkit-scrollbar,
+.rec-filter-pills-bar::-webkit-scrollbar,
+.reviews-tab-nav::-webkit-scrollbar,
+.home-cat-nav-scroll::-webkit-scrollbar,
+.dt-gs-chips::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+.ws-filter-pills > button,
+.ws-filter-pills > .ws-filter-pill,
+.ws-profit-pills > .ws-profit-pill,
+.crm-profile-nav > .crm-profile-tab,
+#wsOrderScopeBar > button,
+.rec-filter-pills-bar > button,
+.reviews-tab-nav > button {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    min-height: 33px !important;
+    padding: 6px 13px !important;
+    border-radius: 999px !important;
+    border: 1.2px solid #e3d8bf !important;
+    background: #ffffff !important;
+    color: #4b3f2e !important;
+    font-size: 0.73rem !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    box-shadow: 0 1px 4px rgba(24, 21, 18, 0.04) !important;
+    transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+}
+.ws-filter-pills > button:hover,
+.ws-filter-pills > .ws-filter-pill:hover,
+.ws-profit-pills > .ws-profit-pill:hover,
+.crm-profile-nav > .crm-profile-tab:hover,
+#wsOrderScopeBar > button:hover,
+.rec-filter-pills-bar > button:hover,
+.reviews-tab-nav > button:hover {
+    border-color: #c5a152 !important;
+    background: #fffaf0 !important;
+    color: #5c4312 !important;
+}
+.ws-filter-pills > button:active,
+.ws-filter-pills > .ws-filter-pill:active,
+.ws-profit-pills > .ws-profit-pill:active,
+.crm-profile-nav > .crm-profile-tab:active,
+#wsOrderScopeBar > button:active,
+.rec-filter-pills-bar > button:active,
+.reviews-tab-nav > button:active {
+    transform: scale(0.96) !important;
+}
+.ws-filter-pills > button.active,
+.ws-filter-pills > .ws-filter-pill.active,
+.ws-filter-pills > button.is-active,
+.ws-profit-pills > .ws-profit-pill.is-active,
+.crm-profile-nav > .crm-profile-tab.active,
+#wsOrderScopeBar > button.active,
+#wsOrderScopeBar > button.is-active,
+.rec-filter-pills-bar > button.active,
+.rec-filter-pills-bar > button.is-active,
+.reviews-tab-nav > button.active,
+.reviews-tab-nav > button.is-active,
+.ws-filter-pills > button[aria-selected="true"],
+.crm-profile-nav > button[aria-selected="true"] {
+    background: linear-gradient(135deg, #1d1710 0%, #4b3918 62%, #8a681f 100%) !important;
+    border-color: #d4af37 !important;
+    color: #fef3c7 !important;
+    font-weight: 800 !important;
+    box-shadow: 0 4px 12px rgba(29, 23, 16, 0.22) !important;
+}
+.ws-filter-pills > button.active svg,
+.ws-filter-pills > .ws-filter-pill.active svg,
+.ws-profit-pills > .ws-profit-pill.is-active svg,
+.crm-profile-nav > .crm-profile-tab.active svg {
+    stroke: #fde68a !important;
+}
+.ws-filter-pills .ws-pill-count,
+.ws-profit-pills .ws-profit-pill-cnt {
+    min-width: 18px !important;
+    height: 18px !important;
+    padding: 0 5px !important;
+    border-radius: 999px !important;
+    font-size: 0.62rem !important;
+    font-weight: 800 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #f4eee2 !important;
+    color: #6b562c !important;
+}
+.ws-filter-pills > .active .ws-pill-count,
+.ws-profit-pills > .is-active .ws-profit-pill-cnt {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #fef3c7 !important;
+}
+.ws-segmented-control {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    gap: 5px !important;
+    padding: 4px !important;
+    border-radius: 999px !important;
+    background: #f6f0e3 !important;
+    border: 1.2px solid #e3d8bf !important;
+}
+.ws-segmented-control::-webkit-scrollbar {
+    display: none !important;
+}
+.ws-segmented-control .ws-seg-btn {
+    flex: 1 0 auto !important;
+    min-height: 32px !important;
+    padding: 5px 12px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    font-size: 0.74rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+    transition: all 0.18s ease !important;
+}
+.ws-segmented-control .ws-seg-btn.active {
+    background: linear-gradient(135deg, #1d1710 0%, #4b3918 62%, #8a681f 100%) !important;
+    color: #fef3c7 !important;
+    box-shadow: 0 3px 10px rgba(29, 23, 16, 0.22) !important;
+}
