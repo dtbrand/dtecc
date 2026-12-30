@@ -284,6 +284,16 @@
                             : '<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748B;">No Razorpay transactions yet.</td></tr>';
                     }
                 } else if (path.indexOf('/admin/payments/reconciliation') === 0) {
+                    var reconActions = document.querySelector('.adm-page-actions');
+                    if (reconActions && !document.getElementById('dtReconPendingUtrLink')) {
+                        var uLink = document.createElement('a');
+                        uLink.id = 'dtReconPendingUtrLink';
+                        uLink.href = '/admin/payments/pending.php';
+                        uLink.className = 'dt-btn dt-btn-gold';
+                        uLink.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:6px 14px;';
+                        uLink.textContent = 'Pending UTR Queue →';
+                        reconActions.insertBefore(uLink, reconActions.firstChild);
+                    }
                     var txByOrder = {};
                     txs.forEach(function (t) {
                         if (t.order_number) txByOrder[t.order_number] = t;

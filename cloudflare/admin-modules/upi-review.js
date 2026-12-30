@@ -22,6 +22,10 @@
     const container = table.closest('.adm-table-responsive') || table;
     container.before(toolbar);
     const search = toolbar.querySelector('input[type=search]');
+    try {
+        const initSearch = new URLSearchParams(window.location.search).get('search') || '';
+        if (initSearch) search.value = initSearch.trim().slice(0, 48);
+    } catch {}
     const upload = toolbar.querySelector('input[type=file]');
     const info = toolbar.querySelector('[role=status]');
     const refresh = toolbar.querySelector('button');

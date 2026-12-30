@@ -162,11 +162,47 @@ export async function paymentStatus(request, url, env, session) {
     return jsonResponse(statusFor(row));
 }
 
-async function mayReview(env, session) {
+export async function mayReview(env, session) {
     return (
         (await hasAdminPermission(env, session, 'payments', 'view')) &&
         (await hasAdminPermission(env, session, 'orders', 'approve'))
     );
+}
+
+/**
+ * Admin-only read summary for /admin/orders/view.php so the Payment Details card
+ * can render exact bank-verification controls without duplicating review logic.
+ */
+export async function directUpiAdminSummary(env, session, orderNumber) {
+    if (!session?.isAdmin) return null;
+    const number = String(orderNumber || '').trim().toUpperCase();
+    if (!number) return null;
+    const row = await readOrder(env.DB, number);
+    if (!row) return null;
+    const state = statusFor(row);
+    const canReview =
+        (await mayReview(env, session)) &&
+        (await hasAdminPermission(env, session, 'payments', 'refund'));
+    const amountMatch =
+        paise(row.total_amount) > 0 &&
+        paise(row.total_amount) === paise(row.tx_amount) &&
+        row.currency === 'INR';
+    return {
+        transaction_id: Number(row.tx_id || 0),
+        tx_status: String(row.tx_status || ''),
+        tx_amount: Number(row.tx_amount || 0),
+        currency: String(row.currency || 'INR'),
+        tx_utr: String(row.tx_utr || ''),
+        order_utr: String(row.order_utr || ''),
+        utr_reference: String(row.tx_utr || row.order_utr || ''),
+        gateway_payment_id: String(row.gateway_payment_id || ''),
+        review_status: state.review_status,
+        verified: state.verified,
+        payable: Boolean(row.payable),
+        amount_match: amountMatch,
+        can_review: Boolean(canReview),
+        updated_at: String(row.updated_at || ''),
+    };
 }
 
 export async function upiQueue(url, env, session) {

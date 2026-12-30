@@ -385,7 +385,7 @@
             });
     }
 
-    function hydrateOrderDetailAndDocs() {
+    function hydrateOrderDetailAndDocs(forceFresh) {
         var isView = path.indexOf('/admin/orders/view') === 0;
         var isInvoice = path.indexOf('/admin/orders/invoice') === 0;
         var isPack = path.indexOf('/admin/orders/packing-slip') === 0;
@@ -398,7 +398,8 @@
         }
         if (!idKey) return;
 
-        apiJson('/api/orders.php?action=details&id=' + encodeURIComponent(idKey))
+        var detailsUrl = '/api/orders.php?action=details&id=' + encodeURIComponent(idKey) + (forceFresh ? '&fresh=1&_ts=' + Date.now() : '');
+        apiJson(detailsUrl)
             .then(function (data) {
                 if (!data || !data.success || !data.order) {
                     if (isView) {
@@ -792,24 +793,316 @@
                                     '</div>';
                             }
                         } else if (title.indexOf('Payment') !== -1) {
+                            var payMethodRaw = String(o.payment_method || 'UPI').toLowerCase();
+                            var isUpiDirect = ['direct_upi', 'upi_direct', 'upi'].indexOf(payMethodRaw) !== -1;
+                            var pr = o.payment_review && typeof o.payment_review === 'object' ? o.payment_review : null;
+                            var ptx = o.payment_tx && typeof o.payment_tx === 'object' ? o.payment_tx : null;
+                            var txId = Number((pr && pr.transaction_id) || (ptx && ptx.id) || 0);
+                            var utrVal = String((pr && pr.utr_reference) || o.utr_reference || (ptx && ptx.utr_reference) || '').trim();
+                            var gwRef = String(o.gateway_payment_id || (ptx && ptx.gateway_payment_id) || '').trim();
+                            var revSt = String((pr && pr.review_status) || (paySt === 'paid' ? 'confirmed' : utrVal ? 'under_review' : 'awaiting_utr')).toLowerCase();
+                            var isPaid = paySt === 'paid' || paySt === 'captured' || Boolean(pr && pr.verified);
+                            var isRefunded = paySt === 'refunded' || paySt === 'partially_refunded';
+                            var moneyExact = function (v) {
+                                return Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            };
+                            var toPaise = function (v) {
+                                var m = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(String(v == null ? '' : v).trim());
+                                return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0')) : 0;
+                            };
                             var pBadge = card.querySelector('.dt-pay-badge');
                             if (pBadge) {
-                                pBadge.className = 'dt-pay-badge ' + esc(paySt);
-                                pBadge.textContent = paySt.toUpperCase();
+                                var bCls = isPaid ? 'paid' : isRefunded ? 'refunded' : revSt === 'rejected' ? 'failed' : 'pending';
+                                pBadge.className = 'dt-pay-badge ' + esc(bCls);
+                                pBadge.textContent = isPaid ? 'PAID' : isRefunded ? paySt.toUpperCase() : revSt === 'rejected' ? 'CORRECTION REQ.' : paySt.toUpperCase();
                             }
+                            var revMeta = {
+                                confirmed: { label: 'Bank Credit Verified', bg: '#DCFCE7', fg: '#166534', bd: '#86EFAC' },
+                                under_review: { label: 'UTR Under Review', bg: '#FEF3C7', fg: '#92400E', bd: '#FCD34D' },
+                                awaiting_utr: { label: 'Awaiting Customer UTR', bg: '#F1F5F9', fg: '#334155', bd: '#CBD5E1' },
+                                rejected: { label: 'Correction Requested', bg: '#FEE2E2', fg: '#991B1B', bd: '#FCA5A5' },
+                                hold: { label: 'On Hold — Check Order', bg: '#FEE2E2', fg: '#991B1B', bd: '#FCA5A5' },
+                            };
                             var bodyP = card.querySelector('.dt-detail-card-body');
                             if (bodyP) {
-                                bodyP.innerHTML =
-                                    '<div><strong>Method:</strong> ' +
-                                    esc(String(o.payment_method || 'UPI').toUpperCase()) +
-                                    '</div>' +
-                                    '<div><strong>UTR / Ref:</strong> <code style="color:#8A681F;">' +
-                                    esc(o.utr_reference || '—') +
-                                    '</code></div>' +
-                                    '<div><strong>Total:</strong> <strong>' +
-                                    RUPEE_SVG +
-                                    inr(o.total_amount) +
-                                    '</strong></div>';
+                                var pRows = [];
+                                pRows.push('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span><strong>Method:</strong></span><span style="font-weight:800;color:#181512;">' + esc(String(o.payment_method || 'UPI').toUpperCase()) + '</span></div>');
+                                if (isUpiDirect && !isRefunded) {
+                                    var rm = revMeta[revSt] || revMeta.awaiting_utr;
+                                    pRows.push('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span><strong>Status:</strong></span><span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:' + rm.bg + ';color:' + rm.fg + ';border:1px solid ' + rm.bd + ';">' + esc(rm.label) + '</span></div>');
+                                }
+                                pRows.push(
+                                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">' +
+                                        '<span><strong>UTR / Ref:</strong> <code style="color:#8A681F;font-weight:800;font-size:12px;">' + esc(utrVal || '—') + '</code></span>' +
+                                        (utrVal
+                                            ? '<button type="button" id="dtCopyUtrBtn" class="dt-copy-btn" style="position:static;padding:2px 8px;font-size:10.5px;cursor:pointer;">Copy</button>'
+                                            : '') +
+                                    '</div>'
+                                );
+                                if (gwRef && gwRef !== utrVal) {
+                                    pRows.push('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span><strong>Gateway Ref:</strong></span><code style="font-size:11px;color:#475569;">' + esc(gwRef) + '</code></div>');
+                                }
+                                if (txId > 0) {
+                                    pRows.push('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span><strong>Payment Tx:</strong></span><span style="font-size:11.5px;color:#475569;font-weight:700;">#' + txId + (pr && pr.tx_status ? ' &middot; ' + esc(pr.tx_status.replace(/_/g, ' ')) : '') + '</span></div>');
+                                }
+                                pRows.push('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed #E5DFD2;"><span><strong>Total:</strong></span><strong style="font-size:14px;color:#181512;">' + RUPEE_SVG + moneyExact(o.total_amount) + '</strong></div>');
+                                pRows.push('<div id="dtPayActionStatus" role="status" style="display:none;margin-top:8px;padding:7px 9px;border-radius:7px;font-size:11.5px;font-weight:700;"></div>');
+
+                                var actionsHtml = '';
+                                if (isPaid) {
+                                    actionsHtml =
+                                        '<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#F0FDF4;border:1px solid #86EFAC;color:#166534;font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:6px;">' +
+                                            '<span>&#10003;</span><span>' + (isUpiDirect ? 'Bank credit verified &amp; order paid' : 'Payment confirmed &amp; paid') + '</span>' +
+                                        '</div>' +
+                                        '<a href="/admin/payments/" class="dt-btn dt-btn-pale" style="margin-top:8px;width:100%;height:32px;font-size:11.5px;font-weight:700;justify-content:center;text-decoration:none;box-sizing:border-box;">Open Payments Ledger &rarr;</a>';
+                                } else if (isUpiDirect && !isRefunded) {
+                                    var canDirectApprove = Boolean(pr && pr.can_review && pr.payable && pr.amount_match && txId > 0 && revSt !== 'hold');
+                                    var canDirectReject = Boolean(canDirectApprove && utrVal && revSt === 'under_review');
+                                    if (canDirectApprove) {
+                                        actionsHtml +=
+                                            '<button type="button" id="dtConfirmUpiPayBtn" class="dt-btn dt-btn-gold" style="margin-top:10px;width:100%;height:38px;font-size:12px;font-weight:800;justify-content:center;cursor:pointer;box-sizing:border-box;">&#10003; Confirm Payment (Verify UTR)</button>';
+                                        if (canDirectReject) {
+                                            actionsHtml +=
+                                                '<button type="button" id="dtRejectUpiPayBtn" class="dt-btn dt-btn-crimson" style="margin-top:7px;width:100%;height:33px;font-size:11.5px;font-weight:800;justify-content:center;cursor:pointer;background:#FEF2F2;color:#B91C1C;border:1px solid #FCA5A5;border-radius:7px;box-sizing:border-box;">Reject UTR / Request Correction</button>';
+                                        }
+                                    } else if (pr && !pr.can_review) {
+                                        actionsHtml +=
+                                            '<div style="margin-top:9px;padding:7px 9px;border-radius:7px;background:#F8FAFC;border:1px solid #CBD5E1;color:#475569;font-size:11px;font-weight:700;">Payment review permission required to confirm or reject this UTR.</div>';
+                                    } else {
+                                        actionsHtml +=
+                                            '<div style="margin-top:9px;padding:7px 9px;border-radius:7px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:11px;font-weight:700;">' +
+                                                (!txId ? 'Payment transaction row missing. ' : !pr || !pr.amount_match ? 'Amount mismatch detected. ' : 'Order is closed, expired, or on hold. ') +
+                                                'Check Pending UTR Queue before updating.' +
+                                            '</div>';
+                                    }
+                                    actionsHtml +=
+                                        '<a href="/admin/payments/pending.php?search=' + encodeURIComponent(ordNum) + '" class="dt-btn dt-btn-pale" style="margin-top:7px;width:100%;height:31px;font-size:11px;font-weight:700;justify-content:center;text-decoration:none;box-sizing:border-box;">Open UTR Verification Queue &rarr;</a>';
+                                } else if (!isRefunded) {
+                                    actionsHtml +=
+                                        '<button type="button" id="dtMarkCodPaidBtn" class="dt-btn dt-btn-emerald" style="margin-top:10px;width:100%;height:36px;font-size:12px;font-weight:800;justify-content:center;cursor:pointer;box-sizing:border-box;">&#10003; Mark Payment Paid</button>' +
+                                        '<a href="/admin/payments/" class="dt-btn dt-btn-pale" style="margin-top:7px;width:100%;height:31px;font-size:11px;font-weight:700;justify-content:center;text-decoration:none;box-sizing:border-box;">Open Payments Ledger &rarr;</a>';
+                                }
+                                pRows.push(actionsHtml);
+                                bodyP.innerHTML = pRows.join('');
+
+                                var setPayNote = function (msg, isErr) {
+                                    var box = document.getElementById('dtPayActionStatus');
+                                    if (!box) return;
+                                    box.style.display = 'block';
+                                    box.style.background = isErr ? '#FEF2F2' : '#F0FDF4';
+                                    box.style.border = isErr ? '1px solid #FCA5A5' : '1px solid #86EFAC';
+                                    box.style.color = isErr ? '#991B1B' : '#166534';
+                                    box.textContent = msg;
+                                };
+                                var refreshFreshOrder = function (toastMsg) {
+                                    window.__dtApiLastMut = Date.now();
+                                    if (window.__dtApiMemCache && typeof window.__dtApiMemCache.clear === 'function') {
+                                        window.__dtApiMemCache.clear();
+                                    }
+                                    if (toastMsg && typeof window.showToast === 'function') window.showToast(toastMsg, 'success');
+                                    hydrateOrderDetailAndDocs(true);
+                                };
+                                var csrfTokenNow = function () {
+                                    return (
+                                        window.DT_ADMIN_CSRF_TOKEN ||
+                                        window.DT_CSRF_TOKEN ||
+                                        (document.querySelector('meta[name="csrf-token"]') || {}).content ||
+                                        ''
+                                    );
+                                };
+                                var copyUtrBtn = document.getElementById('dtCopyUtrBtn');
+                                if (copyUtrBtn && utrVal) {
+                                    copyUtrBtn.onclick = function () {
+                                        if (window.DT_ORDERS && typeof window.DT_ORDERS.copyText === 'function') {
+                                            window.DT_ORDERS.copyText(utrVal, 'UTR Reference');
+                                        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                                            navigator.clipboard.writeText(utrVal).then(function () {
+                                                if (typeof window.showToast === 'function') window.showToast('Copied UTR ' + utrVal, 'success');
+                                            }).catch(function () {
+                                                if (typeof window.showToast === 'function') window.showToast('UTR: ' + utrVal, 'info');
+                                            });
+                                        } else if (typeof window.showToast === 'function') {
+                                            window.showToast('UTR: ' + utrVal, 'info');
+                                        }
+                                    };
+                                }
+                                var submitUpiDecision = function (approve, utrInputVal, amtInputVal, errEl, busyBtns, onDone) {
+                                    var finalUtr = approve ? String(utrInputVal || '').trim() : utrVal;
+                                    var finalAmt = String(amtInputVal || Number(o.total_amount || 0).toFixed(2)).trim();
+                                    if (approve) {
+                                        if (!/^\d{12}$/.test(finalUtr)) {
+                                            if (errEl) errEl.textContent = 'Enter a valid 12-digit UPI UTR from the bank statement.';
+                                            return;
+                                        }
+                                        if (utrVal && revSt === 'under_review' && finalUtr !== utrVal) {
+                                            if (errEl) errEl.textContent = 'UTR differs from submitted reference. Use Reject / Request Correction first.';
+                                            return;
+                                        }
+                                        if (!toPaise(finalAmt) || toPaise(finalAmt) !== toPaise(String(o.total_amount))) {
+                                            if (errEl) errEl.textContent = 'Credited amount must match exact order total (INR ' + Number(o.total_amount || 0).toFixed(2) + ').';
+                                            return;
+                                        }
+                                    }
+                                    busyBtns.forEach(function (b) { if (b) b.disabled = true; });
+                                    if (errEl) errEl.textContent = '';
+                                    fetch('/api/payments.php', {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'X-CSRF-Token': csrfTokenNow(),
+                                        },
+                                        body: JSON.stringify({
+                                            action: approve ? 'approve_utr' : 'reject_utr',
+                                            transaction_id: txId,
+                                            order_number: ordNum,
+                                            utr_reference: finalUtr,
+                                            credit_amount: finalAmt,
+                                            credit_confirmed: approve,
+                                        }),
+                                    })
+                                        .then(function (r) {
+                                            return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+                                        })
+                                        .then(function (resp) {
+                                            var resJson = resp.body || {};
+                                            var expectedOk =
+                                                resp.ok &&
+                                                resJson.success === true &&
+                                                resJson.order_number === ordNum &&
+                                                (approve
+                                                    ? resJson.verified === true && resJson.payment_status === 'paid'
+                                                    : resJson.review_status === 'rejected');
+                                            if (!expectedOk) {
+                                                throw new Error(resJson.message || 'Payment status changed (HTTP ' + resp.status + '). Refresh and retry.');
+                                            }
+                                            if (onDone) onDone();
+                                            refreshFreshOrder(approve ? 'Payment confirmed & order marked PAID!' : 'UTR rejected — returned for buyer correction.');
+                                        })
+                                        .catch(function (err) {
+                                            var m = (err && err.message) || 'Unable to update payment. Check bank entry and retry.';
+                                            if (errEl) errEl.textContent = m;
+                                            else setPayNote(m, true);
+                                        })
+                                        .finally(function () {
+                                            busyBtns.forEach(function (b) { if (b) b.disabled = false; });
+                                        });
+                                };
+                                var confirmUpiBtn = document.getElementById('dtConfirmUpiPayBtn');
+                                if (confirmUpiBtn) {
+                                    confirmUpiBtn.onclick = function () {
+                                        var dlg = document.getElementById('dtOrderUpiVerifyDialog');
+                                        if (!dlg) {
+                                            dlg = document.createElement('dialog');
+                                            dlg.id = 'dtOrderUpiVerifyDialog';
+                                            dlg.style.cssText = 'width:min(450px,94vw);box-sizing:border-box;max-height:90dvh;overflow:auto;padding:20px;color:#111827;border:2px solid #D4AF37;border-radius:14px;background:#FFFDF9;font:600 13.5px/1.5 Inter,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,0.35);';
+                                            document.body.appendChild(dlg);
+                                        }
+                                        var exactTotalStr = Number(o.total_amount || 0).toFixed(2);
+                                        var lockUtr = Boolean(utrVal && revSt === 'under_review');
+                                        var inpCss = 'display:block;width:100%;box-sizing:border-box;min-height:42px;margin:4px 0 10px;border:1.5px solid #B38C3F;border-radius:8px;padding:8px 10px;font-weight:700;font-size:14px;background:#fff;color:#111827;';
+                                        dlg.innerHTML =
+                                            '<form id="dtOrderUpiVerifyForm">' +
+                                                '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">' +
+                                                    '<div><h3 style="margin:0;color:#705114;font-size:16px;font-weight:900;">Verify Direct UPI Payment</h3>' +
+                                                    '<div style="font-size:12px;color:#64748B;">Order <strong>#' + esc(ordNum) + '</strong> &middot; ' + esc(custName) + '</div></div>' +
+                                                    '<button type="button" data-dlg-close style="background:none;border:none;font-size:22px;cursor:pointer;color:#64748B;line-height:1;">&times;</button>' +
+                                                '</div>' +
+                                                '<div style="padding:10px 12px;border-radius:8px;background:#FAF5E8;border:1px solid #E2D5B5;margin-bottom:10px;font-size:12.5px;">' +
+                                                    '<div><strong>Order Payable:</strong> <span style="color:#8A681F;font-weight:900;">' + RUPEE_SVG + moneyExact(o.total_amount) + '</span></div>' +
+                                                    '<div><strong>Submitted UTR:</strong> <code>' + esc(utrVal || 'None submitted yet') + '</code></div>' +
+                                                '</div>' +
+                                                '<p style="margin:0 0 10px;font-size:12px;color:#475569;">Open your receiving bank account and confirm the exact settled credit. A screenshot alone cannot confirm payment.</p>' +
+                                                '<label style="font-size:12px;font-weight:800;color:#334155;">12-Digit UTR from Bank Account' +
+                                                    '<input name="utr" style="' + inpCss + '" inputmode="numeric" autocomplete="off" required pattern="[0-9]{12}" maxlength="12" value="' + esc(utrVal) + '"' + (lockUtr ? ' readonly' : '') + '>' +
+                                                '</label>' +
+                                                '<label style="font-size:12px;font-weight:800;color:#334155;">Credited Amount (INR)' +
+                                                    '<input name="amount" style="' + inpCss + '" inputmode="decimal" autocomplete="off" required maxlength="13" value="' + esc(exactTotalStr) + '">' +
+                                                '</label>' +
+                                                '<label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#1F2937;margin:6px 0 10px;cursor:pointer;">' +
+                                                    '<input type="checkbox" name="checkedCredit" required style="margin-top:3px;width:16px;height:16px;accent-color:#8A681F;">' +
+                                                    '<span>I matched the settled credit of INR ' + esc(exactTotalStr) + ' to this order in the receiving bank account.</span>' +
+                                                '</label>' +
+                                                '<p id="dtDlgUpiErr" role="alert" style="margin:0 0 10px;color:#991B1B;font-size:12px;font-weight:700;"></p>' +
+                                                '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                                                    '<button type="submit" class="dt-btn dt-btn-gold" style="flex:1;min-height:42px;font-size:12.5px;font-weight:800;justify-content:center;cursor:pointer;">Verify &amp; Mark Paid</button>' +
+                                                    (lockUtr ? '<button type="button" data-dlg-reject class="dt-btn dt-btn-pale" style="min-height:42px;color:#B91C1C;border-color:#FCA5A5;background:#FEF2F2;font-weight:800;cursor:pointer;">Reject UTR</button>' : '') +
+                                                    '<button type="button" data-dlg-close class="dt-btn dt-btn-pale" style="min-height:42px;cursor:pointer;">Cancel</button>' +
+                                                '</div>' +
+                                            '</form>';
+                                        var form = dlg.querySelector('#dtOrderUpiVerifyForm');
+                                        var errEl = dlg.querySelector('#dtDlgUpiErr');
+                                        var allBtns = Array.prototype.slice.call(form.querySelectorAll('button'));
+                                        form.onsubmit = function (ev) {
+                                            ev.preventDefault();
+                                            if (!form.elements.checkedCredit.checked) {
+                                                errEl.textContent = 'Confirm that you checked the receiving bank credit first.';
+                                                return;
+                                            }
+                                            submitUpiDecision(true, form.elements.utr.value, form.elements.amount.value, errEl, allBtns, function () {
+                                                if (dlg.open) dlg.close();
+                                            });
+                                        };
+                                        var rejBtn = form.querySelector('[data-dlg-reject]');
+                                        if (rejBtn) {
+                                            rejBtn.onclick = function () {
+                                                if (!window.confirm('Reject UTR ' + utrVal + ' and ask buyer to submit a corrected reference? Order remains unpaid.')) return;
+                                                submitUpiDecision(false, utrVal, exactTotalStr, errEl, allBtns, function () {
+                                                    if (dlg.open) dlg.close();
+                                                });
+                                            };
+                                        }
+                                        form.querySelectorAll('[data-dlg-close]').forEach(function (b) {
+                                            b.onclick = function () { if (dlg.open) dlg.close(); };
+                                        });
+                                        if (typeof dlg.showModal === 'function') {
+                                            if (!dlg.open) dlg.showModal();
+                                        } else {
+                                            dlg.setAttribute('open', 'open');
+                                        }
+                                    };
+                                }
+                                var rejectUpiBtn = document.getElementById('dtRejectUpiPayBtn');
+                                if (rejectUpiBtn) {
+                                    rejectUpiBtn.onclick = function () {
+                                        if (!window.confirm('Reject UTR ' + utrVal + ' and ask the buyer for a correction? Order #' + ordNum + ' stays pending/unpaid.')) return;
+                                        submitUpiDecision(false, utrVal, Number(o.total_amount || 0).toFixed(2), null, [rejectUpiBtn, confirmUpiBtn]);
+                                    };
+                                }
+                                var markCodBtn = document.getElementById('dtMarkCodPaidBtn');
+                                if (markCodBtn) {
+                                    markCodBtn.onclick = function () {
+                                        if (!window.confirm('Mark payment for Order #' + ordNum + ' (INR ' + moneyExact(o.total_amount) + ') as PAID?')) return;
+                                        markCodBtn.disabled = true;
+                                        fetch('/api/orders.php', {
+                                            method: 'POST',
+                                            credentials: 'same-origin',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                                'X-CSRF-Token': csrfTokenNow(),
+                                            },
+                                            body: JSON.stringify({
+                                                action: 'update_status',
+                                                order_number: ordNum,
+                                                status: st,
+                                                payment_status: 'paid',
+                                            }),
+                                        })
+                                            .then(function (r) {
+                                                return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+                                            })
+                                            .then(function (resp) {
+                                                if (!resp.ok || !resp.body || resp.body.success !== true) {
+                                                    throw new Error((resp.body && resp.body.message) || 'Could not update payment status.');
+                                                }
+                                                refreshFreshOrder('Order #' + ordNum + ' marked PAID!');
+                                            })
+                                            .catch(function (err) {
+                                                setPayNote((err && err.message) || 'Payment update failed.', true);
+                                                markCodBtn.disabled = false;
+                                            });
+                                    };
+                                }
                             }
                         }
                     });

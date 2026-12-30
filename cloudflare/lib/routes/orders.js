@@ -18,7 +18,7 @@ import {
     safeParseJsonArray,
     sha256Hex,
 } from '../utils.js';
-import { directUpiTracking, isDirectUpi, ownsPayment } from '../direct-upi.js';
+import { directUpiAdminSummary, directUpiTracking, isDirectUpi, ownsPayment } from '../direct-upi.js';
 import { sendTransactionalEmail } from '../storage.js';
 
 export async function handleOrderRoutes(request, url, env, session, deps) {
@@ -183,7 +183,7 @@ async function handleOrders(request, url, env, session) {
                 primary_image: it.primary_image || it.image || '/assets/images/product1.webp',
                 image: it.image || it.primary_image || '/assets/images/product1.webp',
             }));
-            const [linkedReturnsRes, linkedTicketsRes, linkedAuditRes] = await Promise.all([
+            const [linkedReturnsRes, linkedTicketsRes, linkedAuditRes, payAuditRes, payTxRes, paymentReview] = await Promise.all([
                 env.DB.prepare('SELECT * FROM returns WHERE UPPER(order_number) = UPPER(?) ORDER BY id DESC LIMIT 20')
                     .bind(ord.order_number)
                     .all()
@@ -205,7 +205,38 @@ async function handleOrders(request, url, env, session) {
                     .bind(ord.order_number)
                     .all()
                     .catch(() => ({ results: [] })),
+                session.isAdmin
+                    ? env.DB.prepare(
+                          "SELECT id, action AS event_type, actor AS admin_user, details, created_at FROM audit_logs WHERE entity_type = 'order' AND UPPER(entity_id) = UPPER(?) ORDER BY id DESC LIMIT 20"
+                      )
+                          .bind(ord.order_number)
+                          .all()
+                          .catch(() => ({ results: [] }))
+                    : Promise.resolve({ results: [] }),
+                session.isAdmin
+                    ? env.DB.prepare(
+                          'SELECT id, gateway, payment_method, status, amount, currency, utr_reference, gateway_payment_id, created_at FROM payment_transactions WHERE order_id = ? OR UPPER(order_number) = UPPER(?) ORDER BY id DESC LIMIT 1'
+                      )
+                          .bind(ord.id, ord.order_number)
+                          .first()
+                          .catch(() => null)
+                    : Promise.resolve(null),
+                session.isAdmin && isDirectUpi(ord.payment_method)
+                    ? directUpiAdminSummary(env, session, ord.order_number).catch(() => null)
+                    : Promise.resolve(null),
             ]);
+            const mergedAuditLogs = [
+                ...(linkedAuditRes.results || []),
+                ...(payAuditRes.results || []).map((ev) => ({
+                    id: ev.id,
+                    event_type: ev.event_type,
+                    carrier: '',
+                    awb_number: '',
+                    admin_user: ev.admin_user || '',
+                    details: ev.details || '',
+                    created_at: ev.created_at || '',
+                })),
+            ].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
             return jsonResponse({
                 success: true,
                 order: {
@@ -218,7 +249,8 @@ async function handleOrders(request, url, env, session) {
                     items: enrichedItems,
                     returns: linkedReturnsRes.results || [],
                     support_tickets: linkedTicketsRes.results || [],
-                    audit_logs: linkedAuditRes.results || [],
+                    audit_logs: session.isAdmin ? mergedAuditLogs.slice(0, 30) : linkedAuditRes.results || [],
+                    ...(session.isAdmin ? { payment_tx: payTxRes || null, payment_review: paymentReview || null } : {}),
                 },
             });
         }
