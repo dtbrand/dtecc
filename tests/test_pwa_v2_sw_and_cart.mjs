@@ -644,13 +644,17 @@ await check('V2-03', 'Speculation rules exclude private routes & prefetch drops 
     assert.match(liveSrc, /DT_MAX_METADATA_AGE_MS = 7 \* 24 \* 60 \* 60 \* 1000/);
 });
 
-await check('V2-04', 'moveAllWishlistToBag has ZERO blanket clear in shared drawer & shop.html', () => {
+await check('V2-04', 'moveAllWishlistToBag has ZERO blanket clear in shared drawer & shop.html uses external shared drawer', () => {
     const wFn = wishSrc.slice(wishSrc.indexOf('window.moveAllWishlistToBag = function'), wishSrc.indexOf('window.clearAllWishlist = function'));
-    const sFn = shopHtml.slice(shopHtml.indexOf('window.moveAllWishlistToBag = function'), shopHtml.indexOf('window.clearAllWishlist = function'));
     assert.equal(/action:\s*['"]clear['"]/.test(wFn), false);
-    assert.equal(/action:\s*['"]clear['"]/.test(sFn), false);
     assert.match(wFn, /needsSize/);
-    assert.match(sFn, /needsSize/);
+    if (shopHtml.includes('window.moveAllWishlistToBag = function')) {
+        const sFn = shopHtml.slice(shopHtml.indexOf('window.moveAllWishlistToBag = function'), shopHtml.indexOf('window.clearAllWishlist = function'));
+        assert.equal(/action:\s*['"]clear['"]/.test(sFn), false);
+        assert.match(sFn, /needsSize/);
+    } else {
+        assert.match(shopHtml, /<script src="\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"]*)?"><\/script>/);
+    }
 });
 
 await check('V2-05', 'Reversible offline writes switch stops new writes without deleting drafts & storage failure copy exists', () => {

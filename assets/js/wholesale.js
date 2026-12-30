@@ -1156,7 +1156,7 @@ function _dtEscB2b(v) {
 
         orders.forEach(function (o) {
             var badgeHtml = getWsStatusBadgeHtml(o.status);
-            var oKeyAttr = String(o.order_number || o.id || '').replace(/"/g, '&quot;');
+            var oKeyAttr = _dtEscB2b(o.order_number || o.id || '');
 
             // 1. Desktop Row
             var tr = document.createElement('tr');
@@ -1230,7 +1230,7 @@ function _dtEscB2b(v) {
             overList.style.display = 'flex';
             recent3.forEach(function (o) {
                 var badgeHtml = getWsStatusBadgeHtml(o.status);
-                var oKeyAttr = String(o.order_number || o.id || '').replace(/"/g, '&quot;');
+                var oKeyAttr = _dtEscB2b(o.order_number || o.id || '');
                 var card = document.createElement('div');
                 card.className = 'ws-mob-order-card';
                 card.innerHTML = `
@@ -1879,7 +1879,7 @@ function _dtEscB2b(v) {
         }
 
         filtered.forEach(function (o) {
-            var oKeyAttr = String(o.order_number || o.id || '').replace(/"/g, '&quot;');
+            var oKeyAttr = _dtEscB2b(o.order_number || o.id || '');
             // 1. Desktop Table Row
             var tr = document.createElement('tr');
             tr.innerHTML = `

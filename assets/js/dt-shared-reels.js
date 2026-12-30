@@ -929,11 +929,13 @@
             var playIcon = slide.querySelector('.reel-play-state');
             var heartPop = slide.querySelector('.reel-heart-pop');
             var lastTap = 0;
+            var singleTapTimer = null;
 
             if (video) {
                 video.addEventListener('click', function() {
                     var now = Date.now();
                     if (now - lastTap < 290) {
+                        if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
                         var pId = slide.dataset.productId;
                         var p = findReelProduct(pId);
                         if (!p) return;
@@ -951,23 +953,27 @@
                         if (wishBtn) wishBtn.classList.add('liked');
                         if (wishLbl) wishLbl.textContent = 'Saved';
                     } else {
-                        if (video.paused) {
-                            _userPausedMap[parseInt(slide.dataset.index || '0', 10) || 0] = false;
-                            video.play().catch(function() {});
-                            if (playIcon) {
-                                playIcon.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
-                                playIcon.classList.add('show');
-                                setTimeout(function() { playIcon.classList.remove('show'); }, 450);
+                        if (singleTapTimer) clearTimeout(singleTapTimer);
+                        singleTapTimer = setTimeout(function() {
+                            singleTapTimer = null;
+                            if (video.paused) {
+                                _userPausedMap[parseInt(slide.dataset.index || '0', 10) || 0] = false;
+                                video.play().catch(function() {});
+                                if (playIcon) {
+                                    playIcon.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+                                    playIcon.classList.add('show');
+                                    setTimeout(function() { playIcon.classList.remove('show'); }, 450);
+                                }
+                            } else {
+                                _userPausedMap[parseInt(slide.dataset.index || '0', 10) || 0] = true;
+                                video.pause();
+                                if (playIcon) {
+                                    playIcon.innerHTML = '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+                                    playIcon.classList.add('show');
+                                    setTimeout(function() { playIcon.classList.remove('show'); }, 750);
+                                }
                             }
-                        } else {
-                            _userPausedMap[parseInt(slide.dataset.index || '0', 10) || 0] = true;
-                            video.pause();
-                            if (playIcon) {
-                                playIcon.innerHTML = '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
-                                playIcon.classList.add('show');
-                                setTimeout(function() { playIcon.classList.remove('show'); }, 750);
-                            }
-                        }
+                        }, 250);
                     }
                     lastTap = now;
                 });

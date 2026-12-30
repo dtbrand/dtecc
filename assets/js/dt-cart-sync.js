@@ -967,6 +967,7 @@
                           cache: 'no-store',
                       })
                           .then(function (r) {
+                              if (!r.ok) return null;
                               return r.json().catch(function () {
                                   return null;
                               });
@@ -1018,6 +1019,9 @@
     }
     window.dtReconcileCartForActiveRole = reconcileCartForActiveRole;
 
+    var _dtCartSyncAbort = null;
+    var _dtCartSyncSeq = 0;
+
     function syncCartWithServer(cartItems) {
         clearTimeout(_cartSyncTimer);
         _cartSyncTimer = setTimeout(function () {
@@ -1057,22 +1061,47 @@
                 dtToast('Saved on this device · Sync pending', 'info');
                 return;
             }
+            if (_dtCartSyncAbort) {
+                try { _dtCartSyncAbort.abort(); } catch (_ab) {}
+            }
+            _dtCartSyncAbort = typeof AbortController === 'function' ? new AbortController() : null;
+            var mySyncSeq = ++_dtCartSyncSeq;
             fetch('/api/cart.php', {
                 method: 'POST',
                 credentials: 'same-origin',
+                signal: _dtCartSyncAbort ? _dtCartSyncAbort.signal : undefined,
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfTok },
                 body: JSON.stringify({ action: 'sync', items: payloadItems, csrf_token: csrfTok }),
             })
                 .then(function (r) {
                     if (r.status === 401 || r.status === 403) {
-                        return r.json().catch(function () { return { success: false, auth_error: true, status: r.status }; });
+                        return r.json().catch(function () { return { success: false, auth_error: true, status: r.status }; }).then(function (d) {
+                            return Object.assign({}, d || {}, { auth_error: true, status: r.status });
+                        });
                     }
-                    return r.json();
+                    if (!r.ok) {
+                        return r.json().catch(function () { return null; }).then(function (d) {
+                            return { success: false, http_error: true, status: r.status, message: (d && (d.message || d.error)) || ('Server error (' + r.status + ')') };
+                        });
+                    }
+                    return r.json().catch(function () { return null; });
                 })
                 .then(function (res) {
+                    if (mySyncSeq !== _dtCartSyncSeq) return;
                     if (!res || typeof res !== 'object') return;
                     if (res.auth_error) {
                         dtToast('Session expired — please sign in again to sync your bag.', 'error');
+                        return;
+                    }
+                    if (res.http_error) {
+                        saveDraftOp({
+                            op_id: cartOpId,
+                            op_type: 'cart_snapshot',
+                            partition: idInfo.partition,
+                            items: payloadItems,
+                            ts: Date.now(),
+                        });
+                        dtToast('Saved on this device · Sync pending', 'info');
                         return;
                     }
                     window.DT_CART_SERVER_VALIDATION = res;
@@ -1178,7 +1207,8 @@
                         reconcileCartForActiveRole({ skipServerSync: true });
                     }
                 })
-                .catch(function () {
+                .catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
                     // Network error: persist draft for safe reconnect reconciliation (never simulate server confirmation)
                     saveDraftOp({
                         op_id: cartOpId,
@@ -1239,7 +1269,7 @@
             }),
         })
             .then(function (r) {
-                return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+                return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
             })
             .then(function (resp) {
                 var res = resp && resp.data;
@@ -1252,6 +1282,17 @@
                     }
                 } else if (resp && (resp.status === 401 || resp.status === 403)) {
                     dtToast('Session expired — please sign in to sync wishlist.', 'error');
+                } else if (resp && !resp.ok) {
+                    saveDraftOp({
+                        op_id: opId,
+                        op_type: 'wishlist',
+                        intent: explicitAct,
+                        partition: idInfo.partition,
+                        product_id: pid,
+                        variant_id: vid,
+                        ts: Date.now(),
+                    });
+                    dtToast('Saved on this device · Sync pending', 'info');
                 }
                 return res;
             })
@@ -1286,24 +1327,37 @@
                 var mine = (ops || []).filter(function (o) { return o && o.partition === idInfo.partition; });
                 if (!mine.length) return;
                 // 1. Read authoritative live server state FIRST before deciding any write
+                var cartStateOk = false;
+                var wishStateOk = !(window.DT_CURRENT_USER && window.DT_CURRENT_USER.id);
                 var liveCartItems = [];
                 var liveWishIds = [];
                 try {
                     var cv = await fetch('/api/cart.php?action=view', { credentials: 'same-origin', cache: 'no-store' })
-                        .then(function (r) { return r.ok ? r.json() : null; });
-                    if (cv && Array.isArray(cv.items)) liveCartItems = cv.items;
+                        .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; });
+                    if (cv && Array.isArray(cv.items)) {
+                        liveCartItems = cv.items;
+                        cartStateOk = true;
+                    }
                 } catch {}
                 if (window.DT_CURRENT_USER && window.DT_CURRENT_USER.id) {
                     try {
                         var wv = await fetch('/api/wishlist.php?action=view', { credentials: 'same-origin', cache: 'no-store' })
-                            .then(function (r) { return r.ok ? r.json() : null; });
+                            .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; });
                         if (wv && Array.isArray(wv.items)) {
                             liveWishIds = wv.items.map(function (x) { return parseInt(x.product_id || x.id, 10); });
+                            wishStateOk = true;
                         }
                     } catch {}
                 }
+                var eligibleOps = mine.filter(function (o) {
+                    if (!o) return false;
+                    if ((o.op_type === 'cart_line' || o.op_type === 'cart_snapshot') && !cartStateOk) return false;
+                    if (o.op_type === 'wishlist' && !wishStateOk) return false;
+                    return true;
+                });
+                if (!eligibleOps.length) return;
                 // 2. Run pure reconciliation engine on all pending ops (isolating other owners & blocking sensitive ops)
-                var plan = dtReconcileBatch(mine, { cartItems: liveCartItems, wishlistIds: liveWishIds }, { partition: idInfo.partition, ownerId: idInfo.uid });
+                var plan = dtReconcileBatch(eligibleOps, { cartItems: liveCartItems, wishlistIds: liveWishIds }, { partition: idInfo.partition, ownerId: idInfo.uid });
                 plan.clearedOpIds.forEach(function (oid) { removeDraftOp(oid); });
                 if (plan.conflicts.length > 0) {
                     window.dtCartConflicts = plan.conflicts;
@@ -1448,8 +1502,8 @@
         if (choice === 'keep_remote' && hit.op_id) {
             removeDraftOp(hit.op_id);
         } else if (choice === 'apply_local') {
+            // Keep draft op until syncCartWithServer receives server ack
             syncCartWithServer(readJsonList(CART_KEY));
-            if (hit.op_id) removeDraftOp(hit.op_id);
         }
         renderCartConflictBanner();
         dtSyncBadges('conflict_resolved');
@@ -2103,7 +2157,8 @@
         // Hydrate user-wise SQL cart across guest/customer/reseller/retailer/wholesale roles
         fetch('/api/cart.php?action=view', { credentials: 'same-origin' })
             .then(function (r) {
-                return r.json();
+                if (!r.ok) return null;
+                return r.json().catch(function () { return null; });
             })
             .then(function (res) {
                 if (!res || typeof res !== 'object') return;
@@ -2126,7 +2181,8 @@
         if (window.DT_CURRENT_USER && window.DT_CURRENT_USER.id) {
             fetch('/api/wishlist.php?action=view', { credentials: 'same-origin' })
                 .then(function (r) {
-                    return r.json();
+                    if (!r.ok) return null;
+                    return r.json().catch(function () { return null; });
                 })
                 .then(function (res) {
                     if (res && res.success && Array.isArray(res.items) && res.items.length > 0) {
