@@ -48,29 +48,33 @@
 
     function checkRealOnlineAndReload(manual) {
         var btn = document.getElementById('dtSavedRetryBtn');
+        var now = Date.now();
+        var rawCnt = {};
+        var pathKey = String(window.location.pathname || '/') + String(window.location.search || '');
+        var rec = { ts: now, n: 0 };
+        var last = 0;
+        try {
+            rawCnt = JSON.parse(sessionStorage.getItem(RETRY_COUNT_KEY) || '{}') || {};
+            rec = rawCnt[pathKey] && now - Number(rawCnt[pathKey].ts || 0) < AUTO_RETRY_WINDOW_MS
+                ? rawCnt[pathKey]
+                : { ts: now, n: 0 };
+            last = Number(sessionStorage.getItem(RETRY_GUARD_KEY) || 0);
+            if (!manual && ((last && now - last < 8000) || Number(rec.n || 0) >= AUTO_RETRY_MAX)) {
+                return Promise.resolve(false);
+            }
+        } catch (_e) {}
         if (btn) {
             btn.disabled = true;
             btn.textContent = 'Checking...';
         }
-        return fetch('/api/health.php', { cache: 'no-store', credentials: 'omit' })
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var to = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_a) {} }, 5000) : null;
+        return fetch('/api/health.php', { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined })
             .then(function (res) {
+                if (to) clearTimeout(to);
                 return res.json().catch(function () { return null; }).then(function (d) {
                     if (!isRealHealthJson(res, d)) throw new Error('not_live');
                     try {
-                        var now = Date.now();
-                        var rawCnt = JSON.parse(sessionStorage.getItem(RETRY_COUNT_KEY) || '{}') || {};
-                        var pathKey = String(window.location.pathname || '/') + String(window.location.search || '');
-                        var rec = rawCnt[pathKey] && now - Number(rawCnt[pathKey].ts || 0) < AUTO_RETRY_WINDOW_MS
-                            ? rawCnt[pathKey]
-                            : { ts: now, n: 0 };
-                        var last = Number(sessionStorage.getItem(RETRY_GUARD_KEY) || 0);
-                        if (!manual && ((last && now - last < 8000) || Number(rec.n || 0) >= AUTO_RETRY_MAX)) {
-                            if (btn) {
-                                btn.disabled = false;
-                                btn.textContent = 'Retry';
-                            }
-                            return false;
-                        }
                         if (manual) {
                             delete rawCnt[pathKey];
                         } else {

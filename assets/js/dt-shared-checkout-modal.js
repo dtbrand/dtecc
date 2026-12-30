@@ -1378,9 +1378,11 @@
         el.textContent = msg;
         el.style.opacity = '1';
         el.style.display = 'flex';
-        setTimeout(function() {
+        clearTimeout(showCoNotice._t1);
+        clearTimeout(showCoNotice._t2);
+        showCoNotice._t1 = setTimeout(function() {
             el.style.opacity = '0';
-            setTimeout(function() { if (el) el.style.display = 'none'; }, 300);
+            showCoNotice._t2 = setTimeout(function() { if (el) el.style.display = 'none'; }, 300);
         }, 3200);
     }
 
@@ -1507,7 +1509,7 @@
             script.onerror = function() {
                 coIsPlacingOrder = false;
                 setPlaceOrderButtonState(false, activePaymentMethod);
-                showCoNotice('Could not load Razorpay checkout. Please check your internet connection and retry.', 'error');
+                showCoNotice('Could not load Razorpay checkout. Please check your internet connection and retry.', false);
             };
             document.head.appendChild(script);
         } else {

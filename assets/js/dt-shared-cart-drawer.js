@@ -305,7 +305,7 @@
             var srvWarnHtml = '';
             if (window.DT_CART_SERVER_VALIDATION && Array.isArray(window.DT_CART_SERVER_VALIDATION.warnings) && window.DT_CART_SERVER_VALIDATION.warnings.length > 0) {
                 srvWarnHtml = '<div style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;font-weight:600;">' +
-                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return String(w).replace(/</g, '&lt;'); }).join('<br>') +
+                    window.DT_CART_SERVER_VALIDATION.warnings.map(function(w) { return escCd(String(w)); }).join('<br>') +
                     '</div>';
             }
             wrap.innerHTML = srvWarnHtml + html;

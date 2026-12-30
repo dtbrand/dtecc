@@ -694,10 +694,26 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
             .replace(/"/g, '&quot;');
     }
 
+    function safeHttpUrl(u) {
+        var s = String(u || '').trim();
+        return /^https?:\/\//i.test(s) ? s : '';
+    }
+    function safeImgUrl(u) {
+        var s = String(u || '').trim();
+        return /^(?:\/(?!\/)|https?:\/\/)/i.test(s) ? s : '/assets/images/no-image.svg';
+    }
     function stageFromStatus(status) {
         var st = String(status || 'processing').toLowerCase().trim();
-        if (st.indexOf('cancel') !== -1 || st.indexOf('return') !== -1 || st.indexOf('refund') !== -1) return 0;
-        if (st.indexOf('deliver') !== -1) return 5;
+        if (
+            st.indexOf('cancel') !== -1 ||
+            st.indexOf('return') !== -1 ||
+            st.indexOf('refund') !== -1 ||
+            st.indexOf('undeliver') !== -1 ||
+            st.indexOf('not_deliver') !== -1 ||
+            st.indexOf('delivery_fail') !== -1
+        ) return 0;
+        if (/out[_ -]?for[_ -]?delivery/.test(st)) return 4;
+        if (/\bdelivered\b/.test(st)) return 5;
         if (st.indexOf('dispatch') !== -1 || st.indexOf('ship') !== -1 || st.indexOf('transit') !== -1) return 4;
         if (st.indexOf('pack') !== -1) return 3;
         if (st.indexOf('process') !== -1 || st.indexOf('loom') !== -1) return 2;
@@ -731,7 +747,7 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         var dateLabel = order.created_at_display || (order.created_at ? new Date(String(order.created_at).replace(' ', 'T')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
         var courierName = order.courier_name || order.courier || '';
         var awb = order.tracking_number || order.awb_number || order.awb || '';
-        var trackingUrl = order.tracking_url || (awb ? ('https://www.delhivery.com/track/package/' + encodeURIComponent(awb)) : '');
+        var trackingUrl = safeHttpUrl(order.tracking_url) || (awb ? ('https://www.delhivery.com/track/package/' + encodeURIComponent(awb)) : '');
         var shipEvents = Array.isArray(order.shipment_events) ? order.shipment_events : [];
         var eventsHtml = shipEvents.length > 0
             ? ('<div style="margin-top:16px;background:#FAF8F4;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;">' +
@@ -746,7 +762,7 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
             : '';
         var items = Array.isArray(order.items) ? order.items : [];
         var itemsRows = items.length ? items.map(function (it) {
-            var img = it.image || it.img || it.primary_image || '/assets/images/no-image.svg';
+            var img = safeImgUrl(it.image || it.img || it.primary_image || '/assets/images/no-image.svg');
             var title = it.product_title || it.title || 'Ethnic Silk Saree';
             var qty = Number(it.quantity || it.qty || 1);
             var price = Number(it.unit_price || it.price || 0);
@@ -838,7 +854,7 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
                 var p = phInp ? phInp.value.trim() : '';
                 if (!o || !p) return;
                 if (window.history && window.history.replaceState) {
-                    window.history.replaceState(null, '', '/track?order_number=' + encodeURIComponent(o) + '&phone=' + encodeURIComponent(p));
+                    window.history.replaceState(null, '', '/track?order_number=' + encodeURIComponent(o));
                 }
                 lookupOrder(o, p);
             });

@@ -4392,7 +4392,7 @@
                 activeColorImg ||
                 prod.primary_image ||
                 prod.image ||
-                '/assets/images/no-image.png';
+                '/assets/images/no-image.svg';
             thumbEl.alt = prod.name || 'Product';
         }
         var titleEl = document.getElementById('pdpSheetTitle');

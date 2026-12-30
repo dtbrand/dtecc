@@ -1670,7 +1670,7 @@
             if (!opts.color) opts.color = prodColorsArr[0] || '';
         }
 
-        var cartRole = String(window.currentUserRole || 'guest').toLowerCase();
+        var cartRole = String(curRole || window.currentUserRole || 'guest').toLowerCase();
         var isTradeRole = cartRole === 'wholesaler' || cartRole === 'retailer' || cartRole === 'reseller' || cartRole === 'admin';
         var perPiecePrice = parsePriceNum(
             p.effective_price ??

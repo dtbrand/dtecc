@@ -36,7 +36,7 @@ const CORE_PRECACHE_OPTIONAL = [
     '/assets/images/icon-512.png?v=3',
     '/assets/images/icon-maskable-512.png?v=3',
     '/assets/images/logo.webp',
-    '/assets/js/dt-saved-view.js?v=v4c',
+    '/assets/js/dt-saved-view.js?v=v4d',
 ];
 
 const OFFLINE_APP_HTML = String.raw`<!DOCTYPE html>
@@ -122,7 +122,12 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
     }catch(e){return;}
     setTimeout(function(){
       fetch('/api/health.php',{cache:'no-store',credentials:'same-origin'})
-        .then(function(r){if(r&&r.ok){location.replace(location.href);}})
+        .then(function(r){
+          var ct=String((r&&r.headers&&r.headers.get('content-type'))||'').toLowerCase();
+          if(!r||!r.ok||ct.indexOf('application/json')===-1)return null;
+          return r.json().catch(function(){return null;});
+        })
+        .then(function(d){if(d&&d.ok===true){location.replace(location.href);}})
         .catch(function(){});
     },600);
   }
@@ -226,7 +231,7 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:#FAF5E8;font-family:-
 
 function isSignedOrPrivateUrl(url) {
     const s = url.search || '';
-    return /(?:X-Amz-|Signature=|Expires=|token=|sig=|auth=|key=)/i.test(s);
+    return /(?:^|[?&])(?:X-Amz-|Signature=|Expires=|token=|sig=|auth=|key=)/i.test(s);
 }
 
 function isCacheablePublicResponse(res, requireImage) {

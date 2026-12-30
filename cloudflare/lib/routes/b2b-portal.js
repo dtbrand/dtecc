@@ -83,7 +83,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         return jsonResponse({
             success: true,
             kyc_status: cust?.kyc_status || 'unverified',
-            is_verified: Boolean(cust && (cust.kyc_status === 'verified' || cust.status === 'active')),
+            is_verified: Boolean(cust && String(cust.kyc_status || '').toLowerCase() === 'verified'),
             tier: cust?.tier || null,
         });
     }
@@ -105,8 +105,11 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             full_set: Number(row.moq_full_set || 8),
             master_bale: Number(row.moq_master_bale || 24),
         };
-        const pcs = qtyMap[lotType] || 4;
-        const unit = Number(prod.wholesale_price || prod.effective_price || 0);
+        const pcs = Object.hasOwn(qtyMap, lotType) ? qtyMap[lotType] : 4;
+        const unit =
+            lotType === 'full_set' && Number(prod.full_set_wholesale_price || 0) > 0
+                ? Number(prod.full_set_wholesale_price)
+                : Number(prod.wholesale_price || prod.effective_price || 0);
         const total = Math.round(unit * pcs * 100) / 100;
         const gst = Math.round(total * 0.05 * 100) / 100;
         return jsonResponse({
@@ -127,10 +130,8 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             return jsonResponse({ success: false, message: rsAuth.message }, rsAuth.status || 403);
         }
         const productId = Number(body.product_id || url.searchParams.get('product_id') || 0);
-        const marginPct = Math.max(
-            5,
-            Math.min(50, Number(body.margin_percent || url.searchParams.get('margin_percent') || 15))
-        );
+        const rawMargin = Number(body.margin_percent ?? url.searchParams.get('margin_percent') ?? 15);
+        const marginPct = Math.max(5, Math.min(50, Number.isFinite(rawMargin) ? rawMargin : 15));
         if (productId <= 0) return jsonResponse({ success: false, message: 'Product ID is required' }, 400);
         const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(productId).first();
         if (!row) return jsonResponse({ success: false, message: 'Product not found' }, 404);
@@ -318,11 +319,14 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const phone10 = normalizePhone10(cust?.phone || '');
         const [ordRes, addrRes, wallet, tickets, personalLink, taxonomy, prodRows] = await Promise.all([
             userId > 0
-                ? env.DB.prepare(
-                      "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
-                  )
-                      .bind(userId, `%${phone10 || '___'}`)
-                      .all()
+                ? (phone10.length === 10
+                      ? env.DB.prepare(
+                            "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                        ).bind(userId, `%${phone10}`)
+                      : env.DB.prepare(
+                            "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                        ).bind(userId)
+                  ).all()
                 : Promise.resolve({ results: [] }),
             userId > 0
                 ? env.DB.prepare('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC')
@@ -400,11 +404,15 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             .bind(userId)
             .first();
         const phone10 = normalizePhone10(cust?.phone || '');
-        const ordRes = await env.DB.prepare(
-            "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
-        )
-            .bind(userId, `%${phone10 || '___'}`)
-            .all();
+        const ordRes = await (
+            phone10.length === 10
+                ? env.DB.prepare(
+                      "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                  ).bind(userId, `%${phone10}`)
+                : env.DB.prepare(
+                      "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                  ).bind(userId)
+        ).all();
         const orders = await enrichB2bOrders(env, ordRes.results || []);
         const commRate = Number(cust?.commission_rate || 15) || 15;
         if (channel === 'reseller') {
@@ -636,12 +644,26 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         }
         const compName = String(body.company_name || '').trim();
         if (addrType === 'billing' && (compName || gstin)) {
-            await env.DB.prepare(
-                "UPDATE customers SET business_name = COALESCE(NULLIF(?, ''), business_name), gstin = COALESCE(NULLIF(?, ''), gstin), city = ?, state = COALESCE(NULLIF(?, ''), state) WHERE id = ?"
-            )
-                .bind(compName, gstin, city, state, userId)
-                .run()
-                .catch(() => {});
+            const curCust = await env.DB.prepare('SELECT gstin FROM customers WHERE id = ? LIMIT 1')
+                .bind(userId)
+                .first()
+                .catch(() => null);
+            const gstChanged = Boolean(gstin && gstin !== String(curCust?.gstin || '').trim().toUpperCase());
+            if (gstChanged) {
+                await env.DB.prepare(
+                    "UPDATE customers SET business_name = COALESCE(NULLIF(?, ''), business_name), gstin = ?, gst_verified = 0, kyc_status = 'pending', city = ?, state = COALESCE(NULLIF(?, ''), state) WHERE id = ?"
+                )
+                    .bind(compName, gstin, city, state, userId)
+                    .run()
+                    .catch(() => {});
+            } else {
+                await env.DB.prepare(
+                    "UPDATE customers SET business_name = COALESCE(NULLIF(?, ''), business_name), city = ?, state = COALESCE(NULLIF(?, ''), state) WHERE id = ?"
+                )
+                    .bind(compName, city, state, userId)
+                    .run()
+                    .catch(() => {});
+            }
         }
         const cntRow = await env.DB.prepare('SELECT COUNT(*) AS c FROM addresses WHERE customer_id = ?')
             .bind(userId)
@@ -844,7 +866,8 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         for (const it of rawItems) {
             const pid = Number(it.product_id || 0);
             const lt = String(it.lot_type || 'full_set');
-            const lots = Math.max(1, Math.min(500, Number(it.lots || 1)));
+            const rawLots = Number(it.lots ?? 1);
+            const lots = Math.max(1, Math.min(500, Number.isFinite(rawLots) ? Math.floor(rawLots) : 1));
             const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(pid).first();
             if (!row) return jsonResponse({ success: false, message: 'Product not found' }, 404);
             const prod = normalizeProduct(row, 'wholesale');
@@ -854,7 +877,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 full_set: Number(row.moq_full_set || 8),
                 master_bale: Number(row.moq_master_bale || 24),
             };
-            const pcs = Math.max(1, qtyMap[lt] || 4) * lots;
+            const pcs = Math.max(1, Object.hasOwn(qtyMap, lt) ? qtyMap[lt] : 4) * lots;
             const unit =
                 lt === 'full_set' && Number(prod.full_set_wholesale_price || 0) > 0
                     ? Number(prod.full_set_wholesale_price)

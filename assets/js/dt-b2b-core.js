@@ -1177,13 +1177,15 @@
             var tierStr =
                 user.tier && user.tier !== 'Standard' ? String(user.tier) : ordCount >= 50 ? 'Silver VIP' : 'Tier 1';
             var roleWord = channel === 'retailer' ? 'Retailer' : channel === 'reseller' ? 'Reseller' : 'Wholesaler';
-            var kycRaw = String(user.kyc_status || user.status || 'active').toLowerCase();
+            var kycRaw = String(user.kyc_status || 'unverified').toLowerCase();
             var kycBadge =
                 kycRaw === 'verified' || kycRaw === 'approved'
                     ? 'Verified KYC'
                     : kycRaw === 'pending' && user.gstin
                       ? 'KYC Pending'
-                      : 'Active Partner';
+                      : kycRaw === 'rejected'
+                        ? 'KYC Rejected'
+                        : 'KYC Unverified';
             roleInput.value = tierStr + ' ' + roleWord + ' • ' + kycBadge;
         }
 

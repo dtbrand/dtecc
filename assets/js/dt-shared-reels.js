@@ -98,7 +98,7 @@
             })
             .catch(function() {
                 _streamsMap = {};
-                _streamsLoaded = true;
+                _streamsPromise = null;
                 return _streamsMap;
             });
         return _streamsPromise;
@@ -146,6 +146,7 @@
             // Keep attribute cleared WITHOUT calling load() so Chrome never fires a spurious error event into recovery
             if (v.getAttribute('src') && !slide.dataset.dtKeepWarm) {
                 v.removeAttribute('src');
+                v.ontimeupdate = null;
             }
         }
         var f = slide.querySelector('iframe');

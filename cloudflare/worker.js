@@ -1375,6 +1375,20 @@ async function servePageTemplate(url, env, session, templateName, extraOptions =
             );
     }
 
+    html = html.replace(
+        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
+        (full, content) =>
+            /viewport-fit\s*=/i.test(content)
+                ? full
+                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
+    );
+    html = html.replace(
+        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
+        (full, content) =>
+            /viewport-fit\s*=/i.test(content)
+                ? full
+                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
+    );
     const hasMetaCsrf = /<meta\s+name=["']csrf-token["'][^>]*>/i.test(html);
     if (hasMetaCsrf) {
         html = html.replace(
@@ -1752,7 +1766,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported storefront surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi8');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi9');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-quick-view.js?v=ex5');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
@@ -1764,7 +1778,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/modals\.js(?:\?[^"']*)?/g,
         '/assets/js/modals.js?v=mod2');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-cart-drawer.js?v=ex4');
+        '/assets/js/dt-shared-cart-drawer.js?v=ex5');
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
@@ -1776,7 +1790,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
         '/assets/js/ai-help.js?v=ai3');
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-b2b-core.js?v=wlt15');
+        '/assets/js/dt-b2b-core.js?v=wlt16');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc15');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
@@ -1784,9 +1798,9 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
         '/assets/js/wholesale.js?v=lc12');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
-        '/assets/js/singleproduct.js?v=pdp26');
+        '/assets/js/singleproduct.js?v=pdp27');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-reels.js?v=v4d');
+        '/assets/js/dt-shared-reels.js?v=v4e');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4a');
     if (!html.includes('dt-storefront-live.js')) {
@@ -1800,7 +1814,7 @@ ${pdpBootstrapLines}
             '</head>',
             '<meta name="dt-saved-view" content="1"><script>window.DT_SAVED_VIEW=true;window.DT_LOGGED_USER=null;window.DT_AUTH_USER=null;window.DT_CURRENT_USER=null;window.DT_CSRF_TOKEN="";</script>'
         );
-        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-saved-view.js?v=v4c" defer></script>');
+        html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-saved-view.js?v=v4d" defer></script>');
     }
 
     // Inject live D1 B2B portal data immediately before portal JS controllers load (never on saved guest views)

@@ -362,11 +362,11 @@ $__pdpOgImage = strpos($pdpPoster, 'http') === 0 ? $pdpPoster : ($__pdpOrigin . 
         }, array_values($catalogProducts));
     ?>
     <script>
-        window.DT_CSRF_TOKEN = <?php echo json_encode($pdpCsrf, JSON_UNESCAPED_SLASHES); ?>;
-        window.DT_CURRENT_USER = <?php echo json_encode($pdpUser ? ['id' => (int)$pdpUser['id'], 'name' => (string)($pdpUser['name'] ?? ''), 'type' => $pdpUserRole] : null, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-        window.currentProductData = <?php echo json_encode($product, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+        window.DT_CSRF_TOKEN = <?php echo json_encode($pdpCsrf, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.DT_CURRENT_USER = <?php echo json_encode($pdpUser ? ['id' => (int)$pdpUser['id'], 'name' => (string)($pdpUser['name'] ?? ''), 'type' => $pdpUserRole] : null, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.currentProductData = <?php echo json_encode($product, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         window.currentPdpProduct = window.currentProductData;
-        window.allProducts = <?php echo json_encode($lightCatalogProducts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+        window.allProducts = <?php echo json_encode($lightCatalogProducts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         <?php $GLOBALS['dt_all_products_bootstrapped'] = true; ?>
         window.catalogProducts = window.allProducts;
         window.products = window.allProducts;

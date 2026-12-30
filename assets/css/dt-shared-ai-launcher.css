@@ -20,5 +20,5 @@
 .dt-ai-quick { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; background: #fff; border-top: 1px solid #F1ECE0; }
 .dt-ai-quick button { flex: 0 0 auto; border: 1px solid #D4AF37; background: #FAF5E8; color: #705114; border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer; }
 .dt-ai-form { display: flex; gap: 6px; padding: 10px; background: #fff; border-top: 1px solid #EAE5D9; }
-.dt-ai-form input { flex: 1; height: 36px; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0 10px; font-size: 12.5px; }
-@media (max-width: 640px) { .dt-ai-launcher{position:fixed;right:18px;bottom:24px;z-index:9980;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #D4AF37;background:linear-gradient(135deg,#161310 0%,#2B2319 58%,#161310 100%);color:#FAF5E8;font-family:Inter,Plus Jakarta Sans,sans-serif;font-size:13px;font-weight:800;letter-spacing:0.02em;cursor:pointer;box-shadow:0 10px 26px rgba(15,12,9,0.4);} .dt-ai-launcher svg{width:15px;height:15px;stroke:#F5D061;flex-shrink:0;} @media(max-width:640px){.dt-ai-launcher{bottom:calc(98px + env(safe-area-inset-bottom,0px));right:14px;height:38px;padding:0 13px;font-size:12px;}} }
+.dt-ai-form input { flex: 1; height: 40px; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0 10px; font-size: 13px; }
+@media (max-width: 640px) { .dt-ai-launcher { height: 42px; padding: 0 14px; font-size: 12.5px; } .dt-ai-quick button { padding: 7px 11px; min-height: 36px; } }
