@@ -5216,11 +5216,16 @@ function handleSaveCustomerSubmit() {
 var _qoState = {
     items: [], // [{ uid, product, variants, selectedColor, selectedSize, selectedVariant, qty, sellPrice }]
     nextUid: 1,
-    paymentMethod: 'cod',
+    paymentMethod: 'direct_upi',
     submitting: false,
     attemptSig: '',
     attemptIdempKey: '',
     lastOrder: null,
+    quote: null,
+    quoteSig: '',
+    quoteTimer: null,
+    quoteAbort: null,
+    quoteSeq: 0,
 };
 
 function qoProductCost(p, variant) {
@@ -5327,7 +5332,9 @@ function openResellerQuickOrderDrawer(prefillCustId, prefillProdId) {
 
     var noteEl = document.getElementById('qoOrderNote');
     if (noteEl) noteEl.value = '';
-    selectQoPaymentMethod('cod');
+    _qoState.quote = null;
+    _qoState.quoteSig = '';
+    selectQoPaymentMethod('direct_upi');
 
     var customers = getResellerCustomers();
     if (custSelect) {
@@ -5546,6 +5553,7 @@ function handleQoCustomerChange(custId) {
         if (wrap) wrap.style.display = 'block';
         if (toggleBtn) toggleBtn.style.display = 'none';
     }
+    scheduleQoLiveQuote();
 }
 
 // Product Search & Multi-Item Builder
@@ -6008,13 +6016,16 @@ function renderQoItemsList() {
 }
 
 function selectQoPaymentMethod(method) {
-    var m = String(method || 'cod').toLowerCase();
-    if (['cod', 'direct_upi', 'razorpay'].indexOf(m) === -1) m = 'cod';
+    var m = String(method || 'direct_upi').toLowerCase();
+    if (['cod', 'direct_upi', 'razorpay'].indexOf(m) === -1) m = 'direct_upi';
     _qoState.paymentMethod = m;
     var hidden = document.getElementById('qoPaymentMethod');
     if (hidden) hidden.value = m;
     document.querySelectorAll('[data-qo-pay]').forEach(function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-qo-pay') === m);
+        var active = btn.getAttribute('data-qo-pay') === m;
+        btn.classList.toggle('selected', active);
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
     });
     var submitBtn = document.getElementById('qoSubmitOrderBtn');
     if (submitBtn && !_qoState.submitting) {
@@ -6024,9 +6035,179 @@ function selectQoPaymentMethod(method) {
                 m === 'razorpay'
                     ? 'Buy Now (Online Pay)'
                     : m === 'direct_upi'
-                      ? 'Buy Now (Direct UPI)'
+                      ? 'Buy Now (Instant UPI)'
                       : 'Buy Now (COD)';
         }
+    }
+    scheduleQoLiveQuote();
+}
+
+function getQoQuoteState() {
+    var stateEl = document.getElementById('qoShipState');
+    var s = stateEl ? String(stateEl.value || '').trim() : '';
+    if (s) return s;
+    var custSel = document.getElementById('qoCustomerSelect');
+    var cid = Number((custSel && custSel.value) || 0);
+    var c = getResellerCustomers().find(function (x) { return Number(x.id) === cid; });
+    return c && c.state ? String(c.state).trim() : '';
+}
+
+function scheduleQoLiveQuote() {
+    if (_qoState.quoteTimer) clearTimeout(_qoState.quoteTimer);
+    if (_qoState.items.length === 0) {
+        _qoState.quote = null;
+        _qoState.quoteSig = '';
+        renderQoBillBreakdown();
+        return;
+    }
+    var shipState = getQoQuoteState();
+    var reqItems = _qoState.items.map(function (it) {
+        return {
+            product_id: Number(it.product.id),
+            variant_id: it.selectedVariant && it.selectedVariant.id ? Number(it.selectedVariant.id) : null,
+            color: String((it.selectedVariant && (it.selectedVariant.color_name || it.selectedVariant.color)) || it.selectedColor || '').trim(),
+            size: String((it.selectedVariant && (it.selectedVariant.size_name || it.selectedVariant.size)) || it.selectedSize || '').trim(),
+            qty: Math.max(1, Number(it.qty) || 1),
+            quantity: Math.max(1, Number(it.qty) || 1),
+            lot_type: 'single',
+        };
+    });
+    var sig = JSON.stringify({ items: reqItems, pm: _qoState.paymentMethod, state: shipState });
+    if (sig === _qoState.quoteSig && _qoState.quote) {
+        renderQoBillBreakdown();
+        return;
+    }
+    var statusEl = document.getElementById('qoQuoteStatus');
+    if (statusEl) {
+        statusEl.textContent = 'Calculating...';
+        statusEl.classList.add('is-loading');
+    }
+    _qoState.quoteTimer = setTimeout(function () {
+        if (typeof fetch !== 'function') return;
+        if (_qoState.quoteAbort) {
+            try { _qoState.quoteAbort.abort(); } catch (_a) {}
+        }
+        var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        _qoState.quoteAbort = ctrl;
+        var seq = ++_qoState.quoteSeq;
+        fetch('/api/cart.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            signal: ctrl ? ctrl.signal : undefined,
+            headers: dtJsonHeaders(),
+            body: JSON.stringify({
+                action: 'summary',
+                items: reqItems,
+                payment_method: _qoState.paymentMethod,
+                state: shipState,
+            }),
+        })
+            .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
+            .then(function (q) {
+                if (seq !== _qoState.quoteSeq) return;
+                if (!q || !q.success || !q.pricing) return;
+                _qoState.quote = q.pricing;
+                _qoState.quoteSig = sig;
+                renderQoBillBreakdown();
+                calculateQoProfit();
+            })
+            .catch(function () {})
+            .finally(function () {
+                if (seq === _qoState.quoteSeq) {
+                    var st = document.getElementById('qoQuoteStatus');
+                    if (st) {
+                        st.textContent = _qoState.quote ? 'Live D1 pricing' : 'Est. pricing';
+                        st.classList.remove('is-loading');
+                    }
+                    _qoState.quoteAbort = null;
+                }
+            });
+    }, 180);
+}
+
+function renderQoBillBreakdown() {
+    var itemsWrap = document.getElementById('qoSummaryItems');
+    var rowsWrap = document.getElementById('qoBillRows');
+    var subEl = document.getElementById('qoSummarySubtotal');
+    var shipEl = document.getElementById('qoSummaryShipping');
+    var codRow = document.getElementById('qoSummaryCodRow');
+    var codEl = document.getElementById('qoSummaryCod');
+    var otherRow = document.getElementById('qoSummaryOtherRow');
+    var otherEl = document.getElementById('qoSummaryOther');
+    var gstLbl = document.getElementById('qoSummaryGstLabel');
+    var gstVal = document.getElementById('qoSummaryGstVal');
+    var grandEl = document.getElementById('qoSummaryGrandTotal');
+
+    if (_qoState.items.length === 0) {
+        if (itemsWrap) itemsWrap.innerHTML = '<div class="ws-qo-bill-empty">Select a product to see live Subtotal, GST &amp; Shipping</div>';
+        if (rowsWrap) rowsWrap.style.display = 'none';
+        return;
+    }
+
+    var localSubtotal = 0;
+    if (itemsWrap) {
+        itemsWrap.innerHTML = _qoState.items
+            .map(function (it) {
+                var cost = qoProductCost(it.product, it.selectedVariant);
+                var qty = Math.max(1, Number(it.qty) || 1);
+                var amt = cost * qty;
+                localSubtotal += amt;
+                var opt = [it.selectedColor, it.selectedSize].filter(Boolean).join(' / ');
+                return (
+                    '<div class="ws-qo-bill-item-row">' +
+                    '<div class="ws-qo-bill-item-name">' + _dtEscB2b(qty + '× ' + (it.product.name || it.product.title || 'Product')) +
+                    (opt ? '<span class="ws-qo-bill-item-sub">' + _dtEscB2b(opt) + '</span>' : '') +
+                    '</div>' +
+                    '<div class="ws-qo-bill-item-amt">₹' + amt.toLocaleString('en-IN') + '</div></div>'
+                );
+            })
+            .join('');
+    } else {
+        _qoState.items.forEach(function (it) {
+            localSubtotal += qoProductCost(it.product, it.selectedVariant) * Math.max(1, Number(it.qty) || 1);
+        });
+    }
+
+    if (rowsWrap) rowsWrap.style.display = 'flex';
+    var pr = _qoState.quote;
+    if (pr) {
+        if (subEl) subEl.textContent = '₹' + Number(pr.subtotal != null ? pr.subtotal : localSubtotal).toLocaleString('en-IN');
+        var shipFee = Number(pr.shipping_fee || 0);
+        if (shipEl) {
+            shipEl.textContent = shipFee > 0 ? '₹' + shipFee.toLocaleString('en-IN') : 'FREE';
+            shipEl.style.color = shipFee > 0 ? '#1e1b18' : '#047857';
+        }
+        if (codRow && codEl) {
+            var codFee = Number(pr.cod_fee || 0);
+            codRow.style.display = codFee > 0 ? 'flex' : 'none';
+            codEl.textContent = '₹' + codFee.toLocaleString('en-IN');
+        }
+        if (otherRow && otherEl) {
+            var oth = Number(pr.other_charges || 0);
+            otherRow.style.display = oth > 0 ? 'flex' : 'none';
+            otherEl.textContent = '₹' + oth.toLocaleString('en-IN');
+        }
+        if (gstLbl && gstVal) {
+            var gR = Number(pr.gst_rate || 0);
+            var gA = Number(pr.gst_amount || 0);
+            var gType = pr.is_intra_state === false ? 'IGST' : 'CGST+SGST';
+            gstLbl.textContent = gR > 0 ? ('GST ' + gR + '% (' + gType + ')') : 'GST & Taxes';
+            gstVal.textContent = gA > 0
+                ? (pr.gst_mode === 'exclusive' ? ('+₹' + gA.toLocaleString('en-IN')) : ('₹' + gA.toLocaleString('en-IN') + ' (Incl.)'))
+                : 'Nil';
+        }
+        if (grandEl) grandEl.textContent = '₹' + Number(pr.total_amount != null ? pr.total_amount : localSubtotal).toLocaleString('en-IN');
+    } else {
+        if (subEl) subEl.textContent = '₹' + localSubtotal.toLocaleString('en-IN');
+        if (shipEl) {
+            shipEl.textContent = 'Calculating...';
+            shipEl.style.color = '#78716c';
+        }
+        if (codRow) codRow.style.display = 'none';
+        if (otherRow) otherRow.style.display = 'none';
+        if (gstLbl) gstLbl.textContent = 'GST & Taxes';
+        if (gstVal) gstVal.textContent = 'Calculating...';
+        if (grandEl) grandEl.textContent = '₹' + localSubtotal.toLocaleString('en-IN');
     }
 }
 
@@ -6036,7 +6217,9 @@ function calculateQoProfit() {
     var elTotal = document.getElementById('qoTotalOrderVal');
     var elPct = document.getElementById('qoMarginPctBadge');
     var elHint = document.getElementById('qoProfitHint');
-    var elBill = document.getElementById('qoDtBillSubline');
+
+    renderQoBillBreakdown();
+    scheduleQoLiveQuote();
 
     if (card) card.classList.remove('is-neutral', 'is-loss');
 
@@ -6046,12 +6229,10 @@ function calculateQoProfit() {
         if (elTotal) elTotal.textContent = '₹0';
         if (elPct) elPct.style.display = 'none';
         if (elHint) elHint.textContent = 'Add a product to calculate margin';
-        if (elBill) elBill.textContent = "Select a product to see DT Brand's trade cost";
         return;
     }
 
     var totalQty = 0;
-    var totalDtBill = 0;
     var totalCustBill = 0;
     var totalProfit = 0;
     var pricedCount = 0;
@@ -6062,7 +6243,6 @@ function calculateQoProfit() {
         var cost = qoProductCost(it.product, it.selectedVariant);
         var sell = it.sellPrice !== '' ? Number(it.sellPrice) || 0 : 0;
         totalQty += q;
-        totalDtBill += q * cost;
         if (sell > 0) {
             pricedCount++;
             totalCustBill += q * sell;
@@ -6071,19 +6251,8 @@ function calculateQoProfit() {
         }
     });
 
-    if (elBill) {
-        elBill.textContent =
-            "DT Brand's bill: ₹" +
-            totalDtBill.toLocaleString('en-IN') +
-            ' (' +
-            _qoState.items.length +
-            ' item' +
-            (_qoState.items.length > 1 ? 's' : '') +
-            ', ' +
-            totalQty +
-            ' pcs) + GST/shipping';
-    }
-
+    // If all items are priced and server quote includes extra charges (shipping/COD/exclusive GST), note honestly
+    var liveGrand = _qoState.quote && _qoState.quote.total_amount != null ? Number(_qoState.quote.total_amount) : 0;
     if (pricedCount === 0) {
         if (card) card.classList.add('is-neutral');
         if (elProfit) elProfit.textContent = '₹0';
@@ -6112,10 +6281,17 @@ function calculateQoProfit() {
             }
         }
         if (elHint) {
-            elHint.textContent =
+            var baseHint =
                 pricedCount < _qoState.items.length
                     ? 'Calculated for ' + pricedCount + ' of ' + _qoState.items.length + ' items'
-                    : 'Total net margin across ' + totalQty + ' pcs';
+                    : 'Net margin across ' + totalQty + ' pcs (before shipping/COD)';
+            if (liveGrand > 0 && pricedCount === _qoState.items.length) {
+                var afterBill = totalCustBill - liveGrand;
+                if (afterBill !== totalProfit) {
+                    baseHint = 'After DT Grand Total (₹' + liveGrand.toLocaleString('en-IN') + '): ' + (afterBill >= 0 ? '₹' + afterBill.toLocaleString('en-IN') : '-₹' + Math.abs(afterBill).toLocaleString('en-IN'));
+                }
+            }
+            elHint.textContent = baseHint;
         }
     }
 }
@@ -8352,6 +8528,7 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.copyQoOrderNumber = copyQoOrderNumber;
     window.sendQoOrderWhatsApp = sendQoOrderWhatsApp;
     window.toggleQoAddressEditor = toggleQoAddressEditor;
+    window.scheduleQoLiveQuote = scheduleQoLiveQuote;
     window.handleQuickOrderSubmit = handleQuickOrderSubmit;
     window.openRepeatOrderModal = openRepeatOrderModal;
     window.closeRepeatOrderModal = closeRepeatOrderModal;

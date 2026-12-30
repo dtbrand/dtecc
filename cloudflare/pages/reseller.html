@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
-    <link rel="stylesheet" href="/assets/css/reseller.css?v=lc8">
+    <link rel="stylesheet" href="/assets/css/reseller.css?v=lc9">
     <style>
         body { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
     </style>
@@ -4144,12 +4144,49 @@ window.DT_SAVED_ADDRESSES = [];
                         </button>
                     </div>
 
-                    <!-- Combined Profit & Order Summary -->
+                    <!-- Live Order Summary (Subtotal, GST, Shipping, COD Fee, Total) + Profit Strip -->
+                    <div class="ws-qo-bill-card" id="qoBillCard">
+                        <div class="ws-qo-bill-head">
+                            <span class="ws-qo-bill-title">Order Summary</span>
+                            <span class="ws-qo-bill-status" id="qoQuoteStatus">Live pricing</span>
+                        </div>
+                        <div class="ws-qo-bill-items" id="qoSummaryItems">
+                            <div class="ws-qo-bill-empty">Select a product to see live Subtotal, GST &amp; Shipping</div>
+                        </div>
+                        <div class="ws-qo-bill-rows" id="qoBillRows" style="display:none;">
+                            <div class="ws-qo-bill-row">
+                                <span>Items Subtotal</span>
+                                <strong id="qoSummarySubtotal">₹0</strong>
+                            </div>
+                            <div class="ws-qo-bill-row">
+                                <span>Shipping</span>
+                                <strong id="qoSummaryShipping" style="color:#047857;">FREE</strong>
+                            </div>
+                            <div class="ws-qo-bill-row" id="qoSummaryCodRow" style="display:none;">
+                                <span>COD Handling Fee</span>
+                                <strong id="qoSummaryCod">₹0</strong>
+                            </div>
+                            <div class="ws-qo-bill-row" id="qoSummaryOtherRow" style="display:none;">
+                                <span>Other Charges</span>
+                                <strong id="qoSummaryOther">₹0</strong>
+                            </div>
+                            <div class="ws-qo-bill-row">
+                                <span id="qoSummaryGstLabel">GST &amp; Taxes</span>
+                                <strong id="qoSummaryGstVal">₹0</strong>
+                            </div>
+                            <div class="ws-qo-bill-row ws-qo-bill-grand">
+                                <span>Grand Total</span>
+                                <strong id="qoSummaryGrandTotal">₹0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reseller Margin & Customer Total Strip -->
                     <div class="ws-qo-profit-card is-neutral" id="qoProfitSummaryCard">
                         <div class="ws-qo-profit-top">
                             <div>
                                 <div class="ws-qo-profit-eyebrow">
-                                    <span>Calculated Net Profit</span>
+                                    <span>Your Net Profit</span>
                                     <span class="ws-qo-margin-pct" id="qoMarginPctBadge" style="display:none;"></span>
                                 </div>
                                 <div class="ws-qo-profit-val" id="qoProfitCalculated">₹0</div>
@@ -4160,10 +4197,9 @@ window.DT_SAVED_ADDRESSES = [];
                                 <div class="ws-qo-total-val" id="qoTotalOrderVal">₹0</div>
                             </div>
                         </div>
-                        <div class="ws-qo-bill-subline" id="qoDtBillSubline">Select a product to see DT Brand's trade cost</div>
                     </div>
 
-                    <!-- Step 3: Payment Mode (Saved Customer Address stays hidden & auto-used in background!) -->
+                    <!-- Step 3: Payment Method (Matches Real Checkout Page!) -->
                     <div class="ws-smart-form-section" id="qoDeliverySection">
                         <div class="ws-smart-section-header" style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="ws-smart-section-title">
@@ -4173,14 +4209,14 @@ window.DT_SAVED_ADDRESSES = [];
                             <button type="button" class="ws-qo-addr-toggle-btn" id="qoAddrToggleBtn" style="display:none;" onclick="toggleQoAddressEditor()">Change Address</button>
                         </div>
 
-                        <!-- Compact Saved Address Pill (shown when saved customer address is auto-applied in background) -->
-                        <div class="ws-qo-saved-addr-pill" id="qoSavedAddrPill" style="display:none;">
+                        <!-- Compact Saved Address Pill (auto-used in background!) -->
+                        <div class="ws-qo-saved-addr-pill" id="qoSavedAddrPill" style="display:none; margin-bottom:8px;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.3" style="flex-shrink:0;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                             <span id="qoSavedAddrSummary">Saved customer address ready</span>
                         </div>
 
-                        <!-- Address Inputs (AUTO-HIDDEN when saved customer already has an address; only shown if missing or Edit tapped) -->
-                        <div id="qoAddrFieldsWrap" style="display:none; margin-top:8px;">
+                        <!-- Address Inputs (AUTO-HIDDEN when saved customer already has an address) -->
+                        <div id="qoAddrFieldsWrap" style="display:none; margin-bottom:10px;">
                             <label class="ws-smart-label" for="qoShippingAddress">Street / House / Area Address <span style="color:#EF4444;">*</span></label>
                             <div class="ws-smart-input-wrap">
                                 <svg class="ws-smart-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;position:absolute!important;left:11px!important;top:12px!important;display:inline-block!important;pointer-events:none!important;flex-shrink:0!important;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
@@ -4193,7 +4229,7 @@ window.DT_SAVED_ADDRESSES = [];
                                 </div>
                                 <div>
                                     <label class="ws-smart-label" for="qoShipState">State</label>
-                                    <input type="text" id="qoShipState" class="ws-smart-input ws-qo-plain-input" placeholder="State">
+                                    <input type="text" id="qoShipState" class="ws-smart-input ws-qo-plain-input" placeholder="State" oninput="scheduleQoLiveQuote()">
                                 </div>
                                 <div>
                                     <label class="ws-smart-label" for="qoShipPincode">Pincode</label>
@@ -4202,18 +4238,47 @@ window.DT_SAVED_ADDRESSES = [];
                             </div>
                         </div>
 
-                        <div class="ws-qo-pay-pills" role="radiogroup" aria-label="Payment method" style="margin-top:8px;">
-                            <button type="button" class="ws-qo-pay-pill active" data-qo-pay="cod" onclick="selectQoPaymentMethod('cod')">
-                                <span class="ws-qo-pay-title">COD</span>
-                                <span class="ws-qo-pay-sub">Cash on Delivery</span>
+                        <!-- Real Checkout Style Payment Cards -->
+                        <div class="ws-qo-pay-list" role="radiogroup" aria-label="Payment method">
+                            <button type="button" class="ws-qo-pay-card selected" data-qo-pay="direct_upi" onclick="selectQoPaymentMethod('direct_upi')">
+                                <span class="ws-qo-pay-radio"></span>
+                                <span class="ws-qo-pay-ico upi">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                                </span>
+                                <span class="ws-qo-pay-info">
+                                    <span class="ws-qo-pay-head">
+                                        <strong>Instant UPI / Apps / QR</strong>
+                                        <span class="ws-qo-pay-tag rec">Recommended (0% Fee)</span>
+                                    </span>
+                                    <span class="ws-qo-pay-desc">GPay, PhonePe, Paytm, CRED or dynamic QR / UTR</span>
+                                </span>
                             </button>
-                            <button type="button" class="ws-qo-pay-pill" data-qo-pay="direct_upi" onclick="selectQoPaymentMethod('direct_upi')">
-                                <span class="ws-qo-pay-title">Direct UPI</span>
-                                <span class="ws-qo-pay-sub">Pay via QR / UTR</span>
+
+                            <button type="button" class="ws-qo-pay-card" data-qo-pay="razorpay" onclick="selectQoPaymentMethod('razorpay')">
+                                <span class="ws-qo-pay-radio"></span>
+                                <span class="ws-qo-pay-ico cards">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                </span>
+                                <span class="ws-qo-pay-info">
+                                    <span class="ws-qo-pay-head">
+                                        <strong>Credit / Debit Cards &amp; NetBanking</strong>
+                                        <span class="ws-qo-pay-tag">50+ Banks</span>
+                                    </span>
+                                    <span class="ws-qo-pay-desc">Visa, Mastercard, RuPay, NetBanking, Wallets &amp; EMI</span>
+                                </span>
                             </button>
-                            <button type="button" class="ws-qo-pay-pill" data-qo-pay="razorpay" onclick="selectQoPaymentMethod('razorpay')">
-                                <span class="ws-qo-pay-title">Online</span>
-                                <span class="ws-qo-pay-sub">Pay Now</span>
+
+                            <button type="button" class="ws-qo-pay-card" data-qo-pay="cod" onclick="selectQoPaymentMethod('cod')">
+                                <span class="ws-qo-pay-radio"></span>
+                                <span class="ws-qo-pay-ico cod">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"></path></svg>
+                                </span>
+                                <span class="ws-qo-pay-info">
+                                    <span class="ws-qo-pay-head">
+                                        <strong>Cash on Delivery (COD)</strong>
+                                    </span>
+                                    <span class="ws-qo-pay-desc">Pay in cash upon doorstep courier delivery</span>
+                                </span>
                             </button>
                         </div>
 

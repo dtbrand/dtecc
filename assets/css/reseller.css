@@ -9673,6 +9673,212 @@ svg.ws-smart-input-icon,
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* Wave 169: Real Checkout-Style Order Summary Bill Card + Vertical Payment Radio Cards */
+.ws-qo-bill-card {
+    background: #ffffff;
+    border: 1.5px solid #efe6d5;
+    border-radius: 12px;
+    padding: 11px 13px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+.ws-qo-bill-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+.ws-qo-bill-title {
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #2c2213;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.ws-qo-bill-status {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    padding: 1px 7px;
+}
+.ws-qo-bill-status.is-loading {
+    color: #92400e;
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+.ws-qo-bill-items {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ws-qo-bill-empty {
+    font-size: 0.72rem;
+    color: #78716c;
+    font-weight: 600;
+    padding: 4px 0;
+}
+.ws-qo-bill-item-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.74rem;
+    color: #3f382f;
+}
+.ws-qo-bill-item-name {
+    min-width: 0;
+    flex: 1;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.ws-qo-bill-item-sub {
+    display: block;
+    font-size: 0.63rem;
+    color: #78716c;
+    font-weight: 600;
+}
+.ws-qo-bill-item-amt {
+    font-weight: 800;
+    color: #1e1b18;
+    white-space: nowrap;
+}
+.ws-qo-bill-rows {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e5dcc8;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ws-qo-bill-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: #57534e;
+    font-weight: 600;
+}
+.ws-qo-bill-row strong {
+    color: #1e1b18;
+    font-weight: 800;
+}
+.ws-qo-bill-row.ws-qo-bill-grand {
+    margin-top: 4px;
+    padding-top: 7px;
+    border-top: 1.5px solid #e5dcc8;
+    font-size: 0.88rem;
+    color: #1e1b18;
+    font-weight: 900;
+}
+.ws-qo-bill-row.ws-qo-bill-grand strong {
+    font-size: 1rem;
+    color: #1e1b18;
+    font-family: var(--ws-font-serif, serif);
+}
+.ws-qo-pay-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ws-qo-pay-card {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #e5dcc8;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.ws-qo-pay-card:hover {
+    border-color: #d4af37;
+    background: #fffdf7;
+}
+.ws-qo-pay-card.selected {
+    border-color: #8a681f;
+    background: linear-gradient(135deg, #fffdf6 0%, #fef7e0 100%);
+    box-shadow: 0 3px 12px rgba(138, 104, 31, 0.12);
+}
+.ws-qo-pay-radio {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    flex-shrink: 0;
+    position: relative;
+}
+.ws-qo-pay-card.selected .ws-qo-pay-radio {
+    border-color: #8a681f;
+}
+.ws-qo-pay-card.selected .ws-qo-pay-radio::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: #8a681f;
+}
+.ws-qo-pay-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.ws-qo-pay-ico.upi {
+    background: #fef3c7;
+    color: #92400e;
+}
+.ws-qo-pay-ico.cards {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.ws-qo-pay-ico.cod {
+    background: #ecfdf5;
+    color: #047857;
+}
+.ws-qo-pay-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+.ws-qo-pay-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.80rem;
+    color: #1e1b18;
+    line-height: 1.2;
+}
+.ws-qo-pay-tag {
+    font-size: 0.58rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    white-space: nowrap;
+}
+.ws-qo-pay-tag.rec {
+    background: #dcfce7;
+    color: #166534;
+}
+.ws-qo-pay-desc {
+    font-size: 0.66rem;
+    color: #64748b;
+    font-weight: 600;
+    line-height: 1.25;
+}
 .ws-qo-addr-toggle-btn {
     border: 1px solid #d4af37;
     background: #fffbeb;
