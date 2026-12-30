@@ -381,8 +381,8 @@
                             '<div style="font-size:12px;color:#64748B;">Atomic approval &amp; hold release backed by D1 wallet_transactions</div></div>' +
                             '<span id="dtWalletPendingPill" class="adm-badge adm-badge-amber">Loading...</span></div>' +
                             '<div style="overflow-x:auto;"><table class="adm-table" style="width:100%;"><thead><tr>' +
-                            '<th>ID</th><th>Partner</th><th>Type</th><th>Amount</th><th>Reference / Note</th><th>Status</th><th style="text-align:right;">Action</th>' +
-                            '</tr></thead><tbody id="dtWalletSettlementBody"><tr><td colspan="7" style="text-align:center;padding:18px;color:#64748B;">Loading wallet queue...</td></tr></tbody></table></div>';
+                            '<th>ID</th><th>Partner &amp; Balance</th><th>Bank KYC</th><th>Type</th><th>Amount</th><th>Reference / Note</th><th>Status</th><th style="text-align:right;">Action</th>' +
+                            '</tr></thead><tbody id="dtWalletSettlementBody"><tr><td colspan="8" style="text-align:center;padding:18px;color:#64748B;">Loading wallet queue...</td></tr></tbody></table></div>';
                         reconTable.parentNode.appendChild(wHost);
                     }
                     var loadWalletQueue = function () {
@@ -403,6 +403,17 @@
                                           var wKind = String(wr.transaction_type || wr.type || 'credit').toLowerCase();
                                           var isPend = wst === 'pending';
                                           var wTone = wst === 'completed' ? 'success' : wst === 'rejected' ? 'danger' : 'amber';
+                                          var bkSt = String(wr.bank_kyc_status || 'not_submitted').toLowerCase();
+                                          var bkLine = wr.bank_account_masked
+                                              ? '<div style="font-size:11px;font-weight:700;color:#14110E;">' +
+                                                esc(wr.bank_name || 'Bank') + ' ' + esc(wr.bank_account_masked) +
+                                                '</div><div style="font-size:10.5px;color:#64748B;">' +
+                                                esc(wr.bank_ifsc || '') + (wr.bank_upi_id ? ' · ' + esc(wr.bank_upi_id) : '') +
+                                                '</div>' + dtBadge(bkSt.toUpperCase(), bkSt === 'verified' ? 'success' : 'gray')
+                                              : wr.bank_upi_id
+                                                ? '<div style="font-size:11px;font-weight:700;color:#14110E;">' + esc(wr.bank_upi_id) + '</div>' + dtBadge(bkSt.toUpperCase(), bkSt === 'verified' ? 'success' : 'gray')
+                                                : '<span style="font-size:11px;color:#94A3B8;">Not saved</span>';
+                                          var availBal = Number(wr.wallet_withdrawable != null ? wr.wallet_withdrawable : Math.max(0, Number(wr.wallet_balance || 0) - Number(wr.pending_payout || 0)));
                                           return (
                                               '<tr><td>#' +
                                               esc(wr.id) +
@@ -412,11 +423,14 @@
                                               (wr.customer_phone
                                                   ? '<div style="font-size:11px;color:#64748B;">' + esc(wr.customer_phone) + '</div>'
                                                   : '') +
+                                              '<div style="font-size:10.5px;color:#0F766E;margin-top:2px;">Avail: ' + inr(availBal) + ' · Held: ' + inr(wr.pending_payout || 0) + '</div>' +
+                                              '</td><td>' +
+                                              bkLine +
                                               '</td><td>' +
                                               dtBadge(wKind.toUpperCase(), wKind === 'payout' || wKind === 'withdraw' ? 'gold' : 'gray') +
                                               '</td><td><strong>' +
                                               inr(wr.amount || 0) +
-                                              '</strong></td><td style="font-size:11.5px;color:#475569;">' +
+                                              '</strong></td><td style="font-size:11.5px;color:#475569;max-width:220px;">' +
                                               esc(wr.reference_note || wr.reference || wr.description || '—') +
                                               '</td><td>' +
                                               dtBadge(wst.toUpperCase(), wTone) +
@@ -433,19 +447,28 @@
                                           );
                                       })
                                       .join('')
-                                : '<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748B;">No wallet top-up or payout requests yet.</td></tr>';
+                                : '<tr><td colspan="8" style="text-align:center;padding:20px;color:#64748B;">No wallet top-up or payout requests yet.</td></tr>';
                             wb.querySelectorAll('button[data-w-act]').forEach(function (btn) {
                                 btn.addEventListener('click', function () {
                                     var act = btn.getAttribute('data-w-act');
                                     var tid = Number(btn.getAttribute('data-w-id') || 0);
                                     if (!act || tid <= 0) return;
+                                    var refNote = '';
+                                    if (typeof window.prompt === 'function') {
+                                        var promptMsg = act === 'wallet_approve'
+                                            ? 'Enter Bank/UPI UTR reference (optional):'
+                                            : 'Enter rejection reason (optional):';
+                                        var val = window.prompt(promptMsg, '');
+                                        if (val === null) return;
+                                        refNote = String(val || '').trim().slice(0, 200);
+                                    }
                                     btn.disabled = true;
                                     var fetcher = typeof window.dtAdminFetch === 'function' ? window.dtAdminFetch : fetch;
                                     fetcher('/api/payments.php', {
                                         method: 'POST',
                                         credentials: 'same-origin',
                                         headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ action: act, id: tid }),
+                                        body: JSON.stringify({ action: act, id: tid, reference_note: refNote }),
                                     })
                                         .then(function (r) {
                                             return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
@@ -468,10 +491,38 @@
                         });
                     };
                     loadWalletQueue();
-                } else if (
-                    path.indexOf('/admin/payments/audit') === 0 ||
-                    path.indexOf('/admin/payments/webhooks') === 0
-                ) {
+                } else if (path.indexOf('/admin/payments/webhooks') === 0) {
+                    var whBody = document.querySelector('.adm-table tbody');
+                    if (whBody) {
+                        apiJson('/api/payments.php?action=webhook_logs').then(function (wlData) {
+                            var logs = wlData && wlData.success && Array.isArray(wlData.logs) ? wlData.logs : [];
+                            whBody.innerHTML = logs.length
+                                ? logs
+                                      .map(function (lg) {
+                                          var isVer = Number(lg.verified || 0) === 1;
+                                          return (
+                                              '<tr><td>#' +
+                                              esc(lg.id) +
+                                              '</td><td><strong>' +
+                                              esc(String(lg.provider || '').toUpperCase()) +
+                                              '</strong></td><td>' +
+                                              esc(lg.event_type || 'webhook') +
+                                              '</td><td>' +
+                                              dtBadge('HTTP ' + String(lg.status_code || 0), Number(lg.status_code) >= 200 && Number(lg.status_code) < 300 ? 'success' : 'danger') +
+                                              '</td><td>' +
+                                              dtBadge(isVer ? 'VERIFIED' : 'REJECTED', isVer ? 'success' : 'danger') +
+                                              '</td><td><code>' +
+                                              esc(lg.event_id || '—') +
+                                              '</code></td><td>' +
+                                              esc((lg.created_at || '').slice(0, 16)) +
+                                              '</td></tr>'
+                                          );
+                                      })
+                                      .join('')
+                                : '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No webhook deliveries logged in D1 yet.</td></tr>';
+                        });
+                    }
+                } else if (path.indexOf('/admin/payments/audit') === 0) {
                     var aBody = document.querySelector('.adm-table tbody');
                     if (aBody) {
                         aBody.innerHTML = txs.length
@@ -496,7 +547,7 @@
                                       );
                                   })
                                   .join('')
-                            : '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No webhook or payment events logged in D1 yet.</td></tr>';
+                            : '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No payment events logged in D1 yet.</td></tr>';
                     }
                 }
             });

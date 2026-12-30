@@ -626,7 +626,7 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf44"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf45"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;
@@ -850,10 +850,14 @@ async function buildB2bHydrationScript(url, env, session, templateName, savedAdd
         if (session.user) {
             const phone10 = normalizePhone10(session.user.phone);
             const [ordRes, walletData, ticketsData, crmData] = await Promise.all([
-                env.DB.prepare(
-                    "SELECT * FROM orders WHERE customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?) ORDER BY id DESC LIMIT 50"
+                (phone10.length === 10
+                    ? env.DB.prepare(
+                          "SELECT * FROM orders WHERE (customer_id = ? OR (customer_phone != '' AND customer_phone LIKE ?)) AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                      ).bind(session.user.id, `%${phone10}`)
+                    : env.DB.prepare(
+                          "SELECT * FROM orders WHERE customer_id = ? AND LOWER(COALESCE(fulfillment_status, 'unfulfilled')) NOT IN ('cancelled','canceled') AND LOWER(COALESCE(order_state, '')) NOT IN ('cancelled','canceled') ORDER BY id DESC LIMIT 50"
+                      ).bind(session.user.id)
                 )
-                    .bind(session.user.id, `%${phone10 || '___'}`)
                     .all()
                     .catch(() => ({ results: [] })),
                 getWalletForCustomer(env, session.user.id),
@@ -868,11 +872,23 @@ async function buildB2bHydrationScript(url, env, session, templateName, savedAdd
                     : Promise.resolve({ results: [] }),
             ]);
             b2bOrders = await enrichB2bOrders(env, ordRes.results || []);
-            const commRate = Number(session.user.commission_rate || 15) || 15;
+            const commRate = Number(session.user.commission_rate || 0) || 0;
             if (cfg.channel === 'reseller') {
                 for (const o of b2bOrders) {
                     o.channel = 'reseller';
-                    o.estimated_margin = Math.round(Number(o.total_amount || 0) * (commRate / 100) * 100) / 100;
+                    const noteText = String(o.notes || '');
+                    const sellM = noteText.match(/(?:Resale\s+Sell|Sell)\s*:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)/i);
+                    const margM = noteText.match(/Est\.?\s*Margin\s*:\s*(?:₹|Rs\.?\s*)?(-?[0-9]+(?:\.[0-9]+)?)/i);
+                    const dtCost = Number(o.total_amount || 0);
+                    if (sellM && Number(sellM[1]) > 0) {
+                        o.customer_selling_price = Math.round(Number(sellM[1]) * 100) / 100;
+                        o.has_custom_sell_price = true;
+                        o.estimated_margin = Math.round((Number(sellM[1]) - dtCost) * 100) / 100;
+                    } else if (margM && Number.isFinite(Number(margM[1]))) {
+                        o.estimated_margin = Math.round(Number(margM[1]) * 100) / 100;
+                    } else {
+                        o.estimated_margin = 0;
+                    }
                 }
             }
             b2bWallet = walletData;
@@ -909,9 +925,9 @@ async function buildB2bHydrationScript(url, env, session, templateName, savedAdd
                 pan: session.user.pan || '',
                 address: defAddr?.address_line1 || '',
                 address_line1: defAddr?.address_line1 || '',
-                city: session.user.city || defAddr?.city || 'Surat',
-                state: session.user.state || defAddr?.state || 'Gujarat',
-                pincode: defAddr?.pincode || '395002',
+                city: session.user.city || defAddr?.city || '',
+                state: session.user.state || defAddr?.state || '',
+                pincode: defAddr?.pincode || '',
                 shipping_same_as_billing: true,
                 tier: session.user.tier || cfg.defaultTier,
                 credit_limit: summary.kpis.credit_limit,
@@ -930,17 +946,17 @@ async function buildB2bHydrationScript(url, env, session, templateName, savedAdd
                 type: cfg.defaultType,
                 name: session.admin.name || 'DT Admin Preview',
                 email: session.admin.email || '',
-                phone: adminPreviewBrand.whatsapp.slice(-10) || '7046363528',
-                rawPhone: adminPreviewBrand.whatsapp.slice(-10) || '7046363528',
+                phone: adminPreviewBrand.whatsapp.slice(-10) || '',
+                rawPhone: adminPreviewBrand.whatsapp.slice(-10) || '',
                 companyName: adminPreviewBrand.name,
                 company_name: adminPreviewBrand.name,
                 business_name: adminPreviewBrand.name,
                 gstin: '',
-                city: 'Surat',
-                state: 'Gujarat',
-                pincode: '395002',
+                city: '',
+                state: '',
+                pincode: '',
                 tier: cfg.defaultTier,
-                commission_rate: 15,
+                commission_rate: 0,
             };
         }
     }
@@ -1038,7 +1054,7 @@ async function enrichEdgeProducts(env, products, effectiveRole, isAdminView = fa
                 size_name: sName,
                 size: sName,
                 sku: v.sku || product.sku,
-                stock_qty: Number(v.stock_qty ?? product.stock_qty ?? 0),
+                stock_qty: Number(v.stock_qty ?? 0),
                 mrp: Number(v.mrp || product.mrp || 0),
                 price: vPrice,
                 image: v.image || '',
@@ -1911,11 +1927,11 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
         '/assets/css/wholesale.css?v=lc9');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc40');
+        '/assets/js/reseller.js?v=lc41');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
-        '/assets/js/retailer.js?v=lc18');
+        '/assets/js/retailer.js?v=lc19');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
-        '/assets/js/wholesale.js?v=lc16');
+        '/assets/js/wholesale.js?v=lc17');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp28');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,

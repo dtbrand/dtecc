@@ -560,6 +560,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             const action = String(body.action || 'update_status').trim();
             const id = Number(body.id || 0);
             if (action === 'update_status' && id > 0) {
+                const permDeny = await requireAdminPermission(
+                    env,
+                    session,
+                    'customers',
+                    'approve',
+                    'update customer status'
+                );
+                if (permDeny) return permDeny;
                 const nextSt = String(body.status || 'active').trim().toLowerCase();
                 const allowedSt = ['active', 'inactive', 'suspended', 'pending', 'rejected', 'blocked'];
                 if (!allowedSt.includes(nextSt)) {
@@ -701,6 +709,14 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 );
             }
             if ((action === 'update' || action === 'edit') && id > 0) {
+                const permDeny = await requireAdminPermission(
+                    env,
+                    session,
+                    'customers',
+                    'edit',
+                    'edit customer profile'
+                );
+                if (permDeny) return permDeny;
                 const cur = await env.DB.prepare('SELECT * FROM customers WHERE id = ? LIMIT 1').bind(id).first();
                 if (!cur) return jsonResponse({ success: false, message: 'Customer not found.' }, 404);
                 const newPw = String(body.new_password || body.password || '').trim();
@@ -777,6 +793,30 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
                 return jsonResponse({ success: true, id, message: `Portal password updated for ${cur.name}.` });
             }
             if (action === 'delete' && id > 0) {
+                const permDeny = await requireAdminPermission(
+                    env,
+                    session,
+                    'customers',
+                    'delete',
+                    'delete customer account'
+                );
+                if (permDeny) return permDeny;
+                const pendingW = await env.DB.prepare(
+                    "SELECT COALESCE((SELECT pending_payout FROM wallets WHERE customer_id = ? LIMIT 1), 0) AS pp, (SELECT COUNT(*) FROM wallet_transactions WHERE customer_id = ? AND LOWER(status) IN ('pending','processing')) AS pcnt"
+                )
+                    .bind(id, id)
+                    .first()
+                    .catch(() => null);
+                if (Number(pendingW?.pp || 0) > 0 || Number(pendingW?.pcnt || 0) > 0) {
+                    return jsonResponse(
+                        {
+                            success: false,
+                            conflict: true,
+                            message: 'Cannot delete customer with pending wallet payout/top-up requests. Settle or reject them first.',
+                        },
+                        409
+                    );
+                }
                 await Promise.all([
                     env.DB.prepare('DELETE FROM support_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE customer_id = ?)').bind(id).run().catch(() => {}),
                     env.DB.prepare('DELETE FROM support_tickets WHERE customer_id = ?').bind(id).run().catch(() => {}),
@@ -802,11 +842,17 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
         const cid = Number(url.searchParams.get('id') || 0);
         if (cid > 0) {
             const cust = await env.DB.prepare(
-                'SELECT id, name, business_name, phone, email, type, city, state, tier, credit_limit, outstanding_balance, gstin, pan, kyc_status, total_orders, lifetime_spend, status, created_at FROM customers WHERE id = ? LIMIT 1'
+                'SELECT id, name, business_name, phone, email, type, city, state, tier, credit_limit, outstanding_balance, gstin, pan, kyc_status, total_orders, lifetime_spend, status, bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_branch, bank_upi_id, bank_account_type, bank_kyc_status, bank_kyc_verified_at, created_at FROM customers WHERE id = ? LIMIT 1'
             )
                 .bind(cid)
                 .first();
             if (!cust) return jsonResponse({ success: false, message: 'Customer not found.' }, 404);
+            const rawAcct = String(cust.bank_account_number || '').replace(/\D+/g, '');
+            const acctLast4 = rawAcct.length >= 4 ? rawAcct.slice(-4) : '';
+            const maskedAcct = rawAcct.length >= 4 ? `${'•'.repeat(Math.max(4, rawAcct.length - 4))}${acctLast4}` : '';
+            const { bank_account_number: _omitCustAcct, ...safeCust } = cust;
+            safeCust.bank_account_masked = maskedAcct;
+            safeCust.bank_account_last4 = acctLast4;
             const [addrs, notes] = await Promise.all([
                 env.DB.prepare('SELECT * FROM addresses WHERE customer_id = ?')
                     .bind(cid)
@@ -819,7 +865,7 @@ async function handleReportsAndAdmin(request, url, env, session, path) {
             ]);
             return jsonResponse({
                 success: true,
-                customer: cust,
+                customer: safeCust,
                 addresses: addrs.results || [],
                 notes: notes.results || [],
             });

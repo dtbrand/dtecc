@@ -1713,7 +1713,7 @@ export async function routeApiRequest(request, url, env, session, ctx) {
     if (path === '/api/orders.php' || path === '/api/orders' || path === '/api/orders/index.php') {
         return handleOrders(request, url, env, session);
     }
-    if (path.startsWith('/api/payment') || path.startsWith('/api/webhooks/')) {
+    if (path.startsWith('/api/payment') || path.startsWith('/api/webhooks/') || path.includes('_webhook.php')) {
         return handlePaymentsAndWebhooks(request, url, env, session, path, ctx);
     }
     if (path.startsWith('/api/shipping')) {
@@ -1744,10 +1744,13 @@ export async function routeApiRequest(request, url, env, session, ctx) {
 
     if (
         path === '/api/wholesale.php' ||
+        path === '/api/wholesale' ||
         path === '/api/wholesale/index.php' ||
         path === '/api/reseller.php' ||
+        path === '/api/reseller' ||
         path === '/api/reseller/index.php' ||
         path === '/api/retailer.php' ||
+        path === '/api/retailer' ||
         path === '/api/retailer/index.php'
     ) {
         const channel = path.includes('wholesale') ? 'wholesale' : path.includes('reseller') ? 'reseller' : 'retailer';

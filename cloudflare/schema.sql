@@ -377,12 +377,20 @@ CREATE TABLE IF NOT EXISTS reseller_customers (
 CREATE TABLE IF NOT EXISTS wallet_transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
+    order_id INTEGER DEFAULT NULL,
     type TEXT DEFAULT 'credit',
+    transaction_type TEXT DEFAULT 'credit',
     amount REAL NOT NULL,
+    balance_after REAL DEFAULT 0,
     reference TEXT DEFAULT '',
+    reference_note TEXT DEFAULT '',
     description TEXT DEFAULT '',
+    status TEXT DEFAULT 'completed',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_wallet_tx_customer_id ON wallet_transactions(customer_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_tx_cust_ref ON wallet_transactions(customer_id, reference) WHERE reference != '';
+CREATE INDEX IF NOT EXISTS idx_reseller_cust_reseller_id ON reseller_customers(reseller_id);
 
 -- 5. Cart, Wishlist, Coupons & Reviews
 CREATE TABLE IF NOT EXISTS cart_items (
@@ -698,11 +706,13 @@ CREATE TABLE IF NOT EXISTS webhook_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     provider TEXT NOT NULL,
     event_type TEXT DEFAULT '',
+    event_id TEXT DEFAULT '',
     status_code INTEGER DEFAULT 200,
     verified INTEGER DEFAULT 0,
     payload_json TEXT DEFAULT '{}',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_webhook_logs_provider_event_id ON webhook_logs(provider, event_id);
 
 CREATE TABLE IF NOT EXISTS integrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

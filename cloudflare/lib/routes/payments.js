@@ -7,14 +7,18 @@ import {
     getBrandIdentity,
     jsonResponse,
     logAudit,
+    pushNotification,
     readRequestBody,
     requireAdminPermission,
+    resolveRegisteredNotificationRecipient,
+    syncResellerMarginWalletCredits,
+    timingSafeEqualStr,
     verifyHmacBase64,
     verifyHmacHex,
     verifyToken,
 } from '../utils.js';
 import { changeUpi, isDirectUpi, mayIssueUpiIntent, ownsPayment, paymentStatus, upiQueue } from '../direct-upi.js';
-import { resolveIntegrationConfig } from '../storage.js';
+import { resolveIntegrationConfig, sendTransactionalEmail } from '../storage.js';
 import {
     handleWhatsAppWebhookEvents,
     resolveWhatsAppCloudConfig,
@@ -38,7 +42,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             const challenge = url.searchParams.get('hub.challenge') || url.searchParams.get('hub_challenge') || '';
             const waCfg = await resolveWhatsAppCloudConfig(env);
             const expectedToken = String(waCfg.verifyToken || '').trim();
-            const matched = Boolean(mode === 'subscribe' && expectedToken && token === expectedToken);
+            const matched = Boolean(mode === 'subscribe' && expectedToken && timingSafeEqualStr(token, expectedToken));
             const ua = String(request.headers.get('user-agent') || '').slice(0, 120);
             try {
                 await env.DB.prepare(
@@ -120,7 +124,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
             ).trim();
             const hmacOk = hdrSig ? await verifyHmacHex(rawText, notifSecret, hdrSig.replace(/^sha256=/i, '')) : false;
-            const tokOk = Boolean(hdrToken && hdrToken === notifSecret);
+            const tokOk = Boolean(hdrToken && timingSafeEqualStr(hdrToken, notifSecret));
             if (!hmacOk && !tokOk) {
                 await env.DB.prepare(
                     'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 401, 0, ?)'
@@ -253,9 +257,9 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 String(body.id || body.event_id || '') ||
                 `rzp_${eventType}_${body?.payload?.payment?.entity?.id || rawText.length}`;
             const replayRow = await env.DB.prepare(
-                'SELECT id FROM webhook_logs WHERE provider = ? AND event_type = ? AND verified = 1 AND payload_json = ? LIMIT 1'
+                'SELECT id FROM webhook_logs WHERE provider = ? AND event_id = ? AND verified = 1 LIMIT 1'
             )
-                .bind(provider, eventType, rawText.slice(0, 4000))
+                .bind(provider, eventId)
                 .first()
                 .catch(() => null);
             if (replayRow) {
@@ -268,23 +272,39 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             const paidRupees = Number(payEntity?.amount || 0) / 100;
             if (orderRef && (eventType === 'payment.captured' || eventType === 'order.paid')) {
                 const ord = await env.DB.prepare(
-                    'SELECT id, total_amount FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
+                    'SELECT id, customer_id, total_amount FROM orders WHERE UPPER(order_number) = ? LIMIT 1'
                 )
                     .bind(orderRef)
                     .first();
                 if (ord && paidRupees > 0 && payEntity.currency === 'INR' && payEntity.status === 'captured'
                     && Number(payEntity.amount) === Math.round(Number(ord.total_amount) * 100)) {
-                    await env.DB.prepare(
+                    const up = await env.DB.prepare(
                         "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE id = ? AND payment_method='razorpay' AND payment_status='pending'"
                     )
                         .bind(String(payEntity.id || ''), ord.id)
                         .run();
+                    if (Number(up.meta?.changes || 0) > 0 && ord.customer_id) {
+                        await pushNotification(env, {
+                            customer_id: Number(ord.customer_id),
+                            type: 'payment',
+                            title: `Payment Received — #${orderRef}`,
+                            message: `₹${paidRupees.toLocaleString('en-IN')} confirmed via Razorpay.`,
+                            link: `/track.php?order=${encodeURIComponent(orderRef)}`,
+                        }).catch(() => null);
+                    }
                 }
+            } else if (orderRef && eventType === 'payment.failed') {
+                await env.DB.prepare(
+                    "UPDATE orders SET payment_status = 'failed' WHERE UPPER(order_number) = ? AND payment_method='razorpay' AND payment_status='pending'"
+                )
+                    .bind(orderRef)
+                    .run()
+                    .catch(() => null);
             }
             await env.DB.prepare(
-                'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
+                'INSERT INTO webhook_logs (provider, event_type, event_id, status_code, verified, payload_json) VALUES (?, ?, ?, 200, 1, ?)'
             )
-                .bind(provider, eventType, rawText.slice(0, 4000))
+                .bind(provider, eventType, eventId, rawText.slice(0, 4000))
                 .run();
             return jsonResponse({ success: true, verified: true, provider, event: eventType, event_id: eventId });
         }
@@ -319,14 +339,20 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     401
                 );
             }
+            const cfEventId = String(
+                request.headers.get('x-webhook-id') ||
+                    body?.data?.payment?.cf_payment_id ||
+                    body?.id ||
+                    `cf_${eventType}_${ts}_${rawText.length}`
+            ).trim();
             const replayRow = await env.DB.prepare(
-                'SELECT id FROM webhook_logs WHERE provider = ? AND event_type = ? AND verified = 1 AND payload_json = ? LIMIT 1'
+                'SELECT id FROM webhook_logs WHERE provider = ? AND event_id = ? AND verified = 1 LIMIT 1'
             )
-                .bind(provider, eventType, rawText.slice(0, 4000))
+                .bind(provider, cfEventId)
                 .first()
                 .catch(() => null);
             if (replayRow) {
-                return jsonResponse({ success: true, verified: true, note: 'REPLAY_IGNORED', provider });
+                return jsonResponse({ success: true, verified: true, note: 'REPLAY_IGNORED', provider, event_id: cfEventId });
             }
             const cfOrderId = String(body?.data?.order?.order_id || '').trim();
             const cfPaymentId = String(body?.data?.payment?.cf_payment_id || '').trim();
@@ -336,7 +362,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 const cfCurrency = String(body?.data?.payment?.payment_currency || '').toUpperCase();
                 const cfAmount = Number(body?.data?.payment?.payment_amount || 0);
                 const ordRow = await env.DB.prepare(
-                    "SELECT id, total_amount FROM orders WHERE UPPER(order_number) = ? AND payment_method='cashfree' LIMIT 1"
+                    "SELECT id, customer_id, total_amount FROM orders WHERE UPPER(order_number) = ? AND payment_method='cashfree' LIMIT 1"
                 )
                     .bind(orderRef)
                     .first();
@@ -345,19 +371,51 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                     cfCurrency === 'INR' &&
                     Math.round(cfAmount * 100) === Math.round(Number(ordRow.total_amount || 0) * 100)
                 ) {
-                    await env.DB.prepare(
+                    const up = await env.DB.prepare(
                         "UPDATE orders SET payment_status = 'paid', gateway_payment_id = COALESCE(NULLIF(?, ''), gateway_payment_id) WHERE id = ? AND payment_status='pending'"
                     )
                         .bind(cfPaymentId, ordRow.id)
                         .run();
+                    if (Number(up.meta?.changes || 0) > 0 && ordRow.customer_id) {
+                        await pushNotification(env, {
+                            customer_id: Number(ordRow.customer_id),
+                            type: 'payment',
+                            title: `Payment Received — #${orderRef}`,
+                            message: `₹${cfAmount.toLocaleString('en-IN')} confirmed via Cashfree.`,
+                            link: `/track.php?order=${encodeURIComponent(orderRef)}`,
+                        }).catch(() => null);
+                    }
                 }
+            } else if (cfOrderId && ['FAILED', 'PAYMENT_FAILED_WEBHOOK', 'USER_DROPPED'].includes(cfPayStatus)) {
+                const orderRef = cfOrderId.replace(/_\d{10,}$/, '').toUpperCase();
+                await env.DB.prepare(
+                    "UPDATE orders SET payment_status = 'failed' WHERE UPPER(order_number) = ? AND payment_method='cashfree' AND payment_status='pending'"
+                )
+                    .bind(orderRef)
+                    .run()
+                    .catch(() => null);
             }
             await env.DB.prepare(
-                'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 200, 1, ?)'
+                'INSERT INTO webhook_logs (provider, event_type, event_id, status_code, verified, payload_json) VALUES (?, ?, ?, 200, 1, ?)'
             )
-                .bind(provider, eventType, rawText.slice(0, 4000))
+                .bind(provider, eventType, cfEventId, rawText.slice(0, 4000))
                 .run();
-            return jsonResponse({ success: true, verified: true, provider, event: eventType });
+            return jsonResponse({ success: true, verified: true, provider, event: eventType, event_id: cfEventId });
+        }
+
+        // Fail closed on any unknown webhook provider so no unauthenticated route can mutate shipments or fake verified=1
+        const isLogisticsProvider = ['delhivery', 'bluedart', 'tci'].includes(provider);
+        if (provider !== 'whatsapp' && !isLogisticsProvider) {
+            await env.DB.prepare(
+                'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 404, 0, ?)'
+            )
+                .bind(provider || 'unknown', eventType, rawText.slice(0, 2000))
+                .run()
+                .catch(() => null);
+            return jsonResponse(
+                { success: false, verified: false, error: 'unknown_webhook_provider', message: `Unsupported webhook provider: ${provider}` },
+                404
+            );
         }
 
         // Logistics & Meta WhatsApp webhooks (fail closed when secret unset)
@@ -378,7 +436,7 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 return jsonResponse({ success: false, verified: false, error: 'invalid_signature' }, 401);
             }
         }
-        if (['delhivery', 'bluedart', 'tci'].includes(provider)) {
+        if (isLogisticsProvider) {
             let dbLogSecret = '';
             try {
                 const lr = await env.DB.prepare('SELECT config_json FROM integrations WHERE integration_key = ? LIMIT 1')
@@ -394,18 +452,70 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
             if (!logSecret) {
                 return jsonResponse({ success: false, verified: false, error: 'webhook_secret_not_configured' }, 503);
             }
-            const tokenHdr =
+            const tokenHdr = String(
                 request.headers.get('x-webhook-token') ||
-                (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-            if (!tokenHdr || tokenHdr !== logSecret) {
+                    (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+            ).trim();
+            if (!tokenHdr || !timingSafeEqualStr(tokenHdr, logSecret)) {
+                await env.DB.prepare(
+                    'INSERT INTO webhook_logs (provider, event_type, status_code, verified, payload_json) VALUES (?, ?, 401, 0, ?)'
+                )
+                    .bind(provider, eventType, rawText.slice(0, 2000))
+                    .run()
+                    .catch(() => null);
                 return jsonResponse({ success: false, verified: false, error: 'invalid_webhook_token' }, 401);
             }
-        }
-
-        const awb = String(body.awb || body.awb_number || body.waybill || '').trim();
-        const shipStatus = String(body.status || body.current_status || '').trim();
-        if (awb && shipStatus) {
-            await env.DB.prepare('UPDATE shipments SET status = ? WHERE awb_number = ?').bind(shipStatus, awb).run();
+            const awb = String(body.awb || body.awb_number || body.waybill || '').trim();
+            const shipStatus = String(body.status || body.current_status || '').trim();
+            if (awb && shipStatus) {
+                await env.DB.prepare('UPDATE shipments SET status = ? WHERE awb_number = ?').bind(shipStatus, awb).run();
+                const stLow = shipStatus.toLowerCase();
+                let mappedFulfillment = '';
+                if (/deliver/.test(stLow)) mappedFulfillment = 'delivered';
+                else if (/out[\s_-]*for[\s_-]*delivery|ofd/.test(stLow)) mappedFulfillment = 'out_for_delivery';
+                else if (/rto|return/.test(stLow)) mappedFulfillment = 'returned';
+                else if (/in[\s_-]*transit|dispatch|shipped|picked/.test(stLow)) mappedFulfillment = 'shipped';
+                if (mappedFulfillment) {
+                    const shipOrd = await env.DB.prepare(
+                        'SELECT order_number FROM shipments WHERE awb_number = ? LIMIT 1'
+                    )
+                        .bind(awb)
+                        .first()
+                        .catch(() => null);
+                    const ordRef = String(shipOrd?.order_number || body.order_number || '').trim();
+                    if (ordRef) {
+                        const ordRow = await env.DB.prepare(
+                            'SELECT id, customer_id, order_number, fulfillment_status FROM orders WHERE UPPER(order_number) = UPPER(?) LIMIT 1'
+                        )
+                            .bind(ordRef)
+                            .first()
+                            .catch(() => null);
+                        if (ordRow) {
+                            const curSt = String(ordRow.fulfillment_status || '').toLowerCase();
+                            if (curSt !== 'cancelled' && curSt !== 'refunded') {
+                                await env.DB.prepare(
+                                    'UPDATE orders SET fulfillment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+                                )
+                                    .bind(mappedFulfillment, ordRow.id)
+                                    .run()
+                                    .catch(() => null);
+                                if (ordRow.customer_id) {
+                                    await pushNotification(env, {
+                                        customer_id: Number(ordRow.customer_id),
+                                        type: 'order',
+                                        title: `Order #${ordRow.order_number} ${mappedFulfillment.replace(/_/g, ' ').toUpperCase()}`,
+                                        message: `${provider.toUpperCase()} AWB ${awb}: ${shipStatus}`,
+                                        link: `/track.php?order=${encodeURIComponent(String(ordRow.order_number))}`,
+                                    }).catch(() => null);
+                                    if (mappedFulfillment === 'delivered' || mappedFulfillment === 'returned') {
+                                        await syncResellerMarginWalletCredits(env, Number(ordRow.customer_id)).catch(() => null);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         let waStats = {};
         if (provider === 'whatsapp') {
@@ -1189,16 +1299,56 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     }
 
     if (request.method === 'POST' && (action === 'toggle_gateway' || action === 'save_gateway')) {
+        const permDeny = await requireAdminPermission(
+            env,
+            session,
+            'integrations',
+            'edit',
+            'update payment gateway settings'
+        );
+        if (permDeny) return permDeny;
         const gKey = String(body.gateway_key || body.gateway || '').trim();
         if (!gKey) return jsonResponse({ success: false, message: 'gateway_key required.' }, 400);
         const dbKey = gKey === 'direct_upi' ? 'upi_direct' : gKey;
         const isActive = body.is_active !== undefined ? (Number(body.is_active) ? 1 : 0) : 1;
         const isTest = body.is_test_mode !== undefined ? (Number(body.is_test_mode) ? 1 : 0) : 0;
+        let nextCfgJson = null;
+        if (body.config && typeof body.config === 'object') {
+            const existingGw = await env.DB.prepare('SELECT config_json FROM payment_gateways WHERE gateway_key = ? LIMIT 1')
+                .bind(dbKey)
+                .first()
+                .catch(() => null);
+            let prevCfg = {};
+            try {
+                prevCfg = JSON.parse(existingGw?.config_json || '{}') || {};
+            } catch {
+                prevCfg = {};
+            }
+            const merged = { ...prevCfg, ...body.config };
+            for (const sk of ['key_secret', 'webhook_secret', 'secret_key', 'salt_key', 'client_secret', 'api_secret']) {
+                if (typeof merged[sk] === 'string') {
+                    const vStr = merged[sk].trim();
+                    if ((vStr.startsWith('••••') || vStr.startsWith('****')) && prevCfg[sk]) {
+                        merged[sk] = prevCfg[sk];
+                    }
+                }
+            }
+            nextCfgJson = JSON.stringify(merged);
+        }
         await env.DB.prepare(
             'UPDATE payment_gateways SET is_active = ?, is_test_mode = ?, config_json = COALESCE(?, config_json) WHERE gateway_key = ?'
         )
-            .bind(isActive, isTest, body.config ? JSON.stringify(body.config) : null, dbKey)
+            .bind(isActive, isTest, nextCfgJson, dbKey)
             .run();
+        await logAudit(
+            env,
+            session.admin?.email || 'admin',
+            `gateway_${action}`,
+            'payment_gateway',
+            dbKey,
+            `is_active=${isActive}, is_test_mode=${isTest}`,
+            request
+        );
         return jsonResponse({
             success: true,
             gateway_key: gKey,
@@ -1207,18 +1357,45 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
         });
     }
 
+    if (request.method === 'GET' && action === 'webhook_logs') {
+        const wlRes = await env.DB.prepare(
+            'SELECT id, provider, event_type, event_id, status_code, verified, payload_json, created_at FROM webhook_logs ORDER BY id DESC LIMIT 200'
+        )
+            .all()
+            .catch(() => ({ results: [] }));
+        return jsonResponse({
+            success: true,
+            logs: wlRes.results || [],
+            count: (wlRes.results || []).length,
+        });
+    }
+
     if (request.method === 'GET' && action === 'wallet_requests') {
         const wStatus = String(url.searchParams.get('status') || 'all').trim().toLowerCase();
+        const selectCols = `wt.*, c.name AS customer_name, c.phone AS customer_phone, c.type AS customer_type, c.email AS customer_email,
+            c.bank_account_holder, c.bank_name, c.bank_account_number, c.bank_ifsc, c.bank_branch, c.bank_upi_id, c.bank_account_type, c.bank_kyc_status, c.bank_kyc_verified_at,
+            w.balance AS wallet_balance, w.pending_payout`;
         const sql =
             wStatus && wStatus !== 'all'
-                ? 'SELECT wt.*, c.name AS customer_name, c.phone AS customer_phone, c.type AS customer_type, c.email AS customer_email, w.balance AS wallet_balance, w.pending_payout FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id WHERE LOWER(wt.status) = ? ORDER BY wt.id DESC LIMIT 200'
-                : 'SELECT wt.*, c.name AS customer_name, c.phone AS customer_phone, c.type AS customer_type, c.email AS customer_email, w.balance AS wallet_balance, w.pending_payout FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id ORDER BY wt.id DESC LIMIT 200';
+                ? `SELECT ${selectCols} FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id WHERE LOWER(wt.status) = ? ORDER BY wt.id DESC LIMIT 200`
+                : `SELECT ${selectCols} FROM wallet_transactions wt LEFT JOIN customers c ON c.id = wt.customer_id LEFT JOIN wallets w ON w.customer_id = wt.customer_id ORDER BY wt.id DESC LIMIT 200`;
         const wRes = (
             wStatus && wStatus !== 'all'
                 ? await env.DB.prepare(sql).bind(wStatus).all()
                 : await env.DB.prepare(sql).all()
         ).catch(() => ({ results: [] }));
-        const rows = wRes.results || [];
+        const rows = (wRes.results || []).map((r) => {
+            const rawAcct = String(r.bank_account_number || '').replace(/\D+/g, '');
+            const last4 = rawAcct.length >= 4 ? rawAcct.slice(-4) : '';
+            const masked = rawAcct.length >= 4 ? `${'•'.repeat(Math.max(4, rawAcct.length - 4))}${last4}` : '';
+            const { bank_account_number: _omitAcct, ...rest } = r;
+            return {
+                ...rest,
+                bank_account_masked: masked,
+                bank_account_last4: last4,
+                wallet_withdrawable: Math.max(0, Math.round((Number(r.wallet_balance || 0) - Number(r.pending_payout || 0)) * 100) / 100),
+            };
+        });
         return jsonResponse({
             success: true,
             requests: rows,
@@ -1228,8 +1405,16 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
     }
 
     if (request.method === 'POST' && (action === 'wallet_approve' || action === 'wallet_reject')) {
+        const permDeny = await requireAdminPermission(
+            env,
+            session,
+            'payments',
+            'refund',
+            'approve or reject wallet payouts'
+        );
+        if (permDeny) return permDeny;
         const txId = Number(body.id || body.transaction_id || 0);
-        const note = String(body.reference_note || body.utr || body.note || '').trim().slice(0, 200);
+        const note = String(body.reference_note || body.utr || body.reason || body.note || '').trim().slice(0, 200);
         if (txId <= 0) return jsonResponse({ success: false, message: 'Valid wallet transaction ID required.' }, 400);
         const txRow = await env.DB.prepare('SELECT * FROM wallet_transactions WHERE id = ? LIMIT 1')
             .bind(txId)
@@ -1242,100 +1427,198 @@ async function handlePaymentsAndWebhooks(request, url, env, session, path, ctx) 
                 409
             );
         }
-        // Atomic claim to prevent concurrent double-credit / double-payout
-        const claim = await env.DB.prepare(
-            "UPDATE wallet_transactions SET status = 'processing' WHERE id = ? AND LOWER(status) = 'pending'"
-        )
-            .bind(txId)
-            .run();
-        if (Number(claim.meta?.changes || 0) !== 1) {
-            return jsonResponse({ success: false, conflict: true, message: 'Wallet request already being processed.' }, 409);
-        }
         const cid = Number(txRow.customer_id || 0);
         const amt = Math.round(Number(txRow.amount || 0) * 100) / 100;
-        const txKind = String(txRow.transaction_type || txRow.type || 'credit').toLowerCase();
+        if (!Number.isFinite(amt) || amt <= 0) {
+            return jsonResponse({ success: false, message: 'Invalid wallet transaction amount.' }, 400);
+        }
+        const txKind = String(txRow.transaction_type || txRow.type || '').toLowerCase();
+        const isPayout = txKind === 'payout' || txKind === 'withdraw';
+        const isCredit = txKind === 'credit' || txKind === 'topup';
+        if (!isPayout && !isCredit) {
+            return jsonResponse({ success: false, message: `Unsupported wallet transaction type '${txKind}' for manual approval.` }, 400);
+        }
+
         await env.DB.prepare(
             'INSERT OR IGNORE INTO wallets (customer_id, balance, pending_payout, lifetime_earned) VALUES (?, 0, 0, 0)'
         )
             .bind(cid)
             .run();
-        if (action === 'wallet_reject') {
-            if (txKind === 'payout' || txKind === 'withdraw') {
+
+        let nextStatus = action === 'wallet_reject' ? 'rejected' : 'completed';
+        if (typeof env.DB.batch === 'function') {
+            const stmts = [
+                env.DB.prepare("UPDATE wallet_transactions SET status = 'processing' WHERE id = ? AND LOWER(status) = 'pending'").bind(txId),
+            ];
+            if (action === 'wallet_reject') {
+                if (isPayout) {
+                    stmts.push(
+                        env.DB.prepare(
+                            'UPDATE wallets SET pending_payout = MAX(0, ROUND(pending_payout - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND changes() = 1'
+                        ).bind(amt, cid)
+                    );
+                }
+                stmts.push(
+                    env.DB.prepare(
+                        "UPDATE wallet_transactions SET status = 'rejected', balance_after = COALESCE((SELECT MAX(0, ROUND(balance - pending_payout, 2)) FROM wallets WHERE customer_id = ?), 0), reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ? AND status = 'processing'"
+                    ).bind(cid, note, txId)
+                );
+            } else if (isPayout) {
+                stmts.push(
+                    env.DB.prepare(
+                        'UPDATE wallets SET balance = ROUND(balance - ?, 2), pending_payout = MAX(0, ROUND(pending_payout - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND balance >= ? AND changes() = 1'
+                    ).bind(amt, amt, cid, amt)
+                );
+                stmts.push(
+                    env.DB.prepare(
+                        "UPDATE wallet_transactions SET status = CASE WHEN changes() = 1 THEN 'completed' ELSE 'pending' END, balance_after = COALESCE((SELECT MAX(0, ROUND(balance - pending_payout, 2)) FROM wallets WHERE customer_id = ?), 0), reference_note = CASE WHEN changes() = 1 THEN COALESCE(NULLIF(?, ''), reference_note) ELSE reference_note END WHERE id = ? AND status = 'processing'"
+                    ).bind(cid, note, txId)
+                );
+            } else {
+                stmts.push(
+                    env.DB.prepare(
+                        'UPDATE wallets SET balance = ROUND(balance + ?, 2), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND changes() = 1'
+                    ).bind(amt, cid)
+                );
+                stmts.push(
+                    env.DB.prepare(
+                        "UPDATE wallet_transactions SET status = 'completed', balance_after = COALESCE((SELECT MAX(0, ROUND(balance - pending_payout, 2)) FROM wallets WHERE customer_id = ?), 0), reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ? AND status = 'processing'"
+                    ).bind(cid, note, txId)
+                );
+            }
+            const batchOut = await env.DB.batch(stmts);
+            if (Number(batchOut?.[0]?.meta?.changes || 0) !== 1) {
+                return jsonResponse({ success: false, conflict: true, message: 'Wallet request already being processed.' }, 409);
+            }
+            if (action === 'wallet_approve' && isPayout && Number(batchOut?.[1]?.meta?.changes || 0) !== 1) {
+                return jsonResponse({ success: false, conflict: true, message: 'Insufficient wallet balance to settle payout.' }, 409);
+            }
+        } else {
+            const claim = await env.DB.prepare(
+                "UPDATE wallet_transactions SET status = 'processing' WHERE id = ? AND LOWER(status) = 'pending'"
+            )
+                .bind(txId)
+                .run();
+            if (Number(claim.meta?.changes || 0) !== 1) {
+                return jsonResponse({ success: false, conflict: true, message: 'Wallet request already being processed.' }, 409);
+            }
+            if (action === 'wallet_reject') {
+                if (isPayout) {
+                    await env.DB.prepare(
+                        'UPDATE wallets SET pending_payout = MAX(0, ROUND(pending_payout - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                    )
+                        .bind(amt, cid)
+                        .run();
+                }
+            } else if (isPayout) {
+                const dec = await env.DB.prepare(
+                    'UPDATE wallets SET balance = ROUND(balance - ?, 2), pending_payout = MAX(0, ROUND(pending_payout - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND balance >= ?'
+                )
+                    .bind(amt, amt, cid, amt)
+                    .run();
+                if (Number(dec.meta?.changes || 0) !== 1) {
+                    await env.DB.prepare("UPDATE wallet_transactions SET status = 'pending' WHERE id = ?").bind(txId).run();
+                    return jsonResponse({ success: false, conflict: true, message: 'Insufficient wallet balance to settle payout.' }, 409);
+                }
+            } else {
                 await env.DB.prepare(
-                    'UPDATE wallets SET pending_payout = MAX(0, pending_payout - ?), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                    'UPDATE wallets SET balance = ROUND(balance + ?, 2), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
                 )
                     .bind(amt, cid)
                     .run();
             }
-            const wAfter = await env.DB.prepare('SELECT balance FROM wallets WHERE customer_id = ? LIMIT 1')
-                .bind(cid)
-                .first();
+            const wTmp = await env.DB.prepare('SELECT balance, pending_payout FROM wallets WHERE customer_id = ? LIMIT 1').bind(cid).first();
+            const availTmp = Math.max(0, Math.round((Number(wTmp?.balance || 0) - Number(wTmp?.pending_payout || 0)) * 100) / 100);
             await env.DB.prepare(
-                "UPDATE wallet_transactions SET status = 'rejected', balance_after = ?, reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ?"
+                'UPDATE wallet_transactions SET status = ?, balance_after = ?, reference_note = COALESCE(NULLIF(?, \'\'), reference_note) WHERE id = ?'
             )
-                .bind(Number(wAfter?.balance || 0), note, txId)
-                .run();
-            await logAudit(
-                env,
-                session.admin.email,
-                'wallet_reject',
-                'wallet',
-                txId,
-                `Rejected ${txKind} ₹${amt.toFixed(2)} for customer #${cid}${note ? ` (${note})` : ''}`,
-                request
-            );
-            return jsonResponse({
-                success: true,
-                id: txId,
-                status: 'rejected',
-                balance: Number(wAfter?.balance || 0),
-                message: `Wallet ${txKind} request rejected.`,
-            });
-        }
-        if (txKind === 'payout' || txKind === 'withdraw') {
-            const dec = await env.DB.prepare(
-                'UPDATE wallets SET balance = balance - ?, pending_payout = MAX(0, pending_payout - ?), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND balance >= ?'
-            )
-                .bind(amt, amt, cid, amt)
-                .run();
-            if (Number(dec.meta?.changes || 0) !== 1) {
-                await env.DB.prepare("UPDATE wallet_transactions SET status = 'pending' WHERE id = ?").bind(txId).run();
-                return jsonResponse(
-                    { success: false, conflict: true, message: 'Insufficient wallet balance to settle payout.' },
-                    409
-                );
-            }
-        } else {
-            await env.DB.prepare(
-                'UPDATE wallets SET balance = balance + ?, updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
-            )
-                .bind(amt, cid)
+                .bind(nextStatus, availTmp, note, txId)
                 .run();
         }
+
         const wAfter = await env.DB.prepare('SELECT balance, pending_payout FROM wallets WHERE customer_id = ? LIMIT 1')
             .bind(cid)
             .first();
-        await env.DB.prepare(
-            "UPDATE wallet_transactions SET status = 'completed', balance_after = ?, reference_note = COALESCE(NULLIF(?, ''), reference_note) WHERE id = ?"
-        )
-            .bind(Number(wAfter?.balance || 0), note, txId)
-            .run();
+        const balAfter = Number(wAfter?.balance || 0);
+        const pendAfter = Number(wAfter?.pending_payout || 0);
         await logAudit(
             env,
             session.admin.email,
-            'wallet_approve',
+            action,
             'wallet',
             txId,
-            `Approved ${txKind} ₹${amt.toFixed(2)} for customer #${cid}${note ? ` (${note})` : ''}`,
+            `${action === 'wallet_approve' ? 'Approved' : 'Rejected'} ${txKind} ₹${amt.toFixed(2)} for customer #${cid}${note ? ` (${note})` : ''}`,
             request
         );
+
+        // Partner notifications (in-app bell, registered-profile email, signed outbound webhook)
+        const ownerRecip = await resolveRegisteredNotificationRecipient(env, {
+            customerId: cid,
+            category: 'transactional',
+        }).catch(() => null);
+        const refLabel = String(txRow.reference || `TX-${txId}`);
+        const isApprove = action === 'wallet_approve';
+        const notifTitle = isApprove
+            ? `${isPayout ? 'Payout Approved' : 'Wallet Credited'} ₹${amt.toLocaleString('en-IN')}`
+            : `${isPayout ? 'Payout Rejected' : 'Top-Up Rejected'} ₹${amt.toLocaleString('en-IN')}`;
+        const notifMsg = isApprove
+            ? `Ref #${refLabel} settled${note ? ` · ${note}` : ''}.`
+            : `Ref #${refLabel} rejected & funds released${note ? ` · ${note}` : ''}.`;
+        await pushNotification(env, {
+            customer_id: cid,
+            type: 'wallet',
+            title: notifTitle,
+            message: notifMsg,
+            link: '/reseller.php',
+        }).catch(() => null);
+        if (ownerRecip?.email) {
+            await sendTransactionalEmail(env, {
+                to: ownerRecip.email,
+                subject: `${notifTitle} — ${refLabel}`,
+                html: `<p>Namaste ${String(ownerRecip.name || 'Partner').replace(/</g, '&lt;')},</p><p>${notifMsg.replace(/</g, '&lt;')}</p>`,
+                eventType: isApprove ? 'wallet_payout_approved' : 'wallet_payout_rejected',
+                customerId: cid,
+                recipientSource: ownerRecip.recipient_source,
+            }).catch(() => null);
+        }
+        const whUrl = String(env.WALLET_WEBHOOK_URL || '').trim();
+        const whSec = String(env.WALLET_WEBHOOK_SECRET || env.NOTIFICATION_WEBHOOK_SECRET || '').trim();
+        if (whUrl && /^https:\/\//i.test(whUrl) && whSec) {
+            try {
+                const whPayload = JSON.stringify({
+                    event: isApprove ? 'wallet.payout_approved' : 'wallet.payout_rejected',
+                    reference: refLabel,
+                    tx_id: txId,
+                    customer_id: cid,
+                    amount: amt,
+                    status: nextStatus,
+                    note,
+                    timestamp: new Date().toISOString(),
+                });
+                const enc = new TextEncoder();
+                const key = await crypto.subtle.importKey('raw', enc.encode(whSec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(whPayload));
+                const sigHex = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+                await fetch(whUrl, {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json', 'x-dt-signature': sigHex },
+                    body: whPayload,
+                    signal: AbortSignal.timeout(6000),
+                }).catch(() => null);
+            } catch {
+                // Non-blocking outbound webhook
+            }
+        }
+
         return jsonResponse({
             success: true,
             id: txId,
-            status: 'completed',
-            balance: Number(wAfter?.balance || 0),
-            pending_payout: Number(wAfter?.pending_payout || 0),
-            message: `Wallet ${txKind} ₹${amt.toFixed(2)} approved and settled.`,
+            status: nextStatus,
+            balance: balAfter,
+            pending_payout: pendAfter,
+            message: isApprove
+                ? `Wallet ${txKind} ₹${amt.toFixed(2)} approved and settled.`
+                : `Wallet ${txKind} request rejected.`,
         });
     }
 

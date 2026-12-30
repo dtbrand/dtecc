@@ -5,6 +5,7 @@
 
 import {
     buildLiveCatalogTaxonomy,
+    checkRateLimit,
     computeB2bDashboardSummary,
     csvCell,
     enrichB2bOrders,
@@ -344,6 +345,28 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 ''
         ).trim();
         if (!orderKey) return jsonResponse({ success: false, error: 'Order ID or order number required' }, 400);
+        // Authenticated get_order_details must match the portal role (unless admin)
+        if (action === 'get_order_details' && !session.isAdmin) {
+            const detailRoleGate = checkB2bChannelRole(session, channel);
+            if (!detailRoleGate.allowed) {
+                return jsonResponse(
+                    { success: false, error: detailRoleGate.message, message: detailRoleGate.message },
+                    detailRoleGate.status
+                );
+            }
+        }
+        // Rate-limit unauthenticated track_order to stop order/phone enumeration
+        const isUnauthTrack = action === 'track_order' && !session.user && !session.isAdmin;
+        if (isUnauthTrack) {
+            const clientIp = request.headers.get('cf-connecting-ip') || 'unknown';
+            const rl = await checkRateLimit(env, `track_ord:${clientIp}`, 20, 300).catch(() => ({ allowed: true }));
+            if (rl && rl.allowed === false) {
+                return jsonResponse(
+                    { success: false, error: 'Too many tracking attempts. Please wait a few minutes and try again.' },
+                    429
+                );
+            }
+        }
         const ord = await env.DB.prepare('SELECT * FROM orders WHERE id = ? OR UPPER(order_number) = UPPER(?) LIMIT 1')
             .bind(Number(orderKey) || -1, orderKey)
             .first();
@@ -357,6 +380,32 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         }
         const enriched = await enrichB2bOrders(env, [ord]);
         const enrichedOrd = enriched[0] || ord;
+        // Minimize PII returned for unauthenticated order tracking lookups
+        if (isUnauthTrack) {
+            return jsonResponse({
+                success: true,
+                order: {
+                    id: enrichedOrd.id,
+                    order_number: enrichedOrd.order_number,
+                    status: enrichedOrd.status,
+                    fulfillment_status: enrichedOrd.fulfillment_status,
+                    order_state: enrichedOrd.order_state,
+                    payment_status: enrichedOrd.payment_status,
+                    tracking_number: enrichedOrd.tracking_number || '',
+                    courier_name: enrichedOrd.courier_name || '',
+                    city: enrichedOrd.shipping_city || enrichedOrd.city || '',
+                    state: enrichedOrd.shipping_state || enrichedOrd.state || '',
+                    total_amount: enrichedOrd.total_amount,
+                    created_at: enrichedOrd.created_at,
+                    timeline: enrichedOrd.timeline || [],
+                    items: (enrichedOrd.items || []).map((it) => ({
+                        product_name: it.product_title || it.name || 'Handloom Silk Saree',
+                        quantity: Number(it.quantity || it.qty || 1),
+                        image: it.primary_image || it.image || '',
+                    })),
+                },
+            });
+        }
         return jsonResponse({
             success: true,
             order: {
@@ -371,6 +420,15 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
     }
 
     if (action === 'apply_kyc' && channel === 'retailer') {
+        if (session.user && !session.isAdmin) {
+            const kycRoleGate = checkB2bChannelRole(session, 'retailer');
+            if (!kycRoleGate.allowed) {
+                return jsonResponse(
+                    { success: false, error: kycRoleGate.message, message: kycRoleGate.message },
+                    kycRoleGate.status
+                );
+            }
+        }
         const name = String(body.name || session.user?.name || '').trim();
         const shopName = String(body.shop_name || body.business_name || '').trim();
         const phone = normalizePhone10(body.phone || session.user?.phone || '');
@@ -897,15 +955,13 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                     "UPDATE customers SET business_name = COALESCE(NULLIF(?, ''), business_name), gstin = ?, gst_verified = 0, kyc_status = 'pending', city = ?, state = COALESCE(NULLIF(?, ''), state) WHERE id = ?"
                 )
                     .bind(compName, gstin, city, state, userId)
-                    .run()
-                    .catch(() => {});
+                    .run();
             } else {
                 await env.DB.prepare(
                     "UPDATE customers SET business_name = COALESCE(NULLIF(?, ''), business_name), city = ?, state = COALESCE(NULLIF(?, ''), state) WHERE id = ?"
                 )
                     .bind(compName, city, state, userId)
-                    .run()
-                    .catch(() => {});
+                    .run();
             }
         }
         if (editId > 0) {
@@ -1068,8 +1124,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             'SELECT id, name, business_name, pan, gstin, bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_branch, bank_upi_id, bank_account_type, bank_kyc_status, bank_kyc_note, bank_kyc_submitted_at, bank_kyc_verified_at FROM customers WHERE id = ? LIMIT 1'
         )
             .bind(userId)
-            .first()
-            .catch(() => null);
+            .first();
         if (!row) return jsonResponse({ success: false, message: 'Partner account not found.' }, 404);
         const rawAcct = String(row.bank_account_number || '').replace(/\D+/g, '');
         const last4 = rawAcct.length >= 4 ? rawAcct.slice(-4) : '';
@@ -1104,8 +1159,7 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             'SELECT id, bank_account_number, pan FROM customers WHERE id = ? LIMIT 1'
         )
             .bind(userId)
-            .first()
-            .catch(() => null);
+            .first();
         if (!existing) return jsonResponse({ success: false, message: 'Partner account not found.' }, 404);
 
         const holder = String(body.bank_account_holder || body.account_holder || '').trim().slice(0, 120);
@@ -1208,11 +1262,24 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 'SELECT bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_upi_id, bank_kyc_status FROM customers WHERE id = ? LIMIT 1'
             )
                 .bind(userId)
-                .first()
-                .catch(() => null);
-            const rawAcct = String(bkRow?.bank_account_number || '').replace(/\D+/g, '');
-            const ifsc = String(bkRow?.bank_ifsc || '').trim().toUpperCase();
-            const upi = String(bkRow?.bank_upi_id || '').trim();
+                .first();
+            if (!bkRow) {
+                return jsonResponse({ success: false, message: 'Partner account not found.' }, 404);
+            }
+            const bkStatus = String(bkRow.bank_kyc_status || 'not_submitted').toLowerCase();
+            if (bkStatus !== 'verified') {
+                return jsonResponse(
+                    {
+                        success: false,
+                        error: 'bank_kyc_required',
+                        message: 'Please complete & save your Bank KYC details before requesting a withdrawal.',
+                    },
+                    422
+                );
+            }
+            const rawAcct = String(bkRow.bank_account_number || '').replace(/\D+/g, '');
+            const ifsc = String(bkRow.bank_ifsc || '').trim().toUpperCase();
+            const upi = String(bkRow.bank_upi_id || '').trim();
             if (payoutMode === 'upi') {
                 if (!upi || !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/.test(upi)) {
                     return jsonResponse(
@@ -1226,17 +1293,17 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 }
                 destSummary = `UPI ${upi}`;
             } else {
-                if (rawAcct.length < 9 || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+                if (!/^\d{9,18}$/.test(rawAcct) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
                     return jsonResponse(
                         {
                             success: false,
                             error: 'bank_kyc_required',
-                            message: 'Please save your Bank Account & IFSC in Wallet → Bank KYC before withdrawing.',
+                            message: 'Please save your valid 9–18 digit Bank Account & IFSC in Wallet → Bank KYC before withdrawing.',
                         },
                         422
                     );
                 }
-                destSummary = `${String(bkRow?.bank_name || 'Bank').trim()} ••••${rawAcct.slice(-4)} · ${ifsc}`;
+                destSummary = `${String(bkRow.bank_name || 'Bank').trim()} ••••${rawAcct.slice(-4)} · ${ifsc}`;
             }
         }
 
@@ -1287,7 +1354,8 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
             }
 
             const whUrl = String(env.WALLET_WEBHOOK_URL || '').trim();
-            if (whUrl && /^https:\/\//i.test(whUrl)) {
+            const whSec = String(env.WALLET_WEBHOOK_SECRET || env.NOTIFICATION_WEBHOOK_SECRET || '').trim();
+            if (whUrl && /^https:\/\//i.test(whUrl) && whSec) {
                 try {
                     const whPayload = JSON.stringify({
                         event: 'wallet.withdraw_requested',
@@ -1299,14 +1367,13 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                         destination_masked: destSummary,
                         timestamp: new Date().toISOString(),
                     });
-                    const whHeaders = { 'content-type': 'application/json' };
-                    const whSec = String(env.WALLET_WEBHOOK_SECRET || env.NOTIFICATION_WEBHOOK_SECRET || '').trim();
-                    if (whSec) {
-                        const enc = new TextEncoder();
-                        const key = await crypto.subtle.importKey('raw', enc.encode(whSec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-                        const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(whPayload));
-                        whHeaders['x-dt-signature'] = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-                    }
+                    const enc = new TextEncoder();
+                    const key = await crypto.subtle.importKey('raw', enc.encode(whSec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                    const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(whPayload));
+                    const whHeaders = {
+                        'content-type': 'application/json',
+                        'x-dt-signature': Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join(''),
+                    };
                     await fetch(whUrl, { method: 'POST', headers: whHeaders, body: whPayload, signal: AbortSignal.timeout(6000) }).catch(() => null);
                 } catch {
                     // Non-blocking outbound webhook
@@ -1419,12 +1486,20 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 message: `${String(body.company_name || session.user?.business_name || session.user?.name || 'Wholesale Partner')} requested ${totalPieces} pcs (~₹${grandTotal.toLocaleString('en-IN')})`,
                 link: '/admin/orders/rfq.php',
             }),
-            logAudit(env, session.user?.id || 0, 'wholesale_rfq_submitted', `quotations:${Number(ins.meta?.last_row_id || 0)}`, {
-                quote_number: quoteNo,
-                total_pieces: totalPieces,
-                estimated_total: Math.round(estSubtotal * 100) / 100,
-                final_quoted_amount: grandTotal,
-            }),
+            logAudit(
+                env,
+                session.user?.email || session.user?.phone || `customer:${session.user?.id || 0}`,
+                'wholesale_rfq_submitted',
+                'quotation',
+                Number(ins.meta?.last_row_id || 0),
+                JSON.stringify({
+                    quote_number: quoteNo,
+                    total_pieces: totalPieces,
+                    estimated_total: Math.round(estSubtotal * 100) / 100,
+                    final_quoted_amount: grandTotal,
+                }),
+                request
+            ),
         ]);
         return jsonResponse({
             success: true,
@@ -1592,19 +1667,17 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 .all(),
             env.DB.prepare('SELECT id, name, phone, commission_rate FROM customers WHERE id = ? LIMIT 1')
                 .bind(userId)
-                .first()
-                .catch(() => null),
+                .first(),
             env.DB.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 250')
                 .bind(userId)
-                .all()
-                .catch(() => ({ results: [] })),
+                .all(),
         ]);
         const enrichedOrders = await enrichB2bOrders(env, ordRes.results || []);
-        const commRate = Number(ownerRow?.commission_rate || 15) || 15;
+        const commRate = Number(ownerRow?.commission_rate || 0) || 0;
         const { crmCustomers, orderStats } = reconcileResellerCrmWithOrders(
             crmRes.results || [],
             enrichedOrders,
-            ownerRow || cust,
+            ownerRow || null,
             commRate
         );
         return jsonResponse({ success: true, customers: crmCustomers, order_stats: orderStats });
@@ -1711,6 +1784,22 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const stCheck = `${ord.fulfillment_status || ''} ${ord.order_state || ''}`.toLowerCase();
         if (stCheck.includes('cancel') || stCheck.includes('return') || stCheck.includes('refund')) {
             return jsonResponse({ success: false, message: 'Cannot update selling price on a cancelled or returned order.' }, 409);
+        }
+        // Lock customer selling price once dispatched/delivered so margin wallet credits cannot be altered retroactively
+        if (
+            stCheck.includes('deliver') ||
+            stCheck.includes('complet') ||
+            stCheck.includes('shipped') ||
+            stCheck.includes('dispatch') ||
+            stCheck.includes('out_for_delivery')
+        ) {
+            return jsonResponse(
+                {
+                    success: false,
+                    message: 'Selling price is locked after dispatch/delivery to protect wallet margin settlements.',
+                },
+                409
+            );
         }
         const dtCost = Math.round(Number(ord.total_amount || 0) * 100) / 100;
         const sellPrice = Math.round(rawPrice * 100) / 100;

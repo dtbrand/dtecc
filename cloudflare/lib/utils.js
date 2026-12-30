@@ -171,6 +171,20 @@ export function csvCell(val) {
     return `"${s.replace(/"/g, '""')}"`;
 }
 
+export function timingSafeEqualStr(a, b) {
+    const sa = String(a ?? '');
+    const sb = String(b ?? '');
+    const enc = new TextEncoder();
+    const ba = enc.encode(sa);
+    const bb = enc.encode(sb);
+    const maxLen = Math.max(ba.length, bb.length);
+    let diff = ba.length ^ bb.length;
+    for (let i = 0; i < maxLen; i++) {
+        diff |= (ba[i] || 0) ^ (bb[i] || 0);
+    }
+    return sa.length > 0 && diff === 0;
+}
+
 export async function verifyHmacHex(payloadText, secret, signatureHex) {
     if (!secret || !signatureHex) return false;
     try {
@@ -274,7 +288,7 @@ export async function clearRateLimit(env, key) {
 
 let runtimeSchemaSynced = false;
 let runtimeSchemaPromise = null;
-const RUNTIME_SCHEMA_VERSION = '2026-12-30-v42';
+const RUNTIME_SCHEMA_VERSION = '2026-12-30-v43';
 
 export async function ensureRuntimeSchema(env) {
     if (runtimeSchemaSynced || !env?.DB) return;
@@ -761,6 +775,11 @@ export async function ensureRuntimeSchema(env) {
         `ALTER TABLE customers ADD COLUMN bank_kyc_note TEXT DEFAULT ''`,
         `ALTER TABLE customers ADD COLUMN bank_kyc_submitted_at TEXT DEFAULT NULL`,
         `ALTER TABLE customers ADD COLUMN bank_kyc_verified_at TEXT DEFAULT NULL`,
+        `ALTER TABLE webhook_logs ADD COLUMN event_id TEXT DEFAULT ''`,
+        `CREATE INDEX IF NOT EXISTS idx_webhook_logs_provider_event_id ON webhook_logs(provider, event_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_wallet_tx_customer_id ON wallet_transactions(customer_id)`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_tx_cust_ref ON wallet_transactions(customer_id, reference) WHERE reference != ''`,
+        `CREATE INDEX IF NOT EXISTS idx_reseller_cust_reseller_id ON reseller_customers(reseller_id)`,
     ];
         // Execute DDL in small concurrent chunks instead of 110 sequential round-trips.
         const chunkSize = 15;
@@ -1602,7 +1621,7 @@ export async function getSessionContext(request, env) {
         const tokenData = await verifyToken(cookies[SESSION_COOKIE], secret);
         if (tokenData && tokenData.uid) {
             const dbUser = await env.DB.prepare(
-                'SELECT id, name, business_name, phone, email, type, city, state, gstin, pan, tier, credit_limit, outstanding_balance, status FROM customers WHERE id = ? LIMIT 1'
+                'SELECT id, name, business_name, phone, email, type, city, state, gstin, pan, tier, credit_limit, outstanding_balance, commission_rate, status FROM customers WHERE id = ? LIMIT 1'
             )
                 .bind(Number(tokenData.uid))
                 .first();
@@ -1626,6 +1645,7 @@ export async function getSessionContext(request, env) {
                     tier: dbUser.tier || 'Standard',
                     credit_limit: Number(dbUser.credit_limit || 0),
                     outstanding_balance: Number(dbUser.outstanding_balance || 0),
+                    commission_rate: Number(dbUser.commission_rate || 0),
                 };
             }
         }
@@ -1916,15 +1936,22 @@ export async function ensureB2bAndLinkSchema(env) {
         "ALTER TABLE wallet_transactions ADD COLUMN reference_note TEXT DEFAULT ''",
         'ALTER TABLE wallet_transactions ADD COLUMN order_id INTEGER DEFAULT NULL',
         "ALTER TABLE wallet_transactions ADD COLUMN transaction_type TEXT DEFAULT 'credit'",
+        'CREATE INDEX IF NOT EXISTS idx_wallet_tx_customer_id ON wallet_transactions(customer_id)',
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_tx_cust_ref ON wallet_transactions(customer_id, reference) WHERE reference != ''",
+        'CREATE INDEX IF NOT EXISTS idx_reseller_cust_reseller_id ON reseller_customers(reseller_id)',
     ];
+    let schemaOk = true;
     for (const sql of stmts) {
         try {
             await env.DB.prepare(sql).run();
-        } catch {
-            // Table or column already exists
+        } catch (err) {
+            const msg = String(err?.message || err || '').toLowerCase();
+            if (!msg.includes('already exists') && !msg.includes('duplicate column')) {
+                schemaOk = false;
+            }
         }
     }
-    _b2bExtendedSchemaReady = true;
+    if (schemaOk) _b2bExtendedSchemaReady = true;
 }
 
 export function generatePrivateLinkCode(customerId) {
@@ -2116,21 +2143,23 @@ export async function syncResellerMarginWalletCredits(env, customerId) {
                     .run()
                     .catch(() => null);
                 if (revIns?.meta?.changes > 0) {
+                    const revTxId = Number(revIns.meta.last_row_id || 0);
                     await env.DB.prepare(
-                        'UPDATE wallets SET balance = MAX(0, ROUND(balance - ?, 2)), lifetime_earned = MAX(0, ROUND(lifetime_earned - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
+                        'UPDATE wallets SET balance = MAX(pending_payout, ROUND(balance - ?, 2)), lifetime_earned = MAX(0, ROUND(lifetime_earned - ?, 2)), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ?'
                     )
                         .bind(origAmt, origAmt, cid)
                         .run()
                         .catch(() => null);
-                    const wAfter = await env.DB.prepare('SELECT balance FROM wallets WHERE customer_id = ? LIMIT 1')
+                    const wAfter = await env.DB.prepare('SELECT balance, pending_payout FROM wallets WHERE customer_id = ? LIMIT 1')
                         .bind(cid)
                         .first()
                         .catch(() => null);
-                    if (wAfter) {
+                    if (wAfter && revTxId > 0) {
+                        const availAfter = Math.max(0, Math.round((Number(wAfter.balance || 0) - Number(wAfter.pending_payout || 0)) * 100) / 100);
                         await env.DB.prepare(
                             'UPDATE wallet_transactions SET balance_after = ? WHERE id = ?'
                         )
-                            .bind(Number(wAfter.balance || 0), Number(revIns.meta.last_row_id || 0))
+                            .bind(availAfter, revTxId)
                             .run()
                             .catch(() => null);
                     }
@@ -2392,6 +2421,8 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
         return { success: false, error: 'Valid customer and positive amount are required.' };
     }
     await ensureB2bAndLinkSchema(env);
+    // Sync delivered reseller margins before checking withdrawable balance
+    await syncResellerMarginWalletCredits(env, cid).catch(() => null);
     await env.DB.prepare(
         'INSERT OR IGNORE INTO wallets (customer_id, balance, pending_payout, lifetime_earned) VALUES (?, 0, 0, 0)'
     )
@@ -2422,6 +2453,7 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
         .first();
     const balance = Number(w?.balance || 0);
     const pending = Number(w?.pending_payout || 0);
+    const refCode = cleanRef || `WLT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
     let txType = 'credit';
     let refNote = String(note || '').trim();
@@ -2433,21 +2465,80 @@ export async function submitWalletRequest(env, customerId, kind, amount, note = 
                 error: `Requested payout exceeds available withdrawable balance (₹${withdrawable.toLocaleString('en-IN')}).`,
             };
         }
-        const upd = await env.DB.prepare(
-            'UPDATE wallets SET pending_payout = pending_payout + ?, updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND (balance - pending_payout) >= ?'
-        )
-            .bind(amt, cid, amt)
-            .run();
-        if (!upd.meta || Number(upd.meta.changes || 0) === 0) {
-            return { success: false, error: 'Withdrawal failed balance lock check. Please retry.' };
-        }
         txType = 'payout';
         if (!refNote) refNote = 'Bank payout withdrawal request';
-    } else {
-        if (!refNote) refNote = 'Prepaid wallet recharge request (awaiting payment verification)';
+        const postHoldAvail = Math.max(0, Math.round((withdrawable - amt) * 100) / 100);
+        // Atomic D1 batch: lock pending_payout and insert ledger row together so a mid-flight failure never strands funds
+        try {
+            if (typeof env.DB.batch === 'function') {
+                const batchRes = await env.DB.batch([
+                    env.DB.prepare(
+                        'UPDATE wallets SET pending_payout = ROUND(pending_payout + ?, 2), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND ROUND(balance - pending_payout, 2) >= ?'
+                    ).bind(amt, cid, amt),
+                    env.DB.prepare(
+                        `INSERT INTO wallet_transactions (customer_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status)
+                         SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'pending'
+                         WHERE changes() = 1 AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE customer_id = ? AND reference = ?)`
+                    ).bind(cid, txType, txType, amt, postHoldAvail, refCode, refNote, refNote, cid, refCode),
+                ]);
+                const lockChanges = Number(batchRes?.[0]?.meta?.changes || 0);
+                const insChanges = Number(batchRes?.[1]?.meta?.changes || 0);
+                if (lockChanges !== 1 || insChanges !== 1) {
+                    const existingDup = await env.DB.prepare(
+                        'SELECT reference FROM wallet_transactions WHERE customer_id = ? AND reference = ? LIMIT 1'
+                    )
+                        .bind(cid, refCode)
+                        .first()
+                        .catch(() => null);
+                    if (existingDup) {
+                        if (lockChanges === 1) {
+                            await env.DB.prepare(
+                                'UPDATE wallets SET pending_payout = MAX(0, ROUND(pending_payout - ?, 2)) WHERE customer_id = ?'
+                            )
+                                .bind(amt, cid)
+                                .run()
+                                .catch(() => null);
+                        }
+                        return {
+                            success: true,
+                            duplicate: true,
+                            reference: existingDup.reference,
+                            wallet: await getWalletForCustomer(env, cid),
+                        };
+                    }
+                    return { success: false, error: 'Withdrawal failed balance lock check. Please retry.' };
+                }
+            } else {
+                const upd = await env.DB.prepare(
+                    'UPDATE wallets SET pending_payout = ROUND(pending_payout + ?, 2), updated_at = CURRENT_TIMESTAMP WHERE customer_id = ? AND ROUND(balance - pending_payout, 2) >= ?'
+                )
+                    .bind(amt, cid, amt)
+                    .run();
+                if (!upd.meta || Number(upd.meta.changes || 0) === 0) {
+                    return { success: false, error: 'Withdrawal failed balance lock check. Please retry.' };
+                }
+                await env.DB.prepare(
+                    "INSERT INTO wallet_transactions (customer_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
+                )
+                    .bind(cid, txType, txType, amt, postHoldAvail, refCode, refNote, refNote)
+                    .run();
+            }
+        } catch (err) {
+            const msg = String(err?.message || '').toLowerCase();
+            if (msg.includes('unique')) {
+                return {
+                    success: true,
+                    duplicate: true,
+                    reference: refCode,
+                    wallet: await getWalletForCustomer(env, cid),
+                };
+            }
+            return { success: false, error: 'Unable to lock withdrawal balance right now. Please retry.' };
+        }
+        return { success: true, reference: refCode, wallet: await getWalletForCustomer(env, cid) };
     }
 
-    const refCode = cleanRef || `WLT-${Date.now().toString(36).toUpperCase()}`;
+    if (!refNote) refNote = 'Prepaid wallet recharge request (awaiting payment verification)';
     await env.DB.prepare(
         "INSERT INTO wallet_transactions (customer_id, type, transaction_type, amount, balance_after, reference, reference_note, description, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
     )
@@ -3155,29 +3246,37 @@ export function computeB2bDashboardSummary(orders, cust, wallet, channel = 'whol
     const roundedSpend = Math.round(spend * 100) / 100;
     const creditLimit = Number(cust?.credit_limit || 0);
     const outstandingBalance = Number(cust?.outstanding_balance || 0);
-    const commRate = Number(cust?.commission_rate || 15) || 15;
-    const targetQuota = 250000;
+    const commRate = Number(cust?.commission_rate || 0) || 0;
+    const targetQuota = Number(cust?.target_quota || 250000) || 250000;
     const gaugePercent = Math.min(100, Math.round((roundedSpend / targetQuota) * 1000) / 10);
     const gaugeOffset = Math.round(251 - 251 * (gaugePercent / 100));
+    const withdrawableWallet =
+        wallet && wallet.withdrawable !== undefined
+            ? Math.max(0, Number(wallet.withdrawable || 0))
+            : Math.max(0, Number(wallet?.balance || 0) - Number(wallet?.pending_payout || 0));
+    const realEarnings =
+        channel === 'reseller'
+            ? Math.round(Number(wallet?.reseller_margin_credited || wallet?.lifetime_earned || 0) * 100) / 100
+            : Math.round(Number(wallet?.lifetime_earned || 0) * 100) / 100;
 
     return {
         kpis: {
             total_orders: list.length,
             lifetime_spend: roundedSpend,
-            total_earnings: Math.round(roundedSpend * (commRate / 100) * 100) / 100,
+            total_earnings: realEarnings,
             pending_orders: pending,
             credit_limit: creditLimit,
             outstanding_balance: outstandingBalance,
-            available_balance: Math.max(0, creditLimit - outstandingBalance) + Number(wallet?.balance || 0),
-            total_coins: Math.floor(roundedSpend / 100),
+            available_balance: Math.max(0, creditLimit - outstandingBalance) + withdrawableWallet,
+            total_coins: Number(wallet?.silk_coins || Math.floor(roundedSpend / 100)),
             total_units: totalUnits,
             tier:
                 cust?.tier ||
                 (channel === 'reseller'
-                    ? 'Verified Reseller Partner'
+                    ? 'Reseller Partner'
                     : channel === 'retailer'
-                      ? 'Verified Retailer (Tier 1)'
-                      : 'Wholesale Gold Partner'),
+                      ? 'Retailer Partner'
+                      : 'Wholesale Partner'),
             commission_rate: commRate,
             gauge_percent: gaugePercent,
             gauge_offset: gaugeOffset,

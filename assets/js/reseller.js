@@ -693,7 +693,7 @@ function renderAddressBookData(user) {
         user.companyName || user.company_name || user.business_name || user.name || 'Registered Reseller Account';
     var gstNum = user.gst_number || user.gstin || 'Unregistered / Exempt';
     var name = user.name || 'Authorized Reseller';
-    var phone = user.rawPhone || (user.phone ? user.phone.replace(/[^0-9]/g, '').slice(-10) : '917046363528');
+    var phone = user.rawPhone || (user.phone ? user.phone.replace(/[^0-9]/g, '').slice(-10) : '');
     var billAddr = user.address || 'Commercial Dispatch Address';
     var billCity = user.city || 'Surat';
     var billState = user.state || 'Gujarat';
@@ -813,7 +813,7 @@ window.handleSaveAddress = function (e) {
         if (!mPhone)
             mPhone =
                 currentUser.rawPhone ||
-                (currentUser.phone ? currentUser.phone.replace(/[^0-9]/g, '').slice(-10) : '917046363528');
+                (currentUser.phone ? currentUser.phone.replace(/[^0-9]/g, '').slice(-10) : '');
         if (!mAddr) mAddr = currentUser.address || currentUser.address_line1 || 'Commercial Market Address';
         if (!mCity) mCity = currentUser.city || 'Surat';
         if (!mState) mState = currentUser.state || 'Gujarat';
@@ -937,7 +937,7 @@ window.handleSaveAddress = function (e) {
                 'Attn: ' +
                 (user.name || mComp || 'Authorized Reseller') +
                 ' (+91 ' +
-                (mPhone || user.phone || '917046363528') +
+                (mPhone || user.phone || 'Not provided') +
                 ')';
 
         // Update Preview Card 2: Dispatch & Shipping Hub
@@ -966,15 +966,15 @@ window.handleSaveAddress = function (e) {
             if (dispatchTitle) dispatchTitle.textContent = customShipping.warehouse_name;
             if (dispatchFull)
                 dispatchFull.innerHTML =
-                    customShipping.address +
+                    _dtEscB2b(customShipping.address) +
                     '<br>' +
-                    customShipping.city +
+                    _dtEscB2b(customShipping.city) +
                     ', ' +
-                    customShipping.state +
+                    _dtEscB2b(customShipping.state) +
                     ' - ' +
-                    customShipping.pincode +
+                    _dtEscB2b(customShipping.pincode) +
                     ' • Ph: ' +
-                    customShipping.receiver_phone;
+                    _dtEscB2b(customShipping.receiver_phone);
             if (dispatchTrans) dispatchTrans.textContent = 'Preferred Hub: ' + customShipping.transporter;
         }
 
@@ -1251,7 +1251,7 @@ function renderOrdersView(orders) {
         // 1. Desktop Row
         var tr = document.createElement('tr');
         tr.innerHTML = `
-                    <td class="ws-order-id-cell" style="white-space:nowrap;"><span style="font-weight:800; padding:3px 9px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.35); border-radius:6px; white-space:nowrap; display:inline-block;">${o.id}</span></td>
+                    <td class="ws-order-id-cell" style="white-space:nowrap;"><span style="font-weight:800; padding:3px 9px; background:#FAF8F4; border:1px solid rgba(212,175,55,0.35); border-radius:6px; white-space:nowrap; display:inline-block;">${_dtEscB2b(o.id)}</span></td>
                     <td style="color:#6B6358; font-weight:600; font-size:0.78rem; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
                     <td>
                         <div class="ws-prod-mini-cell">
@@ -1263,7 +1263,7 @@ function renderOrdersView(orders) {
                             </div>
                         </div>
                     </td>
-                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${o.qty} Pcs</strong></td>
+                    <td style="white-space:nowrap;"><strong style="font-size:0.84rem;">${Number(o.qty || 0)} Pcs</strong></td>
                     <td style="white-space:nowrap;"><strong style="color:var(--ws-gold-primary); font-size:0.92rem;">₹${Number(o.total).toLocaleString('en-IN')}</strong></td>
                     <td style="white-space:nowrap;">${badgeHtml}</td>
                     <td style="white-space:nowrap;">
@@ -1640,7 +1640,7 @@ function getDynamicAnalyticsData(mode, range) {
         milestoneDesc:
             'Complete <strong>' +
             tierRem +
-            ' more orders</strong> to automatically unlock <strong>Tier 2: Silver Reseller</strong> with extra +3% margin rebate!',
+            ' more orders</strong> to automatically unlock <strong>Tier 2: Silver Reseller</strong> with extra +5% margin rebate!',
     };
 }
 
@@ -1960,7 +1960,7 @@ function renderReportsView(orders) {
         // 1. Desktop Table Row
         var tr = document.createElement('tr');
         tr.innerHTML = `
-                    <td class="ws-order-id-cell" style="white-space:nowrap;">${o.id}</td>
+                    <td class="ws-order-id-cell" style="white-space:nowrap;">${_dtEscB2b(o.id)}</td>
                     <td style="font-size:0.78rem; color:#6B6358; white-space:nowrap;">${_dtEscB2b(o.date)}</td>
                     <td style="white-space:nowrap;"><span style="font-family:monospace; background:var(--ws-gold-light); color:var(--ws-gold-primary); padding:2px 6px; border-radius:4px; font-weight:700;">${_dtEscB2b(o.hsn)}</span></td>
                     <td>
@@ -1996,10 +1996,10 @@ function renderReportsView(orders) {
         card.innerHTML = `
                     <div class="ws-mob-rep-top">
                         <div>
-                            <span class="ws-order-id-cell" style="font-size:0.90rem;">${o.id}</span>
+                            <span class="ws-order-id-cell" style="font-size:0.90rem;">${_dtEscB2b(o.id)}</span>
                             <span style="font-size:0.72rem; color:var(--ws-text-muted); margin-left:6px; display:inline-flex; align-items:center; gap:3px;">
                                 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                <span>${o.date}</span>
+                                <span>${_dtEscB2b(o.date)}</span>
                             </span>
                         </div>
                         <span class="ws-status-badge delivered" style="font-size:0.65rem; display:inline-flex; align-items:center; gap:3px;">
@@ -2009,14 +2009,14 @@ function renderReportsView(orders) {
                     </div>
 
                     <div class="ws-mob-rep-body">
-                        <img src="${o.image}" alt="${o.productName}" class="ws-mob-rep-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(o.image)}" alt="${_dtEscB2b(o.productName)}" class="ws-mob-rep-img" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div class="ws-mob-rep-info">
-                            <h4 style="font-size:0.88rem; font-weight:700; color:var(--ws-text-main); line-height:1.25; margin-bottom:2px;">${o.productName}</h4>
+                            <h4 style="font-size:0.88rem; font-weight:700; color:var(--ws-text-main); line-height:1.25; margin-bottom:2px;">${_dtEscB2b(o.productName)}</h4>
                             <div style="font-size:0.74rem; color:var(--ws-text-muted);">
-                                SKU: <strong>${o.sku}</strong> • HSN: <strong style="color:var(--ws-gold-primary); font-family:monospace;">${o.hsn}</strong>
+                                SKU: <strong>${_dtEscB2b(o.sku)}</strong> • HSN: <strong style="color:var(--ws-gold-primary); font-family:monospace;">${_dtEscB2b(o.hsn)}</strong>
                             </div>
                             <div style="font-size:0.76rem; font-weight:700; color:var(--ws-text-main); margin-top:2px;">
-                                Quantity Lot: <span style="color:var(--ws-gold-primary);">${o.qty} Pcs</span>
+                                Quantity Lot: <span style="color:var(--ws-gold-primary);">${Number(o.qty || 0)} Pcs</span>
                             </div>
                         </div>
                     </div>
@@ -2032,7 +2032,7 @@ function renderReportsView(orders) {
                         </div>
                         <div>
                             <span style="color:var(--ws-text-muted); font-size:0.68rem; display:block;">Payment Instrument:</span>
-                            <span style="color:var(--ws-text-sub); font-size:0.72rem; font-weight:600;">${o.payment.split('(')[0]}</span>
+                            <span style="color:var(--ws-text-sub); font-size:0.72rem; font-weight:600;">${_dtEscB2b(String(o.payment || '').split('(')[0])}</span>
                         </div>
                         <div>
                             <span style="color:var(--ws-text-muted); font-size:0.68rem; display:block;">Total Invoiced:</span>
@@ -2143,15 +2143,15 @@ function printWholesaleReport() {
                     var tr = document.createElement('tr');
                     tr.innerHTML = `
                                 <td>${idx + 1}</td>
-                                <td><strong>${o.id}</strong></td>
-                                <td>${o.date}</td>
-                                <td>${o.hsn}</td>
-                                <td>${o.productName}</td>
-                                <td>${o.qty} Pcs</td>
+                                <td><strong>${_dtEscB2b(o.id)}</strong></td>
+                                <td>${_dtEscB2b(o.date)}</td>
+                                <td>${_dtEscB2b(o.hsn)}</td>
+                                <td>${_dtEscB2b(o.productName)}</td>
+                                <td>${Number(o.qty || 0)} Pcs</td>
                                 <td>₹${Number(o.subtotal).toLocaleString('en-IN')}</td>
                                 <td>₹${Number(o.tax).toLocaleString('en-IN')}</td>
                                 <td><strong>₹${Number(o.total).toLocaleString('en-IN')}</strong></td>
-                                <td>${o.payment}</td>
+                                <td>${_dtEscB2b(o.payment)}</td>
                             `;
                     tbody.appendChild(tr);
                 });
@@ -2280,7 +2280,7 @@ function renderTicketsView() {
                     <p style="font-size:0.78rem; color:var(--ws-text-sub); margin:0; line-height:1.4; background:#FAF8F4; padding:8px 10px; border-radius:6px; border:1px solid var(--ws-border);">"${_dtEscB2b(t.message)}"</p>
                     <div style="font-size:0.72rem; color:var(--ws-text-muted); margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
                         <span>${_dtEscB2b(t.date)}</span>
-                        <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20following%20up%20on%20Wholesaler%20Ticket%20%23${encodeURIComponent(String(t.id || ''))}" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                        <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20following%20up%20on%20Reseller%20Ticket%20%23${encodeURIComponent(String(t.id || ''))}" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.979-.275-.1-.475-.15-.675.15-.2.3-.775.979-.95 1.179-.175.2-.35.225-.65.075-.3-.15-1.267-.467-2.414-1.49-1.049-.935-1.758-2.09-1.963-2.44-.205-.35-.022-.54.128-.69.135-.135.301-.35.451-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.675-1.628-.925-2.228-.244-.585-.492-.505-.675-.515-.175-.01-.375-.01-.575-.01-.2 0-.525.075-.8.375s-1.05 1.028-1.05 2.505 1.075 2.905 1.225 3.105c.15.2 2.115 3.23 5.125 4.53 3.01 1.3 3.01.867 3.56.817.55-.05 1.78-.727 2.03-1.428.25-.7.25-1.3.175-1.428-.075-.128-.275-.203-.575-.353z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.662 1.435 5.176L2 22l4.981-1.307C8.423 21.536 10.155 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18c-1.63 0-3.14-.492-4.407-1.336l-.316-.209-2.955.775.789-2.88-.228-.363C3.965 14.675 3.5 13.385 3.5 12c0-4.687 3.813-8.5 8.5-8.5s8.5 3.813 8.5 8.5-3.813 8.5-8.5 8.5z"/></svg>
                             <span>WhatsApp Reply</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </a>
@@ -2373,12 +2373,12 @@ function viewOrderDetails(o) {
 
                 return `
                     <div style="display:flex; gap:12px; align-items:center; background:#FFFFFF; border:1.5px solid var(--ws-border); border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-                        <img src="${itImg}" alt="${itName}" style="width:64px; height:80px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                        <img src="${_dtEscB2b(itImg)}" alt="${_dtEscB2b(itName)}" style="width:64px; height:80px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                         <div style="flex:1; min-width:0;">
-                            <h4 style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${itName}</h4>
+                            <h4 style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_dtEscB2b(itName)}</h4>
                             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${itSku}</span>
-                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${itVariant}</span>
+                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${_dtEscB2b(itSku)}</span>
+                                <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${_dtEscB2b(itVariant)}</span>
                             </div>
                             <div style="display:flex; justify-content:space-between; align-items:center;">
                                 <div style="font-size:0.86rem; font-weight:800; color:var(--ws-gold-primary);">
@@ -2395,13 +2395,13 @@ function viewOrderDetails(o) {
     } else {
         itemsHtml = `
                 <div style="display:flex; gap:14px; align-items:center; background:#FFFFFF; border:1.5px solid var(--ws-border); border-radius:10px; padding:14px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,0.03);">
-                    <img src="${o.image || '/assets/images/no-image.svg'}" alt="${o.productName}" style="width:72px; height:90px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
+                    <img src="${_dtEscB2b(o.image || '/assets/images/no-image.svg')}" alt="${_dtEscB2b(o.productName)}" style="width:72px; height:90px; border-radius:8px; object-fit:cover; border:1px solid var(--ws-border); flex-shrink:0; background:#FAF8F4;" onerror="this.onerror=null;this.src='/assets/images/no-image.svg';">
                     <div style="flex:1; min-width:0;">
-                        <h4 style="font-size:0.96rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3;">${o.productName}</h4>
+                        <h4 style="font-size:0.96rem; font-weight:800; color:var(--ws-text-main); margin-bottom:4px; line-height:1.3;">${_dtEscB2b(o.productName)}</h4>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${o.sku || 'LOT-RS'}</span>
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">HSN: ${o.hsn || '5407'}</span>
-                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${o.color || 'Silk Assorted'}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">SKU: ${_dtEscB2b(o.sku || 'LOT-RS')}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">HSN: ${_dtEscB2b(o.hsn || '5407')}</span>
+                            <span style="font-size:0.72rem; font-weight:600; background:#FAF8F4; padding:2px 6px; border-radius:4px; border:1px solid var(--ws-border); color:var(--ws-text-sub);">${_dtEscB2b(o.color || 'Silk Assorted')}</span>
                         </div>
                         <div style="font-size:0.88rem; font-weight:800; color:var(--ws-gold-primary);">
                             ${o.qty || 1} Pcs Lot <span style="font-size:0.76rem; font-weight:600; color:var(--ws-text-muted);">(@ ₹${Number(o.unitPrice || o.total || 0).toLocaleString('en-IN')} / Pc)</span>
@@ -2425,7 +2425,7 @@ function viewOrderDetails(o) {
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                         Delivery Destination
                     </div>
-                    <div style="font-weight:600; color:var(--ws-text-main); line-height:1.4;">${fullAddress}</div>
+                    <div style="font-weight:600; color:var(--ws-text-main); line-height:1.4;">${_dtEscB2b(fullAddress)}</div>
                 </div>`
         : '';
 
@@ -2443,11 +2443,11 @@ function viewOrderDetails(o) {
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#FAF8F4; border:1.5px solid var(--ws-border); border-radius:10px; padding:12px 16px; margin-bottom:14px;">
                     <div>
                         <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; letter-spacing:0.5px; color:var(--ws-text-muted);">Consignment Placed</div>
-                        <div style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-top:2px;">${o.date || o.created_at || 'Recently Placed'}</div>
+                        <div style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(o.date || o.created_at || 'Recently Placed')}</div>
                     </div>
                     <div style="text-align:right;">
                         <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; letter-spacing:0.5px; color:var(--ws-text-muted); margin-bottom:3px;">Consignment Status</div>
-                        <span class="ws-status-badge ${orderStatus.toLowerCase().replace(/[^a-z0-9]/g, '-')}" style="font-size:0.75rem; padding:4px 10px;">${orderStatus}</span>
+                        <span class="ws-status-badge ${_dtEscB2b(String(orderStatus).toLowerCase().replace(/[^a-z0-9]/g, '-'))}" style="font-size:0.75rem; padding:4px 10px;">${_dtEscB2b(orderStatus)}</span>
                     </div>
                 </div>
 
@@ -2481,11 +2481,11 @@ function viewOrderDetails(o) {
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.78rem; background:#FFFFFF; border:1px solid var(--ws-border); border-radius:8px; padding:10px 14px;">
                     <div>
                         <div style="color:var(--ws-text-muted); font-size:0.70rem; text-transform:uppercase; font-weight:700;">Courier Partner</div>
-                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${courierDisplay}</div>
+                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(courierDisplay)}</div>
                     </div>
                     <div>
                         <div style="color:var(--ws-text-muted); font-size:0.70rem; text-transform:uppercase; font-weight:700;">Payment Mode</div>
-                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${paymentMode}</div>
+                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(paymentMode)}</div>
                     </div>
                 </div>
             `;
@@ -7674,12 +7674,12 @@ function renderTopCustomersList(_period) {
                         ? '#FFEDD5; color:#9A3412; border:1px solid #FDBA74;'
                         : '#F3F4F6; color:#6B7280;';
             return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:6px 10px; cursor:pointer;" onclick="openCustomerProfileModal(${c.id})">
+                    <div style="display:flex; justify-content:space-between; align-items:center; background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:6px 10px; cursor:pointer;" onclick="openCustomerProfileModal(${Number(c.id || 0)})">
                         <div style="display:flex; align-items:center; gap:8px;">
                             <span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; font-size:0.72rem; font-weight:800; background:${rankBg}">${idx + 1}</span>
                             <div>
-                                <div style="font-weight:800; font-size:0.78rem;">${c.name}</div>
-                                <div style="font-size:0.68rem; color:var(--ws-text-muted);">${c.totalOrders} Orders &bull; Profit: ₹${Number(c.totalProfit).toLocaleString('en-IN')}</div>
+                                <div style="font-weight:800; font-size:0.78rem;">${_dtEscB2b(c.name)}</div>
+                                <div style="font-size:0.68rem; color:var(--ws-text-muted);">${Number(c.totalOrders || 0)} Orders &bull; Profit: ₹${Number(c.totalProfit).toLocaleString('en-IN')}</div>
                             </div>
                         </div>
                         <span style="font-weight:900; font-size:0.82rem; color:var(--ws-gold-primary);">₹${Number(c.totalPurchase).toLocaleString('en-IN')}</span>

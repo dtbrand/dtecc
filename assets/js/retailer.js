@@ -587,7 +587,7 @@ function _dtEscB2b(v) {
             user.companyName || user.company_name || user.business_name || user.name || 'Registered Retailer Account';
         var gstNum = user.gst_number || user.gstin || 'Unregistered / Exempt';
         var name = user.name || 'Authorized Buyer';
-        var phone = user.phone || '917046363528';
+        var phone = user.phone || '';
         var billAddr = user.address || 'Commercial Retail Storefront Address';
         var billCity = user.city || 'Surat';
         var billState = user.state || 'Gujarat';
@@ -715,7 +715,7 @@ function _dtEscB2b(v) {
             user.companyName || user.company_name || user.business_name || user.name || 'Registered Retailer Account';
         var gstNum = user.gst_number || user.gstin || 'Unregistered / Exempt';
         var name = user.name || 'Authorized Buyer';
-        var phone = user.rawPhone || (user.phone ? user.phone.replace(/[^0-9]/g, '').slice(-10) : '917046363528');
+        var phone = user.rawPhone || (user.phone ? user.phone.replace(/[^0-9]/g, '').slice(-10) : '');
         var billAddr = user.address || 'Commercial Retail Storefront Address';
         var billCity = user.city || 'Surat';
         var billState = user.state || 'Gujarat';
@@ -839,7 +839,7 @@ function _dtEscB2b(v) {
             if (!mPhone)
                 mPhone =
                     currentUser.rawPhone ||
-                    (currentUser.phone ? currentUser.phone.replace(/[^0-9]/g, '').slice(-10) : '917046363528');
+                    (currentUser.phone ? currentUser.phone.replace(/[^0-9]/g, '').slice(-10) : '');
             if (!mAddr) mAddr = currentUser.address || currentUser.address_line1 || 'Commercial Market Address';
             if (!mCity) mCity = currentUser.city || 'Surat';
             if (!mState) mState = currentUser.state || 'Gujarat';
@@ -960,7 +960,7 @@ function _dtEscB2b(v) {
                     'Attn: ' +
                     (user.name || mComp || 'Authorized Buyer') +
                     ' (+91 ' +
-                    (mPhone || user.phone || '917046363528') +
+                    (mPhone || user.phone || 'Not provided') +
                     ')';
 
             // Update Preview Card 2: Dispatch & Shipping Hub
@@ -990,15 +990,15 @@ function _dtEscB2b(v) {
                 if (dispatchTitle) dispatchTitle.textContent = customShipping.warehouse_name;
                 if (dispatchFull)
                     dispatchFull.innerHTML =
-                        customShipping.address +
+                        _dtEscB2b(customShipping.address) +
                         '<br>' +
-                        customShipping.city +
+                        _dtEscB2b(customShipping.city) +
                         ', ' +
-                        customShipping.state +
+                        _dtEscB2b(customShipping.state) +
                         ' - ' +
-                        customShipping.pincode +
+                        _dtEscB2b(customShipping.pincode) +
                         ' • Ph: ' +
-                        customShipping.receiver_phone;
+                        _dtEscB2b(customShipping.receiver_phone);
                 if (dispatchTrans) dispatchTrans.textContent = 'Preferred Hub: ' + customShipping.transporter;
             }
 
@@ -2321,7 +2321,7 @@ function _dtEscB2b(v) {
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                         Delivery Destination
                     </div>
-                    <div style="font-weight:600; color:var(--ws-text-main); line-height:1.4;">${fullAddress}</div>
+                    <div style="font-weight:600; color:var(--ws-text-main); line-height:1.4;">${_dtEscB2b(fullAddress)}</div>
                 </div>`
             : '';
 
@@ -2339,11 +2339,11 @@ function _dtEscB2b(v) {
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#FAF8F4; border:1.5px solid var(--ws-border); border-radius:10px; padding:12px 16px; margin-bottom:14px;">
                     <div>
                         <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; letter-spacing:0.5px; color:var(--ws-text-muted);">Consignment Placed</div>
-                        <div style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-top:2px;">${o.date || o.created_at || 'Recently Placed'}</div>
+                        <div style="font-size:0.92rem; font-weight:800; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(o.date || o.created_at || 'Recently Placed')}</div>
                     </div>
                     <div style="text-align:right;">
                         <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; letter-spacing:0.5px; color:var(--ws-text-muted); margin-bottom:3px;">Consignment Status</div>
-                        <span class="ws-status-badge ${orderStatus.toLowerCase().replace(/[^a-z0-9]/g, '-')}" style="font-size:0.75rem; padding:4px 10px;">${orderStatus}</span>
+                        <span class="ws-status-badge ${_dtEscB2b(String(orderStatus).toLowerCase().replace(/[^a-z0-9]/g, '-'))}" style="font-size:0.75rem; padding:4px 10px;">${_dtEscB2b(orderStatus)}</span>
                     </div>
                 </div>
 
@@ -2377,11 +2377,11 @@ function _dtEscB2b(v) {
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.78rem; background:#FFFFFF; border:1px solid var(--ws-border); border-radius:8px; padding:10px 14px;">
                     <div>
                         <div style="color:var(--ws-text-muted); font-size:0.70rem; text-transform:uppercase; font-weight:700;">Courier Partner</div>
-                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${courierDisplay}</div>
+                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(courierDisplay)}</div>
                     </div>
                     <div>
                         <div style="color:var(--ws-text-muted); font-size:0.70rem; text-transform:uppercase; font-weight:700;">Payment Mode</div>
-                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${paymentMode}</div>
+                        <div style="font-weight:700; color:var(--ws-text-main); margin-top:2px;">${_dtEscB2b(paymentMode)}</div>
                     </div>
                 </div>
             `;
