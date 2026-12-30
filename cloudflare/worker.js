@@ -1805,13 +1805,13 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
         '/assets/css/footer.css?v=crm40');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
-        '/assets/css/reseller.css?v=lc16');
+        '/assets/css/reseller.css?v=lc17');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
         '/assets/css/retailer.css?v=lc7');
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
         '/assets/css/wholesale.css?v=lc8');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc36');
+        '/assets/js/reseller.js?v=lc37');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
         '/assets/js/retailer.js?v=lc18');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,

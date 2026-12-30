@@ -2282,7 +2282,7 @@ function renderTicketsView() {
                         <span>${_dtEscB2b(t.date)}</span>
                         <a href="https://api.whatsapp.com/send?phone=917046363528&text=Hi%2C%20following%20up%20on%20Wholesaler%20Ticket%20%23${encodeURIComponent(String(t.id || ''))}" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.979-.275-.1-.475-.15-.675.15-.2.3-.775.979-.95 1.179-.175.2-.35.225-.65.075-.3-.15-1.267-.467-2.414-1.49-1.049-.935-1.758-2.09-1.963-2.44-.205-.35-.022-.54.128-.69.135-.135.301-.35.451-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.675-1.628-.925-2.228-.244-.585-.492-.505-.675-.515-.175-.01-.375-.01-.575-.01-.2 0-.525.075-.8.375s-1.05 1.028-1.05 2.505 1.075 2.905 1.225 3.105c.15.2 2.115 3.23 5.125 4.53 3.01 1.3 3.01.867 3.56.817.55-.05 1.78-.727 2.03-1.428.25-.7.25-1.3.175-1.428-.075-.128-.275-.203-.575-.353z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.662 1.435 5.176L2 22l4.981-1.307C8.423 21.536 10.155 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18c-1.63 0-3.14-.492-4.407-1.336l-.316-.209-2.955.775.789-2.88-.228-.363C3.965 14.675 3.5 13.385 3.5 12c0-4.687 3.813-8.5 8.5-8.5s8.5 3.813 8.5 8.5-3.813 8.5-8.5 8.5z"/></svg>
-                            <span>WhatsApp Followup</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            <span>WhatsApp Reply</span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </a>
                     </div>
                 `;
@@ -3540,7 +3540,6 @@ function initResellerApp() {
                 if (typeof renderCrmCustomers === 'function') renderCrmCustomers();
                 if (typeof renderDashboardCrmWidgets === 'function') renderDashboardCrmWidgets();
                 if (typeof renderProfitLedger === 'function') renderProfitLedger();
-                if (typeof renderFollowupsTable === 'function') renderFollowupsTable();
                 if (typeof populateRecommendationSelect === 'function') populateRecommendationSelect();
                 updateDashboardAnalytics();
                 filterOrdersTable();
@@ -4336,7 +4335,7 @@ document.addEventListener('DOMContentLoaded', function () {
     try {
         var qs = new URLSearchParams(window.location.search);
         var urlTab = String(qs.get('tab') || '').trim().toLowerCase();
-        var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'customers', 'profit', 'followups', 'recommendations', 'details', 'gst', 'address', 'trending'];
+        var allowedTabs = ['overview', 'orders', 'reports', 'tracking', 'support', 'customers', 'profit', 'recommendations', 'details', 'gst', 'address', 'trending'];
         if (urlTab && allowedTabs.indexOf(urlTab) !== -1 && typeof window.switchWsTab === 'function') {
             window.switchWsTab(urlTab);
         }
@@ -4415,7 +4414,6 @@ function syncCrmCustomerToDb(custObj) {
             pincode: custObj.pincode || '',
             tags: Array.isArray(custObj.tags) ? custObj.tags : ['REGULAR'],
             notes: Array.isArray(custObj.notes) ? custObj.notes : [],
-            followups: Array.isArray(custObj.followups) ? custObj.followups : [],
             totalOrders: Number(custObj.totalOrders || 0) || 0,
             totalPurchase: Number(custObj.totalPurchase || 0) || 0,
             totalProfit: Number(custObj.totalProfit || 0) || 0,
@@ -4511,8 +4509,6 @@ function switchWsTab(tabName) {
             if (typeof updateCrmCounts === 'function') updateCrmCounts();
         } else if (cleanName === 'profit') {
             if (typeof renderProfitLedger === 'function') renderProfitLedger();
-        } else if (cleanName === 'followups') {
-            if (typeof renderFollowupsTable === 'function') renderFollowupsTable();
         } else if (cleanName === 'recommendations') {
             if (typeof populateRecommendationSelect === 'function') populateRecommendationSelect();
         } else if (cleanName === 'orders') {
@@ -4533,7 +4529,6 @@ function switchWsTab(tabName) {
                 cleanName === 'overview' ||
                 cleanName === 'customers' ||
                 cleanName === 'profit' ||
-                cleanName === 'followups' ||
                 cleanName === 'recommendations' ||
                 cleanName === 'details' ||
                 cleanName === 'gst' ||
@@ -4592,7 +4587,6 @@ function renderCrmCustomers() {
                 else if (t === 'NEW') cls = 'crm-tag-new';
                 else if (t === 'HIGH VALUE') cls = 'crm-tag-highvalue';
                 else if (t === 'INACTIVE') cls = 'crm-tag-inactive';
-                else if (t === 'FOLLOW-UP') cls = 'crm-tag-followup';
                 return '<span class="crm-tag ' + cls + '">' + t + '</span>';
             })
             .join(' ');
@@ -4700,32 +4694,11 @@ function updateCrmCounts() {
     var elVip = document.getElementById('crmVipCustomersCount');
     var elRate = document.getElementById('crmRepeatRateVal');
     var elNav = document.getElementById('navCustomersCount');
-    var elDueKpi = document.getElementById('crmFollowupsDueVal');
-    var elDueNav = document.getElementById('navFollowupsDueBadge');
-
-    var todayStr = dtLocalTodayStr();
-    var dueToday = 0;
-    customers.forEach(function (c) {
-        (c.followups || []).forEach(function (f) {
-            if (f && f.status !== 'Completed' && f.date && String(f.date) <= todayStr) {
-                dueToday++;
-            }
-        });
-    });
 
     if (elTotal) elTotal.textContent = total;
     if (elVip) elVip.textContent = vip;
     if (elRate) elRate.textContent = rate;
     if (elNav) elNav.textContent = total;
-    if (elDueKpi) elDueKpi.textContent = dueToday;
-    if (elDueNav) {
-        if (dueToday > 0) {
-            elDueNav.textContent = dueToday;
-            elDueNav.style.display = 'inline-flex';
-        } else {
-            elDueNav.style.display = 'none';
-        }
-    }
 }
 
 // 6. Customer Search & Tag Filters
@@ -4839,7 +4812,6 @@ function openCustomerProfileModal(custId) {
                         <button type="button" class="crm-btn-action" onclick="exportCustomerReport(${cidNum})">Report</button>
                         <button type="button" class="crm-btn-action" onclick="openRepeatOrderModal(${cidNum})">Repeat</button>
                         <button type="button" class="crm-btn-action" onclick="openAddNoteModal(${cidNum})">+ Note</button>
-                        <button type="button" class="crm-btn-action" onclick="openScheduleFollowupModal(${cidNum})">Follow-up</button>
                         <button type="button" class="crm-btn-action" onclick="openAddCustomerModal(${cidNum})">Edit</button>
                         <button type="button" class="crm-btn-action danger" onclick="deleteCrmCustomer(${cidNum})">Delete</button>
                     </div>
@@ -4852,9 +4824,7 @@ function openCustomerProfileModal(custId) {
 
     // Update badge counts
     var notesBadge = document.getElementById('profNotesBadge');
-    var followBadge = document.getElementById('profFollowupsBadge');
     if (notesBadge) notesBadge.textContent = (c.notes || []).length;
-    if (followBadge) followBadge.textContent = (c.followups || []).length;
 
     // Load sub tabs
     renderProfileOrdersTab(c);
@@ -4862,7 +4832,6 @@ function openCustomerProfileModal(custId) {
     renderProfileRecommendedTab(c);
     renderProfileLedgerTab(c);
     renderProfileNotesTab(c);
-    renderProfileFollowupsTab(c);
     renderProfileTimelineTab(c);
 
     var modal = document.getElementById('resellerCustomerProfileModal');
@@ -5161,7 +5130,6 @@ function deleteCrmCustomer(custId) {
                 renderCrmCustomers();
                 updateCrmCounts();
                 if (typeof filterOrdersTable === 'function') filterOrdersTable();
-                if (typeof renderFollowupsTable === 'function') renderFollowupsTable();
                 if (typeof populateRecommendationSelect === 'function') populateRecommendationSelect();
                 showWsToast('Customer "' + c.name + '" deleted from D1.');
             })
@@ -5278,36 +5246,6 @@ function renderProfileNotesTab(c) {
         .join('');
 }
 
-function renderProfileFollowupsTab(c) {
-    var container = document.getElementById('profFollowupsList');
-    if (!container) return;
-    var fList = Array.isArray(c.followups) ? c.followups : [];
-    var fb = document.getElementById('profFollowupsBadge');
-    if (fb) fb.textContent = fList.length;
-    if (fList.length === 0) {
-        container.innerHTML =
-            '<div style="text-align:center; color:var(--ws-text-muted); padding:20px;">No scheduled follow-ups. Click "+ Add Follow-up" to schedule one.</div>';
-        return;
-    }
-    container.innerHTML = fList
-        .map(function (f) {
-            var isDone = String(f.status || '').toLowerCase() === 'completed';
-            return `
-                    <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                        <div style="min-width:0; flex:1;">
-                            <div style="font-size:0.82rem; font-weight:800; color:var(--ws-text-main); word-break:break-word;">${_dtEscB2b(f.note || '')}</div>
-                            <div style="font-size:0.70rem; color:var(--ws-text-muted); margin-top:2px;">${_dtEscB2b(f.date || '')} at ${_dtEscB2b(f.time || '')} &bull; <span class="crm-tag" style="${isDone ? 'background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;' : 'background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;'}">${_dtEscB2b(f.status || 'Pending')}</span></div>
-                        </div>
-                        <div style="display:flex; gap:6px; align-items:center;">
-                            <button type="button" class="ws-btn ws-btn-sm" style="background:#16A34A;color:#fff;padding:4px 9px;font-size:0.70rem;" onclick="sendCustomerWhatsAppFollowup(${Number(c.id) || 0}, '${_dtEscB2b(String(f.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">WA</button>
-                            ${!isDone ? `<button type="button" class="ws-btn ws-btn-secondary ws-btn-sm" onclick="markFollowupCompleted(${Number(c.id) || 0}, ${Number(f.id) || 0})">Mark Done</button>` : ''}
-                            <button type="button" onclick="deleteFollowupTask(${Number(c.id) || 0}, ${Number(f.id) || 0})" title="Delete follow-up" aria-label="Delete follow-up" style="background:#FEF2F2;border:1px solid #FECACA;color:#DC2626;border-radius:6px;padding:4px 7px;font-size:0.70rem;font-weight:800;cursor:pointer;">&times;</button>
-                        </div>
-                    </div>
-                `;
-        })
-        .join('');
-}
 
 function renderProfileTimelineTab(c) {
     var container = document.getElementById('profTimelineList');
@@ -5319,14 +5257,6 @@ function renderProfileTimelineTab(c) {
             title: 'Order #' + (o.order_number || o.id) + ' (' + (o.status || 'Confirmed') + ')',
             meta: (o.date || o.created_at || 'Recently') + ' • ' + Number(o.items_count || o.qty || 1) + ' Pcs • ₹' + Number(o.total_amount || o.total || 0).toLocaleString('en-IN'),
             color: '#047857',
-        });
-    });
-    (Array.isArray(c.followups) ? c.followups : []).forEach(function (f) {
-        events.push({
-            sort: String(f.date || ''),
-            title: 'Follow-up: ' + (f.note || 'Reminder'),
-            meta: (f.date || '') + (f.time ? ' ' + f.time : '') + ' • ' + (f.status || 'Pending'),
-            color: '#B45309',
         });
     });
     (Array.isArray(c.notes) ? c.notes : []).forEach(function (n) {
@@ -5663,7 +5593,6 @@ function handleSaveCustomerSubmit() {
                       },
                   ]
                 : [],
-            followups: [],
         };
         customers.unshift(newCust);
         editedCust = newCust;
@@ -7360,241 +7289,11 @@ function handleSaveNoteSubmit() {
     showWsToast('Note saved successfully!');
 }
 
-// 13. Schedule Follow-up Modal & Actions
-function openScheduleFollowupModal(prefillCustId) {
-    var modal = document.getElementById('resellerScheduleFollowupModal');
-    var custSelect = document.getElementById('followupFormCustomer');
-    var dateEl = document.getElementById('followupFormDate');
-    var timeEl = document.getElementById('followupFormTime');
-    var noteEl = document.getElementById('followupFormNote');
-    var statusEl = document.getElementById('followupFormStatus');
-
-    var customers = getResellerCustomers();
-    if (custSelect) {
-        custSelect.innerHTML =
-            '<option value="">-- Choose Buyer Profile --</option>' +
-            customers
-                .map(function (c) {
-                    var metaParts = [c.mobile, c.city].filter(Boolean).map(_dtEscB2b).join(' &bull; ');
-                    return (
-                        '<option value="' +
-                        _dtEscB2b(c.id) +
-                        '" ' +
-                        (String(c.id) === String(prefillCustId) ? 'selected' : '') +
-                        '>' +
-                        _dtEscB2b(c.name) +
-                        (metaParts ? ' (' + metaParts + ')' : '') +
-                        '</option>'
-                    );
-                })
-                .join('');
-    }
-
-    if (dateEl) {
-        var tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        dateEl.value = tomorrow.toISOString().split('T')[0];
-    }
-    if (timeEl) timeEl.value = '11:00';
-    if (noteEl) {
-        noteEl.value = '';
-        if (typeof handleSmartInputChange === 'function') handleSmartInputChange(noteEl);
-    }
-    if (statusEl) statusEl.value = 'Pending';
-
-    if (modal) modal.classList.add('active');
-}
-
-function closeScheduleFollowupModal() {
-    var modal = document.getElementById('resellerScheduleFollowupModal');
-    if (modal) modal.classList.remove('active');
-}
-
-function setFollowupDatePreset(presetKey) {
-    var dateEl = document.getElementById('followupFormDate');
-    if (!dateEl) return;
-    var target = new Date();
-    if (presetKey === 'today') {
-        // today
-    } else if (presetKey === 'tomorrow') {
-        target.setDate(target.getDate() + 1);
-    } else if (presetKey === '3days') {
-        target.setDate(target.getDate() + 3);
-    } else if (presetKey === 'nextweek') {
-        target.setDate(target.getDate() + 7);
-    }
-    dateEl.value = target.toISOString().split('T')[0];
-    showWsToast('Set follow-up date: ' + target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
-}
-
-function insertFollowupTaskPrompt(promptText) {
-    var noteEl = document.getElementById('followupFormNote');
-    if (!noteEl) return;
-    noteEl.value = promptText;
-    if (typeof handleSmartInputChange === 'function') handleSmartInputChange(noteEl);
-    noteEl.focus();
-}
-
-function handleSaveFollowupSubmit() {
-    var custId = Number(document.getElementById('followupFormCustomer').value);
-    var date = document.getElementById('followupFormDate').value;
-    var time = document.getElementById('followupFormTime').value || '11:00';
-    var note = document.getElementById('followupFormNote').value.trim();
-    var status = document.getElementById('followupFormStatus').value || 'Pending';
-
-    if (!custId) {
-        showWsToast('Please select a customer.', 'error');
-        return;
-    }
-    if (!date) {
-        showWsToast('Please choose a follow-up date.', 'error');
-        return;
-    }
-    if (!note) {
-        showWsToast('Please describe the follow-up task note.', 'error');
-        return;
-    }
-
-    var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
-        return String(x.id) === String(custId);
-    });
-    if (c) {
-        if (!c.followups) c.followups = [];
-        c.followups.unshift({
-            id: Date.now(),
-            date: date,
-            time: time,
-            note: note,
-            status: status,
-        });
-        saveResellerCustomers(customers, c);
-    }
-
-    closeScheduleFollowupModal();
-    renderFollowupsTable();
-    if (currentActiveProfileCustomer && c && String(currentActiveProfileCustomer.id) === String(c.id)) {
-        renderProfileFollowupsTab(c);
-        renderProfileTimelineTab(c);
-    }
-    showWsToast('Follow-up task scheduled for ' + (c ? c.name : 'Customer') + '!');
-}
-
-function markFollowupCompleted(custId, fId) {
-    var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
-        return String(x.id) === String(custId);
-    });
-    if (c && c.followups) {
-        var f = c.followups.find(function (x) {
-            return String(x.id) === String(fId);
-        });
-        if (f) f.status = 'Completed';
-        saveResellerCustomers(customers, c);
-        renderFollowupsTable();
-        if (currentActiveProfileCustomer && String(currentActiveProfileCustomer.id) === String(c.id)) {
-            renderProfileFollowupsTab(c);
-            renderProfileTimelineTab(c);
-        }
-        showWsToast('Follow-up marked as completed!');
-    }
-}
-
-function deleteFollowupTask(custId, fId) {
-    var doDelete = function () {
-        var customers = getResellerCustomers();
-        var c = customers.find(function (x) {
-            return String(x.id) === String(custId);
-        });
-        if (c && c.followups) {
-            c.followups = c.followups.filter(function (x) {
-                return String(x.id) !== String(fId);
-            });
-            saveResellerCustomers(customers, c);
-            renderFollowupsTable();
-            if (currentActiveProfileCustomer && String(currentActiveProfileCustomer.id) === String(c.id)) {
-                renderProfileFollowupsTab(c);
-                renderProfileTimelineTab(c);
-            }
-            showWsToast('Follow-up reminder removed.');
-        }
-    };
-    if (typeof window.dtShowConfirmModal === 'function') {
-        window.dtShowConfirmModal('Are you sure you want to remove this follow-up reminder?', doDelete, {
-            title: 'Remove Reminder',
-            okText: 'Remove',
-        });
-    } else {
-        doDelete();
-    }
-}
-
-function sendCustomerWhatsAppFollowup(custId, customTaskNote) {
-    var customers = getResellerCustomers();
-    var c = customers.find(function (x) {
-        return String(x.id) === String(custId);
-    });
-    if (!c) return;
-
-    var phone = dtNormalizeWaPhone(c.whatsapp || c.mobile);
-    if (!phone) {
-        showWsToast('WhatsApp number not found for ' + c.name, 'error');
-        return;
-    }
-
-    var text = 'Namaste ' + c.name + '!\n\nHope you are doing well.';
-    if (customTaskNote) {
-        text += '\nRegarding our scheduled follow-up: ' + customTaskNote;
-    } else {
-        text += '\nFollowing up to share our latest festive Paithani & pure silk saree arrivals for your boutique!';
-    }
-    text +=
-        '\n\nFeel free to explore and let me know if you would like me to book your order today!\n— ' +
-        (window.b2bProfile && window.b2bProfile.name ? window.b2bProfile.name : 'Your Trusted Partner') +
-        " (DT Brand's Reseller)";
-
-    var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
-    window.open(url, '_blank', 'noopener,noreferrer');
-}
 
 // 14. Render Dashboard CRM Widgets
 function renderDashboardCrmWidgets() {
     var customers = getResellerCustomers();
 
-    // 1. Follow-ups widget
-    var fContainer = document.getElementById('dashFollowupsList');
-    if (fContainer) {
-        var allFollowups = [];
-        customers.forEach(function (c) {
-            (c.followups || []).forEach(function (f) {
-                if (f.status !== 'Completed') {
-                    allFollowups.push({ customer: c, task: f });
-                }
-            });
-        });
-
-        if (allFollowups.length === 0) {
-            fContainer.innerHTML =
-                '<div style="text-align:center; color:var(--ws-text-muted); font-size:0.75rem; padding:15px;">No pending follow-ups today.</div>';
-        } else {
-            fContainer.innerHTML = allFollowups
-                .map(function (item) {
-                    return `
-                            <div style="background:#FAF8F4; border:1px solid var(--ws-border); border-radius:8px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center;">
-                                <div>
-                                    <div style="font-weight:800; font-size:0.78rem;">${_dtEscB2b(item.customer.name)}</div>
-                                    <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(item.task.note)} &bull; <strong>${_dtEscB2b(item.task.date)}</strong></div>
-                                </div>
-                                <button class="ws-btn ws-btn-sm" onclick="sendCustomerWhatsAppMessage(${item.customer.id})" style="background:#15803D; color:#FFF; padding:2px 8px; font-size:0.68rem; display:inline-flex; align-items:center; gap:4px;">
-                                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                    <span>Chat</span>
-                                </button>
-                            </div>
-                        `;
-                })
-                .join('');
-        }
-    }
 
     // 2. Top Customers Leaderboard widget
     renderTopCustomersList('month');
@@ -7608,7 +7307,7 @@ function renderDashboardCrmWidgets() {
         rContainer.innerHTML = opps
             .slice(0, 3)
             .map(function (c) {
-                var daysText = 'Ready for reorder follow-up';
+                var daysText = 'Ready for reorder reminder';
                 if (c.lastOrder) {
                     var parsedLast = Date.parse(String(c.lastOrder).replace(' ', 'T'));
                     if (!isNaN(parsedLast)) {
@@ -8294,344 +7993,6 @@ function renderProfitLedger() {
     }
 }
 
-/* ── Follow-ups Table & Mobile Card Renderer ── */
-var currentFollowupFilter = 'all';
-var currentFollowupSearchQuery = '';
-
-function filterFollowups(filter, btn) {
-    currentFollowupFilter = filter || 'all';
-
-    // 1. Update active filter pills
-    var pills = document.querySelectorAll('#followupFilterPills .ws-filter-pill');
-    pills.forEach(function (p) {
-        p.classList.remove('active');
-    });
-    if (btn && btn.classList) {
-        btn.classList.add('active');
-    } else {
-        // Find matching pill by filter
-        var targetIdx = { all: 0, pending: 1, today: 2, completed: 3 }[filter] || 0;
-        if (pills[targetIdx]) pills[targetIdx].classList.add('active');
-    }
-
-    // 2. Update active KPI Card highlights
-    var kpiCards = {
-        all: document.getElementById('kpiCardAll'),
-        pending: document.getElementById('kpiCardPending'),
-        today: document.getElementById('kpiCardToday'),
-        completed: document.getElementById('kpiCardCompleted'),
-    };
-    Object.keys(kpiCards).forEach(function (k) {
-        if (kpiCards[k]) {
-            if (k === filter) {
-                kpiCards[k].classList.add('active-filter');
-            } else {
-                kpiCards[k].classList.remove('active-filter');
-            }
-        }
-    });
-
-    renderFollowupsTable();
-}
-
-function handleFollowupSearch(val) {
-    currentFollowupSearchQuery = (val || '').trim();
-    var clearBtn = document.getElementById('followupSearchClear');
-    if (clearBtn) clearBtn.style.display = currentFollowupSearchQuery ? 'block' : 'none';
-    renderFollowupsTable();
-}
-
-function clearFollowupSearch() {
-    var input = document.getElementById('followupSearchInput');
-    if (input) {
-        input.value = '';
-        input.focus();
-    }
-    var clearBtn = document.getElementById('followupSearchClear');
-    if (clearBtn) clearBtn.style.display = 'none';
-    currentFollowupSearchQuery = '';
-    renderFollowupsTable();
-}
-
-function renderFollowupsTable() {
-    var tbody = document.getElementById('crmFollowupsTbody');
-    var mobList = document.getElementById('crmFollowupsMobileList');
-    if (!tbody && !mobList) return;
-
-    var customers = getResellerCustomers();
-    var allFollowups = [];
-    var todayStr = dtLocalTodayStr();
-
-    var countTotal = 0;
-    var countPending = 0;
-    var countToday = 0;
-    var countCompleted = 0;
-
-    customers.forEach(function (c) {
-        (c.followups || []).forEach(function (f) {
-            allFollowups.push({ customer: c, task: f });
-            countTotal++;
-            if (f.status === 'Completed') {
-                countCompleted++;
-            } else {
-                countPending++;
-                if (f.date === todayStr) {
-                    countToday++;
-                }
-            }
-        });
-    });
-
-    // 1. Sync KPI Count Badges
-    var elStatTot = document.getElementById('statFollowupsTotal');
-    var elStatPend = document.getElementById('statFollowupsPending');
-    var elStatTod = document.getElementById('statFollowupsToday');
-    var elStatComp = document.getElementById('statFollowupsCompleted');
-    if (elStatTot) elStatTot.textContent = countTotal;
-    if (elStatPend) elStatPend.textContent = countPending;
-    if (elStatTod) elStatTod.textContent = countToday;
-    if (elStatComp) elStatComp.textContent = countCompleted;
-
-    // 2. Sync Filter Pill Count Badges
-    var elPillAll = document.getElementById('badgeCountAll');
-    var elPillPend = document.getElementById('badgeCountPending');
-    var elPillTod = document.getElementById('badgeCountToday');
-    var elPillComp = document.getElementById('badgeCountCompleted');
-    if (elPillAll) elPillAll.textContent = countTotal;
-    if (elPillPend) elPillPend.textContent = countPending;
-    if (elPillTod) elPillTod.textContent = countToday;
-    if (elPillComp) elPillComp.textContent = countCompleted;
-
-    // 3. Sync Sidebar Nav Due Badge & Customers KPI
-    var elDueKpiSync = document.getElementById('crmFollowupsDueVal');
-    if (elDueKpiSync) elDueKpiSync.textContent = countToday;
-    var navDueBadge = document.getElementById('navFollowupsDueBadge');
-    if (navDueBadge) {
-        if (countToday > 0) {
-            navDueBadge.textContent = countToday;
-            navDueBadge.style.display = 'inline-flex';
-        } else {
-            navDueBadge.style.display = 'none';
-        }
-    }
-
-    // 4. Apply Status & Search Filtering
-    var filtered = allFollowups.filter(function (item) {
-        // Status filter
-        if (currentFollowupFilter === 'pending' && item.task.status === 'Completed') return false;
-        if (currentFollowupFilter === 'completed' && item.task.status !== 'Completed') return false;
-        if (currentFollowupFilter === 'today' && (item.task.date !== todayStr || item.task.status === 'Completed'))
-            return false;
-
-        // Search query filter
-        if (currentFollowupSearchQuery) {
-            var q = currentFollowupSearchQuery.toLowerCase();
-            var matchName = (item.customer.name || '').toLowerCase().indexOf(q) !== -1;
-            var matchPhone =
-                (item.customer.mobile || '').indexOf(q) !== -1 || (item.customer.whatsapp || '').indexOf(q) !== -1;
-            var matchNote = (item.task.note || '').toLowerCase().indexOf(q) !== -1;
-            var matchCity = (item.customer.city || '').toLowerCase().indexOf(q) !== -1;
-            if (!matchName && !matchPhone && !matchNote && !matchCity) return false;
-        }
-
-        return true;
-    });
-
-    // Sort: Today and Pending first, then by date
-    filtered.sort(function (a, b) {
-        if (a.task.status === 'Completed' && b.task.status !== 'Completed') return 1;
-        if (a.task.status !== 'Completed' && b.task.status === 'Completed') return -1;
-        return (a.task.date || '').localeCompare(b.task.date || '');
-    });
-
-    // 5. Render Desktop Table
-    if (tbody) {
-        if (filtered.length === 0) {
-            tbody.innerHTML = `
-                        <tr>
-                            <td colspan="6" style="text-align:center; padding:38px 20px; color:#8C8072;">
-                                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" style="margin-bottom:8px; display:inline-block;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                <div style="font-weight:800; font-size:0.92rem; color:#1E293B;">No follow-up reminders found</div>
-                                <div style="font-size:0.76rem; color:#7D7162; margin-top:2px;">Try selecting another filter or schedule a new reminder.</div>
-                            </td>
-                        </tr>
-                    `;
-        } else {
-            tbody.innerHTML = filtered
-                .map(function (item) {
-                    var isCompleted = item.task.status === 'Completed';
-                    var isDueToday = item.task.date === todayStr && !isCompleted;
-                    var isOverdue = item.task.date < todayStr && !isCompleted;
-
-                    var statusBadgeHtml = '';
-                    if (isCompleted) {
-                        statusBadgeHtml =
-                            '<span class="crm-tag" style="background:#DCFCE7; color:#15803D; border:1px solid #86EFAC; font-weight:800; font-size:0.70rem; display:inline-flex; align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Completed</span>';
-                    } else if (isDueToday) {
-                        statusBadgeHtml =
-                            '<span class="crm-tag" style="background:#FFE4E6; color:#E11D48; border:1px solid #FDA4AF; font-weight:800; font-size:0.70rem; display:inline-flex; align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Due Today</span>';
-                    } else if (isOverdue) {
-                        statusBadgeHtml =
-                            '<span class="crm-tag" style="background:#FEF2F2; color:#DC2626; border:1px solid #FECACA; font-weight:800; font-size:0.70rem; display:inline-flex; align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Overdue</span>';
-                    } else {
-                        statusBadgeHtml =
-                            '<span class="crm-tag" style="background:#FEF3C7; color:#B45309; border:1px solid #FDE68A; font-weight:800; font-size:0.70rem; display:inline-flex; align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Pending</span>';
-                    }
-
-                    var formattedDate = item.task.date;
-                    try {
-                        var d = new Date(item.task.date);
-                        formattedDate = d.toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                        });
-                    } catch {
-                        /* keep raw task date if locale formatting fails */
-                    }
-
-                    return `
-                            <tr>
-                                <td>
-                                    <div class="ws-followup-date-box">
-                                        <div class="ws-followup-date-main">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2" style="display:inline-block;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                            <span>${formattedDate}</span>
-                                        </div>
-                                        <div class="ws-followup-time-tag">
-                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                            <span>${_dtEscB2b(item.task.time || '11:00 AM')}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="ws-followup-cust-name" onclick="openCustomerProfileModal(${Number(item.customer.id) || 0})" title="View Customer Profile">
-                                        <div class="ws-followup-avatar-initial">${_dtEscB2b((item.customer.name || 'C').charAt(0))}</div>
-                                        <div>
-                                            <div style="font-weight:800; color:#1E293B;">${_dtEscB2b(item.customer.name)}</div>
-                                            <div style="font-size:0.68rem; color:#7D7162; font-weight:600;">${_dtEscB2b(item.customer.city || '—')}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div style="font-size:0.78rem; font-weight:700; color:#1E293B; display:flex; align-items:center; gap:5px;">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-                                        <span>${_dtEscB2b(item.customer.mobile || '—')}</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="ws-followup-note-card">
-                                        ${_dtEscB2b(item.task.note || '')}
-                                    </div>
-                                </td>
-                                <td style="text-align:center;">${statusBadgeHtml}</td>
-                                <td style="text-align:center;">
-                                    <div style="display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap;">
-                                        <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${Number(item.customer.id) || 0}, '${_dtEscB2b(String(item.task.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" title="Send WhatsApp Message">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                            <span>WhatsApp</span>
-                                        </button>
-                                        ${
-                                            !isCompleted
-                                                ? `
-                                            <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Mark as Done">
-                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                                <span>Done</span>
-                                            </button>
-                                        `
-                                                : ''
-                                        }
-                                        <button type="button" class="ws-btn-action-icon danger" onclick="deleteFollowupTask(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Delete Reminder" style="background:transparent; border:none; color:#DC2626; cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center;">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        `;
-                })
-                .join('');
-        }
-    }
-
-    // 6. Render Mobile Responsive Cards
-    if (mobList) {
-        if (filtered.length === 0) {
-            mobList.innerHTML = `
-                        <div style="text-align:center; padding:30px 16px; background:#FFFFFF; border:1.5px solid #EFE6D5; border-radius:14px; color:#8C8072;">
-                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" style="margin-bottom:8px; display:inline-block;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                            <div style="font-weight:800; font-size:0.92rem; color:#1E293B;">No follow-ups found</div>
-                            <div style="font-size:0.76rem; color:#7D7162; margin-top:2px;">Try another filter or schedule a new reminder.</div>
-                        </div>
-                    `;
-        } else {
-            mobList.innerHTML = filtered
-                .map(function (item) {
-                    var isCompleted = item.task.status === 'Completed';
-                    var isDueToday = item.task.date === todayStr && !isCompleted;
-                    var cardClass = isCompleted ? 'completed' : isDueToday ? 'today' : 'pending';
-
-                    var formattedDate = item.task.date;
-                    try {
-                        var d = new Date(item.task.date);
-                        formattedDate = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-                    } catch {
-                        /* keep raw task date if locale formatting fails */
-                    }
-
-                    var dueBadge = isDueToday ? 'Due Today' : isCompleted ? 'Completed' : formattedDate;
-
-                    return `
-                            <div class="ws-mobile-followup-card ${cardClass}">
-                                <div class="ws-mobile-followup-top">
-                                    <span class="ws-mobile-followup-due">
-                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A681F" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                        <span>${_dtEscB2b(dueBadge)} &bull; ${_dtEscB2b(item.task.time || '11:00 AM')}</span>
-                                    </span>
-                                    <span style="font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:6px; ${isCompleted ? 'background:#DCFCE7; color:#15803D;' : isDueToday ? 'background:#FFE4E6; color:#E11D48;' : 'background:#FEF3C7; color:#B45309;'}">
-                                        ${_dtEscB2b(item.task.status)}
-                                    </span>
-                                </div>
-                                <div class="ws-mobile-followup-cust" onclick="openCustomerProfileModal(${Number(item.customer.id) || 0})">
-                                    <div class="ws-followup-avatar-initial">${_dtEscB2b((item.customer.name || 'C').charAt(0))}</div>
-                                    <div>
-                                        <div style="font-weight:800; font-size:0.90rem; color:#1E293B;">${_dtEscB2b(item.customer.name)}</div>
-                                        <div style="font-size:0.72rem; color:#7D7162; font-weight:600;">Tel: ${_dtEscB2b(item.customer.mobile || '—')} &bull; ${_dtEscB2b(item.customer.city || '—')}</div>
-                                    </div>
-                                </div>
-                                <div class="ws-mobile-followup-note">
-                                    ${_dtEscB2b(item.task.note || '')}
-                                </div>
-                                <div class="ws-mobile-followup-actions">
-                                    <button type="button" class="ws-btn-followup-wa" onclick="sendCustomerWhatsAppFollowup(${Number(item.customer.id) || 0}, '${_dtEscB2b(String(item.task.note || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                        <span>WhatsApp Chat</span>
-                                    </button>
-                                    ${
-                                        !isCompleted
-                                            ? `
-                                        <button type="button" class="ws-btn-followup-done" onclick="markFollowupCompleted(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                            <span>Mark Done</span>
-                                        </button>
-                                    `
-                                            : `
-                                        <button type="button" class="ws-btn-followup-done" style="background:#F1F5F9; border-color:#CBD5E1; color:#64748B !important; cursor:default; display:inline-flex; align-items:center; gap:4px;">
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                            <span>Done</span>
-                                        </button>
-                                    `
-                                    }
-                                    <button type="button" class="ws-btn-action-icon danger" onclick="deleteFollowupTask(${Number(item.customer.id) || 0}, ${Number(item.task.id) || 0})" title="Delete Reminder" aria-label="Delete Reminder" style="background:#FEF2F2; border:1px solid #FECACA; color:#DC2626; cursor:pointer; padding:6px 9px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                })
-                .join('');
-        }
-    }
-}
 
 /* ── Recommendations Center Renderer ── */
 /* ── Tailored Recommendation Engine ── */
@@ -9250,17 +8611,6 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.openAddNoteModal = openAddNoteModal;
     window.closeAddNoteModal = closeAddNoteModal;
     window.handleSaveNoteSubmit = handleSaveNoteSubmit;
-    window.openScheduleFollowupModal = openScheduleFollowupModal;
-    window.closeScheduleFollowupModal = closeScheduleFollowupModal;
-    window.handleSaveFollowupSubmit = handleSaveFollowupSubmit;
-    window.markFollowupCompleted = markFollowupCompleted;
-    window.deleteFollowupTask = deleteFollowupTask;
-    window.sendCustomerWhatsAppFollowup = sendCustomerWhatsAppFollowup;
-    window.setFollowupDatePreset = setFollowupDatePreset;
-    window.insertFollowupTaskPrompt = insertFollowupTaskPrompt;
-    window.filterFollowups = filterFollowups;
-    window.handleFollowupSearch = handleFollowupSearch;
-    window.clearFollowupSearch = clearFollowupSearch;
     window.renderDashboardCrmWidgets = renderDashboardCrmWidgets;
     window.renderTopCustomersList = renderTopCustomersList;
     window.switchTopCustomersPeriod = switchTopCustomersPeriod;
@@ -9276,7 +8626,6 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.openResellerNotificationsModal = openResellerNotificationsModal;
     window.closeResellerNotificationsModal = closeResellerNotificationsModal;
     window.renderProfitLedger = renderProfitLedger;
-    window.renderFollowupsTable = renderFollowupsTable;
     window.populateRecommendationSelect = populateRecommendationSelect;
     window.generateCustomerRecommendations = generateCustomerRecommendations;
     window.pitchProductToCustomerWhatsApp = pitchProductToCustomerWhatsApp;
