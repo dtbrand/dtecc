@@ -125,6 +125,15 @@
 
         if (!wrap) return;
 
+        var escCd = function(s) {
+            return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        };
+        var safeCdImg = function(u) {
+            var s = String(u || '').trim();
+            if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+            return '/assets/images/no-image.svg';
+        };
+
         window.cartState = loadCart();
         var items = window.cartState || [];
         var footer = document.querySelector('.cd-footer');
@@ -144,14 +153,6 @@
 
             var fullList = products.slice(0, 6);
 
-            var escCd = function(s) {
-                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-            };
-            var safeCdImg = function(u) {
-                var s = String(u || '').trim();
-                if (/^(?:\/(?!\/)|https?:\/\/)/i.test(s)) return s;
-                return '/assets/images/no-image.svg';
-            };
             var sliderCardsHtml = fullList.map(function(p) {
                 var imgSrc = safeCdImg(p.image || p.img);
                 var safeName = escCd(p.name || 'Ethnic Attire');
@@ -224,9 +225,6 @@
             if (footer) footer.style.display = 'flex';
             var html = '';
             var totalPrice = 0;
-            var escCd = function(s) {
-                return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-            };
             var liveCatList = (Array.isArray(window.allProducts) && window.allProducts.length ? window.allProducts : []) ||
                 (Array.isArray(window.shopProductsData) ? window.shopProductsData : []);
             items.forEach(function(item, idx) {

@@ -1778,7 +1778,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/modals\.js(?:\?[^"']*)?/g,
         '/assets/js/modals.js?v=mod2');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-cart-drawer.js?v=ex7');
+        '/assets/js/dt-shared-cart-drawer.js?v=ex8');
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
