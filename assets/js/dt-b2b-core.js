@@ -4487,7 +4487,7 @@
         var ordNo = String(orderObj.order_number || orderObj.id || '').trim();
         var act = getOrderLifecycleAction(orderObj);
         var reqType = 'Return';
-        var reasons = ['Damaged / Defective Piece', 'Wrong Color / Size Received', 'Incomplete Full Set', 'Quality Issue'];
+        var reasons = ['Damaged / Defective Piece', 'Wrong Color / Size Received', 'Incomplete Full Set'];
         var selectedReason = reasons[0];
         var bd = document.createElement('div');
         bd.id = 'dtLifecycleModalBd';
@@ -4499,8 +4499,8 @@
             (act.hint ? ' &bull; <strong style="color:#0f766e;">' + esc(act.hint) + '</strong>' : '') +
             '</div></div><button type="button" class="dt-lc-close" aria-label="Close">&times;</button></div>' +
             '<div class="dt-lc-toggle-row">' +
-            '<button type="button" class="dt-lc-seg is-active" data-type="Return">Return &amp; Refund</button>' +
-            '<button type="button" class="dt-lc-seg" data-type="Exchange">Exchange Piece/Set</button>' +
+            '<button type="button" class="dt-lc-seg" data-type="Return">Return</button>' +
+            '<button type="button" class="dt-lc-seg" data-type="Exchange">Exchange</button>' +
             '</div>' +
             '<div class="dt-lc-lbl">Select Reason</div>' +
             '<div class="dt-lc-chips">' +
