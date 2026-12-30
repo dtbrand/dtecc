@@ -1823,6 +1823,7 @@ ${pdpBootstrapLines}
             '.ws-modal-overlay:not(.active),' +
             '.dt-bk-overlay:not(.active),' +
             '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
+            '.ws-header:not(.mobile-search-active) .ws-mobile-search-overlay{display:none!important;}' +
             '.ws-stat-box,.ws-analytics-card,.ws-tab-pane.active{opacity:1!important;transform:none!important;animation:none!important;}' +
             '</style>',
         '<style id="dtInstantSplashCss">' +
@@ -1939,7 +1940,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
         '/assets/css/retailer.css?v=lc10');
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
-        '/assets/css/wholesale.css?v=lc10');
+        '/assets/css/wholesale.css?v=lc11');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc41');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
