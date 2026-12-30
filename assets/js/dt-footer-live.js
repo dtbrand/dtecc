@@ -189,9 +189,7 @@
 
         var contentP = fetch('/api/content.php', { cache: 'default', credentials: 'same-origin' })
             .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
+                return r.ok ? r.json().catch(function () { return null; }) : null;
             })
             .catch(function () {
                 return null;
@@ -200,11 +198,9 @@
         var productsP =
             Array.isArray(window.allProducts) && window.allProducts.length > 0 && window.DT_LIVE_ACTIVE_PRODUCT_IDS
                 ? Promise.resolve({ success: true, products: window.allProducts })
-                : fetch('/api/products.php', { cache: 'no-store', credentials: 'same-origin' })
+                : fetch('/api/products.php', { cache: 'default', credentials: 'same-origin' })
                       .then(function (r) {
-                          return r.json().catch(function () {
-                              return null;
-                          });
+                          return r.ok ? r.json().catch(function () { return null; }) : null;
                       })
                       .catch(function () {
                           return null;
@@ -212,9 +208,7 @@
 
         var categoriesP = fetch('/api/categories.php', { cache: 'default', credentials: 'same-origin' })
             .then(function (r) {
-                return r.json().catch(function () {
-                    return null;
-                });
+                return r.ok ? r.json().catch(function () { return null; }) : null;
             })
             .catch(function () {
                 return null;

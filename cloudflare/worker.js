@@ -1766,7 +1766,7 @@ ${pdpBootstrapLines}
     html = html.replace(/<body([^>]*)>/i, `<body$1>\n${instantSplashBody}`);
     // Immutable JS assets need a new URL on every exported storefront surface.
     html = html.replace(/\/assets\/js\/dt-shared-checkout-modal\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-checkout-modal.js?v=upi12');
+        '/assets/js/dt-shared-checkout-modal.js?v=upi13');
     html = html.replace(/\/assets\/js\/dt-shared-quick-view\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-quick-view.js?v=ex5');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
@@ -1792,7 +1792,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-b2b-core\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-b2b-core.js?v=wlt18');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
-        '/assets/js/reseller.js?v=lc18');
+        '/assets/js/reseller.js?v=lc19');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
         '/assets/js/retailer.js?v=lc17');
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
@@ -1802,7 +1802,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-reels.js?v=v4i');
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-footer-live.js?v=fl2');
+        '/assets/js/dt-footer-live.js?v=fl3');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-reels.css?v=v4b');
     if (!html.includes('dt-storefront-live.js')) {

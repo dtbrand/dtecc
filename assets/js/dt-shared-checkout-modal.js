@@ -710,6 +710,8 @@
                             : 'Nil';
                     }
                     if (grandTotalEl) grandTotalEl.textContent = '₹' + Number(pr.total_amount || 0).toLocaleString('en-IN');
+                    window._coLiveQuoteTotal = Number(pr.total_amount || 0);
+                    window._coLiveQuoteSig = qSig;
                 }).catch(function() {}).finally(function() {
                     if (qSeq === window._coQuoteSeq) {
                         window._coPendingQuoteSig = '';
@@ -863,6 +865,15 @@
         var afterDisc = Math.max(0, subtotal - appliedDiscountAmount);
         var shippingFee = (subtotal > 0 && afterDisc < FREE_SHIPPING_THRESHOLD) ? STANDARD_SHIPPING_RATE : 0;
         var grandTotal = afterDisc + shippingFee;
+        var liveQSigNow = JSON.stringify({
+            items: cart.map(function(it) { return [it.id || it.product_id || '', it.variant_id || it.color || '', it.size || '', parseInt(it.qty || it.quantity || 1, 10) || 1]; }),
+            coupon: appliedCouponCode || '',
+            method: activePaymentMethod || '',
+            state: state || ''
+        });
+        if (window._coLiveQuoteSig === liveQSigNow && Number(window._coLiveQuoteTotal) > 0) {
+            grandTotal = Number(window._coLiveQuoteTotal);
+        }
 
         // Reuse active session order number & idempotency key ONLY when items/address/coupon are unchanged
         var nextAttemptSig = JSON.stringify({
@@ -1266,9 +1277,24 @@
         };
         el('dtUpiReopen').onclick = async function() {
             var w = upiWatch;
+            var btn = this;
             if (!w || w.order.reviewOnly || w.saving || w.state !== 'awaiting_utr' || !w.open) return;
-            if (!window.confirm('Show the QR only if the previous attempt was not debited. Continue?')) return;
-            this.disabled = true;
+            var proceed = true;
+            if (typeof window.dtShowConfirmModal === 'function') {
+                proceed = await new Promise(function(resolve) {
+                    var settled = false;
+                    var done = function(val) { if (!settled) { settled = true; resolve(!!val); } };
+                    window.dtShowConfirmModal(
+                        'Show the QR only if the previous attempt was not debited. Continue?',
+                        function() { done(true); },
+                        { title: 'Show UPI QR Again', onCancel: function() { done(false); } }
+                    );
+                });
+            } else {
+                proceed = window.confirm('Show the QR only if the previous attempt was not debited. Continue?');
+            }
+            if (!proceed || w !== upiWatch || !w.open || w.state !== 'awaiting_utr') return;
+            btn.disabled = true;
             try {
                 var reopenCsrf = (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')) || window.DT_CSRF_TOKEN || window.DT_ADMIN_CSRF_TOKEN || '';
                 var res = await fetch('/api/payment/create_order.php', {
@@ -1282,7 +1308,7 @@
                 showUpiLinks(w, result.data, false);
             } catch {
                 if (w === upiWatch) setReviewMessage('Unable to show the QR. Check the existing order or contact support.');
-            } finally { this.disabled = false; }
+            } finally { btn.disabled = false; }
         };
     }
 

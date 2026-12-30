@@ -7319,23 +7319,70 @@ function bulkWhatsAppCustomers() {
     }
     var customers = getResellerCustomers();
     var selected = customers.filter(function (c) {
-        return selectedCustomerIds.has(c.id);
+        return selectedCustomerIds.has(c.id) && String(c.whatsapp || c.mobile || '').replace(/[^0-9]/g, '').length >= 10;
     });
-    var sendMsg = function (msg) {
+    if (!selected.length) {
+        showWsToast('Selected customers do not have valid 10-digit WhatsApp numbers.', 'error');
+        return;
+    }
+    var openQueue = function (msg) {
         if (!msg) return;
-        var first = selected[0];
-        var cleanPhone = first.whatsapp || first.mobile;
-        cleanPhone = cleanPhone.replace(/[^0-9]/g, '');
-        if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
-        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
-        showWsToast(' Opened WhatsApp broadcast for ' + selected.length + ' selected customers!');
+        if (selected.length === 1) {
+            var one = selected[0];
+            var p1 = String(one.whatsapp || one.mobile || '').replace(/[^0-9]/g, '');
+            if (p1.length === 10) p1 = '91' + p1;
+            window.open('https://api.whatsapp.com/send?phone=' + p1 + '&text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+            showWsToast('Opened WhatsApp for ' + (one.name || 'customer') + '.');
+            return;
+        }
+        var old = document.getElementById('dtResellerWaQueueModal');
+        if (old) old.remove();
+        var modal = document.createElement('div');
+        modal.id = 'dtResellerWaQueueModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:10000040;background:rgba(17,24,39,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+        var card = document.createElement('div');
+        card.style.cssText = 'width:100%;max-width:460px;max-height:82vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.28);font-family:inherit;';
+        var sentSet = new Set();
+        var rowsHtml = selected.map(function (c, i) {
+            var ph = String(c.whatsapp || c.mobile || '').replace(/[^0-9]/g, '');
+            if (ph.length === 10) ph = '91' + ph;
+            var href = 'https://api.whatsapp.com/send?phone=' + ph + '&text=' + encodeURIComponent(msg.replace(/\{name\}/gi, c.name || 'Partner'));
+            return '<div data-wa-idx="' + i + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #F1ECE1;">' +
+                '<div style="min-width:0;"><div style="font-size:0.86rem;font-weight:700;color:#181512;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _dtEscB2b(c.name || 'Customer') + '</div>' +
+                '<div style="font-size:0.75rem;color:#6B7280;">+' + _dtEscB2b(ph) + '</div></div>' +
+                '<a href="' + _dtEscB2b(href) + '" target="_blank" rel="noopener noreferrer" data-wa-send="' + i + '" style="flex-shrink:0;padding:7px 12px;border-radius:8px;background:#16A34A;color:#fff;font-size:0.78rem;font-weight:700;text-decoration:none;">Send</a>' +
+            '</div>';
+        }).join('');
+        card.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#18130D;color:#FAF5E8;">' +
+                '<div><div style="font-size:0.9rem;font-weight:800;">WhatsApp Broadcast Queue</div><div id="dtWaQueueProg" style="font-size:0.74rem;color:#E7CC7D;">Sent 0 / ' + selected.length + '</div></div>' +
+                '<button type="button" id="dtWaQueueClose" style="background:none;border:0;color:#FAF5E8;font-size:1.3rem;cursor:pointer;line-height:1;">&times;</button>' +
+            '</div>' +
+            '<div style="padding:8px 14px;background:#FAF6EA;border-bottom:1px solid #E5D4A1;font-size:0.74rem;color:#6E5116;">Tap <strong>Send</strong> for each buyer one-by-one (avoids browser popup blocking). Supports <code>{name}</code>.</div>' +
+            '<div style="overflow-y:auto;flex:1;">' + rowsHtml + '</div>';
+        modal.appendChild(card);
+        document.body.appendChild(modal);
+        card.querySelector('#dtWaQueueClose').onclick = function () { modal.remove(); };
+        modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.remove(); });
+        card.addEventListener('click', function (ev) {
+            var a = ev.target && ev.target.closest ? ev.target.closest('[data-wa-send]') : null;
+            if (!a) return;
+            var idx = a.getAttribute('data-wa-send');
+            sentSet.add(idx);
+            a.textContent = 'Opened ✓';
+            a.style.background = '#6B7280';
+            var prog = card.querySelector('#dtWaQueueProg');
+            if (prog) prog.textContent = 'Sent ' + sentSet.size + ' / ' + selected.length;
+        });
     };
     var defMsg =
-        'Namaste! Check out our latest festive saree catalogue at exclusive reseller discounts: https://jaihanumantex.in/shop.php';
+        'Namaste {name}! Check out our latest festive saree catalogue at exclusive reseller discounts: https://jaihanumantex.in/shop.php';
     if (typeof window.dtShowPromptModal === 'function') {
-        window.dtShowPromptModal('Enter WhatsApp broadcast message template:', defMsg, sendMsg, {
+        window.dtShowPromptModal('Enter WhatsApp broadcast message template (use {name} for buyer name):', defMsg, openQueue, {
             title: 'WhatsApp Broadcast Template',
         });
+    } else {
+        openQueue(defMsg);
     }
 }
 window.bulkWhatsAppCustomers = bulkWhatsAppCustomers;
