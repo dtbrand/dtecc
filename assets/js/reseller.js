@@ -5481,13 +5481,28 @@ function selectQoCustomer(custId) {
     if (card) card.style.display = 'flex';
 }
 
+function toggleQoAddressEditor(forceShow) {
+    var wrap = document.getElementById('qoAddrFieldsWrap');
+    var btn = document.getElementById('qoAddrToggleBtn');
+    if (!wrap) return;
+    var show = typeof forceShow === 'boolean' ? forceShow : wrap.style.display === 'none';
+    wrap.style.display = show ? 'block' : 'none';
+    if (btn) btn.textContent = show ? 'Hide Address' : 'Change Address';
+}
+
 function resetQoCustomerSelection() {
     var select = document.getElementById('qoCustomerSelect');
     if (select) select.value = '';
     var searchRow = document.getElementById('qoCustSearchRow');
     var card = document.getElementById('qoSelectedCustCard');
     var input = document.getElementById('qoCustomerSearchInput');
+    var pill = document.getElementById('qoSavedAddrPill');
+    var wrap = document.getElementById('qoAddrFieldsWrap');
+    var toggleBtn = document.getElementById('qoAddrToggleBtn');
     if (card) card.style.display = 'none';
+    if (pill) pill.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+    if (toggleBtn) toggleBtn.style.display = 'none';
     if (searchRow) searchRow.style.display = 'flex';
     if (input) input.value = '';
     clearQoCustomerSearch();
@@ -5498,14 +5513,39 @@ function handleQoCustomerChange(custId) {
         return Number(x.id) === Number(custId);
     });
     if (!c) return;
+    var addr = String(c.address || '').trim();
+    var city = String(c.city || '').trim();
+    var state = String(c.state || '').trim();
+    var pin = String(c.pincode || '').trim();
     var addrEl = document.getElementById('qoShippingAddress');
     var cityEl = document.getElementById('qoShipCity');
     var stateEl = document.getElementById('qoShipState');
     var pinEl = document.getElementById('qoShipPincode');
-    if (addrEl) addrEl.value = String(c.address || '').trim();
-    if (cityEl) cityEl.value = String(c.city || '').trim();
-    if (stateEl) stateEl.value = String(c.state || '').trim();
-    if (pinEl) pinEl.value = String(c.pincode || '').trim();
+    if (addrEl) addrEl.value = addr;
+    if (cityEl) cityEl.value = city;
+    if (stateEl) stateEl.value = state;
+    if (pinEl) pinEl.value = pin;
+
+    var hasSavedAddr = Boolean(addr);
+    var pill = document.getElementById('qoSavedAddrPill');
+    var summary = document.getElementById('qoSavedAddrSummary');
+    var wrap = document.getElementById('qoAddrFieldsWrap');
+    var toggleBtn = document.getElementById('qoAddrToggleBtn');
+    if (hasSavedAddr) {
+        var tail = [city, state].filter(Boolean).join(', ');
+        if (pin) tail = tail ? tail + ' - ' + pin : pin;
+        if (summary) summary.textContent = 'Saved address: ' + [addr, tail].filter(Boolean).join(', ');
+        if (pill) pill.style.display = 'flex';
+        if (wrap) wrap.style.display = 'none';
+        if (toggleBtn) {
+            toggleBtn.style.display = 'inline-flex';
+            toggleBtn.textContent = 'Change Address';
+        }
+    } else {
+        if (pill) pill.style.display = 'none';
+        if (wrap) wrap.style.display = 'block';
+        if (toggleBtn) toggleBtn.style.display = 'none';
+    }
 }
 
 // Product Search & Multi-Item Builder
@@ -5603,7 +5643,7 @@ function addQoProduct(prodId) {
     var cost = qoProductCost(p, initialVar);
     var mrp = qoProductMrp(p, initialVar);
 
-    _qoState.items.push({
+    var newItem = {
         uid: _qoState.nextUid++,
         product: p,
         variants: vars,
@@ -5612,10 +5652,45 @@ function addQoProduct(prodId) {
         selectedVariant: initialVar,
         qty: getQoMinQty(p),
         sellPrice: mrp > cost && cost > 0 ? String(mrp) : '',
-    });
+    };
+    _qoState.items.push(newItem);
 
     renderQoItemsList();
     hideQoProductSearch();
+
+    // Fallback hydrator: if cached catalog row lacked variants/photos, fetch live D1 variants immediately
+    if (vars.length === 0 && Number(p.id) > 0 && typeof fetch === 'function') {
+        var targetUid = newItem.uid;
+        fetch('/api/products.php?id=' + encodeURIComponent(p.id), { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
+            .then(function (res) {
+                var liveP = res && (res.product || (Array.isArray(res.products) && res.products[0]));
+                if (!liveP || !Array.isArray(liveP.variants) || liveP.variants.length === 0) return;
+                p.variants = liveP.variants;
+                if (liveP.color_hex_map) p.color_hex_map = liveP.color_hex_map;
+                var activeVars = getQoVariants(p);
+                var liveIt = _qoState.items.find(function (x) { return Number(x.uid) === Number(targetUid); });
+                if (!liveIt || activeVars.length === 0) return;
+                liveIt.variants = activeVars;
+                var match =
+                    activeVars.find(function (v) {
+                        return liveIt.selectedColor &&
+                            String(v.color_name || v.color || '').trim().toLowerCase() === liveIt.selectedColor.toLowerCase();
+                    }) ||
+                    activeVars.find(function (v) { return (parseInt(v.stock_qty, 10) || 0) > 0; }) ||
+                    activeVars[0];
+                if (match) {
+                    liveIt.selectedVariant = match;
+                    liveIt.selectedColor = String(match.color_name || match.color || liveIt.selectedColor).trim();
+                    liveIt.selectedSize = String(match.size_name || match.size || '').trim();
+                    var mc = qoProductCost(p, match);
+                    var mm = qoProductMrp(p, match);
+                    if (!liveIt.sellPrice && mm > mc && mc > 0) liveIt.sellPrice = String(mm);
+                }
+                renderQoItemsList();
+            })
+            .catch(function () {});
+    }
 }
 
 function selectQoProduct(prodId) {
@@ -5905,10 +5980,12 @@ function renderQoItemsList() {
                 '<input type="number" id="qoItemQty_' + it.uid + '" class="ws-qo-step-input" min="1" value="' + it.qty + '" inputmode="numeric" oninput="setQoItemQty(' + it.uid + ', this.value)">' +
                 '<button type="button" class="ws-qo-step-btn" onclick="stepQoItemQty(' + it.uid + ',1)" aria-label="Increase">+</button>' +
                 '</div></div>' +
-                '<div><span class="ws-qo-ctrl-lbl">Cost / Pc</span>' +
-                '<input type="number" class="ws-qo-mini-input" value="' + (cost > 0 ? cost : '') + '" readonly placeholder="—"></div>' +
-                '<div><span class="ws-qo-ctrl-lbl">Sell / Pc *</span>' +
-                '<input type="number" id="qoItemSell_' + it.uid + '" class="ws-qo-mini-input" min="1" step="1" value="' + _dtEscB2b(it.sellPrice) + '" placeholder="Enter ₹" oninput="setQoItemSellPrice(' + it.uid + ', this.value)"></div>' +
+                '<div><span class="ws-qo-ctrl-lbl">Your Cost</span>' +
+                '<div class="ws-qo-price-wrap"><span class="ws-qo-rupee">₹</span>' +
+                '<input type="number" class="ws-qo-mini-input" value="' + (cost > 0 ? cost : '') + '" readonly placeholder="—"></div></div>' +
+                '<div><span class="ws-qo-ctrl-lbl">Sell Price *</span>' +
+                '<div class="ws-qo-price-wrap"><span class="ws-qo-rupee">₹</span>' +
+                '<input type="number" id="qoItemSell_' + it.uid + '" class="ws-qo-mini-input" min="1" step="1" value="' + _dtEscB2b(it.sellPrice) + '" placeholder="Enter price" oninput="setQoItemSellPrice(' + it.uid + ', this.value)"></div></div>' +
                 '</div>' +
                 '<div id="qoItemProfit_' + it.uid + '" class="ws-qo-item-profit-bar ' + pBarCls + '">' + pBarHtml + '</div>' +
                 '</div>'
@@ -8274,6 +8351,7 @@ window.closeWsOrderModal = closeWsOrderModal;
     window.resetQoForNewOrder = resetQoForNewOrder;
     window.copyQoOrderNumber = copyQoOrderNumber;
     window.sendQoOrderWhatsApp = sendQoOrderWhatsApp;
+    window.toggleQoAddressEditor = toggleQoAddressEditor;
     window.handleQuickOrderSubmit = handleQuickOrderSubmit;
     window.openRepeatOrderModal = openRepeatOrderModal;
     window.closeRepeatOrderModal = closeRepeatOrderModal;

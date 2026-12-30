@@ -9543,93 +9543,146 @@ svg.ws-smart-input-icon,
     letter-spacing: 0;
     font-size: 0.72rem;
 }
-/* Colour Photo Swatch Cards (Myntra/Meesho style!) */
+/* Colour Photo Swatch Cards (Myntra/Meesho style with crisp legibility!) */
 .ws-qo-photo-swatches {
     display: flex;
-    gap: 7px;
+    gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 5px;
+    padding: 2px 2px 6px;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.ws-qo-photo-swatches::-webkit-scrollbar {
+    display: none;
 }
 .ws-qo-photo-swatch {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 60px;
-    padding: 3px;
-    border-radius: 9px;
-    border: 1.5px solid #e5dcc8;
-    background: #ffffff;
+    display: block;
+    width: 62px;
+    height: 76px;
+    padding: 0;
+    border-radius: 10px;
+    border: 2px solid #e5dcc8;
+    background: #f6f1e7;
     cursor: pointer;
     flex-shrink: 0;
-    transition: all 0.15s ease;
+    overflow: hidden;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.ws-qo-photo-swatch:active {
+    transform: scale(0.96);
 }
 .ws-qo-photo-swatch img {
-    width: 52px;
-    height: 62px;
-    border-radius: 6px;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     object-position: top center;
     display: block;
     background: #f6f1e7;
 }
 .ws-qo-photo-swatch-fallback {
-    width: 52px;
-    height: 62px;
-    border-radius: 6px;
-    border: 1px solid rgba(0, 0, 0, 0.14);
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 .ws-qo-photo-swatch-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px 3px 3px;
+    background: linear-gradient(180deg, rgba(20, 16, 12, 0) 0%, rgba(20, 16, 12, 0.84) 72%);
     font-size: 0.56rem;
     font-weight: 800;
-    color: #3f382f;
+    color: #ffffff;
     text-align: center;
-    line-height: 1.15;
-    margin-top: 3px;
-    max-width: 54px;
+    line-height: 1.1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .ws-qo-photo-swatch.active {
-    border-color: #8a681f;
-    background: #fef3c7;
-    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.3);
+    border-color: #059669;
+    box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.28);
 }
 .ws-qo-photo-swatch.active::after {
     content: '✓';
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 16px;
-    height: 16px;
+    top: 4px;
+    right: 4px;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
-    background: #8a681f;
+    background: #059669;
     color: #ffffff;
-    font-size: 0.62rem;
+    font-size: 0.64rem;
     font-weight: 900;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
 }
 .ws-qo-photo-swatch:disabled {
-    opacity: 0.42;
+    opacity: 0.45;
     cursor: not-allowed;
 }
 .ws-qo-oos-tag {
     position: absolute;
-    bottom: 20px;
+    top: 4px;
     left: 4px;
-    right: 4px;
-    background: rgba(185, 28, 28, 0.88);
+    background: rgba(185, 28, 28, 0.92);
     color: #fff;
-    font-size: 0.52rem;
+    font-size: 0.5rem;
     font-weight: 900;
     text-align: center;
-    border-radius: 3px;
-    padding: 1px 0;
+    border-radius: 4px;
+    padding: 1px 4px;
+}
+.ws-qo-price-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.ws-qo-rupee {
+    position: absolute;
+    left: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #8a681f;
+    pointer-events: none;
+}
+.ws-qo-price-wrap .ws-qo-mini-input {
+    padding-left: 19px !important;
+    height: 38px !important;
+}
+.ws-qo-saved-addr-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: #065f46;
+    line-height: 1.3;
+}
+.ws-qo-saved-addr-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ws-qo-addr-toggle-btn {
+    border: 1px solid #d4af37;
+    background: #fffbeb;
+    color: #7a5812;
+    font-size: 0.66rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    min-height: 26px;
 }
 .ws-qo-size-row {
     display: flex;

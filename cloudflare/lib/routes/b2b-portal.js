@@ -19,6 +19,7 @@ import {
     normalizeProduct,
     pushNotification,
     readRequestBody,
+    resolveVariantPrice,
     submitWalletRequest,
     verifyPassword,
 } from '../utils.js';
@@ -367,9 +368,74 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
                 : Promise.resolve({ results: [] }),
         ]);
         const orders = await enrichB2bOrders(env, ordRes.results || []);
-        const liveProducts = (prodRows.results || [])
-            .filter((r) => !(channel === 'reseller' && String(r.selling_type || '').toLowerCase() === 'full_set'))
-            .map((r) => normalizeProduct(r, channel));
+        const filteredRawProds = (prodRows.results || []).filter(
+            (r) => !(channel === 'reseller' && String(r.selling_type || '').toLowerCase() === 'full_set')
+        );
+        const liveProducts = filteredRawProds.map((r) => normalizeProduct(r, channel));
+        if (filteredRawProds.length > 0) {
+            const rawByPid = new Map(filteredRawProds.map((r) => [Number(r.id), r]));
+            const pIds = filteredRawProds.map((r) => Number(r.id)).filter((n) => n > 0);
+            const varsByPid = new Map();
+            for (let i = 0; i < pIds.length; i += 80) {
+                const chunk = pIds.slice(i, i + 80);
+                const ph = chunk.map(() => '?').join(',');
+                const vRes = await env.DB.prepare(
+                    `SELECT pv.*, pc.name AS joined_color_name, pc.hex_code AS joined_color_hex, ps.name AS joined_size_name
+                     FROM product_variants pv
+                     LEFT JOIN product_colors pc ON pc.id = pv.color_id
+                     LEFT JOIN product_sizes ps ON ps.id = pv.size_id
+                     WHERE pv.product_id IN (${ph})
+                     ORDER BY pv.product_id ASC, pv.id ASC`
+                )
+                    .bind(...chunk)
+                    .all()
+                    .catch(() => ({ results: [] }));
+                for (const v of vRes.results || []) {
+                    const pid = Number(v.product_id || 0);
+                    if (!varsByPid.has(pid)) varsByPid.set(pid, []);
+                    varsByPid.get(pid).push(v);
+                }
+            }
+            for (const prod of liveProducts) {
+                const pid = Number(prod.id || 0);
+                const rawP = rawByPid.get(pid) || prod;
+                const colorHexMap = {};
+                const variantColors = [];
+                const variantSizes = [];
+                const normalizedVariants = (varsByPid.get(pid) || []).map((v) => {
+                    const cName = String(v.color_name || v.joined_color_name || '').trim();
+                    const sName = String(v.size_name || v.joined_size_name || '').trim();
+                    const cHex = String(v.color_hex || v.joined_color_hex || '').trim();
+                    if (cName && cHex) colorHexMap[cName] = cHex;
+                    if (cName && !variantColors.includes(cName)) variantColors.push(cName);
+                    if (sName && !variantSizes.includes(sName)) variantSizes.push(sName);
+                    const vPrice = resolveVariantPrice(v, rawP, channel);
+                    return {
+                        id: Number(v.id),
+                        variant_id: Number(v.id),
+                        product_id: pid,
+                        color_id: v.color_id ? Number(v.color_id) : null,
+                        color_name: cName,
+                        color: cName,
+                        color_hex: cHex,
+                        size_id: v.size_id ? Number(v.size_id) : null,
+                        size_name: sName,
+                        size: sName,
+                        sku: String(v.sku || prod.sku || '').trim(),
+                        stock_qty: Math.max(0, Number(v.stock_qty || 0)),
+                        mrp: Number(v.mrp || prod.mrp || 0),
+                        price: Number(vPrice || prod.effective_price || 0),
+                        mcq_ratio: Math.max(1, Number(v.mcq_ratio || 1)),
+                        status: String(v.status || 'active').trim().toLowerCase(),
+                        image: String(v.image || '').trim(),
+                    };
+                });
+                prod.variants = normalizedVariants;
+                if (Object.keys(colorHexMap).length > 0) prod.color_hex_map = colorHexMap;
+                if (variantColors.length > 0) prod.colors = variantColors;
+                if (variantSizes.length > 0) prod.sizes = variantSizes;
+            }
+        }
         const commRate = Number(cust?.commission_rate || 15) || 15;
         if (channel === 'reseller') {
             for (const o of orders) {
