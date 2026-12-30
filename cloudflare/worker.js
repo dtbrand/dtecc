@@ -611,12 +611,19 @@ window.DT_ADMIN_USER=${safeJsonInline(session.admin)};window.DT_ADMIN_CSRF_TOKEN
             () => `<meta name="csrf-token" content="${escapeHtml(adminCsrf)}" />`
         );
     }
+    html = html.replace(
+        /<meta\s+name=["']viewport["']\s+content=["']([^"']*)["'][^>]*>/i,
+        (full, content) =>
+            /viewport-fit\s*=/i.test(content)
+                ? full
+                : `<meta name="viewport" content="${content}, viewport-fit=cover" />`
+    );
     const adminBrandScript = `<script>window.DT_BRAND=${JSON.stringify(adminBrand).replace(/</g, '\\u003c')};</script>`;
     const dedupedBridgeHead = hasMetaCsrf
         ? bridgeHeadScript.replace(/<meta\s+name=["']csrf-token["'][^>]*>\s*/i, '')
         : bridgeHeadScript;
     html = injectBeforeFirstTag(html, '</head>', `${adminBrandScript}\n${dedupedBridgeHead}`);
-    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf34"></script>`;
+    const bridgeTag = `<script src="/admin/assets/js/admin-edge-bridge.js?v=cf16"></script>\n<script src="/admin/assets/js/admin-live-hydrator.js?v=cf35"></script>`;
     html = injectBeforeLastTag(html, '</body>', bridgeTag);
 
     const htmlMs = Date.now() - htmlT0;

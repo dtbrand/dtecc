@@ -1351,7 +1351,13 @@
                                               esc(o.courier_name || 'Delhivery Express') +
                                               '</td><td><code>' +
                                               esc(o.tracking_number || 'Pending AWB') +
-                                              '</code></td><td>' +
+                                              '</code>' +
+                                              (o.tracking_number
+                                                  ? ' <button type="button" class="dt-btn dt-btn-pale dt-btn-sm" data-copy-awb="' +
+                                                    esc(o.tracking_number) +
+                                                    '" style="padding:1px 6px;font-size:10px;margin-left:4px;">Copy</button>'
+                                                  : '') +
+                                              '</td><td>' +
                                               inr(o.total_amount || 0) +
                                               '</td><td>' +
                                               dtBadge(st.toUpperCase(), st === 'delivered' ? 'success' : 'amber') +
@@ -1362,6 +1368,40 @@
                                       })
                                       .join('')
                                 : '<tr><td colspan="7" style="text-align:center;padding:28px;color:#64748B;">No dispatch orders recorded yet.</td></tr>';
+                            sBody.querySelectorAll('[data-copy-awb]').forEach(function (btn) {
+                                btn.addEventListener('click', function () {
+                                    var awb = btn.getAttribute('data-copy-awb') || '';
+                                    if (!awb) return;
+                                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                                        navigator.clipboard.writeText(awb).then(function () {
+                                            if (typeof window.showToast === 'function') window.showToast('AWB copied: ' + awb, 'success');
+                                        }).catch(function () {});
+                                    } else if (typeof window.showToast === 'function') {
+                                        window.showToast(awb, 'info');
+                                    }
+                                });
+                            });
+                            var shTblWrap = sBody.closest('.adm-table-responsive') || sBody.closest('table');
+                            if (shTblWrap && shTblWrap.parentElement && orders.length > 0 && !document.getElementById('dtShipExportCsvBtn')) {
+                                var shBar = document.createElement('div');
+                                shBar.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-bottom:1px solid #EAE5D9;background:#FAF8F4;';
+                                var shCsvBtn = document.createElement('button');
+                                shCsvBtn.type = 'button';
+                                shCsvBtn.id = 'dtShipExportCsvBtn';
+                                shCsvBtn.className = 'dt-btn dt-btn-pale dt-btn-sm';
+                                shCsvBtn.textContent = 'Export CSV (' + orders.length + ')';
+                                shCsvBtn.addEventListener('click', function () {
+                                    triggerCsvDownload(
+                                        'dt-shipments.csv',
+                                        ['Order Number', 'Customer', 'Phone', 'Address', 'City', 'State', 'Pincode', 'Courier', 'AWB', 'Amount', 'Status'],
+                                        orders.map(function (o) {
+                                            return [o.order_number || '', o.customer_name || '', o.customer_phone || '', o.shipping_address || '', o.city || '', o.state || '', o.pincode || '', o.courier_name || '', o.tracking_number || '', o.total_amount || 0, o.fulfillment_status || ''];
+                                        })
+                                    );
+                                });
+                                shBar.appendChild(shCsvBtn);
+                                shTblWrap.parentElement.insertBefore(shBar, shTblWrap);
+                            }
                         }
                     }
                 });

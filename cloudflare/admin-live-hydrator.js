@@ -12,6 +12,12 @@
     var path = window.location.pathname || '';
     if (!path.startsWith('/admin') || path.indexOf('/admin/login') === 0) return;
 
+    function dtWarnHydrate(err) {
+        if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[DT Admin Hydrate]', path, (err && err.message) || err || 'request failed');
+        }
+    }
+
     // Ensure DTProducts.confirmModal renders as a centered fixed luxury popup on EVERY admin page
     // (even pages that don't load products.css or have a cached admin.css).
     if (!document.getElementById('dtGlobalConfirmModalCss')) {
@@ -150,7 +156,7 @@
                         });
                     });
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
             return;
         }
 
@@ -179,7 +185,7 @@
                         }
                     });
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
         }
     }
 
@@ -402,7 +408,7 @@
                 var pg = document.getElementById('paginationSummary');
                 if (pg) pg.textContent = totalCount + ' items';
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
     /* ── 3. Categories, Brands & Attributes ── */
@@ -469,7 +475,7 @@
                     })
                     .join('');
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
     function hydrateBrands() {
@@ -559,7 +565,7 @@
                     })
                     .join('');
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
     function hydrateAttributes() {
@@ -632,7 +638,7 @@
                     })
                     .join('');
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
 
@@ -709,7 +715,7 @@
                         })
                         .join('');
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
             return;
         }
 
@@ -770,7 +776,7 @@
                     var av = document.querySelector('.dt-cust-avatar');
                     if (av) av.textContent = (f.charAt(0) + (l.charAt(0) || '')).toUpperCase() || 'C';
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
             return;
         }
 
@@ -841,7 +847,7 @@
                         }
                     });
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
         }
     }
 
@@ -976,7 +982,7 @@
                     })
                     .join('');
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
     /* ── 7. Inventory Depot, Low-Stock, Ledger & Stock Selects ── */
@@ -1040,7 +1046,7 @@
                         })
                         .join('');
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
             return;
         }
 
@@ -1208,7 +1214,7 @@
                         .join('');
                 }
             })
-            .catch(function () {});
+            .catch(dtWarnHydrate);
     }
 
     /* ── 8. Users & Cloud Media Library ── */
@@ -1325,7 +1331,7 @@
                         })
                         .join('');
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
         }
 
         if (path.indexOf('/admin/media') === 0) {
@@ -1381,7 +1387,7 @@
                         grid.prepend(card);
                     });
                 })
-                .catch(function () {});
+                .catch(dtWarnHydrate);
         }
     }
 
@@ -1399,7 +1405,7 @@
     };
     window.__dtHydratorModules = window.__dtHydratorModules || {};
 
-    var HYDRATOR_MOD_VER = 'mod6';
+    var HYDRATOR_MOD_VER = 'mod7';
     var _loadedModScripts = {};
     function loadHydratorModule(name) {
         if (window.__dtHydratorModules && typeof window.__dtHydratorModules[name] === 'function') {
