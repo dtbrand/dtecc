@@ -11492,3 +11492,285 @@ svg.ws-smart-input-icon,
     opacity: 0 !important;
     pointer-events: none !important;
 }
+
+/* ── Wave 189: Customer CRM Next-Level Mobile-First Luxury UI ── */
+.crm-dir-card {
+    padding: clamp(12px, 2.6vw, 22px) !important;
+    padding-bottom: 28px !important;
+}
+.crm-dir-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.crm-dir-title {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--ws-font-serif, Georgia, serif);
+    font-size: clamp(1.04rem, 3.8vw, 1.24rem);
+    font-weight: 900;
+    color: var(--ws-gold-primary, #8a681f);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+.crm-dir-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #faf3e0 0%, #f1e3be 100%);
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    color: #8a681f;
+    flex-shrink: 0;
+}
+.crm-dir-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+.crm-hdr-btn {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1.2px solid #e2d8c0;
+    background: #ffffff;
+    color: #4f412e;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+}
+.crm-hdr-btn:hover,
+.crm-hdr-btn:active {
+    border-color: #b38c3f;
+    background: #faf5e8;
+}
+.crm-hdr-btn.is-primary {
+    border-color: transparent;
+    background: linear-gradient(135deg, #8a681f 0%, #5e4613 100%);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(138, 104, 31, 0.28);
+    padding: 0 12px;
+}
+.crm-hdr-btn.is-spinning svg {
+    animation: crmSpin 0.8s linear infinite;
+}
+@keyframes crmSpin {
+    to { transform: rotate(360deg); }
+}
+@media (max-width: 520px) {
+    .crm-hdr-txt {
+        display: none;
+    }
+    .crm-hdr-btn:not(.is-primary) {
+        width: 34px;
+        padding: 0;
+    }
+}
+.crm-smart-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+@media (min-width: 680px) {
+    .crm-smart-kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+.crm-smart-kpi {
+    text-align: left;
+    padding: 11px 13px;
+    border-radius: 13px;
+    border: 1.2px solid #e7dec9;
+    background: linear-gradient(180deg, #ffffff 0%, #fdfaf3 100%);
+    box-shadow: 0 2px 8px rgba(24, 21, 18, 0.04);
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.crm-smart-kpi:active {
+    transform: scale(0.98);
+}
+.crm-smart-kpi.is-gold {
+    border-left: 3.5px solid #d4af37;
+}
+.crm-smart-kpi.is-teal {
+    border-left: 3.5px solid #0d9488;
+}
+.crm-smart-kpi.is-green {
+    border-left: 3.5px solid #16a34a;
+}
+.crm-smart-kpi-val {
+    font-size: clamp(1.06rem, 4vw, 1.32rem);
+    font-weight: 900;
+    color: #181512;
+    line-height: 1.15;
+}
+.crm-smart-kpi-val.gold {
+    color: #8a681f;
+}
+.crm-smart-kpi-val.green {
+    color: #047857;
+}
+.crm-smart-kpi-lbl {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #7c6d56;
+    margin-top: 2px;
+}
+.crm-cust-card {
+    background: #ffffff;
+    border: 1.2px solid #e7dec9;
+    border-left: 4px solid #8a681f;
+    border-radius: 14px;
+    padding: 12px 13px;
+    box-shadow: 0 3px 12px rgba(24, 21, 18, 0.05);
+}
+.crm-cust-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.crm-cust-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+    cursor: pointer;
+}
+.crm-cust-avatar {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1d1710 0%, #8a681f 100%);
+    color: #fef3c7;
+    font-weight: 900;
+    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #d4af37;
+}
+.crm-cust-name {
+    font-size: 0.90rem;
+    font-weight: 800;
+    color: #181512;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.crm-cust-meta {
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.crm-cust-quick-icons {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.crm-cust-ico-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1.2px solid #e2d8c0;
+    background: #faf8f4;
+    color: #4f412e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+.crm-cust-ico-btn.wa {
+    background: #22c55e;
+    border-color: #16a34a;
+    color: #ffffff;
+}
+.crm-cust-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 9px;
+}
+.crm-cust-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: #faf8f4;
+    border: 1px solid #eadbbe;
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+    margin-bottom: 10px;
+}
+.crm-cust-m + .crm-cust-m {
+    border-left: 1px solid #eadbbe;
+}
+.crm-cust-m-lbl {
+    font-size: 0.60rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+}
+.crm-cust-m-val {
+    font-size: 0.84rem;
+    font-weight: 900;
+    color: #181512;
+    margin-top: 2px;
+}
+.crm-cust-btns {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 7px;
+}
+.crm-preset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #e7dec9;
+    border-radius: 10px;
+    background: #fdfaf3;
+}
+.crm-preset-apply {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    padding: 0;
+}
+.crm-preset-del {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+}

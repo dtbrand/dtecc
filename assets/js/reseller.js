@@ -4578,27 +4578,29 @@ function renderCrmCustomers() {
     }
 
     filtered.forEach(function (c) {
-        var isChecked = selectedCustomerIds.has(c.id);
+        var cidNum = Number(c.id) || 0;
+        var isChecked = selectedCustomerIds.has(c.id) || selectedCustomerIds.has(cidNum) || selectedCustomerIds.has(String(c.id));
         var tagsHtml = (c.tags || [])
             .map(function (t) {
+                var up = String(t || '').toUpperCase();
                 var cls = 'crm-tag-regular';
-                if (t === 'VIP') cls = 'crm-tag-vip';
-                else if (t === 'REPEAT') cls = 'crm-tag-repeat';
-                else if (t === 'NEW') cls = 'crm-tag-new';
-                else if (t === 'HIGH VALUE') cls = 'crm-tag-highvalue';
-                else if (t === 'INACTIVE') cls = 'crm-tag-inactive';
-                return '<span class="crm-tag ' + cls + '">' + t + '</span>';
+                if (up === 'VIP') cls = 'crm-tag-vip';
+                else if (up === 'REPEAT') cls = 'crm-tag-repeat';
+                else if (up === 'NEW') cls = 'crm-tag-new';
+                else if (up === 'HIGH VALUE') cls = 'crm-tag-highvalue';
+                else if (up === 'INACTIVE') cls = 'crm-tag-inactive';
+                return '<span class="crm-tag ' + cls + '">' + _dtEscB2b(t) + '</span>';
             })
             .join(' ');
 
         // Desktop Table Row
         var tr = document.createElement('tr');
         tr.innerHTML = `
-                    <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCustomerSelect(${c.id}, this.checked)"></td>
+                    <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCustomerSelect(${cidNum}, this.checked)"></td>
                     <td>
-                        <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" onclick="openCustomerProfileModal(${c.id})">
+                        <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" onclick="openCustomerProfileModal(${cidNum})">
                             <div style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #8A681F, #D4AF37); color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.80rem;">
-                                ${_dtEscB2b(String(c.name || '?').charAt(0))}
+                                ${_dtEscB2b(String(c.name || '?').charAt(0).toUpperCase())}
                             </div>
                             <div>
                                 <div style="font-weight:800; font-size:0.84rem; color:var(--ws-text-main);">${_dtEscB2b(c.name)}</div>
@@ -4611,19 +4613,19 @@ function renderCrmCustomers() {
                         <div style="font-size:0.68rem; color:var(--ws-text-muted);">${_dtEscB2b(c.pincode || '')}</div>
                     </td>
                     <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${tagsHtml}</div></td>
-                    <td style="text-align:right; font-weight:800;">${Number(c.totalOrders) || 0}</td>
+                    <td style="text-align:right; font-weight:800; cursor:pointer; text-decoration:underline; color:#785912;" onclick="viewCustomerOrdersInTab(${cidNum})">${Number(c.totalOrders) || 0}</td>
                     <td style="text-align:right; font-weight:800; color:var(--ws-text-main);">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</td>
                     <td style="text-align:right; font-weight:900; color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</td>
                     <td style="text-align:center; font-size:0.76rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap; padding:12px 14px;">${_dtEscB2b(c.lastOrder || 'N/A')}</td>
                     <td style="text-align:center; padding:12px 14px; white-space:nowrap;">
                         <div class="crm-action-btn-group">
-                            <button class="crm-btn-view" onclick="openCustomerProfileModal(${c.id})" title="View Customer Profile" aria-label="View Customer Profile">
+                            <button type="button" class="crm-btn-view" onclick="openCustomerProfileModal(${cidNum})" title="View Customer Profile" aria-label="View Customer Profile">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                             </button>
-                            <button class="crm-btn-wa" onclick="sendCustomerWhatsAppMessage(${c.id})" title="Chat on WhatsApp" aria-label="WhatsApp Customer">
+                            <button type="button" class="crm-btn-wa" onclick="sendCustomerWhatsAppMessage(${cidNum})" title="Chat on WhatsApp" aria-label="WhatsApp Customer">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
                             </button>
-                            <button class="crm-btn-reorder" onclick="openResellerQuickOrderDrawer(${c.id})" title="1-Tap Quick Reorder" aria-label="Quick Reorder">
+                            <button type="button" class="crm-btn-reorder" onclick="openResellerQuickOrderDrawer(${cidNum})" title="1-Tap Quick Order" aria-label="Quick Order">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#FFFFFF" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                             </button>
                         </div>
@@ -4631,45 +4633,46 @@ function renderCrmCustomers() {
                 `;
         tbody.appendChild(tr);
 
-        // Mobile Card View
-        var card = document.createElement('div');
-        card.className = 'ws-mobile-order-card';
-        card.style.borderLeft = '3px solid var(--ws-gold-primary)';
+        // Mobile Luxury Smart Card
+        var telDigits = String(c.mobile || '').replace(/\D+/g, '').slice(-10);
+        var card = document.createElement('article');
+        card.className = 'crm-cust-card';
         card.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                        <div style="display:flex; align-items:center; gap:8px;" onclick="openCustomerProfileModal(${c.id})">
-                            <div style="width:36px; height:36px; border-radius:50%; background:var(--ws-gold-primary); color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:800;">
-                                ${_dtEscB2b(String(c.name || '?').charAt(0))}
-                            </div>
-                            <div>
-                                <div style="font-weight:800; font-size:0.86rem;">${_dtEscB2b(c.name)}</div>
-                                <div style="font-size:0.72rem; color:var(--ws-text-muted);">${_dtEscB2b(c.mobile)} &bull; ${_dtEscB2b(c.city)}</div>
+                    <div class="crm-cust-top">
+                        <div class="crm-cust-id-wrap" onclick="openCustomerProfileModal(${cidNum})">
+                            <div class="crm-cust-avatar">${_dtEscB2b(String(c.name || '?').charAt(0).toUpperCase())}</div>
+                            <div style="min-width:0;flex:1;">
+                                <div class="crm-cust-name">${_dtEscB2b(c.name)}</div>
+                                <div class="crm-cust-meta">${_dtEscB2b(c.mobile || '—')}${c.city ? ' &bull; ' + _dtEscB2b(c.city) : ''}</div>
                             </div>
                         </div>
-                        <button class="ws-btn ws-btn-sm" onclick="sendCustomerWhatsAppMessage(${c.id})" style="background:#25D366; color:#FFF; padding:5px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="display:inline-block; vertical-align:middle;"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg><span>WhatsApp</span></button>
-                    </div>
-                    <div style="margin-bottom:8px;">${tagsHtml}</div>
-                    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; background:#FAF8F4; padding:8px; border-radius:8px; text-align:center; margin-bottom:10px;">
-                        <div onclick="viewCustomerOrdersInTab(${Number(c.id) || 0})" style="cursor:pointer;" title="View this customer's orders">
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted);">Orders &rsaquo;</div>
-                            <div style="font-weight:800; font-size:0.80rem; text-decoration:underline; color:#785912;">${Number(c.totalOrders) || 0}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted);">Total Spend</div>
-                            <div style="font-weight:800; font-size:0.80rem;">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:0.65rem; color:var(--ws-text-muted);">Profit</div>
-                            <div style="font-weight:900; font-size:0.80rem; color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</div>
+                        <div class="crm-cust-quick-icons">
+                            ${telDigits.length === 10 ? `<a class="crm-cust-ico-btn" href="tel:+91${telDigits}" aria-label="Call ${_dtEscB2b(c.name)}" title="Call"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg></a>` : ''}
+                            <button type="button" class="crm-cust-ico-btn wa" onclick="sendCustomerWhatsAppMessage(${cidNum})" aria-label="WhatsApp ${_dtEscB2b(c.name)}" title="WhatsApp"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg></button>
                         </div>
                     </div>
-                    <div style="display:flex; gap:6px;">
-                        <button class="ws-btn ws-btn-secondary ws-btn-sm" style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="openCustomerProfileModal(${c.id})">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    ${tagsHtml ? `<div class="crm-cust-tags">${tagsHtml}</div>` : ''}
+                    <div class="crm-cust-metrics">
+                        <div class="crm-cust-m" onclick="viewCustomerOrdersInTab(${cidNum})" style="cursor:pointer;" title="View orders">
+                            <div class="crm-cust-m-lbl">Orders &rsaquo;</div>
+                            <div class="crm-cust-m-val" style="color:#785912;text-decoration:underline;">${Number(c.totalOrders) || 0}</div>
+                        </div>
+                        <div class="crm-cust-m">
+                            <div class="crm-cust-m-lbl">Spend</div>
+                            <div class="crm-cust-m-val">₹${(Number(c.totalPurchase) || 0).toLocaleString('en-IN')}</div>
+                        </div>
+                        <div class="crm-cust-m">
+                            <div class="crm-cust-m-lbl">Profit</div>
+                            <div class="crm-cust-m-val" style="color:#047857;">₹${(Number(c.totalProfit) || 0).toLocaleString('en-IN')}</div>
+                        </div>
+                    </div>
+                    <div class="crm-cust-btns">
+                        <button type="button" class="ws-btn ws-btn-secondary ws-btn-sm" style="min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;font-weight:800;" onclick="openCustomerProfileModal(${cidNum})">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                             <span>View Profile</span>
                         </button>
-                        <button class="ws-btn ws-btn-primary ws-btn-sm" style="flex:1; display:inline-flex; align-items:center; justify-content:center; gap:4px;" onclick="openResellerQuickOrderDrawer(${c.id})">
-                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        <button type="button" class="ws-btn ws-btn-primary ws-btn-sm" style="min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;font-weight:800;" onclick="openResellerQuickOrderDrawer(${cidNum})">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                             <span>Quick Order</span>
                         </button>
                     </div>
@@ -4678,35 +4681,62 @@ function renderCrmCustomers() {
     });
 }
 
-// 5. Update CRM KPI summary numbers
+// 5. Update CRM KPI summary numbers (100% live from D1)
 function updateCrmCounts() {
     var customers = getResellerCustomers();
     var total = customers.length;
     var vip = customers.filter(function (c) {
-        return (c.tags || []).indexOf('VIP') !== -1;
+        return (c.tags || []).some(function (t) { return String(t || '').toUpperCase() === 'VIP'; });
     }).length;
     var repeat = customers.filter(function (c) {
         return Number(c.totalOrders) > 1;
     }).length;
+    var totalProfit = customers.reduce(function (sum, c) {
+        return sum + (Number(c.totalProfit) || 0);
+    }, 0);
     var rate = total > 0 ? ((repeat / total) * 100).toFixed(1) + '%' : '0%';
 
     var elTotal = document.getElementById('crmTotalCustomersCount');
     var elVip = document.getElementById('crmVipCustomersCount');
     var elRate = document.getElementById('crmRepeatRateVal');
+    var elProf = document.getElementById('crmTotalProfitVal');
     var elNav = document.getElementById('navCustomersCount');
 
     if (elTotal) elTotal.textContent = total;
     if (elVip) elVip.textContent = vip;
     if (elRate) elRate.textContent = rate;
+    if (elProf) elProf.textContent = '₹' + Math.round(totalProfit).toLocaleString('en-IN');
     if (elNav) elNav.textContent = total;
 }
 
+function refreshCrmLive() {
+    var btn = document.getElementById('crmSyncBtn');
+    if (btn) btn.classList.add('is-spinning');
+    var done = function () {
+        if (btn) btn.classList.remove('is-spinning');
+        updateCrmCounts();
+        renderCrmCustomers();
+    };
+    if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
+        Promise.resolve(window.DT_B2B.refreshDashboardLive('reseller', { quiet: true })).finally(done);
+    } else {
+        done();
+    }
+}
+window.refreshCrmLive = refreshCrmLive;
+
 // 6. Customer Search & Tag Filters
 function filterCustomersByTag(tag, btn) {
-    currentCustomerFilterTag = tag;
+    currentCustomerFilterTag = tag || 'all';
     var pills = document.querySelectorAll('#customerTagFilterPills .ws-filter-pill');
     pills.forEach(function (p) {
         p.classList.remove('active');
+        if (!btn) {
+            var oc = String(p.getAttribute('onclick') || '');
+            if (oc.indexOf("'" + currentCustomerFilterTag + "'") !== -1) {
+                p.classList.add('active');
+            }
+        }
     });
     if (btn) btn.classList.add('active');
     renderCrmCustomers();
@@ -8480,8 +8510,49 @@ function exportSelectedCustomersCSV() {
 }
 window.exportSelectedCustomersCSV = exportSelectedCustomersCSV;
 
-/* ── Saved Filters Modals ── */
+/* ── Real Saved Filters Modals (Tag + Search Presets) ── */
+function getSavedFilterPresets() {
+    try {
+        var list = JSON.parse(localStorage.getItem('dtbrands_reseller_filter_presets') || '[]');
+        return Array.isArray(list) ? list : [];
+    } catch {
+        return [];
+    }
+}
+
+function renderSavedFilterPresetsList() {
+    var listEl = document.getElementById('savedFiltersList');
+    if (!listEl) return;
+    var presets = getSavedFilterPresets();
+    if (presets.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center;padding:16px;font-size:0.78rem;color:#64748B;">No saved filters yet. Enter a name above to save your active tag &amp; search.</div>';
+        return;
+    }
+    listEl.innerHTML = presets
+        .map(function (p, idx) {
+            var meta = [
+                p.tag && p.tag !== 'all' ? 'Tag: ' + p.tag : 'All Tags',
+                p.search ? 'Search: "' + p.search + '"' : '',
+            ]
+                .filter(Boolean)
+                .join(' • ');
+            return (
+                '<div class="crm-preset-row">' +
+                '<button type="button" class="crm-preset-apply" onclick="applySavedFilterPreset(' + idx + ')">' +
+                '<div style="font-size:0.82rem;font-weight:800;color:#181512;">' + _dtEscB2b(p.name || 'Filter') + '</div>' +
+                '<div style="font-size:0.68rem;color:#64748B;font-weight:600;">' + _dtEscB2b(meta) + '</div>' +
+                '</button>' +
+                '<button type="button" class="crm-preset-del" onclick="deleteSavedFilterPreset(' + idx + ')" aria-label="Delete filter">&times;</button>' +
+                '</div>'
+            );
+        })
+        .join('');
+}
+
 function openSavedFiltersModal() {
+    var inp = document.getElementById('newFilterNameInput');
+    if (inp) inp.value = '';
+    renderSavedFilterPresetsList();
     var m = document.getElementById('resellerSavedFiltersModal');
     if (m) m.classList.add('active');
 }
@@ -8494,25 +8565,56 @@ function closeSavedFiltersModal() {
 window.closeSavedFiltersModal = closeSavedFiltersModal;
 
 function saveCurrentFilterPreset() {
-    var doSave = function (name) {
-        if (!name) return;
-        try {
-            var presets = JSON.parse(localStorage.getItem('dtbrands_reseller_filter_presets') || '[]');
-            presets.push({ name: name, savedAt: new Date().toISOString() });
-            localStorage.setItem('dtbrands_reseller_filter_presets', JSON.stringify(presets));
-        } catch {
-            /* ignore localStorage preset persistence error */
-        }
-        showWsToast(' Saved filter preset: ' + name);
-        closeSavedFiltersModal();
-    };
-    if (typeof window.dtShowPromptModal === 'function') {
-        window.dtShowPromptModal('Enter a name for this filter preset:', 'My Custom Filter', doSave, {
-            title: 'Save Filter Preset',
-        });
+    var inp = document.getElementById('newFilterNameInput');
+    var name = inp ? String(inp.value || '').trim() : '';
+    if (!name) {
+        if (inp) inp.focus();
+        showWsToast('Please enter a filter name.', 'error');
+        return;
     }
+    var presets = getSavedFilterPresets();
+    presets.unshift({
+        name: name,
+        tag: currentCustomerFilterTag || 'all',
+        search: currentCustomerSearchTerm || '',
+        savedAt: new Date().toISOString(),
+    });
+    try {
+        localStorage.setItem('dtbrands_reseller_filter_presets', JSON.stringify(presets.slice(0, 20)));
+    } catch {
+        /* ignore localStorage quota errors */
+    }
+    if (inp) inp.value = '';
+    renderSavedFilterPresetsList();
+    showWsToast('Saved filter: ' + name, 'success');
 }
 window.saveCurrentFilterPreset = saveCurrentFilterPreset;
+
+function applySavedFilterPreset(idx) {
+    var presets = getSavedFilterPresets();
+    var p = presets[idx];
+    if (!p) return;
+    currentCustomerSearchTerm = String(p.search || '').trim();
+    var sInp = document.getElementById('customerSearchInput');
+    var sClr = document.getElementById('customerSearchClear');
+    if (sInp) sInp.value = currentCustomerSearchTerm;
+    if (sClr) sClr.style.display = currentCustomerSearchTerm ? 'block' : 'none';
+    filterCustomersByTag(p.tag || 'all');
+    closeSavedFiltersModal();
+}
+window.applySavedFilterPreset = applySavedFilterPreset;
+
+function deleteSavedFilterPreset(idx) {
+    var presets = getSavedFilterPresets();
+    presets.splice(idx, 1);
+    try {
+        localStorage.setItem('dtbrands_reseller_filter_presets', JSON.stringify(presets));
+    } catch {
+        /* ignore */
+    }
+    renderSavedFilterPresetsList();
+}
+window.deleteSavedFilterPreset = deleteSavedFilterPreset;
 
 /* ── Order Detail Modal Controller ── */
 function openWsOrderModal(orderId) {
