@@ -866,19 +866,18 @@ body {
 /* ── Tab View Containers ── */
 .ws-tab-pane {
     display: none;
-    animation: paneFadeIn 0.22s ease;
 }
 .ws-tab-pane.active {
     display: block;
 }
 @keyframes paneFadeIn {
     from {
-        opacity: 0;
-        transform: translateY(6px);
+        opacity: 1;
+        transform: none;
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: none;
     }
 }
 
@@ -928,31 +927,17 @@ body {
     justify-content: space-between;
     position: relative;
     overflow: hidden;
-    opacity: 0;
-    transform: translateY(18px);
-    animation: wsCardFadeUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    opacity: 1;
+    transform: none;
 }
-.ws-stat-box:nth-child(1) {
-    animation-delay: 0.05s;
-}
-.ws-stat-box:nth-child(2) {
-    animation-delay: 0.12s;
-}
-.ws-stat-box:nth-child(3) {
-    animation-delay: 0.19s;
-}
-.ws-stat-box:nth-child(4) {
-    animation-delay: 0.26s;
-}
-
 @keyframes wsCardFadeUp {
     from {
-        opacity: 0;
-        transform: translateY(18px);
+        opacity: 1;
+        transform: none;
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: none;
     }
 }
 .ws-stat-box::after {
@@ -1287,9 +1272,8 @@ body {
     box-shadow: var(--ws-shadow-card);
     display: flex;
     flex-direction: column;
-    opacity: 0;
-    transform: translateY(14px);
-    animation: wsCardFadeUp 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
+    opacity: 1;
+    transform: none;
     transition:
         box-shadow 0.25s ease,
         border-color 0.25s ease;

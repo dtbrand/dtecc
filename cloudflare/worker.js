@@ -1811,6 +1811,20 @@ ${pdpBootstrapLines}
 
     // Minimal V2 startup CSS + guard injected at the VERY TOP of <head> BEFORE any blocking stylesheet
     const earlyBootHead = [
+        '<style id="dtAntiFoucCss">' +
+            '.cart-drawer-backdrop:not(.active):not(.open),' +
+            '.wishlist-drawer-backdrop:not(.active):not(.open),' +
+            '#quickViewOverlay:not(.open):not(.active),' +
+            '#smartShareOverlay:not(.open):not(.active),' +
+            '#homeMenuDrawer:not(.open):not(.active),' +
+            '#homeMenuDrawerBackdrop:not(.open):not(.active){position:fixed!important;inset:0!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
+            '#productDetailsModal:not(.active),' +
+            '#reelsModalOverlay:not(.open):not(.active),' +
+            '.ws-modal-overlay:not(.active),' +
+            '.dt-bk-overlay:not(.active),' +
+            '#dtIndiaStatePickerSheet:not(.active){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}' +
+            '.ws-stat-box,.ws-analytics-card,.ws-tab-pane.active{opacity:1!important;transform:none!important;animation:none!important;}' +
+            '</style>',
         '<style id="dtInstantSplashCss">' +
             '@keyframes dtSplArcSpinCCW{to{transform:rotate(-360deg);}}' +
             '@keyframes dtSplTextIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}' +
@@ -1919,13 +1933,13 @@ ${pdpBootstrapLines}
         html = injectBeforeLastTag(html, '</body>', '<script src="/assets/js/dt-return-evidence.js?v=ret2" defer></script>');
     }
     html = html.replace(/\/assets\/css\/footer\.css(?:\?[^"']*)?/g,
-        '/assets/css/footer.css?v=crm47');
+        '/assets/css/footer.css?v=crm48');
     html = html.replace(/\/assets\/css\/reseller\.css(?:\?[^"']*)?/g,
-        '/assets/css/reseller.css?v=lc21');
+        '/assets/css/reseller.css?v=lc22');
     html = html.replace(/\/assets\/css\/retailer\.css(?:\?[^"']*)?/g,
-        '/assets/css/retailer.css?v=lc9');
+        '/assets/css/retailer.css?v=lc10');
     html = html.replace(/\/assets\/css\/wholesale\.css(?:\?[^"']*)?/g,
-        '/assets/css/wholesale.css?v=lc9');
+        '/assets/css/wholesale.css?v=lc10');
     html = html.replace(/\/assets\/js\/reseller\.js(?:\?[^"']*)?/g,
         '/assets/js/reseller.js?v=lc41');
     html = html.replace(/\/assets\/js\/retailer\.js(?:\?[^"']*)?/g,
