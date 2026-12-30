@@ -5320,6 +5320,7 @@ function renderProfileTimelineTab(c) {
 
 // 9. Add / Edit Customer Modal & Smart UI Helpers
 function openAddCustomerModal(editId) {
+    showCustFormErr('');
     var modal = document.getElementById('resellerAddCustomerModal');
     var title = document.getElementById('addCustomerModalTitle');
     var formId = document.getElementById('custFormId');
@@ -5519,6 +5520,18 @@ function closeAddCustomerModal() {
     if (modal) modal.classList.remove('active');
 }
 
+function showCustFormErr(msg) {
+    var el = document.getElementById('custFormErr');
+    if (!el) return;
+    if (msg) {
+        el.textContent = String(msg);
+        el.style.display = 'block';
+    } else {
+        el.textContent = '';
+        el.style.display = 'none';
+    }
+}
+
 function handleSaveCustomerSubmit() {
     var formId = document.getElementById('custFormId').value;
     var name = document.getElementById('custFormName').value.trim();
@@ -5541,20 +5554,25 @@ function handleSaveCustomerSubmit() {
         ? document.getElementById('custFormNotes').value.trim()
         : '';
 
+    showCustFormErr('');
     var mobile10 = dtPhone10(mobile);
     if (!name || name.length < 2) {
+        showCustFormErr('Please enter customer full name.');
         showWsToast('Please enter customer full name.', 'error');
         return;
     }
     if (mobile10.length !== 10) {
+        showCustFormErr('Please enter a valid 10-digit mobile number.');
         showWsToast('Please enter a valid 10-digit mobile number.', 'error');
         return;
     }
     if (pincode && !/^\d{6}$/.test(pincode)) {
+        showCustFormErr('Pincode must be exactly 6 digits.');
         showWsToast('Pincode must be exactly 6 digits.', 'error');
         return;
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showCustFormErr('Please enter a valid email address.');
         showWsToast('Please enter a valid email address.', 'error');
         return;
     }
@@ -5564,41 +5582,49 @@ function handleSaveCustomerSubmit() {
         return dtPhone10(x.mobile || x.whatsapp) === mobile10 && String(x.id) !== String(formId || '');
     });
     if (dup) {
-        showWsToast('A customer with mobile ' + mobile10 + ' already exists (' + dup.name + ').', 'error');
+        var dupMsg = 'Mobile ' + mobile10 + ' already saved for ' + dup.name + '.';
+        showCustFormErr(dupMsg);
+        showWsToast(dupMsg, 'error');
         return;
     }
     mobile = mobile10;
     whatsapp = dtPhone10(whatsapp) || mobile10;
 
-    var editedCust = null;
+    var payload = null;
+    var existingTarget = null;
     if (formId) {
-        var c = customers.find(function (x) {
+        existingTarget = customers.find(function (x) {
             return String(x.id) === String(formId);
         });
-        if (c) {
-            c.name = name;
-            c.mobile = mobile;
-            c.whatsapp = whatsapp;
-            c.email = email;
-            c.address = address;
-            c.city = city;
-            c.state = state;
-            c.pincode = pincode;
-            c.tags = tags;
-            if (notesText) {
-                c.notes = c.notes || [];
-                c.notes.unshift({
-                    id: Date.now(),
-                    text: notesText,
-                    date: new Date().toLocaleString(),
-                    creator: (window.b2bUser && window.b2bUser.name) || 'Reseller Partner',
-                });
-            }
-            editedCust = c;
+        if (!existingTarget) {
+            showCustFormErr('Customer record not found. Please refresh.');
+            return;
         }
+        var nextNotes = Array.isArray(existingTarget.notes) ? existingTarget.notes.slice() : [];
+        if (notesText) {
+            nextNotes.unshift({
+                id: Date.now(),
+                text: notesText,
+                date: new Date().toLocaleString(),
+                creator: (window.b2bUser && window.b2bUser.name) || 'Reseller Partner',
+            });
+        }
+        payload = Object.assign({}, existingTarget, {
+            name: name,
+            mobile: mobile,
+            whatsapp: whatsapp,
+            email: email,
+            address: address,
+            city: city,
+            state: state,
+            pincode: pincode,
+            tags: tags,
+            notes: nextNotes,
+        });
     } else {
-        var newCust = {
-            id: Date.now(),
+        payload = {
+            id: 0,
+            _dbId: 0,
             name: name,
             mobile: mobile,
             whatsapp: whatsapp,
@@ -5624,51 +5650,72 @@ function handleSaveCustomerSubmit() {
                   ]
                 : [],
         };
-        customers.unshift(newCust);
-        editedCust = newCust;
     }
 
-    saveResellerCustomers(customers, editedCust);
-    if (currentActiveProfileCustomer && editedCust && String(currentActiveProfileCustomer.id) === String(editedCust.id)) {
-        openCustomerProfileModal(editedCust.id);
-    }
-    if (typeof filterOrdersTable === 'function') filterOrdersTable();
-    closeAddCustomerModal();
+    var saveBtn = document.getElementById('custFormSaveBtn');
+    var saveBtnSpan = saveBtn && saveBtn.querySelector('span');
+    if (saveBtn) saveBtn.disabled = true;
+    if (saveBtnSpan) saveBtnSpan.textContent = 'Saving...';
 
-    // Refresh Quick Order customer dropdown & check if quick order is active
-    var qoModal = document.getElementById('resellerQuickOrderDrawer');
-    var targetId = formId ? Number(formId) : newCust.id;
-
-    var custSelect = document.getElementById('qoCustomerSelect');
-    if (custSelect) {
-        custSelect.innerHTML =
-            '<option value="">-- Choose Customer --</option>' +
-            customers
-                .map(function (c) {
-                    var cid = Number(c.id) || 0;
-                    return (
-                        '<option value="' +
-                        cid +
-                        '" ' +
-                        (cid === Number(targetId) ? 'selected' : '') +
-                        '>' +
-                        _dtEscB2b(c.name || '') +
-                        ' (' +
-                        _dtEscB2b(c.mobile || '') +
-                        ' - ' +
-                        _dtEscB2b(c.city || '') +
-                        ')</option>'
-                    );
-                })
-                .join('');
-    }
-
-    if (qoModal && qoModal.classList.contains('active')) {
-        selectQoCustomer(targetId);
-        showWsToast(' Customer "' + name + '" saved & selected for Quick Order!');
-    } else {
-        showWsToast(' Customer saved successfully!');
-    }
+    syncCrmCustomerToDb(payload)
+        .then(function (res) {
+            if (!res || res.success !== true) {
+                throw new Error((res && (res.error || res.message)) || 'Could not save customer to database.');
+            }
+            if (existingTarget) {
+                Object.assign(existingTarget, payload, { id: res.id || existingTarget.id, _dbId: res.id || existingTarget._dbId });
+            } else {
+                payload.id = res.id || Date.now();
+                payload._dbId = res.id || 0;
+                customers.unshift(payload);
+            }
+            window.resellerCrmContacts = customers;
+            var targetId = Number(res.id || (existingTarget ? existingTarget.id : payload.id)) || 0;
+            renderCrmCustomers();
+            updateCrmCounts();
+            if (typeof renderDashboardCrmWidgets === 'function') renderDashboardCrmWidgets();
+            if (typeof populateRecommendationSelect === 'function') populateRecommendationSelect();
+            if (typeof filterOrdersTable === 'function') filterOrdersTable();
+            if (currentActiveProfileCustomer && existingTarget && String(currentActiveProfileCustomer.id) === String(existingTarget.id)) {
+                openCustomerProfileModal(existingTarget.id);
+            }
+            closeAddCustomerModal();
+            var qoModal = document.getElementById('resellerQuickOrderDrawer');
+            var custSelect = document.getElementById('qoCustomerSelect');
+            if (custSelect) {
+                custSelect.innerHTML =
+                    '<option value="">-- Choose Customer --</option>' +
+                    customers
+                        .map(function (c) {
+                            var cid = Number(c.id) || 0;
+                            return (
+                                '<option value="' +
+                                cid +
+                                '" ' +
+                                (cid === targetId ? 'selected' : '') +
+                                '>' +
+                                _dtEscB2b(c.name || '') +
+                                ' (' +
+                                _dtEscB2b(c.mobile || '') +
+                                ' - ' +
+                                _dtEscB2b(c.city || '') +
+                                ')</option>'
+                            );
+                        })
+                        .join('');
+            }
+            if (qoModal && qoModal.classList.contains('active') && typeof selectQoCustomer === 'function') {
+                selectQoCustomer(targetId);
+            }
+            showWsToast(existingTarget ? 'Customer updated in database!' : 'Customer saved to database!', 'success');
+        })
+        .catch(function (err) {
+            showCustFormErr((err && err.message) || 'Network error. Please retry.');
+        })
+        .finally(function () {
+            if (saveBtn) saveBtn.disabled = false;
+            if (saveBtnSpan) saveBtnSpan.textContent = 'Save Customer';
+        });
 }
 
 // 10. Quick Order Flow (Wave 167: Multi-Product, Colour Photo Swatches, Visible Address, Direct Buy Now, Real D1 API)

@@ -1370,8 +1370,27 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         const custId = Number(body.id || 0);
         const cName = String(body.name || '').trim();
         const cPhone = String(body.whatsapp || body.phone || body.mobile || '').trim();
-        if (!cName || !cPhone)
-            return jsonResponse({ success: false, error: 'Customer name and WhatsApp phone required.' }, 400);
+        const cPhone10 = normalizePhone10(cPhone);
+        const cEmail = String(body.email || '').trim();
+        const cPin = String(body.pincode || '').trim();
+        if (!cName || cName.length < 2 || cPhone10.length !== 10)
+            return jsonResponse({ success: false, error: 'Customer name and valid 10-digit mobile number required.' }, 400);
+        if (cPin && !/^\d{6}$/.test(cPin))
+            return jsonResponse({ success: false, error: 'Pincode must be exactly 6 digits.' }, 400);
+        if (cEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail))
+            return jsonResponse({ success: false, error: 'Please enter a valid email address.' }, 400);
+        const dupRow = await env.DB.prepare(
+            'SELECT id, name FROM reseller_customers WHERE reseller_id = ? AND phone LIKE ? AND id != ? LIMIT 1'
+        )
+            .bind(userId, `%${cPhone10}`, custId > 0 ? custId : -1)
+            .first()
+            .catch(() => null);
+        if (dupRow) {
+            return jsonResponse(
+                { success: false, error: `Mobile ${cPhone10} already exists for ${dupRow.name}.` },
+                409
+            );
+        }
         const metaJson = JSON.stringify({
             tags: Array.isArray(body.tags) ? body.tags : ['Regular'],
             notes: Array.isArray(body.notes) ? body.notes : [],
