@@ -7948,149 +7948,6 @@ function setProfitFilter(filterKey) {
 }
 window.setProfitFilter = setProfitFilter;
 
-function openEditResalePriceModal(orderNum) {
-    var key = String(orderNum || '').replace(/^#/, '').trim();
-    if (!key) return;
-    var o = (Array.isArray(activeOrdersList) ? activeOrdersList : []).find(function (x) {
-        return String(x.order_number || x.id || '').replace(/^#/, '').toUpperCase() === key.toUpperCase();
-    });
-    if (!o) {
-        showWsToast('Order not found.', 'error');
-        return;
-    }
-    var calc = computeResellerOrderMargin(o);
-    var dlg = document.getElementById('dtEditResalePriceDialog');
-    if (!dlg) {
-        dlg = document.createElement('dialog');
-        dlg.id = 'dtEditResalePriceDialog';
-        dlg.style.cssText = 'width:min(420px,94vw);box-sizing:border-box;padding:20px;border:2px solid #D4AF37;border-radius:16px;background:#FFFDF9;color:#181512;font:600 13.5px/1.45 Inter,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,0.35);';
-        document.body.appendChild(dlg);
-    }
-    var custLbl = o.crm_customer_name || o.shipping_name || o.customer_name || 'Customer';
-    var initVal = calc.hasSellPrice ? String(calc.sell) : '';
-    var chipCss = 'padding:5px 10px;border-radius:999px;border:1px solid #D4AF37;background:#FAF5E8;color:#785912;font-size:11.5px;font-weight:800;cursor:pointer;';
-    dlg.innerHTML =
-        '<form id="dtResalePriceForm">' +
-            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">' +
-                '<div><h3 style="margin:0;color:#705114;font-size:16px;font-weight:900;">Edit Customer Selling Price</h3>' +
-                '<div style="font-size:12px;color:#64748B;">#' + _dtEscB2b(key) + ' &bull; ' + _dtEscB2b(custLbl) + '</div></div>' +
-                '<button type="button" data-rp-close style="background:none;border:none;font-size:22px;cursor:pointer;color:#64748B;line-height:1;">&times;</button>' +
-            '</div>' +
-            '<div style="padding:10px 12px;border-radius:10px;background:#FAF5E8;border:1px solid #E2D5B5;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">' +
-                '<span style="font-size:12px;color:#574D3F;font-weight:700;">DT Bill Cost (Fixed from D1)</span>' +
-                '<strong style="font-size:15px;color:#181512;">₹' + calc.cost.toLocaleString('en-IN') + '</strong>' +
-            '</div>' +
-            '<label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Price You Charged Customer (₹)</label>' +
-            '<input type="number" name="selling_price" inputmode="decimal" min="0" max="10000000" step="1" placeholder="e.g. ' + (calc.cost + 1000) + '" value="' + _dtEscB2b(initVal) + '" required style="width:100%;box-sizing:border-box;min-height:44px;border:1.5px solid #B38C3F;border-radius:9px;padding:8px 12px;font-size:16px;font-weight:800;color:#181512;background:#fff;">' +
-            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 12px;">' +
-                '<button type="button" data-mk-add="500" style="' + chipCss + '">+₹500</button>' +
-                '<button type="button" data-mk-add="1000" style="' + chipCss + '">+₹1,000</button>' +
-                '<button type="button" data-mk-pct="25" style="' + chipCss + '">+25%</button>' +
-                '<button type="button" data-mk-pct="50" style="' + chipCss + '">+50%</button>' +
-            '</div>' +
-            '<div id="dtResalePreviewBox" style="padding:10px 12px;border-radius:10px;background:#F8FAFC;border:1px solid #CBD5E1;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-                '<span style="font-size:12px;font-weight:700;color:#475569;">Live Net Profit</span>' +
-                '<strong id="dtResalePreviewVal" style="font-size:15px;">—</strong>' +
-            '</div>' +
-            '<p id="dtResaleErr" role="alert" style="margin:0 0 8px;color:#991B1B;font-size:12px;font-weight:700;"></p>' +
-            '<div style="display:flex;gap:8px;">' +
-                '<button type="submit" class="ws-btn ws-btn-primary" style="flex:1;min-height:42px;font-weight:800;justify-content:center;cursor:pointer;">Save to Database</button>' +
-                '<button type="button" data-rp-close class="ws-btn ws-btn-secondary" style="min-height:42px;cursor:pointer;">Cancel</button>' +
-            '</div>' +
-        '</form>';
-    var form = dlg.querySelector('#dtResalePriceForm');
-    var inp = form.elements.selling_price;
-    var pBox = dlg.querySelector('#dtResalePreviewBox');
-    var pVal = dlg.querySelector('#dtResalePreviewVal');
-    var errEl = dlg.querySelector('#dtResaleErr');
-    var updatePreview = function () {
-        var v = Number(inp.value);
-        if (!(v > 0) || !isFinite(v)) {
-            pBox.style.background = '#F8FAFC';
-            pBox.style.borderColor = '#CBD5E1';
-            pVal.style.color = '#64748B';
-            pVal.textContent = 'Enter selling price';
-            return;
-        }
-        var pf = Math.round(v - calc.cost);
-        var pct = ((pf / v) * 100).toFixed(1) + '%';
-        if (pf >= 0) {
-            pBox.style.background = '#F0FDF4';
-            pBox.style.borderColor = '#86EFAC';
-            pVal.style.color = '#15803D';
-            pVal.textContent = '+₹' + pf.toLocaleString('en-IN') + ' (' + pct + ')';
-        } else {
-            pBox.style.background = '#FEF2F2';
-            pBox.style.borderColor = '#FCA5A5';
-            pVal.style.color = '#B91C1C';
-            pVal.textContent = '-₹' + Math.abs(pf).toLocaleString('en-IN') + ' (Loss)';
-        }
-    };
-    inp.oninput = updatePreview;
-    form.querySelectorAll('[data-mk-add]').forEach(function (b) {
-        b.onclick = function () { inp.value = String(Math.round(calc.cost + Number(b.getAttribute('data-mk-add')))); updatePreview(); };
-    });
-    form.querySelectorAll('[data-mk-pct]').forEach(function (b) {
-        b.onclick = function () { inp.value = String(Math.round(calc.cost * (1 + Number(b.getAttribute('data-mk-pct')) / 100))); updatePreview(); };
-    });
-    form.querySelectorAll('[data-rp-close]').forEach(function (b) {
-        b.onclick = function () { if (dlg.open) dlg.close(); };
-    });
-    form.onsubmit = function (ev) {
-        ev.preventDefault();
-        var sp = Number(inp.value);
-        if (!isFinite(sp) || sp < 0 || sp > 10000000) {
-            errEl.textContent = 'Enter a valid selling price (₹0 – ₹1,00,00,000).';
-            return;
-        }
-        errEl.textContent = '';
-        var btns = form.querySelectorAll('button');
-        btns.forEach(function (b) { b.disabled = true; });
-        fetch('/api/reseller.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: dtJsonHeaders(),
-            body: JSON.stringify({
-                action: 'update_resale_price',
-                csrf_token: dtGetCsrfToken(),
-                order_number: key,
-                selling_price: sp,
-            }),
-        })
-            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-            .then(function (resp) {
-                if (!resp.ok || !resp.body || resp.body.success !== true) {
-                    throw new Error((resp.body && resp.body.message) || 'Could not save selling price.');
-                }
-                o.notes = resp.body.notes;
-                o.dt_cost = resp.body.dt_cost;
-                o.customer_selling_price = resp.body.customer_selling_price;
-                o.has_custom_sell_price = resp.body.has_custom_sell_price;
-                o.estimated_margin = resp.body.profit;
-                if (dlg.open) dlg.close();
-                renderProfitLedger();
-                if (typeof renderCrmCustomers === 'function') renderCrmCustomers();
-                if (window.DT_B2B && typeof window.DT_B2B.refreshDashboardLive === 'function') {
-                    Promise.resolve(window.DT_B2B.refreshDashboardLive('reseller', { quiet: true })).catch(function () {});
-                }
-                showWsToast('Selling price saved! Real Profit: ' + (resp.body.profit >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(resp.body.profit)).toLocaleString('en-IN'));
-            })
-            .catch(function (err) {
-                errEl.textContent = (err && err.message) || 'Update failed.';
-            })
-            .finally(function () {
-                btns.forEach(function (b) { b.disabled = false; });
-            });
-    };
-    updatePreview();
-    if (typeof dlg.showModal === 'function') {
-        if (!dlg.open) dlg.showModal();
-    } else {
-        dlg.setAttribute('open', 'open');
-    }
-}
-window.openEditResalePriceModal = openEditResalePriceModal;
-
 function safeCsvCell(val) {
     var s = String(val == null ? '' : val).replace(/"/g, '""');
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
@@ -8316,14 +8173,12 @@ function renderProfitLedger() {
         pPills.innerHTML =
             pillBtn('all', 'All', allProfitData.length) +
             pillBtn('customer', 'Customer Resale', cntCust) +
-            pillBtn('needs_price', 'Set Price', cntNeedsPrice) +
             pillBtn('self', 'Self Orders', cntSelf);
     }
 
     var profitData = allProfitData.filter(function (it) {
         if (currentProfitFilter === 'customer' && it.isSelf) return false;
         if (currentProfitFilter === 'self' && !it.isSelf) return false;
-        if (currentProfitFilter === 'needs_price' && (it.isSelf || it.isCancelled || it.hasSellPrice)) return false;
         if (currentProfitSearch) {
             var hay = (it.id + ' ' + it.cust + ' ' + it.status + ' ' + it.date).toLowerCase();
             if (hay.indexOf(currentProfitSearch) === -1) return false;
@@ -8334,7 +8189,7 @@ function renderProfitLedger() {
     var fmtProfitSigned = function (item) {
         if (item.isCancelled) return '<span style="color:#94A3B8;">₹0</span>';
         if (item.isSelf) return '<span style="color:#64748B;">—</span>';
-        if (!item.hasSellPrice) return '<span style="color:#B45309;font-size:0.74rem;">Set Price</span>';
+        if (!item.hasSellPrice) return '<span style="color:#94A3B8;font-size:0.74rem;">—</span>';
         var n = Math.round(Number(item.profit) || 0);
         if (n < 0) return '<span style="color:#DC2626;">-₹' + Math.abs(n).toLocaleString('en-IN') + '</span>';
         return '<span style="color:#047857;">+₹' + n.toLocaleString('en-IN') + '</span>';
@@ -8359,23 +8214,19 @@ function renderProfitLedger() {
                   var scopePill = item.isSelf
                       ? '<span class="ws-profit-scope self" style="margin-left:5px;">SELF</span>'
                       : '<span class="ws-profit-scope cust" style="margin-left:5px;">CUSTOMER</span>';
-                  var invBtn = '<button type="button" class="ws-profit-btn-inv" style="min-height:28px;padding:0 8px;font-size:0.68rem;" data-order-key="' + _dtEscB2b(item.ordNumClean) + '" onclick="dtOpenOrderInvoice(this)">Invoice</button>';
-                  var actionBtn =
-                      !item.isSelf && !item.isCancelled
-                          ? '<button type="button" class="ws-profit-btn-edit' + (!item.hasSellPrice ? ' is-primary' : '') + '" style="flex:0 0 auto;min-height:28px;padding:0 9px;font-size:0.68rem;" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')">' + (item.hasSellPrice ? 'Edit Price' : '+ Set Price') + '</button>'
-                          : '';
+                  var invBtn = '<button type="button" class="ws-profit-btn-inv" style="min-height:28px;padding:0 10px;font-size:0.68rem;" data-order-key="' + _dtEscB2b(item.ordNumClean) + '" onclick="dtOpenOrderInvoice(this)">Invoice</button>';
                   return `
                     <tr>
                         <td style="white-space:nowrap; font-weight:800; color:var(--ws-gold-primary);">${_dtEscB2b(item.id)}</td>
                         <td style="white-space:nowrap; font-weight:700; color:var(--ws-text-main);">${_dtEscB2b(item.cust)}${scopePill}</td>
                         <td style="text-align:center; white-space:nowrap;"><span style="background:#FAF5E8; color:#8A681F; font-weight:800; font-size:0.78rem; padding:3px 8px; border-radius:6px; border:1px solid #DFC994;">${_dtEscB2b(item.qty)}</span></td>
-                        <td style="text-align:right; font-weight:800; white-space:nowrap;">${item.isSelf ? '<span style="color:#94A3B8;">—</span>' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : '<span style="color:#B45309;font-size:0.74rem;">Not Set</span>'}</td>
+                        <td style="text-align:right; font-weight:800; white-space:nowrap;">${item.isSelf ? '<span style="color:#94A3B8;">—</span>' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : '<span style="color:#94A3B8;font-size:0.74rem;">—</span>'}</td>
                         <td style="text-align:right; color:var(--ws-text-muted); white-space:nowrap;">₹${item.cost.toLocaleString('en-IN')}</td>
                         <td style="text-align:right; font-weight:900; white-space:nowrap;">${fmtProfitSigned(item)}</td>
                         <td style="text-align:center; white-space:nowrap;"><span style="font-weight:900; font-size:0.74rem; padding:2px 7px; border-radius:6px; ${marginCls}">${_dtEscB2b(item.margin)}</span></td>
                         <td style="text-align:center; white-space:nowrap;"><span class="crm-tag" style="${statusCls}">${_dtEscB2b(item.status)}</span></td>
                         <td style="text-align:center; font-size:0.75rem; font-weight:600; color:var(--ws-text-muted); white-space:nowrap;">${_dtEscB2b(item.date)}</td>
-                        <td style="text-align:center; white-space:nowrap;"><div style="display:inline-flex;gap:5px;">${invBtn}${actionBtn}</div></td>
+                        <td style="text-align:center; white-space:nowrap;">${invBtn}</td>
                     </tr>
                 `;
               })
@@ -8423,7 +8274,7 @@ function renderProfitLedger() {
                                 </div>
                                 <div class="ws-profit-m-cell">
                                     <div class="ws-profit-m-lbl">Customer Sell</div>
-                                    <div class="ws-profit-m-val" style="color:${item.hasSellPrice ? '#181512' : '#B45309'};">${item.isSelf ? '—' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : 'Not Set'}</div>
+                                    <div class="ws-profit-m-val" style="color:${item.hasSellPrice ? '#181512' : '#94A3B8'};">${item.isSelf ? '—' : item.hasSellPrice ? '₹' + item.sell.toLocaleString('en-IN') : '—'}</div>
                                 </div>
                                 <div class="ws-profit-m-cell">
                                     <div class="ws-profit-m-lbl">Profit${item.hasSellPrice ? ' (' + _dtEscB2b(item.margin) + ')' : ''}</div>
@@ -8431,12 +8282,7 @@ function renderProfitLedger() {
                                 </div>
                             </div>
                             <div class="ws-profit-actions">
-                                <button type="button" class="ws-profit-btn-inv" data-order-key="${_dtEscB2b(item.ordNumClean)}" onclick="dtOpenOrderInvoice(this)">Invoice</button>
-                                ${
-                                    !item.isSelf && !item.isCancelled
-                                        ? '<button type="button" class="ws-profit-btn-edit' + (!item.hasSellPrice ? ' is-primary' : '') + '" onclick="openEditResalePriceModal(\'' + _dtEscB2b(item.ordNumClean) + '\')">' + (item.hasSellPrice ? 'Edit Sell Price' : '+ Set Sell Price') + '</button>'
-                                        : ''
-                                }
+                                <button type="button" class="ws-profit-btn-inv" data-order-key="${_dtEscB2b(item.ordNumClean)}" onclick="dtOpenOrderInvoice(this)">View Invoice</button>
                             </div>
                         </article>
                     `;

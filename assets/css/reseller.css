@@ -11933,33 +11933,17 @@ svg.ws-smart-input-icon,
     gap: 7px;
     margin-top: 9px;
 }
-.ws-profit-btn-edit {
+.ws-profit-btn-inv {
     flex: 1;
     min-height: 36px;
     border-radius: 9px;
-    border: 1.2px solid #d4af37;
-    background: #faf5e8;
-    color: #785912;
+    border: 1.2px solid #dfd5bd;
+    background: #faf8f4;
+    color: #574d3f;
     font-size: 0.74rem;
     font-weight: 800;
     cursor: pointer;
-    padding: 0 10px;
-}
-.ws-profit-btn-edit.is-primary {
-    border-color: transparent;
-    background: linear-gradient(135deg, #8a681f 0%, #5e4613 100%);
-    color: #ffffff;
-}
-.ws-profit-btn-inv {
-    min-height: 36px;
-    border-radius: 9px;
-    border: 1.2px solid #e2ddd1;
-    background: #ffffff;
-    color: #3f362a;
-    font-size: 0.72rem;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 0 11px;
+    padding: 0 12px;
     white-space: nowrap;
 }
 @media (min-width: 769px) {
