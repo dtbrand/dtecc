@@ -1778,7 +1778,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/modals\.js(?:\?[^"']*)?/g,
         '/assets/js/modals.js?v=mod2');
     html = html.replace(/\/assets\/js\/dt-shared-cart-drawer\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-cart-drawer.js?v=ex5');
+        '/assets/js/dt-shared-cart-drawer.js?v=ex6');
     html = html.replace(/\/assets\/js\/dt-shared-wishlist-drawer\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-wishlist-drawer.js?v=ex3');
     html = html.replace(/\/assets\/js\/home\.js(?:\?[^"']*)?/g,
@@ -1800,7 +1800,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
         '/assets/js/singleproduct.js?v=pdp27');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-reels.js?v=v4e');
+        '/assets/js/dt-shared-reels.js?v=v4f');
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-footer-live.js?v=fl2');
     html = html.replace(/\/assets\/css\/dt-shared-reels\.css(?:\?[^"']*)?/g,

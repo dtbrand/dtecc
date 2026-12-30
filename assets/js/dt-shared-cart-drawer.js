@@ -265,7 +265,7 @@
                     var liveOld = parseCartPrice(liveProd.old_price || liveProd.mrp || 0);
                     if (liveOld > 0 && Math.abs(oldBase - liveOld) < 1) oldBase = Math.round(liveOld * fsPieces * 100) / 100;
                 }
-                var imgUrl = item.image || item.img || (liveProd && (liveProd.primary_image || liveProd.image)) || '/assets/images/no-image.svg';
+                var imgUrl = safeCdImg(item.image || item.img || (liveProd && (liveProd.primary_image || liveProd.image)) || '/assets/images/no-image.svg');
 
                 var badgeHtml = isFullSet
                     ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.6rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#181410;background:linear-gradient(135deg,#f8de88,#c5a028);border-radius:999px;padding:2px 8px;margin-bottom:3px;width:fit-content;">Full Set • ' + fsPieces + ' pcs/set</span>'

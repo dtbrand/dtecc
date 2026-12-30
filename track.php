@@ -810,6 +810,13 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
     var activeLookupOrd = '';
     var activeLookupPhone = '';
     var trackPollTimer = null;
+    var trackAbortCtrl = null;
+    var trackReqSeq = 0;
+
+    function stopTrackPolling() {
+        if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+    }
+    window.addEventListener('pagehide', stopTrackPolling);
 
     async function lookupOrder(ordNo, phone, quiet) {
         var alertEl = document.getElementById('dtTrackDynamicAlert');
@@ -819,27 +826,54 @@ $curStage = array_key_exists($curStatus, $statusPipeline) ? $statusPipeline[$cur
         if (!ordNo || !phone) return;
         activeLookupOrd = ordNo;
         activeLookupPhone = phone;
+        if (trackAbortCtrl) { try { trackAbortCtrl.abort(); } catch (_a) {} }
+        trackAbortCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+        var mySeq = ++trackReqSeq;
+        var submitBtn = document.querySelector('#trackOrderForm button[type="submit"]');
+        if (!quiet && submitBtn) submitBtn.disabled = true;
         try {
-            var res = await fetch('/api/orders.php?order_number=' + encodeURIComponent(ordNo) + '&phone=' + encodeURIComponent(phone) + '&_t=' + Date.now(), { cache: 'no-store' });
+            var res = await fetch('/api/orders.php?order_number=' + encodeURIComponent(ordNo) + '&phone=' + encodeURIComponent(phone) + '&_t=' + Date.now(), {
+                cache: 'no-store',
+                signal: trackAbortCtrl ? trackAbortCtrl.signal : undefined
+            });
+            if (mySeq !== trackReqSeq) return;
+            if (!res.ok) {
+                stopTrackPolling();
+                if (!quiet && alertEl) {
+                    alertEl.textContent = 'Tracking service returned an error (HTTP ' + res.status + '). Please retry.';
+                    alertEl.style.display = 'flex';
+                }
+                return;
+            }
             var data = await res.json();
+            if (mySeq !== trackReqSeq) return;
             if (data && data.success && data.order) {
                 renderDynamicOrder(data.order);
-                if (!trackPollTimer) {
+                var stNow = stageFromStatus(data.order.fulfillment_status || data.order.status);
+                if (stNow === 0 || stNow === 5) {
+                    stopTrackPolling();
+                } else if (!trackPollTimer) {
                     trackPollTimer = setInterval(function () {
-                        if (document.visibilityState === 'visible' && activeLookupOrd && activeLookupPhone) {
+                        if (navigator.onLine !== false && document.visibilityState === 'visible' && activeLookupOrd && activeLookupPhone) {
                             lookupOrder(activeLookupOrd, activeLookupPhone, true);
                         }
                     }, 15000);
                 }
-            } else if (!quiet && alertEl) {
-                alertEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><span>' + esc((data && data.message) || 'No order found matching that Order Number and Mobile Number.') + '</span>';
-                alertEl.style.display = 'flex';
+            } else {
+                stopTrackPolling();
+                if (!quiet && alertEl) {
+                    alertEl.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><span>' + esc((data && data.message) || 'No order found matching that Order Number and Mobile Number.') + '</span>';
+                    alertEl.style.display = 'flex';
+                }
             }
         } catch (err) {
+            if (err && err.name === 'AbortError') return;
             if (!quiet && alertEl) {
                 alertEl.textContent = 'Unable to connect to tracking server. Please try again.';
                 alertEl.style.display = 'flex';
             }
+        } finally {
+            if (!quiet && submitBtn) submitBtn.disabled = false;
         }
     }
 

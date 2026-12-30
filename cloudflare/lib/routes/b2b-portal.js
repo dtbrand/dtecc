@@ -865,12 +865,19 @@ async function handleB2bPortalApi(request, url, env, session, channel) {
         let totalPieces = 0;
         let estSubtotal = 0;
         const notesList = [];
+        const rfqPids = Array.from(new Set(rawItems.map((it) => Number(it.product_id || 0)).filter((n) => n > 0)));
+        if (!rfqPids.length) return jsonResponse({ success: false, message: 'Valid product_id required.' }, 400);
+        const ph = rfqPids.map(() => '?').join(',');
+        const batchRes = await env.DB.prepare(`SELECT * FROM products WHERE id IN (${ph})`)
+            .bind(...rfqPids)
+            .all();
+        const prodMap = new Map((batchRes.results || []).map((r) => [Number(r.id), r]));
         for (const it of rawItems) {
             const pid = Number(it.product_id || 0);
             const lt = String(it.lot_type || 'full_set');
             const rawLots = Number(it.lots ?? 1);
             const lots = Math.max(1, Math.min(500, Number.isFinite(rawLots) ? Math.floor(rawLots) : 1));
-            const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(pid).first();
+            const row = prodMap.get(pid);
             if (!row) return jsonResponse({ success: false, message: 'Product not found' }, 404);
             const prod = normalizeProduct(row, 'wholesale');
             const qtyMap = {

@@ -997,9 +997,14 @@
                         ' on ' + brand + '!\n' + pUrl;
                     if (navigator.share) {
                         navigator.share({ title: pName + ' - ' + brand, text: shareText, url: pUrl }).catch(function() {});
-                    } else {
-                        if (navigator.clipboard) navigator.clipboard.writeText(shareText).catch(function() {});
-                        if (typeof window.showToast === 'function') window.showToast('Product link copied!');
+                    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(shareText).then(function() {
+                            if (typeof window.showToast === 'function') window.showToast('Product link copied!');
+                        }).catch(function() {
+                            if (typeof window.showToast === 'function') window.showToast('Could not copy link. Copy from address bar.', 'error');
+                        });
+                    } else if (typeof window.showToast === 'function') {
+                        window.showToast('Share not supported on this browser.', 'error');
                     }
                 });
             }
@@ -1052,6 +1057,11 @@
         document.addEventListener('keydown', function(e) {
             var ov = document.getElementById('reelsModalOverlay');
             if (!ov || !ov.classList.contains('open')) return;
+            var tag = String((e.target && e.target.tagName) || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) {
+                if (e.key === 'Escape') window.closeReelsModal();
+                return;
+            }
             if (e.key === 'Escape') window.closeReelsModal();
             else if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); goToSlideOffset(1); }
             else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); goToSlideOffset(-1); }
