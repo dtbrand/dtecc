@@ -24,7 +24,7 @@ across both PHP/MySQL (Hostinger) and Cloudflare Workers/D1 from one canonical c
 │   │   ├── phase2-handlers.js # AI Command Center, WhatsApp CRM & Auto-Audit
 │   │   ├── direct-upi.js      # Strict bank-match Direct UPI engine
 │   │   ├── storage.js / utils.js / admin-data.js
-│   │   └── routes/            # Domain route modules (auth, orders, payments, b2b-portal, support, auto-audit, etc.)
+│   │   └── routes/            # Domain route modules (auth, orders, payments, b2b-portal, customizer, support, auto-audit, etc.)
 │   ├── admin-edge-bridge.js / admin-live-hydrator.js / admin-modules/
 │   ├── schema.sql         # D1 SQLite schema & approved base lookup data
 │   └── export-*.php       # Admin/storefront Edge export generators
