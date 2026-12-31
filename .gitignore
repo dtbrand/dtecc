@@ -25,6 +25,10 @@ test-results/
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+*.wrangler.toml.local
+*.secret
 *.pem
 *.key
 *.crt
@@ -32,22 +36,45 @@ test-results/
 *.p12
 credentials.json
 auth.json
+service-account*.json
+.claude/settings.local.json
 
-# Temporary, Logs, Builds & Scratch Files
+# Runtime Sessions, Uploads, Logs & Databases
 *.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 *.zip
 .installed
 logs/
+storage/sessions/*
+!storage/sessions/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+storage/cache/*
+!storage/cache/.gitkeep
+storage/uploads/*
+!storage/uploads/.gitkeep
 backups/
 build/
 dist/
 temp_*
 *.tmp
+*.bak
+*.orig
+*.swp
 scratch/
 coverage/
 __pycache__/
 *.pyc
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.dump
+*.sql.gz
 database/*.sqlite
 
 # OS Specific
@@ -64,5 +91,4 @@ _shared_legacy/
 _legacy/
 _sandbox/
 _scratch/
-dist/
 .freebuff/

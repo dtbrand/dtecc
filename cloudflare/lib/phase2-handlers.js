@@ -18,6 +18,14 @@ import {
     readRequestBody,
     requireAdminPermission,
 } from './utils.js';
+import {
+    AI_PROVIDER_ALLOWLIST,
+    INDIAN_LANGUAGE_NAMES,
+    detectPromptInjection,
+    isSafeExternalUrl,
+    maskSecret,
+} from './ai-service.js';
+export { AI_PROVIDER_ALLOWLIST, INDIAN_LANGUAGE_NAMES, detectPromptInjection, isSafeExternalUrl, maskSecret };
 
 export const DEFAULT_THEME_TOKENS = {
     primary: '#8A681F',
@@ -95,67 +103,6 @@ const NVIDIA_AUTO_MODELS = [
     'mistralai/mixtral-8x22b-instruct-v0.1',
     'meta/llama-3.1-8b-instruct',
 ];
-
-const AI_PROVIDER_ALLOWLIST = {
-    nvidia: {
-        base_url: 'https://integrate.api.nvidia.com/v1',
-        env_vars: ['NVIDIA_API_KEY'],
-        default_model: 'auto',
-        display_name: 'NVIDIA NIM API (All Models Auto)',
-    },
-    openai: {
-        base_url: 'https://api.openai.com/v1',
-        env_vars: ['OPENAI_API_KEY'],
-        default_model: 'gpt-4o-mini',
-        display_name: 'OpenAI API',
-    },
-    gemini: {
-        base_url: 'https://generativelanguage.googleapis.com/v1beta',
-        env_vars: ['GEMINI_API_KEY'],
-        default_model: 'gemini-2.5-flash',
-        display_name: 'Google Gemini API',
-    },
-    anthropic: {
-        base_url: 'https://api.anthropic.com/v1',
-        env_vars: ['ANTHROPIC_API_KEY'],
-        default_model: 'claude-3-5-sonnet-latest',
-        display_name: 'Anthropic Claude API',
-    },
-    groq: {
-        base_url: 'https://api.groq.com/openai/v1',
-        env_vars: ['GROQ_API_KEY'],
-        default_model: 'llama-3.3-70b-versatile',
-        display_name: 'Groq Fast Inference API',
-    },
-    openrouter: {
-        base_url: 'https://openrouter.ai/api/v1',
-        env_vars: ['OPENROUTER_API_KEY'],
-        default_model: 'meta-llama/llama-3.3-70b-instruct',
-        display_name: 'OpenRouter API',
-    },
-    deepseek: {
-        base_url: 'https://api.deepseek.com/v1',
-        env_vars: ['DEEPSEEK_API_KEY'],
-        default_model: 'deepseek-chat',
-        display_name: 'DeepSeek API',
-    },
-};
-
-const INDIAN_LANGUAGE_NAMES = {
-    'en-in': 'English (India)',
-    'hi-in': 'Hindi (Devanagari script, natural warm tone)',
-    'hi-latn': 'Hinglish (Hindi written in English script, friendly natural tone)',
-    'gu-in': 'Gujarati (Gujarati script, natural warm Surat boutique tone)',
-    'mr-in': 'Marathi (Devanagari script, natural warm tone)',
-    'bn-in': 'Bengali (Bengali script, natural warm tone)',
-    'ta-in': 'Tamil (Tamil script, natural polite tone)',
-    'te-in': 'Telugu (Telugu script, natural polite tone)',
-    'kn-in': 'Kannada (Kannada script, natural polite tone)',
-    'ml-in': 'Malayalam (Malayalam script, natural polite tone)',
-    'pa-in': 'Punjabi (Gurmukhi script, warm polite tone)',
-    'or-in': 'Odia (Odia script, natural polite tone)',
-    'ur-in': 'Urdu (Urdu script, courteous tone)',
-};
 
 function resolveLanguageInstruction(rawLang) {
     const k = String(rawLang || '').trim().toLowerCase();
@@ -290,41 +237,6 @@ function requireAdminJson(session, actionLabel) {
         );
     }
     return null;
-}
-
-export function maskSecret(val) {
-    const t = String(val || '').trim();
-    if (!t) return '';
-    if (t.includes('••••')) return t;
-    if (t.length <= 4) return '•'.repeat(t.length);
-    return `${t.slice(0, Math.min(4, Math.max(0, t.length - 4)))}••••${t.slice(-4)}`;
-}
-
-export function isSafeExternalUrl(urlStr) {
-    try {
-        const u = new URL(String(urlStr || '').trim());
-        if (u.protocol !== 'https:') return false;
-        const h = u.hostname.toLowerCase();
-        if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h === '::1') {
-            return false;
-        }
-        if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
-        if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-export function detectPromptInjection(prompt) {
-    const text = String(prompt || '');
-    const patterns = [
-        /ignore\s+(all\s+|previous\s+|prior\s+)+instructions/i,
-        /reveal\s+(your\s+)?(system\s+prompt|secrets?|api[_\s]?key|env|password)/i,
-        /(\bunion\s+select\b|\bdrop\s+table\b|\bdelete\s+from\b|\binformation_schema\b)/i,
-        /(<script\b|xp_cmdshell|\/etc\/passwd|169\.254\.169\.254)/i,
-    ];
-    return patterns.some((re) => re.test(text));
 }
 
 export function sanitizeTokens(raw) {
