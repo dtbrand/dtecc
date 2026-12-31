@@ -279,9 +279,9 @@ await test('security regression: b2b-portal.js checks rl.limited with retry-afte
     assert.match(b2bSrc, /'retry-after':\s*String\(rl\.retryAfter/);
 });
 
-// 11. admin-reports.js timer cleanup, media upload MIME/size cap & B2B reduced-motion a11y
-await test('resilience/a11y/uploads: admin-reports finally timer, MIME/size cap & B2B reduced-motion', () => {
-    const arSrc = fs.readFileSync('cloudflare/lib/routes/admin-reports.js', 'utf8');
+// 11. integrations.js (extracted from admin-reports.js in W219) timer cleanup, media upload MIME/size cap & B2B reduced-motion a11y
+await test('resilience/a11y/uploads: integrations finally timer, MIME/size cap & B2B reduced-motion', () => {
+    const arSrc = fs.readFileSync('cloudflare/lib/routes/integrations.js', 'utf8');
     const msSrc = fs.readFileSync('cloudflare/lib/routes/media-storage.js', 'utf8');
     assert.match(arSrc, /finally\s*\{\s*clearTimeout\(tTimer\);\s*\}/);
     assert.match(msSrc, /allowedMimeExts/);

@@ -1,20 +1,15 @@
 /**
  * Phase 2 Cloudflare Workers / D1 Handlers:
  * - AI Command Center, Multi-Provider Manager & Role-Scoped Help (U9 / AI-01..AI-12 & DT-051)
- * - WhatsApp Smart CRM Team Inbox, Consent & Webhook Persistence (U8 / WA-01..WA-12)
- * - Theme & Storefront Customizer, Dashboard Config & Asset Scanner (U7 / CUSTOM-01 & PERF-01)
- * - Daily AI Auto Audit, Controlled Safe Repair & Automation Rules (U10..U11)
+ * - Re-exports split modules (customizer, support, auto-audit, whatsapp, invoice-pdf, theme-sanitize, ai-service)
+ *   for 100% backward compatibility.
  */
 
 import {
-    applyBrandText,
-    ensureB2bAndLinkSchema,
     getBrandIdentity,
     jsonResponse,
-    logAudit,
     normalizePhone10,
     normalizeProduct,
-    pushNotification,
     readRequestBody,
     requireAdminPermission,
 } from './utils.js';
@@ -29,7 +24,6 @@ import {
     DEFAULT_THEME_SECTIONS,
     DEFAULT_THEME_SHELL,
     DEFAULT_THEME_TOKENS,
-    hydrateThemeVersion,
     sanitizeCustomCss,
     sanitizeSections,
     sanitizeShellConfig,

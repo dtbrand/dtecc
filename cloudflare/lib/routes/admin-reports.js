@@ -1,14 +1,13 @@
 /**
- * DT Brand's API Domain Module: Admin Reports, Customers, Settings, Users, Integrations & WhatsApp CRM
- * Owns: /api/reports.php, /api/customers*.php, /api/settings.php, /api/users.php, /api/audit*.php,
- *       /api/integrations.php, /api/developer.php, /api/system*.php, /api/whatsapp.php
+ * DT Brand's API Domain Module: Admin Reports, Customers, Settings, Users & Audit Logs
+ * Owns: /api/reports.php, /api/customers*.php, /api/settings.php, /api/users.php, /api/audit*.php
+ * Delegates: /api/integrations.php → integrations.js, /api/developer|system.php → system.js,
+ *            /api/whatsapp*.php → whatsapp-admin.js
  */
 
 import {
-    bumpCatalogCacheVersion,
     csvCell,
     getBrandIdentity,
-    getCatalogCacheVersion,
     hashPassword,
     invalidateBrandIdentityCache,
     invalidatePricingSettingsCache,
@@ -18,26 +17,12 @@ import {
     readRequestBody,
     requireAdminPermission,
     slugify,
-    verifyToken,
 } from '../utils.js';
-import { createCloudBackup, deleteCloudObject, getStorageStatus, readCloudObject } from '../storage.js';
+import { createCloudBackup } from '../storage.js';
 import { buildAdminDashboardPayload } from '../admin-data.js';
 import { handleIntegrationsRoute } from './integrations.js';
 import { handleSystemRoutes } from './system.js';
 import { handleWhatsAppAdminRoute } from './whatsapp-admin.js';
-import {
-    buildInvoicePdfBytes,
-    getOptedOutPhonesSet,
-    handleWhatsAppInboxAction,
-    maskSecret,
-    proxyMetaWhatsAppMedia,
-    resolveWhatsAppCloudConfig,
-    sendCategoryProductsInteractive,
-    sendInteractiveCategoryCatalog,
-    sendMetaWhatsAppMessage,
-    syncMetaCatalogId,
-    uploadMetaWhatsAppMedia,
-} from '../phase2-handlers.js';
 
 export async function handleAdminReportsRoutes(request, url, env, session, path, deps) {
     const { requireAdmin, verifyAdminCsrf, getApiDirectory } = deps;
