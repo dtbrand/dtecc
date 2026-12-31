@@ -14,9 +14,17 @@ across both PHP/MySQL (Hostinger) and Cloudflare Workers/D1 from one canonical c
 ├── api/                   # REST endpoints & webhooks (guarded by api/_guard.php)
 ├── src/                   # PSR-4 domain managers (DTBrand\ & DT\Services\ engines)
 ├── cloudflare/            # Cloudflare Workers + D1 parity layer
-│   ├── worker.js          # Edge router & static bundle serving
-│   ├── lib/api-handlers.js# Canonical D1 REST & validation parity handlers
-│   ├── admin-edge-bridge.js / admin-live-hydrator.js
+│   ├── worker.js          # Edge router, SSR hydration & anti-FOUC shell
+│   ├── prepare-assets.mjs # All-in-one HTML/CSS/JS/Admin/sw.js minifier (`npm run build`)
+│   ├── lib/
+│   │   ├── ai-service.js      # Reusable AI prompts, provider allowlist & LLM caller
+│   │   ├── theme-sanitize.js  # Theme tokens, sections & CSS sanitizer
+│   │   ├── api-handlers.js    # Canonical D1 REST router & CSRF guard
+│   │   ├── phase2-handlers.js # AI Command Center, WhatsApp CRM & Auto-Audit
+│   │   ├── direct-upi.js      # Strict bank-match Direct UPI engine
+│   │   ├── storage.js / utils.js / admin-data.js
+│   │   └── routes/            # Domain route modules (auth, orders, payments, b2b-portal, etc.)
+│   ├── admin-edge-bridge.js / admin-live-hydrator.js / admin-modules/
 │   ├── schema.sql         # D1 SQLite schema & approved base lookup data
 │   └── export-*.php       # Admin/storefront Edge export generators
 ├── Shared/                # Shared storefront & checkout partials
