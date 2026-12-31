@@ -1909,7 +1909,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/css\/dt-shared-quick-view\.css(?:\?[^"']*)?/g,
         '/assets/css/dt-shared-quick-view.css?v=qv5');
     html = html.replace(/\/assets\/js\/dt-shared-drawer-helpers\.js(?:\?[^"']*)?/g,
-        '/assets/js/dt-shared-drawer-helpers.js?v=dh2');
+        '/assets/js/dt-shared-drawer-helpers.js?v=dh3');
     html = html.replace(/\/assets\/js\/dt-shared-hd-download\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-hd-download.js?v=hd2');
     html = html.replace(/\/assets\/js\/dt-shared-mobile-filter\.js(?:\?[^"']*)?/g,
@@ -1925,7 +1925,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/shop\.js(?:\?[^"']*)?/g,
         '/assets/js/shop.js?v=shop22');
     html = html.replace(/\/assets\/js\/header\.js(?:\?[^"']*)?/g,
-        '/assets/js/header.js?v=hdr4');
+        '/assets/js/header.js?v=hdr5');
     html = html.replace(/\/assets\/js\/ai-help\.js(?:\?[^"']*)?/g,
         '/assets/js/ai-help.js?v=ai4');
     html = html.replace(/\/assets\/js\/dt-pdf-invoice\.js(?:\?[^"']*)?/g,
