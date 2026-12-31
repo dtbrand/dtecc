@@ -1945,11 +1945,120 @@
         });
     };
 
+    var selectedRevTopics = [];
+    var revAssistLang = 'hinglish';
+    var POS_REV_TOPICS = ['Soft Fabric', 'True Colour', 'Rich Zari', 'Fast Delivery', 'Value for Money', 'Wedding Ready'];
+    var NEG_REV_TOPICS = ['Quality Issue', 'Colour Mismatch', 'Size / Fit', 'Late Delivery', 'Packaging'];
+
+    function renderRevAiTopics() {
+        var wrap = document.getElementById('dtRevAiTopicWrap');
+        if (!wrap) return;
+        var pool = (currentSelectedRating || 5) >= 4 ? POS_REV_TOPICS : NEG_REV_TOPICS;
+        selectedRevTopics = selectedRevTopics.filter(function (t) { return pool.indexOf(t) !== -1; });
+        wrap.innerHTML = pool.map(function (label) {
+            var active = selectedRevTopics.indexOf(label) !== -1;
+            return '<button type="button" data-rev-topic="' + escRevHtml(label) + '" style="padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;cursor:pointer;border:1px solid ' +
+                (active ? '#8a681f' : 'rgba(138,104,31,0.32)') + ';background:' +
+                (active ? '#8a681f' : '#fff') + ';color:' + (active ? '#fff' : '#5a4210') + ';">' +
+                (active ? '✓ ' : '+ ') + escRevHtml(label) + '</button>';
+        }).join('');
+    }
+
+    function ensureRevAiAssistant() {
+        var titleEl = document.getElementById('revTitle');
+        if (!titleEl || document.getElementById('dtRevAiAssistBox')) return;
+        var target = titleEl.parentElement;
+        if (!target || !target.parentElement) return;
+        var box = document.createElement('div');
+        box.id = 'dtRevAiAssistBox';
+        box.style.cssText = 'margin:8px 0 10px;padding:9px 10px;border-radius:10px;background:linear-gradient(135deg,#fffaf0 0%,#f7eed9 100%);border:1px solid rgba(212,175,55,0.45);';
+        box.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
+            '<span style="font-size:10.5px;font-weight:800;letter-spacing:.03em;color:#8a681f;">✦ AI REVIEW HELPER</span>' +
+            '<div style="display:flex;align-items:center;gap:5px;">' +
+            '<div style="display:inline-flex;border:1px solid rgba(138,104,31,0.4);border-radius:999px;overflow:hidden;background:#fff;">' +
+            '<button type="button" id="dtRevLangHi" style="border:0;padding:2px 7px;font-size:10px;font-weight:700;cursor:pointer;background:#8a681f;color:#fff;">Hinglish</button>' +
+            '<button type="button" id="dtRevLangEn" style="border:0;padding:2px 7px;font-size:10px;font-weight:700;cursor:pointer;background:transparent;color:#5a4210;">EN</button>' +
+            '</div>' +
+            '<button type="button" id="dtRevAiSuggestBtn" style="border:0;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#b8860b,#d4af37);color:#181512;font-size:10.5px;font-weight:800;cursor:pointer;">✦ AI Suggest</button>' +
+            '</div></div>' +
+            '<div id="dtRevAiTopicWrap" style="display:flex;flex-wrap:wrap;gap:5px;"></div>' +
+            '<div style="font-size:9.8px;color:#64748b;margin-top:5px;">Pick what you noticed &amp; tap AI Suggest — edit freely before submitting.</div>';
+        target.parentElement.insertBefore(box, target);
+        renderRevAiTopics();
+
+        box.addEventListener('click', function (ev) {
+            var tb = ev.target && ev.target.closest ? ev.target.closest('[data-rev-topic]') : null;
+            if (tb) {
+                var val = tb.getAttribute('data-rev-topic');
+                var idx = selectedRevTopics.indexOf(val);
+                if (idx === -1 && selectedRevTopics.length < 4) selectedRevTopics.push(val);
+                else if (idx !== -1) selectedRevTopics.splice(idx, 1);
+                renderRevAiTopics();
+                return;
+            }
+            var lHi = ev.target && ev.target.closest ? ev.target.closest('#dtRevLangHi') : null;
+            var lEn = ev.target && ev.target.closest ? ev.target.closest('#dtRevLangEn') : null;
+            if (lHi || lEn) {
+                revAssistLang = lEn ? 'en' : 'hinglish';
+                var hiEl = document.getElementById('dtRevLangHi');
+                var enEl = document.getElementById('dtRevLangEn');
+                if (hiEl) { hiEl.style.background = revAssistLang === 'hinglish' ? '#8a681f' : 'transparent'; hiEl.style.color = revAssistLang === 'hinglish' ? '#fff' : '#5a4210'; }
+                if (enEl) { enEl.style.background = revAssistLang === 'en' ? '#8a681f' : 'transparent'; enEl.style.color = revAssistLang === 'en' ? '#fff' : '#5a4210'; }
+                return;
+            }
+            var sugBtn = ev.target && ev.target.closest ? ev.target.closest('#dtRevAiSuggestBtn') : null;
+            if (sugBtn) {
+                sugBtn.disabled = true;
+                var origTxt = sugBtn.textContent;
+                sugBtn.textContent = 'Writing…';
+                var pid = Number((currentProduct && currentProduct.id) || (window.currentProductData && window.currentProductData.id) || 0);
+                var pTitle = String((currentProduct && (currentProduct.title || currentProduct.name)) || '');
+                var pFab = String((currentProduct && currentProduct.fabric) || '');
+                fetch('/api/reviews.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'ai_review_helper',
+                        product_id: pid,
+                        product_title: pTitle,
+                        fabric: pFab,
+                        rating: currentSelectedRating || 5,
+                        topics: selectedRevTopics,
+                        language: revAssistLang,
+                    }),
+                })
+                    .then(function (r) { return r.json().catch(function () { return null; }); })
+                    .then(function (d) {
+                        if (!d || !d.success || !d.body) {
+                            if (typeof window.showToast === 'function') window.showToast((d && d.message) || 'Could not generate suggestion.');
+                            return;
+                        }
+                        var tEl = document.getElementById('revTitle');
+                        var bEl = document.getElementById('revText');
+                        if (tEl && d.headline) tEl.value = d.headline;
+                        if (bEl) { bEl.value = d.body; bEl.focus(); }
+                        if (typeof window.showToast === 'function') window.showToast('AI draft ready — edit & submit your review!');
+                    })
+                    .catch(function () {
+                        if (typeof window.showToast === 'function') window.showToast('Network error — please try again.');
+                    })
+                    .finally(function () {
+                        sugBtn.disabled = false;
+                        sugBtn.textContent = origTxt;
+                    });
+            }
+        });
+    }
+
     window.openWriteReviewModal = function () {
         var modal = document.getElementById('pdpWriteReviewModal');
         if (modal) {
             syncReviewIdentityUI();
             window.setReviewRating(currentSelectedRating || 5);
+            ensureRevAiAssistant();
+            renderRevAiTopics();
             modal.classList.add('open');
             if (typeof window.syncPdpModalState === 'function') window.syncPdpModalState();
         }
@@ -1988,6 +2097,7 @@
         });
         var mood = document.getElementById('pdpStarMoodLabel');
         if (mood) mood.textContent = REVIEW_MOODS[currentSelectedRating] || 'Loved It!';
+        renderRevAiTopics();
     };
 
     window.loadPdpLiveReviews = function () {

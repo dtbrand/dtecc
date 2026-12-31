@@ -80,6 +80,8 @@ export const AI_PROMPTS = {
         'Summarize order #{{order_number}} status ({{status}}) politely in {{language}} and give the exact next step.',
     review_reply:
         'Reply warmly to a real customer product review on behalf of {{brand}} in {{language}} (max 2 short sentences). Be grateful for praise, empathetic for complaints, and never fabricate offers or refunds.',
+    review_write_assist:
+        'Help a real shopper draft a short, natural, honest product review for "{{name}}" ({{rating}}/5 stars) in {{language}}. Use only the topics the shopper selected: {{topics}}. Return plain JSON: {"headline":"<=60 chars","body":"2 short natural sentences"}. Never invent order numbers, delivery dates, names or cities.',
 };
 
 export function buildAiPrompt(key, vars = {}) {

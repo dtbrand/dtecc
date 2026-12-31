@@ -1986,7 +1986,7 @@ ${pdpBootstrapLines}
     html = html.replace(/\/assets\/js\/wholesale\.js(?:\?[^"']*)?/g,
         '/assets/js/wholesale.js?v=lc17');
     html = html.replace(/\/assets\/js\/singleproduct\.js(?:\?[^"']*)?/g,
-        '/assets/js/singleproduct.js?v=pdp30');
+        '/assets/js/singleproduct.js?v=pdp31');
     html = html.replace(/\/assets\/js\/dt-shared-reels\.js(?:\?[^"']*)?/g,
         '/assets/js/dt-shared-reels.js?v=v4k');
     html = html.replace(/\/assets\/js\/dt-footer-live\.js(?:\?[^"']*)?/g,

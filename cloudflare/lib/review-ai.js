@@ -356,3 +356,117 @@ export async function queuePostDeliveryReviewInvites(
 
     return { ok: true, queued, skipped, checked: orders.length };
 }
+
+/**
+ * Real buyer writing assistant (Wave 236): drafts an editable headline & body strictly from
+ * the buyer's own chosen star rating and tapped topic chips. Never auto-posts or fabricates identity.
+ */
+export function buildBuyerReviewSuggestion({
+    productTitle = 'this piece',
+    fabric = '',
+    rating = 5,
+    topics = [],
+    language = 'hinglish',
+} = {}) {
+    const rt = Math.min(5, Math.max(1, Math.round(Number(rating || 5))));
+    const item = String(productTitle || 'this piece').trim().slice(0, 70);
+    const fab = String(fabric || '').trim().slice(0, 40);
+    const cleanTopics = (Array.isArray(topics) ? topics : [])
+        .map((t) => String(t || '').trim())
+        .filter(Boolean)
+        .slice(0, 4);
+    const isEn = String(language || '').toLowerCase().startsWith('en');
+
+    const topicText = cleanTopics.length ? cleanTopics.join(', ').toLowerCase() : '';
+    const fabMention = fab ? ` (${fab})` : '';
+
+    if (rt >= 4) {
+        const headline = isEn
+            ? cleanTopics.length
+                ? `${rt === 5 ? 'Loved it' : 'Very nice'} — ${cleanTopics.slice(0, 2).join(' & ')}`
+                : `${rt === 5 ? 'Beautiful quality & finish' : 'Really happy with this purchase'}`
+            : cleanTopics.length
+              ? `${rt === 5 ? 'Bahut pasand aaya' : 'Achha laga'} — ${cleanTopics.slice(0, 2).join(' & ')}`
+              : `${rt === 5 ? 'Mast quality aur finish' : 'Badhiya product hai'}`;
+        const body = isEn
+            ? `${rt === 5 ? 'Really happy with' : 'Pleased with'} ${item}${fabMention}.${topicText ? ` Stands out for ${topicText}.` : ' The fabric feel and finishing match what I expected.'} ${rt === 5 ? 'Would happily recommend it.' : 'Good overall experience.'}`
+            : `${item}${fabMention} ${rt === 5 ? 'bahut achha laga' : 'pasand aaya'}.${topicText ? ` Khaas kar ${topicText} kaafi accha raha.` : ' Fabric feel aur finishing photo jaisi hi hai.'} ${rt === 5 ? 'Zaroor recommend karungi.' : 'Overall accha experience raha.'}`;
+        return { headline: headline.slice(0, 90), body: body.slice(0, 450), source: 'smart_draft' };
+    }
+
+    if (rt === 3) {
+        const headline = isEn ? 'Decent overall, room to improve' : 'Theek hai, thoda better ho sakta tha';
+        const body = isEn
+            ? `${item}${fabMention} is decent for the price.${topicText ? ` My main note is about ${topicText}.` : ' Quality is okay overall.'} Hope future batches improve slightly.`
+            : `${item}${fabMention} price ke hisaab se theek hai.${topicText ? ` Bas ${topicText} me thoda sudhar ho sakta tha.` : ' Overall quality average se achhi hai.'}`;
+        return { headline: headline.slice(0, 90), body: body.slice(0, 450), source: 'smart_draft' };
+    }
+
+    const headline = isEn
+        ? cleanTopics.length
+            ? `Needs improvement: ${cleanTopics[0]}`
+            : 'Not satisfied with this order'
+        : cleanTopics.length
+          ? `Sudhar chahiye: ${cleanTopics[0]}`
+          : 'Expectation ke hisaab se nahi tha';
+    const body = isEn
+        ? `I was expecting better from ${item}${fabMention}.${topicText ? ` Faced an issue with ${topicText}.` : ' Please check quality before dispatch.'} Sharing honest feedback so the team can improve.`
+        : `${item}${fabMention} se thodi better umeed thi.${topicText ? ` ${topicText} ko lekar dikkat aayi.` : ' Dispatch se pehle quality check zaroori hai.'} Honest feedback share kar rahi hoon taaki team improve kare.`;
+    return { headline: headline.slice(0, 90), body: body.slice(0, 450), source: 'smart_draft' };
+}
+
+export async function generateBuyerReviewSuggestion(env, opts = {}) {
+    const fallback = buildBuyerReviewSuggestion(opts);
+    const rt = Math.min(5, Math.max(1, Math.round(Number(opts.rating || 5))));
+    const item = String(opts.productTitle || 'Ethnic Wear').trim().slice(0, 70);
+    const topics = (Array.isArray(opts.topics) ? opts.topics : [])
+        .map((t) => String(t || '').trim())
+        .filter(Boolean)
+        .slice(0, 4);
+    const langLabel = String(opts.language || 'hinglish').toLowerCase().startsWith('en')
+        ? 'English (India)'
+        : 'Hinglish (simple natural Roman Hindi + English mix)';
+
+    try {
+        const providerRow = await env?.DB?.prepare(
+            'SELECT provider_key, model_id, api_key_env_var, is_enabled FROM ai_providers WHERE is_enabled = 1 ORDER BY is_default DESC, id ASC LIMIT 1'
+        )
+            .first()
+            .catch(() => null);
+        const providerKey = String(providerRow?.provider_key || 'gemini').toLowerCase();
+        const envVar = String(providerRow?.api_key_env_var || 'GEMINI_API_KEY').trim();
+        const apiKey = String(env?.[envVar] || env?.GEMINI_API_KEY || '').trim();
+        if (apiKey) {
+            const sys = buildAiPrompt('review_write_assist', {
+                name: item,
+                rating: rt,
+                language: langLabel,
+                topics: topics.length ? topics.join(', ') : 'overall honest impression',
+            });
+            const ai = await callAiText({
+                provider: providerKey,
+                apiKey,
+                model: String(providerRow?.model_id || ''),
+                systemPrompt: sys,
+                userPrompt: `Write JSON {"headline":"...","body":"..."} for ${item}, ${rt} stars.`,
+                temperature: 0.55,
+                maxTokens: 180,
+                timeoutMs: 8000,
+            });
+            if (ai.ok && ai.text) {
+                const jsonMatch = ai.text.match(/\{[\s\S]*\}/);
+                if (jsonMatch) {
+                    const parsed = JSON.parse(jsonMatch[0]);
+                    const h = String(parsed?.headline || '').trim().slice(0, 90);
+                    const b = String(parsed?.body || '').trim().slice(0, 450);
+                    if (b.length >= 12) {
+                        return { headline: h || fallback.headline, body: b, source: ai.provider || providerKey };
+                    }
+                }
+            }
+        }
+    } catch {
+        /* fallback cleanly to grounded smart draft */
+    }
+    return fallback;
+}

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import {
     analyzeReviewModeration,
     buildAiReviewReplyDraft,
+    buildBuyerReviewSuggestion,
     queuePostDeliveryReviewInvites,
     summarizeApprovedReviews,
 } from '../cloudflare/lib/review-ai.js';
@@ -116,14 +117,36 @@ test('queuePostDeliveryReviewInvites queues ONLY delivered real buyers & dedupli
     assert.match(inserted[0][3], /product\.php\?id=19#pdpReviewsSection/);
 });
 
-test('pricing-reviews.js, worker.js cron, extended.js & singleproduct.js wire Wave 234 cleanly', () => {
+test('pricing-reviews.js, worker.js cron, extended.js & singleproduct.js wire Wave 234+236 cleanly', () => {
     const pr = fs.readFileSync('cloudflare/lib/routes/pricing-reviews.js', 'utf8');
     const wk = fs.readFileSync('cloudflare/worker.js', 'utf8');
     const ex = fs.readFileSync('cloudflare/admin-modules/extended.js', 'utf8');
     const sp = fs.readFileSync('assets/js/singleproduct.js', 'utf8');
-    assert.ok(pr.includes('ai_moderate') && pr.includes('ai_reply_draft') && pr.includes('ai_queue_invites') && pr.includes('ai_summary'));
+    assert.ok(pr.includes('ai_moderate') && pr.includes('ai_reply_draft') && pr.includes('ai_queue_invites') && pr.includes('ai_summary') && pr.includes('ai_review_helper'));
     assert.ok(wk.includes('queuePostDeliveryReviewInvites'));
     assert.ok(ex.includes('dtRevAiScanBtn') && ex.includes('dtRevAiInviteBtn') && ex.includes('data-rev-ai-reply'));
     assert.ok(!ex.includes("revs.length > 0 && !document.getElementById('dtRevBulkBar')"), 'Wave 235: AI toolbar visible even when 0 reviews exist');
-    assert.ok(sp.includes('pdpAiReviewSummary'));
+    assert.ok(sp.includes('pdpAiReviewSummary') && sp.includes('dtRevAiAssistBox') && sp.includes('dtRevAiSuggestBtn'));
+});
+
+test('buildBuyerReviewSuggestion drafts honest editable review for positive & negative ratings', () => {
+    const pos = buildBuyerReviewSuggestion({
+        productTitle: 'South Silk Wedding Saree',
+        fabric: 'Pure Silk',
+        rating: 5,
+        topics: ['Soft Fabric', 'Rich Zari'],
+        language: 'hinglish',
+    });
+    assert.match(pos.headline, /Soft Fabric/);
+    assert.match(pos.body, /South Silk Wedding Saree/);
+    assert.match(pos.body, /soft fabric/i);
+
+    const neg = buildBuyerReviewSuggestion({
+        productTitle: 'South Silk Saree',
+        rating: 2,
+        topics: ['Colour Mismatch'],
+        language: 'en',
+    });
+    assert.match(neg.headline, /Colour Mismatch/);
+    assert.match(neg.body, /colour mismatch/i);
 });

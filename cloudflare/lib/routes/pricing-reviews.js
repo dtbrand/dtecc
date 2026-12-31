@@ -5,6 +5,7 @@
 
 import {
     bumpCatalogCacheVersion,
+    checkRateLimit,
     jsonResponse,
     logAudit,
     normalizeProduct,
@@ -16,6 +17,7 @@ import { deleteCloudObject, storeCloudObject } from '../storage.js';
 import {
     analyzeReviewModeration,
     generateAiReviewReply,
+    generateBuyerReviewSuggestion,
     queuePostDeliveryReviewInvites,
     summarizeApprovedReviews,
 } from '../review-ai.js';
@@ -721,6 +723,34 @@ export async function handlePricingReviewsRoutes(request, url, env, session, pat
                 content_type: sniffed.contentType,
                 size_bytes: bytes.length,
             });
+        }
+        // Wave 236: Real buyer AI Review Writing Assistant (rate-limited, editable draft only — never posts!)
+        if (revAct === 'ai_review_helper') {
+            const clientIp = String(request.headers.get('cf-connecting-ip') || 'anon').slice(0, 64);
+            const rl = await checkRateLimit(env, `rev_ai_help:${clientIp}`, 20, 60);
+            if (rl && rl.limited) {
+                return jsonResponse(
+                    { success: false, message: 'Too many suggestions right now. Please wait a minute.' },
+                    429,
+                    { 'retry-after': String(rl.retryAfter || 30) }
+                );
+            }
+            const pid = Number(body.product_id || 0);
+            const prod =
+                pid > 0
+                    ? await env.DB.prepare('SELECT title, fabric FROM products WHERE id = ? LIMIT 1')
+                          .bind(pid)
+                          .first()
+                          .catch(() => null)
+                    : null;
+            const out = await generateBuyerReviewSuggestion(env, {
+                productTitle: String(prod?.title || body.product_title || 'this product').slice(0, 80),
+                fabric: String(prod?.fabric || body.fabric || '').slice(0, 40),
+                rating: Number(body.rating || 5),
+                topics: Array.isArray(body.topics) ? body.topics : [],
+                language: String(body.language || 'hinglish'),
+            });
+            return jsonResponse({ success: true, ...out });
         }
         // Wave 234: Legitimate AI Review Automation endpoints (admin + CSRF guarded, zero fake reviews)
         if (['ai_moderate', 'ai_reply_draft', 'ai_queue_invites'].includes(revAct)) {
